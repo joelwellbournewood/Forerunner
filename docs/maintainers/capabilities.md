@@ -1327,12 +1327,18 @@ request that `openWaitingPullRequest` can never open (it answers `none` there).
 `PrTaskExecutor.reviewWorktreeHere(task)` answers where the review-only pass would find the
 task's kept work on this computer, or null. It reads `prepareReview`'s conditions only: for a
 repository task, its worktree with its branch; for a local project, the project's folder with
-`.git`. It does no checkout and no model call. Whether the project is a repository's comes from
-the address known here (`knownTarget`, the known-repositories file checked against the project's
-first repository) with no GitHub call; only when this computer knows no address for the project
-does it read it as `prepareReview` does (a GitHub read; GitHub not answering then means null, so
-the task is priced whole, the safe side). fixup-w8g-start-tail: before, every start check and
-plan with a review waiting read the repository from GitHub, and this page said it made no GitHub
-call. The runtime's pricing uses it (runtime.md, W8h-od3-estimate) so a review kept on the
-person's other computer is priced with the specialist's rerun.
+`.git`. It does no checkout, no model call, no git or GitHub call and no write. Whether the
+project is a repository's comes from the project's own record (`repos`, as `workspaceFor` reads
+it): a project that names one is looked for in this computer's worktree of the task, on its
+branch; one that names none in its folder. A project that names a local folder (or anything
+`repoFor` would not resolve) has no worktree of the task here, so the answer is null, as
+`prepareReview`'s would be. w8i-redo-minor-b (W8h-st2-reviewhere, 2026-12-03): before, a computer
+that knew no address for the project read the repository from GitHub (`targetOf` through
+`repoFor`, which also wrote the known-repositories file) at every start check and plan with a
+review waiting, though this page said it made no GitHub call (fixup-w8g-start-tail had only put
+the known address first). Test: pr-executor.test.ts "w8i-redo-minor-b, wave 8: reviewWorktreeHere
+makes no GitHub read" (`repoFor` counted at zero, no known-repositories file written, on the
+computer with the worktree, one without it, and a project without a repository). The runtime's
+pricing uses it (runtime.md, W8h-od3-estimate) so a review kept on the person's other computer is
+priced with the specialist's rerun.
 

@@ -359,7 +359,6 @@ export function planAnswer(answer: JsonValue | null): PlanAnswer | null {
   return null;
 }
 
-/** The answer of a specialist proposal (`registry/approval.ts`) as one of the options, or null. */
 /**
  * The answer of a repository proposal (`loop/repo-create.ts`, U-037): "Create the repository"
  * creates it, "Not now" declines; null when it is neither.
@@ -373,6 +372,7 @@ export function repoProposalAnswer(answer: JsonValue | null): "create" | "declin
   return null;
 }
 
+/** The answer of a specialist proposal (`registry/approval.ts`) as one of the options, or null. */
 export function specialistAnswer(answer: JsonValue | null): SpecialistAnswer | null {
   const v = optionWord(answer);
   if (v === null) return null;

@@ -58,7 +58,12 @@ import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
-import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
+import {
+  PR_KEPT_GONE_REASON,
+  PR_WAITS_REASON,
+  prWaitsNext,
+  prWaitsResultLine,
+} from "@forerunner/runtime/session/github-wait";
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
@@ -101,6 +106,7 @@ import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { FakeProvider } from "../../../testenv/src/provider/fake-provider.ts";
 import {
+  cutRule,
   keyRule,
   messagesApiStandIn,
   standInFetch,
@@ -6290,8 +6296,13 @@ describe("the UI client against the real daemon: answers do what the person said
       (r) => r.id === raise.pendingId || r.id === lower.pendingId,
     );
     const byId = new Map(answered.map((r) => [r.id, r.outcome]));
-    expect(byId.get(raise.pendingId ?? "")).toBe(confirmed.sentence);
-    expect(byId.get(raise.pendingId ?? "")).toMatch(/monthly cap .*CHF 900/);
+    // The change's own sentence, without the spoken "Undo." it ends in for voice (design
+    // section 5 rule 6: never "Undo." as text; the review fixup of w8i-redo-minor-b, B1).
+    expect(confirmed.sentence).toMatch(/ Undo\.$/);
+    expect(byId.get(raise.pendingId ?? "")).toBe(
+      (confirmed.sentence ?? "").replace(/ Undo\.$/, ""),
+    );
+    expect(byId.get(raise.pendingId ?? "")).toMatch(/monthly cap .*CHF 900\.00\.$/);
     expect(byId.get(lower.pendingId ?? "")).toBe("You said no; nothing changed.");
   }, 60_000);
 });
@@ -40293,7 +40304,17 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
       github.off = true;
       await startAndSettle(site.id);
       const grouped = `"${A}" and "${B}": their pull requests open at your next Start once GitHub answers.`;
-      expect((await client.projectSummary(site.id)).lastSession?.summary ?? "").toContain(grouped);
+      // w8i-redo-minor-b (W8i-rw-groupedrepeat): the stored result keeps the grouped sentence; the
+      // Overview says it once, beside Next's line for each (before: the grouped sentence there too).
+      const storedLast = (
+        (await rt.store.project.mustGet(site.id)).summary_cache as {
+          last_session?: { summary?: string };
+        }
+      ).last_session?.summary;
+      expect(storedLast ?? "").toContain(grouped);
+      const beside = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      expect(beside).toContain("Their pull requests wait for GitHub.");
+      expect(beside).not.toContain(grouped);
       // A's kept work is gone from this computer (its folder removed by hand); GitHub answers.
       rmSync(join(rt.dirs.worktrees, a.id, ".git", PUSH_HELD_FILE));
       github.off = false;
@@ -41278,8 +41299,9 @@ describe("w8i-tests-carried, wave 8: the session page's own stream hears the oth
 // ends a session with nothing to say. The closest, a session that ends on an error before its
 // first task, says what is ready to continue (the leftover line), with no money; the guide now
 // says that, and "Nothing ran." stays only as the result's last resort (session/result.ts).
+// w8i-redo-minor-b (W8i-tc-failedresult): it also says it stopped on an error, and what to do.
 describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)", () => {
-  it("a session that ended on an error before any task: the Overview's Last result says its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
+  it("a session that ended on an error before any task: the Overview's Last result says it stopped on an error and its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
@@ -41306,7 +41328,7 @@ describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left
       unanswered.mockRestore();
       const summary = await client.projectSummary(project.id);
       expect(summary.lastSession?.summary, JSON.stringify(summary.lastSession)).toBe(
-        '"Write quiet.txt with one line" is ready to continue.',
+        'The session stopped on an error before its first task: press Start to try again. "Write quiet.txt with one line" is ready to continue.',
       );
       const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === id);
       expect(row?.spentWords).toBe("");
@@ -41560,10 +41582,12 @@ describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' i
       );
       const left = card?.lists?.find((l) => l.label === "Left to do")?.items ?? [];
       expect(left[0]).toBe(medium);
-      // Steps 5 to 9 fit in 400 characters (374); step 10 would not (451).
-      expect(left[1]).toBe(steps(5, 5));
+      // Steps 5 to 9 fit in 400 characters (374); step 10 would not (451). w8i-redo-minor-b
+      // (W8i-tc-cutword): the cut item says it went on (" …"); before, it ended at step 9 with
+      // no sign of the rest. An item shown whole has no mark.
+      expect(left[1]).toBe(`${steps(5, 5)} …`);
       expect(left[1]?.length).toBeLessThanOrEqual(400);
-      expect(JSON.stringify(card?.lists)).not.toContain("…");
+      expect(left[0]).not.toContain("…");
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -42782,4 +42806,830 @@ describe("w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any 
       }
     }, 120_000);
   }
+});
+
+// w8i-redo-minor-b, wave 8 (W8g-jt2-fakeclosed): the intake status says `closed`, `note` and
+// `wait` in every state, so the fake (apps/ui/test/redo-minor-b-w8i.test.tsx) answers them too.
+describe("w8i-redo-minor-b, wave 8: the intake status always says closed, note and wait (W8g-jt2-fakeclosed)", () => {
+  it("no plan yet and Close on no nothing-new line answer closed: false with note and wait null; Retry answers drafting with them", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const p = await client.createProject({ name: "Club", goal: "A page for the club" });
+      const view = (state: string) => ({
+        projectId: p.id,
+        state,
+        requestId: null,
+        outcome: null,
+        appliedAt: null,
+        docs: null,
+        error: null,
+        wait: null,
+        note: null,
+        closed: false,
+      });
+      expect(await client.intakeStatus(p.id)).toEqual(view("none"));
+      expect(await client.closeIntakeNote(p.id)).toEqual(view("none"));
+      expect(await client.retryIntake(p.id)).toEqual(view("drafting"));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-redo-minor-b, wave 8 (W8h-ghw3-fakecode): a task action the row does not offer is 409 with
+// the code "conflict" (ADR 0025's mapping of every 409 but the kill switch), the runtime's code
+// "validation" in `details.cause`, `reason: "not_offered"` and the task as it is now, for Mark
+// done and the other actions alike. The fake's twin: apps/ui/test/redo-minor-b-w8i.test.tsx.
+describe("w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now (W8h-ghw3-fakecode)", () => {
+  it("Mark done and Redo on a ready task: 409 'conflict', cause 'validation', reason 'not_offered', the task as it is now", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const p = await client.createProject({ name: "Club", goal: "A page for the club" });
+      const task = await client.createTask(p.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      const row = (await client.tasks(p.id)).find((t) => t.id === task.id);
+      for (const action of ["mark_done", "redo"] as const) {
+        const refused = await client
+          .taskAction(task.id, { version: row?.version ?? 0, action })
+          .then(
+            () => null,
+            (e: unknown) => e,
+          );
+        expect(refused, action).toBeInstanceOf(ApiError);
+        const e = refused as ApiError;
+        expect(e.status, action).toBe(409);
+        expect(e.code, action).toBe("conflict");
+        expect(e.message, action).toBe(
+          `"Write the team list in team.md" is Ready: ${action === "redo" ? "Redo" : "Mark done"} is not offered for it.`,
+        );
+        expect(e.details, action).toMatchObject({
+          cause: "validation",
+          reason: "not_offered",
+          taskId: task.id,
+          action,
+          task: { id: task.id, version: row?.version, status: "ready" },
+        });
+      }
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-redo-minor-b, wave 8 (W8i-tc-replycut, W8e-left-66 c): a run whose replies were cut off at
+// their length limit and that then paused at a budget left a card that never named the cut (live
+// check 4: CHF 0.05 paid for a reply nothing of which could be used). Through the app's own
+// routed provider and the Anthropic SDK, against the Messages API stand-in in its max_tokens mode.
+describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut)", () => {
+  it("GET /inbox: the paused task's card says how many replies were cut and what they cost, before what it left", async () => {
+    const key = ["sk-ant-api03-", "replycut", "6".repeat(40)].join(""); // not-a-secret
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-replycut-"));
+    const model = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(home, "model-calls.jsonl") }),
+      ),
+    );
+    const TITLE = "Write the heron page";
+    const standIn = messagesApiStandIn({
+      model,
+      answerFor: keyRule({}),
+      cutReply: cutRule({ words: [TITLE], times: 9 }),
+    });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({ anthropic_api_key: key }),
+      fetchImpl: standInFetch(standIn, {
+        fallback: async () => new Response("not here", { status: 404 }),
+      }),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Birds", goal: "Bird pages" });
+      await rt.store.project.patch(project.id, { budget_usd_micro: 100_000 });
+      const t = await client.createTask(project.id, {
+        title: TITLE,
+        outcome: "heron.html exists",
+        acceptanceCriteria: ["the page exists"],
+        priority: "high",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+        specialist: "coder",
+        riskTier: 1,
+      });
+      const started = await client.startSession({
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+      });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () =>
+          !["planned", "running", "paused"].includes((await client.session(sessionId)).status),
+        "the session to end",
+        async () => `${(await client.session(sessionId)).status}`,
+        60_000,
+      );
+      await settleSessions(rt);
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.taskId === t.id && r.status === "open",
+      );
+      // The run looked at its folder; its next two replies were cut off (the stand-in's
+      // max_tokens mode), and the project's budget refused the third call.
+      expect((await rt.store.task.mustGet(t.id)).status).toBe("needs_human");
+      expect((await rt.store.run.forTask(t.id)).map((r) => r.outcome)).toEqual(["budget_exceeded"]);
+      const lines = (await client.sessionEvents(sessionId)).map((e) => e.text ?? "");
+      expect(
+        lines.filter((l) => l.includes("reply was cut off")),
+        lines.join(" | "),
+      ).toEqual([
+        "The coder's reply was cut off at its length limit, so nothing of it could be used (CHF 0.03); it was asked again.",
+        "The coder's reply was cut off at its length limit, so nothing of it could be used (CHF 0.03); it was asked again.",
+      ]);
+      expect(card?.title).toBe(
+        '"Write the heron page" paused before the project\'s budget ran out',
+      );
+      // Before: "It stopped before it wrote anything. Ready again once ...", no word of the two
+      // replies the run paid for. The figure is the two calls' sum (each about CHF 0.034).
+      // Review fixup (B2, design section 5 rule 1: a card body is at most two sentences): the
+      // body stays what happened and what is next; the cut is said under "Where it stopped", as
+      // when the run wrote its note (before the fixup the body was three sentences, the cut
+      // first).
+      expect(card?.body).toBe(
+        "It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
+      );
+      expect(card?.lists ?? []).toEqual([
+        {
+          label: "Where it stopped",
+          items: ["Two of its replies were cut off at their length limit (CHF 0.07)."],
+        },
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("GET /inbox: a run that wrote its note names the cut under 'Where it stopped', after the note", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Guide", goal: "A guide" });
+      const t = await client.createTask(project.id, {
+        title: "Write the guide",
+        outcome: "guide.md has every part",
+        specialist: "coder",
+      });
+      const row = await rt.store.task.mustGet(t.id);
+      const waiting = await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
+        agentId: rt.agent.id,
+      });
+      const handoff = parseHandoff(
+        "Done.\n\nWhere I stopped: part 1 is written.\n\nLeft to do:\n- write part 2\n",
+      );
+      await fileBudgetStopCard({
+        store: rt.store,
+        task: waiting,
+        session: null,
+        humanId: me.id,
+        agentId: rt.agent.id,
+        runId: null,
+        stop: {
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 300_000,
+          source: "session",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { ...handoff, stoppedBy: "wrap_up", replyCut: { times: 1, costUsdMicro: 62_500 } },
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.taskId === t.id && r.status === "open",
+      );
+      expect(card?.lists).toEqual([
+        {
+          label: "Where it stopped",
+          items: [
+            "part 1 is written.",
+            "One of its replies was cut off at its length limit (CHF 0.05).",
+          ],
+        },
+        { label: "Left to do", items: ["write part 2"] },
+      ]);
+      // Said once: the body does not say it again.
+      expect(card?.body ?? "").not.toContain("cut off");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-redo-minor-b, wave 8 (W8i-tc-tidy NB7, the review of w8i-tests-carried): every start check
+// refreshes the estimates (two store queries) so that no figure lags; a read that makes several
+// start checks refreshed them once for each: GET /inbox once for the plan cards and once more for
+// each card's start check, on every poll, and GET /kill once per stopped project. One GET reads the
+// store as it stands once.
+describe("w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy)", () => {
+  it("GET /inbox with two open plan cards and GET /kill with two stopped projects each refresh once; the next GET refreshes again", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const projects: { id: string }[] = [];
+      for (const name of ["Herons", "Owls"]) {
+        const p = await client.createProject({
+          name,
+          goal: `${name} pages`,
+          brief: `A page about ${name.toLowerCase()}.`,
+          intake: true,
+        });
+        await rt.intake.inFlight(p.id);
+        projects.push(p);
+      }
+      const open = (await client.inbox(me.id)).requests.filter(
+        (r) => r.status === "open" && projects.some((p) => p.id === r.projectId),
+      );
+      expect(open).toHaveLength(2);
+      const refresh = vi.spyOn(rt.estimates, "refresh");
+      await client.inbox(me.id);
+      // Before: 3 (the plan cards' refresh, then one per card's start check).
+      expect(refresh).toHaveBeenCalledTimes(1);
+      refresh.mockClear();
+      await client.inbox(me.id);
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      // Stop all stopped a session in each project.
+      const sessions: { id: string }[] = [];
+      for (const p of projects)
+        sessions.push(
+          await rt.store.session.insert({
+            agent_id: rt.agent.id,
+            project_id: p.id,
+            trigger: "manual",
+            plan: {},
+            budget_cap_usd_micro: 1_000_000,
+            step_cap: 10,
+            spent_usd_micro: 0,
+            steps: 0,
+            status: "planned",
+            summary: "",
+            handoff: {},
+            runner: "pc",
+            author_agent: rt.agent.id,
+          }),
+        );
+      vi.spyOn(rt.kill, "isFrozen").mockReturnValue(true);
+      vi.spyOn(rt.kill, "stoppedSessions").mockReturnValue(sessions.map((s) => s.id));
+      refresh.mockClear();
+      const kill = await client.killState();
+      expect(kill.stoppedProjects).toEqual(projects.map((p) => p.id));
+      // Before: 2 (one per stopped project's start check).
+      expect(refresh).toHaveBeenCalledTimes(1);
+      // Each GET is a read of its own: the next one refreshes again.
+      refresh.mockClear();
+      await client.startCheck(projects[0]?.id ?? "");
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8i-redo-minor-b, wave 8 (W8i-wnc-answered, design section 3.8: a Done line says what happened
+// or what happens next): a change card asked in Chat, Talk or Settings and answered Yes in the
+// Inbox is applied by the answer's sync (`syncAnsweredCards`), and its line said only 'You
+// answered "yes".' (the Inbox put "Done: " before it); one answered in Chat said the change's
+// sentence. The sync records the applied sentence on the card (`change_card.applied`); a No in
+// the Inbox says nothing changed.
+describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)", () => {
+  it("POST /requests/:id/answer yes, then GET /inbox: the answered line is the change's sentence; a no says nothing changed; also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-answered-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const other = await client.createProject({ name: "Waiting", goal: "Wait words" });
+      // A widening asks a yes (a narrowing back to "you" is done at once).
+      const ask = async (p: { id: string }) => {
+        const asked = await client.executeCommands({
+          commands: [
+            {
+              name: "settings.set",
+              params: { key: "merge_mode", value: "after_review", project: p.id },
+            },
+          ],
+          wordsUsed: "Settings: Who merges accepted work to Merge automatically after review",
+          source: "ui",
+          projectId: p.id,
+        });
+        expect(asked.status).toBe("pending");
+        const card = (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === p.id && r.status === "open",
+        );
+        expect(card).toBeDefined();
+        return card as NonNullable<typeof card>;
+      };
+      const line = async (id: string) =>
+        (await client.inbox(me.id)).requests.find((r) => r.id === id)?.outcome;
+      const yes = await ask(project);
+      await client.answerRequest(yes.id, { version: yes.version, answer: "yes" });
+      // The change's sentence, as a Yes in Chat reads (cut at 160 characters).
+      const sentence =
+        "Set who merges accepted work for Merging from You press Merge to Merge automatically after review: Forerunner merges each task's pull request once the critic…";
+      // Before: 'You answered "yes".'
+      expect(await line(yes.id)).toBe(sentence);
+      expect((await rt.store.project.mustGet(project.id)).settings.merge_mode).toBe("after_review");
+
+      const no = await ask(other);
+      await client.answerRequest(no.id, { version: no.version, answer: "no" });
+      // Before: 'You answered "no".'
+      expect(await line(no.id)).toBe("You said no; nothing changed.");
+      expect((await rt.store.project.mustGet(other.id)).settings.merge_mode).not.toBe(
+        "after_review",
+      );
+
+      // The line is kept on the card: the same after the daemon starts again.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      expect(await line(yes.id)).toBe(sentence);
+      expect(await line(no.id)).toBe("You said no; nothing changed.");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  // Review fixup (B1, design section 5 rule 6: never "Undo." as text): a change's sentence ends in
+  // the spoken "Undo." (voice reads it); the answered line printed it as text, in the Done line
+  // and under Answered, with no link ('Done: Raised the project budget for Birds from CHF 0.08
+  // to CHF 3.00. ... Undo.'). A Yes in the Inbox (`change_card.applied`) and a confirm on this PC
+  // (the executor's `verdict: confirmed`, the card's own sentence) both say the change alone.
+  it("a change whose sentence ends in Undo: the Inbox's Yes and this PC's confirm say the change without 'Undo.' as text; also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-answered-undo-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Birds", goal: "Bird pages" });
+      const line = async (id: string) =>
+        (await client.inbox(me.id)).requests.find((r) => r.id === id)?.outcome;
+
+      // A project budget from Settings asks a yes; the person answers Yes in the Inbox.
+      const asked = await client.executeCommands({
+        commands: [
+          { name: "budget.set", params: { scope: "project", amountChf: 3, project: project.id } },
+        ],
+        wordsUsed: "Settings: Project budget to 3",
+        source: "ui",
+        projectId: project.id,
+      });
+      expect(asked.status).toBe("pending");
+      const card = (await client.inbox(me.id)).requests.find((r) => r.id === asked.pendingId);
+      expect(card?.status).toBe("open");
+      await client.answerRequest(asked.pendingId ?? "", {
+        version: card?.version ?? 0,
+        answer: "yes",
+      });
+      const budgetLine = "Set the project budget for Birds from no budget to CHF 3.00.";
+      // Before: '... to CHF 3.00. Undo.'
+      expect(await line(asked.pendingId ?? "")).toBe(budgetLine);
+
+      // The monthly cap raised from Settings waits for this PC; it confirms.
+      const cap = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 250 } }],
+        wordsUsed: "Settings: Monthly spending cap to 250",
+        source: "ui",
+      });
+      expect(cap).toMatchObject({ status: "pending", decision: "needs_device" });
+      const confirmed = await client.confirmCommand(cap.pendingId ?? "", { answer: "device" });
+      expect(confirmed.status).toBe("done");
+      // The change log keeps the spoken word for voice; the Inbox never shows it as text.
+      expect(confirmed.sentence).toMatch(/ Undo\.$/);
+      const capLine = (confirmed.sentence ?? "").replace(/ Undo\.$/, "");
+      expect(capLine).toMatch(/^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/);
+      // Before: '... to CHF 250.00. Undo.'
+      expect(await line(cap.pendingId ?? "")).toBe(capLine);
+      const answered = (await client.inbox(me.id)).requests.filter((r) => r.status !== "open");
+      for (const r of answered) expect(r.outcome ?? "").not.toMatch(/\bUndo\b/);
+
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      expect(await line(asked.pendingId ?? "")).toBe(budgetLine);
+      expect(await line(cap.pendingId ?? "")).toBe(capLine);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-tc-failedresult, design section 5 rule 8: say what happened and
+ * what to do): a session that ended on an error before its first task read only '"Write quiet.txt
+ * with one line" is ready to continue.', as if it had not got to it. The Last result says it
+ * stopped on an error and to press Start, and keeps the ready line; the outcome keeps the mark,
+ * so the words are the same after the daemon starts again.
+ */
+describe("w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8i-tc-failedresult)", () => {
+  it("POST /sessions, the store fails the first read: GET /projects/:id/summary says the error, what to do and the ready line; the same after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-failed-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
+      await client.createTask(project.id, {
+        title: "Write quiet.txt with one line",
+        outcome: "quiet.txt holds one line",
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const unanswered = vi
+        .spyOn(rt.store.message, "unacknowledged")
+        .mockRejectedValueOnce(new ForerunnerError("unavailable", "the store did not answer"));
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => !["running", "paused"].includes((await client.session(id)).status),
+        "the session to end (20 s)",
+        async () => (await client.session(id)).status,
+        20_000,
+      );
+      await settleSessions(rt);
+      unanswered.mockRestore();
+      const said =
+        'The session stopped on an error before its first task: press Start to try again. "Write quiet.txt with one line" is ready to continue.';
+      // Before: '"Write quiet.txt with one line" is ready to continue.'
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.summary, JSON.stringify(summary.lastSession)).toBe(said);
+      expect(summary.lastSession?.summary).not.toMatch(/failed|unavailable|error code/i);
+
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(said);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-rw-fakebeside): the real twin of the fake's case in
+ * redo-minor-b-w8i.test.tsx. GET /projects/:id/summary reads the Last result beside Next
+ * (`lastResultBesideNext`, W8h-wr7-oneplace): a waiting pull request's sentence Next says word for
+ * word is said once, in Next; the Last result keeps 'Its pull request waits for GitHub.'. The
+ * stored text keeps the full sentence (the session page and chat read it there).
+ */
+describe("w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once (W8i-rw-fakebeside)", () => {
+  it("a done task whose pull request waits for GitHub and a stored 'Did 1 task' result: the summary's Last result is short, Next says when it opens; the same after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-beside-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Site", goal: "A small site" });
+      const title = "Decide the versioning scheme";
+      const task = await client.createTask(project.id, {
+        title,
+        outcome: "versions.md says the scheme",
+        specialist: "coder",
+      });
+      await rt.store.task.patch(task.id, { status: "done", reason: PR_WAITS_REASON } as never);
+      // Its work is kept in its task folder on this computer (the hold a refused push leaves).
+      mkdirSync(join(rt.dirs.worktrees, task.id, ".git"), { recursive: true });
+      writeFileSync(join(rt.dirs.worktrees, task.id, ".git", PUSH_HELD_FILE), "{}\n", "utf8");
+      const line = prWaitsNext(title);
+      const stored = `Did 1 task: "${title}". ${line}`;
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        summary_cache: {
+          ...(row.summary_cache as object),
+          last_session: {
+            id: "s-w8i-beside",
+            summary: stored,
+            stop_reason: "completed",
+            ended_at: "2026-12-03T08:10:00.000Z",
+            spent_usd_micro: 0,
+          },
+        },
+      } as never);
+      const expectBeside = async () => {
+        const summary = await client.projectSummary(project.id);
+        expect(summary.next).toContain(line);
+        expect(summary.lastSession?.summary).toBe(
+          `Did 1 task: "${title}". Its pull request waits for GitHub.`,
+        );
+      };
+      await expectBeside();
+      // The stored text keeps the whole sentence.
+      expect(
+        (
+          (await rt.store.project.mustGet(project.id)).summary_cache as {
+            last_session?: { summary?: string };
+          }
+        ).last_session?.summary,
+      ).toBe(stored);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await expectBeside();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-rw-groupedrepeat, design section 5: one place per fact): the
+ * Overview's Last result beside Next compared Next's lines word for word, so two waiting pull
+ * requests (one grouped sentence in the result, a line each in Next) were said twice, as was a
+ * title over 60 characters whose cut ends on a dot (shortened one way in each). Now by meaning.
+ */
+describe("w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once (W8i-rw-groupedrepeat)", () => {
+  it("two accepted tasks kept for GitHub, one with a long title whose cut ends on a dot: GET /projects/:id/summary's Last result reads 'Their pull requests wait for GitHub.', Next names each; the same after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-grouped-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Site", goal: "A small site" });
+      const LONG =
+        "Check every link on the site and fix the broken one first. Then write the report.";
+      const SHORT = "Write the help page in help.md";
+      for (const title of [LONG, SHORT]) {
+        const task = await client.createTask(project.id, {
+          title,
+          outcome: "the work is done",
+          specialist: "coder",
+        });
+        await rt.store.task.patch(task.id, { status: "done", reason: PR_WAITS_REASON } as never);
+        // Its work is kept in its task folder on this computer (the hold a refused push leaves).
+        mkdirSync(join(rt.dirs.worktrees, task.id, ".git"), { recursive: true });
+        writeFileSync(join(rt.dirs.worktrees, task.id, ".git", PUSH_HELD_FILE), "{}\n", "utf8");
+      }
+      // As the session wrote it (result.ts): the Did line, then one sentence for both.
+      const stored = `Did 2 tasks: "${LONG}" and "${SHORT}". ${prWaitsResultLine([LONG, SHORT])}`;
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        summary_cache: {
+          ...(row.summary_cache as object),
+          last_session: {
+            id: "s-w8i-grouped",
+            summary: stored,
+            stop_reason: "completed",
+            ended_at: "2026-12-03T08:10:00.000Z",
+            spent_usd_micro: 0,
+          },
+        },
+      } as never);
+      const expectOnce = async () => {
+        const summary = await client.projectSummary(project.id);
+        expect([...(summary.next ?? [])].sort()).toEqual(
+          [
+            '"Check every link on the site and fix the broken one first.…": its pull request opens at your next Start once GitHub answers.',
+            `"${SHORT}": its pull request opens at your next Start once GitHub answers.`,
+          ].sort(),
+        );
+        // Before: the grouped sentence '"Check ... first…" and "Write the help page in
+        // help.md": their pull requests open at your next Start once GitHub answers.' beside them.
+        expect(summary.lastSession?.summary).toBe(
+          `Did 2 tasks: "${LONG}" and "${SHORT}". Their pull requests wait for GitHub.`,
+        );
+      };
+      await expectOnce();
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await expectOnce();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-rw-blockerlength): the real twin of the fake's cases in
+ * redo-minor-b-w8i.test.tsx. GET /projects/:id/start-check's kept-gone blocker named three
+ * titles of up to 60 characters each, then "and N more" (about 230 characters); it names one
+ * and a count within 100 characters, as the held-by-others blocker does. It carries how many
+ * drafts the project has (`drafts`), so the Start dialog keeps its Make ready hint beside it
+ * (before, the hint went with "Give your agent work first").
+ */
+describe("w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts (W8i-rw-blockerlength)", () => {
+  it("four accepted tasks whose kept work is gone and a draft: the start check and POST /sessions say one line within 100 characters with drafts 1; the same after a restart; with the draft cancelled, no drafts", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-keptgone-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Recipes", goal: "A recipe site" });
+      const titles = [
+        "Write the offline note in offline.md",
+        "Rewrite the whole help page so that every step has its own picture",
+        "Move the photos of every recipe into one folder and rename them all",
+        "Add a print button to each recipe page that prints only the recipe",
+      ];
+      for (const title of titles) {
+        const task = await client.createTask(project.id, {
+          title,
+          outcome: "the site has it",
+          specialist: "coder",
+        });
+        await rt.store.task.patch(task.id, {
+          status: "done",
+          reason: PR_KEPT_GONE_REASON,
+        } as never);
+      }
+      const draft = await client.createTask(project.id, {
+        title: "Write the contact page",
+        outcome: "contact.md says how to write to us",
+        specialist: "coder",
+      });
+      await rt.store.task.patch(draft.id, { status: "draft" } as never);
+      const sentence =
+        'Nothing can run: the kept work of "Write the offline note…" and 3 more is gone; Redo them in Tasks.';
+      const expectBlocked = async () => {
+        const check = await client.startCheck(project.id);
+        expect(check.blocked).toMatchObject({ sentence, holds: "kept_gone", drafts: 1 });
+        expect(check.blocked?.sentence.length ?? 0).toBeLessThanOrEqual(100);
+        const refused = await client
+          .startSession({ agentId: rt.agent.id, projectId: project.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => describeError(e),
+          );
+        expect(refused).toBe(sentence);
+      };
+      await expectBlocked();
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await expectBlocked();
+      await rt.store.task.patch(draft.id, { status: "cancelled" } as never);
+      const check = await client.startCheck(project.id);
+      expect(check.blocked).toMatchObject({ sentence, holds: "kept_gone" });
+      expect(check.blocked?.drafts).toBeUndefined();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-ma-askquote, W8i-wnc-quoteregex's sibling): a stored result's
+ * ask form ('"X" waits for your answer: use your API key? The card is in the Inbox.') is read as
+ * it is now once its card is answered (`resultAfterWait`). Its pattern took the quoted title as
+ * `"[^"\n]*"`, so a title with double quotes of its own was found mid-name and the rewrite cut it
+ * ('"Fix the "SaveWent on with your API key."'). Now the project's titles are matched whole.
+ */
+describe("w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote)", () => {
+  for (const answer of ["Use API key", "Wait"] as const)
+    it(`a stored '"Fix the "Save" button" waits for your answer' after ${answer}: GET /projects/:id/summary's Last result says the whole sentence anew; the same after a restart`, async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-askquote-"));
+      const env = { FORERUNNER_HOME: home };
+      const persisted = {
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      };
+      let { rt, client } = await composeWithRolePlayer({}, persisted);
+      try {
+        const project = await client.createProject({ name: "Quote page", goal: "A quote page" });
+        const title = 'Fix the "Save" button';
+        await client.createTask(project.id, {
+          title,
+          outcome: "the Save button saves",
+          specialist: "coder",
+        });
+        // The stop's ask card, as `ensureAskCard` files it (no project, no task), answered.
+        const until = new Date(Date.now() + 3 * 3_600_000).toISOString();
+        const card = await rt.store.humanRequest.insert({
+          human_id: rt.human.id,
+          project_id: null,
+          task_id: null,
+          session_id: null,
+          kind: "approval",
+          why: "Your Claude subscription reached its usage limit. Use your API key until then?",
+          steps: [],
+          options: ["Use API key", "Wait"],
+          blocking: false,
+          risk: "low",
+          change_card: {
+            key: "credential:ask",
+            credential_kind: "subscription",
+            reason: "limit",
+            until,
+          },
+        } as never);
+        await rt.store.humanRequest.answer(card.id, card.version, answer, rt.human.id);
+        const ask = `"${title}" waits for your answer: use your API key? The card is in the Inbox.`;
+        const row = await rt.store.project.mustGet(project.id);
+        await rt.store.project.patch(project.id, {
+          summary_cache: {
+            ...(row.summary_cache as object),
+            last_session: {
+              id: "s-w8i-askquote",
+              summary: `Stopped: your Claude subscription reached its usage limit. ${ask}`,
+              stop_reason: "credential_limit",
+              ended_at: new Date(Date.now() + 60_000).toISOString(),
+              spent_usd_micro: 0,
+            },
+          },
+        } as never);
+        const expectRead = async () => {
+          const last = (await client.projectSummary(project.id)).lastSession?.summary ?? "";
+          expect(last).not.toContain("The card is in the Inbox");
+          // Before: 'Stopped: ... "Fix the "SaveWent on with your API key.'.
+          if (answer === "Use API key")
+            expect(last).toBe(
+              "Stopped: your Claude subscription reached its usage limit. Went on with your API key.",
+            );
+          else
+            expect(last).toMatch(
+              /^Stopped: your Claude subscription reached its usage limit\. "Fix the "Save" button" waits until \S+/,
+            );
+        };
+        await expectRead();
+        await settleSessions(rt);
+        await rt.close();
+        ({ rt, client } = await composeWithRolePlayer({}, persisted));
+        await expectRead();
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    }, 120_000);
 });

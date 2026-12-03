@@ -138,8 +138,36 @@ export async function syncAnsweredCards(deps: AnsweredCardsDeps): Promise<Answer
     }
     applied++;
     logger.info("answered change card applied", { id: p.id, status: r.status });
+    // w8i-redo-minor-b (W8i-wnc-answered, design section 3.8): the card's answered line says what
+    // changed (`change_card.applied`, the change's sentence); before, 'You answered "yes".'.
+    await recordApplied(deps.store, row, r.sentence ?? null).catch((e) => {
+      logger.warn("could not record the change on its card", {
+        id: p.id,
+        error: errorMessage(e),
+      });
+    });
   }
   return { applied, cancelled, refused };
+}
+
+/**
+ * w8i-redo-minor-b (W8i-wnc-answered): an approval the executor applied, recorded on its card
+ * (`change_card.applied`: the change's past-tense sentence, or the card's own when the result
+ * carries none) so the Inbox's answered line says what changed, as a Yes given in Chat does.
+ */
+async function recordApplied(
+  store: Pick<StateStore, "humanRequest">,
+  row: HumanRequestRow,
+  sentence: string | null,
+): Promise<void> {
+  const fresh = await store.humanRequest.get(row.id);
+  if (fresh?.status !== "answered") return;
+  const card = (fresh.change_card ?? {}) as JsonObject;
+  const said = sentence?.trim() || (typeof card.sentence === "string" ? card.sentence.trim() : "");
+  if (!said || card.applied === said) return;
+  await store.humanRequest.update(fresh.id, fresh.version, {
+    change_card: { ...card, applied: said },
+  });
 }
 
 /**

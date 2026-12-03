@@ -618,7 +618,14 @@ session waits to go on (a `waiting` entry in Working now), the Last result's sto
 now)." (`pointAtWorkingNow`), the rest of the result as written. The Inbox's Done line of a Yes
 that was not applied (`change_card.not_applied` or the executor's `verdict: refused`) is the
 card's line alone, with no "Done:". Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px),
-`test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel".
+`test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel". In Inbox > Answered
+that line keeps the amber of its first place (`answered-line` with `data-not-applied`; before,
+the list's grey, as an answer that was done; w8i-redo-minor-b, W8i-wnc-notapplied), and a change
+card's Yes that was applied reads the change's sentence ("Done: Set who merges ... after
+review."; before, 'Done: You answered "yes".'; W8i-wnc-answered), in the Done line and under
+Answered, without the spoken "Undo." the daemon drops (`withoutSpokenUndo`, review fixup B1).
+A paused card's cut replies are its "Where it stopped" list (`request-list`), its body two
+sentences (W8i-tc-replycut, review fixup B2). Tests: `test/redo-minor-b-w8i.test.tsx`.
 w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refusals as the daemon
 does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
 Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`
@@ -1217,6 +1224,26 @@ key`), a row opening the session's page, **Show older sessions** sending the dae
 appending, a session ending after older pages were shown keeping every row once and in order with Show older going on from the oldest shown, the working row following the session's frames, the empty state, the chat line with
 **Open Chat**, the Overview's **All N sessions** from two sessions on, the session page's **All
 sessions** and **Tasks in this session** opening the task's drawer, the running task's CHF following the session's spend (one read for bookings close together, none for a frame that moves nothing), and a planning call's page.
+
+No jsdom test may reach `node:sqlite` (w8i-redo-minor-b, W8i-tc-uiguard): Vite in jsdom refuses
+any Node built-in it is asked to bundle, a dynamic `import()` included ("Cannot bundle built-in
+module "node:sqlite" imported from packages/state/src/db/sqlite.ts"), and every case of the file
+fails. It happened twice in w8i-tests-carried, when a runtime module the fake daemon imports
+gained a value import from `@forerunner/state`'s index. `test/browser-imports.test.ts` walks every
+test file without `// @vitest-environment node` through its value imports, re-exports and dynamic
+imports (relative paths and `@forerunner/*` packages) and names the chain it finds, for example
+`active-project.test.tsx -> helpers.tsx -> fake-daemon.ts -> request-words.ts ->
+packages/state/src/index.ts -> packages/state/src/db/sqlite.ts -> node:sqlite`. A runtime module
+the fake daemon needs takes its types from `@forerunner/state` with `import type`, or moves the
+value it needs into a module with no Node imports.
+
+Every doc comment in apps/ui/src sits on its member (w8i-redo-minor-b, W8i-rw-jsdoc): a block
+followed at once by another documents nothing in the editor. SummaryTab.tsx's Overview doc is on
+`SummaryTab` and its On GitHub doc on `OnGitHub`, `withKeys` and `ON_GITHUB_CHANGED` keep their
+own, as do Conversation.tsx's `Conversation`, SessionPage.tsx's `SessionPage`, IntakeBanner.tsx's
+`planningFailedLine` and DevicesSection.tsx's `splitDevices`; the client's `modelSettings` has one
+doc. packages/runtime/test/redo-words-w8i.test.ts checks every .ts and .tsx file of apps/ui/src
+and packages/<name>/src.
 
 The Vitest suite runs with CI's environment on every machine (`setupFiles` starts with
 `testenv/src/ci-env.ts`: no git identity, `FORCE_COLOR=1`; testing.md, "Tests run as CI runs
@@ -2872,7 +2899,12 @@ warnings and messages, suppressed inside quiet hours.
   forms), its card in `cardFor` and its inverse in `inversePlan` (`change-card.ts`), the fake
   PC's `executeOnPc` in `test/fake-state-service.ts`, and tests in `mobile-intent.test.ts`
   and `mobile-change-card.test.ts`. The PC's registry (`packages/commands`) must know the
-  command; the phone never has the last word.
+  command; the phone never has the last word. Amounts on a card go through `chfShort`: two
+  decimals always ("CHF 15.00"), as the daemon's `chfExact`, and a project budget of 0 reads
+  "no budget" (later #43). w8i-redo-minor-b (W8h-wr7-mobilechf): it dropped ".00" ("the current
+  budget to CHF 15"), and the fake state service's monthly cap card said "From CHF 150 to CHF
+  250"; `mobile-remote.test.tsx` checks the card on screen, the card the phone leaves at the
+  state service and the Inbox's.
 - **A new shell command**: a `#[tauri::command]` in `commands.rs`, its name in
   `generate_handler!` (`lib.rs`), a wrapper in `shell-bridge.ts`, and a unit test in the
   Rust module. Errors cross the bridge as strings without key material. Anything that signs
@@ -4117,12 +4149,40 @@ These cases run the UI's own client against the real daemon (no UI source change
   "kept_gone"` (the Start dialog then says no "Give your agent work first"); `fakeResetAt` reads a reset on another
   day ("until Tue 1 Dec, 09:30"), so the stopped bar's `monthKeptAtSentence` is said with the day. Test:
   redo-words-w8i.test.tsx 'w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project'.
+- apps/ui/src/pages/project/StartSessionDialog.tsx and apps/ui/test/fake-daemon.ts (w8i-redo-minor-b,
+  W8i-rw-blockerlength): beside the kept-gone blocker (one task and a count, at most 100 characters) the dialog keeps
+  a Make ready hint when the blocker says the project has drafts (`blocked.drafts`: "Or click Make ready on your
+  draft on the Tasks tab.", or "on one of your 2 drafts"); `start-session-make-ready`. The fake counts the
+  project's drafts as the daemon's start gate does. Before, the hint went with "Give your agent work first", so a
+  project with a draft was told only to Redo. Test: redo-minor-b-w8i.test.tsx 'the kept-gone blocker is one line and
+  keeps the Make ready hint'; real twin in real-daemon.test.ts.
 - apps/ui/src/pages/SettingsPage.tsx `SettingChangeDialog` (w8i-redo-words, W8g-jt2-stale): a close (×, Escape,
   Cancel) while a Yes or No is on its way reads the rows again once that answer returns (`inFlight`), besides the
   read at the close. Before, the only read came at the close, before the change was applied, so the row kept the
   old value ("Wait for my Start") after the Yes had set it. Test: settings-all.test.tsx 'Yes, then × before its
   answer returns: exactly one answer, the yes, and the setting is changed' (it now asserts the daemon's value and
   the row; before, only the single tap).
+- apps/ui/test/fake-daemon.ts `intakeOf(projectId)` (w8i-redo-minor-b, W8g-jt2-fakeclosed): every intake status the
+  fake answers (GET /projects/:id/intake, Close, Retry, Add to it in the background) says `wait` and `note` (null when
+  there is none) and `closed` (false unless the person closed the nothing-new line), as the daemon's
+  `intakeStatusView`. Before, no plan yet, drafting, a filed card and Retry left the three out. Test:
+  redo-minor-b-w8i.test.tsx; the real twin is real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the intake status always
+  says closed, note and wait'.
+- apps/ui/test/fake-daemon.ts `notOffered` and fake-tasks.ts `actionTarget` (w8i-redo-minor-b, W8h-ghw3-fakecode): a
+  task action the row does not offer (Mark done included) is answered as the daemon's error mapping answers its
+  `validation` refusal (ADR 0025): 409, code "conflict", `details.cause: "validation"`, the refusal's `reason`
+  (`not_offered`, or `taking_out` for Redo while the work is taken out) and, for an action the status does not offer,
+  the task as it is now in `details.task`, which TasksTab's `changedMeanwhile` puts in the row and the dialog. Before,
+  the fake's Mark done refusal said the code "validation" (the review item read the runtime's code, which the wire
+  never carries) and no refusal carried details, so a dialog whose row changed meanwhile kept offering Mark done.
+  Tests: redo-minor-b-w8i.test.tsx (the client and the Tasks tab's dialog); the real twin is real-daemon.test.ts
+  'w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now'.
+- apps/ui/test/fake-daemon.ts GET /projects/:id/summary (w8i-redo-minor-b, W8i-rw-fakebeside): the Last result is
+  read beside Next with the runtime's own `lastResultBesideNext` (session/github-wait.ts), as views.ts does, so a
+  waiting pull request's sentence Next says word for word is said once, in Next, and the Last result keeps 'Did 1
+  task: "X". Its pull request waits for GitHub.'. Before, the fake sent the stored text as it was and its Overview
+  said the sentence twice. Tests: redo-minor-b-w8i.test.tsx (the route and the Overview); the real twin is
+  real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once'.
 
 **One Loading line while the first /health is on its way (w8i-redo-minor-a, W8h-od3-blank, 2026-12-03).**
 Shell.tsx shows `<Loading what="Forerunner" />` ("Loading Forerunner…", testid `shell-loading`) in the main area

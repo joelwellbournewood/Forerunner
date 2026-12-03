@@ -388,14 +388,13 @@ describe("syncLateApprovals: a hooks approval answered after its session ended",
         agentId: w.alice,
         projectId: w.project,
         trigger: "message",
-        reason: `approval answered (request ${req.id})`,
+        // w8i-redo-minor-b (W8i-ma-reasonids): the id is its own field, not in the reason.
+        reason: "approval answered",
         approvalRequestId: req.id,
       },
     ]);
     // The follow-up found the task `ready`, with the answer as the reason of the move.
-    expect(port.seen).toEqual([
-      { status: "ready", reason: `approval answered (request ${req.id}): delete_repo` },
-    ]);
+    expect(port.seen).toEqual([{ status: "ready", reason: "approval answered: delete_repo" }]);
     // ...and its re-made call took the answer: one execution, the task done, no new question.
     expect(exec.runs).toEqual(["run-1", "run-2"]);
     expect((await w.store.task.mustGet(task.id)).status).toBe("done");
@@ -453,7 +452,8 @@ describe("syncLateApprovals: a hooks approval answered after its session ended",
     expect(port.requests).toEqual([]);
     const refused = await w.store.task.mustGet(task.id);
     expect(refused.status).toBe("needs_human");
-    expect(refused.reason).toBe(`human refused delete_repo (request ${req.id})`);
+    // W8i-ma-reasonids: no request id in the stored reason.
+    expect(refused.reason).toBe("human refused delete_repo");
     expect(refused.author_human).toBe(w.human);
     expect(card(await w.store.humanRequest.mustGet(req.id))).toMatchObject({ outcome: "refused" });
     const audit = await auditRows(w);

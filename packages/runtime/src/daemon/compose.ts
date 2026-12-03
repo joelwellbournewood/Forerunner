@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync as fileExists, mkdirSync } from "node:fs";
@@ -312,7 +313,6 @@ import {
   fileCursorStore,
   GitHostWatcher,
 } from "../session/githost-watcher.ts";
-import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "../session/github-wait.ts";
 import { waitedForCredential } from "../session/grant-readmit.ts";
 import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
@@ -347,7 +347,10 @@ import {
 } from "../session/prepared-work.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
-import { lastRunHere } from "../session/review-pending.ts";
+import {
+  forgetGoneKeptWork as forgetGoneKeptWorkIn,
+  lastRunHere,
+} from "../session/review-pending.ts";
 import {
   SessionRunner,
   type SessionRunnerDeps,
@@ -1275,6 +1278,18 @@ export interface RuntimeApp {
   pricingTable: () => PricingTable;
   /** Estimate-versus-actual learning the planner consumes (spec I). */
   estimates: EstimateModel;
+  /**
+   * w8i-tests-carried (W8h-st5-ba7): fold what changed since the estimates last read the store,
+   * before a figure is priced; inside `oneEstimateRead`, once for the whole read.
+   */
+  refreshEstimates: () => Promise<void>;
+  /**
+   * w8i-redo-minor-b (W8i-tc-tidy NB7): runs `fn` as one read of the store: the estimates are
+   * refreshed at its first start check, plan card or reader and not again inside it (the daemon
+   * wraps each GET in it). Before, GET /inbox refreshed them once for its plan cards and once per
+   * card's start check on every poll, and GET /kill once per stopped project.
+   */
+  oneEstimateRead: <T>(fn: () => Promise<T>) => Promise<T>;
   /**
    * Desktop control (spec L.4, S.32; ADR 0021): the one controller per daemon behind the six
    * `desktop_*` tools, the per-human allowlist store and the adapter detection the status
@@ -2824,13 +2839,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * task closed outside a session, one that Redo or Try again opened again) before a figure is
    * priced. A failure is logged; the figures then stay as they were.
    */
-  const refreshEstimates = async () => {
-    try {
-      await estimates.refresh(store);
-    } catch (e) {
-      logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
-    }
+  // w8i-redo-minor-b (W8i-tc-tidy NB7): one refresh per read (a GET), whatever it prices.
+  const estimateReads = new AsyncLocalStorage<{ refreshed?: Promise<void> }>();
+  const refreshEstimates = async (): Promise<void> => {
+    const read = estimateReads.getStore();
+    if (read?.refreshed) return read.refreshed;
+    const refreshed = (async () => {
+      try {
+        await estimates.refresh(store);
+      } catch (e) {
+        logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
+      }
+    })();
+    if (read) read.refreshed = refreshed;
+    return refreshed;
   };
+  const oneEstimateRead = <T>(fn: () => Promise<T>): Promise<T> => estimateReads.run({}, fn);
 
   // Git host and the PR executor.
   const ghToken = await vault.get(SECRET_NAMES.github);
@@ -2950,6 +2974,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           : (await store.billingSource.get(billingSourceId))?.kind) ?? null,
       pricing: pricingTable,
     }),
+    // w8i-redo-minor-b (W8i-ma-reviewusd): the session review says money at the day's rate.
+    chfPerUsd,
   });
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
@@ -4376,9 +4402,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * switch from the human's prefs, one handover entry per flagged project. Run at compose,
    * before every scheduler tick (so a settings change by any route, command or device takes
    * effect at the next tick) and by the project settings route.
+   *
+   * w8i-redo-minor-b (W8i-ma-jobzone): the weekly model watch, its reminders and the memory
+   * consolidation are registered here too, with the zone as it is now. Before, compose
+   * registered them once with the zone the person row had at start. Their due time reads no
+   * zone ("every N minutes"; the last run is kept apart, so registering again is safe), but the
+   * registered zone is what the scheduler lists for them.
    */
   const refreshJobSchedules = async (target: Scheduler): Promise<JobSchedules> => {
     const h = await store.human.mustGet(human.id);
+    scheduleModelWatch(target, { timezone: h.timezone });
+    // A model watch report the human put off ("remind me") is asked again when due (U-035).
+    scheduleModelWatchReminders(target, { timezone: h.timezone });
+    // Weekly memory consolidation (spec G.4): report only; the human applies it from the inbox.
+    scheduleMemoryConsolidation(target, { timezone: h.timezone });
     const cal = calibrationSettingsOf(h.notify_prefs);
     scheduleCalibration(target, {
       timezone: h.timezone,
@@ -4404,27 +4441,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   /** W8g-sm2-holdgone: see `RuntimeApp.forgetGoneKeptWork`. Never throws for the reader. */
   const forgetGoneKeptWork = async (projectId: string): Promise<void> => {
     try {
-      const waiting = (
-        await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
-      ).filter((t) => t.reason === PR_WAITS_REASON);
-      if (!waiting.length) return;
-      // A session of the project may be opening one now (its hold goes before its reason).
-      const running = await store.session.list(
-        { project_id: projectId, status: ["planned", "running"] } as never,
-        { limit: 1 },
-      );
-      if (running.length) return;
       // Only work this computer kept: the other computer's is there, not gone.
-      for (const t of waiting) {
-        if (executor.keepsWorkFor(t.id)) continue;
-        if (!(await lastRunHere(store, t.id, claimHolder.deviceId))) continue;
-        // fixup-w8g-start-tail (review): read again just before, so a session that opened it
-        // since (its reason changed) is never marked gone. A session still opening it sets its
-        // own reason after this one (`openOrKeepWaiting`), so the pull request's words win.
-        const now = await store.task.get(t.id);
-        if (now?.status === "done" && now.reason === PR_WAITS_REASON)
-          await store.task.patch(t.id, { reason: PR_KEPT_GONE_REASON });
-      }
+      await forgetGoneKeptWorkIn(store, projectId, {
+        keepsWorkFor: (taskId) => executor.keepsWorkFor(taskId),
+        deviceId: claimHolder.deviceId,
+      });
     } catch (e) {
       logger.info("kept work not checked", { projectId, error: errorMessage(e) });
     }
@@ -5848,11 +5869,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       });
     },
   });
-  scheduleModelWatch(scheduler, { timezone: human.timezone });
-  // A model watch report the human put off ("remind me") is asked again when due (U-035).
-  scheduleModelWatchReminders(scheduler, { timezone: human.timezone });
-  // Weekly memory consolidation (spec G.4): report only; the human applies it from the inbox.
-  scheduleMemoryConsolidation(scheduler, { timezone: human.timezone });
+  // The weekly model watch, its reminders and the memory consolidation are registered with the
+  // other jobs, in the zone as it is now, by `refreshJobSchedules` (at compose, below, and before
+  // every tick; W8i-ma-jobzone).
   // The command registry (spec Q): every change by chat, voice, the UI or the phone runs here.
   // session.start reports the scheduler's outcome; the undo of a start that only queued drops
   // the waiting request (ADR 0036), of a start still running stops that session only, and of
@@ -6507,7 +6526,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ...resumeStart,
       }),
       // A session review that needed the human (U-033): acknowledge, or correct the summary.
-      sessionReviews: await syncSessionReviewAnswers({ store, clock, humanId: human.id }),
+      // w8i-redo-minor-b (W8i-ma-reviewusd): its correction says money at the day's rate.
+      sessionReviews: await syncSessionReviewAnswers({
+        store,
+        clock,
+        humanId: human.id,
+        chfPerUsd,
+      }),
       // An approved session plan (spec J.6, J.7; ADR 0053) becomes a "message" start bound to
       // that plan; the scheduler keeps one session per agent. A CLI one-shot
       // (`startServices: false`) is no place to start a session from: the daemon does it.
@@ -7490,6 +7515,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     modelConfig: () => modelConfig.get(),
     pricingTable: () => pricingTable,
     estimates,
+    refreshEstimates,
+    oneEstimateRead,
     desktop: { controller: desktopController, allowlist: desktopAllowlist, detect: desktopDetect },
     data: { assets: dataAssets, importer: dataImporter },
     sources,

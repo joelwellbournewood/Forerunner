@@ -1176,7 +1176,6 @@ export class RepositoryUse {
     return accessSentence(repo.locator, access);
   }
 
-  /** The project's GitHub repository, as the index keys it; null for a folder or none. */
   /**
    * L4i-left-5 (wave 8): the project's repository as the Overview's lines name it (`owner/name`,
    * however the person typed it), or null when it has none on GitHub.
@@ -1185,6 +1184,7 @@ export class RepositoryUse {
     return this.repositoryOf(project)?.locator ?? null;
   }
 
+  /** The project's GitHub repository, as the index keys it; null for a folder or none. */
   private repositoryOf(
     project: Pick<ProjectRow, "repos">,
   ): { ref: RepoRef; locator: string; key: string } | null {

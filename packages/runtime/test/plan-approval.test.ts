@@ -258,7 +258,8 @@ describe("syncPlanApprovals", () => {
         trigger: "message",
         // d1109-starts-engine (S-1): Approve and start on a session plan is the person's start.
         by: "person",
-        reason: `plan approved (request ${req.id})`,
+        // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the reason.
+        reason: "plan approved",
         planApproved: planId,
         // The cap of the session that filed the plan: the follow-up cuts it as the human saw.
         budgetUsdMicro: 1_000_000,

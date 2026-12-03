@@ -150,7 +150,6 @@ export function torchFile(profile: InstalledProfile, helpersDir = DEFAULT_HELPER
   return join(helpersDir, `torch-${profile}.txt`);
 }
 
-/** pip itself, hashed. */
 /** setuptools, hashed: what the source builds are built against (no isolated build env). */
 export function buildToolsFile(helpersDir = DEFAULT_HELPERS_DIR): string {
   return join(helpersDir, "build-tools.txt");
@@ -226,6 +225,7 @@ export function withTorchBlock(source: string, lines: string[]): string {
   return [...all.slice(0, a + 1), ...lines, ...all.slice(b)].join("\n");
 }
 
+/** pip itself, hashed. */
 export function pipFile(helpersDir = DEFAULT_HELPERS_DIR): string {
   return join(helpersDir, "pip.txt");
 }

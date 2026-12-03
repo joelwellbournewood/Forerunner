@@ -87,6 +87,8 @@ export interface CalibrationVariantResult {
   /** What the mechanical checks said before the critic looked. */
   mechanical: EvalTaskResult["status"];
   summary: string;
+  /** The review run's error when it did not complete (`ReviewOutput.runError`, W8i-tc-heldreason). */
+  runError?: { code: string; message: string };
 }
 
 export interface CalibrationTaskRow {
@@ -237,6 +239,7 @@ function variantResult(
     durationMs: out.durationMs,
     mechanical,
     summary: out.summary,
+    ...(out.runError ? { runError: out.runError } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "@forerunner/platform/paths";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve, toPosix } from "@forerunner/platform/paths";
 import { describe, expect, it } from "vitest";
 import { heldLabel } from "../src/daemon/held-display.ts";
 import { monthKeptAtSentence } from "../src/daemon/start-words.ts";
@@ -231,24 +231,52 @@ describe("w8i-redo-words, wave 8: the stopped bar's kept Continue sentence alway
  * keepsWorkFor's and forgetGoneKeptWork's did when they were put between another member's doc and
  * that member. Before: compose.ts kept four such orphans (composeRuntime's, refuseRemovedProject's,
  * credentialWaits' and continuations') and runner.ts one (claimLostLine's).
+ *
+ * w8i-redo-minor-b (W8i-rw-jsdoc): the guard read three files, and 32 more such pairs stood in
+ * the rest of the sources (task-words.ts's budgetPauseLabelOf doc above REVIEW_WAITS_LABEL_START,
+ * api-types.ts's waitBlock doc above switchLine, server.ts's startsWaitOf and liveSessionView
+ * docs, request-words.ts's credentialRefused doc above credentialAsk, SummaryTab.tsx's Overview
+ * and On GitHub docs, ...). It now reads every .ts and .tsx file under packages/<name>/src and
+ * apps/ui/src. A file's or a section's overview is kept apart from the first member's doc by a
+ * blank line.
  */
-describe("w8i-redo-words, wave 8: every doc comment sits on its member (W8h-st2-doccomments)", () => {
-  const orphans = (path: string) => {
-    const lines = readFileSync(resolve(import.meta.dirname, path), "utf8").split("\n");
+describe("w8i-redo-words, wave 8: every doc comment sits on its member (W8h-st2-doccomments, W8i-rw-jsdoc)", () => {
+  const repo = resolve(import.meta.dirname, "../../..");
+  const orphans = (file: string) => {
+    const lines = readFileSync(file, "utf8").split("\n");
     const found: string[] = [];
     for (let i = 0; i < lines.length - 1; i++) {
       const at = (lines[i] ?? "").trim();
       const ends = at === "*/" || (at.startsWith("/**") && at.endsWith("*/"));
       if (ends && (lines[i + 1] ?? "").trim().startsWith("/**"))
-        found.push(`${path}:${i + 1}: ${(lines[i + 2] ?? "").trim().slice(0, 70)}`);
+        found.push(
+          `${toPosix(relative(repo, file))}:${i + 1}: ${(lines[i + 2] ?? "").trim().slice(0, 70)}`,
+        );
     }
     return found;
   };
-  it.each([
-    "../src/daemon/compose.ts",
-    "../src/session/runner.ts",
-    "../../capabilities/src/githost/pr-executor.ts",
-  ])("%s has no doc comment followed at once by another", (path) => {
-    expect(orphans(path)).toEqual([]);
+  const sources = (): string[] => {
+    const roots = readdirSync(join(repo, "packages"))
+      .map((name) => join(repo, "packages", name, "src"))
+      .filter((dir) => existsSync(dir));
+    roots.push(join(repo, "apps", "ui", "src"));
+    return roots.flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((f) => /\.tsx?$/.test(f) && !f.split(/[\\/]/).includes("node_modules"))
+        .map((f) => join(root, f)),
+    );
+  };
+  it("no .ts or .tsx source file has a doc comment followed at once by another", () => {
+    const files = sources();
+    // The scan reads the whole tree: the files the first guard named are among them.
+    expect(files.length).toBeGreaterThan(500);
+    for (const named of [
+      "packages/runtime/src/daemon/compose.ts",
+      "packages/runtime/src/session/runner.ts",
+      "packages/capabilities/src/githost/pr-executor.ts",
+      "apps/ui/src/pages/project/SummaryTab.tsx",
+    ])
+      expect(files.map((f) => toPosix(relative(repo, f)))).toContain(named);
+    expect(files.flatMap(orphans)).toEqual([]);
   });
 });

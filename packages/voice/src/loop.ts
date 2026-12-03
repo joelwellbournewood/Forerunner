@@ -207,7 +207,6 @@ export class VoiceLoop {
    * opens its capture. A press always counts.
    */
   private queuedPressValue = false;
-  /** The words of a turn cut short by a queued press, for the next turn's model call. */
   /**
    * The words of a turn cut short by a queued press, owned by the turn that press opens
    * (`forTurn`): only that turn's model call gets them; when that turn fails or ends without a

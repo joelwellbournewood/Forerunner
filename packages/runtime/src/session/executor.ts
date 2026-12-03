@@ -1488,8 +1488,15 @@ export class LoopTaskExecutor implements TaskExecutor {
     // (the drawer's run line read CHF 0.00 until the end); the end writes the run's own total.
     let liveRunCost = 0;
     let liveRunWrites: Promise<void> = Promise.resolve();
+    // w8i-redo-minor-b (W8i-tc-replycut): the run's replies cut off at their length limit, for
+    // its handoff (a paused run's card names them).
+    const replyCut = { times: 0, costUsdMicro: 0 };
     const onEvent = (ev: RunEvent) => {
       this.deps.onEvent?.(task.id, ev);
+      if (ev.type === "reply_cut") {
+        replyCut.times++;
+        replyCut.costUsdMicro += Math.max(0, ev.costUsdMicro);
+      }
       if (ev.type === "model_call_end" && ev.costUsdMicro > 0) {
         liveRunCost += ev.costUsdMicro;
         const cost = liveRunCost;
@@ -1787,7 +1794,9 @@ export class LoopTaskExecutor implements TaskExecutor {
         : result.outcome === "completed" && result.wrapUpSent && parsed.leftToDo.length > 0
           ? "wrap_up"
           : null;
-    const handoff: RunHandoff | null = stoppedBy ? { ...parsed, stoppedBy } : null;
+    const handoff: RunHandoff | null = stoppedBy
+      ? { ...parsed, stoppedBy, ...(replyCut.times > 0 ? { replyCut: { ...replyCut } } : {}) }
+      : null;
     const outcome: TaskExecutionResult["outcome"] = askedPerson
       ? "needs_human"
       : handoff

@@ -284,6 +284,12 @@ export interface CriticDeps {
    * API-style source and the built-in table, as for the executor without a billing port.
    */
   fastMode?: () => Promise<CriticFastModeFacts> | CriticFastModeFacts;
+  /**
+   * w8i-redo-minor-b (W8i-ma-reviewusd, design section 5 rule 7): the day's rate (CHF per USD),
+   * read at each session review, for the figures the ledger did not convert. Absent: the
+   * default rate.
+   */
+  chfPerUsd?: () => number;
 }
 
 /** What the critic's fast-mode decision reads from the composition (ADR 0057). */
@@ -384,6 +390,7 @@ export class CriticService {
           tier: 0,
           persist,
           humanId: ctx.humanId ?? ctx.sessionToken.claims.ownerHumanId,
+          ...(this.deps.chfPerUsd ? { chfPerUsd: this.deps.chfPerUsd() } : {}),
         });
       }
       const out = await reviewTier0({
@@ -705,6 +712,9 @@ export class CriticService {
       durationMs: Math.max(0, Math.round(clock.monotonic() - t0)),
       costUsdMicro: result.costUsdMicro,
       outcome,
+      ...(outcome !== "completed" && result.error
+        ? { runError: { code: result.error.code, message: result.error.message } }
+        : {}),
       patterns: [],
       lessonProposals: [],
       promptVersion: this.deps.prompt.promptVersion,

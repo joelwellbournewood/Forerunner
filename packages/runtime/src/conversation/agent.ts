@@ -2597,14 +2597,18 @@ export class ConversationAgent {
     // text and no command claimed a change that never happened). L3-left-11: a turn its time
     // limit cut off says so in one sentence with what to do, never "(run timeout)". L4-creds-4:
     // every other failure is one sentence by its code, never the error's own message.
-    let failedTurn: { askAgain: boolean } | null = null;
+    let failedTurn: { askAgain: boolean; link?: { label: string; to: string } } | null = null;
     if (!reply && !stopped) {
       if (result && result.outcome !== "completed") {
         const failure = failureReply(
           result.outcome === "timeout" ? { ...result.error, code: "timeout" } : result.error,
         );
         reply = failure.text;
-        failedTurn = { askAgain: failure.askAgain };
+        failedTurn = {
+          askAgain: failure.askAgain,
+          // W8i-ma-failurelink: "check it in Settings" opens Settings.
+          ...(failure.link ? { link: failure.link } : {}),
+        };
       } else
         reply = results.some((r) => r.status === "done" || r.status === "partial")
           ? "Done."
@@ -2785,6 +2789,9 @@ export class ConversationAgent {
         // L4-creds-4: a reply that says the answer failed; Ask again under it where the same
         // line could get an answer now.
         ...(failedTurn?.askAgain ? { failed: true } : {}),
+        // w8i-redo-minor-b (W8i-ma-failurelink): the link under it, kept so the conversation
+        // shows it again (`readTranscript`'s `link`).
+        ...(failedTurn?.link ? { link: failedTurn.link } : {}),
         // C5-left-3: the hold reply keeps its one-off press, so the conversation shows it.
         ...(heldOneOff ? { oneOff: heldOneOff } : {}),
       } as never,
@@ -2804,6 +2811,7 @@ export class ConversationAgent {
       footer,
       offer: lineUnder,
       ...(heldOneOff ? { oneOff: heldOneOff } : {}),
+      ...(failedTurn?.link ? { link: failedTurn.link } : {}),
     };
   }
 

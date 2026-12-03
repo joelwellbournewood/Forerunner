@@ -348,6 +348,9 @@ function mergeOfRecord(
   }
 }
 
+/** fixup-w8-feed-tail (W8d-left-8): the last listing's docs count, beside the project's files. */
+export const DOCS_WAITING_FILE = "docs-waiting.json";
+
 /**
  * A repository project's pull requests that wait for the person, and the person's Merge in the
  * app (merge-in-app, the owner's decision of 2026-11-02: "you press Merge" with a one-click Merge
@@ -371,9 +374,6 @@ function mergeOfRecord(
  * after a restart too. A docs pull request merges as it is on GitHub now (`mergeAsIs`), never
  * unattended in either mode.
  */
-/** fixup-w8-feed-tail (W8d-left-8): the last listing's docs count, beside the project's files. */
-export const DOCS_WAITING_FILE = "docs-waiting.json";
-
 export class ProjectPullRequests {
   private readonly logger = log("pull-requests");
   private readonly running = new Set<Promise<unknown>>();

@@ -32,7 +32,7 @@ import {
   TASK_PROPOSAL_KEY,
   TASK_PROPOSAL_OPTIONS,
 } from "./task-proposal-words.ts";
-import { withoutNoActionGiven } from "./task-words.ts";
+import { plainPlurals, withoutIds, withoutNoActionGiven } from "./task-words.ts";
 
 /*
  * What an Inbox card says and offers (design §3.8, core-experience.md), with no store and
@@ -137,12 +137,6 @@ export interface RequestWordsContext {
    */
   credentialGoesOn?: string | null;
   /**
-   * d1109-cred-engine CE-8 (ADR 0120): a refused credential's card, read when it is shown: the
-   * refusal's category (never the provider's words), the person's rule at a stop, the credential
-   * that can take the work (null: none), and under 'ask' what the waiting work's next calls cost
-   * on the API key. The card says what the work does until a new one is saved.
-   */
-  /**
    * CE-7: an ask card's facts read when it is shown: the person's clock, whether their session
    * waits for this stop (it goes on by itself after a Wait), and when it goes on when their quiet
    * hours end later than the stop.
@@ -153,6 +147,12 @@ export interface RequestWordsContext {
     sessionWaits: boolean;
     goesOnAt?: string;
   } | null;
+  /**
+   * d1109-cred-engine CE-8 (ADR 0120): a refused credential's card, read when it is shown: the
+   * refusal's category (never the provider's words), the person's rule at a stop, the credential
+   * that can take the work (null: none), and under 'ask' what the waiting work's next calls cost
+   * on the API key. The card says what the work does until a new one is saved.
+   */
   credentialRefused?: {
     category: "signed_out" | "invalid_key" | "not_allowed" | "other" | null;
     rule: "wait" | "next" | "ask";
@@ -391,10 +391,29 @@ function changeCardOutcome(card: JsonObject, answer: unknown): string | null {
   if (verdict === "refused")
     return changeNotAppliedWords(card, (isRecord(answer) ? str(answer.reason) : null) ?? "");
   if (verdict === "confirmed") {
-    const sentence = str(card.sentence);
+    const sentence = withoutSpokenUndo(str(card.sentence) ?? "");
     return sentence ? cutWords(sentence, 160) : "Changed as you confirmed.";
   }
+  // w8i-redo-minor-b (W8i-wnc-answered, design section 3.8: the Done line says what happened): a
+  // Yes given in the Inbox, applied by the answer's sync, which records the change's sentence on
+  // the card (`change_card.applied`, answered-cards.ts); a No there changes nothing. Before, both
+  // read 'You answered "yes".' / 'You answered "no".'.
+  const applied = withoutSpokenUndo(str(card.applied) ?? "");
+  if (applied) return cutWords(applied, 160);
+  if (typeof answer === "string" && /^(no|reject)$/i.test(answer.trim()))
+    return "You said no; nothing changed.";
   return null;
+}
+
+/**
+ * A change's sentence without the spoken "Undo." it ends in for voice (the executor's
+ * `<description> Undo.`): the Inbox's answered line says the change alone (design section 5
+ * rule 6: never "Undo." as text; the change log keeps the word and Changes has the Undo). Review
+ * fixup of w8i-redo-minor-b (B1): the Done line and the Answered list read 'Raised the project
+ * budget for Birds from CHF 0.08 to CHF 3.00. ... Undo.', the word as text with no link.
+ */
+function withoutSpokenUndo(sentence: string): string {
+  return sentence.replace(/\s*\bUndo\.\s*$/, "").trim();
 }
 
 /**
@@ -870,10 +889,18 @@ function budgetCard(
       : null;
   const spendKept =
     spendPast && room ? spendPast.replace(/\.$/, `, keeping ${room} for its review.`) : spendPast;
-  const first = withChecksClause(
-    spendKept ?? (lists.length ? null : pausedWorkSentence(card, ctx.heldWork)),
-    card,
-  );
+  // w8i-redo-minor-b (W8i-tc-replycut): with no list of the run's own (it wrote no note), a reply
+  // cut off at its length limit is the one item under "Where it stopped", as it is after the
+  // note when there is one; the body stays what happened and what is next (design section 5
+  // rule 1: at most two sentences). Review fixup (B2): before, the body said it first, three
+  // sentences ('Two of its replies were cut off ... (CHF 0.07). It stopped before it wrote
+  // anything. Ready again once ...'), and not at all beside a spend sentence.
+  const cut = lists.length ? null : replyCutSentence(card);
+  const shownLists: RequestListWords[] = cut
+    ? [{ label: "Where it stopped", items: [cut] }]
+    : lists;
+  const unsaid = lists.length ? null : pausedWorkSentence(card, ctx.heldWork);
+  const first = withChecksClause(spendKept ?? unsaid, card);
   const second = stuck
     ? outer && card.question !== true
       ? "Its last run changed no file and left the same list, so it waits for you."
@@ -945,7 +972,7 @@ function budgetCard(
         : [],
     reply: "none",
     details: [],
-    ...(lists.length ? { lists } : {}),
+    ...(shownLists.length ? { lists: shownLists } : {}),
     outcome: null,
   };
 }
@@ -1026,10 +1053,10 @@ function pausedSpendSentence(card: JsonObject): string | null {
   }
 }
 
-/** A list's items as the card shows them: up to three, then "and N more" (design §5 rule 5). */
 /** w8i-tests-carried (W8e-left-66 b): what of a "Left to do" item the budget card shows whole. */
 const LEFT_ITEM_SHOWN = 400;
 
+/** A list's items as the card shows them: up to three, then "and N more" (design §5 rule 5). */
 function shownItems(items: readonly string[]): string[] {
   return [...items.slice(0, 3), ...(items.length > 3 ? [`and ${items.length - 3} more`] : [])];
 }
@@ -1067,7 +1094,11 @@ function pausedWorkLists(card: JsonObject): RequestListWords[] {
     ? card.left.filter((t): t is string => typeof t === "string" && t.trim() !== "")
     : [];
   const out: RequestListWords[] = [];
-  if (doneSaid) out.push({ label: "Where it stopped", items: [firstSentences(doneSaid)] });
+  // w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): a reply cut off at its length limit is
+  // where it stopped too, after its own note; a card with no list says it in its body instead.
+  const cut = replyCutSentence(card);
+  const stopped = [...(doneSaid ? [firstSentences(doneSaid)] : []), ...(cut ? [cut] : [])];
+  if (doneSaid) out.push({ label: "Where it stopped", items: stopped });
   // w8i-tests-carried (W8e-left-66 b): an item is shown whole up to 400 characters (before 220,
   // cut at a word); a longer one ends at its last whole sentence (`cutAtSentence`).
   const items = left
@@ -1076,8 +1107,33 @@ function pausedWorkLists(card: JsonObject): RequestListWords[] {
       return plain.length > LEFT_ITEM_SHOWN ? cutAtSentence(plain, LEFT_ITEM_SHOWN) : plain;
     })
     .filter(Boolean);
-  if (items.length) out.push({ label: "Left to do", items: shownItems(items) });
+  if (items.length) {
+    if (!doneSaid && cut) out.push({ label: "Where it stopped", items: stopped });
+    out.push({ label: "Left to do", items: shownItems(items) });
+  }
   return out;
+}
+
+const COUNT_WORDS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+
+/**
+ * w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): the run's replies cut off at their length
+ * limit (`reply_cut` on the card), with what those calls cost: "One of its replies was cut off at
+ * its length limit (CHF 0.05)." Before, the card never named them: live check 4's writer paid
+ * CHF 0.05 for a reply nothing of which could be used, and its card read only "It stopped before
+ * it wrote anything." Null when none was cut (and on a card of before).
+ */
+function replyCutSentence(card: JsonObject): string | null {
+  if (card.review_waits === true) return null;
+  const c = card.reply_cut;
+  if (!isRecord(c) || typeof c.times !== "number" || !(c.times >= 1)) return null;
+  const times = Math.round(c.times);
+  const chf = chfAt(c.cost_usd_micro, card.chf_per_usd);
+  const cost = chf ? ` (${chf})` : "";
+  const count = COUNT_WORDS[times - 1] ?? String(times);
+  return times === 1
+    ? `${count} of its replies was cut off at its length limit${cost}.`
+    : `${count} of its replies were cut off at their length limit${cost}.`;
 }
 
 /**
@@ -1832,6 +1888,12 @@ function genericCard(
 export const REBASE_CONFLICT_CARD_KEY = "githost:rebase_conflict";
 
 /**
+ * The key of a session review's card (`SESSION_REVIEW_KEY` in `@forerunner/critic`), spelled
+ * here: the UI bundles this module, and the critic package reaches node-only modules.
+ */
+export const SESSION_REVIEW_CARD_KEY = "critic:session_review";
+
+/**
  * W15-06 (w15-merge): the card of a conflict the agent could not resolve while it worked
  * (`PrTaskExecutor.conflict`). Before, it had no words of its own: its title was the first
  * sentence of its why cut at 80 characters ("…conflicts with main in index.html; the agent
@@ -2035,6 +2097,13 @@ export function requestWords(
             }
           : c,
     );
+    outcome = changeCardOutcome(card, r.answer) ?? lateApprovalOutcome(card);
+  } else if (key === SESSION_REVIEW_CARD_KEY) {
+    // w8i-redo-minor-b (W8i-ma-reviewusd, design section 5 rule 6): the review's findings under
+    // Details as a person reads them: no severity mark, plurals as the number says (a card
+    // stored before read '[high] Summary claims 2 task(s) done ...'), no ids.
+    words = genericCard(r);
+    words.details = r.steps.map((s) => plainPlurals(withoutIds(plainFinding(s)))).filter(Boolean);
     outcome = changeCardOutcome(card, r.answer) ?? lateApprovalOutcome(card);
   } else {
     words = genericCard(r);

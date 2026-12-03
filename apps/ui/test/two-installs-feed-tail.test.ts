@@ -5075,10 +5075,15 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const resultOf = async (projectId: string, sessionId: string) => {
+      // The Overview's Last result is the session page's, read beside Next (`overview`).
+      const resultOf = async (
+        projectId: string,
+        sessionId: string,
+        overview: (page: string) => string = (page) => page,
+      ) => {
         const last = (await bob.client.projectSummary(projectId)).lastSession?.summary ?? "";
         const page = (await bob.client.session(sessionId)).summary ?? "";
-        expect(last).toBe(page);
+        expect(last).toBe(overview(page));
         return page;
       };
       // A first session while GitHub answers: the repository's address is known here from now on.
@@ -5102,7 +5107,14 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       const cut = await startAndWait(bob, made.id, statuses);
       const waits = `${named}: their pull requests open at your next Start once GitHub answers.`;
       const expectWaits = async () => {
-        const text = await resultOf(made.id, cut);
+        // w8i-redo-minor-b (W8i-rw-groupedrepeat): the Overview's Last result says the grouped
+        // wait once, beside Next's lines for the three it names (before: the same as the page).
+        const text = await resultOf(made.id, cut, (page) =>
+          page.replace(
+            `Did 4 tasks: ${named}. ${waits}`,
+            `Did 4 tasks: ${named}. Their pull requests wait for GitHub.`,
+          ),
+        );
         expect(text, await statuses()).toContain(`Did 4 tasks: ${named}. ${waits}`);
         for (const title of FOUR) expect(text).not.toContain(prWaitsNext(title));
         expect(text).not.toContain("Nothing left.");
@@ -5300,6 +5312,94 @@ describe("w8i-redo-minor-a, wave 8: an unchanged hold is said once in the Last r
           `Done in bob's merged pull request #${bobPr.number}`,
         );
       }
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-ma-holdthin, W8i-rw-holdrepeat's sibling): a Start whose only
+ * news is a hold an earlier session already said read "Nothing could run: no task is ready." (or
+ * "Nothing ran.") while Next said why. The Start dialog refuses a Start when every ready task is
+ * held, so such a session is one that did not pass it: a Start pressed while Ada's session ran,
+ * which waits and leaves the waiting line when that one ends (`requestStart`, as the route's kept
+ * start does), with only the held task ready then.
+ */
+describe("w8i-redo-minor-b, wave 8: a Start whose only news is a hold said before says the task still waits (W8i-ma-holdthin)", () => {
+  it("memory: Bob merges the same work; Ada's Start does her other task and says the held line; the Start that waited for it says the task still waits, not 'Nothing could run'", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      await ada.client.createTask(made.id, spec);
+      const other = "Write the team list in team.md";
+      await ada.client.createTask(made.id, {
+        title: other,
+        outcome: `${other} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const said = `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`;
+      const first = await startAndWait(ada, made.id, statuses);
+      const firstLast = (await ada.client.projectSummary(made.id)).lastSession?.summary ?? "";
+      expect(firstLast, await statuses()).toContain(said);
+      expect(firstLast).toContain(`"${other}"`);
+      // The Start Ada pressed while that session ran leaves the waiting line now.
+      const agent = await principalOf(ada.client);
+      const entry = await ada.rt.scheduler.requestStart({
+        agentId: agent.id,
+        projectId: made.id,
+        trigger: "manual",
+        by: "person",
+        reason: "the Start that waited for the session before it",
+      } as never);
+      expect(entry.result, await statuses()).toBe("started");
+      await until(
+        "Ada's second session to end",
+        async () => {
+          const last = (await ada.client.projectSummary(made.id)).lastSession;
+          return !!last?.id && last.id !== first && !!last.summary;
+        },
+        statuses,
+      );
+      await settleSessions(ada.rt);
+      const overview = await ada.client.projectSummary(made.id);
+      const last = overview.lastSession?.summary ?? "";
+      const page = (await ada.client.session(overview.lastSession?.id ?? "")).summary ?? "";
+      // Before: "Nothing ran." on both, while Next said the whole line.
+      const still = `"${title}" still waits for you to mark it done in Tasks.`;
+      expect(last, await statuses()).toBe(still);
+      expect(page).toBe(still);
+      // Next keeps the whole line; the Update still says nothing of a hold said before.
+      expect(overview.next).toContain(said);
+      const me = await ada.client.me();
+      const bodies = (await ada.client.inbox(me.id)).messages
+        .filter((m) => m.projectId === made.id)
+        .map((m) => m.body);
+      expect(
+        bodies.filter((b) => b.includes(title)),
+        bodies.join(" | "),
+      ).toHaveLength(1);
+      expect(bodies.some((b) => b.includes("still waits"))).toBe(false);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

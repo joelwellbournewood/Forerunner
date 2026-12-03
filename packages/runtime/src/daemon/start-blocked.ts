@@ -78,6 +78,12 @@ export interface StartBlockedFacts {
    * (`keptGoneBlockedSentence`). Absent or empty: none.
    */
   keptGone?: readonly string[] | null;
+  /**
+   * w8i-redo-minor-b (W8i-rw-blockerlength): with `keptGone`, how many of the project's tasks
+   * are drafts: the blocker carries it so the Start dialog keeps its Make ready hint beside the
+   * Redo sentence. Absent or 0: none.
+   */
+  drafts?: number;
 }
 
 /**
@@ -285,6 +291,8 @@ function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["bloc
       sentence: keptGoneBlockedSentence(f.keptGone),
       action: { kind: "link", label: "Open Tasks", to: tasksTab },
       holds: "kept_gone",
+      // W8i-rw-blockerlength: a draft is other work Make ready gives (the dialog's hint).
+      ...(f.drafts ? { drafts: f.drafts } : {}),
     };
   // D4 (d1109-oversize-start): a task larger than the work budget is no blocker any more: the
   // session takes it with the whole work budget (`runsWork`), and the Start check's `oversized`

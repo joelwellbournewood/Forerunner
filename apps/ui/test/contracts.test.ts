@@ -119,8 +119,8 @@ describe("change cards", () => {
     const card = parseChangeCard({
       command: "budget.set",
       what: "the session budget",
-      oldValue: "CHF 5",
-      newValue: "CHF 20",
+      oldValue: "CHF 5.00",
+      newValue: "CHF 20.00",
       scope: "session",
       impact: { risk: "medium", costChfMicro: 15_000_000 },
       sentence: "Raised the session budget. Undo.",

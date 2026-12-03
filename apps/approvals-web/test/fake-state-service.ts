@@ -219,7 +219,7 @@ export function fixtures(human: { id: string; name: string }, now: number, pcOnl
       options: ["Yes, raise it", "No"],
       blocking: false,
       risk: "high",
-      changeCard: { risk: "high", summary: "Raise the monthly hard ceiling to CHF 300" },
+      changeCard: { risk: "high", summary: "Raise the monthly hard ceiling to CHF 300.00" },
       createdAt: iso(-120_000),
     },
     {

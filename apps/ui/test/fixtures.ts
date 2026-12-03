@@ -1629,7 +1629,9 @@ export const CHANGES: ChangeLogView[] = [
     undoState: "undoable",
     undoneAt: null,
     source: "voice",
-    sentence: "Raised tonight's session budget for Atlas from CHF 5 to CHF 20, until 06:00. Undo.",
+    // w8i-redo-minor-b (W8h-wr7-mobilechf): CHF with two decimals, as the daemon's budget.set says it.
+    sentence:
+      "Raised tonight's session budget for Atlas from CHF 5.00 to CHF 20.00, until 06:00. Undo.",
     undoable: true,
     createdAt: "2026-10-20T07:30:00.000Z",
     version: 1,

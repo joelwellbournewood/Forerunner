@@ -1,4 +1,5 @@
 import type { ModelTier } from "../provider/types.ts";
+import { NO_MODEL_CHAT_LINK } from "../setup/no-model.ts";
 
 /**
  * Chat thinks longer when it helps (d1109-chat-depth, ADR 0114; the owner's words of 2026-11-09:
@@ -446,10 +447,15 @@ export const TIMEOUT_REPLY =
  * cap names itself; a credential's stop normally gets the policy's hold reply before this is
  * read, so its lines here are for a stop the policy did not hold. `askAgain`: the conversation
  * shows Ask again under it (the same line could get an answer now).
+ *
+ * w8i-redo-minor-b (W8i-ma-failurelink, W8h-ct8-nomodellink's sibling): `link`, where a reply
+ * that names Settings opens it: a refused credential and none that can answer now get "Open
+ * Settings" at "Accounts and keys" (`NO_MODEL_CHAT_LINK`). Before, they named Settings and
+ * nothing under them opened it.
  */
 export function failureReply(
   error: { code?: string; level?: string; source?: string } | null | undefined,
-): { text: string; askAgain: boolean } {
+): { text: string; askAgain: boolean; link?: { label: string; to: string } } {
   const code = error?.code ?? "";
   switch (code) {
     case "timeout":
@@ -482,6 +488,7 @@ export function failureReply(
       return {
         text: "Anthropic refused the credential, so I have not answered; check it in Settings.",
         askAgain: false,
+        link: { ...NO_MODEL_CHAT_LINK },
       };
     case "provider_usage_limit":
       return {
@@ -492,6 +499,7 @@ export function failureReply(
       return {
         text: "No credential can answer right now, so I have not answered; check Settings.",
         askAgain: false,
+        link: { ...NO_MODEL_CHAT_LINK },
       };
     case "killed":
       return { text: "This answer was cut off before it finished; ask again.", askAgain: true };

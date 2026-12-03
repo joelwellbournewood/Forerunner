@@ -269,8 +269,16 @@ describe("l4-cred-engine, run L4 (L4-creds-4): a chat answer that did not comple
     [{ code: "validation" }, "I could not answer this; ask again.", true],
     [null, "I could not answer this; ask again.", true],
   ];
+  // w8i-redo-minor-b (W8i-ma-failurelink): the two that name Settings open it (before: no link).
+  const settingsLink = new Set(["provider_auth", "unavailable"]);
   it.each(table)("%o reads its own sentence", (error, text, askAgain) => {
-    expect(failureReply(error)).toEqual({ text, askAgain });
+    expect(failureReply(error)).toEqual({
+      text,
+      askAgain,
+      ...(settingsLink.has(error?.code ?? "")
+        ? { link: { label: "Open Settings", to: "/settings#accounts" } }
+        : {}),
+    });
   });
 
   it("never quotes the error's message", () => {

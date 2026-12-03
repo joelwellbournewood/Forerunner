@@ -2471,7 +2471,29 @@ budget-stop; the owner's decision of 2026-11-02).**
   fake daemon bundles the card words); the continuing brief quotes each item whole up to 1000
   (`task-context.ts`), and the budget card shows one whole up to 400 (`request-words.ts`
   `LEFT_ITEM_SHOWN`; before 220), a longer one at its last whole sentence (real-daemon "the budget
-  card shows a long 'Left to do' item whole", `where-last-run-stopped.test.ts`).
+  card shows a long 'Left to do' item whole", `where-last-run-stopped.test.ts`). w8i-redo-minor-b
+  (W8i-tc-cutword): a sentence ends only where a space follows it in the whole text, so the end
+  of the slice is no sentence end (before, a cut just after a file name's dot ended inside the word
+  with no mark: '... names notes/readme.' from 'notes/readme.txt'), and a cut at a whole sentence
+  is marked `CUT_SENTENCE_MARK` (" …"; before, it gave no sign that it went on); the length stays
+  within `max`. Tests: `test/redo-minor-b-w8i.test.ts`, the two cases above.
+- w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): a paused run's card names its replies cut off
+  at their length limit. The executor counts the run's `reply_cut` events and their calls' cost
+  into its handoff (`RunHandoff.replyCut`, `{ times, costUsdMicro }`, kept in the run's `{ handoff }`
+  artifact); `fileBudgetStopCard` stores it as the card's `reply_cut` (`cardHandoff`), and the
+  card's words (`request-words.ts` `replyCutSentence`) say "One of its replies was cut off at its
+  length limit (CHF 0.05)." as the second item under "Where it stopped" when the run wrote its
+  note, or as that list's one item when it did not (`budgetCard`'s `shownLists`), whatever the
+  body's first sentence says (a spend, the checks): the body keeps its two sentences ("It stopped
+  before it wrote anything. Ready again once ..."; design section 5 rule 1). The review of the
+  area found the body three sentences, the cut first, and the cut left out beside a spend
+  sentence (fixup B2; `budget-pause.test.ts` "the card's words: the cut under 'Where it
+  stopped' ...", `apps/ui/test/redo-minor-b-w8i.test.tsx` at 375 and 1280 px). Before, live check
+  4's writer paid CHF 0.05 for a reply nothing of which could be used and its card said only "It
+  stopped before it wrote anything." Tests: `budget-pause.test.ts` "the budget card names a reply
+  that was cut off" (through the runner and the executor), the real-daemon cases "the budget card
+  names a reply cut off at its length limit" (through the Messages API stand-in's max_tokens mode,
+  and the list form).
 - *Paused* (`session/budget-pause.ts`). After the run the executor parses the report
   (`parseHandoff`: the text under the last "Where I stopped:", the list under the last "Left to
   do:", markdown-tolerant, "nothing" is empty, cut; W15-14: "nothing" with what it is about,
@@ -3905,7 +3927,20 @@ changed: ...'). The Inbox's Done line shows that line without "Done:". Tests: `r
 "w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" (the Inbox's Yes, and,
 since the fixup of the review, chat's yes through POST /commands/:id/confirm, the same line on the
 answered card and no Update, also after a restart) and the reworded W15-75 case;
-`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px).
+`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px). w8i-redo-minor-b (W8i-wnc-answered, design
+§3.8: a Done line says what happened or what happens next): a Yes the executor applies is recorded
+on its card too (`recordApplied`: `change_card.applied`, the result's past-tense sentence or the
+card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence, cut at 160
+characters); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
+answered "yes".' / 'You answered "no".' (the Inbox put "Done: " before them). The fake daemon
+records `applied` from its card's `sentence`. Both sentences, the applied one and a confirm's
+(`verdict: confirmed`, the card's `sentence`), lose the spoken "Undo." they end in for voice
+(`withoutSpokenUndo`; design section 5 rule 6: never "Undo." as text): the stored card and the
+change log keep it, and the Undo is on Changes (review fixup B1: the Done line and the Answered
+list read '... to CHF 3.00. Undo.' with no link). Tests: `real-daemon.test.ts` "w8i-redo-minor-b,
+wave 8: a change card's Yes in the Inbox says what changed" (also after a restart; a second case
+answers a project budget's Yes in the Inbox and confirms a monthly cap on this PC through POST
+/commands/:id/confirm) and its twin in `apps/ui/test/redo-minor-b-w8i.test.tsx`.
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
@@ -4910,7 +4945,13 @@ true` so "make this a task" after it takes the person's line, not the notice
 sibling): the reply carries `link: NO_MODEL_CHAT_LINK` ("Open Settings" to /settings#accounts,
 where the setup assistant opens), in the reply and in its `chat.reply` event, so the conversation
 shows it again; before, it named the place and nothing opened it. Tests: chat-without-model.test.ts,
-apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". The phone's chat (`RemoteCommandWatcher`,
+apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". w8i-redo-minor-b (W8i-ma-failurelink): a
+turn that failed with `provider_auth` ("Anthropic refused the credential, ...; check it in
+Settings.") or `unavailable` ("No credential can answer right now, ...; check Settings.") carries
+the same link (`failureReply`'s `link` in conversation/depth.ts, in the reply and its
+`chat.reply` event); every other failure names no place and has none. Tests: conversation.test.ts
+"a turn that ends provider_auth / unavailable says so with Open Settings under it",
+chat-depth-words.test.ts (L4-creds-4 table, changed for this design). The phone's chat (`RemoteCommandWatcher`,
 `kind: "chat"`) goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
 provider). Every refusal for want of a model credential (a session start, the handover job,
 voice, the remote chat without an agent, the intake's `INTAKE_NEEDS_A_MODEL`) carries
@@ -5690,6 +5731,32 @@ The sentence names no request id ('Corrected after the session review: by the re
 design section 5); one stored before with "(request <id>)" reads without it, because the
 session view passes its summary through `withoutIds` (W8i-fd-requestid, w8i-redo-minor-a; test:
 the "Correct the summary" case, exact text).
+w8i-redo-minor-b (2026-12-03, W8i-ma-reasonids): the card modules stored "(request <id>)" in the
+reasons they write, stripped only where a screen showed them (`withoutIds`), so a later reader
+that does not strip (a brief, chat recall's raw rows, the audit) could say it. They now store
+words only; the card row holds the id, a late approval's start carries it as
+`approvalRequestId` and a plan's as `planApproved`. Changed: budget-card.ts (Cancel),
+cannot-run-card.ts (Cancel), person-questions.ts (waiting, cancelled, answered), pr-answers.ts
+(rebase conflict cancel, resolved, dropped; merged and left open; Redo), findings.ts (blocked
+findings and failed review: accept, rework, cancel), late-approval.ts (refused, answered, its start)
+and plan-approval.ts (its start). `withoutIds` stays for rows stored before. Not changed: the
+questions tool's result to the model, the answers' commit message in the workspace and the
+sign-off revision message to the owner agent, which are no reasons. Tests:
+redo-minor-b-w8i.test.ts '(W8i-ma-reasonids)' (one case per module), continuity-cannot-run.test.ts
+'Cancel task cancels it and closes the card' (the reason through POST /requests/:id/answer).
+w8i-redo-minor-b (2026-12-03, W8i-ma-reviewusd, never cut: money; design section 5 rules 6 and
+7): the correction says every figure in CHF with two decimals. A figure the records hold only in
+USD (a summary's "Spent $1.00", the session's own counter when the ledger booked nothing) is said
+at the day's rate: `syncSessionReviewAnswers({ chfPerUsd })`, the composition's `chfPerUsd`, and
+the same rate goes into `sessionChecks` (`SessionReviewData.chfPerUsd`), so the correction and the
+card's findings say one figure; the ledger's own conversion wins for what it booked. Before: 'the
+summary said 2 done and a cost of USD 0.00'. The session review's card (`critic:session_review`,
+`SESSION_REVIEW_CARD_KEY` in request-words.ts, spelled there because the UI bundles that module)
+lists its findings under Details as a person reads them: no severity mark, plurals as the number
+says, no ids; a card stored before ('[high] Summary claims 2 task(s) done ...') reads in words
+too. The critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
+session-review-inbox.test.ts "w8i-redo-minor-b, wave 8" (the card's Details, an old card, the
+correction at a rate of 0.90, exact text, through `GET /inbox` and `GET /sessions/:id`).
 
 **Plan answers (`syncPlanApprovals`, `src/session/plan-approval.ts`, ADR 0053).** The step
 scans the human's answered blocking approvals whose card key starts with `plan:` and that
@@ -9675,9 +9742,19 @@ drain runs it once, `refresh` adds and drops schedules before each tick.
 rate and the drift against the previous report, the audit row is written, a second run in the
 month is skipped unless forced, a run the budget refuses is reported failed with no report,
 a critic call the credential router holds under 'wait' (CE-3; w8i-tests-carried,
-W8h-st5-heldjob) fails the run the same way ("review_errors: 2 of 2 reviews did not complete
-(error)", no report, so the month is not done and the next check runs, one "calibration
-failed" line per run), and the settings parse with their defaults. `handover-job.test.ts` (P.15): the empty-memory
+W8h-st5-heldjob) fails the run the same way (no report, so the month is not done and the next
+check runs, one "calibration failed" line per run), and the settings parse with their
+defaults. w8i-redo-minor-b (W8i-tc-heldreason): a month whose unfinished reviews were all held
+for a Claude credential says the hold, in the router's own words for its hold (`unavailable`)
+or as the credential's usage limit (`provider_usage_limit`), and when it runs again
+(`heldReviewsReason`, `jobs/calibration.ts`: "2 of 2 reviews were held (the credential that can
+do this batch work cannot serve now; waiting for it). The calibration runs again next month.",
+the notice "The monthly calibration did not finish: ..."); before, "review_errors: 2 of 2
+reviews did not complete (error)". It reads the review's `runError` (the critic's
+`ReviewOutput.runError`, kept on each `CalibrationVariantResult`); a month with any other
+unfinished review keeps the "review_errors" reason. The stand-in passes `provider_usage_limit`
+and `unavailable` through (`testenv` `mapErrorCode`; before, both became "model call
+failed", so the held-call case tested a plain failure). `handover-job.test.ts` (P.15): the empty-memory
 check consults the `lessons` store it is given (a row there for the new agent stops the run
 before any session, `internal`); a fresh principal
 agent with no lessons and no memory port runs the seeded change alone on the sample
@@ -11011,7 +11088,16 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   that ends on an error before its first task says its leftover line ('"Write quiet.txt with one
   line" is ready to continue.', no money, its Sessions row no amount; real-daemon 'a session that
   did nothing at all'), one that found nothing to run "Nothing could run: ...". The user guide
-  says the first instead of promising "Nothing ran.". The same session's
+  says the first instead of promising "Nothing ran.". w8i-redo-minor-b (W8i-tc-failedresult,
+  design section 5 rule 8): a session that ended on an error says so and what to do, before
+  its ready line: the runner marks the outcome (`LastSessionOutcome.endedOnError`, set when the
+  row ends `failed`, kept in `summary_cache.last_session.outcome`, so the words survive a
+  restart) and the "how it ended" builder says `endedOnErrorSentence` ("The session stopped on
+  an error before its first task: press Start to try again." when it ran no task, "The session
+  stopped on an error: press Start to try again." after one) instead of `stopWords`, which has
+  no words for an error code. An outcome kept before the field reads as before. Tests:
+  `test/redo-minor-b-w8i.test.ts`; `real-daemon.test.ts` "w8i-redo-minor-b, wave 8: a session
+  that ended on an error says so" (also after a restart) and the reworded W8e-left-74 case. The same session's
   page follows the rule (the fix-up's review found it): the log's end line
   (`daemon/event-lines.ts` `session.ended`, which recovery's end goes through too) reads
   "Session over: 1 needs you." with no figure when `spentUsdMicro` is 0 (an amount above zero
@@ -12019,9 +12105,17 @@ handover schedules are registered again before every scheduler tick from the sto
 (compose.ts `refreshJobSchedules`, `h.timezone`), and their runs read it again (`deps.timezone`);
 kept starts, quiet hours and the credential wait's reset words read `zoneNow()` when they are
 said. The weekly model watch, its reminders and the memory consolidation are "every N minutes"
-schedules whose due time reads no zone (triggers.ts), so their registered zone decides nothing.
-Test: monthly-jobs-wiring.test.ts "w8g-start-money, wave 8: a scheduled job uses your time zone as
-it is now" (Zurich to Tokyo between two ticks; the second starts the calibration on Tokyo's day).
+schedules whose due time reads no zone (triggers.ts). Test: monthly-jobs-wiring.test.ts
+"w8g-start-money, wave 8: a scheduled job uses your time zone as it is now" (Zurich to Tokyo
+between two ticks; the second starts the calibration on Tokyo's day).
+
+w8i-redo-minor-b (2026-12-03, W8i-ma-jobzone): those three are registered in `refreshJobSchedules`
+too, with `h.timezone` as it is now, not once at compose with the zone of the row then. Their due
+time still reads no zone, and registering again keeps their last run (`lastEvery` and the persisted
+fired key are kept apart from the entry), but the zone the scheduler lists for them is now the
+person's zone. Test: monthly-jobs-wiring.test.ts "w8i-redo-minor-b, wave 8: the weekly jobs use
+your time zone as it is now" (Zurich to Tokyo, then a tick and a restart; before, all three stayed
+Europe/Zurich).
 Not built: `validZone`'s silent UTC for a missing or unknown zone (credential-wait.ts) is still
 said without "UTC"; a word for it changes every clock time a person reads when no zone is stored.
 
@@ -12506,8 +12600,17 @@ Now:
 - `lastRunHere` with no device known here (a process composed without its device row) counts a
   run as here only when its session names no device either (before: always here, so such a
   process on a shared store could call the other computer's kept work gone).
-- `forgetGoneKeptWork` reads the task again just before it marks it gone, so a session that
-  opened its pull request meanwhile (its reason changed) is never marked.
+- `forgetGoneKeptWork` marks a task gone in one conditional write (accepted, still at
+  `PR_WAITS_REASON`, no `pr_url`), so a session that opened its pull request meanwhile is never
+  marked, wherever its write lands among the sweep's reads. The sweep itself is
+  `forgetGoneKeptWork(store, projectId, { keepsWorkFor, deviceId })` in
+  session/review-pending.ts (it returns the tasks it marked); compose.ts wires it with the
+  executor and this install's device. w8i-redo-minor-b (W8h-st2-race, 2026-12-03): before, a read
+  then a write (fixup-w8g-start-tail had added the read), and the session's write (`pr_url` and
+  its reason together, after its hold went) could land between them, leaving "its work is gone"
+  beside an open pull request. Test: packages/runtime/test/kept-gone-race.test.ts (the session's
+  write landing right before the sweep's write, and between its list and its running check; the
+  plain cases: marked, still kept, a session running).
 
 The fake daemon has no second computer, so its answers are unchanged.
 
@@ -12547,7 +12650,9 @@ written as bob on Ada's pull request makes the case fail.
 `reviewWorktreeHere(task)` (runner.ts `TaskExecutor`, pr-executor.ts). That method reads
 `prepareReview`'s own conditions without a checkout or any git or GitHub call: the task's
 worktree with its branch for a repository task, or the project's folder for a local one, else
-null. With it, a kept result counts as "only its review is left" only where that folder is on this
+null. Whether the task is a repository task is read from the project's `repos` (w8i-redo-minor-b,
+W8h-st2-reviewhere; before, a computer that knew no address for the project asked GitHub at every
+start check, see capabilities.md). With it, a kept result counts as "only its review is left" only where that folder is on this
 computer and its changed files hash as they were kept (`workHash`), which is exactly what
 `reviewOnlyResult` checks before the pass. The start check (`StartCheckDeps.reviewWorktreeHere`,
 wired in compose.ts), the runner's plan (`reviewWaits`) and `priceNow` all read it this way.
@@ -13023,6 +13128,12 @@ found such a title mid-name (' button"'), so a gone task kept its promise and th
 '"Fix the "Save" button": their pull requests open ...' (W8i-wnc-quoteregex, w8i-redo-minor-a).
 `lastResultBesideNext`'s `NEXT_PR_WAITS` (session/github-wait.ts) reads Next's whole line, so it
 takes the name up to its last quote. Test: kept-there.test.ts 'a title with double quotes in it'.
+The stored result's ask form ('"X" waits for your answer: use your API key? The card is in the
+Inbox.', `askFormAfterAnswer` in daemon/run-indicator.ts) is read the same way (`askForm`: the
+project's titles, as `"X"` and as `quotedWaitTitle` writes them, whole, then any other quoted text);
+before, `"[^"\n]*"` found such a title mid-name, so after Use API key the rewrite cut it ('"Fix the
+"SaveWent on with your API key.') (W8i-ma-askquote, w8i-redo-minor-b). Test: real-daemon.test.ts
+'w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole'.
 
 **An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
 compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
@@ -13171,6 +13282,14 @@ first ready task is taken whole or as the larger task with the whole work budget
 pins that invariant over estimates and budgets, and real-daemon 'after a Redo of the only done
 task while the subscription rests, chat's start is kept for the reset' shows the reader after a
 Redo at the person's boundary.
+w8i-redo-minor-b (W8i-tc-tidy NB7): one refresh per read. `refreshEstimates` is one function
+(compose.ts, `RuntimeApp.refreshEstimates`; server.ts calls it), and the daemon runs each GET in
+`RuntimeApp.oneEstimateRead` (an `AsyncLocalStorage` scope, a middleware in server.ts): inside it
+the first reader folds and the others await that fold. Before, GET /inbox folded once for its
+plan cards and once more per card's start check on every poll, and GET /kill once per stopped
+project. A write is never in such a scope, so a Redo is folded by the next GET. Test: real-daemon
+'one GET refreshes the estimates once' (two plan cards: 1, before 3; two stopped projects: 1,
+before 2; the next GET folds again).
 
 **The offer names who worked on the repository and their last day (W8e-left-68 b).**
 `activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the
@@ -13349,7 +13468,7 @@ Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
 - the start gate's blocker (start-gate.ts `blocked`, so the Start dialog, POST /sessions and chat)
   passes the project's gone tasks as `keptGone` when no task is ready, and `startBlocked` says
   `keptGoneBlockedSentence` ('Nothing can run: the kept work of "X" is gone; Redo it in Tasks.',
-  three names then "and N more") with `holds: "kept_gone"`, so the dialog says no "Give your agent
+  one name and a count since W8i-rw-blockerlength, below) with `holds: "kept_gone"`, so the dialog says no "Give your agent
   work first" (before: "Nothing can run: no task is ready." and "add a task");
 - the Overview's `changedFiles` (views.ts) leaves out the `task.files` of such a task (before,
   "Changed by the last session: offline.md" for a change that is nowhere any more).
@@ -13358,6 +13477,22 @@ characters of the name it leaves out "(CHF 2.40 now)" instead (before, the name,
 stopped projects the bar did not say which one). Tests: real-daemon.test.ts 'w8g-start-tail, wave
 8: kept work for GitHub that is gone ...' (holdgone, changed for this design), test/redo-words-w8i
 .test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
+
+**The kept-gone blocker is one line, and drafts keep their hint (w8i-redo-minor-b,
+W8i-rw-blockerlength, 2026-12-03).** `keptGoneBlockedSentence` names one task and a count, as
+`heldByOthersSentence` does ('Nothing can run: the kept work of "X" and 3 more is gone; Redo them
+in Tasks.'), the name cut at a word so the line is at most 100 characters (before: three names of
+up to 60 characters each, then "and N more", about 230 characters). With such a blocker the start
+gate also counts the project's drafts (`StartBlockedFacts.drafts`), and the blocker carries them
+(`StartCheckView.blocked.drafts`, absent when none), so the Start dialog keeps its Make ready hint
+beside the Redo sentence (before, the hint went with "Give your agent work first", so a project
+with a draft was told only to Redo). `monthKeptAtSentence`'s last fallback kept twelve characters
+of the name whatever the budget's figure took, so a long figure passed 100 characters; with less
+room than that the figure goes too ('... if this month's cap has its budget left.') and the name
+is cut to what is left. Tests: test/redo-minor-b-w8i.test.ts 'the start blockers stay within 100
+characters', apps/ui/test/redo-minor-b-w8i.test.tsx 'the kept-gone blocker is one line ...',
+real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count,
+and the drafts'.
 
 **A held task's line is said once in the log (w8i-redo-words, W8h-ghw3-repeat, 2026-12-03).**
 The runner (session/runner.ts `heldRepeat`) reads, once per Start, the newest event per task of the
@@ -13378,6 +13513,17 @@ result, the session page, the Update's `alsoSay`) no longer repeats it at each S
 stays out of "ready to continue" (`leftOver`) and Next and its row keep the line. Before, only the
 log was quiet: the Last result and one Update per Start said it again. Test:
 two-installs-feed-tail.test.ts 'an unchanged hold is said once in the Last result and the Update'.
+w8i-redo-minor-b (W8i-ma-holdthin): a Start whose only news is such holds (a Start that waited
+for the running session and then found only the held task; the Start dialog refuses one where
+every ready task is held) said "Nothing ran." or "Nothing could run: no task is ready." beside
+Next's line. `stillWaitsLines` (session/result.ts) now says them short, by the same groups as
+`leftToOthersLines` (`holdGroups`): '"X" still waits for you to mark it done in Tasks.', '"X"
+still waits for bob's pull request #7.' (`heldStillWaitsLine`, loop/status-board-words.ts), '"X"
+still waits while ada's Forerunner works on it.'. Only where the result would be empty
+(`sessionResultLines`' fallback) or "no task is ready" ("nothing could run" with no waiting
+task); an Update (`told`) still says nothing of them. Tests: two-installs-feed-tail.test.ts
+'w8i-redo-minor-b, wave 8: a Start whose only news is a hold said before says the task still
+waits' (before: "Nothing ran."), redo-minor-b-w8i.test.ts '(W8i-ma-holdthin)'.
 
 **A waiting pull request is said once on the Overview (w8i-redo-words, W8h-wr7-oneplace, 2026-12-03).**
 GET /projects/:id/summary (views.ts) reads the Last result beside Next with `lastResultBesideNext`
@@ -13391,6 +13537,25 @@ Start once GitHub answers.' in both. Tests: real-daemon.test.ts 'GET /projects/:
 /summary: ...' (W8f-left-1's case, now also on the Last result), 'holdgone, two computers' and the
 grouped holdgone case, two-installs-feed-tail.test.ts 'GitHub stops answering Bob ...'.
 
+**By meaning, the grouped sentence and long titles too (w8i-redo-minor-b, W8i-rw-groupedrepeat, 2026-12-03).**
+`lastResultBesideNext` compared Next's lines word for word, so two waiting pull requests (one
+grouped sentence in the result, `prWaitsResultLine`; one line each in Next) and a title over 60
+characters whose cut ends on a dot (`shortLine` drops the dot, Next's `shortTitle` first keeps it:
+'"... first…"' and '"... first.…"') were said twice. It now reads, for each place (here, the
+other computer), the names Next gives a wait, finds each sentence with that wait's tail
+(`sayOnceBesideNext`) whose names all name tasks Next names (`nameList`: each closing quote tried
+in turn, as titles may hold quotes; `sameTask`: equal without the cut mark, the punctuation before
+it and the quotes, and a cut name also names the whole title it starts, as a Did line writes it),
+and writes the short form: 'Their pull requests wait for GitHub.' (or 'Its ...') in place of the
+sentence right after a Did line that lists the same tasks in any order (`didListBefore`,
+`sameList`), else the names with ': their pull requests wait for GitHub.'. A sentence that names
+a task Next does not, or another wait, stays whole. The fake daemon's summary route calls the same
+function (W8i-rw-fakebeside, apps.md). Tests: redo-minor-b-w8i.test.ts 'the Last result beside Next
+compares by meaning', real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the Last result beside Next
+says two waiting pull requests once'; changed for the design: the grouped holdgone case and
+two-installs-feed-tail.test.ts 'http: Bob's API is cut ...' (the Overview's Last result is the
+session page's read beside Next, no longer equal to it for the grouped wait).
+
 **Every doc comment sits on its member (w8i-redo-words, W8h-st2-doccomments, 2026-12-03).**
 A doc comment followed at once by another documents nothing. compose.ts's orphans went back to
 their members (`composeRuntime`, `refuseRemovedProject`, `credentialWaits`, `continuations`), as
@@ -13398,6 +13563,21 @@ did runner.ts's (`claimLostLine`); pr-executor.ts's `keepsWorkFor` / `openWaitin
 `reviewWorktreeHere` / `prepareReview`, and compose.ts's `forgetGoneKeptWork` / `startCheckNow`,
 named in the review, were already in place. test/redo-words-w8i.test.ts checks the three files
 for a doc comment followed at once by another; other files still have some (the area's report).
+
+**Every doc comment sits on its member, in every source file (w8i-redo-minor-b, W8i-rw-jsdoc, 2026-12-03).**
+The guard above read three files; 32 more such pairs stood in the rest of the sources. Each went
+to its member: a doc put above another member's doc moved below it (`REVIEW_WAITS_LABEL_START` in
+daemon/task-words.ts, `switchLine` in daemon/api-types.ts, `credentialAsk` in
+daemon/request-words.ts, `pausedOf` in critic's session-review.ts, `withKeys` and
+`ON_GITHUB_CHANGED` in the UI's SummaryTab.tsx, ...), a doc left above the wrong member moved to
+its own (`startsWaitOf` and `liveSessionView` in daemon/server.ts, `waitBlock`, `estimate` in
+daemon/plan-tasks.ts, `budgetPauseLabelOf`, `LoopAgentDriver`, `pipFile`, `repositoryOf`,
+`splitDevices`, `OnGitHub`), agent/loop.ts's wrap-up overview joined `wrapUpText`'s doc, the UI
+client's two `modelSettings` blocks became one, and two stale blocks went (cli/main.ts's billing
+line, whose function is gone; voice's older `carried` doc). A file's or a section's overview is
+kept apart from the first member's doc by a blank line (web/fetch.ts, update/sign.ts,
+session/review-room-words.ts, sources/repository-words.ts). The guard now reads every .ts and
+.tsx file under packages/<name>/src and apps/ui/src.
 
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is

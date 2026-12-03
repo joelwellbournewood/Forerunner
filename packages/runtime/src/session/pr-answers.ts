@@ -258,7 +258,8 @@ async function applyRebaseAnswer(deps: PrAnswersDeps, row: HumanRequestRow): Pro
         task.id,
         task.version,
         "cancelled",
-        `you cancelled the task over the rebase conflict of ${branch} (request ${row.id})`,
+        // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+        `you cancelled the task over the rebase conflict of ${branch}`,
         actor,
       );
       outcome = "cancelled";
@@ -267,7 +268,7 @@ async function applyRebaseAnswer(deps: PrAnswersDeps, row: HumanRequestRow): Pro
         task.id,
         task.version,
         "ready",
-        `you resolved the rebase conflict of ${branch} (request ${row.id}); the next run checks the branch and opens its pull request`,
+        `you resolved the rebase conflict of ${branch}; the next run checks the branch and opens its pull request`,
         actor,
       );
       outcome = "resolved";
@@ -276,7 +277,7 @@ async function applyRebaseAnswer(deps: PrAnswersDeps, row: HumanRequestRow): Pro
         task.id,
         task.version,
         "ready",
-        `you dropped ${branch} (request ${row.id}); the next run starts the branch again from the base and redoes the task`,
+        `you dropped ${branch}; the next run starts the branch again from the base and redoes the task`,
         actor,
       );
       outcome = "dropped";
@@ -332,15 +333,16 @@ async function applyMergeAnswer(deps: PrAnswersDeps, row: HumanRequestRow): Prom
   }
   const outcome = !answer ? "unrecognized_answer" : !task ? "task_moved_on" : answer;
   return store.transaction(async (tx) => {
+    // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
     if (task && answer === "merged") {
       await tx.task.patch(task.id, {
-        reason: `merged by you: ${prUrl} (request ${row.id})`.slice(0, 1000),
+        reason: `merged by you: ${prUrl}`.slice(0, 1000),
         author_human: deps.humanId,
         author_agent: null,
       });
     } else if (task && answer === "left_open") {
       await tx.task.patch(task.id, {
-        reason: `left open by you: ${prUrl} (request ${row.id})`.slice(0, 1000),
+        reason: `left open by you: ${prUrl}`.slice(0, 1000),
         author_human: deps.humanId,
         author_agent: null,
       });
@@ -541,7 +543,8 @@ async function applyRedo(
       task.id,
       task.version,
       "ready",
-      `Redo asked by you on its card (request ${row.id})`,
+      // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+      "Redo asked by you on its card",
       actor,
     );
     await tx.humanRequest.patch(row.id, {

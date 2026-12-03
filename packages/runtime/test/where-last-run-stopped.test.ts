@@ -354,9 +354,10 @@ describe("w8i-tests-carried, wave 8: a long 'Left to do' item reaches the brief 
     expect(parsed.leftToDo[0]).toBe(long);
     const cut = parsed.leftToDo[1] ?? "";
     expect(cut.length).toBeLessThanOrEqual(1000);
-    expect(longer.startsWith(cut)).toBe(true);
-    expect(cut).toMatch(/links\.$/);
-    expect(cut).not.toMatch(/…$/);
+    // w8i-redo-minor-b (W8i-tc-cutword): marked " …" after its last whole sentence, so it says
+    // it went on (before, it ended at "links." with no sign of the rest).
+    expect(longer.startsWith(cut.slice(0, -" …".length))).toBe(true);
+    expect(cut).toMatch(/links\. …$/);
     // With no sentence end in reach, at a word, never inside one.
     expect(cutAtSentence("one two three four five six", 12)).toBe("one two…");
   });

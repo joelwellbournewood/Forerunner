@@ -47,7 +47,7 @@ describe("Change log", () => {
     expect(first).toHaveAttribute("data-source", "voice");
     // Design §5 rule 6: never "Undo." as text next to the Undo button.
     expect(within(first).getByTestId("change-sentence")).toHaveTextContent(
-      /^Raised tonight's session budget for Atlas from CHF 5 to CHF 20, until 06:00\.$/,
+      /^Raised tonight's session budget for Atlas from CHF 5\.00 to CHF 20\.00, until 06:00\.$/,
     );
     expect(within(first).getByTestId("change-words")).toHaveTextContent(
       "give Atlas 20 francs tonight",
@@ -106,7 +106,7 @@ describe("Change log", () => {
     await user.click(within(rows[0] as HTMLElement).getByTestId("change-undo"));
     await waitFor(() => expect(postedCalls(harness, "/changes/chg_2/undo")).toHaveLength(1));
     expect(await screen.findByTestId("changes-note")).toHaveTextContent(
-      "Undone: Raised tonight's session budget for Atlas from CHF 5 to CHF 20, until 06:00.",
+      "Undone: Raised tonight's session budget for Atlas from CHF 5.00 to CHF 20.00, until 06:00.",
     );
     await waitFor(() => expect(screen.getAllByTestId("change")).toHaveLength(3));
     expect(screen.getAllByTestId("change")[0]).toHaveAttribute("data-undo-state", "irreversible");

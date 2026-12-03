@@ -142,11 +142,12 @@ interface InReviewReasons {
  * written to the request's card (`applied_at`, `outcome`) so it is applied once.
  */
 export async function syncBlockedByFindings(deps: InReviewSyncDeps): Promise<BlockedSyncResult> {
+  // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
   return syncInReviewCards(deps, BLOCKED_FINDINGS_KEY, "blocked-findings", {
-    accept: (id) => `human accepted the open findings as resolved by the work (request ${id})`,
-    rework: (id) => `human asked for a rework against the open findings (request ${id})`,
+    accept: () => "human accepted the open findings as resolved by the work",
+    rework: () => "human asked for a rework against the open findings",
     reworkReady: "rework: the open findings are constraints of the next brief",
-    cancel: (id) => `human cancelled the task over its open findings (request ${id})`,
+    cancel: () => "human cancelled the task over its open findings",
   });
 }
 
@@ -335,9 +336,9 @@ export async function syncReviewFailedAnswers(deps: InReviewSyncDeps): Promise<B
   return syncInReviewCards(deps, REVIEW_FAILED_KEY, "review-failed", {
     // "Done: accepted without review" on the Tasks tab (design §2).
     accept: () => ACCEPTED_WITHOUT_REVIEW,
-    rework: (id) => `human asked for a rework after the critic review failed (request ${id})`,
+    rework: () => "human asked for a rework after the critic review failed",
     reworkReady: "rework: the next session runs the task again and the critic reviews it",
-    cancel: (id) => `human cancelled the task after the critic review failed (request ${id})`,
+    cancel: () => "human cancelled the task after the critic review failed",
   });
 }
 

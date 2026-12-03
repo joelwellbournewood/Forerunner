@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -23,6 +24,7 @@ import {
   DEPS_BASE_REF,
   emptiedSentence,
   HELD_FOR_COMMIT_RESUME,
+  KNOWN_REPOSITORIES_FILE,
   openedForAnotherTask,
   PrTaskExecutor,
   personsCommitAtRisk,
@@ -2989,5 +2991,111 @@ describe("w8h-words-redo, wave 8: the conflict card's steps in the person's word
         expect(conflictCardSteps({ ...facts, pushed, pushedMeanwhile }).join(" ")).not.toMatch(
           /\borigin\//,
         );
+  });
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8h-st2-reviewhere): where a kept review's work is on this computer
+ * is read from the project's own record and the folders, with no GitHub read and no write. The
+ * start check and the plan ask it for every task whose review waits, at every Start dialog and
+ * plan. Before, a computer that knew no address for the project read the repository from GitHub
+ * (`repoFor`, then `targetOf` wrote the known-repositories file), though its doc said it made no
+ * GitHub call.
+ */
+describe("w8i-redo-minor-b, wave 8: reviewWorktreeHere makes no GitHub read (W8h-st2-reviewhere)", {
+  timeout: 120_000,
+}, () => {
+  it("a repository task's worktree on its branch is found, a computer without it answers null, and a project without a repository answers its folder: repoFor is never asked and nothing is written", async () => {
+    const w = await world();
+    const task = await w.store.task.insert({
+      project_id: w.project,
+      title: "Add health endpoint",
+      outcome: "GET /health works",
+      acceptance_criteria: ["returns 200"],
+      risk_tier: 1,
+      status: "in_progress",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 1,
+      est_cost_usd_micro: 1,
+      actual_cost_usd_micro: 0,
+      attempt: 0,
+      reason: "seed",
+    });
+    let reads = 0;
+    const executorAt = (worktreeRoot: string, workspaceFor?: () => Promise<string | null>) =>
+      new PrTaskExecutor({
+        store: w.store,
+        clock: w.clock,
+        host: w.host,
+        inner: innerWriting({ "health.ts": "export const ok = true;\n" }),
+        repoFor: async () => {
+          reads++;
+          return { clone: w.bare, repo: { owner: "o", name: "sample" }, base: "main" };
+        },
+        ...(workspaceFor ? { workspaceFor } : {}),
+        worktreeRoot,
+        identity,
+      });
+    const laptop = executorAt(join(w.root, "wt"));
+    const res = await laptop.execute({
+      task,
+      session: w.session,
+      token: w.token,
+      budget: w.budget,
+      item: { taskId: task.id, title: task.title, specialist: "coder", estimateUsdMicro: 1 },
+      signal: new AbortController().signal,
+    });
+    expect(res.branch).toBeTruthy();
+    const kept = { ...(await w.store.task.mustGet(task.id)), branch: res.branch ?? null };
+    const dir = join(w.root, "wt", task.id);
+    // The laptop no longer has the address file (a cleared cache): its worktree is found anyway.
+    rmSync(join(w.root, "wt", KNOWN_REPOSITORIES_FILE), { force: true });
+    reads = 0;
+    expect(await laptop.reviewWorktreeHere(kept)).toBe(dir);
+    // The desk never ran a task of the project: no worktree, so null (priced whole).
+    const desk = executorAt(join(w.root, "desk-wt"));
+    expect(await desk.reviewWorktreeHere(kept)).toBeNull();
+    expect(reads).toBe(0);
+    expect(existsSync(join(w.root, "wt", KNOWN_REPOSITORIES_FILE))).toBe(false);
+    expect(existsSync(join(w.root, "desk-wt", KNOWN_REPOSITORIES_FILE))).toBe(false);
+    // A project without a repository: its folder, where the work was kept.
+    const local = (
+      await w.store.project.insert({
+        name: "Notes",
+        goal: "g",
+        repos: [],
+        stage: "s",
+        status: "active",
+        budget_usd_micro: 1,
+        autonomy_level: 2,
+        summary_cache: {},
+        data_assets: [],
+        settings: {},
+        small_project_mode: false,
+        active: true,
+      })
+    ).id;
+    const folder = join(w.root, "notes-workspace");
+    mkdirSync(join(folder, ".git"), { recursive: true });
+    const note = await w.store.task.insert({
+      project_id: local,
+      title: "Write the note",
+      outcome: "the note is written",
+      acceptance_criteria: [],
+      risk_tier: 0,
+      status: "in_review",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 1,
+      est_cost_usd_micro: 1,
+      actual_cost_usd_micro: 0,
+      attempt: 1,
+      reason: "kept",
+    });
+    const home = executorAt(join(w.root, "home-wt"), async () => folder);
+    expect(await home.reviewWorktreeHere(note)).toBe(folder);
+    expect(reads).toBe(0);
+    expect(existsSync(join(w.root, "home-wt", KNOWN_REPOSITORIES_FILE))).toBe(false);
   });
 });

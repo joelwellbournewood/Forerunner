@@ -25,13 +25,6 @@ export interface PlanTasksDeps {
     task: { title: string; outcome: string; acceptance_criteria: readonly string[] };
   }): Promise<CredentialRunsOn | null>;
   /**
-   * What a task of the plan is estimated to cost now, as the Start dialog prices the task the
-   * plan writes (`planEstimateUsdMicro` over the learned estimates; the leftovers of wave 7:
-   * the card showed the plan's bounded guess while the Start dialog showed that figure times
-   * the learned ratio). `project` shapes the plan as the apply does (its tier and budget per
-   * task). Absent: the plan's own figure.
-   */
-  /**
    * W15B-07: whether the specialist reads web pages (its registry entry names the page reader).
    * Absent: no task's note says it reads no website.
    */
@@ -50,6 +43,13 @@ export interface PlanTasksDeps {
    * and the start line's are one. Absent: no `estimate` (the card converts at the default rate).
    */
   chfPerUsd?: number;
+  /**
+   * What a task of the plan is estimated to cost now, as the Start dialog prices the task the
+   * plan writes (`planEstimateUsdMicro` over the learned estimates; the leftovers of wave 7:
+   * the card showed the plan's bounded guess while the Start dialog showed that figure times
+   * the learned ratio). `project` shapes the plan as the apply does (its tier and budget per
+   * task). Absent: the plan's own figure.
+   */
   estimate?: {
     /** W15B-07: its `settings` (when given) hold the site rule the notes read. */
     project: Pick<ProjectRow, "name" | "small_project_mode"> &

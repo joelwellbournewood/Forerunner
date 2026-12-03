@@ -533,7 +533,8 @@ describe("inbox triggers: a hooks approval answered after its session ended", ()
     expect(requests[0]?.planApproved).toBeUndefined();
     const ready = await store.task.mustGet(task.id);
     expect(ready.status).toBe("ready");
-    expect(ready.reason).toBe(`approval answered (request ${row.id}): delete_repo`);
+    // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason.
+    expect(ready.reason).toBe("approval answered: delete_repo");
     expect((await store.humanRequest.mustGet(row.id)).change_card).toMatchObject({
       outcome: "started",
       applied_at: clock.nowIso(),
@@ -591,7 +592,8 @@ describe("inbox triggers: a hooks approval answered after its session ended", ()
     });
     const refused = await store.task.mustGet(task.id);
     expect(refused.status).toBe("needs_human");
-    expect(refused.reason).toBe(`human refused delete_repo (request ${row.id})`);
+    // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason.
+    expect(refused.reason).toBe("human refused delete_repo");
     // Consumed: the next check and the daemon's sync find nothing to do.
     expect(await t.check()).toBeNull();
     const started: unknown[] = [];

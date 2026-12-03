@@ -225,7 +225,11 @@ describe("a task a run leaves waiting without asking gets one card (live walk 4)
       body: JSON.stringify({ version: card.version, answer: "Cancel task" }),
     });
     expect(answered.status).toBe(200);
-    expect((await rt.store.task.mustGet(taskId)).status).toBe("cancelled");
+    const cancelled = await rt.store.task.mustGet(taskId);
+    expect(cancelled.status).toBe("cancelled");
+    // w8i-redo-minor-b (W8i-ma-reasonids): the stored reason has no request id (before:
+    // '... when it could not run (request <id>)').
+    expect(cancelled.reason).toBe("you cancelled it in the Inbox when it could not run");
     expect(await openCards()).toEqual([]);
   }, 60_000);
 

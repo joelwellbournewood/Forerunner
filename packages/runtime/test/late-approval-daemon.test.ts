@@ -212,7 +212,8 @@ describe("a hooks approval answered after its session ended, on the desktop daem
     });
     const refused = await rt.store.task.mustGet(task.id);
     expect(refused.status).toBe("needs_human");
-    expect(refused.reason).toBe(`human refused delete_repo (request ${request.id})`);
+    // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason.
+    expect(refused.reason).toBe("human refused delete_repo");
     await new Promise((r) => setTimeout(r, 200));
     expect(await rt.store.session.list({ project_id: projectId })).toHaveLength(1);
     expect((await rt.syncApprovals()).late).toEqual({ started: 0, refused: 0, skipped: 0 });

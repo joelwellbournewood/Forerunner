@@ -86,7 +86,12 @@ export function matchesRequest(when: ScriptedReply["when"], req: ModelRequest): 
 }
 
 /** Stream error codes the runtime understands. Anything unknown is a generic provider error. */
-export type MappedErrorCode = "provider_rate_limit" | "provider_auth" | "provider_error";
+export type MappedErrorCode =
+  | "provider_rate_limit"
+  | "provider_auth"
+  | "provider_usage_limit"
+  | "unavailable"
+  | "provider_error";
 
 export function mapErrorCode(code: string): MappedErrorCode {
   switch (code) {
@@ -96,6 +101,15 @@ export function mapErrorCode(code: string): MappedErrorCode {
     case "auth":
     case "provider_auth":
       return "provider_auth";
+    // w8i-redo-minor-b (W8i-tc-heldreason): a credential at its usage limit, and none that can
+    // serve now (the credential router's hold, ADR 0100), reach the loop with their own codes, as
+    // the routed provider sends them; before, both became "provider_error" ("model call failed"),
+    // so a case that scripted a held call tested a plain failure.
+    case "usage_limit":
+    case "provider_usage_limit":
+      return "provider_usage_limit";
+    case "unavailable":
+      return "unavailable";
     default:
       return "provider_error";
   }
