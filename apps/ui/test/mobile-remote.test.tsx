@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createMobileHarness, postedCalls, renderMobile } from "./mobile-helpers.tsx";
 
 const SENTENCE =
@@ -252,7 +252,12 @@ describe("w8-start-money, wave 8: the phone's Start through the one start check 
  * the earlier case asserted the controller's value only, never the rendered card.
  */
 describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the service's rate (W8h-wf6-mobile375)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+  });
   it("at 375 px, 'set the project budget to 50 USD' on a service at 1.25: the card reads CHF 62.50, never CHF 40.00 or USD", async () => {
+    // w8i-redo-minor-b (W8i-tc-tidy NB6): the width is put back after the case (`afterEach`).
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
     const h = await createMobileHarness({ fake: { chfPerUsd: 1.25 } });
     for (const p of h.service.state.projects) {
@@ -274,4 +279,9 @@ describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the se
     expect(card.textContent ?? "").not.toMatch(/USD|\$/);
     expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
   }, 20_000);
+
+  it("the next case sees the window's own width again (W8i-tc-tidy NB6)", () => {
+    expect(window.innerWidth).toBe(width?.value ?? width?.get?.call(window));
+    expect(window.innerWidth).not.toBe(375);
+  });
 });

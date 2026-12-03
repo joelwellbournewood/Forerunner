@@ -13208,6 +13208,14 @@ first ready task is taken whole or as the larger task with the whole work budget
 pins that invariant over estimates and budgets, and real-daemon 'after a Redo of the only done
 task while the subscription rests, chat's start is kept for the reset' shows the reader after a
 Redo at the person's boundary.
+w8i-redo-minor-b (W8i-tc-tidy NB7): one refresh per read. `refreshEstimates` is one function
+(compose.ts, `RuntimeApp.refreshEstimates`; server.ts calls it), and the daemon runs each GET in
+`RuntimeApp.oneEstimateRead` (an `AsyncLocalStorage` scope, a middleware in server.ts): inside it
+the first reader folds and the others await that fold. Before, GET /inbox folded once for its
+plan cards and once more per card's start check on every poll, and GET /kill once per stopped
+project. A write is never in such a scope, so a Redo is folded by the next GET. Test: real-daemon
+'one GET refreshes the estimates once' (two plan cards: 1, before 3; two stopped projects: 1,
+before 2; the next GET folds again).
 
 **The offer names who worked on the repository and their last day (W8e-left-68 b).**
 `activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the

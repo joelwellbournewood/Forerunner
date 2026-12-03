@@ -1027,10 +1027,10 @@ function pausedSpendSentence(card: JsonObject): string | null {
   }
 }
 
-/** A list's items as the card shows them: up to three, then "and N more" (design §5 rule 5). */
 /** w8i-tests-carried (W8e-left-66 b): what of a "Left to do" item the budget card shows whole. */
 const LEFT_ITEM_SHOWN = 400;
 
+/** A list's items as the card shows them: up to three, then "and N more" (design §5 rule 5). */
 function shownItems(items: readonly string[]): string[] {
   return [...items.slice(0, 3), ...(items.length > 3 ? [`and ${items.length - 3} more`] : [])];
 }

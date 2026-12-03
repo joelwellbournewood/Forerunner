@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync as fileExists, mkdirSync } from "node:fs";
@@ -1277,6 +1278,18 @@ export interface RuntimeApp {
   pricingTable: () => PricingTable;
   /** Estimate-versus-actual learning the planner consumes (spec I). */
   estimates: EstimateModel;
+  /**
+   * w8i-tests-carried (W8h-st5-ba7): fold what changed since the estimates last read the store,
+   * before a figure is priced; inside `oneEstimateRead`, once for the whole read.
+   */
+  refreshEstimates: () => Promise<void>;
+  /**
+   * w8i-redo-minor-b (W8i-tc-tidy NB7): runs `fn` as one read of the store: the estimates are
+   * refreshed at its first start check, plan card or reader and not again inside it (the daemon
+   * wraps each GET in it). Before, GET /inbox refreshed them once for its plan cards and once per
+   * card's start check on every poll, and GET /kill once per stopped project.
+   */
+  oneEstimateRead: <T>(fn: () => Promise<T>) => Promise<T>;
   /**
    * Desktop control (spec L.4, S.32; ADR 0021): the one controller per daemon behind the six
    * `desktop_*` tools, the per-human allowlist store and the adapter detection the status
@@ -2826,13 +2839,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * task closed outside a session, one that Redo or Try again opened again) before a figure is
    * priced. A failure is logged; the figures then stay as they were.
    */
-  const refreshEstimates = async () => {
-    try {
-      await estimates.refresh(store);
-    } catch (e) {
-      logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
-    }
+  // w8i-redo-minor-b (W8i-tc-tidy NB7): one refresh per read (a GET), whatever it prices.
+  const estimateReads = new AsyncLocalStorage<{ refreshed?: Promise<void> }>();
+  const refreshEstimates = async (): Promise<void> => {
+    const read = estimateReads.getStore();
+    if (read?.refreshed) return read.refreshed;
+    const refreshed = (async () => {
+      try {
+        await estimates.refresh(store);
+      } catch (e) {
+        logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
+      }
+    })();
+    if (read) read.refreshed = refreshed;
+    return refreshed;
   };
+  const oneEstimateRead = <T>(fn: () => Promise<T>): Promise<T> => estimateReads.run({}, fn);
 
   // Git host and the PR executor.
   const ghToken = await vault.get(SECRET_NAMES.github);
@@ -7484,6 +7506,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     modelConfig: () => modelConfig.get(),
     pricingTable: () => pricingTable,
     estimates,
+    refreshEstimates,
+    oneEstimateRead,
     desktop: { controller: desktopController, allowlist: desktopAllowlist, detect: desktopDetect },
     data: { assets: dataAssets, importer: dataImporter },
     sources,

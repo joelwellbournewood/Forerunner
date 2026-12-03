@@ -382,13 +382,7 @@ export function createDaemonApp(
    * sample per task, replaced when a task is read again), before a Start dialog or a plan card
    * prices. A failure is logged; the figures then stay as they were.
    */
-  const refreshEstimates = async () => {
-    try {
-      await rt.estimates.refresh(rt.store);
-    } catch (e) {
-      logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
-    }
-  };
+  const refreshEstimates = () => rt.refreshEstimates();
   /** A card that holds a plan proposal (an intake's plan card), whose tasks the Inbox prices. */
   const isRecordWithProposal = (card: unknown): boolean =>
     !!card &&
@@ -624,6 +618,11 @@ export function createDaemonApp(
       return c.json({ code: "unauthorized", message: "missing or invalid daemon token" }, 401);
     return next();
   });
+
+  // w8i-redo-minor-b (W8i-tc-tidy NB7): a GET is one read of the store, so the estimates are
+  // refreshed at most once in it (before: GET /inbox once for its plan cards and once per card's
+  // start check, on every poll; GET /kill once per stopped project). A write is never inside one.
+  app.use("*", (c, next) => (c.req.method === "GET" ? rt.oneEstimateRead(() => next()) : next()));
 
   // w8g-own-devices (W8f-left-13, rule W8g-13): one guard for every route that names a project:
   // in its path (the project routes, their sub-apps and Cloudflare's) or in POST /sessions' body,

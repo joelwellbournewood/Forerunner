@@ -43024,3 +43024,75 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
     }
   }, 60_000);
 });
+
+// w8i-redo-minor-b, wave 8 (W8i-tc-tidy NB7, the review of w8i-tests-carried): every start check
+// refreshes the estimates (two store queries) so that no figure lags; a read that makes several
+// start checks refreshed them once for each: GET /inbox once for the plan cards and once more for
+// each card's start check, on every poll, and GET /kill once per stopped project. One GET reads the
+// store as it stands once.
+describe("w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy)", () => {
+  it("GET /inbox with two open plan cards and GET /kill with two stopped projects each refresh once; the next GET refreshes again", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const projects = [];
+      for (const name of ["Herons", "Owls"]) {
+        const p = await client.createProject({
+          name,
+          goal: `${name} pages`,
+          brief: `A page about ${name.toLowerCase()}.`,
+          intake: true,
+        });
+        await rt.intake.inFlight(p.id);
+        projects.push(p);
+      }
+      const open = (await client.inbox(me.id)).requests.filter(
+        (r) => r.status === "open" && projects.some((p) => p.id === r.projectId),
+      );
+      expect(open).toHaveLength(2);
+      const refresh = vi.spyOn(rt.estimates, "refresh");
+      await client.inbox(me.id);
+      // Before: 3 (the plan cards' refresh, then one per card's start check).
+      expect(refresh).toHaveBeenCalledTimes(1);
+      refresh.mockClear();
+      await client.inbox(me.id);
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      // Stop all stopped a session in each project.
+      const sessions = [];
+      for (const p of projects)
+        sessions.push(
+          await rt.store.session.insert({
+            agent_id: rt.agent.id,
+            project_id: p.id,
+            trigger: "manual",
+            plan: {},
+            budget_cap_usd_micro: 1_000_000,
+            step_cap: 10,
+            spent_usd_micro: 0,
+            steps: 0,
+            status: "planned",
+            summary: "",
+            handoff: {},
+            runner: "pc",
+            author_agent: rt.agent.id,
+          }),
+        );
+      vi.spyOn(rt.kill, "isFrozen").mockReturnValue(true);
+      vi.spyOn(rt.kill, "stoppedSessions").mockReturnValue(sessions.map((s) => s.id));
+      refresh.mockClear();
+      const kill = await client.killState();
+      expect(kill.stoppedProjects).toEqual(projects.map((p) => p.id));
+      // Before: 2 (one per stopped project's start check).
+      expect(refresh).toHaveBeenCalledTimes(1);
+      // Each GET is a read of its own: the next one refreshes again.
+      refresh.mockClear();
+      await client.startCheck(projects[0]?.id ?? "");
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
