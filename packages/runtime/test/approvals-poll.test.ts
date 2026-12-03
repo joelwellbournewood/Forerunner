@@ -191,6 +191,26 @@ describe("w8i-carried-minor, wave 8: closing waits for the sync that runs (W8i-w
       storeClosed = true;
       await storeClose();
     };
+    // w8i-redo-tests (W8i-cm-fixedwait; area 3 review NB4): close's own steps mark where it is,
+    // in place of a fixed 2 s of real time, so a slow machine cannot pass this falsely. The step
+    // just before its wait for the sync (the specialist approvals settled) says it is reached
+    // once every microtask after it has run; the step just after (the GitHub feed's close) says
+    // whether close went on without the sync.
+    const approvalsSettled = rt.specialistApprovals.settled.bind(rt.specialistApprovals);
+    let atSyncWait: () => void = () => undefined;
+    const reachedSyncWait = new Promise<void>((r) => {
+      atSyncWait = r;
+    });
+    rt.specialistApprovals.settled = async () => {
+      await approvalsSettled();
+      setTimeout(atSyncWait, 0);
+    };
+    const feedClose = rt.githubFeed.close.bind(rt.githubFeed);
+    let feedClosed = false;
+    rt.githubFeed.close = async () => {
+      feedClosed = true;
+      await feedClose();
+    };
     const sync = rt.syncApprovals().then(
       () => "done",
       (e: unknown) => `failed: ${e instanceof Error ? e.message : String(e)}`,
@@ -200,10 +220,14 @@ describe("w8i-carried-minor, wave 8: closing waits for the sync that runs (W8i-w
     const closing = rt.close().then(() => {
       closed = true;
     });
-    // Everything close does before the store is quick; give it 2 s of real time to get there.
-    // Before: the store closed here, under the sync that was still reading it.
-    await new Promise((r) => setTimeout(r, 2_000));
-    expect({ storeClosed, closed }).toEqual({ storeClosed: false, closed: false });
+    await reachedSyncWait;
+    // Before: close went straight on to the feed and then the store, under the sync that was
+    // still reading it.
+    expect({ feedClosed, storeClosed, closed }).toEqual({
+      feedClosed: false,
+      storeClosed: false,
+      closed: false,
+    });
     release();
     await closing;
     expect(await sync).toBe("done");
