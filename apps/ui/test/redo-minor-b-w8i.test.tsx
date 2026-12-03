@@ -1,4 +1,8 @@
-import { PR_WAITS_REASON, prWaitsNext } from "@forerunner/runtime/session/github-wait";
+import {
+  PR_KEPT_GONE_REASON,
+  PR_WAITS_REASON,
+  prWaitsNext,
+} from "@forerunner/runtime/session/github-wait";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -343,5 +347,91 @@ describe("w8i-redo-minor-b, wave 8: the fake's Last result says a waiting pull r
     } finally {
       atlas.lastSession.summary = was;
     }
+  });
+});
+
+/**
+ * W8i-rw-blockerlength: the Start dialog's blocker for accepted work whose kept copy is gone
+ * names one task and a count within 100 characters (before, three names of up to 60 characters
+ * each), and keeps its Make ready hint when the project has drafts (before, it went with "Give
+ * your agent work first", so a person with a draft was told only to Redo). Real twin:
+ * 'w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts'.
+ */
+describe("w8i-redo-minor-b, wave 8: the kept-gone blocker is one line and keeps the Make ready hint (W8i-rw-blockerlength)", () => {
+  const GONE = [
+    "Write the offline note in offline.md",
+    "Rewrite the whole help page so that every step has its own picture",
+    "Move the photos of every recipe into one folder and rename them all",
+    "Add a print button to each recipe page that prints only the recipe",
+  ];
+
+  /** proj_atlas with only `gone` accepted tasks whose kept work is gone, and `drafts` drafts. */
+  const atlasWith = (gone: readonly string[], drafts: number) => {
+    const harness = createHarness();
+    const s = harness.daemon.state;
+    const done = s.tasks.find((t) => t.projectId === "proj_atlas" && t.status === "done");
+    const draft = s.tasks.find((t) => t.status === "draft");
+    if (!done || !draft) throw new Error("no done or draft task");
+    s.tasks = s.tasks.filter((t) => t.projectId !== "proj_atlas");
+    for (const [i, title] of gone.entries())
+      s.tasks.push({ ...done, id: `task_gone_${i}`, title, reason: PR_KEPT_GONE_REASON });
+    for (let i = 0; i < drafts; i++)
+      s.tasks.push({
+        ...draft,
+        id: `task_draft_${i}`,
+        projectId: "proj_atlas",
+        title: `Draft ${i + 1}`,
+      });
+    return harness;
+  };
+
+  const openStart = async (harness: ReturnType<typeof createHarness>) => {
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    const dialog = await screen.findByTestId("start-session-dialog");
+    const said = await within(dialog).findByTestId("start-session-cannot-run");
+    return { dialog, said };
+  };
+
+  it("one task whose kept work is gone and one draft: Redo it, and the Make ready hint for the draft", async () => {
+    const { dialog, said } = await openStart(atlasWith(GONE.slice(0, 1), 1));
+    expect(said).toHaveTextContent(
+      `Nothing can run: the kept work of "${GONE[0]}" is gone; Redo it in Tasks.`,
+    );
+    // Before: no hint, and the draft was not named as other work.
+    expect(within(dialog).getByTestId("start-session-make-ready")).toHaveTextContent(
+      "Or click Make ready on your draft on the Tasks tab.",
+    );
+    expect(dialog).not.toHaveTextContent("Give your agent work first");
+  });
+
+  it("four tasks whose kept work is gone and two drafts: one task and a count within 100 characters, and the hint counts the drafts", async () => {
+    const harness = atlasWith(GONE, 2);
+    const check = await harness.client.startCheck("proj_atlas");
+    const sentence = check.blocked?.sentence ?? "";
+    // Before: three names of up to 60 characters each, then "and 1 more": 222 characters.
+    expect(sentence).toBe(
+      'Nothing can run: the kept work of "Write the offline note…" and 3 more is gone; Redo them in Tasks.',
+    );
+    expect(sentence.length).toBeLessThanOrEqual(100);
+    expect(check.blocked).toMatchObject({ holds: "kept_gone", drafts: 2 });
+    const { dialog, said } = await openStart(harness);
+    expect(said).toHaveTextContent(sentence);
+    expect(within(dialog).getByTestId("start-session-make-ready")).toHaveTextContent(
+      "Or click Make ready on one of your 2 drafts on the Tasks tab.",
+    );
+  });
+
+  it("with no draft, the dialog says only Redo (no Make ready hint, no 'Give your agent work first')", async () => {
+    const harness = atlasWith(GONE.slice(0, 2), 0);
+    expect((await harness.client.startCheck("proj_atlas")).blocked?.drafts).toBeUndefined();
+    const { dialog, said } = await openStart(harness);
+    expect(said).toHaveTextContent(
+      'Nothing can run: the kept work of "Write the offline note…" and 1 more is gone; Redo them in Tasks.',
+    );
+    expect(within(dialog).queryByTestId("start-session-make-ready")).toBeNull();
+    expect(dialog).not.toHaveTextContent("Give your agent work first");
   });
 });

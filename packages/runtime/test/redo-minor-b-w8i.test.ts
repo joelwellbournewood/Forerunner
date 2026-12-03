@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { keptGoneBlockedSentence, monthKeptAtSentence } from "../src/daemon/start-words.ts";
 import { shortTitle } from "../src/daemon/task-words.ts";
 import { cutAtSentence } from "../src/session/cut-words.ts";
 import {
@@ -224,5 +225,78 @@ describe("w8i-redo-minor-b, wave 8: the Last result beside Next compares by mean
     expect(lastResultBesideNext(`Done. ${prWaitsNext(A)}`, [prWaitsNext(A)])).toBe(
       `Done. "${A}": its pull request waits for GitHub.`,
     );
+  });
+});
+
+/**
+ * W8i-rw-blockerlength (the area 5 review): the Start dialog's kept-gone blocker named three
+ * titles of up to 60 characters each (about 230 characters), and the stopped bar's kept Continue
+ * kept twelve characters of the name even when that passed 100. Both are consequence lines of at
+ * most 100 characters (design section 5 rule 1). The dialog's Make ready hint beside the
+ * kept-gone blocker is asserted in apps/ui (redo-minor-b-w8i.test.tsx, real-daemon.test.ts).
+ */
+describe("w8i-redo-minor-b, wave 8: the start blockers stay within 100 characters (W8i-rw-blockerlength)", () => {
+  const ABOUT = "Write the about page in about.md";
+  const LONG = [
+    "Check every link on the family recipe site and fix the broken ones",
+    "Rewrite the whole help page so that every step has its own picture",
+    "Move the photos of every recipe into one folder and rename them all",
+    "Add a print button to each recipe page that prints only the recipe",
+  ];
+
+  it("the kept-gone blocker names one task and a count, as the held-by-others blocker does", () => {
+    expect(keptGoneBlockedSentence([ABOUT])).toBe(
+      `Nothing can run: the kept work of "${ABOUT}" is gone; Redo it in Tasks.`,
+    );
+    // Before: '"A" and "B"', and three names then "and N more".
+    expect(keptGoneBlockedSentence(["Fix the footer", ABOUT])).toBe(
+      'Nothing can run: the kept work of "Fix the footer" and 1 more is gone; Redo them in Tasks.',
+    );
+    expect(keptGoneBlockedSentence([ABOUT, "Fix the footer"])).toBe(
+      'Nothing can run: the kept work of "Write the about page…" and 1 more is gone; Redo them in Tasks.',
+    );
+    // Before: three names of 60 characters each, 236 characters.
+    const four = keptGoneBlockedSentence(LONG);
+    expect(four).toBe(
+      'Nothing can run: the kept work of "Check every link on…" and 3 more is gone; Redo them in Tasks.',
+    );
+    expect(four.length).toBeLessThanOrEqual(100);
+    // One long title alone is cut at a word too.
+    expect(keptGoneBlockedSentence([LONG[0] ?? ""])).toBe(
+      'Nothing can run: the kept work of "Check every link on the family…" is gone; Redo it in Tasks.',
+    );
+    for (const n of [1, 2, 3, 9, 10, 99, 1000])
+      for (const title of [ABOUT, LONG[1] ?? "", "x".repeat(200), 'Fix the "Save" button'])
+        expect(
+          keptGoneBlockedSentence(Array.from({ length: n }, () => title)).length,
+        ).toBeLessThanOrEqual(100);
+  });
+
+  it("the stopped bar's kept Continue stays within 100 characters with a long budget: its figure goes before the name is cut below twelve characters", () => {
+    const name = "The family recipe collection website";
+    // Before: twelve characters of the name kept the line at 112 characters.
+    const huge = monthKeptAtSentence(
+      name,
+      "at Wed 30 Dec, 23:59",
+      "CHF 1000000000000000.00",
+      "CHF 999999999999999.00",
+    );
+    expect(huge).toBe(
+      "Continue starts The family recipe… at Wed 30 Dec, 23:59 if this month's cap has its budget left.",
+    );
+    for (const project of ["A", "Quote page", name, "x".repeat(80)])
+      for (const when of ["at 09:30", "at Wed 30 Dec, 23:59", "on 1 Dec"])
+        for (const budget of [
+          "CHF 5.00",
+          "CHF 150.00",
+          "CHF 99999999.00",
+          "CHF 1000000000000.00",
+          "CHF 1000000000000000000000.00",
+        ]) {
+          const line = monthKeptAtSentence(project, when, budget, "CHF 0.40");
+          expect(line.length).toBeLessThanOrEqual(100);
+          // The project is always named (W8h-st2-polish).
+          expect(line.startsWith(`Continue starts ${project.slice(0, 1)}`)).toBe(true);
+        }
   });
 });

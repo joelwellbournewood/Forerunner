@@ -4131,6 +4131,13 @@ These cases run the UI's own client against the real daemon (no UI source change
   "kept_gone"` (the Start dialog then says no "Give your agent work first"); `fakeResetAt` reads a reset on another
   day ("until Tue 1 Dec, 09:30"), so the stopped bar's `monthKeptAtSentence` is said with the day. Test:
   redo-words-w8i.test.tsx 'w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project'.
+- apps/ui/src/pages/project/StartSessionDialog.tsx and apps/ui/test/fake-daemon.ts (w8i-redo-minor-b,
+  W8i-rw-blockerlength): beside the kept-gone blocker (one task and a count, at most 100 characters) the dialog keeps
+  a Make ready hint when the blocker says the project has drafts (`blocked.drafts`: "Or click Make ready on your
+  draft on the Tasks tab.", or "on one of your 2 drafts"); `start-session-make-ready`. The fake counts the
+  project's drafts as the daemon's start gate does. Before, the hint went with "Give your agent work first", so a
+  project with a draft was told only to Redo. Test: redo-minor-b-w8i.test.tsx 'the kept-gone blocker is one line and
+  keeps the Make ready hint'; real twin in real-daemon.test.ts.
 - apps/ui/src/pages/SettingsPage.tsx `SettingChangeDialog` (w8i-redo-words, W8g-jt2-stale): a close (×, Escape,
   Cancel) while a Yes or No is on its way reads the rows again once that answer returns (`inFlight`), besides the
   read at the close. Before, the only read came at the close, before the change was applied, so the row kept the

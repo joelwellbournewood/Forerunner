@@ -13426,7 +13426,7 @@ Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
 - the start gate's blocker (start-gate.ts `blocked`, so the Start dialog, POST /sessions and chat)
   passes the project's gone tasks as `keptGone` when no task is ready, and `startBlocked` says
   `keptGoneBlockedSentence` ('Nothing can run: the kept work of "X" is gone; Redo it in Tasks.',
-  three names then "and N more") with `holds: "kept_gone"`, so the dialog says no "Give your agent
+  one name and a count since W8i-rw-blockerlength, below) with `holds: "kept_gone"`, so the dialog says no "Give your agent
   work first" (before: "Nothing can run: no task is ready." and "add a task");
 - the Overview's `changedFiles` (views.ts) leaves out the `task.files` of such a task (before,
   "Changed by the last session: offline.md" for a change that is nowhere any more).
@@ -13435,6 +13435,22 @@ characters of the name it leaves out "(CHF 2.40 now)" instead (before, the name,
 stopped projects the bar did not say which one). Tests: real-daemon.test.ts 'w8g-start-tail, wave
 8: kept work for GitHub that is gone ...' (holdgone, changed for this design), test/redo-words-w8i
 .test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
+
+**The kept-gone blocker is one line, and drafts keep their hint (w8i-redo-minor-b,
+W8i-rw-blockerlength, 2026-12-03).** `keptGoneBlockedSentence` names one task and a count, as
+`heldByOthersSentence` does ('Nothing can run: the kept work of "X" and 3 more is gone; Redo them
+in Tasks.'), the name cut at a word so the line is at most 100 characters (before: three names of
+up to 60 characters each, then "and N more", about 230 characters). With such a blocker the start
+gate also counts the project's drafts (`StartBlockedFacts.drafts`), and the blocker carries them
+(`StartCheckView.blocked.drafts`, absent when none), so the Start dialog keeps its Make ready hint
+beside the Redo sentence (before, the hint went with "Give your agent work first", so a project
+with a draft was told only to Redo). `monthKeptAtSentence`'s last fallback kept twelve characters
+of the name whatever the budget's figure took, so a long figure passed 100 characters; with less
+room than that the figure goes too ('... if this month's cap has its budget left.') and the name
+is cut to what is left. Tests: test/redo-minor-b-w8i.test.ts 'the start blockers stay within 100
+characters', apps/ui/test/redo-minor-b-w8i.test.tsx 'the kept-gone blocker is one line ...',
+real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count,
+and the drafts'.
 
 **A held task's line is said once in the log (w8i-redo-words, W8h-ghw3-repeat, 2026-12-03).**
 The runner (session/runner.ts `heldRepeat`) reads, once per Start, the newest event per task of the

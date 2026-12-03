@@ -2417,6 +2417,12 @@ export const StartCheckView = z.object({
        * for GitHub is gone: the sentence says Redo it in Tasks.
        */
       holds: z.enum(["answer", "limit", "paused", "others", "kept_gone"]).optional(),
+      /**
+       * w8i-redo-minor-b (W8i-rw-blockerlength): with `kept_gone`, how many of the project's
+       * tasks are drafts: the dialog keeps its Make ready hint beside the Redo sentence. Absent
+       * when none, and for any other blocker.
+       */
+      drafts: z.number().int().positive().optional(),
     })
     .nullable()
     .default(null),

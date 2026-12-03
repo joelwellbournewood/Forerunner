@@ -59,6 +59,7 @@ import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
 import {
+  PR_KEPT_GONE_REASON,
   PR_WAITS_REASON,
   prWaitsNext,
   prWaitsResultLine,
@@ -43364,7 +43365,7 @@ describe("w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting
       } as never);
       const expectOnce = async () => {
         const summary = await client.projectSummary(project.id);
-        expect([...summary.next].sort()).toEqual(
+        expect([...(summary.next ?? [])].sort()).toEqual(
           [
             '"Check every link on the site and fix the broken one first.…": its pull request opens at your next Start once GitHub answers.',
             `"${SHORT}": its pull request opens at your next Start once GitHub answers.`,
@@ -43381,6 +43382,80 @@ describe("w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting
       await rt.close();
       ({ rt, client } = await composeWithRolePlayer({}, persisted));
       await expectOnce();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-rw-blockerlength): the real twin of the fake's cases in
+ * redo-minor-b-w8i.test.tsx. GET /projects/:id/start-check's kept-gone blocker named three
+ * titles of up to 60 characters each, then "and N more" (about 230 characters); it names one
+ * and a count within 100 characters, as the held-by-others blocker does. It carries how many
+ * drafts the project has (`drafts`), so the Start dialog keeps its Make ready hint beside it
+ * (before, the hint went with "Give your agent work first").
+ */
+describe("w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts (W8i-rw-blockerlength)", () => {
+  it("four accepted tasks whose kept work is gone and a draft: the start check and POST /sessions say one line within 100 characters with drafts 1; the same after a restart; with the draft cancelled, no drafts", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-keptgone-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Recipes", goal: "A recipe site" });
+      const titles = [
+        "Write the offline note in offline.md",
+        "Rewrite the whole help page so that every step has its own picture",
+        "Move the photos of every recipe into one folder and rename them all",
+        "Add a print button to each recipe page that prints only the recipe",
+      ];
+      for (const title of titles) {
+        const task = await client.createTask(project.id, {
+          title,
+          outcome: "the site has it",
+          specialist: "coder",
+        });
+        await rt.store.task.patch(task.id, {
+          status: "done",
+          reason: PR_KEPT_GONE_REASON,
+        } as never);
+      }
+      const draft = await client.createTask(project.id, {
+        title: "Write the contact page",
+        outcome: "contact.md says how to write to us",
+        specialist: "coder",
+      });
+      await rt.store.task.patch(draft.id, { status: "draft" } as never);
+      const sentence =
+        'Nothing can run: the kept work of "Write the offline note…" and 3 more is gone; Redo them in Tasks.';
+      const expectBlocked = async () => {
+        const check = await client.startCheck(project.id);
+        expect(check.blocked).toMatchObject({ sentence, holds: "kept_gone", drafts: 1 });
+        expect(check.blocked?.sentence.length ?? 0).toBeLessThanOrEqual(100);
+        const refused = await client
+          .startSession({ agentId: rt.agent.id, projectId: project.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => describeError(e),
+          );
+        expect(refused).toBe(sentence);
+      };
+      await expectBlocked();
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await expectBlocked();
+      await rt.store.task.patch(draft.id, { status: "cancelled" } as never);
+      const check = await client.startCheck(project.id);
+      expect(check.blocked).toMatchObject({ sentence, holds: "kept_gone" });
+      expect(check.blocked?.drafts).toBeUndefined();
     } finally {
       await settleSessions(rt);
       await rt.close();

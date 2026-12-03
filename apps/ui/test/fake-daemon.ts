@@ -1766,6 +1766,8 @@ function fakeStartCheck(
       (t) => t.projectId === projectId && t.status === "done" && t.reason === PR_KEPT_GONE_REASON,
     )
     .map((t) => t.title);
+  // w8i-redo-minor-b (W8i-rw-blockerlength), as the daemon's start gate: beside Redo, the drafts.
+  const drafts = tasks.filter((t) => t.projectId === projectId && t.status === "draft").length;
   const blocked: StartCheckView["blocked"] = opts.killActive
     ? {
         kind: "stopped",
@@ -1816,6 +1818,7 @@ function fakeStartCheck(
                   sentence: keptGoneBlockedSentence(keptGone),
                   action: { kind: "link", label: "Open Tasks", to: `/projects/${projectId}/tasks` },
                   holds: "kept_gone",
+                  ...(drafts > 0 ? { drafts } : {}),
                 }
               : // D4: a task larger than the work budget is no blocker: the session takes it.
                 {
