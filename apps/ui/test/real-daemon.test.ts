@@ -40137,3 +40137,93 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
     }
   }, 120_000);
 });
+
+// w8i-words-nc, wave 8 (W8h-wf6-capmigrate, never cut: a money figure). A store made before
+// 7818717 kept the default monthly cap (CHF 150) in USD at 0.80 (USD 187.50) whatever the
+// daemon's rate; with FORERUNNER_CHF_PER_USD=1.25 Settings then said CHF 150.00 while GET /me and
+// the Start dialog said CHF 234.38, until the person set the cap. At start the default is stored
+// again at the daemon's rate; a cap the person set stays as set.
+describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+  const figures = async (client: DaemonClient, projectId: string) => {
+    const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
+    const me = await client.me();
+    const check = await client.startCheck(projectId);
+    return {
+      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
+      me: me.monthlyCap.chfMicro,
+      monthLeft: check.monthLeft?.chfMicro,
+    };
+  };
+
+  it("a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and the start check say CHF 150.00, enforced at USD 120, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capold-"));
+    homes.push(home);
+    // The old store: made at 0.80, as every store was before the default followed the rate.
+    const old = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
+        187_500_000,
+      );
+    } finally {
+      await settleSessions(old.rt);
+      await old.rt.close();
+    }
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+      try {
+        // Before: settings 150_000_000 while me and monthLeft said 234_375_000.
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 150_000_000,
+          me: 150_000_000,
+          monthLeft: 150_000_000,
+        });
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          120_000_000,
+        );
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
+  it("a cap the person set (CHF 100 at 0.80, lowered: no device needed) stays as set when the store is opened at 1.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capset-"));
+    homes.push(home);
+    const old = await composeWithRolePlayer({}, overOf(home, {}));
+    try {
+      const set = await old.client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status).toBe("done");
+      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
+        125_000_000,
+      );
+    } finally {
+      await settleSessions(old.rt);
+      await old.rt.close();
+    }
+    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    try {
+      expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+        125_000_000,
+      );
+      const row = (await at.client.settings()).find((s) => s.key === "human.monthly_cap");
+      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(100_000_000);
+    } finally {
+      await settleSessions(at.rt);
+      await at.rt.close();
+    }
+  });
+});

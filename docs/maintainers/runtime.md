@@ -12908,3 +12908,13 @@ read tools tasks_list and session_last (`ReadToolDeps.keptWorkSweep`); before, c
 mark only after a screen or a start check had run the sweep. Tests: kept-there.test.ts
 'w8i-words-nc, wave 8' (exact text), real-daemon.test.ts 'w8i-words-nc, wave 8: a grouped
 pull-request promise' (what the chat model is told, before any screen).
+
+**An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
+compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
+the default a store made before 7818717 stored (CHF figure 150 in `notify_prefs.monthly_cap_chf_micro`
+beside USD 187.50, the amount at 0.80) is stored again in USD at `configuredChfPerUsd` (USD 120
+at 1.25), so Settings, GET /me and the start check give one figure. Any other pair is a cap the
+person set with budget.set (which stores both) and stays as set; nothing is written when the
+rate is 0.80. No migration: one row update at start, logged and skipped on a failure. Test:
+real-daemon.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made at
+0.80 opened twice at 1.25; a lowered cap stays as set).
