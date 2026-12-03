@@ -11,6 +11,7 @@ import {
   monthWords,
   NOT_CHOSEN_LINE,
   oneCredentialSentence,
+  PLAN_CARD_LINE_MAX,
   planCardLine,
   policyChangeWords,
   presetWords,
@@ -272,8 +273,9 @@ describe("credential-policy-view (CS-3, CS-4): the Start dialog and the plan car
     expect(planCardLine(rule, both, null, opts)).toBe(
       "If your subscription runs out, you are asked before your API key is used.",
     );
+    // W8f-left-34: within 100 characters (was "...: you are asked before your API key is used.").
     expect(planCardLine(rule, both, { kind: "subscription", stop: limit }, opts)).toBe(
-      "Your subscription is at its limit until 15:40: you are asked before your API key is used.",
+      "Your subscription is at its limit until 15:40: your API key needs your yes.",
     );
     expect(planCardLine(rule, ["subscription"], null, opts)).toBeNull();
   });
@@ -533,8 +535,10 @@ describe("l4-cred-screens, run L4: one figure for the waiting work (L4-creds-15)
     const ask = ruleOf("subscription_then_ask");
     const next = ruleOf("subscription_then_key");
     const stopped = { kind: "subscription", stop: limit };
+    // W8f-left-34: within 100 characters (was "...: you are asked before your API key is used
+    // (about CHF 0.25).", 104).
     expect(planCardLine(ask, both, stopped, { ...opts, about: "about CHF 0.25" })).toBe(
-      "Your subscription is at its limit until 15:40: you are asked before your API key is used (about CHF 0.25).",
+      "Your subscription is at its limit until 15:40: your API key needs your yes (about CHF 0.25).",
     );
     expect(planCardLine(next, both, stopped, { ...opts, about: "about CHF 0.25" })).toBe(
       "Your subscription is at its limit until 15:40: your API key does the work meanwhile (about CHF 0.25).",
@@ -787,5 +791,52 @@ describe("l4-cred-screens, run L4: words that agree with the buttons (L4-creds-2
     );
     expect(blocked?.sentence).toBe("Starts at 15:40 (your subscription's limit).");
     expect(blocked?.kept).toBe(true);
+  });
+});
+
+/**
+ * w8i-fake-drift, wave 8 (W8f-left-34; design §5 rules 1 and 10): the plan card's foot line under
+ * "ask" is one line within 100 characters, the figure said where it fits. Before, "...: you are
+ * asked before your API key is used (about CHF 0.25)." ran 104 characters, 117 for a share until
+ * a day with a larger figure.
+ */
+describe("w8i-fake-drift, wave 8: the plan card's foot line under ask within 100 characters (W8f-left-34)", () => {
+  it("at the limit with a figure, at the share with a figure that fits and one that does not", () => {
+    const ask = ruleOf("subscription_then_ask");
+    const lines = [
+      planCardLine(
+        ask,
+        both,
+        { kind: "subscription", stop: limit },
+        {
+          ...opts,
+          about: "about CHF 0.25",
+        },
+      ),
+      planCardLine(
+        ask,
+        both,
+        { kind: "subscription", stop: share },
+        {
+          ...opts,
+          about: "about CHF 1.25",
+        },
+      ),
+      planCardLine(
+        ask,
+        both,
+        { kind: "subscription", stop: share },
+        {
+          ...opts,
+          about: "about CHF 123.45",
+        },
+      ),
+    ];
+    expect(lines).toEqual([
+      "Your subscription is at its limit until 15:40: your API key needs your yes (about CHF 0.25).",
+      "Your subscription has used its share until Tue 1 Dec: your API key needs your yes (about CHF 1.25).",
+      "Your subscription has used its share until Tue 1 Dec: your API key needs your yes.",
+    ]);
+    for (const line of lines) expect((line ?? "").length).toBeLessThanOrEqual(PLAN_CARD_LINE_MAX);
   });
 });

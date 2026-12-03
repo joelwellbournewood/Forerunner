@@ -12,7 +12,7 @@ import {
   DEFAULT_SESSION_CAP_CHF,
   type PricingTable,
 } from "@forerunner/billing";
-import { capChfShown, startByItselfDescription } from "@forerunner/commands";
+import { monthlyCapAt, startByItselfDescription } from "@forerunner/commands";
 import { isAbsolute } from "@forerunner/platform";
 import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 import type { z } from "zod";
@@ -89,10 +89,9 @@ function chfWords(usdMicro: number, rate: number): string {
  * when there is one, else the USD amount at today's rate; unset (0), the default in CHF.
  */
 function capMoney(usd: unknown, chf: unknown, defaultChf: number, rate: number): Money {
-  // w8i-carried-minor (W8i-wnc-capsibling): the stored CHF figure only while it is the USD
-  // amount at the daemon's rate, so Settings, GET /me and the start check give one figure.
-  if (typeof usd === "number" && usd > 0)
-    return { usdMicro: usd, chfMicro: capChfShown(usd, chf, rate) };
+  if (typeof usd === "number" && usd > 0) {
+    return typeof chf === "number" ? { usdMicro: usd, chfMicro: chf } : money(usd, rate);
+  }
   const fallback = chfMicro(defaultChf);
   return { usdMicro: chfToUsdMicro(fallback, rate), chfMicro: fallback };
 }
@@ -116,13 +115,12 @@ export function settingsView(input: SettingsViewInput): Row[] {
     human({
       key: "human.monthly_cap",
       label: "Monthly spending cap",
-      // The cap in force: the default ceiling (CHF 150) when none was set.
-      value: capMoney(
-        h.monthly_cap_usd_micro,
-        prefOf(h, "monthly_cap_chf_micro"),
-        DEFAULT_MONTHLY_CAP_CHF,
-        rate,
-      ),
+      // The cap in force: the CHF figure the person set (W8i-chf-anchor: its USD at the day's
+      // rate), or the default ceiling (CHF 150) when none was set.
+      value:
+        h.monthly_cap_usd_micro > 0
+          ? monthlyCapAt(h, rate)
+          : capMoney(0, null, DEFAULT_MONTHLY_CAP_CHF, rate),
       // The card's own risk (later #99): lowering it is medium, raising it high; the row says
       // the second in words. 0 is refused (later #43): the cap is the limit enforced in code.
       description:

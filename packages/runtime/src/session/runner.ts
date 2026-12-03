@@ -1959,6 +1959,7 @@ export class SessionRunner {
         projectId: project?.id,
         appVersion: opts.appVersion ?? "0.0.0",
         sessionCapUsdMicro: opts.budgetCapUsdMicro,
+        chfPerUsd: this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD,
         signal: controller.signal,
         ...opts.checklist,
       });

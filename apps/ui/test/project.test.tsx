@@ -1034,6 +1034,11 @@ describe("l4-starts-carried, run L4", () => {
     if (!t) throw new Error("fixture changed");
     t.status = "needs_human";
     harness.daemon.state.requests.unshift(atBudget(t.id, t.title) as never);
+    // w8i-fake-drift (W8f-left-39): the project's budget is still the one the card names (CHF
+    // 0.06), as the daemon would have it; the fake now wakes a task whose limit was raised above
+    // its card's, as the daemon's start check does.
+    const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
+    if (atlas) atlas.budget = { usdMicro: 75_000, chfMicro: 60_000 };
     return t;
   };
   const openStart = async (harness: Harness) => {

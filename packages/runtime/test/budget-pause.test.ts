@@ -31,6 +31,7 @@ import {
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
+import { setMonthlyCapChf } from "./month-cap.ts";
 
 /**
  * Budget-stop (ADR 0112, the owner's decision of 2026-11-02), through the composed runtime and
@@ -498,8 +499,8 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
 
   beforeAll(async () => {
     ({ rt, req } = await compose(home, clock, fake));
-    // A month's cap of USD 0.125 (CHF 0.10): the task's own budget is far above it.
-    await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 125_000 });
+    // A month's cap of CHF 0.10 (USD 0.125): the task's own budget is far above it.
+    await setMonthlyCapChf(rt, 0.1);
   }, 120_000);
   afterAll(async () => {
     if (rt) await settleSessions(rt);
@@ -648,9 +649,12 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     expect(await wake(async () => true)).toBe(0);
     expect((await rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
     // The person raises the monthly cap in Settings.
-    await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 150_000_000 });
+    // W8i-chf-anchor: raised as the person raises it (budget.set month, CHF 120 at 0.80, where
+    // the case once wrote USD 150 to the row). budget.set wakes the waits of the limit it raised
+    // itself (its woken line), so the daemon's next wake finds nothing left to wake.
+    await setMonthlyCapChf(rt, 120);
     // It (and the other tasks paused at the month's cap) goes on.
-    expect(await wake()).toBeGreaterThanOrEqual(1);
+    expect(await wake()).toBe(0);
     const task = await rt.store.task.mustGet(r.taskId);
     expect(task.status).toBe("ready");
     expect(task.reason).toBe("its limit has room again: it continues from where it stopped");
@@ -800,7 +804,8 @@ describe("a task paused at the project's budget goes on only once that budget ch
     // This month's cap just above what the month spent: the run's first call would go over it.
     const spent = (await rt.caps.check({ humanId: rt.human.id }, 0, { phase: "work" }))
       .spentUsdMicro as number;
-    await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: spent + 5_000 });
+    // W8i-chf-anchor: as the person sets it, in CHF at 0.80.
+    await setMonthlyCapChf(rt, ((spent + 5_000) * 0.8) / 1_000_000);
     try {
       const r = await runOne(req, rt, "Members table", { budgetUsdMicro: 2_000_000 });
       // fixup-w8-l4-leftovers (L4i-left-28): CHF 0.004 of the cap is left; it paused before the
@@ -3178,7 +3183,7 @@ describe("l4-money-pause, run L4: a run under the project's budget or the month'
 
   it("the same under this month's cap: what is left of it caps the run", async () => {
     const w = await open("2026-11-17T09:00:00Z");
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 75_000 });
+    await setMonthlyCapChf(w.rt, 0.06);
     const r = await runOne(w.req, w.rt, "Club history");
     const said = lines(r.events);
     const start = said.find((l) => l.startsWith("This run may spend")) ?? "";

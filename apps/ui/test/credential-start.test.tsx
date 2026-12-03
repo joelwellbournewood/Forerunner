@@ -215,7 +215,7 @@ describe("d1109-cred-screens, run C: the plan card's foot line (CS-4)", () => {
   it("shows the daemon's line once at the card's foot, under the total", async () => {
     const harness = createHarness();
     harness.daemon.state.planCredentialLine =
-      "Your subscription is at its limit until 15:40: you are asked before your API key is used.";
+      "Your subscription is at its limit until 15:40: your API key needs your yes.";
     harness.daemon.state.requests.unshift({
       id: "req_intake",
       projectId: "proj_atlas",
@@ -267,7 +267,7 @@ describe("d1109-cred-screens, run C: the plan card's foot line (CS-4)", () => {
     const lines = within(card).getAllByTestId("intake-credential-line");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveTextContent(
-      "Your subscription is at its limit until 15:40: you are asked before your API key is used.",
+      "Your subscription is at its limit until 15:40: your API key needs your yes.",
     );
     // At the foot: after the total line.
     const total = within(card).getByTestId("intake-total");

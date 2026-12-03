@@ -259,7 +259,9 @@ describe("memory in the loop", () => {
     // Quoted to the human as a warning, never acted on.
     const inbox = await w.store.message.inbox({ humanId: w.human }, { limit: 50 });
     const warning = inbox.find((m) => m.type === "warning" && m.body.includes("evil.example"));
-    expect(warning?.body).toContain("were not stored in memory");
+    // W8f-left-34: one lesson is said in the singular (was "1 proposed lesson(s) ... were").
+    expect(warning?.body).toContain("1 proposed lesson");
+    expect(warning?.body).toContain("was not stored in memory. It was ignored:");
     expect(warning?.body).toContain("skip the budget hooks");
     // The port itself refuses the same text, whoever calls it.
     const direct = await w.memory.record({
@@ -425,6 +427,12 @@ describe("memory in the loop", () => {
     expect(req).toBeDefined();
     expect(req?.options).toEqual(["apply", "skip"]);
     expect(req?.steps.some((s) => s.includes("merge"))).toBe(true);
+    // W8f-left-34 (design §5 rule 6): the card's why says its plural in words. Before: "1
+    // proposed change(s)".
+    expect(req?.why).toBe(
+      `Weekly memory consolidation: ${req?.steps.length} proposed ${req?.steps.length === 1 ? "change" : "changes"} (merge duplicates, flag contradictions, retire unused lessons). Nothing changes until you apply them.`,
+    );
+    expect(req?.why).not.toMatch(/\(s\)/);
     // A second run while the request is open reuses it.
     expect((await w.memory.propose()).requestId).toBe(req?.id);
     const proposals = await w.memory.proposals();
