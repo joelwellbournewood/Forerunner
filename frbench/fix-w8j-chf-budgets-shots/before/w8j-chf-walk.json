@@ -1,0 +1,128 @@
+{
+  "projectId": "01a23e23-9bcb-7304-b6e3-39e3f5726478",
+  "taskId": "01a23e23-9bf2-77de-b47a-10212f1f0ad1",
+  "setProject": {
+    "readback": "Set the project budget for Budgets to CHF 20.00?",
+    "sentence": "Set the project budget for Budgets from no budget to CHF 20.00."
+  },
+  "at_before-080": {
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "value": {
+          "usdMicro": 187500000,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "value": {
+          "usdMicro": 25000000,
+          "chfMicro": 20000000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "value": {
+          "usdMicro": 6250000,
+          "chfMicro": 5000000
+        }
+      }
+    ],
+    "taskApi": {
+      "budget": {
+        "usdMicro": 2500000,
+        "chfMicro": 2000000
+      },
+      "budget_usd_micro": null
+    },
+    "settings": [
+      "Budget per session Budgets CHF 5.00 Change The most one session on Budgets may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Budgets Project budget CHF 20.00 The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it Change"
+    ],
+    "taskRow": "Write the note Light review · Medium priority Ready Agent's choice CHF 2.00 budget — Pause Cancel",
+    "drawerTop": "Ready | Light review · Medium priority · Agent's choice · budget CHF 2.00 | What done looks like |  | the note is written | ",
+    "editBudget": "2.00"
+  },
+  "at_before-125": {
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "value": {
+          "usdMicro": 120000000,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "value": {
+          "usdMicro": 25000000,
+          "chfMicro": 31250000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "value": {
+          "usdMicro": 4000000,
+          "chfMicro": 5000000
+        }
+      }
+    ],
+    "taskApi": {
+      "budget": {
+        "usdMicro": 2500000,
+        "chfMicro": 3125000
+      },
+      "budget_usd_micro": null
+    },
+    "settings": [
+      "Budget per session Budgets CHF 5.00 Change The most one session on Budgets may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Budgets Project budget CHF 31.25 The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it Change"
+    ],
+    "taskRow": "Write the note Light review · Medium priority Ready Agent's choice CHF 3.13 budget — Pause Cancel",
+    "drawerTop": "Ready | Light review · Medium priority · Agent's choice · budget CHF 3.13 | What done looks like |  | the note is written | ",
+    "editBudget": "3.13"
+  },
+  "at_before-070": {
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "value": {
+          "usdMicro": 214285714,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "value": {
+          "usdMicro": 25000000,
+          "chfMicro": 17500000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "value": {
+          "usdMicro": 7142857,
+          "chfMicro": 5000000
+        }
+      }
+    ],
+    "taskApi": {
+      "budget": {
+        "usdMicro": 2500000,
+        "chfMicro": 1750000
+      },
+      "budget_usd_micro": null
+    },
+    "settings": [
+      "Budget per session Budgets CHF 5.00 Change The most one session on Budgets may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Budgets Project budget CHF 17.50 The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it Change"
+    ],
+    "taskRow": "Write the note Light review · Medium priority Ready Agent's choice CHF 1.75 budget — Pause Cancel",
+    "drawerTop": "Ready | Light review · Medium priority · Agent's choice · budget CHF 1.75 | What done looks like |  | the note is written | ",
+    "editBudget": "1.75"
+  }
+}

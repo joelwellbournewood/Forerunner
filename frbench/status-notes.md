@@ -970,3 +970,16 @@
 - merge-9 launched (task wc948ax3a, run wf_57e01bd4-607): fix/w8i-win-pathsep 5ab05aa7 onto e40e2edb; check, UI suite, integration, e2e; no bench.
 - W8j: sub-run note rewritten for five areas and keys reordered by never-cut weight (set-w8j-subrun.cjs, idempotent; backup wave8-plan.json.bak-w8jlaunch): chf-budgets 11 (10 nc), quit-wait 2 (1), start-truth 6 (3), carried-rest 18 (3), plain-words 10 (0, last). Stale area sizes corrected. Args built with build-wave8-args.cjs W8j e40e2edb: wave 43, 5 keys, sequential, fixNotes for all 5 (checked). Launched as task w813eudlb, run wf_203c4758-f16 (ports 49620+, UI 3220+).
 - Owner asked when the feature bar (9 work, 7 fixed to re-check) changes: answered (at F with the real model, about 4-5 Dec, or after the Sunday reset); offered an early real-model re-check of the chat features W8j does not touch; dashboard v216 explains it under the bar.
+
+## Check-in 85 (22:55 UTC, 3 Dec)
+- Steps 1-3 were done ahead of it: W8i end merge saved (runW8-W8i-merge.json; problems_left all already routed, nothing new to route); path-fix report saved; merge-9 running (3ca9f16b = merge of 5ab05aa7, validating, not yet pushed); wf_644d71c3-27a-1 worktree removed.
+- W8j launched before merge-9 was green (decision: CI on eabe4b6b was green on Windows and Linux; e40e2edb adds only tests, CI and scripts; merge-9 adds one test file and one doc). W8j area 1 (w8j-chf-budgets) worktree wf_203c4758-f16-1 starts from 3ca9f16b (merge-9's commit), so merge-9 must push; if merge-9 fails, area 1 must be rebased off it.
+- CI 47221223308 and Desktop 47221223333 on e40e2edb in progress.
+- Backup branches unchanged since check-in 84 (fix/w8i-win-pathsep and fix/w8i-redo-tests already backed up). Journals copied.
+- Usage: no new rate_limit_event; estimate ~45%.
+- 23:15 merge-9 pushed: 3ca9f16b (path fix onto e40e2edb; check 6844, UI 2133, integration, e2e green; signed). Report runW8-W8i-merge-9.json. W8j area 1 started from 3ca9f16b, so it is on the pushed head. Next: Desktop Windows on 3ca9f16b must pass browser-imports.
+
+## Check-in 86 (23:36 UTC, 3 Dec)
+- merge-9 confirmed: origin = 3ca9f16b (signed). CI 47221223308 / Desktop 47221223333 on e40e2edb were cancelled by the newer push (all finished jobs green, incl. tauri build windows and desktop window check). On 3ca9f16b: CI 47225638355 (checks running; audit, gitleaks, sandbox, Docker review green); Desktop 47225638348: tauri build windows and ubuntu green, ui-unit ubuntu green, ui-unit windows (where browser-imports runs) and window check running.
+- W8j area 1 (w8j-chf-budgets) fixing at 6710d87a: 3448ca41 (state: project and task budgets kept as the CHF set, USD at the day's rate), 3ab5f0b0 (real-daemon cases at three rates), 6710d87a (UI sends the CHF typed). Next per its task list: credcap, wrapup, capmoneyusd, sessioncapusd; then tests, e2e at 1.25, ADR, guide. Backed up as claude/nifty-knuth-f9udt0-backup/w8j-chf-budgets. Journal copied.
+- Usage: no new rate_limit_event; estimate ~46%.
