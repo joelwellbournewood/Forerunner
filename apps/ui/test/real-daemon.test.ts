@@ -44167,7 +44167,7 @@ describe("w8i-redo-tests, wave 8: a start right after a Redo promises the fresh 
     const { rt, client, project, first, cold } = await redone();
     try {
       const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
-      expect(started.session?.id ?? started.status, JSON.stringify(started)).toBeTruthy();
+      expect(started.session?.id ?? started.result, JSON.stringify(started)).toBeTruthy();
       // Without the start's own refresh: the figure the first run taught (its sample kept).
       expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
     } finally {

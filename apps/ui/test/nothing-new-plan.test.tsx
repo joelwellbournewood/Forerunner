@@ -181,8 +181,7 @@ describe("w8i-redo-tests, wave 8: Close on the nothing-new line, refused (W8g-jt
     const answer = fetchFromApp(base.daemon.app);
     let closeAnswers = false;
     const client = createClient(testConfig(), (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (!closeAnswers && url.endsWith("/projects/proj_atlas/intake/close"))
+      if (!closeAnswers && input.endsWith("/projects/proj_atlas/intake/close"))
         return Promise.reject(new TypeError("fetch failed"));
       return answer(input, init);
     });
