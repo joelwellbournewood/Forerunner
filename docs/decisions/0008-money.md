@@ -77,6 +77,10 @@ its rate beside it for readers outside the daemon, takes off the old mark (which
 now), and gives a row from before the CHF figure was kept (USD only) its CHF figure once, at the
 start's rate. A cap of 0 stays "no cap set".
 
+The session budget follows the same rule (it was contained in the same readers): a project's
+session budget, and one set until a time, is the CHF figure the person set, its USD built at the
+day's rate wherever a session's cap is read.
+
 Consequence: the USD a cap allows moves with the rate, never the CHF. The other CHF budgets
-(project, session, task, plan share, wrap-up line) are not yet built this way; the report of
-w8i-fake-drift lists them for the session lead.
+(project, task, plan share, wrap-up line, and the default session cap the runtime keeps in USD)
+are not yet built this way; the report of w8i-fake-drift lists them for the session lead.

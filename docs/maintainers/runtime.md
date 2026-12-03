@@ -13228,8 +13228,17 @@ W8h-wf6-capmigrate and W8i-wnc-capsibling cases rewritten to the rule; test/dyna
 and test/checklist-month-cap.test.ts. Cases that lowered the cap by its USD amount alone now set it
 as the person does, in CHF through budget.set (test/month-cap.ts `setMonthlyCapChf`; the
 real-daemon file has its own); a raise in a world with no desktop row is confirmed on a paired
-desktop. Not built this way yet: the project budget, session budget, task budget, plan share and
-wrap-up line (their readers are listed in the area's report).
+desktop. The session budget follows the same rule: `sessionCapFromSettings` (loop/commands.ts)
+takes the day's rate as its fourth argument and builds the USD of the project's session budget
+(`session_cap_chf_micro`) and of a budget set until a time (the override's `cap_chf_micro`) from
+the CHF figure; every compose caller passes `chfPerUsd()` (the start gate's `sessionCapOf`, a
+session's cap, chat's room, the ask card), and commands' `sessionBudgetOf` does the same for
+budget.set, Settings and session.start. A row with no CHF figure, or a caller with no rate, keeps
+its USD amount. Tests: real-daemon.test.ts 'a project's session budget set at CHF 8.00 at 0.80,
+started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
+test/session-cap-rate.test.ts. The default session cap (`DEFAULT_SESSION_CAP_USD_MICRO`, a USD
+constant here while commands builds CHF 5.00 at the rate), the project budget, task budgets, plan
+share and wrap-up line are not built this way yet (listed in the area's report).
 
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is

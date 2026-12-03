@@ -2194,6 +2194,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           project.settings,
           clock.now(),
           DEFAULT_SESSION_CAP_USD_MICRO,
+          chfPerUsd(),
         ).usdMicro;
         const check = await startCheck(
           { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
@@ -4435,7 +4436,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await forgetGoneKeptWork(project.id);
     const cap =
       budgetUsdMicro ??
-      sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro;
+      sessionCapFromSettings(
+        project.settings,
+        clock.now(),
+        DEFAULT_SESSION_CAP_USD_MICRO,
+        chfPerUsd(),
+      ).usdMicro;
     return startCheck(
       {
         store,
@@ -4484,8 +4490,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const budget =
         req.budgetUsdMicro ??
         (project
-          ? sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
-              .usdMicro
+          ? sessionCapFromSettings(
+              project.settings,
+              clock.now(),
+              DEFAULT_SESSION_CAP_USD_MICRO,
+              chfPerUsd(),
+            ).usdMicro
           : undefined);
       const why = await startGateNow().refusalOf(
         {
@@ -4579,6 +4589,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         project?.settings,
         clock.now(),
         DEFAULT_SESSION_CAP_USD_MICRO,
+        chfPerUsd(),
       ).usdMicro;
       // A start bound to an approved plan carries the filing session's cap (`syncPlanApprovals`).
       const budgetUsdMicro = req.budgetUsdMicro ?? cap;
@@ -5249,7 +5260,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const check = await startCheck(
       { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
       project.id,
-      sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro,
+      sessionCapFromSettings(
+        project.settings,
+        clock.now(),
+        DEFAULT_SESSION_CAP_USD_MICRO,
+        chfPerUsd(),
+      ).usdMicro,
     );
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const when = w.startLabel.replace(/^Start /, "");
@@ -5523,8 +5539,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const left = await gate.monthLeftUsdMicro().catch(() => null);
     const budget = project
       ? (kept.budgetUsdMicro ??
-        sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
-          .usdMicro)
+        sessionCapFromSettings(
+          project.settings,
+          clock.now(),
+          DEFAULT_SESSION_CAP_USD_MICRO,
+          chfPerUsd(),
+        ).usdMicro)
       : 0;
     // Only the month's cap's refusal is said this way (a removed project says nothing).
     if (project && left !== null && budget > left && !removedProjectRefusal(project)) {
@@ -5828,7 +5848,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     wakeLimitWaits,
     startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
     sessionCapOf: (project) =>
-      sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro,
+      sessionCapFromSettings(
+        project.settings,
+        clock.now(),
+        DEFAULT_SESSION_CAP_USD_MICRO,
+        chfPerUsd(),
+      ).usdMicro,
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
     wakeCredentialWaits: () => credentialWaits.wake(),

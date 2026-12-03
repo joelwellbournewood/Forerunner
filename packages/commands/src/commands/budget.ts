@@ -104,8 +104,12 @@ export async function sessionBudgetOf(
   const rate = await rateOf(ctx);
   const override = overrideOf(project);
   if (override && Date.parse(override.expires_at) > ctx.clock.now()) {
+    // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure set, its USD at the day's rate.
     return {
-      usdMicro: override.cap_usd_micro,
+      usdMicro:
+        override.cap_chf_micro > 0 && Number.isInteger(override.cap_chf_micro)
+          ? chfToUsdMicro(override.cap_chf_micro, rate)
+          : override.cap_usd_micro,
       chfMicro: override.cap_chf_micro || usdToChfMicro(override.cap_usd_micro, rate),
       origin: "override",
       expiresAt: override.expires_at,
@@ -114,9 +118,10 @@ export async function sessionBudgetOf(
   const capUsd = project.settings[SESSION_CAP_KEY];
   if (typeof capUsd === "number" && capUsd > 0) {
     const capChf = project.settings[SESSION_CAP_CHF_KEY];
+    const figure = typeof capChf === "number" && Number.isInteger(capChf) && capChf > 0;
     return {
-      usdMicro: capUsd,
-      chfMicro: typeof capChf === "number" ? capChf : usdToChfMicro(capUsd, rate),
+      usdMicro: figure ? chfToUsdMicro(capChf, rate) : capUsd,
+      chfMicro: figure ? capChf : usdToChfMicro(capUsd, rate),
       origin: "project",
       expiresAt: null,
     };

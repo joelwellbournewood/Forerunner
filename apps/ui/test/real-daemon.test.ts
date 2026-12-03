@@ -42324,6 +42324,57 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       await day.rt.close();
     }
   }, 120_000);
+
+  // W8i-chf-anchor's sibling (the session budget, ADR 0008 point 2 as amended 2026-12-03): the
+  // project's session budget is the CHF figure the person set, its USD built at the day's rate
+  // wherever a session's cap is read (the Start dialog's figure and the session's own cap).
+  it("a project's session budget set at CHF 8.00 at 0.80, started at 1.25: the Start dialog and the session both say CHF 8.00, its USD at the day's rate", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-session-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = await project(first.client);
+      const sent = await first.client.executeCommands({
+        commands: [
+          { name: "budget.set", params: { scope: "session", amountChf: 8, project: projectId } },
+        ],
+        source: "ui",
+        confirm: "tap",
+        projectId,
+      });
+      expect(sent.status, JSON.stringify(sent)).toBe("done");
+      expect((await first.client.startCheck(projectId)).sessionBudget).toEqual({
+        usdMicro: 10_000_000,
+        chfMicro: 8_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    try {
+      // Before: USD 10.00 kept, so CHF 12.50 at 1.25 in the Start dialog and on the session.
+      expect((await day.client.startCheck(projectId)).sessionBudget).toEqual({
+        usdMicro: 6_400_000,
+        chfMicro: 8_000_000,
+      });
+      const started = await day.client.startSession({
+        agentId: day.rt.agent.id,
+        projectId,
+        trigger: "manual",
+      });
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId, JSON.stringify(started)).not.toBe("");
+      const row = await day.rt.store.session.get(sessionId);
+      expect(row?.budget_cap_usd_micro).toBe(6_400_000);
+      const shown = (await day.client.sessions({ projectId })).find((x) => x.id === sessionId);
+      expect(shown?.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: 8_000_000 });
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
+    }
+  }, 120_000);
 });
 
 /**

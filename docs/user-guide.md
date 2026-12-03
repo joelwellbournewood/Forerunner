@@ -2577,7 +2577,8 @@ is ready)."
   exchange rate. Settings, the Start dialog and your account all show that one CHF figure, and
   no month's spending passes it, whatever the rate does: CHF 100.00 set at 0.80 is still CHF
   100.00 at 1.25 and at 0.70. A new install's cap is CHF 150.00, and the same holds for it, for
-  a cap you put back yourself and for one put back with Undo.
+  a cap you put back yourself and for one put back with Undo. A project's session budget works
+  the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
 - After **Work together** on a project of yours, that project's own docs pull request may still
