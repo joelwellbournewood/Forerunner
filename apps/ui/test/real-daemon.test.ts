@@ -40226,9 +40226,14 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
     let projectId = "";
     try {
       projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
-      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
-        187_500_000,
-      );
+      const made = await old.rt.store.human.mustGet(old.rt.human.id);
+      expect(made.monthly_cap_usd_micro).toBe(187_500_000);
+      // fixup-w8i-carried-minor (review of 83739a81): this version marks the default it stores
+      // (W8i-wnc-capsibling); a store made before it has no mark. The mark is taken off here, so
+      // the case walks the path every such store takes (stored again only when that lowers it).
+      const { monthly_cap_default_usd_micro: mark, ...unmarked } = made.notify_prefs;
+      expect(mark).toBe(187_500_000);
+      await old.rt.store.human.patch(made.id, { notify_prefs: unmarked });
     } finally {
       await settleSessions(old.rt);
       await old.rt.close();
@@ -40242,9 +40247,10 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
           me: 150_000_000,
           monthLeft: 150_000_000,
         });
-        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
-          120_000_000,
-        );
+        const human = await at.rt.store.human.mustGet(at.rt.human.id);
+        expect(human.monthly_cap_usd_micro).toBe(120_000_000);
+        // Lowering it does not mark it: it is still not known to be the untouched default.
+        expect("monthly_cap_default_usd_micro" in human.notify_prefs).toBe(false);
       } finally {
         await settleSessions(at.rt);
         await at.rt.close();
@@ -41644,6 +41650,131 @@ describe("w8i-carried-minor, wave 8: the default monthly cap is stored again at 
       await at.rt.close();
     }
   });
+
+  // fixup-w8i-carried-minor (review of 83739a81, blocking 2): the paths the cases above did not
+  // walk. A store made before this version (no mark), a cap the person set back to the default's
+  // own pair (CHF 150 at 0.80, USD 187.50), and the Undo that puts that pair back: none is known
+  // to be the untouched default, so a start at a rate that would raise it keeps its USD amount.
+  /** The store's monthly cap as it is kept: its USD amount and whether it carries the mark. */
+  const kept = async (rt: RuntimeApp) => {
+    const h = await rt.store.human.mustGet(rt.human.id);
+    return {
+      usd: h.monthly_cap_usd_micro,
+      marked: "monthly_cap_default_usd_micro" in h.notify_prefs,
+    };
+  };
+  /** Starts at 0.70 (twice): USD 187.50 kept, unmarked, and CHF 131.25 on every screen. */
+  const neverRaisedAt070 = async (home: string, projectId: string) => {
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+      try {
+        // Before: stored again at USD 214.285714 (CHF 150.00 at 0.70), a raise of the cap.
+        expect(await kept(at.rt)).toEqual({ usd: 187_500_000, marked: false });
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 131_250_000,
+          me: 131_250_000,
+          monthLeft: 131_250_000,
+        });
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  };
+  /** budget.set month as Settings sends it: a lowering with a tap; a raise waits for this PC. */
+  const setMonth = async (client: DaemonClient, amountChf: number, raise = false) => {
+    const sent = await client.executeCommands({
+      commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
+      source: "ui",
+      ...(raise ? {} : { confirm: "tap" as const }),
+    });
+    if (raise) expect(sent.status).toBe("pending");
+    const r =
+      sent.status === "pending"
+        ? await client.confirmCommand(sent.pendingId ?? "", { answer: "device" })
+        : sent;
+    expect(r.status, JSON.stringify(r)).toBe("done");
+    return r;
+  };
+
+  it("an old store's default (no mark: made before this version), started at 0.70: never raised (USD 187.50); Settings, GET /me and the start check say CHF 131.25, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-old070-"));
+    homes.push(home);
+    const old = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
+      const made = await old.rt.store.human.mustGet(old.rt.human.id);
+      const { monthly_cap_default_usd_micro: _mark, ...unmarked } = made.notify_prefs;
+      await old.rt.store.human.patch(made.id, { notify_prefs: unmarked });
+      expect(await kept(old.rt)).toEqual({ usd: 187_500_000, marked: false });
+    } finally {
+      await settleSessions(old.rt);
+      await old.rt.close();
+    }
+    await neverRaisedAt070(home, projectId);
+  });
+
+  it("the person sets the cap back to CHF 150 at the rate the default was stored at (CHF 100, then CHF 150, at 0.80); started at 0.70 it is never raised (USD 187.50) and every screen says CHF 131.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-back-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect(await kept(first.rt)).toEqual({ usd: 187_500_000, marked: true });
+      await setMonth(first.client, 100);
+      const back = await setMonth(first.client, 150, true);
+      expect(back.sentence).toMatch(/^Raised the monthly cap from CHF 100\.00 to CHF 150\.00\./);
+      // The default's own pair, set by the person: no longer the untouched default.
+      expect(await kept(first.rt)).toEqual({ usd: 187_500_000, marked: false });
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    await neverRaisedAt070(home, projectId);
+  });
+
+  it("the Undo of a lowered cap puts CHF 150 back (USD 187.50); started at 0.70 it is never raised and every screen says CHF 131.25, also when the store kept the mark through the change (an earlier version's)", async () => {
+    for (const markKept of [false, true]) {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-undo-"));
+      homes.push(home);
+      const first = await composeWithRolePlayer({}, overOf(home, {}));
+      let projectId = "";
+      try {
+        projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+        const lowered = await setMonth(first.client, 100);
+        expect(await kept(first.rt)).toEqual({ usd: 125_000_000, marked: false });
+        if (markKept) {
+          // A version before the mark knew nothing of it, so its change kept it on.
+          const h = await first.rt.store.human.mustGet(first.rt.human.id);
+          await first.rt.store.human.patch(h.id, {
+            notify_prefs: { ...h.notify_prefs, monthly_cap_default_usd_micro: 187_500_000 },
+          });
+        }
+        // As the Changes list's Undo sends it: putting the higher cap back waits for this PC.
+        const undo = await first.client.undoChange(lowered.changeLogId ?? "");
+        expect(undo).toMatchObject({ status: "pending", decision: "needs_device" });
+        const confirmed = await first.client.confirmCommand(undo.pendingId ?? "", {
+          answer: "device",
+        });
+        expect(confirmed.sentence).toBe("Undone: the monthly cap is back to CHF 150.00.");
+        expect(await kept(first.rt), `mark kept through the change: ${markKept}`).toEqual({
+          usd: 187_500_000,
+          marked: false,
+        });
+      } finally {
+        await settleSessions(first.rt);
+        await first.rt.close();
+      }
+      await neverRaisedAt070(home, projectId);
+    }
+  }, 120_000);
 });
 
 // w8i-carried-minor, wave 8 (W8i-tc-estlag, never cut: money figures that can lag). The live

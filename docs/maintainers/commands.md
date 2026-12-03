@@ -1412,4 +1412,7 @@ USD amount the first start stored the default cap at; `budget.set` month and its
 so compose never stores a cap the person set again at a new rate (runtime.md). `capChfShown`
 gives a cap's CHF figure: the stored one while it is the USD amount at the rate (half a centime
 of slack), else the amount at the rate; `monthlyCeilingOf` and Settings use it, so budget.set's
-"from CHF a to CHF b" and Settings say what GET /me says after a rate change.
+"from CHF a to CHF b" and Settings say what GET /me says after a rate change. Tests:
+test/monthly-cap-mark.test.ts (budget.set month clears the mark, also when the person sets the
+default's own pair again; its Undo clears it whatever the store holds; `capChfShown`'s slack), and
+the real daemon's cases in apps/ui/test/real-daemon.test.ts (runtime.md).

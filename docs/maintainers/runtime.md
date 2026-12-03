@@ -13070,7 +13070,16 @@ no change. Tests: real-daemon.test.ts 'w8i-carried-minor, wave 8: the default mo
 stored again at a new rate, and no other cap is raised' (made at 1.25 and started twice with no
 rate; a cap the person set, then 1.25 and 0.70; the default lowered by its USD amount, then 0.70),
 and the W8h-wf6-capmigrate case 'a cap the person set ... stays as set' now asserts Settings and
-GET /me both say CHF 156.25 (before, Settings said the stored CHF 100.00).
+GET /me both say CHF 156.25 (before, Settings said the stored CHF 100.00). The fixup of
+2026-12-03 (review of 83739a81) adds the paths those cases did not walk, each failing without its
+line: the W8h-wf6-capmigrate old-store case takes the mark off after its first start (a store
+made before this version has none), so it fails when the unmarked branch never lowers; 'an old
+store's default (no mark) ... started at 0.70: never raised' fails when it raises; 'the person sets
+the cap back to CHF 150 at the rate the default was stored at' fails without budget.set's clear;
+'the Undo of a lowered cap puts CHF 150 back ... also when the store kept the mark through the
+change' fails without the Undo's clear (an earlier version's change keeps the mark, so only the
+Undo's own clear is tested there). packages/commands/test/monthly-cap-mark.test.ts holds the same
+two clears and `capChfShown` at the command boundary.
 
 **Every reader of the live estimates reads them as the Start dialog does (W8i-tc-estlag, never cut).**
 w8i-tests-carried refreshed the live estimates (`refreshEstimates`: the tasks closed outside a
