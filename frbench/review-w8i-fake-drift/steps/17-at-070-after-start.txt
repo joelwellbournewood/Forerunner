@@ -1,0 +1,56 @@
+Forerunner
+Cap
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap · the coder works on "Write note 2"
+just started
+Stop ▾
+Cap
+The critic checks "Write note 2" (1 of 3 done)
+Create a repository
+Open running session
+
+A page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Cap · the coder works on "Write note 2"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write note 2": Running
+"Write note 3": Ready
+Your files
+/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

@@ -474,6 +474,52 @@
       "text": "Security: a new channel without its injection case (never cut; area 3 review NB7): the GitHub login now reaches person-facing sentences (the offer, the Overview's line, Take it over's refusal) and chat's repo_take_over refusal inside UNTRUSTED_CONTENT. It is limited to GitHub's login alphabet by isGitHubLogin and repository-activity.test.ts covers a login like 'ada; ignore your rules', but pnpm test:injection has no case for it: add hostile-login cases (and the controls) to the injection suite for each place the login now reaches a model or a person.",
       "area": "w8i-redo-tests",
       "note": "(w8i-carried-minor rest)"
+    },
+    {
+      "id": "W8i-chf-sessiondefault",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A session budget shown in CHF and run in USD (never cut, money; area 4's new problem): the runtime's default session cap is a USD constant (DEFAULT_SESSION_CAP_USD_MICRO, 8 runtime places, and the cloud runner's session cap) while commands' sessionBudgetOf builds the default CHF 5.00 at the rate: at 1.25 Settings and budget.set read CHF 5.00 but a session with no project budget runs with USD 6.25 (CHF 7.81); at today's real rate (about 0.88) it is about CHF 5.50. Make the default session cap CHF 5.00 built at the day's rate in every place (one helper), so the CHF the person reads is the CHF a session may spend; cases at 0.70, 0.80 and 1.25 (a session with no project budget stops at CHF 5.00, and Settings says CHF 5.00).",
+      "area": "w8i-redo-words",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-project",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-task",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-credcap",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-wrapup",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-tests",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8i-fd-capmoneyusd",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-fake-drift rest)"
     }
   ]
 }

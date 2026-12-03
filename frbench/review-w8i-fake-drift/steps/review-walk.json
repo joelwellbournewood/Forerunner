@@ -1,0 +1,107 @@
+{
+  "projectId": "01a23b7d-f7a6-768c-bdf4-cc095e8b1839",
+  "before": {
+    "rows": [
+      "Budget per session Cap CHF 5.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Chat asks first before a stronger model or an answer over CHF 0.10 Change Below that it thinks longer when it helps, on the same model.",
+      "Default autonomy for new projects Standard: routine, reversible actions run; the rest asks you Change New projects start at this level; each project's own level is under Advanced.",
+      "Quiet hours off Change No notifications and no sessions that start on their own between these times (your local time); off when unset"
+    ]
+  },
+  "setMonth": {
+    "readback": "Lower the monthly cap to CHF 100.00?",
+    "sentence": "Lowered the monthly cap from CHF 150.00 to CHF 100.00."
+  },
+  "sessionRowBefore": "Budget per session Cap CHF 5.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+  "setSession": {
+    "readback": "Raise the session budget for Cap to CHF 8.00?",
+    "sentence": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+  },
+  "at080": {
+    "rows": [
+      "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 100.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Chat asks first before a stronger model or an answer over CHF 0.10 Change Below that it thinks longer when it helps, on the same model.",
+      "Default autonomy for new projects Standard: routine, reversible actions run; the rest asks you Change New projects start at this level; each project's own level is under Advanced.",
+      "Quiet hours off Change No notifications and no sessions that start on their own between these times (your local time); off when unset"
+    ],
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 100.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "refusal": null
+    },
+    "me": {
+      "usdMicro": 125000000,
+      "chfMicro": 100000000
+    }
+  },
+  "at125": {
+    "rows": [
+      "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 100.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Chat asks first before a stronger model or an answer over CHF 0.10 Change Below that it thinks longer when it helps, on the same model.",
+      "Default autonomy for new projects Standard: routine, reversible actions run; the rest asks you Change New projects start at this level; each project's own level is under Advanced.",
+      "Quiet hours off Change No notifications and no sessions that start on their own between these times (your local time); off when unset"
+    ],
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 100.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "refusal": {
+        "typed": "100.50",
+        "fieldError": "That is more than what is left of your monthly cap (CHF 100.00). Give the session less, or raise the cap in Settings.",
+        "startEnabled": false,
+        "after": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 100.00.\n\nThat is more than what is left of your monthly cap (CHF 100.00). Give the session less, or raise the cap in Settings.\n\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+      }
+    },
+    "me": {
+      "usdMicro": 80000000,
+      "chfMicro": 100000000
+    },
+    "check": {
+      "monthLeft": {
+        "usdMicro": 80000000,
+        "chfMicro": 100000000
+      },
+      "sessionBudget": {
+        "usdMicro": 6400000,
+        "chfMicro": 8000000
+      }
+    },
+    "sessions": 0
+  },
+  "at070": {
+    "rows": [
+      "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+      "Monthly spending cap CHF 100.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+      "Chat asks first before a stronger model or an answer over CHF 0.10 Change Below that it thinks longer when it helps, on the same model.",
+      "Default autonomy for new projects Standard: routine, reversible actions run; the rest asks you Change New projects start at this level; each project's own level is under Advanced.",
+      "Quiet hours off Change No notifications and no sessions that start on their own between these times (your local time); off when unset"
+    ],
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.05).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 100.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "refusal": {
+        "typed": "100.50",
+        "fieldError": "That is more than what is left of your monthly cap (CHF 100.00). Give the session less, or raise the cap in Settings.",
+        "startEnabled": false,
+        "after": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.05).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 100.00.\n\nThat is more than what is left of your monthly cap (CHF 100.00). Give the session less, or raise the cap in Settings.\n\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+      }
+    },
+    "me": {
+      "usdMicro": 142857143,
+      "chfMicro": 100000000
+    },
+    "check": {
+      "monthLeft": {
+        "usdMicro": 142857143,
+        "chfMicro": 100000000
+      },
+      "sessionBudget": {
+        "usdMicro": 11428571,
+        "chfMicro": 8000000
+      }
+    },
+    "sessions": 0
+  }
+}

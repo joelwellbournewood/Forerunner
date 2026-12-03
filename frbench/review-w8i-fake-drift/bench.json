@@ -1,0 +1,40 @@
+{
+  "name": "review-w8i-fake-drift",
+  "daemonUrl": "http://127.0.0.1:49593",
+  "uiUrl": "http://127.0.0.1:3193",
+  "home": "/tmp/frbench/review-w8i-fake-drift/home",
+  "token": "JiyHw6iZSQn8sJAaZVqTkLVNxAHfuPBi",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70"
+  },
+  "daemonPort": 49593,
+  "uiPort": 3193,
+  "pids": {
+    "daemon": 29181,
+    "ui": 28599
+  },
+  "daemonNodePid": 29188,
+  "projectsRoot": "/tmp/frbench/review-w8i-fake-drift/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8i-fake-drift/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8i-fake-drift/daemon.log",
+    "ui": "/tmp/frbench/review-w8i-fake-drift/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8i-fake-drift/steps",
+  "startedAt": "2026-12-03T10:39:31.283Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T10:41:00.801Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-03T10:41:21.768Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T10:42:41.212Z"
+}

@@ -1,0 +1,73 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "I used bench \"review-w8i-fake-drift\" (daemon 49593, UI 3193, --provider bench), started from the worktree at a992fa6c. I worked through the UI as a person would; the recorder script is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-cap.cjs. Screenshots and page text are in /tmp/frbench/review-w8i-fake-drift/steps/, with copies in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/.\n\n1. At the default rate (0.80), in Settings > Money, I changed the Monthly spending cap to 100. Steps 02-monthly-cap-100-typed.png, 03-monthly-cap-100-card.png and 04-monthly-cap-100-done.png show it: the read-back card, Yes, then the done sentence.\n2. I changed the project's Budget per session to 8 (05/06/07-session-budget-8-*.png). At 0.80, Settings reads CHF 100.00 and CHF 8.00 (08-settings-at-0-80.png). The Start dialog has 8.00 prefilled and says \"Left this month: CHF 100.00.\" (09-at-0-80-start-dialog.png).\n3. I restarted the daemon with scripts/bench/restart-daemon.mjs --env FORERUNNER_CHF_PER_USD=1.25. Settings still says \"Monthly spending cap CHF 100.00\" and \"Budget per session CHF 8.00\" (10-settings-at-125.png). On base this read CHF 156.25. The Start dialog has 8.00 prefilled and says \"Left this month: CHF 100.00.\" (11-at-125-start-dialog.png). GET /me gives monthlyCap USD 80 / CHF 100.\n4. I typed 100.50 into the session budget at 1.25. The dialog refuses in words: \"That is more than what is left of your monthly cap (CHF 100.00). Give the session less, or raise the cap in Settings.\" (12-at-125-start-dialog-over-budget.png). A direct POST /sessions above the CHF figure is also refused over the wire, and no session was created.\n5. I restarted at 0.70. Every screen shows the same CHF 100.00 and CHF 8.00, and the same refusal (13/14/15-at-070-*.png). On base this read CHF 87.50.\n6. At 0.70 I pressed Start. The session ran on the stand-in. Its page reads \"CHF 0.04 of CHF 8.00 (0%)\" and \"Did 3 tasks: ... Nothing left. CHF 0.04.\" (16-19-at-070-*.png). The work went on by itself across the ready tasks.\n7. W8f-left-38: I made a project with 3 ready tasks and opened the start check twice. daemon.log shows 2 \"billing source picked\" lines, one waits probe per open, not one per ready task. Script: scratchpad/picks.cjs.\n\nAgainst core-experience.md: each screen has one job, money is in CHF only, the refusal is one sentence that says what to do, and no ids or raw states appear. The plan card's under-row review note (W8f-left-34) cannot be reached on the bench because the stand-in sets no task budgets. It is covered by unit and real-daemon cases instead. I stopped the bench with scripts/bench/stop.mjs --clean (all PIDs gone, ports free).",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8i-chf-anchor: the real-daemon case 'a cap set at CHF 100.00 at 0.80, started at 1.25 and at 0.70: every screen says CHF 100.00 ... a start that would pass it in CHF is refused' failed before and passes now",
+      "holds": true,
+      "note": "I put the branch's test file onto the base source. It fails on base (CHF 156.25 / 87.50) and passes on the branch. 4 of the 5 new W8i-chf-anchor real-daemon cases fail on base."
+    },
+    {
+      "claim": "The real-daemon case 'the default CHF 150.00, made at 0.80, started at 1.25 and at 0.70 ...' failed before",
+      "holds": false,
+      "note": "It passes on base, because base already re-stored the marked default (W8i-wnc-capsibling). The case is still a valid regression guard. Only the failing-first claim is wrong, and that is minor."
+    },
+    {
+      "claim": "The real-daemon case 'an old store's caps read the same way after the upgrade' failed before (the mark stayed)",
+      "holds": true,
+      "note": "It fails on base and passes on the branch."
+    },
+    {
+      "claim": "The new unit cases (dynamic-caps.test.ts, checklist-month-cap.test.ts, session-cap-rate.test.ts, monthly-cap-mark.test.ts for monthlyCapAt and the moved-rate budget.set) fail on base",
+      "holds": true,
+      "note": "9 unit cases fail with the source reverted to base and pass on the branch."
+    },
+    {
+      "claim": "W8h-wf6-fakerate and the fake cases for W8f-left-36/37/39, W8h-wr7-fakeresolve, W8h-wr7-fakeplanning and W8h-ct8-fakesplit fail on the base fake daemon",
+      "holds": true,
+      "note": "17 cases in fake-drift-w8i.test.tsx and selftasks.test.tsx fail against the base fake-daemon.ts and pass on the branch. The real twin 'the fake's month figures at 1.25' gives the same figures and refusal words through the real daemon."
+    },
+    {
+      "claim": "W8f-left-38: the start check picks no billing source per ready task (8 picks for two opens with three ready tasks, now 2)",
+      "holds": true,
+      "note": "The start-gate.test.ts case fails on base (8) and passes on the branch (2). Confirmed on the bench from daemon.log (2 picks for 2 opens with 3 ready tasks). namesWaiting gates on a stopped first choice (not 'needs', with a stopKey) under the 'next' rule. That matches the router, which moves on to a later source only under 'next'."
+    },
+    {
+      "claim": "W8f-left-34: the review note sits under its row without the title, the ask foot line is at most 100 characters, and plurals are in words (no '(s)')",
+      "holds": true,
+      "note": "The credential-policy-view, writing-rules, loop-memory and w15-words cases pass. The new sentences follow design section 5: CHF only, no ids, no '(s)'. PLAN_CARD_LINE_MAX = 100 drops the figure when the line runs over. There is a queued-continuation real-daemon case."
+    },
+    {
+      "claim": "Changed tests keep their intent (13 real-daemon cases set the cap via budget.set in CHF; budget-pause manual wake now returns 0; own-devices-routes none-open rewording)",
+      "holds": true,
+      "note": "I read every removed or changed assertion. budget-pause still asserts ready and withdrawn after budget.set, which itself wakes the waits. In own-devices-routes, the gone-project words stay covered in real-daemon.test.ts. None of these was weakened without a design reason."
+    },
+    {
+      "claim": "Validation: pnpm check, UI suite, Playwright, e2e and integration are green",
+      "holds": true,
+      "note": "I re-ran each under flock. pnpm check: lint 22 pre-existing warnings, unit 613 files / 6765 passed / 7 skipped, link-check ok, secret-scan clean. pnpm docs:check --base claude/nifty-knuth-f9udt0: ok (44 files). UI vitest: 131 files / 2069 passed. Playwright (local config): 47 passed. test:e2e: 27 passed / 1 skipped. test:integration: 30 passed / 89 skipped (live and token gated)."
+    },
+    {
+      "claim": "Bench walk: after the fix, CHF 100.00 and CHF 8.00 at 1.25 (and 0.70) on Settings and in the Start dialog",
+      "holds": true,
+      "note": "My own walk reproduced this at 0.80, 1.25 and 0.70, plus the over-cap refusal and a real session run at 0.70 with its CHF 8.00 budget."
+    },
+    {
+      "claim": "not_done (project budget, task budgets, DEFAULT_SESSION_CAP_USD_MICRO, cloud runner cap, credential caps, plan share, wrap-up line) is out of this area's contained readers",
+      "holds": true,
+      "note": "The reason given is reasonable: each has its own store column and many readers, so it needs the session lead's decision on store shape."
+    }
+  ],
+  "non_blocking": [
+    "Validation rule 3 says the fake daemon changes in the same commit as the route. The fake changes landed in the commit after each daemon change (d6299268 then b8f0e6bf; 38b9b15a then fd9161ac). Both are on the same branch and merge together.",
+    "The default session cap is still a USD constant (DEFAULT_SESSION_CAP_USD_MICRO), so design 3.6's 'CHF 5.00 unless set' only holds at 0.80. This was there before the change; the fixer lists it in new_problems and not_done.",
+    "The session-budget row of settings-view's capMoney returns the stored usdMicro, which goes stale once the rate moves. The displayed CHF is correct.",
+    "resolveFake does not filter projects by status the way the daemon's matchProjects may (archived projects), so the fake could still drift there.",
+    "The session review's correction text still carries a request id. This was there before the change.",
+    "W8f-left-36 has no new real-daemon twin; the existing S-9 real-daemon coverage of the Make ready clauses covers the daemon side.",
+    "The plan card's under-row review note cannot be walked on the bench, because the stand-in gives no small task budgets. It is covered only by unit and real-daemon cases.",
+    "With namesWaiting, the start check's waiting-work figure under 'ask' or a mixed policy now includes tasks it used to subtract. This matches the line's words, but the figure can differ slightly from before.",
+    "docs:check prints 'nothing was checked' in a worktree unless given --base, so pnpm check stays green without checking docs. The fixer reported this too."
+  ]
+}

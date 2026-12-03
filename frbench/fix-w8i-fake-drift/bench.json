@@ -1,0 +1,35 @@
+{
+  "name": "fix-w8i-fake-drift",
+  "daemonUrl": "http://127.0.0.1:49583",
+  "uiUrl": "http://127.0.0.1:3183",
+  "home": "/tmp/frbench/fix-w8i-fake-drift/home",
+  "token": "VyCST26dEQ0q8PrkelWicq-NN-5hD7Q9",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25"
+  },
+  "daemonPort": 49583,
+  "uiPort": 3183,
+  "pids": {
+    "daemon": 9876,
+    "ui": 9828
+  },
+  "daemonNodePid": 9883,
+  "projectsRoot": "/tmp/frbench/fix-w8i-fake-drift/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8i-fake-drift/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8i-fake-drift/daemon.log",
+    "ui": "/tmp/frbench/fix-w8i-fake-drift/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8i-fake-drift/steps",
+  "startedAt": "2026-12-03T10:24:58.917Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T10:25:08.379Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T10:25:43.002Z"
+}

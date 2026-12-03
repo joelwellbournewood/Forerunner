@@ -1,0 +1,18 @@
+{
+  "me": {
+    "usdMicro": 80000000,
+    "chfMicro": 100000000
+  },
+  "check": {
+    "monthLeft": {
+      "usdMicro": 80000000,
+      "chfMicro": 100000000
+    },
+    "sessionBudget": {
+      "usdMicro": 6400000,
+      "chfMicro": 8000000
+    }
+  },
+  "settingsCap": "CHF 100.00",
+  "startDialog": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 100.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+}

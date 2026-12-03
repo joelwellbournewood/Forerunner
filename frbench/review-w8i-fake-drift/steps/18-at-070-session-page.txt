@@ -1,0 +1,69 @@
+Forerunner
+Cap
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap · session at 10:42
+Done
+Agent
+Open the project
+All sessions
+Steps
+30
+Spent of this session's budget
+CHF 0.04 of CHF 8.00 (0%)
+Tasks in this session
+"Write the note"
+Done
+CHF 0.01
+"Write note 2"
+Done
+CHF 0.01
+"Write note 3"
+Done
+CHF 0.01
+
+Did 3 tasks: "Write the note", "Write note 2" and "Write note 3". Nothing left. CHF 0.04.
+
+Read aloud
+Details
+Follow
+10:42
+You started the session with a budget of CHF 8.00.
+10:42
+The coder started "Write the note" (about CHF 0.05).
+10:42
+Changed notes/coder-write-the-note.md.
+10:42
+The coder finished "Write the note" (less than CHF 0.01).
+less than CHF 0.01
+10:42
+The critic accepted "Write the note".
+CHF 0.01
+10:42
+The coder started "Write note 2" (about CHF 0.05).
+10:42
+Changed notes/coder-write-note-2.md.
+10:42
+The coder finished "Write note 2" (less than CHF 0.01).
+less than CHF 0.01
+10:42
+The critic accepted "Write note 2".
+CHF 0.01
+10:42
+The coder started "Write note 3" (about CHF 0.05).
+10:42
+Changed notes/coder-write-note-3.md.
+10:42
+The coder finished "Write note 3" (less than CHF 0.01).
+less than CHF 0.01
+10:42
+The critic accepted "Write note 3".
+CHF 0.01
+10:42
+Session over: 3 done. CHF 0.04.

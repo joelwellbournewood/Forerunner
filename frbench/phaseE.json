@@ -9632,6 +9632,7 @@
       "key": "w8i-redo-words",
       "title": "Words the W8h areas left: three names then 'and N more' for left-to-others lines, the gone-mark result and refusal, ADR 0123's wording, held lines once, a stale test comment, misplaced doc comments.",
       "problems": [
+        "[major, never cut] W8i-chf-sessiondefault: A session budget shown in CHF and run in USD (never cut, money; area 4's new problem): the runtime's default session cap is a USD constant (DEFAULT_SESSION_CAP_USD_MICRO, 8 runtime places, and the cloud runner's session cap) while commands' sessionBudgetOf builds the default CHF 5.00 at the rate: at 1.25 Settings and budget.set read CHF 5.00 but a session with no project budget runs with USD 6.25 (CHF 7.81); at today's real rate (about 0.88) it is about CHF 5.50. Make the default session cap CHF 5.00 built at the day's rate in every place (one helper), so the CHF the person reads is the CHF a session may spend; cases at 0.70, 0.80 and 1.25 (a session with no project budget stops at CHF 5.00, and Settings says CHF 5.00). (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
         "[words, never cut] W8i-wnc-usdtip: Money in the wrong currency (never cut; area 1 review NB10, pre-existing): when something was spent, the Session page meter's title tooltip reads 'USD 0.00 at the day's rate; cap USD 6.25 at the day's rate'. Money the person reads is CHF only (design section 5 rule 7): say it in CHF or drop the tooltip; a UI case. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).",
         "[words] W8h-ghwd-lefttoothers: Design section 5 rule 5 (name up to three, then \"and N more\") on the session result: session/result.ts leftToOthersLines gives each held task its own sentence (words from W8f-left-3, W8e-left-6, -43, W8f-left-2); with five tasks held by another Forerunner the line is 364 characters, five sentences (fixup-w8h-github-words new problem). Cap it like W8g-ghw2-lastresult (three names, then and N more); a unit case with five held tasks. (w8h-github-words fixup rest) Sources: runW8-W8h-fixup-w8h-github-words.json (0a9a6d1).",
         "[words] W8h-st2-polish: After the gone mark (review non-blocking 6): the Last result repeats the title in one long line ('Did 1 task: \"X\". \"X\": the work kept here for GitHub is not on this computer any more, ...'); the Start dialog's refusal suggests adding a task rather than Redo; the Overview still says 'Changed by the last session: offline.md'. And monthKeptAtSentence drops the project's name when fewer than 12 characters fit, so with several stopped projects the bar does not say which one (review non-blocking 7). Fix the words; UI cases. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
@@ -9686,7 +9687,8 @@
         "Session lead, 2026-12-02 20:45 UTC (w8h-words-redo rest): added W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf from w8h-words-redo's fix, review and fixup. Items in this order: W8h-ghwd-lefttoothers, W8h-st2-polish, W8h-od3-adr, W8h-ghw3-repeat, W8g-jt2-stale, W8h-st2-doccomments, W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf.",
         "Session lead, 2026-12-02 23:35 UTC (w8f-chat-tail rest): added W8h-ct8-nomodellink, W8h-ct8-toolnames from w8f-chat-tail's fix, review and fixup. Items in this order: W8h-ghwd-lefttoothers, W8h-st2-polish, W8h-od3-adr, W8h-ghw3-repeat, W8g-jt2-stale, W8h-st2-doccomments, W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf, W8h-ct8-nomodellink, W8h-ct8-toolnames.",
         "Session lead, 2026-12-03 03:50 UTC (w8i-words-nc rest): added W8i-wnc-usdtip, W8i-wnc-notapplied, W8i-wnc-answered from w8i-words-nc. Items in this order: W8i-wnc-usdtip, W8h-ghwd-lefttoothers, W8h-st2-polish, W8h-od3-adr, W8h-ghw3-repeat, W8g-jt2-stale, W8h-st2-doccomments, W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-wnc-notapplied, W8i-wnc-answered.",
-        "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason from w8i-tests-carried. Items in this order: W8i-wnc-usdtip, W8h-ghwd-lefttoothers, W8h-st2-polish, W8h-od3-adr, W8h-ghw3-repeat, W8g-jt2-stale, W8h-st2-doccomments, W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason."
+        "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason from w8i-tests-carried. Items in this order: W8i-wnc-usdtip, W8h-ghwd-lefttoothers, W8h-st2-polish, W8h-od3-adr, W8h-ghw3-repeat, W8g-jt2-stale, W8h-st2-doccomments, W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason.",
+        "Session lead, 2026-12-03 10:55 UTC (W8j chf): W8i-chf-sessiondefault first (money). Items in this order: W8i-chf-sessiondefault, W8i-wnc-usdtip, W8h-ghwd-lefttoothers, W8h-st2-polish, W8h-od3-adr, W8h-ghw3-repeat, W8g-jt2-stale, W8h-st2-doccomments, W8h-wr7-oneplace, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-wr7-mobilechf, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9719,6 +9721,7 @@
       "sub_run": "W8i",
       "wave": 42,
       "items": [
+        "W8i-chf-sessiondefault",
         "W8i-wnc-usdtip",
         "W8h-ghwd-lefttoothers",
         "W8h-st2-polish",
@@ -9741,8 +9744,8 @@
         "W8i-tc-heldreason"
       ],
       "counts": {
-        "items": 20,
-        "never_cut": 1
+        "items": 21,
+        "never_cut": 2
       }
     },
     {
@@ -9756,7 +9759,8 @@
         "[minor] W8h-od3-redowindow: A process death in the tiny window between a verdict and dropKeptForReview leaves a review-pending entry; a later Redo of a done task (attempt unchanged) could be reviewed instead of rerun when the work hash is unchanged (fixer and review non-blocking 7). Clear the entry in the Redo command (commands/task.ts); a unit case. (w8h-own-devices-rest rest) Sources: runW8-W8h-fix-w8h-own-devices-rest.json (e410c16), runW8-W8h-review-w8h-own-devices-rest.json (fix-needed: the Overview's Running now, for the fixup).",
         "[minor] W8i-wnc-takeoutpage: Cost that grows with history (area 1 review NB6): finishTakeOuts lists merged-through records with limit 2000 without paging and queries each task's answered decision cards at every sync. Read only rows marked taken out (as W8e-left-65 asked), with paging; a case with more than the limit. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).",
         "[minor] W8i-wnc-quoteregex: A title with a double quote (area 1 review NB9): keptWorkGoneNow's GROUPED_PR_WAITS (run-indicator.ts) matches quoted names with [^\"\\n]*, so a task title containing a double quote can match mid-sentence and garble the rewrite. Match on the stored task ids or escape the titles; a unit case with such a title. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).",
-        "[minor] W8i-cm-quitwait: Quit can wait long (area 3 review NB5): close() now waits for a running approvals sync, which can include GitHub calls (request timeout) and git pushes (up to 5 minutes), so in a rare case Quit takes that long, as pullRequests.idle() already can. When Quit waits more than a few seconds, the tray and the window say what it is finishing ('Finishing a push to GitHub; Forerunner quits when it is done.'); a case with a held push. (w8i-carried-minor rest) Sources: runW8-W8i-fix-w8i-carried-minor.json (83739a8), runW8-W8i-review-w8i-carried-minor.json (fix-needed)."
+        "[minor] W8i-cm-quitwait: Quit can wait long (area 3 review NB5): close() now waits for a running approvals sync, which can include GitHub calls (request timeout) and git pushes (up to 5 minutes), so in a rare case Quit takes that long, as pullRequests.idle() already can. When Quit waits more than a few seconds, the tray and the window say what it is finishing ('Finishing a push to GitHub; Forerunner quits when it is done.'); a case with a held push. (w8i-carried-minor rest) Sources: runW8-W8i-fix-w8i-carried-minor.json (83739a8), runW8-W8i-review-w8i-carried-minor.json (fix-needed).",
+        "[minor] W8i-fd-requestid: An id in a sentence the person reads (area 4 review; was there before): the session review's correction text still carries a request id. Design section 5: no ids in person-facing words; say what was corrected in plain words; a case. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -9789,7 +9793,8 @@
         "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact from w8g-start-tail's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank, W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact.",
         "Session lead, 2026-12-02 12:50 UTC (W8i split): w8h-words-redo was too large; w8i-redo-minor-a (sub-run W8i, after W8h's merge) takes W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow. It owns, for these items, the files they name; build on W8h merged.",
         "Session lead, 2026-12-03 03:50 UTC (w8i-words-nc rest): added W8i-wnc-takeoutpage, W8i-wnc-quoteregex from w8i-words-nc. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex.",
-        "Session lead, 2026-12-03 08:20 UTC (w8i-carried-minor rest): added W8i-cm-quitwait from w8i-carried-minor's review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait."
+        "Session lead, 2026-12-03 08:20 UTC (w8i-carried-minor rest): added W8i-cm-quitwait from w8i-carried-minor's review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait.",
+        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-requestid from w8i-fake-drift's fix and review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9828,10 +9833,11 @@
         "W8h-od3-redowindow",
         "W8i-wnc-takeoutpage",
         "W8i-wnc-quoteregex",
-        "W8i-cm-quitwait"
+        "W8i-cm-quitwait",
+        "W8i-fd-requestid"
       ],
       "counts": {
-        "items": 8,
+        "items": 9,
         "never_cut": 0
       }
     },
@@ -9937,7 +9943,11 @@
         "[tests] W8i-wnc-tests: Tests area 1 left (review NB1, NB7): a real-daemon Overview case for W8h-wr7-leftboth (a task left for its budget and one left for someone else, both named in the Last result); a case for the chat or voice path's refused verdict ('Your Yes was not applied: ...', was 'Not changed: ...') and one for the remote watcher's drain recording not_applied on the card. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).",
         "[tests] W8i-tc-watchheld: W8h-st5-heldjob's other half (not done in area 2): a held call in models/watch.ts runOnce leaves the period not done with one log line; a case. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass).",
         "[tests] W8i-cm-fixedwait: A fixed wait before a negative assertion (area 3 review NB4): approvals-poll.test.ts' new case 'closing waits for the sync that runs' waits a fixed 2 s of real time before asserting nothing happened. Use the round's rule (wait on the event, or at least 10 s with a message) so a slow machine cannot pass it falsely. (w8i-carried-minor rest) Sources: runW8-W8i-fix-w8i-carried-minor.json (83739a8), runW8-W8i-review-w8i-carried-minor.json (fix-needed).",
-        "[tests] W8i-win-docslock: Git-heavy tests too close to their time limit on the Windows runner (CI's own check, a release gate): packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per copy, and its Local only folder (merged-copy, ADR 0113)' > 'the watcher's refresh while a docs write has the copy on its branch waits for it; both finish and the copy ends on the default branch' timed out at 20 s on windows-latest at b23f0e1 (then EBUSY on its temp dir), while its neighbours took 19.5 s, 15.3 s and 7.2 s on the same slow run (5.7 s for this case at 9ee7151; about 2 s on Linux). Check first that nothing hangs (the docs write and the watcher's refresh both finish under the copy's lock, with close() now waiting for a running sync); then give the describe block's git-heavy cases the longer timeout the other Windows-slow cases use, with a comment saying why, and make the cleanup wait for the copy's git processes so a timeout cannot leave EBUSY. Never shorten what the case checks. (ci 390 timeout) Sources: /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151)."
+        "[tests] W8i-win-jobtime: The release gate's Windows job has too little room (the Desktop app workflow, whose build the owner installs): on b23f0e1 (run 47073542696) tauri build (windows-latest) was cancelled at its 60-minute timeout-minutes (.github/workflows/desktop.yml:27) during 'Installed app check', with nothing failed: on a slow runner the UI unit tests took 37.5 min (22 min at f8e8bb6) and the installed check over 13 min (7 min). Give the job room without hiding a hang: run the UI unit tests in their own parallel Windows job (or raise the job's timeout to 90 minutes with a per-step timeout on the installed check that names what it waits for), keep every step, and say in the workflow why. Re-run once on 47073542696 was started at 10:50. (ci 390 timeout) Sources: the Desktop app run 47073542696 step times, /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151).",
+        "[tests] W8i-win-docslock: Git-heavy tests too close to their time limit on the Windows runner (CI's own check, a release gate): packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per copy, and its Local only folder (merged-copy, ADR 0113)' > 'the watcher's refresh while a docs write has the copy on its branch waits for it; both finish and the copy ends on the default branch' timed out at 20 s on windows-latest at b23f0e1 (then EBUSY on its temp dir), while its neighbours took 19.5 s, 15.3 s and 7.2 s on the same slow run (5.7 s for this case at 9ee7151; about 2 s on Linux). Check first that nothing hangs (the docs write and the watcher's refresh both finish under the copy's lock, with close() now waiting for a running sync); then give the describe block's git-heavy cases the longer timeout the other Windows-slow cases use, with a comment saying why, and make the cleanup wait for the copy's git processes so a timeout cannot leave EBUSY. Never shorten what the case checks. (ci 390 timeout) Sources: the Desktop app run 47073542696 step times, /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151).",
+        "[tests] W8i-fd-docscheck: The docs check checks nothing in a worktree (area 4 fix and review): pnpm docs:check prints 'nothing was checked' in a worktree unless given --base, so pnpm check stays green without the docs check. Make it find the base itself (the merge-base with origin/claude/nifty-knuth-f9udt0, or DOCS_CHECK_BASE) and fail loudly when it cannot, so a module change without its doc is caught in every worktree; a case. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+        "[minor] W8i-fd-fakearchived: Fake drift (area 4 review): the fake daemon's resolveFake does not filter projects by status the way the daemon's matchProjects may (archived projects); match the daemon, with a fake case and its real twin. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+        "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -9973,7 +9983,8 @@
         "Session lead, 2026-12-03 03:50 UTC (w8i-words-nc rest): added W8i-wnc-tests from w8i-words-nc. Items in this order: W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests.",
         "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-tc-watchheld from w8i-tests-carried. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld.",
         "Session lead, 2026-12-03 08:20 UTC (w8i-carried-minor rest): added W8i-cm-injection, W8i-cm-fixedwait from w8i-carried-minor's review. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait.",
-        "Session lead, 2026-12-03 10:15 UTC (ci 390 timeout): added W8i-win-docslock. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-docslock."
+        "Session lead, 2026-12-03 10:15 UTC (ci 390 timeout): added W8i-win-jobtime and W8i-win-docslock. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock.",
+        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin from w8i-fake-drift's fix and review. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -10017,11 +10028,62 @@
         "W8i-wnc-tests",
         "W8i-tc-watchheld",
         "W8i-cm-fixedwait",
-        "W8i-win-docslock"
+        "W8i-win-jobtime",
+        "W8i-win-docslock",
+        "W8i-fd-docscheck",
+        "W8i-fd-fakearchived",
+        "W8i-fd-left36twin"
       ],
       "counts": {
-        "items": 13,
+        "items": 17,
         "never_cut": 3
+      }
+    },
+    {
+      "key": "w8j-chf-budgets",
+      "title": "Every budget the person sets in CHF is kept in CHF: the project budget, task budgets, the credential monthly caps and the wrap-up line, each with its USD built from the CHF at the day's rate (ADR 0008).",
+      "items": [
+        "W8j-chf-project",
+        "W8j-chf-task",
+        "W8j-chf-credcap",
+        "W8j-chf-wrapup",
+        "W8j-chf-tests",
+        "W8i-fd-capmoneyusd"
+      ],
+      "problems": [
+        "[major, never cut] W8j-chf-project: The project budget is kept in USD (project.budget_usd_micro, with settings.budget_chf_micro beside it), so with the day's live rate the CHF the person set moves and a session can spend more CHF than the project budget they set. SESSION LEAD DECISION 2026-12-03 10:55 UTC: ADR 0008 point 2 (caps and budgets are configured in CHF and their USD is built at the day's rate) holds for every budget the person sets. Store shape: the CHF figure the person set is the stored value (a CHF column, or the CHF already kept beside it made the source of truth); a migration (the next free number, 0012 at b23f0e1) fills it for existing rows from the CHF pair already stored where there is one, else from the USD at the rate stored with the row, else at 0.80 (the rate those rows were written at); every reader (settings-view, request-words, views, compose, join-preview, estimates/model, start-check, budget-card, checklist, executor, runner, commands readback-check, task.ts, project-join, budget.ts) reads the USD from one helper that builds it from the CHF at the day's rate. Cases: a project budget set at CHF 20.00, the rate at 0.70, 0.80 and 1.25: every screen says CHF 20.00 and a session stops at CHF 20.00 of spend; an old store upgrades and shows what it showed. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+        "[major, never cut] W8j-chf-task: Task budgets are kept in USD (task.budget_usd_micro across the planner, runner and Tasks tab) the same way: anchor them in CHF with the same helper and migration rule; a typed CHF task budget is the CHF the task may spend whatever the rate; the planner's figures and the Tasks tab read the same helper; cases at three rates and after an upgrade. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+        "[major, never cut] W8j-chf-credcap: Credential monthly caps (and any other CHF figure the person sets on Settings, Accounts and keys) are kept in USD: anchor them in CHF the same way; cases at three rates. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+        "[major, never cut] W8j-chf-wrapup: The wrap-up line and any other CHF amount the app derives from a person's budget: where it is an amount (not a share), build it from the CHF at the day's rate; where it is a share of a budget (the plan share), confirm it follows the budget's CHF and say so in the ADR. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+        "[tests, never cut] W8j-chf-tests: Tests that set a budget by its USD amount alone are moved to set it the way the person does (CHF through the commands), keeping their intent (nothing passes a budget): never weakened; the fake daemon in step; an ADR 0008 amendment (dated) records the rule for every budget and the migration; the user guide says 'Every budget you set is the CHF amount you set; what it allows in US dollars follows the day's exchange rate.' (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+        "[major, never cut] W8i-fd-capmoneyusd: Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass)."
+      ],
+      "decisions": [
+        "Session lead, 2026-12-03 10:55 UTC (W8j chf): W8j is one area, money only, after W8i's merge; ADR 0008 point 2 for every budget the person sets; a migration with the next free number; one helper for the USD at the day's rate.",
+        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-capmoneyusd from w8i-fake-drift's fix and review. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd."
+      ],
+      "u_entries": [],
+      "root_causes": [
+        "Budgets were stored in USD at the rate of the day they were set, while ADR 0008 says they are configured in CHF; the rate is the live daily ECB rate, so the CHF the person set moved."
+      ],
+      "fix_scope": "Wave 8 area w8j-chf-budgets, sub-run W8j (wave 43): ADR 0008's CHF anchoring for every budget the person sets. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests.",
+      "files": [
+        "packages/billing (money, rates), packages/state (migrations: the next free number; repos for project, task, credential), packages/commands/src/commands/budget.ts and task.ts, packages/runtime (compose, start-check, budget-card, checklist, executor, runner, estimates/model, settings-view, request-words, views, join-preview, project-join), apps/ui (Settings, Tasks, Start dialog), apps/ui/test/fake-daemon.ts, docs/decisions/0008-money.md, docs/user-guide.md, docs/maintainers (the modules touched)"
+      ],
+      "acceptance": [
+        "Every budget the person sets reads the same CHF on every screen at any day's rate, and no session, task or project spends more CHF than its budget; an old store upgrades with every figure it showed; the start-gate and budget tests keep their intent through the person's boundary."
+      ],
+      "depends_on": [
+        "W8i merged"
+      ],
+      "handoff_items": [],
+      "owner_questions": [],
+      "size": "One area, five items, all never cut. Cut line: none (money).",
+      "sub_run": "W8j",
+      "wave": 43,
+      "counts": {
+        "items": 6,
+        "never_cut": 6
       }
     }
   ],
@@ -20606,12 +20668,108 @@
       "note": "(w8i-carried-minor rest)"
     },
     {
+      "n": "W8i-win-jobtime",
+      "item": "W8i-win-jobtime: The release gate's Windows job has too little room (the Desktop app workflow, whose build the owner installs): on b23f0e1 (run 47073542696) tauri build (windows-latest) was cancelled at its 60-minute timeout-minutes (.github/workflows/desktop.yml:27) during 'Installed app check', with nothing failed: on a slow runner the UI unit tests took 37.5 min (22 min at f8e8bb6) and the installed check over 13 min (7 min). Give the job room without hiding a hang: run the UI unit tests in their own parallel Windows job (or raise the job's timeout to 90 minutes with a per-step timeout on the installed check that names what it waits for), keep every step, and say in the workflow why. Re-run once on 47073542696 was started at 10:50.",
+      "decision": "fix",
+      "area": "w8i-redo-tests",
+      "evidence": "Sources: the Desktop app run 47073542696 step times, /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151).",
+      "note": "(ci 390 timeout)"
+    },
+    {
       "n": "W8i-win-docslock",
       "item": "W8i-win-docslock: Git-heavy tests too close to their time limit on the Windows runner (CI's own check, a release gate): packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per copy, and its Local only folder (merged-copy, ADR 0113)' > 'the watcher's refresh while a docs write has the copy on its branch waits for it; both finish and the copy ends on the default branch' timed out at 20 s on windows-latest at b23f0e1 (then EBUSY on its temp dir), while its neighbours took 19.5 s, 15.3 s and 7.2 s on the same slow run (5.7 s for this case at 9ee7151; about 2 s on Linux). Check first that nothing hangs (the docs write and the watcher's refresh both finish under the copy's lock, with close() now waiting for a running sync); then give the describe block's git-heavy cases the longer timeout the other Windows-slow cases use, with a comment saying why, and make the cleanup wait for the copy's git processes so a timeout cannot leave EBUSY. Never shorten what the case checks.",
       "decision": "fix",
       "area": "w8i-redo-tests",
-      "evidence": "Sources: /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151).",
+      "evidence": "Sources: the Desktop app run 47073542696 step times, /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151).",
       "note": "(ci 390 timeout)"
+    },
+    {
+      "n": "W8i-chf-sessiondefault",
+      "item": "W8i-chf-sessiondefault: A session budget shown in CHF and run in USD (never cut, money; area 4's new problem): the runtime's default session cap is a USD constant (DEFAULT_SESSION_CAP_USD_MICRO, 8 runtime places, and the cloud runner's session cap) while commands' sessionBudgetOf builds the default CHF 5.00 at the rate: at 1.25 Settings and budget.set read CHF 5.00 but a session with no project budget runs with USD 6.25 (CHF 7.81); at today's real rate (about 0.88) it is about CHF 5.50. Make the default session cap CHF 5.00 built at the day's rate in every place (one helper), so the CHF the person reads is the CHF a session may spend; cases at 0.70, 0.80 and 1.25 (a session with no project budget stops at CHF 5.00, and Settings says CHF 5.00).",
+      "decision": "fix",
+      "area": "w8i-redo-words",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+      "note": "(W8j chf) never cut"
+    },
+    {
+      "n": "W8j-chf-project",
+      "item": "W8j-chf-project",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+      "note": "(W8j chf) never cut"
+    },
+    {
+      "n": "W8j-chf-task",
+      "item": "W8j-chf-task",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+      "note": "(W8j chf) never cut"
+    },
+    {
+      "n": "W8j-chf-credcap",
+      "item": "W8j-chf-credcap",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+      "note": "(W8j chf) never cut"
+    },
+    {
+      "n": "W8j-chf-wrapup",
+      "item": "W8j-chf-wrapup",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+      "note": "(W8j chf) never cut"
+    },
+    {
+      "n": "W8j-chf-tests",
+      "item": "W8j-chf-tests",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
+      "note": "(W8j chf) never cut"
+    },
+    {
+      "n": "W8i-fd-capmoneyusd",
+      "item": "W8i-fd-capmoneyusd: Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25.",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+      "note": "(w8i-fake-drift rest) never cut"
+    },
+    {
+      "n": "W8i-fd-docscheck",
+      "item": "W8i-fd-docscheck: The docs check checks nothing in a worktree (area 4 fix and review): pnpm docs:check prints 'nothing was checked' in a worktree unless given --base, so pnpm check stays green without the docs check. Make it find the base itself (the merge-base with origin/claude/nifty-knuth-f9udt0, or DOCS_CHECK_BASE) and fail loudly when it cannot, so a module change without its doc is caught in every worktree; a case.",
+      "decision": "fix",
+      "area": "w8i-redo-tests",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+      "note": "(w8i-fake-drift rest)"
+    },
+    {
+      "n": "W8i-fd-fakearchived",
+      "item": "W8i-fd-fakearchived: Fake drift (area 4 review): the fake daemon's resolveFake does not filter projects by status the way the daemon's matchProjects may (archived projects); match the daemon, with a fake case and its real twin.",
+      "decision": "fix",
+      "area": "w8i-redo-tests",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+      "note": "(w8i-fake-drift rest)"
+    },
+    {
+      "n": "W8i-fd-left36twin",
+      "item": "W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon.",
+      "decision": "fix",
+      "area": "w8i-redo-tests",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+      "note": "(w8i-fake-drift rest)"
+    },
+    {
+      "n": "W8i-fd-requestid",
+      "item": "W8i-fd-requestid: An id in a sentence the person reads (area 4 review; was there before): the session review's correction text still carries a request id. Design section 5: no ids in person-facing words; say what was corrected in plain words; a case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+      "note": "(w8i-fake-drift rest)"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

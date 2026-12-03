@@ -1,0 +1,47 @@
+Forerunner
+Cap
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap
+Done: all 3 tasks.
+Open your files
+Create a repository
+Start session
+
+A page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 3 tasks: "Write the note", "Write note 2" and "Write note 3".
+Nothing left. CHF 0.04.
+
+just now · Open the session
+
+Your files
+/tmp/frbench/review-w8i-fake-drift/home/data/projects/01a23b7d-f7a6-768c-bdf4-cc095e8b1839/workspace
+Copy path
+
+Changed by the last session: notes/coder-write-the-note.md, notes/coder-write-note-2.md, notes/coder-write-note-3.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

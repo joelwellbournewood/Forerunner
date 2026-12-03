@@ -1,0 +1,87 @@
+{
+  "projectId": "01a23b6f-a4b8-7291-84cd-d34894f6c549",
+  "month": {
+    "status": "done",
+    "commands": [
+      "budget.set"
+    ],
+    "card": {
+      "command": "budget.set",
+      "what": "the monthly cap",
+      "oldValue": "CHF 150.00",
+      "newValue": "CHF 100.00",
+      "scope": "global",
+      "scopeLabel": "everything",
+      "duration": "until reverted",
+      "impact": {
+        "risk": "medium",
+        "costUsdMicro": -62500000,
+        "costChfMicro": -50000000
+      },
+      "undoHint": "Say undo or tap Undo in the change log.",
+      "sentence": "Lowered the monthly cap from CHF 150.00 to CHF 100.00. Undo.",
+      "projectId": null,
+      "projectName": null,
+      "usesActiveProject": false,
+      "expiresAt": null,
+      "reversible": true,
+      "ask": "Lower the monthly cap to CHF 100.00?"
+    },
+    "sentence": "Lowered the monthly cap from CHF 150.00 to CHF 100.00. Undo.",
+    "changeLogId": "01a23b6f-a4db-7113-b3bd-663b17bd44d1",
+    "undoToken": "01a23b6f-a4db-7113-b3bd-663b17bd44d1",
+    "cost": {
+      "usdMicro": -62500000,
+      "chfMicro": -50000000
+    }
+  },
+  "session": {
+    "status": "done",
+    "commands": [
+      "budget.set"
+    ],
+    "card": {
+      "command": "budget.set",
+      "what": "the session budget for Cap",
+      "oldValue": "CHF 5.00",
+      "newValue": "CHF 8.00",
+      "scope": "session",
+      "scopeLabel": "every session of Cap",
+      "duration": "until reverted",
+      "impact": {
+        "risk": "medium",
+        "costUsdMicro": 3750000,
+        "costChfMicro": 3000000
+      },
+      "undoHint": "Say undo or tap Undo in the change log.",
+      "sentence": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00. Undo.",
+      "projectId": "01a23b6f-a4b8-7291-84cd-d34894f6c549",
+      "projectName": "Cap",
+      "usesActiveProject": false,
+      "expiresAt": null,
+      "reversible": true,
+      "ask": "Raise the session budget for Cap to CHF 8.00?"
+    },
+    "sentence": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00. Undo.",
+    "changeLogId": "01a23b6f-a4df-72fa-ba71-03a1a308fbf0",
+    "undoToken": "01a23b6f-a4df-72fa-ba71-03a1a308fbf0",
+    "cost": {
+      "usdMicro": 3750000,
+      "chfMicro": 3000000
+    }
+  },
+  "me": {
+    "usdMicro": 125000000,
+    "chfMicro": 100000000
+  },
+  "check": {
+    "monthLeft": {
+      "usdMicro": 125000000,
+      "chfMicro": 100000000
+    },
+    "sessionBudget": {
+      "usdMicro": 10000000,
+      "chfMicro": 8000000
+    }
+  }
+}

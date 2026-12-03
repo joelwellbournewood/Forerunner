@@ -1,0 +1,257 @@
+{
+  "area": "w8i-fake-drift",
+  "branch": "fix/w8i-fake-drift",
+  "head_sha": "a992fa6c03d35d5432d82b0077538e9191513ff5",
+  "commits": [
+    {
+      "sha": "d6299268d85f26fdf05bd6a09b111b6af848463d",
+      "subject": "budget: the monthly cap is the CHF figure the person set; its USD is built at the day's rate wherever a cap is built (W8i-chf-anchor)"
+    },
+    {
+      "sha": "b8f0e6bfe10532059f42fdae6b05673d4fdc266f",
+      "subject": "fake daemon: the monthly cap is its CHF figure and every month figure is said at the daemon's rate (W8i-chf-anchor, W8h-wf6-fakerate)"
+    },
+    {
+      "sha": "8ad0d2903250c5278fea0163d3db758f54ab7cbc",
+      "subject": "plan card: the review warning under its own row, the foot line within 100 characters, plurals in words, the queued continuation through the real daemon (W8f-left-34)"
+    },
+    {
+      "sha": "fdc8daad1f6aa0c4a5927ce5fe4ebe6b6b87645d",
+      "subject": "fake daemon: the prepared context, the one-wait refusal and the limit wake as the daemon's (W8f-left-36, W8f-left-37, W8f-left-39)"
+    },
+    {
+      "sha": "5bb2853cc23f84bc01285ed31235aab306b97cd5",
+      "subject": "start check: the waiting tasks are read only where the line names them, not a billing pick per ready task each open (W8f-left-38)"
+    },
+    {
+      "sha": "34fcc8840a7a8a7b523f8f8e2a34ecb2ba9de1d7",
+      "subject": "fake daemon: budget.set, repo.create, repo.take_over and project.switch name their project as the daemon does (W8h-wr7-fakeresolve)"
+    },
+    {
+      "sha": "1afac05f6808f3adb14b65cd40a2412c9cf3a59b",
+      "subject": "fake daemon: a running session in its planning phase, and a continuation's run bar words (W8h-wr7-fakeplanning)"
+    },
+    {
+      "sha": "fe789f9b1266addadadcd077cc6106f0591f6539",
+      "subject": "fake daemon: a split's Undo is refused once a wait changed since, and chat's 'there' follows this conversation's switch (W8h-ct8-fakesplit)"
+    },
+    {
+      "sha": "38b9b15a69cf67494dea9a3c753469b39f5c390e",
+      "subject": "money: the session budget is the CHF figure set, its USD at the day's rate (W8i-chf-anchor)"
+    },
+    {
+      "sha": "0e4db6d6c785934c188b7fc366bc1b744243c69b",
+      "subject": "tests: the plan card's review note under its row, and the fake's unused refusal helper (W8f-left-34, W8h-wr7-fakeresolve)"
+    },
+    {
+      "sha": "fd9161ac79cf1dcfb47c3d553c140afb4b4ff2ea",
+      "subject": "fake daemon: the project's session budget is the CHF figure set, its USD at the fake's rate (W8i-chf-anchor)"
+    },
+    {
+      "sha": "40ec4d9e85bea24adf58eacb6e8e91b65e0fa967",
+      "subject": "docs: the fake's session budget is its CHF figure at the fake's rate (W8i-chf-anchor)"
+    },
+    {
+      "sha": "a992fa6c03d35d5432d82b0077538e9191513ff5",
+      "subject": "tests: the fake's none-open refusal is the daemon's none-open words (W8h-wr7-fakeresolve)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8i-chf-anchor (never cut, money): the monthly cap kept the USD amount stored when it was set, so CHF 100.00 set at 0.80 (USD 125) allowed and showed CHF 156.25 at 1.25 (and CHF 87.50 at 0.70): the CHF figure the person set could be passed. The 03:50 interim default mark moved only the untouched default.",
+      "u_ids": [
+        "W8i-chf-anchor"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor)' > 'a cap set at CHF 100.00 at 0.80, started at 1.25 and at 0.70: every screen says CHF 100.00, the spend it allows is CHF 100.00, and a start that would pass it in CHF is refused' (CHF 156.25 on every screen before), plus 'the default CHF 150.00, made at 0.80, started at 1.25 and at 0.70 ...' and 'an old store's caps read the same way after the upgrade ...' (mark stayed); new unit cases packages/runtime/test/dynamic-caps.test.ts, packages/runtime/test/checklist-month-cap.test.ts, packages/commands/test/monthly-cap-mark.test.ts (monthlyCapAt, moved rate)",
+      "how": "One reader, monthlyCapAt(human, rate) in packages/commands budget.ts: the CHF figure in notify_prefs.monthly_cap_chf_micro is the cap and its USD is built at the day's rate; a USD-only row keeps its USD said at the rate; 0 is no cap. Every builder uses it: DynamicCaps (new 4th ctor arg chfPerUsd), start-gate monthLeftUsdMicro, the startup checklist (brief budget line and 80% warning), credential ask card room, wakeLimitWaits, chat room and one-off cap, specialist approval testing share, GET /me monthlyCap and Settings' row. At start monthlyCapAtStart (replaces defaultCapAtRate) stores the USD at the daemon's rate beside the figure, takes off the old monthly_cap_default_usd_micro mark (it changes nothing now; shipped migration stays harmless), and pins a CHF figure once for a USD-only old row. First start stores CHF 150 with no mark. Sibling contained in the same readers: the session budget (project's and one set until a time) is built the same way (sessionCapFromSettings with the rate at all 7 compose callers; commands' sessionBudgetOf). Cases that set the cap by USD alone now set it in CHF through budget.set (13 real-daemon cases, start-gate, budget-pause, wiring, credential-ask-words; test/month-cap.ts setMonthlyCapChf). User guide paragraph rewritten ('Your monthly cap is the CHF amount you set; what it allows in US dollars follows the day's exchange rate.' + session budget sentence), ADR 0008 dated amendment of 2026-12-03, runtime.md/commands.md/apps.md.",
+      "check_in_the_app": "1) Start the app at the default rate (0.80). Settings > Money: set Monthly spending cap to CHF 100 (Change, lower, apply) and the project's Budget per session to CHF 8. 2) Quit and start the daemon with FORERUNNER_CHF_PER_USD=1.25 (bench: node scripts/bench/restart-daemon.mjs --name <n> --env FORERUNNER_CHF_PER_USD=1.25). 3) Settings > Money says Monthly spending cap CHF 100.00 and Budget per session CHF 8.00 (before: CHF 156.25). 4) Open the project and press Start session: the dialog's budget field says 8.00 and 'Left this month: CHF 100.00.' (before: 12.50 and CHF 156.25). Do not press Start. 5) Restart again at 0.70: the same CHF figures. Live check for the session lead: the bench walk above with --provider bench only; screenshots in /tmp/frbench/fix-w8i-fake-drift-shots/{before,after}."
+    },
+    {
+      "problem": "W8h-wf6-fakerate: the fake daemon kept the monthly cap's USD at 0.80 and said every month figure at 0.80 whatever state.chfPerUsd, so the UI suite tested month words the daemon never says at another rate.",
+      "u_ids": [
+        "W8h-wf6-fakerate"
+      ],
+      "failing_test_before": "apps/ui/test/fake-drift-w8i.test.tsx 'CHF 100 set, then the rate moves to 1.25: GET /me says CHF 100.00 (USD 80), and a start above what is left is refused at 1.25 (CHF 53.13 left)' and 'the Start dialog at 1.25 after the cap was set at CHF 100: 'Left this month: CHF 53.13.'' (GET /me said USD 125; dialog said CHF 187.50); later also 'CHF 8.00 set at 0.80, then the rate moves to 1.25: the start check's session budget is USD 6.40, CHF 8.00'",
+      "how": "Fake: rateNow/chfAt/monthlyCapNow/monthLeftNow; GET /me monthlyCap anchored to the CHF figure; budget.set month and its Undo store the CHF figure with USD at the rate; fakeMonthPause and every month sentence at the rate; state.sessionBudgets holds the CHF figure read by sessionBudgetUsdNow. Real twin: real-daemon.test.ts 'the fake's month figures at 1.25 ...' gives the same figures and refusal word for word.",
+      "check_in_the_app": "Not person-facing (test double). In the app: same steps as W8i-chf-anchor; the UI suite's fake now matches what the daemon shows."
+    },
+    {
+      "problem": "W8f-left-34: the plan card's review warning repeated the task's title under its own row; under 'ask' the plan card foot line ran 104 to 117 characters; '(s)' plurals remained in the weekly memory consolidation card, the rejected lessons' warning, the session review's correction and the CI Update; the queued continuation's status line had only a unit case.",
+      "u_ids": [
+        "W8f-left-34"
+      ],
+      "failing_test_before": "packages/runtime/test/credential-policy-view.test.ts 'w8i-fake-drift, wave 8: the plan card's foot line under ask within 100 characters'; packages/runtime/test/writing-rules.test.ts 'w8i-fake-drift, wave 8: no '(s)' plural on the writing-rules paths (W8f-left-34)'; packages/runtime/test/loop-memory.test.ts consolidation why; new real-daemon case apps/ui/test/real-daemon.test.ts 'w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon (W8f-left-34)'",
+      "how": "reviewMayWaitUnderRow (daemon/oversize-words.ts): 'Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.' under the row (plan-tasks.ts); Start dialog keeps reviewMayWaitLine with the title. planCardLine under ask: '<head>: your API key needs your yes (about CHF 0.25).' and drops the figure past PLAN_CARD_LINE_MAX (100). Plurals in words in loop/memory.ts, session/lessons.ts, session/session-review-answers.ts, session/githost-watcher.ts.",
+      "check_in_the_app": "Create a project whose plan has a task with a small budget (bench: --provider bench, a brief); on the Inbox plan card the note under that task's row reads 'Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.' with no title; with Claude set to ask before the API key, the card's foot line fits on one line (at most 100 characters)."
+    },
+    {
+      "problem": "W8f-left-36: the fake's Make ready clause considered only a running session of the project, so with Start a session by itself on, Stop all, quiet hours, the person's session waiting to go on, or another project's session, it still said 'it runs at your next Start'.",
+      "u_ids": [
+        "W8f-left-36"
+      ],
+      "failing_test_before": "apps/ui/test/fake-drift-w8i.test.tsx 'w8i-fake-drift, wave 8: Make ready says what the fake's own state meets, clause by clause (W8f-left-36)' (five clause cases)",
+      "how": "preparedOfFake(projectId) reads the fake's state as the daemon's preparedContextOf (running, startsByItself, continuationWaits, stopped, quiet via state.quietNow) for task rows and cards.",
+      "check_in_the_app": "Test double only; the UI suite now meets the daemon's clauses."
+    },
+    {
+      "problem": "W8f-left-37: the fake's POST /sessions while the project's session waits answered '<head>; then your session goes on.' where the daemon says 'Your session of 09:00 goes on by itself at 11:40.' (kept Start: 'A session of Atlas starts at 15:40.').",
+      "u_ids": [
+        "W8f-left-37"
+      ],
+      "failing_test_before": "apps/ui/test/fake-drift-w8i.test.tsx 'POST /sessions while the session of 09:00 waits until 11:40, and while a Start is kept for 15:40'",
+      "how": "oneWaitSentence in the fake answers in the daemon's words, including the credential wait ('once you save a new API key in Settings').",
+      "check_in_the_app": "Test double only."
+    },
+    {
+      "problem": "W8f-left-39: the fake's budget.set changed the figure only; the daemon wakes tasks paused at the raised limit and says '1 paused task is ready again: it runs at your next Start.' before its Undo, and its start check wakes them too.",
+      "u_ids": [
+        "W8f-left-39"
+      ],
+      "failing_test_before": "apps/ui/test/fake-drift-w8i.test.tsx 'Settings: the monthly cap raised to CHF 200: ...' and 'the start check wakes it too once the limit is above the card's; the same limit leaves it paused'",
+      "how": "wakeLimitWaitsFake + fakeWokenLine from the open task:budget_stop cards (month or project source) in budget.set and the start check.",
+      "check_in_the_app": "Test double only. Real app (unchanged): a task paused at the monthly cap, then Settings > raise the cap: the done line says '1 paused task is ready again: it runs at your next Start.'"
+    },
+    {
+      "problem": "W8f-left-38: GET /projects/:id/start-check asked waitingTasksNow on every open, which picked a billing source per ready task, so the daemon log said 'billing source picked' once per ready task every time the Start dialog opened.",
+      "u_ids": [
+        "W8f-left-38"
+      ],
+      "failing_test_before": "packages/runtime/test/start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no billing source per ready task (W8f-left-38)' (8 picks for two opens with three ready tasks; now 2)",
+      "how": "server.ts credentialAtStart reads the waiting tasks only when the line would name them: first choice stopped (not needs), and the policy's rule.whenStopped is 'next' (credentialPolicyOf). Dialog words unchanged.",
+      "check_in_the_app": "Bench (--provider bench): a project with three ready tasks, open the Start dialog twice; daemon.log shows no 'billing source picked' line per ready task for the opens."
+    },
+    {
+      "problem": "W8h-wr7-fakeresolve: the fake resolved a command's project by exact name and refused every miss with its own words, where the daemon's resolveProject matches the project's words, refuses several naming them, and says 'No project is open; say which project it is for.' when none is named or open.",
+      "u_ids": [
+        "W8h-wr7-fakeresolve"
+      ],
+      "failing_test_before": "apps/ui/test/fake-drift-w8i.test.tsx 'by its words, several, none named and none open'; real twin apps/ui/test/real-daemon.test.ts 'w8i-fake-drift, wave 8: the commands name their project by its words (W8h-wr7-fakeresolve)'",
+      "how": "resolveFake mirrors resolveProject (matchProjects, severalProjectsWords, noProjectNamedWords, NO_PROJECT_OPEN_WORDS) for budget.set, repo.create, repo.take_over and project.switch; unused noSuchProject removed.",
+      "check_in_the_app": "Test double only."
+    },
+    {
+      "problem": "W8h-wr7-fakeplanning: the fake's running sessions were never in a planning phase, so the continuation's run bar words while it plans ('goes on with your session of 10:00') were not covered in the UI suite.",
+      "u_ids": [
+        "W8h-wr7-fakeplanning"
+      ],
+      "failing_test_before": "apps/ui/test/fake-drift-w8i.test.tsx 'a session that plans: 'Atlas \u00b7 plans the session'' and 'the continuation of your session of 10:00, while it plans: 'Atlas \u00b7 goes on with your session of 10:00'' (both read 'Atlas \u00b7 picks the next task')",
+      "how": "state.runPlanning marks a planning session (with continues { at }); GET /running and the run bar say the daemon's runWhat words.",
+      "check_in_the_app": "Test double only."
+    },
+    {
+      "problem": "W8h-ct8-fakesplit: the fake refused a split's Undo only for a part that ran, and kept no record of the parts' waits, so its Changes row offered an Undo the daemon refuses (waitsChangedSinceSplit); chat's 'there' after 'switch to Beacon' asked which project where the daemon uses this conversation's switch.",
+      "u_ids": [
+        "W8h-ct8-fakesplit"
+      ],
+      "failing_test_before": "apps/ui/test/selftasks.test.tsx 'w8i-fake-drift, wave 8: the split's Undo is refused once a wait changed since (W8h-ct8-fakesplit)' (both cases: undoable stayed true) and apps/ui/test/fake-drift-w8i.test.tsx ''switch to Beacon', then 'add a task there: ...' adds it to Beacon without asking; after the switch is undone, it asks'",
+      "how": "The fake records split_waits in task_proposal and refuses Undo in the daemon's words (fakeNamesList); chat's 'there' follows switchedHere from state.conversations.",
+      "check_in_the_app": "Test double only."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Other CHF budgets not yet built from their CHF figure at the day's rate (the session lead asked to list those not contained): the project budget (project.budget_usd_micro with settings.budget_chf_micro; read in settings-view, request-words, views, compose, join-preview, estimates/model, start-check, budget-card, checklist, executor, runner, commands readback-check, task.ts, project-join, budget.ts), task budgets (task.budget_usd_micro across the planner, runner and Tasks tab), the runtime's default session cap DEFAULT_SESSION_CAP_USD_MICRO (a USD constant in 8 runtime places, while commands builds CHF 5.00 at the rate), the cloud runner's session cap, credential monthly caps, the plan share and the wrap-up line.",
+      "why": "Each has its own store column and many readers (the project budget alone ~15 files, 60+ reads); changing them is not contained in this area and needs the session lead's decision on a store shape (a CHF column per budget) and a migration."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "pass: lint (22 warnings, all pre-existing), lint:paths, typecheck, unit 613 files / 6765 passed, 7 skipped; link-check ok; secret-scan clean. docs:check needs a base in a worktree: pnpm docs:check --base claude/nifty-knuth-f9udt0 -> ok (44 files)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "pass: 5 files passed, 7 skipped (live/token gated); 30 passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "pass: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+      "result": "131 files, 2068 passed, 1 failed (own-devices-routes.test.ts asserted the fake's old none-open words); fixed in a992fa6c and re-run: 6 passed"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "pass: 47 passed"
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "empty"
+    },
+    {
+      "command": "cargo (desktop shell)",
+      "result": "not run: apps/desktop not touched"
+    },
+    {
+      "command": "bench walk fix-w8i-fake-drift (ports 49583/3183, --provider bench): before on base source, after on branch; CHF 100 cap and CHF 8 session budget set at 0.80, daemon restarted at 1.25",
+      "result": "before: GET /me {USD 125, CHF 156.25}, Settings 'CHF 156.25', Start dialog budget 12.50 and 'Left this month: CHF 156.25.'; after: GET /me {USD 80, CHF 100}, Settings 'CHF 100.00' and 'Budget per session CHF 8.00', Start dialog 8.00 and 'Left this month: CHF 100.00.'; bench stopped with --clean (home removed)"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8i-fake-drift-shots/before/01-settings-monthly-cap-at-1.25.png",
+      "/tmp/frbench/fix-w8i-fake-drift-shots/before/02-start-dialog-at-1.25.png",
+      "/tmp/frbench/fix-w8i-fake-drift-shots/before/walk-result.json"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8i-fake-drift-shots/after/01-settings-monthly-cap-at-1.25.png",
+      "/tmp/frbench/fix-w8i-fake-drift-shots/after/02-start-dialog-at-1.25.png",
+      "/tmp/frbench/fix-w8i-fake-drift-shots/after/03-settings-money-rows-at-1.25.png",
+      "/tmp/frbench/fix-w8i-fake-drift-shots/after/walk-result.json"
+    ]
+  },
+  "tests_changed_for_design": [
+    {
+      "test": "apps/ui/test/real-daemon.test.ts W8h-wf6-capmigrate and W8i-wnc-capsibling cases",
+      "why": "The session lead's 08:15 decision: the cap is its CHF figure at every rate; they asserted CHF 156.25 / 87.50 / 131.25 and the default mark, now CHF 100.00 / CHF 150.00 and the mark taken off."
+    },
+    {
+      "test": "13 real-daemon.test.ts cases plus packages/runtime/test start-gate, budget-pause, wiring, credential-ask-words",
+      "why": "They set the monthly cap by its USD amount alone; now set in CHF through budget.set as the person does (same intent: no start above the cap). budget-pause 'room again': budget.set itself now wakes the waits, so the manual wake returns 0."
+    },
+    {
+      "test": "packages/commands/test/monthly-cap-mark.test.ts",
+      "why": "capChfShown removed; rewritten around monthlyCapAt and the moved-rate budget.set."
+    },
+    {
+      "test": "apps/ui/test/inbox.test.tsx, real-daemon.test.ts L4-selftasks-101, packages/runtime/test/w15-words.test.ts 'a task whose budget is below its estimate with its review gets the Start dialog's line; one with room gets none'",
+      "why": "W8f-left-34: the plan card's note under the task's own row no longer repeats the title."
+    },
+    {
+      "test": "credential-policy-view.test.ts, credential-start.test.tsx, real-daemon.test.ts foot line cases",
+      "why": "W8f-left-34: ask foot line 'your API key needs your yes (about CHF x)', at most 100 characters."
+    },
+    {
+      "test": "githost-watcher.test.ts, session-review-inbox.test.ts, loop-memory.test.ts",
+      "why": "W8f-left-34: plurals said in words, no '(s)'."
+    },
+    {
+      "test": "apps/ui/test/project.test.tsx paused-at-budget fixture",
+      "why": "With the limit wake in the fake (W8f-left-39) the fixture's project budget (USD 125 beside a card at USD 0.075) would wake the task; set to the card's CHF 0.06."
+    },
+    {
+      "test": "apps/ui/test/own-devices-routes.test.ts 'a project name nobody has, and no project open' (was '... and an active project that is gone')",
+      "why": "W8h-wr7-fakeresolve: the fake has no active id that can point at a gone project, so none active is the daemon's none-open case ('No project is open; say which project it is for.'); the gone-project words stay covered by real-daemon.test.ts."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts start-gate picks case",
+      "why": "W8f-left-38: 2 remaining picks are the waits.now probe's one per open."
+    }
+  ],
+  "new_problems": [
+    "The runtime's default session cap is a USD constant (DEFAULT_SESSION_CAP_USD_MICRO) while commands' sessionBudgetOf builds the default CHF 5.00 at the rate: at 1.25 the Settings/budget.set default reads CHF 5.00 but a session with no project budget runs with USD 6.25 (CHF 7.81). Outside this area's contained readers; listed for the session lead.",
+    "The project budget, task budgets, credential monthly caps, plan share and wrap-up line still keep USD set at the old rate (see not_done).",
+    "docs:check prints 'nothing was checked' in a worktree unless --base is given (pnpm check stays green without checking docs); suggest DOCS_CHECK_BASE in the workflow's environment.",
+    "Suggested UPDATE-LOG/CHANGELOG lines (not edited by this area): 'Your monthly cap and a project's session budget are the CHF amounts you set; what they allow in US dollars follows the day's exchange rate (W8i-chf-anchor).' and 'The plan card's review note sits under its task without repeating the title; its foot line fits in 100 characters (W8f-left-34).'"
+  ],
+  "notes_for_other_areas": [
+    "monthlyCapAt(human, rate) in @forerunner/commands budget.ts is the one reader of the monthly cap ({usdMicro, chfMicro}); never read human.monthly_cap_usd_micro directly for a limit.",
+    "sessionCapFromSettings(settings, nowMs, fallback, chfPerUsd?) (runtime loop/commands.ts) takes the day's rate as its 4th argument; pass chfPerUsd() in compose. commands' sessionBudgetOf builds the same.",
+    "DynamicCaps constructor has a 4th argument chfPerUsd: () => number; ChecklistInput.chfPerUsd and SpecialistApprovalDeps.chfPerUsd are new optional fields.",
+    "monthly_cap_default_usd_micro is no longer written; start takes it off; MONTHLY_CAP_DEFAULT_KEY stays only so budget.set month and Undo clear an old one.",
+    "Tests that need a lower monthly cap: packages/runtime/test/month-cap.ts setMonthlyCapChf(rt, chf), or real-daemon.test.ts's module-level setMonthlyCapChf(client, amountChf, rt?) (registers a desktop device when a raise needs one).",
+    "reviewMayWaitUnderRow (daemon/oversize-words.ts) for under-row notes; PLAN_CARD_LINE_MAX = 100 exported from credential-policy-view.ts.",
+    "Fake daemon: state.sessionBudgets now holds CHF micro (read via sessionBudgetUsdNow); state.runPlanning, state.quietNow, preparedOfFake, oneWaitSentence, wakeLimitWaitsFake/fakeWokenLine, resolveFake are available for later fake cases."
+  ]
+}

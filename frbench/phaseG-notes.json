@@ -485,6 +485,14 @@
     {
       "id": "W8i-wnc-capmarker-decision",
       "note": "Session lead money decision, 2026-12-03 03:50 UTC, REVISED 08:15 after area 3's review: ADR 0008 point 2 stands: caps are configured in CHF; the USD they are compared against is built from the CHF at the day's (live ECB) rate, so the CHF the person set is never passed and every screen shows it; the 03:50 rule (a set cap keeps its USD) let the CHF cap be passed when the rate moved. Built in w8i-fake-drift (W8i-chf-anchor). UPDATE-LOG line for phase G. (chf cap anchor)"
+    },
+    {
+      "id": "W8j-chf-decision",
+      "note": "Session lead decision, 2026-12-03 10:55 UTC (money): ADR 0008 point 2 holds for every budget the person sets: the stored value is the CHF the person set; one helper builds the USD at the day's (live ECB) rate; a migration fills the CHF for existing rows. The default session cap goes first (w8i-redo-words); the rest is sub-run W8j, area w8j-chf-budgets. UPDATE-LOG line for phase G. (W8j chf)"
+    },
+    {
+      "id": "W8i-fd-changelog",
+      "note": "CHANGELOG/UPDATE-LOG lines suggested by w8i-fake-drift (check against what merged; W8j covers project and task budgets): 'Your monthly cap and a session's budget are the CHF amounts you set; what they allow in US dollars follows the day's exchange rate (W8i-chf-anchor).' and 'The plan card's review note sits under its task without repeating the title; its foot line fits in 100 characters (W8f-left-34).' (w8i-fake-drift rest)"
     }
   ]
 }
