@@ -3837,3 +3837,17 @@ too, so it alone no longer said the change was done.
 08-handover.scenario.test.ts's header and the scenario table above say the handoff's peer is J's
 own agent, Alice, the one member J's install writes into `settings.members`; before, both named
 the world's `onePerson`, which w8g-journey-tail retired.
+
+## The Desktop app workflow's unit tests run beside the build (w8i-redo-tests, 2026-12-03)
+
+W8i-win-jobtime: the Desktop app workflow (`.github/workflows/desktop.yml`) is the release gate,
+and its build is what the owner installs. On b23f0e1 (run 47073542696) its windows-latest build
+job was cancelled at its 60-minute timeout during the installed app check, with nothing failed:
+on a slow runner the UI unit tests had taken 37.5 minutes of it (22 at f8e8bb6) and the installed
+check over 13 (7). The UI and approvals-web unit tests now run in job `ui-unit`, beside the build
+on ubuntu-22.04 and windows-latest, with 60 minutes of their own and nothing that needs them; the
+build job keeps every other step and its 60 minutes, so a hang in either job still ends the run,
+and the run fails when either fails. scripts/desktop-workflow.test.ts reads the workflow: the
+build job's steps in order, without a unit test suite, and job `ui-unit`'s matrix, timeout and two
+steps. It failed before the change ("no job ui-unit in desktop.yml"). The window job still needs
+only `build`.
