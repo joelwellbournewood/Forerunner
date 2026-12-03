@@ -13161,3 +13161,15 @@ the last, so past 10,000 renames it read the 10,000th. It reads the newest row d
 (`AuditLogRepo.latest`, migrations.md) and still never throws (an unreadable log reads as no
 record). Test: agent-name-record.test.ts (10,000 renames to a chosen name, then one back to the
 default: "default").
+
+**The handover report's date is the person's day; the live script prints the task's status (W8h-wr7-minor).**
+NB10: `HandoverJob.run` (jobs/handover.ts) dated the run with the UTC date (`now.slice(0, 10)`)
+while the report's session time is in the person's zone, so near midnight the notification's
+title, the docs task's title, the fresh agent's name and the file name said another day than the
+time beside them. The date is the person's day now (`localParts(...).dayKey`, the zone the job
+already read for the month key). Test: handover-job.test.ts 'once per LOCAL month' (28 Feb 20:00
+in Los Angeles is "2027-02-28", and the agent is "Handover 2027-02-28"; before, "2027-03-01").
+NB11: scripts/handover-live.ts prints "Task: <status>" beside "PR: <url>" (the script's own
+lines), and its test asserts "Task: done" again: the report's "It made the change in pull request
+#N." is printed for a task in review too. NB6 (leftBehindSentences between leftToOthersLines' doc
+comment and its function) was already put right by 8c46510.

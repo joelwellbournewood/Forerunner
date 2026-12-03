@@ -393,7 +393,7 @@ export function docsTaskFor(
 }
 
 export interface HandoverReport {
-  /** The UTC date of the run (file name, titles). */
+  /** The date of the run in the person's zone (file name, titles); UTC before 2026-12-03. */
   date: string;
   /** When the run started (ISO UTC): the order of the reports and the local month. */
   startedAt: string;
@@ -593,9 +593,11 @@ export class HandoverJob {
   ): Promise<HandoverRunResult> {
     const { store, clock } = this.deps;
     const now = clock.nowIso();
-    const date = now.slice(0, 10);
     const timezone = (await this.deps.timezone?.()) ?? "UTC";
-    const monthKey = localParts(clock.now(), timezone).monthKey;
+    // w8i-carried-minor (W8h-wr7-minor, NB10): the run's date in the person's zone, as the
+    // report's session time; before, the UTC date, which near midnight was another day than the
+    // time beside it (notification title, docs task title, the agent's name, the file name).
+    const { monthKey, dayKey: date } = localParts(clock.now(), timezone);
     const skip = (reason: string): HandoverRunResult => {
       this.logger.info("handover skipped", { projectId, reason });
       return {

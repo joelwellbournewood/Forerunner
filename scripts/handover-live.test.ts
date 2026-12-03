@@ -450,6 +450,9 @@ describe.skipIf(!gitBackend)("handover-live on the fake git host and the fake pr
     );
     // The fresh agent made the change: the seeded task is done and its pull request is open.
     expect(text).toMatch(/^It made the change in pull request #\d+\./m);
+    // w8i-carried-minor (W8h-wr7-minor, NB11): the outcome itself, as before 03bd1e0f ("task
+    // done"); the report's sentence above is printed for a task in review too.
+    expect(text).toMatch(/^Task: done$/m);
     const pr = /^PR: (http:\/\/127\.0\.0\.1:\d+\/octo\/widget\/pull\/(\d+))$/m.exec(text);
     expect(pr, text).not.toBeNull();
     expect(text).toMatch(
