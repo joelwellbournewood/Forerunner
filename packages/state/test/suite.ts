@@ -3149,5 +3149,29 @@ export function defineStateSuite(target: SuiteTarget): void {
         expect(log.at(-1)?.created_at).toBe(earlier);
       });
     });
+
+    // w8i-carried-minor, wave 8 (W8e-left-79): the newest audit row the filter matches, read
+    // directly (the agent's name record read up to 10,000 rows ascending and took the last).
+    describe("w8i-carried-minor, wave 8: the newest audit row (W8e-left-79)", () => {
+      it("latest() is the newest row of the filter, by time then id; undefined when none", async () => {
+        const row = (tool: string, input: string) =>
+          store.auditLog.append({
+            agent_id: s.alice.id,
+            tool,
+            input_summary: input,
+            result_summary: "",
+            allowed: true,
+          });
+        expect(await store.auditLog.latest({ tool: "w8i.none" })).toBeUndefined();
+        await row("w8i.rename", "first");
+        await clock.advance(60_000);
+        const second = await row("w8i.rename", "second");
+        await row("w8i.other", "other");
+        expect((await store.auditLog.latest({ tool: "w8i.rename" }))?.id).toBe(second.id);
+        expect(
+          (await store.auditLog.latest({ agentId: s.alice.id, tool: "w8i.rename" }))?.input_summary,
+        ).toBe("second");
+      });
+    });
   });
 }

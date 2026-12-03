@@ -38,6 +38,23 @@ export class AuditLogRepo {
   }
 
   list(filter: AuditFilter = {}, opts: ListOptions = {}): Promise<AuditLogRow[]> {
+    return this.select(filter, opts, "asc");
+  }
+
+  /**
+   * w8i-carried-minor (W8e-left-79): the newest row the filter matches (latest `occurred_at`, then
+   * `id`), read directly, or undefined. Before, a reader listed up to a limit in ascending order
+   * and took the last, which past the limit was not the newest.
+   */
+  async latest(filter: AuditFilter = {}): Promise<AuditLogRow | undefined> {
+    return (await this.select(filter, { limit: 1 }, "desc"))[0];
+  }
+
+  private select(
+    filter: AuditFilter,
+    opts: ListOptions,
+    order: "asc" | "desc",
+  ): Promise<AuditLogRow[]> {
     const parts: string[] = [];
     const params: unknown[] = [];
     const eq = (col: string, v: unknown) => {
@@ -63,7 +80,10 @@ export class AuditLogRepo {
       params.push(filter.to);
     }
     const where = parts.length ? ` WHERE ${parts.join(" AND ")}` : "";
-    let tail = ' ORDER BY "occurred_at", "id"';
+    let tail =
+      order === "desc"
+        ? ' ORDER BY "occurred_at" DESC, "id" DESC'
+        : ' ORDER BY "occurred_at", "id"';
     if (opts.limit !== undefined) {
       tail += " LIMIT ?";
       params.push(Math.max(0, Math.floor(opts.limit)));

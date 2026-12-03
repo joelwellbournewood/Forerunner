@@ -50,13 +50,15 @@ export async function agentNameRecord(
   envName?: string | null,
 ): Promise<AgentNameRecord> {
   if (envName?.trim() && envName.trim() === agent.name.trim()) return "chosen";
-  const rows = await store.auditLog
-    .list({ agentId: agent.id, tool: AGENT_RENAME_AUDIT_TOOL }, { limit: 10_000 })
-    .catch(() => []);
-  const ordered = [...rows].sort((a, b) =>
-    String(a.occurred_at ?? "").localeCompare(String(b.occurred_at ?? "")),
-  );
-  return agentNameRecordOf(ordered);
+  // w8i-carried-minor (W8e-left-79): the newest rename, read directly; before, at most 10,000
+  // rows ascending and the last of them, which past 10,000 was not the newest.
+  let newest: Awaited<ReturnType<StateStore["auditLog"]["latest"]>>;
+  try {
+    newest = await store.auditLog.latest({ agentId: agent.id, tool: AGENT_RENAME_AUDIT_TOOL });
+  } catch {
+    newest = undefined;
+  }
+  return agentNameRecordOf(newest ? [newest] : []);
 }
 
 export interface CommitEmailDeps {

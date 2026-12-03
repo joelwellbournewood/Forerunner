@@ -13154,3 +13154,10 @@ daemon's docs route carries both. (c) `docsChangeWords` (loop/docs.ts): the body
 listed ".forerunner/project.json" as a bare bullet; each of its parts has a heading now: 'Other
 docs of "X":', 'The file that names "X" as this repository's Forerunner project:' and 'Taken
 out:' (the comment's list is unchanged); test: guide-words.test.ts (exact text).
+
+**The agent's name record reads its newest rename (W8e-left-79).** `agentNameRecord`
+(daemon/agent-name.ts) read at most 10,000 `agent.rename` audit rows in ascending order and took
+the last, so past 10,000 renames it read the 10,000th. It reads the newest row directly
+(`AuditLogRepo.latest`, migrations.md) and still never throws (an unreadable log reads as no
+record). Test: agent-name-record.test.ts (10,000 renames to a chosen name, then one back to the
+default: "default").
