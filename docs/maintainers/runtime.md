@@ -13242,3 +13242,12 @@ warning, the session review's correction and the CI Update say their plurals in 
 2 checks passed"), never "(s)". Tests: credential-policy-view.test.ts, writing-rules.test.ts, loop-memory.test.ts,
 githost-watcher.test.ts, session-review-inbox.test.ts; inbox.test.tsx and real-daemon.test.ts (L4-selftasks-101, the
 foot line, and 'w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon').
+
+**The start check reads the waiting tasks only where its line names them (w8i-fake-drift, W8f-left-38, 2026-12-03).**
+GET /projects/:id/start-check's `credentialAtStart` (daemon/server.ts) asks `billing.waits.waitingTasks`
+(`waitingTasksNow`, a billing pick per ready task) only when the first choice is stopped under "then the other
+one", the one branch of `startCredential` whose line names them ('"Deploy the site" waits for your API key.').
+Elsewhere none waits while others run, so the words are the same; before, every open of the Start dialog picked a
+source for every ready task ("billing source picked" once per task). The wait probe (`waits.now`) still picks
+once, at the first task that runs. Test: start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no
+billing source per ready task'.

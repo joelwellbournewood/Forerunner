@@ -1046,3 +1046,45 @@ describe("fixup-w8f-start-money, wave 8: a kept start that names no budget says 
     ).toBe("Not started at 10:02: raise this month's cap in Settings");
   });
 });
+
+/**
+ * w8i-fake-drift, wave 8 (W8f-left-38, W8e-left-22, W8b-left-32): the Start dialog's check reads
+ * which ready tasks only the stopped first choice can do (`waitingTasksNow`, a billing pick per
+ * ready task) only where its line names them: the first choice stopped under "then the other
+ * one". Before, every GET start-check picked a source for every ready task, so the log said
+ * "billing source picked" once per ready task each time the dialog opened. The dialog's words
+ * are unchanged (real-daemon.test.ts L4i-left-32's cases name the waiting tasks).
+ */
+describe("w8i-fake-drift, wave 8: the start check picks no billing source per ready task (W8f-left-38)", () => {
+  it("three ready tasks, nothing stopped: each GET start-check picks once, not once per ready task; the line is the same", async () => {
+    const w = await compose({ services: false });
+    const { project } = await changelog(w.rt);
+    for (const title of ["Write the readme", "Write the licence"])
+      await w.rt.store.task.insert({
+        project_id: project.id,
+        title,
+        outcome: `${title} is done`,
+        acceptance_criteria: ["it is written"],
+        risk_tier: 0,
+        status: "ready",
+        priority: 5,
+        est_cost_usd_micro: 100_000,
+        reason: "seed",
+      });
+    const picks: LogRecord[] = [];
+    Logger.setLevel("info");
+    stopListening = Logger.addSink((r) => {
+      if (r.msg === "billing source picked") picks.push(r);
+    });
+    const first = await w.get<{ credential?: { line?: string | null } | null }>(
+      `/projects/${project.id}/start-check`,
+    );
+    const second = await w.get<{ credential?: { line?: string | null } | null }>(
+      `/projects/${project.id}/start-check`,
+    );
+    // One pick per open: the wait probe (`waits.now`) stops at the first ready task that runs.
+    // Before: 4 per open (8 here), the probe's one and one for every ready task.
+    expect(picks).toHaveLength(2);
+    expect(second.json.credential?.line ?? null).toBe(first.json.credential?.line ?? null);
+  });
+});

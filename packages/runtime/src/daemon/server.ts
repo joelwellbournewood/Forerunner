@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { formatChf, usdToChfMicro } from "@forerunner/billing";
+import { credentialPolicyOf, formatChf, usdToChfMicro } from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
 import { monthlyCapAt, removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
 import {
@@ -1993,9 +1993,23 @@ export function createDaemonApp(
   ) => {
     // w8-l4-leftovers (L4i-left-32): the tasks that wait for the stopped credential while the
     // rest runs on the other one: named in the line, and no figure for them.
-    const waitingTasks: { id: string; title: string }[] = rt.billing.waits.waitingTasks
-      ? await rt.billing.waits.waitingTasks(projectId).catch(() => [])
-      : [];
+    // w8i-fake-drift (W8f-left-38): read only where the line names them: the first choice stopped
+    // under "then the other one" (`startCredential`'s `next` branch; elsewhere none waits while
+    // others run). The read picks a source for every ready task; before, every open of the Start
+    // dialog did, logging "billing source picked" once per ready task.
+    const namesWaiting = async (): Promise<boolean> => {
+      if (!(rt.billing.pick instanceof RouterTaskBilling) || !rt.billing.waits.waitingTasks)
+        return false;
+      const first = await rt.billing.pick.firstChoiceStop().catch(() => null);
+      if (!first || first.reason === "needs" || !first.stopKey) return false;
+      const human = await rt.store.human.get(rt.human.id).catch(() => undefined);
+      const policy = credentialPolicyOf((human?.notify_prefs ?? {}) as Record<string, unknown>);
+      return policy.rule.whenStopped === "next";
+    };
+    const waitingTasks: { id: string; title: string }[] =
+      rt.billing.waits.waitingTasks && (await namesWaiting())
+        ? await rt.billing.waits.waitingTasks(projectId).catch(() => [])
+        : [];
     const waitingIds = new Set(waitingTasks.map((t) => t.id));
     const runsHere = waitingIds.size
       ? { ...r, runnable: r.runnable.filter((t) => !waitingIds.has(t.taskId)) }
