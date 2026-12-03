@@ -1,0 +1,33 @@
+Forerunner
+Notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes
+0 of 4 done; 4 drafts to make ready
+Open Tasks
+Create a repository
+Start session
+
+Short notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+Ask what is going on, or tell me what to change.
+
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

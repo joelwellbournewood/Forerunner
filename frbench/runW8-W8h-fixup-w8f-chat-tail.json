@@ -1,0 +1,108 @@
+{
+  "area": "w8f-chat-tail",
+  "branch": "fix/w8f-chat-tail",
+  "head_sha": "307576384ad74f70f7c852007688fef248a3fad6",
+  "commits": [
+    {
+      "sha": "30757638",
+      "subject": "chat-tail: a move's read-back promises no start for a task no session can run (W8g-sm2-preview)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking finding on W8g-sm2-preview (never cut). 'Start a session by itself' was on, and chat read back a move on the person's own words. For a task that waits for an unfinished task, or one planned for the person, the read-back said 'Make \"Write the intro\" ready? A session starts for it (this project starts by itself when work is ready).' The Yes said only '\"Write the intro\" is ready.' and started no session. Without the setting the read-back said 'It runs at your next Start.' for the same tasks, while the Yes said no line. Root cause: previewWork (packages/runtime/src/session/prepared-work.ts) skipped prepareWork's first step (runnableNow -> nothing_to_run). readyTasks leaves out tasks with an unfinished dependency, and runnableNow leaves out the person's. previewWork runs before the move, when the task is not ready yet, so it has to read the named tasks as they will be once ready.",
+      "u_ids": [
+        "W8g-sm2-preview"
+      ],
+      "failing_test_before": "apps/ui/test/chat-tail-real.test.ts, describe 'w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does with 'Start a session by itself' on (W8g-sm2-preview)'. Three cases failed before the fix: 'a task that waits for an unfinished task: the read-back promises no start, the Yes says the same, and no session starts' (received 'Make \"Write the intro\" ready? A session starts for it (this project starts by itself when work is ready).'); 'a task planned for the person: ...' (received the same line for \"Call the printer\"); 'the siblings that share the read-back, Reopen and Resume ...' (received 'Reopen \"Write the intro\"? It is ready again. It runs at your next Start.'). All three use the UI's own client against the real daemon with the bench stand-in, and assert exact text.",
+      "how": "New runnableOnceReady in prepared-work.ts reads the named tasks' own rows, whatever their status now, by runnableNow's rule: the task belongs to the project, is not planned for the person (sessionWork, now shared with runnableNow), and every task it waits for is done. previewWork takes this as its first step: when no named task could run, it answers null. withPreview then reads back the move's own question alone, as the Yes's prepareWork says no line (nothing_to_run). The running session's preview and the GitHub rule (onlyGitHubWaits) now read only the tasks that could run. A dependency change for a task that still waits needs the 'when' after its waits are done. commands' dependenciesNextLine asks for it with a new optional flag, afterWaits: true, on the previewWork port (packages/commands/src/types.ts; compose passes it through), so 'It runs after it is done, <when>.' keeps its words. Siblings: Reopen and Resume share withPreview (moveCard) and are fixed by the same change. Both are tested.",
+      "check_in_the_app": "Bench (done, fixup-w8f-chat-tail, --provider bench, screenshots in /tmp/frbench/fixup-w8f-chat-tail/steps/). Setup: project Notes with 'Start a session by itself' on, as Settings sends it. Draft 'Write the intro' waits for draft 'Write the outline'. In the Chat tab, the move to ready reads back exactly 'Make \"Write the intro\" ready?' (02). Yes answers '\"Write the intro\" is ready.' and starts no session (03). Draft 'Call the printer' (Me: ask me in the Inbox) reads back 'Make \"Call the printer\" ready?' and Yes answers '\"Call the printer\" is ready.', no session (04, 05). After Cancel on the Tasks row, the intro's Reopen reads back 'Reopen \"Write the intro\"? It is ready again.' and Yes answers 'Reopened \"Write the intro\": it is ready again.', no session (06, 07). A plain draft 'Write the summary' still reads back 'Make \"Write the summary\" ready? A session starts for it (this project starts by itself when work is ready).' After Yes exactly one session ran (08, 09), and every line survives a reload (10). problems.jsonl was empty. Live (F-W8-2): with the hands-off setting on, ask chat to make ready a draft that waits for another draft. The read-back must not mention a session, and after Yes nothing starts (GET /sessions, and the Sessions tab shows none)."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "The fixer's not_done items (L4-chat-101's code-run recall fallback, L4a-left-6, L4i-left-41/-42/-46/-55, the rest of L4i-left-56)",
+      "why": "Out of this fix-up's scope: it fixes only the reviewer's blocking finding. The reasons in the fixer's report still stand."
+    },
+    {
+      "problem": "Reviewer's non-blocking items: withoutToolNames' article handling ('a the record'), questionsDetail answers without their questions, one-level joined_from, the missing committed restart case for chat.reply.link and change_card.conversation, and the GitHub-wait read-back tested at previewWork rather than through chat",
+      "why": "Not blocking, and not taken in this fix-up. The reviewer's scratch compose-twice case showed both persisted fields survive a restart. Two non-blocking items were done because they are this area's own user-guide paragraph: the user guide no longer promises the GitHub-wait read-back that no chat move reaches today, and it no longer names the internal tool 'session_last'."
+    }
+  ],
+  "validation": [
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts test/chat-tail-real.test.ts (before the fix, with the new cases)",
+      "result": "3 failed (the new cases), 5 passed: read-backs still promised 'A session starts for it ...' and 'It runs at your next Start.'"
+    },
+    {
+      "command": "same file after the fix",
+      "result": "10 passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm typecheck",
+      "result": "exit 0"
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "green: 605 files, 6722 passed, 7 skipped; docs-check ok (37 files); link-check ok (216 files); secret-scan clean"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "green: 128 files, 1987 tests passed (1984 before plus the 3 new cases)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "green: 5 passed, 7 skipped (Postgres-backed, no FORERUNNER_TEST_PG); 30 tests passed, 88 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "green: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "PASS: 108 cases, 0 failed"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "green: 47 passed (no UI source changed; run for completeness)"
+    },
+    {
+      "command": "bench fixup-w8f-chat-tail (daemon 49567, UI 3167, --provider bench, --fresh), walked with scripts/bench/recorder.cjs, then stopped with scripts/bench/stop.mjs; home and browser profile deleted",
+      "result": "after screenshots 01-10; problems.jsonl empty; one session in total (the plain task's)"
+    },
+    {
+      "command": "cargo checks",
+      "result": "not run: no desktop shell file changed"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8f-chat-tail-evidence/walk1/06-readback-dependent-task.png",
+      "/tmp/frbench/review-w8f-chat-tail-evidence/walk1/07-dependent-task-yes.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/02-readback-task-that-waits-for-the-outline.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/03-yes-task-that-waits-for-the-outline.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/04-readback-task-planned-for-the-person.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/05-yes-task-planned-for-the-person.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/06-readback-reopen-task-that-waits-for-the-outline.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/07-yes-reopen-task-that-waits-for-the-outline.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/08-readback-plain-task-hands-off-starts.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/09-yes-plain-task-one-session-started.png",
+      "/tmp/frbench/fixup-w8f-chat-tail/steps/10-chat-after-reload.png"
+    ]
+  },
+  "new_problems": [
+    "A dependency change on a task planned for the person that still waits says 'It runs after it is done, at your next Start.' (commands' dependenciesNextLine and afterDependenciesLine). No session runs a person's task; a running session files its Inbox card. This is unchanged by this fix-up and is a wording sibling, not a promise of a start. The bench showed that a session the hands-off setting started for another task filed 'Call the printer's card ('Waiting for you: \"Call the printer\"').",
+    "An Inbox option's explain (preparedContextOf and preparedExplain in daemon/request-words.ts, and the Tasks route's readyClause) reads only facts about the project, never the task's own waits. In principle, a Redo or Try again of a task whose dependency was reopened after it ran could say 'a session starts for it by itself' and start none. Not reproduced. It belongs to the start-money areas, not to chat's read-back."
+  ],
+  "notes_for_other_areas": [
+    "packages/commands/src/types.ts CommandPorts.previewWork takes an optional afterWaits flag. The port now answers null when no named task could run once it is ready: a task it waits for is not done, or it is planned for the person. That matches the Yes's prepareWork (nothing_to_run, no line). Pass afterWaits: true only for the 'when' once the task's waits are done (dependenciesNextLine does).",
+    "packages/runtime/src/session/prepared-work.ts: runnableOnceReady(store, projectId, taskIds, afterWaits) and sessionWork(task) are new module-private helpers. previewWork's request gains afterWaits?: boolean.",
+    "Changed sentences, old -> new. With the hands-off setting on, a task that waits for an unfinished task or is planned for the person: 'Make \"X\" ready? A session starts for it (this project starts by itself when work is ready).' -> 'Make \"X\" ready?'. Without the setting, the same tasks: 'Make \"X\" ready? It runs at your next Start.' -> 'Make \"X\" ready?', and 'Reopen \"X\"? It is ready again. It runs at your next Start.' -> 'Reopen \"X\"? It is ready again.' (Resume likewise). The Yes's sentences are unchanged.",
+    "docs/user-guide.md, chat paragraph of 2026-12-02 (this area's own). The GitHub-wait read-back clause is dropped, because no chat move reaches it today (the fixer's new_problems 1). A sentence is added: 'For a task that waits for another unfinished task, or one only you can do, the question says nothing about a session: your Yes starts none for it.' The tool-name example now reads 'Chat never names its own tools in a reply: it says what it looked at in plain words, such as \"the last session\".'",
+    "Suggested UPDATE-LOG addition to the fixer's line: 'fix-up: the read-back promises no start for a task that waits for an unfinished task or is planned for the person (Make ready, Reopen, Resume; real-daemon chat cases with exact text).'",
+    "final_check_additions (F-W8-2, live model): with the hands-off setting on, ask chat to make ready a draft that waits for another draft. The read-back says no session line, and after Yes no session starts."
+  ],
+  "tests_changed_for_design": []
+}

@@ -3,9 +3,11 @@
 // Tag "(w8f-chat-tail rest)". Idempotent.
 const fs = require("fs");
 const TAG = "(w8f-chat-tail rest)";
-const SRC = "Sources: runW8-W8h-fix-w8f-chat-tail.json (3207f8f), runW8-W8h-review-w8f-chat-tail.json (fix-needed).";
+const SRC = "Sources: runW8-W8h-fix-w8f-chat-tail.json (3207f8f), runW8-W8h-review-w8f-chat-tail.json (fix-needed), runW8-W8h-fixup-w8f-chat-tail.json (3075763).";
 const NC = [
   { id: "W8h-ct8-waitkept", severity: "major", never_cut: true, text: "Money and a false row (never cut; area 8's new problem, review NB2 and NB3): a ready task that waits for GitHub loses that wait when the person edits it or changes what it waits for: setDependencies and update replace the reason on a ready row (changeAuthor in packages/state/src/repos/task.ts:76-88 keeps the reason only for needs_human and failed). Its row then reads 'Ready' while GitHub has not answered, and the hands-off setting counts it as work (a session could start and pay for work that is kept and waits only for GitHub). Keep GITHUB_WAIT_REASON on a ready row through an edit (state layer, or the callers), with a restart case and a hands-off case (no session starts). Then the user guide's clause (docs/user-guide.md:2524-2525) that chat's question before a change reads 'It runs at your next Start once GitHub answers' becomes reachable: add the chat case with exact text at the person's boundary (the spec's W8g-sm2-preview case), or reword the clause if it still cannot be reached; and drop the internal tool name 'session_last' from that paragraph." },
+  { id: "W8h-ct8-persontask", severity: "words", never_cut: true, text: "A false sentence (never cut; area 8 fixup's new problem): a dependency change on a task planned for the person that still waits says 'It runs after it is done, at your next Start.' (commands' dependenciesNextLine and afterDependenciesLine), but no session runs a person's task (a running session files its Inbox card, 'Waiting for you: \"Call the printer\"'). Say what happens for a person's task (it is yours to do once the other is done); exact-text cases at the person's boundary." },
+  { id: "W8h-ct8-explainwaits", severity: "words", never_cut: true, text: "A possible false promise (never cut until shown not to happen; area 8 fixup's new problem, not reproduced): an Inbox option's explain (preparedContextOf and preparedExplain in packages/runtime/src/daemon/request-words.ts, and the Tasks route's readyClause) reads only facts about the project, never the task's own waits, so a Redo or Try again of a task whose dependency was reopened after it ran could say 'a session starts for it by itself' and start none. Write the case first (dependency reopened, hands-off on, Redo); if it shows the promise, make the explain read the task's own waits as previewWork now does; if not, keep the case." },
 ];
 const RW = [
   { id: "W8h-ct8-nomodellink", severity: "words", never_cut: false, text: "A reply that says where to go but has no link (area 8's new problem and review NB8, W8e-left-76's sibling): U-047's NO_MODEL_CHAT_REPLY (packages/runtime/src/conversation/agent.ts, the 'without a model' reply) names the setup assistant without a link; give it ChatReply.link ({ label: 'Open Settings', to: '/settings#accounts' } or '/setup'); a UI case." },
@@ -33,7 +35,7 @@ function add(a, items) {
   a.problems.push(...rest.map(line)); a.items.push(...rest.map((i) => i.id));
   counts(a);
   a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG));
-  a.decisions.push(`Session lead, 2026-12-02 23:35 UTC ${TAG}: added ${items.map((i) => i.id).join(", ")} from w8f-chat-tail's fix and review. Items in this order: ${a.items.join(", ")}.`);
+  a.decisions.push(`Session lead, 2026-12-02 23:35 UTC ${TAG}: added ${items.map((i) => i.id).join(", ")} from w8f-chat-tail's fix, review and fixup. Items in this order: ${a.items.join(", ")}.`);
 }
 for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   const d = JSON.parse(fs.readFileSync(P, "utf8"));

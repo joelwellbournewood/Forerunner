@@ -1,0 +1,26 @@
+{
+  "name": "fixup-w8f-chat-tail",
+  "daemonUrl": "http://127.0.0.1:49567",
+  "uiUrl": "http://127.0.0.1:3167",
+  "home": "/tmp/frbench/fixup-w8f-chat-tail/home",
+  "token": "xuJllPU1Y3WO0V-Zqp1ATjF4O9iyWape",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49567,
+  "uiPort": 3167,
+  "pids": {
+    "daemon": 9930,
+    "ui": 9986
+  },
+  "daemonNodePid": 9937,
+  "projectsRoot": "/tmp/frbench/fixup-w8f-chat-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8f-chat-tail/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8f-chat-tail/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8f-chat-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8f-chat-tail/steps",
+  "startedAt": "2026-12-02T23:34:29.052Z",
+  "stoppedAt": "2026-12-02T23:36:07.759Z"
+}
