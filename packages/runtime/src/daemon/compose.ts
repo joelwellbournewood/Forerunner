@@ -312,7 +312,6 @@ import {
   fileCursorStore,
   GitHostWatcher,
 } from "../session/githost-watcher.ts";
-import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "../session/github-wait.ts";
 import { waitedForCredential } from "../session/grant-readmit.ts";
 import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
@@ -347,7 +346,10 @@ import {
 } from "../session/prepared-work.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
-import { lastRunHere } from "../session/review-pending.ts";
+import {
+  forgetGoneKeptWork as forgetGoneKeptWorkIn,
+  lastRunHere,
+} from "../session/review-pending.ts";
 import {
   SessionRunner,
   type SessionRunnerDeps,
@@ -4406,27 +4408,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   /** W8g-sm2-holdgone: see `RuntimeApp.forgetGoneKeptWork`. Never throws for the reader. */
   const forgetGoneKeptWork = async (projectId: string): Promise<void> => {
     try {
-      const waiting = (
-        await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
-      ).filter((t) => t.reason === PR_WAITS_REASON);
-      if (!waiting.length) return;
-      // A session of the project may be opening one now (its hold goes before its reason).
-      const running = await store.session.list(
-        { project_id: projectId, status: ["planned", "running"] } as never,
-        { limit: 1 },
-      );
-      if (running.length) return;
       // Only work this computer kept: the other computer's is there, not gone.
-      for (const t of waiting) {
-        if (executor.keepsWorkFor(t.id)) continue;
-        if (!(await lastRunHere(store, t.id, claimHolder.deviceId))) continue;
-        // fixup-w8g-start-tail (review): read again just before, so a session that opened it
-        // since (its reason changed) is never marked gone. A session still opening it sets its
-        // own reason after this one (`openOrKeepWaiting`), so the pull request's words win.
-        const now = await store.task.get(t.id);
-        if (now?.status === "done" && now.reason === PR_WAITS_REASON)
-          await store.task.patch(t.id, { reason: PR_KEPT_GONE_REASON });
-      }
+      await forgetGoneKeptWorkIn(store, projectId, {
+        keepsWorkFor: (taskId) => executor.keepsWorkFor(taskId),
+        deviceId: claimHolder.deviceId,
+      });
     } catch (e) {
       logger.info("kept work not checked", { projectId, error: errorMessage(e) });
     }

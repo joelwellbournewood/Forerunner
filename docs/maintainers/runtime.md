@@ -12519,8 +12519,17 @@ Now:
 - `lastRunHere` with no device known here (a process composed without its device row) counts a
   run as here only when its session names no device either (before: always here, so such a
   process on a shared store could call the other computer's kept work gone).
-- `forgetGoneKeptWork` reads the task again just before it marks it gone, so a session that
-  opened its pull request meanwhile (its reason changed) is never marked.
+- `forgetGoneKeptWork` marks a task gone in one conditional write (accepted, still at
+  `PR_WAITS_REASON`, no `pr_url`), so a session that opened its pull request meanwhile is never
+  marked, wherever its write lands among the sweep's reads. The sweep itself is
+  `forgetGoneKeptWork(store, projectId, { keepsWorkFor, deviceId })` in
+  session/review-pending.ts (it returns the tasks it marked); compose.ts wires it with the
+  executor and this install's device. w8i-redo-minor-b (W8h-st2-race, 2026-12-03): before, a read
+  then a write (fixup-w8g-start-tail had added the read), and the session's write (`pr_url` and
+  its reason together, after its hold went) could land between them, leaving "its work is gone"
+  beside an open pull request. Test: packages/runtime/test/kept-gone-race.test.ts (the session's
+  write landing right before the sweep's write, and between its list and its running check; the
+  plain cases: marked, still kept, a session running).
 
 The fake daemon has no second computer, so its answers are unchanged.
 
