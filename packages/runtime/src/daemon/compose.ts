@@ -6182,8 +6182,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               events,
               docs,
               repositoryUse,
-              // W8e-left-68 (a): Work together from chat reads the status at the link too.
-              githubFeed,
             },
             {
               name: input.name,
@@ -7355,8 +7353,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           conversation,
           docs,
           repositoryUse,
-          // W8e-left-68 (a): Sources' accepted repository reads the status at the link too.
-          githubFeed,
         },
         {
           name: input.name,
