@@ -520,6 +520,14 @@
       "text": "Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25.",
       "area": "w8j-chf-budgets",
       "note": "(w8i-fake-drift rest)"
+    },
+    {
+      "id": "W8i-rw-e2eusd",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A money constant in the release scenarios (never cut, money test; area 5 fix): tests/e2e/src/scenario-world.ts keeps DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000, a USD constant, while the runtime's default session budget is now CHF 5.00 at the day's rate (defaultSessionCapUsdMicro); the scenarios pass only because their world sets the rate to 0.80. Build it with the runtime's helper and run one scenario at a rate other than 0.80 (1.25) so a drift between CHF and USD fails a release scenario.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-redo-words rest)"
     }
   ]
 }

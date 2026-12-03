@@ -1,0 +1,172 @@
+{
+  "checks": [
+    {
+      "name": "A Settings session budget row reads CHF 5.00 at 1.25",
+      "ok": true,
+      "detail": "Budget per session Kept site CHF 5.00 Change The most one session on Kept site may spend (CHF 5.00 unless set)"
+    },
+    {
+      "name": "B Start dialog's session budget field reads 5.00 at 1.25",
+      "ok": true,
+      "detail": "5.00"
+    },
+    {
+      "name": "B the session's cap is CHF 5.00 (USD 4.00 at 1.25)",
+      "ok": true,
+      "detail": "{\"usdMicro\":4000000,\"chfMicro\":5000000}"
+    },
+    {
+      "name": "B the meter's tooltip is in CHF, no USD",
+      "ok": true,
+      "detail": "Spent of this session's budget: CHF 0.02 of CHF 5.00 (0%) | shown: Spent of this session's budget CHF 0.02 of CHF 5.00 (0%)"
+    },
+    {
+      "name": "B no [title] with USD on the session page",
+      "ok": true,
+      "detail": "[\"Spent of this session's budget: CHF 0.02 of CHF 5.00 (0%)\"]"
+    },
+    {
+      "name": "C the task is accepted with its pull request waiting",
+      "ok": true,
+      "detail": "Accepted · pull request opens once GitHub answers"
+    },
+    {
+      "name": "C Next says when the pull request opens",
+      "ok": true,
+      "detail": "[\"\\\"Write the offline note in offline.md\\\": its pull request opens at your next Start once GitHub answers.\"]"
+    },
+    {
+      "name": "C the Last result says it once, shorter",
+      "ok": true,
+      "detail": "Did 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.\nCHF 0.02."
+    },
+    {
+      "name": "C the Overview shows the full sentence exactly once",
+      "ok": true,
+      "detail": "count 1"
+    },
+    {
+      "name": "C the session page keeps the full sentence",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D the task's kept folder was found and removed",
+      "ok": true,
+      "detail": "[\"01a23be6-6d5f-7377-9682-ec67752b6c73\"]"
+    },
+    {
+      "name": "D the Start dialog says Redo it in Tasks",
+      "ok": true,
+      "detail": "Start a session | × | Nothing can run: the kept work of \"Write the offline note in offline.md\" is gone; Redo it in Tasks. | Open Tasks | Session budget (CHF) | The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.96. | Note for this session (optional) | Goes into the brief of every task this session runs. | Start: works until nothing more can run, the budget is used, or you stop it. | Cancel | Start"
+    },
+    {
+      "name": "D no 'Give your agent work first'",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D its link reads Open Tasks",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D the Last result names the task once",
+      "ok": true,
+      "detail": "Did 1 task: \"Write the offline note in offline.md\". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.\nCHF 0.02."
+    },
+    {
+      "name": "D no 'Changed by the last session: offline.md'",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "D the Overview never says Changed by the last session: offline.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "F no [title] with USD on Tasks",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "F no [title] with USD on Costs",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "F no [title] with USD on Settings",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "E the row shows the new value after Yes then Close",
+      "ok": true,
+      "detail": "Wait for my Start -> Start a session by itself -> Start a session by itself"
+    }
+  ],
+  "projectId": "01a23be6-42f8-7698-8a20-4f839d9662d6",
+  "settingsCap": {
+    "key": "project.session_cap",
+    "label": "Budget per session",
+    "value": {
+      "usdMicro": 4000000,
+      "chfMicro": 5000000
+    },
+    "description": "The most one session on Kept site may spend (CHF 5.00 unless set)",
+    "risk": "medium",
+    "scope": "project",
+    "scopeId": "01a23be6-42f8-7698-8a20-4f839d9662d6"
+  },
+  "startDialogB": "Start a session\n×\n\nThis session runs \"Write the notes page in notes.md\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+  "session1": {
+    "id": "01a23be6-5793-769b-b809-b8591e772719",
+    "status": "completed",
+    "budgetCap": {
+      "usdMicro": 4000000,
+      "chfMicro": 5000000
+    },
+    "spent": {
+      "usdMicro": 17045,
+      "chfMicro": 21306
+    }
+  },
+  "session1Page": "Forerunner\nKept site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nKept site · session at 12:34\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n10\nSpent of this session's budget\nCHF 0.02 of CHF 5.00 (0%)\nPull requests\n\"Write the notes page in notes.md\" · pull request #3\nOpen\nTasks in this session\n\"Write the notes page in notes.md\"\nDone\nCHF 0.02\n\nDid 1 task: \"Write the notes page in notes.md\". Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.02.\n\nRead aloud\nDetails\nFollow\n12:34\nYou started the session with a budget of CHF 5.00.\n12:34\nThe coder started \"Write the notes page in notes.md\" (about CHF 0.09).\n12:34\nChanged notes.md, in pull request #3.\n12:34\nThe coder finished \"Write the notes page in notes.md\" (CHF 0.01).\nCHF 0.01\n12:34\nThe critic accepted \"Write the notes page in notes.md\".\nCHF 0.01\n12:34\nPull request #3 waits for you to merge it: press Merge on the Overview.\n12:34\nSession over: 1 done. CHF 0.02.",
+  "startedOffline": "started",
+  "offlineRow": {
+    "key": "done",
+    "label": "Accepted · pull request opens once GitHub answers",
+    "tone": "good",
+    "detail": "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.",
+    "agentName": null,
+    "since": null,
+    "blocker": null
+  },
+  "summaryWaiting": {
+    "next": [
+      "\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers."
+    ],
+    "last": "Did 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.\nCHF 0.02.",
+    "changed": [
+      "offline.md"
+    ]
+  },
+  "overviewWaiting": "Forerunner\nKept site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nKept site\nDone: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.\nOpen Overview\nStart session\n\nA small site\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.\nCHF 0.02.\n\njust now · Open the session · All 2 sessions\n\nNext\n\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nChanged by the last session: offline.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "removed": [
+    "/tmp/frbench/review-w8i-redo-words/home/worktrees/01a23be6-6d5f-7377-9682-ec67752b6c73"
+  ],
+  "startDialogD": "Start a session\n×\n\nNothing can run: the kept work of \"Write the offline note in offline.md\" is gone; Redo it in Tasks.\n\nOpen Tasks\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.96.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nCancel\nStart",
+  "summaryGone": {
+    "next": [],
+    "last": "Did 1 task: \"Write the offline note in offline.md\". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.\nCHF 0.02.",
+    "changed": []
+  },
+  "overviewGone": "Forerunner\nKept site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nKept site\nDone: all 2 tasks. 1 pull request and the docs one wait for you to merge.\nOpen Overview\nStart session\n\nA small site\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the offline note in offline.md\". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.\nCHF 0.02.\n\njust now · Open the session · All 2 sessions\n\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the notes page in notes.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "whenReadyBefore": "Wait for my Start",
+  "whenReadyAsked": true,
+  "whenReadyCard": "Change \"When work is ready\" for Kept site\n×\n\nWait for my Start (the default), or Start a session by itself when work you make ready on Kept site can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped. The same change chat and voice make, with the same change card and the same entry in Changes.\n\nwhen work is ready for Kept site\nmedium risk\nthis project\nuntil reverted\n\nWait for my Start → Start a session by itself\n\nUndo it from Changes.\n\nSet when work is ready for Kept site to Start a session by itself? Sessions of Kept site will start by themselves when work you made ready can run, up to CHF 5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts.\n\nYes\nNo",
+  "whenReadyRightAfter": "Start a session by itself",
+  "whenReadyAfter": "Start a session by itself",
+  "whenReadyEnd": "Start a session by itself"
+}

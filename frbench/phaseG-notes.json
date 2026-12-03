@@ -493,6 +493,10 @@
     {
       "id": "W8i-fd-changelog",
       "note": "CHANGELOG/UPDATE-LOG lines suggested by w8i-fake-drift (check against what merged; W8j covers project and task budgets): 'Your monthly cap and a session's budget are the CHF amounts you set; what they allow in US dollars follows the day's exchange rate (W8i-chf-anchor).' and 'The plan card's review note sits under its task without repeating the title; its foot line fits in 100 characters (W8f-left-34).' (w8i-fake-drift rest)"
+    },
+    {
+      "id": "W8i-rw-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines suggested by w8i-redo-words (check against what merged): UPDATE-LOG: 'w8i-redo-words (wave 8, W8i): default session budget is CHF 5.00 at the day's rate everywhere; no USD tooltips; the result names at most three held tasks; gone-mark words and Redo in the Start dialog; the stopped bar names its project; ADR 0123 wording; a held line is said once in the log; a setting closed right after Yes shows its new value; doc comments back on their members; a waiting pull request is said once on the Overview; 12 items below the cut carried to w8i-redo-minor-a and -b.' CHANGELOG: 'A session with no budget of its own can spend CHF 5.00 at the day's rate, as Settings and the Start dialog say.' / 'No money is shown in USD, tooltips included; the session meter's tooltip says what was spent in CHF.' / 'A session's result names at most three tasks held by other pull requests, then \"and N more\".' / 'A task whose kept work is gone: the Start dialog says to Redo it; the result names it once.' / 'A held task's line is said once in the session log, not at every Start.' / 'A setting confirmed with Yes and closed right away shows its new value.' / 'The Overview says a waiting pull request once: Next says when it opens, Last result says it waits for GitHub.' (w8i-redo-words rest)"
     }
   ]
 }

@@ -9760,7 +9760,16 @@
         "[minor] W8i-wnc-takeoutpage: Cost that grows with history (area 1 review NB6): finishTakeOuts lists merged-through records with limit 2000 without paging and queries each task's answered decision cards at every sync. Read only rows marked taken out (as W8e-left-65 asked), with paging; a case with more than the limit. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).",
         "[minor] W8i-wnc-quoteregex: A title with a double quote (area 1 review NB9): keptWorkGoneNow's GROUPED_PR_WAITS (run-indicator.ts) matches quoted names with [^\"\\n]*, so a task title containing a double quote can match mid-sentence and garble the rewrite. Match on the stored task ids or escape the titles; a unit case with such a title. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).",
         "[minor] W8i-cm-quitwait: Quit can wait long (area 3 review NB5): close() now waits for a running approvals sync, which can include GitHub calls (request timeout) and git pushes (up to 5 minutes), so in a rare case Quit takes that long, as pullRequests.idle() already can. When Quit waits more than a few seconds, the tray and the window say what it is finishing ('Finishing a push to GitHub; Forerunner quits when it is done.'); a case with a held push. (w8i-carried-minor rest) Sources: runW8-W8i-fix-w8i-carried-minor.json (83739a8), runW8-W8i-review-w8i-carried-minor.json (fix-needed).",
-        "[minor] W8i-fd-requestid: An id in a sentence the person reads (area 4 review; was there before): the session review's correction text still carries a request id. Design section 5: no ids in person-facing words; say what was corrected in plain words; a case. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass)."
+        "[minor] W8i-fd-requestid: An id in a sentence the person reads (area 4 review; was there before): the session review's correction text still carries a request id. Design section 5: no ids in person-facing words; say what was corrected in plain words; a case. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+        "[words] W8h-wr7-doneline: (carried from w8i-redo-words, not started there) Design section 5 rule 1 (area 7's new problem, pre-existing since W8h-ghwd-header): the header's Done line can reach about 140 characters ('Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.'). Keep it within 80 (one count sentence, the rest in the Overview); also the header's docs count lags the Overview's list until the header is read again (W8d-left-8): read it with the same listing. Also (area 7 review NB2, NB7 and fixup new problems): mixes with a needs-you task or an unopened pull request still pass 80 ('Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.', 125); a '1' without its noun ('..., and 1 opens at your next Start ...' after the docs-only clause; '1 needs you on the Overview' after a pull-request count); a waiting take-out pull request ('Taken out in #9 (waiting for you to merge)') is not counted among those that wait for Merge. Give the Done line one short form within 80 with nouns on every count. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8h-wr7-lowercase: (carried from w8i-redo-words, not started there) Refusals in lower case (area 7 review NB4, W8g-od2-lowercase's siblings): packages/runtime/src/.../project.ts:160 'there is no previous project to go back to', request.ts:58/62 and device.ts:21-36. Make them sentences the person reads; exact-text cases. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8h-wr7-gistscope: (carried from w8i-redo-words, not started there) Two readings that look like they disagree (area 7 review NB8, NB9): after a Start that only opened a kept pull request, the Last result says 'Left 1 reviewed pull request for you to merge.' (this session) while the header says '2 pull requests wait ...' (the project); and the Sessions row gist of a GitHub-away Start reads 'Nothing finished.' while its result says GitHub still did not answer. Make the session's words say they are about this session and let the gist name the GitHub wait; UI cases. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8h-wr7-handoverids: (carried from w8i-redo-words, not started there) Design section 5 rule 6 (area 7's new problem): the handover report's stuck lines still name tool ids and hook codes ('read_file docs/missing.md failed: ERROR: ENOENT ...', 'refused: path_not_allowed ...'), and they feed the docs task's brief; `fr jobs reports` (packages/runtime/src/jobs/cli.ts:111) still prints '<n> stuck place(s), session <raw status>, docs task <id> (<path>)' (area 7 review NB5). Split the person's words (what the agent could not do, in plain words) from the agent detail (kept for the docs task's brief only); exact-text case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8h-ct8-nomodellink: (carried from w8i-redo-words, not started there) A reply that says where to go but has no link (area 8's new problem and review NB8, W8e-left-76's sibling): U-047's NO_MODEL_CHAT_REPLY (packages/runtime/src/conversation/agent.ts, the 'without a model' reply) names the setup assistant without a link; give it ChatReply.link ({ label: 'Open Settings', to: '/settings#accounts' } or '/setup'); a UI case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8h-ct8-toolnames: (carried from w8i-redo-words, not started there) Garbled words after a tool name is removed (area 8 review NB4): withoutToolNames only absorbs 'the' before a tool name and every replacement starts with 'the', so 'a recall_open lookup' becomes 'a the record' and 'my session_last call' becomes 'my the last session'; a task title equal to a tool name ('Fix the files_list output') is rewritten too. Absorb any article or possessive, and leave quoted task titles alone; unit cases. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-holdrepeat: A hold said again for each session (area 5 fix): W8h-ghw3-repeat quiets only the log's person lines; the Overview's Last result and the Inbox's Update still say a held task's line again for each session that met it. Say an unchanged hold once (Next and the row keep it); a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-gonenames: Names said twice (area 5 fix): the grouped gone sentence (prKeptGoneResultLine) can repeat names the 'Did N tasks' line already lists when two or more tasks' kept work is gone. Name each task once; a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-heldbyempty: Less specific words (area 5 fix): heldByPullRequestsLine with an empty `by` and a number reads \"another Forerunner's pull request\"; when the holder is your other computer or a known login, say it as the per-task line does; a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -9794,7 +9803,8 @@
         "Session lead, 2026-12-02 12:50 UTC (W8i split): w8h-words-redo was too large; w8i-redo-minor-a (sub-run W8i, after W8h's merge) takes W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow. It owns, for these items, the files they name; build on W8h merged.",
         "Session lead, 2026-12-03 03:50 UTC (w8i-words-nc rest): added W8i-wnc-takeoutpage, W8i-wnc-quoteregex from w8i-words-nc. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex.",
         "Session lead, 2026-12-03 08:20 UTC (w8i-carried-minor rest): added W8i-cm-quitwait from w8i-carried-minor's review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait.",
-        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-requestid from w8i-fake-drift's fix and review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid."
+        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-requestid from w8i-fake-drift's fix and review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid.",
+        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-rw-holdrepeat, W8i-rw-gonenames, W8i-rw-heldbyempty from w8i-redo-words (not reached below the cut, or new). Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-rw-holdrepeat, W8i-rw-gonenames, W8i-rw-heldbyempty."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9834,10 +9844,19 @@
         "W8i-wnc-takeoutpage",
         "W8i-wnc-quoteregex",
         "W8i-cm-quitwait",
-        "W8i-fd-requestid"
+        "W8i-fd-requestid",
+        "W8h-wr7-doneline",
+        "W8h-wr7-lowercase",
+        "W8h-wr7-gistscope",
+        "W8h-wr7-handoverids",
+        "W8h-ct8-nomodellink",
+        "W8h-ct8-toolnames",
+        "W8i-rw-holdrepeat",
+        "W8i-rw-gonenames",
+        "W8i-rw-heldbyempty"
       ],
       "counts": {
-        "items": 9,
+        "items": 18,
         "never_cut": 0
       }
     },
@@ -9851,7 +9870,14 @@
         "[minor] W8h-st2-race: forgetGoneKeptWork reads the waiting tasks and then checks for running sessions; a session that opens the pull request and ends between those awaits gets its reason overwritten with PR_KEPT_GONE_REASON while pr_url is set (review non-blocking 4). Re-read the reason before patching, or patch conditionally; a unit case. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
         "[minor] W8i-tc-replycut: W8e-left-66 (c), not done in area 2: the budget card does not name a reply that was cut off. Carry the executor's reply_cut mark on the run's handoff (executor.ts) through budget-card.ts cardHandoff and request-words.ts pausedWorkLists, add a max_tokens mode to testenv/src/provider/messages-api.ts, and a real-daemon GET /requests exact-text case. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass).",
         "[minor] W8i-tc-tidy: Area 2 review minor items: (NB5) in packages/runtime/src/daemon/request-words.ts the JSDoc 'A list's items as the card shows them...' now sits above LEFT_ITEM_SHOWN's own JSDoc, so shownItems lost its doc comment: move it back; (NB6) apps/ui/test/mobile-remote.test.tsx's 375 px case sets window.innerWidth and never restores it: restore it; (NB7) every start check now refreshes the estimates (two store queries), so GET /inbox with an open plan card refreshes twice per poll and GET /kill once per stopped project: refresh once per request. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass).",
-        "[minor] W8i-tc-uiguard: A guard for the UI's bundle (area 2's new problem, hit twice): the UI's jsdom bundle breaks with 'Cannot bundle built-in module node:sqlite' whenever a runtime module it imports (estimates/model.ts, request-words.ts) gains a value import from @forerunner/state's index or a module that pulls it in. Add a lint or test that fails when a runtime module the UI imports reaches node:sqlite. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass)."
+        "[minor] W8i-tc-uiguard: A guard for the UI's bundle (area 2's new problem, hit twice): the UI's jsdom bundle breaks with 'Cannot bundle built-in module node:sqlite' whenever a runtime module it imports (estimates/model.ts, request-words.ts) gains a value import from @forerunner/state's index or a module that pulls it in. Add a lint or test that fails when a runtime module the UI imports reaches node:sqlite. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass).",
+        "[words] W8h-wr7-mobilechf: (carried from w8i-redo-words, not started there) Design section 5 rule 7 (area 7's new problem, W8h-st5-chftwo's sibling): the state service and the phone say 'the current budget to CHF 15' / 'from CHF 150 to CHF 250' without two decimals (services/state-api, apps/ui/test/fake-state-service.ts, the mobile remote). Two decimals everywhere; cases on both. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8i-wnc-notapplied: (carried from w8i-redo-words, not started there) Inbox > Answered (area 1 fixup's new problem): a not-applied line ('Your Yes was not applied: ...') shows in the plain grey answered text there, while the card's own place right after the Yes shows it in amber with no 'Done:'. Show it the same way in Answered (amber, so a refused Yes is not read as done); UI case (evidence /tmp/frbench/w8i-words-nc-evidence/fixup/05-inbox-answered-chat-yes-refused-1280.png). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8i-wnc-answered: (carried from w8i-redo-words, not started there) An applied change card's Inbox line reads 'Done: You answered \"Yes\".' (area 1 review NB11, pre-existing), which echoes the click; say what happened or happens next (design section 3.8); exact-text case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8i-tc-failedresult: (carried from w8i-redo-words, not started there) A failed session that does not say it failed (area 2's new problem; design section 5 rule 8): a session that ends on an error before its first task reads only '\\\"X\\\" is ready to continue.' in its Last result, though its status is failed and the log says 'session failed'. Say in plain words that the session stopped on an error and what to do (Try again or Start), keeping the ready line; exact-text case at the real daemon. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8i-tc-cutword: (carried from w8i-redo-words, not started there) A cut inside a word (area 2 review NB4): cutAtSentence (packages/runtime/src/session/cut-words.ts) treats the end of its slice as a sentence boundary ((?=\\s|$)), so a cut just after a dot in a file name ends inside the word with no ellipsis ('...names notes/readme.' from 'notes/readme.txt'); an item cut at a whole sentence gives no sign that it continued. Treat a dot followed by a letter as no boundary, and mark a cut item; unit cases. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[words] W8i-tc-heldreason: (carried from w8i-redo-words, not started there) A held call read as a failure (area 2's new problem): the calibration job's reason for a critic call the credential router held reads '(error)', so the person's notice says the check failed with no word that it waits for the credential's reset. Say the hold ('waited for your subscription's reset; it runs again next month' or the router's own words); a case with a held critic call. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-jsdoc: Doubled doc comments (area 5 fix): 33 more places where a JSDoc block sits on top of another member's JSDoc (for example task-words.ts:455, api-types.ts:881, server.ts:1165 and 2533, request-words.ts:144 and 1029, apps/ui SummaryTab.tsx:38 and 97). Move each onto its member and widen the guard in redo-words-w8i.test.ts from three files to every .ts/.tsx under packages/*/src and apps/ui/src. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -9883,7 +9909,8 @@
         "Session lead, 2026-12-02 06:15 UTC (w8h-own-devices-rest rest): added W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank from w8h-own-devices-rest's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank.",
         "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact from w8g-start-tail's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank, W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact.",
         "Session lead, 2026-12-02 12:50 UTC (W8i split): w8h-words-redo was too large; w8i-redo-minor-b (sub-run W8i, after W8h's merge) takes W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race. It owns, for these items, the files they name; build on W8h merged.",
-        "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard from w8i-tests-carried. Items in this order: W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race, W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard."
+        "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard from w8i-tests-carried. Items in this order: W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race, W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard.",
+        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8h-wr7-mobilechf, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason, W8i-rw-jsdoc from w8i-redo-words (not reached below the cut, or new). Items in this order: W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race, W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard, W8h-wr7-mobilechf, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason, W8i-rw-jsdoc."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9920,10 +9947,17 @@
         "W8h-st2-race",
         "W8i-tc-replycut",
         "W8i-tc-tidy",
-        "W8i-tc-uiguard"
+        "W8i-tc-uiguard",
+        "W8h-wr7-mobilechf",
+        "W8i-wnc-notapplied",
+        "W8i-wnc-answered",
+        "W8i-tc-failedresult",
+        "W8i-tc-cutword",
+        "W8i-tc-heldreason",
+        "W8i-rw-jsdoc"
       ],
       "counts": {
-        "items": 7,
+        "items": 14,
         "never_cut": 0
       }
     },
@@ -10048,7 +10082,8 @@
         "W8j-chf-credcap",
         "W8j-chf-wrapup",
         "W8j-chf-tests",
-        "W8i-fd-capmoneyusd"
+        "W8i-fd-capmoneyusd",
+        "W8i-rw-e2eusd"
       ],
       "problems": [
         "[major, never cut] W8j-chf-project: The project budget is kept in USD (project.budget_usd_micro, with settings.budget_chf_micro beside it), so with the day's live rate the CHF the person set moves and a session can spend more CHF than the project budget they set. SESSION LEAD DECISION 2026-12-03 10:55 UTC: ADR 0008 point 2 (caps and budgets are configured in CHF and their USD is built at the day's rate) holds for every budget the person sets. Store shape: the CHF figure the person set is the stored value (a CHF column, or the CHF already kept beside it made the source of truth); a migration (the next free number, 0012 at b23f0e1) fills it for existing rows from the CHF pair already stored where there is one, else from the USD at the rate stored with the row, else at 0.80 (the rate those rows were written at); every reader (settings-view, request-words, views, compose, join-preview, estimates/model, start-check, budget-card, checklist, executor, runner, commands readback-check, task.ts, project-join, budget.ts) reads the USD from one helper that builds it from the CHF at the day's rate. Cases: a project budget set at CHF 20.00, the rate at 0.70, 0.80 and 1.25: every screen says CHF 20.00 and a session stops at CHF 20.00 of spend; an old store upgrades and shows what it showed. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
@@ -10056,11 +10091,13 @@
         "[major, never cut] W8j-chf-credcap: Credential monthly caps (and any other CHF figure the person sets on Settings, Accounts and keys) are kept in USD: anchor them in CHF the same way; cases at three rates. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
         "[major, never cut] W8j-chf-wrapup: The wrap-up line and any other CHF amount the app derives from a person's budget: where it is an amount (not a share), build it from the CHF at the day's rate; where it is a share of a budget (the plan share), confirm it follows the budget's CHF and say so in the ADR. (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
         "[tests, never cut] W8j-chf-tests: Tests that set a budget by its USD amount alone are moved to set it the way the person does (CHF through the commands), keeping their intent (nothing passes a budget): never weakened; the fake daemon in step; an ADR 0008 amendment (dated) records the rule for every budget and the migration; the user guide says 'Every budget you set is the CHF amount you set; what it allows in US dollars follows the day's exchange rate.' (W8j chf) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6) not_done and new_problems; ADR 0008 point 2; the 08:15 decision (W8i-chf-anchor).",
-        "[major, never cut] W8i-fd-capmoneyusd: Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass)."
+        "[major, never cut] W8i-fd-capmoneyusd: Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+        "[tests, never cut] W8i-rw-e2eusd: A money constant in the release scenarios (never cut, money test; area 5 fix): tests/e2e/src/scenario-world.ts keeps DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000, a USD constant, while the runtime's default session budget is now CHF 5.00 at the day's rate (defaultSessionCapUsdMicro); the scenarios pass only because their world sets the rate to 0.80. Build it with the runtime's helper and run one scenario at a rate other than 0.80 (1.25) so a drift between CHF and USD fails a release scenario. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-12-03 10:55 UTC (W8j chf): W8j is one area, money only, after W8i's merge; ADR 0008 point 2 for every budget the person sets; a migration with the next free number; one helper for the USD at the day's rate.",
-        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-capmoneyusd from w8i-fake-drift's fix and review. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd."
+        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-capmoneyusd from w8i-fake-drift's fix and review. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd.",
+        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8i-rw-e2eusd from w8i-redo-words (not reached below the cut, or new). Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd, W8i-rw-e2eusd."
       ],
       "u_entries": [],
       "root_causes": [
@@ -10082,8 +10119,8 @@
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
-        "items": 6,
-        "never_cut": 6
+        "items": 7,
+        "never_cut": 7
       }
     }
   ],
@@ -20770,6 +20807,142 @@
       "area": "w8i-redo-minor-a",
       "evidence": "Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
       "note": "(w8i-fake-drift rest)"
+    },
+    {
+      "n": "W8i-rw-e2eusd",
+      "item": "W8i-rw-e2eusd: A money constant in the release scenarios (never cut, money test; area 5 fix): tests/e2e/src/scenario-world.ts keeps DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000, a USD constant, while the runtime's default session budget is now CHF 5.00 at the day's rate (defaultSessionCapUsdMicro); the scenarios pass only because their world sets the rate to 0.80. Build it with the runtime's helper and run one scenario at a rate other than 0.80 (1.25) so a drift between CHF and USD fails a release scenario.",
+      "decision": "fix",
+      "area": "w8j-chf-budgets",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest) never cut"
+    },
+    {
+      "n": "W8h-wr7-doneline",
+      "item": "W8h-wr7-doneline: (carried from w8i-redo-words, not started there) Design section 5 rule 1 (area 7's new problem, pre-existing since W8h-ghwd-header): the header's Done line can reach about 140 characters ('Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.'). Keep it within 80 (one count sentence, the rest in the Overview); also the header's docs count lags the Overview's list until the header is read again (W8d-left-8): read it with the same listing. Also (area 7 review NB2, NB7 and fixup new problems): mixes with a needs-you task or an unopened pull request still pass 80 ('Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.', 125); a '1' without its noun ('..., and 1 opens at your next Start ...' after the docs-only clause; '1 needs you on the Overview' after a pull-request count); a waiting take-out pull request ('Taken out in #9 (waiting for you to merge)') is not counted among those that wait for Merge. Give the Done line one short form within 80 with nouns on every count.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8h-wr7-lowercase",
+      "item": "W8h-wr7-lowercase: (carried from w8i-redo-words, not started there) Refusals in lower case (area 7 review NB4, W8g-od2-lowercase's siblings): packages/runtime/src/.../project.ts:160 'there is no previous project to go back to', request.ts:58/62 and device.ts:21-36. Make them sentences the person reads; exact-text cases.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8h-wr7-gistscope",
+      "item": "W8h-wr7-gistscope: (carried from w8i-redo-words, not started there) Two readings that look like they disagree (area 7 review NB8, NB9): after a Start that only opened a kept pull request, the Last result says 'Left 1 reviewed pull request for you to merge.' (this session) while the header says '2 pull requests wait ...' (the project); and the Sessions row gist of a GitHub-away Start reads 'Nothing finished.' while its result says GitHub still did not answer. Make the session's words say they are about this session and let the gist name the GitHub wait; UI cases.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8h-wr7-handoverids",
+      "item": "W8h-wr7-handoverids: (carried from w8i-redo-words, not started there) Design section 5 rule 6 (area 7's new problem): the handover report's stuck lines still name tool ids and hook codes ('read_file docs/missing.md failed: ERROR: ENOENT ...', 'refused: path_not_allowed ...'), and they feed the docs task's brief; `fr jobs reports` (packages/runtime/src/jobs/cli.ts:111) still prints '<n> stuck place(s), session <raw status>, docs task <id> (<path>)' (area 7 review NB5). Split the person's words (what the agent could not do, in plain words) from the agent detail (kept for the docs task's brief only); exact-text case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8h-ct8-nomodellink",
+      "item": "W8h-ct8-nomodellink: (carried from w8i-redo-words, not started there) A reply that says where to go but has no link (area 8's new problem and review NB8, W8e-left-76's sibling): U-047's NO_MODEL_CHAT_REPLY (packages/runtime/src/conversation/agent.ts, the 'without a model' reply) names the setup assistant without a link; give it ChatReply.link ({ label: 'Open Settings', to: '/settings#accounts' } or '/setup'); a UI case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8h-ct8-toolnames",
+      "item": "W8h-ct8-toolnames: (carried from w8i-redo-words, not started there) Garbled words after a tool name is removed (area 8 review NB4): withoutToolNames only absorbs 'the' before a tool name and every replacement starts with 'the', so 'a recall_open lookup' becomes 'a the record' and 'my session_last call' becomes 'my the last session'; a task title equal to a tool name ('Fix the files_list output') is rewritten too. Absorb any article or possessive, and leave quoted task titles alone; unit cases.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-holdrepeat",
+      "item": "W8i-rw-holdrepeat: A hold said again for each session (area 5 fix): W8h-ghw3-repeat quiets only the log's person lines; the Overview's Last result and the Inbox's Update still say a held task's line again for each session that met it. Say an unchanged hold once (Next and the row keep it); a case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-gonenames",
+      "item": "W8i-rw-gonenames: Names said twice (area 5 fix): the grouped gone sentence (prKeptGoneResultLine) can repeat names the 'Did N tasks' line already lists when two or more tasks' kept work is gone. Name each task once; a case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-heldbyempty",
+      "item": "W8i-rw-heldbyempty: Less specific words (area 5 fix): heldByPullRequestsLine with an empty `by` and a number reads \"another Forerunner's pull request\"; when the holder is your other computer or a known login, say it as the per-task line does; a case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8h-wr7-mobilechf",
+      "item": "W8h-wr7-mobilechf: (carried from w8i-redo-words, not started there) Design section 5 rule 7 (area 7's new problem, W8h-st5-chftwo's sibling): the state service and the phone say 'the current budget to CHF 15' / 'from CHF 150 to CHF 250' without two decimals (services/state-api, apps/ui/test/fake-state-service.ts, the mobile remote). Two decimals everywhere; cases on both.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-wnc-notapplied",
+      "item": "W8i-wnc-notapplied: (carried from w8i-redo-words, not started there) Inbox > Answered (area 1 fixup's new problem): a not-applied line ('Your Yes was not applied: ...') shows in the plain grey answered text there, while the card's own place right after the Yes shows it in amber with no 'Done:'. Show it the same way in Answered (amber, so a refused Yes is not read as done); UI case (evidence /tmp/frbench/w8i-words-nc-evidence/fixup/05-inbox-answered-chat-yes-refused-1280.png).",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-wnc-answered",
+      "item": "W8i-wnc-answered: (carried from w8i-redo-words, not started there) An applied change card's Inbox line reads 'Done: You answered \"Yes\".' (area 1 review NB11, pre-existing), which echoes the click; say what happened or happens next (design section 3.8); exact-text case.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-tc-failedresult",
+      "item": "W8i-tc-failedresult: (carried from w8i-redo-words, not started there) A failed session that does not say it failed (area 2's new problem; design section 5 rule 8): a session that ends on an error before its first task reads only '\\\"X\\\" is ready to continue.' in its Last result, though its status is failed and the log says 'session failed'. Say in plain words that the session stopped on an error and what to do (Try again or Start), keeping the ready line; exact-text case at the real daemon.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-tc-cutword",
+      "item": "W8i-tc-cutword: (carried from w8i-redo-words, not started there) A cut inside a word (area 2 review NB4): cutAtSentence (packages/runtime/src/session/cut-words.ts) treats the end of its slice as a sentence boundary ((?=\\s|$)), so a cut just after a dot in a file name ends inside the word with no ellipsis ('...names notes/readme.' from 'notes/readme.txt'); an item cut at a whole sentence gives no sign that it continued. Treat a dot followed by a letter as no boundary, and mark a cut item; unit cases.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-tc-heldreason",
+      "item": "W8i-tc-heldreason: (carried from w8i-redo-words, not started there) A held call read as a failure (area 2's new problem): the calibration job's reason for a critic call the credential router held reads '(error)', so the person's notice says the check failed with no word that it waits for the credential's reset. Say the hold ('waited for your subscription's reset; it runs again next month' or the router's own words); a case with a held critic call.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-jsdoc",
+      "item": "W8i-rw-jsdoc: Doubled doc comments (area 5 fix): 33 more places where a JSDoc block sits on top of another member's JSDoc (for example task-words.ts:455, api-types.ts:881, server.ts:1165 and 2533, request-words.ts:144 and 1029, apps/ui SummaryTab.tsx:38 and 97). Move each onto its member and widen the guard in redo-words-w8i.test.ts from three files to every .ts/.tsx under packages/*/src and apps/ui/src.",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

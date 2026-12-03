@@ -1,0 +1,47 @@
+Forerunner
+Kept site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kept site · session at 12:34
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Tasks in this session
+"Write the offline note in offline.md"
+Done
+CHF 0.02
+
+Did 1 task: "Write the offline note in offline.md". "Write the offline note in offline.md": its pull request opens at your next Start once GitHub answers. CHF 0.02.
+
+Read aloud
+Details
+Follow
+12:34
+You started the session with a budget of CHF 5.00.
+12:34
+GitHub status not read: GitHub did not answer; the last good read is from just now.
+12:34
+The coder started "Write the offline note in offline.md" (about CHF 0.04).
+12:34
+Changed offline.md.
+12:34
+The coder finished "Write the offline note in offline.md" (CHF 0.01).
+CHF 0.01
+12:34
+"Write the offline note in offline.md" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.
+12:34
+The critic accepted "Write the offline note in offline.md".
+CHF 0.01
+12:34
+Session over: 1 done. CHF 0.02.

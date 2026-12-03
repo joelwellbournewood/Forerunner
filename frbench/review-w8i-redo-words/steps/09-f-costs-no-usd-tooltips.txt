@@ -1,0 +1,47 @@
+Forerunner
+Kept site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kept site
+Done: all 2 tasks. 1 pull request and the docs one wait for you to merge.
+Open Overview
+Start session
+
+A small site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+Total spend
+CHF 0.04
+On 3 Dec
+By credential
+The stand-in model: CHF 0.04
+By model
+Name	Runs	Accepted	Per accepted	Cost
+fake-sonnet	2	2 / 2 (100%)	CHF 0.02	CHF 0.04
+By specialist
+Name	Runs	Accepted	Per accepted	Cost
+the critic	2	—	—	CHF 0.03
+the coder	2	2 / 2 (100%)	CHF 0.01	CHF 0.02
+By task
+Name	Runs	Accepted	Per accepted	Cost
+Write the offline note in offline.md	1	1 / 1 (100%)	CHF 0.02	CHF 0.02
+Write the notes page in notes.md	1	1 / 1 (100%)	CHF 0.02	CHF 0.02
+Savings (not spend)
+Prompt cache
+26,072 tokens

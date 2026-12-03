@@ -861,3 +861,9 @@
 - Usage: no usage event since 09:22 (27%); estimate about 31%.
 - CI 391 and Desktop app 136 on cc3f1f5 (W8i areas 1-4): audit, Docker review, image, gitleaks green; checks and both tauri builds running.
 - W8i area 5 (w8i-redo-words) fix in worktree -11 at fe44731d (10 commits after merging area 4: sessiondefault, usdtip, lefttoothers, gone mark words, od3-adr, ghw3-repeat, jt2-stale, doccomments, wr7-oneplace). Backed up. Journal copied.
+
+## 2026-12-03 13:05 UTC, check-in 71
+- Usage: no usage event since 09:22 (27%); estimate about 32%.
+- CI 391 (47101670896) on cc3f1f5: all jobs GREEN (Windows and Linux). Desktop app 136: Linux green; Windows running.
+- W8i area 5 (w8i-redo-words) fix done at fe44731d (11 commits; 9 items fixed incl. both never-cut: W8i-chf-sessiondefault (one default defaultSessionCapUsdMicro(rate), one reader sessionCapNow; runner and commands use it; ADR 0008 amended) and W8i-wnc-usdtip; 12 below-cut items not started). Saved runW8-W8i-fix-w8i-redo-words.json. Review running in worktree -12.
+- Routed (route-w8i-rw-rest.cjs, tag "(w8i-redo-words rest)"): W8i-rw-e2eusd (never cut, money test: the release scenarios' USD default session cap) to w8j-chf-budgets (7, all never cut); 6 carried words items + holdrepeat, gonenames, heldbyempty to w8i-redo-minor-a (18); 6 carried items + jsdoc (33 doubled doc comments, widen the guard) to w8i-redo-minor-b (14); notes to final_check w8i_leftovers; UPDATE-LOG/CHANGELOG lines to phaseG (40). Never-cut list 69.

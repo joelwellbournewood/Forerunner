@@ -1,0 +1,39 @@
+{
+  "name": "review-w8i-redo-words",
+  "daemonUrl": "http://127.0.0.1:49594",
+  "uiUrl": "http://127.0.0.1:3194",
+  "home": "/tmp/frbench/review-w8i-redo-words/home",
+  "token": "hxe8raVamufeKr4oKDaWuXN64B1Czr5S",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25"
+  },
+  "daemonPort": 49594,
+  "uiPort": 3194,
+  "pids": {
+    "daemon": 12726,
+    "ui": 12784,
+    "githost": 12665,
+    "githubProxy": 12699
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49596",
+    "via": "http://127.0.0.1:39221",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 12733,
+  "projectsRoot": "/tmp/frbench/review-w8i-redo-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8i-redo-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8i-redo-words/daemon.log",
+    "ui": "/tmp/frbench/review-w8i-redo-words/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8i-redo-words/steps",
+  "startedAt": "2026-12-03T12:33:38.726Z",
+  "stoppedAt": "2026-12-03T12:37:11.024Z"
+}
