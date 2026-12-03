@@ -233,6 +233,7 @@ import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
 import {
   heldByOthersSentence,
+  keptGoneBlockedSentence,
   monthKeptAtSentence,
   monthKeptSentence,
   monthPauseSentence,
@@ -272,7 +273,7 @@ import {
   needsOf,
 } from "@forerunner/runtime/session/credential-choice";
 import { clockTime, nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
-import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
+import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import { NO_MODEL_CHAT_REPLY, SETUP_ASSISTANT_PATH } from "@forerunner/runtime/setup/no-model";
 import { type ChooserFacts, DEFAULT_CHOOSER_FACTS } from "@forerunner/runtime/wiring/billing-pick";
@@ -758,7 +759,7 @@ export interface FakeDaemonState {
   /**
    * w8g-start-money (W8f-left-27), as the daemon's project session budget (`sessionCapOf`, set by
    * budget.set with the session scope), by project; absent: the default
-   * (`FAKE_SESSION_CAP_USD_MICRO`). The start check, POST /sessions' monthPause and GET /kill read it.
+   * (`fakeSessionCapUsd`, CHF 5.00 at the rate). The start check, POST /sessions' monthPause and GET /kill read it.
    * w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure the person set (micro-francs); its
    * USD is that figure at the fake's rate each time it is read (`sessionBudgetUsdNow`).
    */
@@ -1407,8 +1408,14 @@ function checkFakeDependencies(
   return { ok: true, ids };
 }
 
-/** The daemon's session cap for a start without a budget (compose's default: CHF 5). */
-const FAKE_SESSION_CAP_USD_MICRO = 6_250_000;
+/**
+ * The daemon's session cap for a start without a budget: CHF 5.00, its USD at the rate (compose's
+ * `sessionCapNow` with billing's `defaultSessionCapUsdMicro`; w8i-redo-words,
+ * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate).
+ */
+const FAKE_SESSION_CAP_CHF_MICRO = 5_000_000;
+const fakeSessionCapUsd = (chfPerUsd = 0.8): number =>
+  Math.round(FAKE_SESSION_CAP_CHF_MICRO / chfPerUsd);
 
 /**
  * The daemon's start check (U-040) over the fake's tasks: ready tasks by priority, those whose
@@ -1587,7 +1594,7 @@ function fakeStartCheck(
         (t.status === "ready" || (t.status === "needs_human" && !!opts.continuing?.has(t.id))),
     )
     .sort((a, b) => rank[b.priority] - rank[a.priority]);
-  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
+  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? fakeSessionCapUsd(opts.chfPerUsd);
   const work = Math.floor(cap * 0.8);
   const atRate = (usd: number) =>
     opts.chfPerUsd === undefined
@@ -1730,6 +1737,13 @@ function fakeStartCheck(
   const pullRequestsWaiting = tasks
     .filter((t) => t.projectId === projectId && t.status === "done" && t.reason === PR_WAITS_REASON)
     .map((t) => ({ taskId: t.id, title: t.title }));
+  // w8i-redo-words (W8h-st2-polish), as the daemon's start gate: accepted tasks whose kept work
+  // is gone (the blocker says Redo them).
+  const keptGone = tasks
+    .filter(
+      (t) => t.projectId === projectId && t.status === "done" && t.reason === PR_KEPT_GONE_REASON,
+    )
+    .map((t) => t.title);
   const blocked: StartCheckView["blocked"] = opts.killActive
     ? {
         kind: "stopped",
@@ -1772,15 +1786,24 @@ function fakeStartCheck(
             // the person's card, or on a limit only Settings changes: name it.
             ready.length === 0 && opts.held?.needsYou
             ? heldBlocker(opts.held.needsYou, null, `/projects/${projectId}/tasks`)
-            : // D4: a task larger than the work budget is no blocker: the session takes it.
-              {
-                kind: "nothing_runnable",
-                sentence:
-                  ready.length === 0
-                    ? "Nothing can run: no task is ready."
-                    : "Nothing can run: every ready task waits on another one.",
-                action: { kind: "link", label: "Open Tasks", to: `/projects/${projectId}/tasks` },
-              };
+            : // w8i-redo-words (W8h-st2-polish), as the daemon: accepted work kept for GitHub
+              // that is gone says Redo, not "add a task".
+              ready.length === 0 && keptGone.length > 0
+              ? {
+                  kind: "nothing_runnable",
+                  sentence: keptGoneBlockedSentence(keptGone),
+                  action: { kind: "link", label: "Open Tasks", to: `/projects/${projectId}/tasks` },
+                  holds: "kept_gone",
+                }
+              : // D4: a task larger than the work budget is no blocker: the session takes it.
+                {
+                  kind: "nothing_runnable",
+                  sentence:
+                    ready.length === 0
+                      ? "Nothing can run: no task is ready."
+                      : "Nothing can run: every ready task waits on another one.",
+                  action: { kind: "link", label: "Open Tasks", to: `/projects/${projectId}/tasks` },
+                };
   return {
     projectId,
     sessionBudget: atRate(cap),
@@ -2322,8 +2345,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       { timezone: "UTC", nowMs: Date.parse(goneAt) },
     );
   };
-  /** The reset's time in a credential wait's sentence ("... until 09:30 (...)"), or null. */
-  const fakeResetAt = (text: string): string | null => /until (\d\d:\d\d)/.exec(text)?.[1] ?? null;
+  /**
+   * The reset's time in a credential wait's sentence ("... until 09:30 (...)"), or null.
+   * w8i-redo-words (W8h-st2-polish): with its day when the reset is on another one ("... until
+   * Tue 1 Dec, 09:30 (...)"), as the daemon's `clockTime` writes it.
+   */
+  const fakeResetAt = (text: string): string | null =>
+    /until ((?:[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, )?\d\d:\d\d)/.exec(text)?.[1] ?? null;
   /**
    * d1109-starts-engine S-9, as the daemon's `preparedContextOf`: what an open card's options that
    * prepare work meet now (a session of the project running, another one, the hands-off setting).
@@ -5009,7 +5037,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8g-start-money (W8f-left-27), as the daemon's `budgetOf`: the project's session budget.
     const projectBudgetUsd =
       (parsed.data.projectId ? sessionBudgetUsdNow(parsed.data.projectId) : undefined) ??
-      FAKE_SESSION_CAP_USD_MICRO;
+      fakeSessionCapUsd(rateNow());
     const monthPause = fakeMonthPause(
       parsed.data.budgetUsdMicro,
       projectBudgetUsd,
@@ -5449,7 +5477,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // D4 (d1109-oversize-start), as the daemon: the project's session work budget (the
           // fake's default session cap less the fifth kept for reviews).
           workBudget: {
-            usdMicro: async () => Math.floor(FAKE_SESSION_CAP_USD_MICRO * 0.8),
+            usdMicro: async () => Math.floor(fakeSessionCapUsd(state.chfPerUsd ?? 0.8) * 0.8),
             chfPerUsd: state.chfPerUsd ?? 0.8,
           },
         },
@@ -8958,7 +8986,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         const labels = { on: "Start a session by itself", off: "Wait for my Start" };
         const effect = startByItselfEffect(on, {
           name: project.name,
-          sessionCapChfMicro: Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8),
+          sessionCapChfMicro: FAKE_SESSION_CAP_CHF_MICRO,
         });
         const slot = settingSlot(key, project.id);
         const before = state.settingValues[slot] === true ? labels.on : labels.off;
@@ -11659,7 +11687,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       status: "running",
       startedAt: new Date().toISOString(),
       endedAt: null,
-      budgetCap: money(start.budgetUsdMicro),
+      // w8i-redo-words (W8i-chf-sessiondefault's sibling): the cap in CHF at the daemon's rate,
+      // as the daemon's session view says it (before, at 0.80 whatever the rate).
+      budgetCap: { usdMicro: start.budgetUsdMicro, chfMicro: chfAt(start.budgetUsdMicro) },
       spent: money(0),
       stepCap: 200,
       steps: 0,

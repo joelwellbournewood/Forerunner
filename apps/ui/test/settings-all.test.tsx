@@ -489,5 +489,13 @@ describe("w8g-journey-tail, wave 8: the setting dialog answers a change once (W8
     await new Promise((r) => setTimeout(r, 50));
     const confirms = harness.daemon.state.calls.filter((c) => c.path.endsWith("/confirm"));
     expect(confirms.map((c) => c.body)).toEqual([{ answer: "tap" }]);
+    // w8i-redo-words (W8g-jt2-stale, review non-blocking 6): the case's name says the setting is
+    // changed, so it asserts that too: the daemon's value, and the row the person reads.
+    expect(harness.daemon.state.settingValues["start_by_itself:proj_atlas"]).toBe(true);
+    await waitFor(async () =>
+      expect(
+        within(await rowFor("project.start_by_itself")).getByTestId("setting-value-cell"),
+      ).toHaveTextContent("Start a session by itself"),
+    );
   });
 });

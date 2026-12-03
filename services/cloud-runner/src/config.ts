@@ -25,8 +25,6 @@ export const DEFAULT_COMMAND_POLL_MS = 500;
 export const DEFAULT_SCHEDULE_TICK_MS = 30_000;
 /** Inbox trigger poll (new peer messages and answered requests); 0 turns inbox triggers off. */
 export const DEFAULT_INBOX_POLL_MS = 30_000;
-/** CHF 5 at 0.8 CHF/USD, the same default the daemon uses for a session. */
-export const DEFAULT_SESSION_CAP_USD_MICRO = 6_250_000;
 export const DEFAULT_IDLE_LOCK_MS = 0;
 
 const UNLOCK_POLICIES = ["ask", "window"] as const;
@@ -97,7 +95,12 @@ export const RunnerConfigSchema = z.object({
     .int()
     .min(0)
     .refine((n) => n === 0 || n >= 1_000, "0 (off) or at least 1000 ms"),
-  sessionCapUsdMicro: z.number().int().positive(),
+  /**
+   * w8i-redo-words (W8i-chf-sessiondefault): an operator's explicit session cap in USD, or null:
+   * then a session with no budget runs with the daemon's default, CHF 5.00 at the day's rate
+   * (`defaultSessionCapUsdMicro`), never a USD constant.
+   */
+  sessionCapUsdMicro: z.number().int().positive().nullable(),
   version: z.string().min(1),
 });
 export type RunnerConfig = z.infer<typeof RunnerConfigSchema>;
@@ -112,6 +115,12 @@ function intEnv(env: NodeJS.ProcessEnv, name: string, fallback: number): number 
     });
   }
   return n;
+}
+
+/** A number from the environment, or null when it is not set. */
+function optionalIntEnv(env: NodeJS.ProcessEnv, name: string): number | null {
+  const raw = env[name];
+  return raw === undefined || raw.trim() === "" ? null : intEnv(env, name, 0);
 }
 
 function boolEnv(env: NodeJS.ProcessEnv, name: string, fallback: boolean): boolean {
@@ -180,11 +189,7 @@ export function readRunnerConfig(env: NodeJS.ProcessEnv = process.env): RunnerCo
     commandPollMs: intEnv(env, "FORERUNNER_RUNNER_COMMAND_POLL_MS", DEFAULT_COMMAND_POLL_MS),
     scheduleTickMs: intEnv(env, "FORERUNNER_RUNNER_SCHEDULE_TICK_MS", DEFAULT_SCHEDULE_TICK_MS),
     inboxPollMs: intEnv(env, "FORERUNNER_RUNNER_INBOX_POLL_MS", DEFAULT_INBOX_POLL_MS),
-    sessionCapUsdMicro: intEnv(
-      env,
-      "FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO",
-      DEFAULT_SESSION_CAP_USD_MICRO,
-    ),
+    sessionCapUsdMicro: optionalIntEnv(env, "FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO"),
     version: env.FORERUNNER_VERSION || APP_VERSION,
   };
   const parsed = RunnerConfigSchema.safeParse(candidate);

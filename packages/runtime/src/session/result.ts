@@ -3,10 +3,9 @@ import type { StateStore, TaskRow, WaitingTask } from "@forerunner/state";
 import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize-words.ts";
 import { plainReason } from "../daemon/task-words.ts";
 import {
+  type HeldByPullRequest,
+  heldByPullRequestsLine,
   OTHER_COMPUTER,
-  sameWorkMergedLine,
-  sameWorkWaitsLine,
-  waitsForMergeLine,
 } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
 import {
@@ -351,28 +350,31 @@ export function leftBehindSentences(
  * w8-github-feed (W8c-left-7; exact text): '"X" waits while ada's Forerunner works on it.' /
  * '"X" and "Y" wait while ada's Forerunner works on them.', one line per other Forerunner.
  * fixup-w8f-feed-nc (blocking 1): a task that waits for another Forerunner's pull request gets
- * Next's own sentence, one line each: '"X" waits for bob's pull request #7, which does the same
- * work.' / '"X" waits for ada's pull request #5 to be merged.' (before, "works on it", which
- * was false: that Forerunner's pull request only waits for its Merge).
+ * Next's own sentence: '"X" waits for bob's pull request #7, which does the same work.' / '"X"
+ * waits for ada's pull request #5 to be merged.' (before, "works on it", which was false: that
+ * Forerunner's pull request only waits for its Merge). w8i-redo-words (W8h-ghwd-lefttoothers):
+ * two or more of one kind are one sentence naming up to three, then "and N more"
+ * (`heldByPullRequestsLine`; before, one sentence per task: five made 364 characters).
  */
 export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer (`yours`) is one
   // holder of its own, "your other computer" (a GitHub login holds no space, so never equals it).
   const byLogin = new Map<string, NamedTask[]>();
-  const waits: string[] = [];
+  const waits = new Map<NonNullable<LeftToOther["why"]>, HeldByPullRequest[]>();
   for (const t of list) {
     // W8f-left-3: a kept wait with no number (GitHub could not be read, the line lapsed)
     // is said in words without it, never as the other "works on it".
     if (t.why) {
-      const line = { login: t.by || "another person", number: t.number, yours: t.yours === true };
-      waits.push(
-        // W8f-left-2: the same work merged by another Forerunner: the person marks it done.
-        t.why === "same_work_merged" && t.number !== undefined
-          ? sameWorkMergedLine(t.title, { login: t.by, number: t.number, yours: t.yours === true })
-          : t.why === "same_work"
-            ? sameWorkWaitsLine(t.title, line)
-            : waitsForMergeLine(t.title, line),
-      );
+      // W8f-left-2: the same work merged by another Forerunner: the person marks it done (a
+      // merged pull request GitHub gave no number for is said as the wait for a merge).
+      const kind = t.why === "same_work_merged" && t.number === undefined ? "needs_files" : t.why;
+      const held: HeldByPullRequest = {
+        title: t.title,
+        login: t.by,
+        ...(t.number !== undefined ? { number: t.number } : {}),
+        yours: t.yours === true,
+      };
+      waits.set(kind, [...(waits.get(kind) ?? []), held]);
       continue;
     }
     const by = t.yours && t.by ? OTHER_COMPUTER : t.by;
@@ -383,7 +385,7 @@ export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
       ([by, tasks]) =>
         `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${by === OTHER_COMPUTER ? OTHER_COMPUTER : forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
     ),
-    ...waits,
+    ...[...waits].map(([kind, tasks]) => heldByPullRequestsLine(kind, tasks)),
   ];
 }
 

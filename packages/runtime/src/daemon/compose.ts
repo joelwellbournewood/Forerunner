@@ -11,6 +11,7 @@ import {
   chfToUsdMicro,
   credentialPolicyOf,
   DEFAULT_CHF_PER_USD,
+  defaultSessionCapUsdMicro,
   FixedRateSource,
   grantOf,
   loadPricing,
@@ -512,11 +513,6 @@ import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
 
-/**
- * Composition root for one install: opens the store and the vault, picks the model provider,
- * wires enforcement, sessions, the conversation agent, the scheduler and the kill switch. The
- * daemon server, the CLI and the tests all go through this so there is exactly one wiring.
- */
 /** The approvals poll (`ComposeOptions.approvalsPollMs`): answers from other devices within 5 s. */
 export const DEFAULT_APPROVALS_POLL_MS = 5_000;
 
@@ -1479,8 +1475,6 @@ export interface RuntimeApp {
   close(): Promise<void>;
 }
 
-const DEFAULT_SESSION_CAP_USD_MICRO = 6_250_000; // CHF 5 at 0.8 CHF/USD
-
 /** CE-9: the one-off "Use API key" in chat is priced as one quick answer of this size. */
 const ONE_OFF_CHAT_INPUT_TOKENS = 4_000;
 const ONE_OFF_CHAT_OUTPUT_TOKENS = 800;
@@ -1803,6 +1797,11 @@ export async function monthlyCapAtStart(
   });
 }
 
+/**
+ * Composition root for one install: opens the store and the vault, picks the model provider,
+ * wires enforcement, sessions, the conversation agent, the scheduler and the kill switch. The
+ * daemon server, the CLI and the tests all go through this so there is exactly one wiring.
+ */
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
@@ -2190,12 +2189,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       for (const projectId of projects) {
         const project = await store.project.get(projectId).catch(() => undefined);
         if (!project) continue;
-        const cap = sessionCapFromSettings(
-          project.settings,
-          clock.now(),
-          DEFAULT_SESSION_CAP_USD_MICRO,
-          chfPerUsd(),
-        ).usdMicro;
+        const cap = sessionCapNow(project.settings);
         const check = await startCheck(
           { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
           projectId,
@@ -2315,6 +2309,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
   let lastRate = configuredChfPerUsd(opts, env);
   const chfPerUsd = () => lastRate;
+  /**
+   * w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the session cap a project's
+   * settings give now, in USD micro-units: the CHF figure set (an override, the project's
+   * budget) or the default CHF 5.00, each at the day's rate. Every reader of a session's cap (the
+   * Start dialog, a start, the ask card, the kept start, chat) reads this one helper, so the CHF
+   * the person reads is the CHF a session may spend (before, the default was USD 6.25 whatever
+   * the rate).
+   */
+  const sessionCapNow = (settings: JsonObject | null | undefined): number =>
+    sessionCapFromSettings(
+      settings,
+      clock.now(),
+      defaultSessionCapUsdMicro(chfPerUsd()),
+      chfPerUsd(),
+    ).usdMicro;
   void rates.chfPerUsd(clock.nowIso()).then(
     (q) => {
       lastRate = typeof q === "number" ? q : (q as { rate: number }).rate;
@@ -4384,11 +4393,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       handover: syncHandoverSchedules(target, projects, h.timezone),
     };
   };
-  /**
-   * W15B-02: every start passes here (a press, the chat, an answer's resume, a plan's Approve, a
-   * credential's wake, a budget's resume, a handover job), so a removed project starts nothing
-   * from any of them: the start is refused in one sentence before any session row or spend.
-   */
   /** w8-start-money: the one start check, built once its ports exist (below). */
   let startGate: StartGate | null = null;
   const startGateNow = (): StartGate => {
@@ -4434,14 +4438,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await refreshEstimates();
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
-    const cap =
-      budgetUsdMicro ??
-      sessionCapFromSettings(
-        project.settings,
-        clock.now(),
-        DEFAULT_SESSION_CAP_USD_MICRO,
-        chfPerUsd(),
-      ).usdMicro;
+    const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
     return startCheck(
       {
         store,
@@ -4487,16 +4484,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // A card's start names no budget when it runs with the project's session budget, as the
       // Start dialog's default does: it is measured at that budget, as the dialog measures it.
       const project = await store.project.get(req.projectId).catch(() => undefined);
-      const budget =
-        req.budgetUsdMicro ??
-        (project
-          ? sessionCapFromSettings(
-              project.settings,
-              clock.now(),
-              DEFAULT_SESSION_CAP_USD_MICRO,
-              chfPerUsd(),
-            ).usdMicro
-          : undefined);
+      const budget = req.budgetUsdMicro ?? (project ? sessionCapNow(project.settings) : undefined);
       const why = await startGateNow().refusalOf(
         {
           agentId: req.agentId,
@@ -4526,6 +4514,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       });
     return scheduler.requestStart(req);
   };
+  /**
+   * W15B-02: every start passes here (a press, the chat, an answer's resume, a plan's Approve, a
+   * credential's wake, a budget's resume, a handover job), so a removed project starts nothing
+   * from any of them: the start is refused in one sentence before any session row or spend.
+   */
   const refuseRemovedProject = async (projectId: string | undefined | null) => {
     if (!projectId) return;
     const project = await store.project.get(projectId);
@@ -4585,12 +4578,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // The cap the command registry wrote (a temporary override while its window is open, else
       // the permanent setting), so a session the scheduler starts honours "give it 20 francs
       // tonight" exactly as one started by the command (spec Q.12).
-      const cap = sessionCapFromSettings(
-        project?.settings,
-        clock.now(),
-        DEFAULT_SESSION_CAP_USD_MICRO,
-        chfPerUsd(),
-      ).usdMicro;
+      const cap = sessionCapNow(project?.settings);
       // A start bound to an approved plan carries the filing session's cap (`syncPlanApprovals`).
       const budgetUsdMicro = req.budgetUsdMicro ?? cap;
       const result = await runner.start({
@@ -4886,13 +4874,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     }
   };
   /**
-   * Work waiting for a Claude credential (U-078, ADR 0100 amended): the waits are kept on the
-   * billing sources (`limits.waiting`), so they survive a restart; each project whose wait is
-   * over gets one session start through the scheduler (`budget_reset`: a limit reset), and only
-   * while it still has ready work; a plan from the brief that waited is drafted again (the
-   * review of credential-limits: before, planning that met a refusal stayed "Planning failed").
-   */
-  /**
    * The chooser's `forTask` over one batch of questions (R-inboxperf): what does not change
    * between the tasks of one request (the web search marks, the saved credentials, the person's
    * settings, a project's dependencies) is read once, on first use. Before, GET /inbox read them
@@ -5100,11 +5081,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     return ends ? { goesOnAt: ends } : {};
   };
   /**
-   * S-10: one wait per project: the sentence that says when the person's waiting session goes
-   * on (the later of the stop's end and the end of their quiet hours, in their time zone), and
-   * Cancel.
-   */
-  /**
    * The kept continuation or person start of a project and when it goes on ("at 15:40", or once
    * its Claude credential is back), the later of the stop's end and the quiet hours' end for a
    * continuation; null when none is kept. d1109-onerepo-join's refusal reads the same "when".
@@ -5167,6 +5143,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     timezone: zoneNow,
   });
   if (statusDaemon && statusBoardWired) githubFeed.start();
+  /**
+   * S-10: one wait per project: the sentence that says when the person's waiting session goes
+   * on (the later of the stop's end and the end of their quiet hours, in their time zone), and
+   * Cancel.
+   */
   const continuations: RuntimeApp["continuations"] = {
     waiting: async (projectId) => {
       const kept = await keptWait(projectId);
@@ -5260,12 +5241,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const check = await startCheck(
       { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
       project.id,
-      sessionCapFromSettings(
-        project.settings,
-        clock.now(),
-        DEFAULT_SESSION_CAP_USD_MICRO,
-        chfPerUsd(),
-      ).usdMicro,
+      sessionCapNow(project.settings),
     );
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const when = w.startLabel.replace(/^Start /, "");
@@ -5537,15 +5513,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await dropKeptStart(store, projectId).catch(() => undefined);
     const project = await store.project.get(projectId).catch(() => undefined);
     const left = await gate.monthLeftUsdMicro().catch(() => null);
-    const budget = project
-      ? (kept.budgetUsdMicro ??
-        sessionCapFromSettings(
-          project.settings,
-          clock.now(),
-          DEFAULT_SESSION_CAP_USD_MICRO,
-          chfPerUsd(),
-        ).usdMicro)
-      : 0;
+    const budget = project ? (kept.budgetUsdMicro ?? sessionCapNow(project.settings)) : 0;
     // Only the month's cap's refusal is said this way (a removed project says nothing).
     if (project && left !== null && budget > left && !removedProjectRefusal(project)) {
       await noteStartMissed(store, projectId, {
@@ -5559,6 +5527,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     events.emit("project", { id: projectId });
     return true;
   };
+  /**
+   * Work waiting for a Claude credential (U-078, ADR 0100 amended): the waits are kept on the
+   * billing sources (`limits.waiting`), so they survive a restart; each project whose wait is
+   * over gets one session start through the scheduler (`budget_reset`: a limit reset), and only
+   * while it still has ready work; a plan from the brief that waited is drafted again (the
+   * review of credential-limits: before, planning that met a refusal stayed "Planning failed").
+   */
   const credentialWaits: RuntimeApp["billing"]["waits"] = {
     wake: async () => {
       await quietHours.refresh();
@@ -5847,13 +5822,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     chfPerUsd,
     wakeLimitWaits,
     startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
-    sessionCapOf: (project) =>
-      sessionCapFromSettings(
-        project.settings,
-        clock.now(),
-        DEFAULT_SESSION_CAP_USD_MICRO,
-        chfPerUsd(),
-      ).usdMicro,
+    sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
     wakeCredentialWaits: () => credentialWaits.wake(),

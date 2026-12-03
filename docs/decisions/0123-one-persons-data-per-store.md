@@ -189,7 +189,10 @@ the cloud runner's live session row as interrupted. See the area's report.
   your own data from an earlier Forerunner, set FORERUNNER_HUMAN to <id>, your id there, then
   start Forerunner again." This is the one exception to "names, not ids" (design section 5 rule
   3), because it is a value the person must type; it is shown only on this computer (the refused
-  screen, `fr doctor`, the daemon's start line) and never written anywhere. The id is one the
+  screen, `fr doctor`, the daemon's start line) and kept only where this computer keeps its own
+  output: the daemon's start line goes into this computer's daemon log. It is never written to the
+  store, GitHub, a status issue, a model or another computer (w8i-redo-words, W8h-od3-adr, 2026-12-03:
+  before, this said "never written anywhere", which the daemon log contradicted). The id is one the
   store's credentials already let this computer read, and it binds only when the person sets it,
   so D-W8-1's decision is unchanged.
 - W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse: a session another of the person's

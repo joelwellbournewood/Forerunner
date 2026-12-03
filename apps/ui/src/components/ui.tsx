@@ -1,12 +1,5 @@
 import { type ButtonHTMLAttributes, type ReactNode, useId } from "react";
-import {
-  aboutChf,
-  formatMoney,
-  type MoneyLike,
-  moneyTooltip,
-  percent,
-  spendRatio,
-} from "../lib/money.ts";
+import { aboutChf, formatMoney, type MoneyLike, percent, spendRatio } from "../lib/money.ts";
 
 /** Small building blocks shared by every page. Tailwind only; no component library. */
 
@@ -167,7 +160,10 @@ export function statusTone(status: string): Tone {
   }
 }
 
-/** Spend against a cap: bar plus "CHF x of CHF y"; USD only in the tooltip. */
+/**
+ * Spend against a cap: bar plus "CHF x of CHF y". w8i-redo-words (W8i-wnc-usdtip, design section
+ * 5 rule 7): its tooltip is the same line in CHF; USD is never shown, a tooltip included.
+ */
 export function SpendBar({
   spent,
   cap,
@@ -188,8 +184,9 @@ export function SpendBar({
   const ratio = spendRatio(spent, cap);
   const tone = ratio >= 1 ? "bg-red-600" : ratio >= 0.8 ? "bg-amber-500" : "bg-emerald-600";
   const none = nothingSpent && spent.chfMicro <= 0 ? nothingSpent : null;
+  const figures = `${formatMoney(spent)} of ${cap.chfMicro > 0 ? `${formatMoney(cap)} (${percent(ratio)})` : "no cap"}`;
   return (
-    <div data-testid={testId} title={none ?? `${moneyTooltip(spent)}; cap ${moneyTooltip(cap)}`}>
+    <div data-testid={testId} title={none ?? `${label}: ${figures}`}>
       <div className="flex items-baseline justify-between text-xs text-neutral-600 dark:text-neutral-400">
         {none ? (
           <span>{none}</span>
@@ -220,21 +217,14 @@ export function SpendBar({
   );
 }
 
+/** A CHF figure. w8i-redo-words (W8i-wnc-usdtip): no USD tooltip (design section 5 rule 7). */
 export function Money({ value, className = "" }: { value: MoneyLike; className?: string }) {
-  return (
-    <span className={className} title={moneyTooltip(value)}>
-      {formatMoney(value)}
-    </span>
-  );
+  return <span className={className}>{formatMoney(value)}</span>;
 }
 
 /** An estimate: "about CHF 0.40", or "less than CHF 0.01" under a centime (W15-74). */
 export function AboutMoney({ value, className = "" }: { value: MoneyLike; className?: string }) {
-  return (
-    <span className={className} title={moneyTooltip(value)}>
-      {aboutChf(value.chfMicro)}
-    </span>
-  );
+  return <span className={className}>{aboutChf(value.chfMicro)}</span>;
 }
 
 /** Never a silent spinner: every wait says what it waits for. */

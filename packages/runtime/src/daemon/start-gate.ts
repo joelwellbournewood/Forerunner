@@ -37,6 +37,7 @@ import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
 import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
+import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { monthRefusalSentence } from "./month-words.ts";
@@ -295,6 +296,17 @@ export function createStartGate(deps: StartGateDeps): StartGate {
             .catch(() => null)
         : null;
     const plan = intake?.state;
+    // w8i-redo-words (W8h-st2-polish): with nothing ready, the accepted tasks whose kept work is
+    // gone (the blocker says Redo them, not "add a task").
+    const keptGone =
+      check.ready === 0
+        ? await deps.store.task
+            .forProject(projectId, { status: "done" }, { limit: 10_000 })
+            .then((done) =>
+              done.filter((t) => t.reason === PR_KEPT_GONE_REASON).map((t) => t.title),
+            )
+            .catch(() => [])
+        : [];
     return startBlockedReason(check, {
       stopped: !opts.evenStopped && deps.frozen(),
       hasModel: deps.hasModel(),
@@ -306,6 +318,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       needsYou: check.ready === 0 ? (held?.needsYou ?? null) : null,
       held: held?.held ?? null,
       credentialWait,
+      keptGone,
     });
   };
   const prelude: StartGate["prelude"] = async (input) => {

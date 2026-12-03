@@ -4942,7 +4942,7 @@ describe("w8h-github-words, wave 8: each of Bob's sessions is told after a first
  * is still to open); the Session page's summary is the same text, after a restart too.
  */
 describe("w8h-github-words, wave 8: the Last result says a done task's pull request waits for GitHub (W8g-ghw2-lastresult)", () => {
-  it("memory: GitHub stops answering Bob while his coder works; his Last result and Session page say '\"X\": its pull request opens at your next Start once GitHub answers.' and never 'Nothing left.', after a restart too", async () => {
+  it("memory: GitHub stops answering Bob while his coder works; his Session page and Next say '\"X\": its pull request opens at your next Start once GitHub answers.', his Last result 'Its pull request waits for GitHub.', never 'Nothing left.', after a restart too", async () => {
     const two = await composeTwo({ host: "memory" });
     const { bob } = two;
     try {
@@ -4975,13 +4975,19 @@ describe("w8h-github-words, wave 8: the Last result says a done task's pull requ
       await settleSessions(bob.rt);
       const said = prWaitsNext(TITLE);
       const expectSaid = async () => {
-        const last = (await bob.client.projectSummary(made.id)).lastSession?.summary ?? "";
+        const summary = await bob.client.projectSummary(made.id);
+        const last = summary.lastSession?.summary ?? "";
         const page = (await bob.client.session(sessionId)).summary ?? "";
         for (const text of [last, page]) {
           expect(text, await statuses()).toContain(`Did 1 task: "${TITLE}".`);
-          expect(text.split(said).length - 1, text).toBe(1);
           expect(text).not.toContain("Nothing left.");
         }
+        // The session page says it once; on the Overview, Next says it and the Last result
+        // beside it says the fact shorter (w8i-redo-words, W8h-wr7-oneplace: before, both).
+        expect(page.split(said).length - 1, page).toBe(1);
+        expect(summary.next).toContain(said);
+        expect(last).toContain(`Did 1 task: "${TITLE}". Its pull request waits for GitHub.`);
+        expect(last.split(said).length - 1, last).toBe(0);
       };
       await expectSaid();
       await bob.restart();
@@ -5147,6 +5153,75 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       const backText = await resultOf(made.id, back);
       expect(backText).toContain(`GitHub answered: ${named} have their pull requests now.`);
       for (const p of opened) expect(backText).not.toContain(prOpenedLine(p.title, p.number));
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-redo-words, wave 8 (W8h-ghw3-repeat; review non-blocking 6 of w8h-github-work-rest): a hold
+ * is said once in the log, by the Start that found it. Before, every Start in the project said
+ * each held task's line again ('"X" is done in bob's merged pull request #N: mark it done in
+ * Tasks.' in session after session; bench D1 and D2). A later Start keeps it in Details.
+ */
+describe("w8i-redo-words, wave 8: a held task's line is said once in the log, not at every Start (W8h-ghw3-repeat)", () => {
+  it("memory: Bob merges the same work; Ada's first Start says the held line once; her second Start (another task ready) says it only in Details", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      await ada.client.createTask(made.id, spec);
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const said = `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`;
+      const linesOf = async (sessionId: string) => {
+        const events = await ada.client.sessionEvents(sessionId);
+        return {
+          person: events.filter((e) => e.audience === "person").map((e) => e.text),
+          detail: events.filter((e) => e.audience !== "person").map((e) => e.text),
+        };
+      };
+      for (const [i, other] of [
+        "Write the team list in team.md",
+        "Write the contact page in contact.md",
+      ].entries()) {
+        await ada.client.createTask(made.id, {
+          title: other,
+          outcome: `${other} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        const sessionId = await startAndWait(ada, made.id, statuses);
+        const lines = await linesOf(sessionId);
+        // The first Start says it; the second only in Details (before: in both logs).
+        expect(
+          lines.person.filter((l) => l === said),
+          `Start ${i + 1}: ${lines.person.join("\n")}`,
+        ).toHaveLength(i === 0 ? 1 : 0);
+        expect(
+          lines.detail.filter((l) => l === said),
+          `Start ${i + 1}: ${lines.detail.join("\n")}`,
+        ).toHaveLength(i === 0 ? 0 : 1);
+        // Next still says it on every read; the task is still held.
+        expect((await ada.client.projectSummary(made.id)).next).toContain(said);
+      }
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

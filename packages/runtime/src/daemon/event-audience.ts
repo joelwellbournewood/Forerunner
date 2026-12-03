@@ -131,8 +131,11 @@ export const LEFT_TO_OTHERS_REASONS: ReadonlySet<string> = new Set([
 export function eventAudience(type: string, p: Record<string, unknown> = {}): EventAudience {
   // w8-status-read (W8-read-2, -7): a task left to another Forerunner, or given up because its
   // announcement was second, is said to the person; any other skip stays a detail.
+  // w8i-redo-words (W8h-ghw3-repeat): a hold an earlier Start already said (`repeat`) is a detail.
   if (type === "task.skipped")
-    return LEFT_TO_OTHERS_REASONS.has(String(p.reason ?? "")) ? "person" : "detail";
+    return LEFT_TO_OTHERS_REASONS.has(String(p.reason ?? "")) && p.repeat !== true
+      ? "person"
+      : "detail";
   if (!PERSON_EVENT_TYPES.has(type)) return "detail";
   // A run the person's own stop ended is told once, by the stop's line ("Stopped by you
   // during ..."), not again as a finished task.

@@ -20,7 +20,9 @@ describe("w8g-start-tail, wave 8: the stopped bar's kept Continue sentence (W8g-
     );
   });
 
-  it("a long name is cut at a word to keep the line within 100 characters; with no room for a name the line names none", () => {
+  // w8i-redo-words (W8h-st2-polish): with no room for twelve characters of the name, the line
+  // leaves out what is left now and keeps the name (before, it named no project).
+  it("a long name is cut at a word to keep the line within 100 characters; with no room for twelve characters of it the line leaves out what is left now", () => {
     const long = "The family recipe collection website";
     const at = monthKeptAtSentence(long, "at 09:30", "CHF 5.00", "CHF 2.40");
     expect(at).toBe(
@@ -28,7 +30,7 @@ describe("w8g-start-tail, wave 8: the stopped bar's kept Continue sentence (W8g-
     );
     const day = monthKeptAtSentence(long, "at Tue 1 Dec, 09:30", "CHF 25.00", "CHF 12.40");
     expect(day).toBe(
-      "Continue starts at Tue 1 Dec, 09:30 if this month's cap has CHF 25.00 left (CHF 12.40 now).",
+      "Continue starts The family recipe… at Tue 1 Dec, 09:30 if this month's cap has CHF 25.00 left.",
     );
     for (const name of ["A", "Quote page", long, "x".repeat(80)])
       for (const when of ["at 09:30", "at Wed 30 Dec, 23:59", "on 1 Dec"])

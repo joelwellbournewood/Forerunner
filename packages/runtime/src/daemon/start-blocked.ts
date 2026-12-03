@@ -4,7 +4,7 @@ import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { type HeldTask, heldBlocker, outerLimitHold } from "./held-words.ts";
 import { resetDay } from "./request-words.ts";
-import { heldByOthersSentence } from "./start-words.ts";
+import { heldByOthersSentence, keptGoneBlockedSentence } from "./start-words.ts";
 import { isPausedByPerson } from "./task-words.ts";
 
 export type { HeldTask } from "./held-words.ts";
@@ -72,6 +72,12 @@ export interface StartBlockedFacts {
    * waits on one names what holds it (`heldFacts`). Absent: every such task needs an answer.
    */
   held?: Readonly<Record<string, HeldTask>> | null;
+  /**
+   * w8i-redo-words (W8h-st2-polish): with no task ready, the titles of the project's accepted
+   * tasks whose work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`): the blocker says Redo
+   * (`keptGoneBlockedSentence`). Absent or empty: none.
+   */
+  keptGone?: readonly string[] | null;
 }
 
 /**
@@ -270,6 +276,15 @@ function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["bloc
       sentence: heldByOthersSentence(r.heldByOthers),
       action: null,
       holds: "others",
+    };
+  // w8i-redo-words (W8h-st2-polish): nothing is ready and accepted work kept for GitHub is gone:
+  // Redo does it again (the work exists, so the dialog says no "Give your agent work first").
+  if (r.ready === 0 && f.keptGone?.length)
+    return {
+      kind: "nothing_runnable",
+      sentence: keptGoneBlockedSentence(f.keptGone),
+      action: { kind: "link", label: "Open Tasks", to: tasksTab },
+      holds: "kept_gone",
     };
   // D4 (d1109-oversize-start): a task larger than the work budget is no blocker any more: the
   // session takes it with the whole work budget (`runsWork`), and the Start check's `oversized`

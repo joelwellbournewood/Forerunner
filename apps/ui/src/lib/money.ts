@@ -1,7 +1,7 @@
 /**
  * Money display. The daemon sends USD micro-units plus CHF micro-units computed at the day's
- * rate (ADR 0008, ADR 0011); the UI shows CHF with two decimals and never USD except in a
- * tooltip. Arithmetic mirrors `@forerunner/billing` (`formatAmount`: half-up, ties away from
+ * rate (ADR 0008, ADR 0011); the UI shows CHF with two decimals and never USD, a tooltip included
+ * (design section 5 rule 7; w8i-redo-words, W8i-wnc-usdtip). Arithmetic mirrors `@forerunner/billing` (`formatAmount`: half-up, ties away from
  * zero) without importing it, because billing pulls in Node-only modules.
  */
 
@@ -55,11 +55,6 @@ export function aboutChf(chfMicro: number): string {
 /** The display string for a Money value: CHF only, never "CHF 0.00" above zero (`chfWords`). */
 export function formatMoney(money: MoneyLike): string {
   return chfWords(money.chfMicro);
-}
-
-/** Tooltip text with the raw USD figure, the only place USD is ever shown. */
-export function moneyTooltip(money: MoneyLike): string {
-  return `USD ${formatAmount(money.usdMicro)} at the day's rate`;
 }
 
 /** 0..1 share of `spent` against `cap`; 0 when the cap is zero; clamps above 1 to 1. */

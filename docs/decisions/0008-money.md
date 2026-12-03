@@ -84,3 +84,10 @@ day's rate wherever a session's cap is read.
 Consequence: the USD a cap allows moves with the rate, never the CHF. The other CHF budgets
 (project, task, plan share, wrap-up line, and the default session cap the runtime keeps in USD)
 are not yet built this way; the report of w8i-fake-drift lists them for the session lead.
+
+Amendment of 2026-12-03 (w8i-redo-words, W8i-chf-sessiondefault): the default session cap is
+built this way too. A session with no budget of its own runs with CHF 5.00 at the day's rate
+(`defaultSessionCapUsdMicro` in `packages/billing`, the one helper the daemon, the commands and
+the cloud runner read), so the CHF 5.00 Settings says is what such a session may spend at any
+rate. The cloud runner's `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` stays an operator's explicit
+USD cap; unset, the runner uses the same default.

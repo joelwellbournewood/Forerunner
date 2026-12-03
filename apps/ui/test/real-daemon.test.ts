@@ -36561,9 +36561,15 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
           detail:
             "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.",
         });
-        expect((await client.projectSummary(site.id)).next).toContain(
+        const summary = await client.projectSummary(site.id);
+        expect(summary.next).toContain(
           `"${OFFLINE}": its pull request opens at your next Start once GitHub answers.`,
         );
+        // w8i-redo-words (W8h-wr7-oneplace): Next says it; the Last result beside it says the
+        // fact once, shorter (before: the same sentence in both).
+        const last = summary.lastSession?.summary ?? "";
+        expect(last).toContain(`Did 1 task: "${OFFLINE}". Its pull request waits for GitHub.`);
+        expect(last).not.toContain("opens at your next Start");
         const shown = JSON.stringify(await client.tasks(site.id));
         expect(shown).not.toMatch(/Failed|unreachable|127\.0\.0\.1|connection refused/);
       };
@@ -38466,12 +38472,17 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
       const callsBefore = calls();
       const said = async () => {
         const check = await client.startCheck(k.site.id);
+        // w8i-redo-words (W8h-st2-polish): the refusal says Redo, and the dialog no "Give your
+        // agent work first" (`holds`); before, "Nothing can run: no task is ready.".
+        const goneBlocked = `Nothing can run: the kept work of "${OFFLINE}" is gone; Redo it in Tasks.`;
         expect({
           blocked: check.blocked?.sentence ?? null,
+          holds: check.blocked?.holds ?? null,
           pullRequestsWaiting: check.pullRequestsWaiting,
           runnable: check.runnable,
         }).toEqual({
-          blocked: "Nothing can run: no task is ready.",
+          blocked: goneBlocked,
+          holds: "kept_gone",
           pullRequestsWaiting: [],
           runnable: [],
         });
@@ -38481,7 +38492,7 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
             () => null,
             (e: unknown) => describeError(e),
           );
-        expect(refused).toBe("Nothing can run: no task is ready.");
+        expect(refused).toBe(goneBlocked);
         expect(await k.rowOf(client)).toMatchObject({ label: GONE_LABEL, detail: GONE_DETAIL });
         expect((await client.task(k.offline.id)).task.display).toMatchObject({
           label: GONE_LABEL,
@@ -38491,10 +38502,15 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
         const summary = await client.projectSummary(k.site.id);
         expect(JSON.stringify(summary.next)).not.toContain(OFFLINE);
         const last = summary.lastSession?.summary ?? "";
+        // w8i-redo-words (W8h-st2-polish): the title once; before, 'Did 1 task: "X". "X": the
+        // work kept here for GitHub is not on this computer any more, ...'.
         expect(last.split("\n")[0]).toBe(
-          `Did 1 task: "${OFFLINE}". "${OFFLINE}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+          `Did 1 task: "${OFFLINE}". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.`,
         );
         expect(last).not.toContain("opens at your next Start");
+        // w8i-redo-words (W8h-st2-polish): the Overview no longer lists the change that is gone
+        // (before, "Changed by the last session: offline.md").
+        expect(summary.lastSession?.changedFiles ?? []).not.toContain("offline.md");
       };
       await said();
       // The daemon starts again on the same home: still nothing promised, the row unchanged.
@@ -38616,13 +38632,19 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
           label: THERE_LABEL,
           detail: THERE_DETAIL,
         });
-        // Next and the Last result (the laptop's session said "at your next Start") say where.
+        // Next says where (the laptop's session said "at your next Start"); the Last result beside
+        // it says the fact once, shorter (w8i-redo-words, W8h-wr7-oneplace: before, THERE_NEXT).
         const summary = await desk.client.projectSummary(k.site.id);
         expect(summary.next).toContain(THERE_NEXT);
         expect(JSON.stringify(summary.next)).not.toContain("opens at your next Start");
         const last = summary.lastSession?.summary ?? "";
-        expect(last.split("\n")[0]).toBe(`Did 1 task: "${OFFLINE}". ${THERE_NEXT}`);
+        expect(last.split("\n")[0]).toBe(
+          `Did 1 task: "${OFFLINE}". Its pull request waits for GitHub.`,
+        );
         expect(last).not.toContain("opens at your next Start");
+        // The session page, with no Next beside it, keeps where.
+        const page = (await desk.client.session(summary.lastSession?.id ?? "")).summary ?? "";
+        expect(page.split("\n")[0]).toBe(`Did 1 task: "${OFFLINE}". ${THERE_NEXT}`);
         expect(THERE_DETAIL.length).toBeLessThanOrEqual(100);
         // The desk made no model call.
         expect(desk.specialistCalls.length + desk.criticCalls.length).toBe(0);
@@ -40091,7 +40113,7 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
   const A = "Write the offline note in offline.md";
   const B = "Write the help page in help.md";
 
-  it("two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same", async () => {
+  it("two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same (B's promise in Next, its Last result shorter)", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-grouped-"));
     homes.push(home);
     const bare = join(home, "site.git");
@@ -40184,10 +40206,15 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
         `\\"${B}\\": its pull request opens at your next Start once GitHub answers. \\"${A}\\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
       expect(told).not.toContain("their pull requests open at your next Start");
-      // The Overview's Last result reads the same.
-      const last = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      // The Overview reads the same: B's promise in Next, and the Last result beside it says the
+      // fact shorter (w8i-redo-words, W8h-wr7-oneplace: before, the same sentence in both).
+      const overview = await client.projectSummary(site.id);
+      const last = overview.lastSession?.summary ?? "";
+      expect(overview.next).toContain(
+        `"${B}": its pull request opens at your next Start once GitHub answers.`,
+      );
       expect(last).toContain(
-        `"${B}": its pull request opens at your next Start once GitHub answers. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+        `"${B}": its pull request waits for GitHub. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
       expect(last).not.toContain(grouped);
     } finally {
@@ -42585,4 +42612,68 @@ describe("w8i-fake-drift, wave 8: the commands name their project by its words (
       await rt.close();
     }
   }, 60_000);
+});
+
+// w8i-redo-words, wave 8 (W8i-chf-sessiondefault, never cut: money; ADR 0008 point 2). A session
+// on a project with no session budget of its own runs with the default, CHF 5.00, its USD built at
+// the day's rate. Before, the daemon's default was a USD constant (USD 6.25, CHF 5.00 at 0.80)
+// while Settings and budget.set said CHF 5.00 at any rate: at 1.25 the Start dialog said CHF 7.81
+// and the session could spend CHF 7.81; at 0.70, CHF 4.38.
+describe("w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  for (const [rate, usdMicro] of [
+    ["0.70", 7_142_857],
+    ["0.80", 6_250_000],
+    ["1.25", 4_000_000],
+  ] as const) {
+    it(`at ${rate}: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate`, async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-session-default-"));
+      homes.push(home);
+      const day = await composeWithRolePlayer(
+        {},
+        {
+          env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: rate },
+          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      );
+      try {
+        const p = await day.client.createProject({ name: "Cap", goal: "A page" });
+        await day.client.createTask(p.id, {
+          title: "Write the note",
+          outcome: "the note is written",
+          acceptanceCriteria: [],
+          riskTier: 0,
+          priority: "medium",
+          status: "ready",
+          budgetUsdMicro: 0,
+        });
+        const row = (await day.client.settings({ scope: "project", scopeId: p.id })).find(
+          (s) => s.key === "project.session_cap",
+        );
+        expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(5_000_000);
+        expect((await day.client.startCheck(p.id)).sessionBudget).toEqual({
+          usdMicro,
+          chfMicro: 5_000_000,
+        });
+        const started = await day.client.startSession({
+          agentId: day.rt.agent.id,
+          projectId: p.id,
+          trigger: "manual",
+        });
+        const sessionId = started.session?.id ?? "";
+        expect(sessionId, JSON.stringify(started)).not.toBe("");
+        // The cap the session's budget hook stops at: CHF 5.00 at the day's rate.
+        expect((await day.rt.store.session.get(sessionId))?.budget_cap_usd_micro).toBe(usdMicro);
+        const shown = (await day.client.sessions({ projectId: p.id })).find(
+          (x) => x.id === sessionId,
+        );
+        expect(shown?.budgetCap).toEqual({ usdMicro, chfMicro: 5_000_000 });
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }, 120_000);
+  }
 });
