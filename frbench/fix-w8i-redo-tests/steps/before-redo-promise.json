@@ -1,0 +1,32 @@
+{
+  "label": "before",
+  "checks": [
+    {
+      "name": "the task is done after the first session",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "the start right after Redo promises the figure of a task with no sample",
+      "ok": true,
+      "detail": "It promised 1 task, about CHF 0.06. (cold CHF 0.06)"
+    },
+    {
+      "name": "the session page says the same figure where the task starts",
+      "ok": true,
+      "detail": "The coder started \"Write notes/a.txt with one line\" (about CHF 0.06)."
+    }
+  ],
+  "notes": [],
+  "projectId": "01a23d77-df2d-7791-9419-8be021372e34",
+  "cold": {
+    "usdMicro": 70000,
+    "chfMicro": 56000
+  },
+  "firstPromise": [
+    "It promised 1 task, about CHF 0.06."
+  ],
+  "secondPromise": [
+    "It promised 1 task, about CHF 0.06."
+  ]
+}

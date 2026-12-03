@@ -1,0 +1,125 @@
+{
+  "area": "w8i-redo-minor-b",
+  "branch": "fix/w8i-redo-minor-b",
+  "head_sha": "36099c3700a03364db961c291eacbc94fa436295",
+  "commits": [
+    {
+      "sha": "5038150994c95718c6a54d49e34cbc65fd5df822",
+      "subject": "inbox: an applied change says no \"Undo.\" as text; a paused card's cut replies are where it stopped (W8i-wnc-answered, W8i-tc-replycut)"
+    },
+    {
+      "sha": "36099c3700a03364db961c291eacbc94fa436295",
+      "subject": "tests: a Settings confirmation's Answered line is its sentence without the spoken Undo (W8i-wnc-answered)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review B1 (design section 5 rule 6: never \"Undo.\" as text). After W8i-wnc-answered, the Inbox Done line and the Answered list printed the change's sentence with its spoken \"Undo.\" as plain text and no link, for example \"Done: Raised the project budget for Birds from CHF 0.08 to CHF 3.00. 1 paused task is ready again: it runs at your next Start. Undo.\". A sibling had the same fault: a change confirmed on this PC (verdict confirmed, the card's own sentence; phase C leftover C-29) read \"Raised the monthly cap ... to CHF 250.00. Undo.\" under Answered. Root cause: changeCardOutcome in packages/runtime/src/daemon/request-words.ts returned card.applied and card.sentence as stored. Both are the executor's \"<description> Undo.\" sentence (packages/commands/src/commands/budget.ts:301, executor.ts:1931).",
+      "u_ids": [
+        "W8i-wnc-answered"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)' new case 'a change whose sentence ends in Undo: the Inbox's Yes and this PC's confirm say the change without 'Undo.' as text; also after the daemon starts again' (received '... to CHF 3.00. Undo.'). apps/ui/test/redo-minor-b-w8i.test.tsx W8i-wnc-answered at 375 and 1280 px (it had asserted the 'Undo.'; it now checks the Done line, the Answered line and that no 'Undo.' text is on the page, and it fails against the old request-words.ts). In the full UI suite, real-daemon 'a Settings confirmation says in the Answered list what came of it ... (phase C leftover C-29)' compared the line with the command's sentence word for word; it was changed for the design.",
+      "how": "A new withoutSpokenUndo in request-words.ts removes the trailing spoken \"Undo.\" from both the applied sentence (Inbox Yes) and the confirmed sentence (verdict confirmed) before cutWords. The stored card, the command result and the change log still keep the word for voice, and the Undo stays on Changes. The fake daemon words cards through the runtime's requestWords, so it follows with no change. Docs: maintainers/runtime.md, maintainers/apps.md, user-guide.md (which now also says the Undo is on Changes).",
+      "check_in_the_app": "In Settings, set a project's budget (it asks a yes), then answer Yes on its card in the Inbox. The green Done line reads 'Done: Set the project budget for <project> from no budget to CHF 3.00.' with no 'Undo.'. Open Answered: the same line, also with no 'Undo.'. Raise the monthly cap in Settings and confirm it on this computer: under Answered it reads 'Raised the monthly cap from CHF 150.00 to CHF 250.00.'. Restart the app: the lines are unchanged. The Changes page still offers Undo for each change. Live check: the same steps on the real model build, because the wording comes from the command executor and does not depend on the model."
+    },
+    {
+      "problem": "Review B2 (design section 5 rule 1: a card body is at most 2 sentences). A run that wrote no note and whose replies were cut off at their length limit paused at the project's budget. Its card body was three sentences, with the cut first: 'Two of its replies were cut off at their length limit (CHF 0.07). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.'. When the first sentence was a spend sentence (a session's budget), the cut was not said at all. Root cause: budgetCard in request-words.ts joined the cut sentence into the first sentence when the card had no list.",
+      "u_ids": [
+        "W8i-tc-replycut"
+      ],
+      "failing_test_before": "packages/runtime/test/budget-pause.test.ts 'w8i-redo-minor-b, wave 8: the budget card names a reply that was cut off (W8i-tc-replycut)': the runner case 'call 1 looks at the folder, call 2 is cut off ...' (changed: the body is two sentences, lists has the cut) and the new case 'the card's words: the cut under 'Where it stopped' with or without a spend sentence; the body at most two sentences' (lists was undefined). apps/ui/test/real-daemon.test.ts W8i-tc-replycut 'GET /inbox: the paused task's card says how many replies were cut ...' (changed the same way). apps/ui/test/redo-minor-b-w8i.test.tsx new describe '... a paused card names cut replies under 'Where it stopped', its body two sentences (W8i-tc-replycut)' at 375 and 1280 px (fails against the old source).",
+      "how": "When the run left no list of its own, budgetCard shows the cut sentence as the only item under 'Where it stopped' (shownLists). This matches the card of a run that wrote its note, where the cut is already the item after the note. The body keeps what happened and what is next, whatever the first sentence is (unsaid, a spend sentence, or the checks clause). The item is in the visible list, not under a collapsed Details, so the person sees what the cut replies cost without opening anything. Docs: maintainers/runtime.md, maintainers/apps.md, user-guide.md.",
+      "check_in_the_app": "Let a writer task's replies be cut at their length limit on a project with a small budget (live: a long single-file task on a budget of about CHF 0.08 with the real model). In the Inbox, the card titled '\"<task>\" paused before the project's budget ran out' has exactly two sentences in its body: 'It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.'. Below it, 'Where it stopped' lists 'Two of its replies were cut off at their length limit (CHF 0.07).' with the CHF the cut calls cost. Bench evidence: /tmp/frbench/fixup-w8i-redo-minor-b/steps/03-inbox-paused-card.png."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8i-ma-syncpage (carried over from the fixer's report): answeredPrCards pages through every answered decision card at each sync.",
+      "why": "Not part of the review's blocking findings, and this fixup did not touch it. The fixer's plan in their report still applies."
+    },
+    {
+      "problem": "Reviewer non-blocking notes: the merge-mode Done line is cut at 160 characters; old session-review cards can read a plural mismatch; the oneEstimateRead scope is inherited by SSE streams; the month-cap card buttons read 'approve on device' and 'reject'.",
+      "why": "These are non-blocking or pre-existing and outside the two blocking findings. I left them as they were and list them under new_problems for routing."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check (at 50381509)",
+      "result": "exit 0. Lint: 22 warnings, 0 errors. check-paths ok. Typecheck ok. Unit: 618 files, 6830 passed, 7 skipped. link-check ok (216 files). secret-scan clean (2423 files)."
+    },
+    {
+      "command": "pnpm docs:check --base claude/nifty-knuth-f9udt0",
+      "result": "ok (111 files)"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "First run: 1 failure, the C-29 real-daemon case. It compared the answered line with the command's sentence including ' Undo.' (a sibling of B1). I changed it for the design in 36099c37 and it passes. 135 files, 2121 tests, all others passed."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx tsc -p tsconfig.json --noEmit (after 36099c37)",
+      "result": "exit 0"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts (untracked config, not committed)",
+      "result": "exit 0: 47 passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped by their own conditions; 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files passed; 27 tests passed, 1 skipped"
+    },
+    {
+      "command": "failing-first checks: the area tests run against the old request-words.ts (git show HEAD:...), then the fix put back",
+      "result": "real-daemon B1 case: failed ('... CHF 3.00. Undo.'). redo-minor-b-w8i W8i-wnc-answered: 2 failed. budget-pause W8i-tc-replycut: 2 failed. redo-minor-b-w8i W8i-tc-replycut: 2 failed. All of them pass with the fix."
+    },
+    {
+      "command": "bench fixup-w8i-redo-minor-b (daemon 49606, UI 3206, --provider bench-api --api-key ok, FORERUNNER_BENCH_API_CUT='Write the heron page', _CUT_TIMES=9; stand-in only)",
+      "result": "Walk: project Birds; a budget of CHF 0.08 set through Settings' command and answered Yes in the Inbox UI, Done line 'Done: Set the project budget for Birds from no budget to CHF 0.08.'; task 'Write the heron page'; session started and stopped at the budget. Paused card body: 'It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.', with 'Where it stopped' listing 'Two of its replies were cut off at their length limit (CHF 0.07).'. Raised to CHF 3.00 and answered Yes: 'Done: Raised the project budget for Birds from CHF 0.08 to CHF 3.00. 1 paused task is ready again: it runs at your next Start.'. Monthly cap of 250 confirmed on this PC: Answered reads 'Raised the monthly cap from CHF 150.00 to CHF 250.00.'. No 'Undo.' text anywhere in the Inbox. Screenshots 01-06 in /tmp/frbench/fixup-w8i-redo-minor-b/steps. Bench stopped with stop.mjs --clean; its home is removed and steps/ is kept."
+    },
+    {
+      "command": "cargo checks",
+      "result": "not run: the desktop shell was not touched"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8i-redo-minor-b/steps/02-rc-inbox-after.png",
+      "/tmp/frbench/review-w8i-redo-minor-b/steps/06-inbox-after-yes.png",
+      "/tmp/frbench/review-w8i-redo-minor-b/steps/07-inbox-answered.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8i-redo-minor-b/steps/02-inbox-after-yes-0-08.png",
+      "/tmp/frbench/fixup-w8i-redo-minor-b/steps/03-inbox-paused-card.png",
+      "/tmp/frbench/fixup-w8i-redo-minor-b/steps/04-session-page.png",
+      "/tmp/frbench/fixup-w8i-redo-minor-b/steps/05-inbox-after-yes-3-00.png",
+      "/tmp/frbench/fixup-w8i-redo-minor-b/steps/06-inbox-answered.png"
+    ]
+  },
+  "tests_changed_for_design": [
+    {
+      "test": "apps/ui/test/redo-minor-b-w8i.test.tsx W8i-wnc-answered (375 and 1280 px)",
+      "why": "B1: the Yes line reads 'Done: Set who merges ... after review.' with no 'Undo.' as text. It had asserted '... after review. Undo.'."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'a Settings confirmation says in the Answered list what came of it ... (phase C leftover C-29)'",
+      "why": "B1's sibling: the answered line of a confirm is the command's sentence without its spoken ' Undo.'. The case also checks that the command result still ends in it for voice."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts W8i-tc-replycut 'GET /inbox: the paused task's card says how many replies were cut ...' and packages/runtime/test/budget-pause.test.ts W8i-tc-replycut runner case",
+      "why": "B2: the body is two sentences and the cut is the 'Where it stopped' list item. Before, the body was three sentences and lists was empty."
+    }
+  ],
+  "new_problems": [
+    "The merge-mode change's applied line is cut at 160 characters ('... once the critic…') in the Done line and Answered. A shorter applied sentence for settings.set merge_mode would read better (reviewer's non-blocking note, still open).",
+    "The monthly-cap 'approve on device' card's buttons are the raw lowercase options 'approve on device' and 'reject' (pre-existing, packages/commands/src/executor.ts:774).",
+    "A paused card of source 'project' offers only 'Open Settings' and 'Cancel task', with no Continue (pre-existing and by design for outer limits; noted from the walk)."
+  ],
+  "notes_for_other_areas": [
+    "withoutSpokenUndo (packages/runtime/src/daemon/request-words.ts) removes the executor's trailing spoken 'Undo.' from a change card's answered line, both the applied sentence (change_card.applied) and the confirmed one (card.sentence). The stored card, the command result's sentence and the change log keep the word for voice.",
+    "budgetCard: with no list of the run's own, a cut reply (reply_cut) is the only item under 'Where it stopped' (shownLists). The body stays at most two sentences in every case.",
+    "Suggested UPDATE-LOG line (2026-12-03, w8i-redo-minor-b review fixup): B1: an applied or confirmed change card's Done line and Answered line say the change without 'Undo.' as text. B2: a paused card's cut replies are listed under 'Where it stopped', and its body stays two sentences."
+  ]
+}

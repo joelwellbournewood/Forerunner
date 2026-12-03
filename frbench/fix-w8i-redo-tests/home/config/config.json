@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "profile": "default",
+  "timezone": "UTC",
+  "githubApiBase": "https://api.github.com",
+  "anthropicApiBase": "https://api.anthropic.com",
+  "repos": [],
+  "credentials": {
+    "github": false,
+    "anthropic": false,
+    "anthropicSubscription": false
+  },
+  "stateUrl": "sqlite:/tmp/frbench/fix-w8i-redo-tests/home/data/state.sqlite",
+  "setupAcknowledgedAt": "2026-12-03T19:53:15.809Z"
+}

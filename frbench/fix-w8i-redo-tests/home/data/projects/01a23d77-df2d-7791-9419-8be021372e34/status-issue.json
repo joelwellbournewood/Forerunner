@@ -1,0 +1,35 @@
+{
+ "v": 1,
+ "issue": null,
+ "pinned": null,
+ "commentId": null,
+ "sent": null,
+ "sentAt": null,
+ "pending": null,
+ "login": null,
+ "place": "not_yet",
+ "placeRepo": null,
+ "placeName": null,
+ "public": null,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-03T19:53:26.259Z",
+  "done": [
+   "Write notes/a.txt with one line"
+  ],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": null,
+ "oldPrChecked": false,
+ "guide": null,
+ "lastRead": null,
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "redone": [
+  "01a23d77-df51-7561-8cbd-bdc401a517b9"
+ ]
+}

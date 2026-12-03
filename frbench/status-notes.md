@@ -931,3 +931,9 @@
 - Worktrees -15, -16 removed; bench fix-w8i-redo-minor-b cleaned (steps kept).
 - Usage: no new rate-limit event; estimate ~40%.
 - Next: when the fixup ends, merge-7 (fix/w8i-redo-minor-b at the fixup head) onto 021c6770, bench merge-w42g 49616/3216. Area 8 starts after the fixup inside the W8i run.
+
+## Check-in 81 (20:04 UTC)
+- Area 7 fixup done (36099c37: B1 withoutSpokenUndo on applied/confirmed change card lines; B2 cut replies under 'Where it stopped', body two sentences). Saved runW8-W8i-fixup-w8i-redo-minor-b.json. Its leftovers were already routed (applied160, capbuttons); one by-design note added (route-w8i-mb-fixup-rest.cjs; w8i_leftovers 9).
+- merge-7 launched (wspi45ls5, wf_15a77607-587): fix/w8i-redo-minor-b 36099c37 onto 021c6770, bench merge-w42g 49616/3216, old-store money check at 0.80/1.25/0.70, walk of B1/B2.
+- Area 8 (w8i-redo-tests) fixing in worktree -18 at 77010836; it saw all 7 late items (syncpage, holdthinui, e2eguard, biome, zonesetting, inboxrace, stopallrace). Backup pushed.
+- Worktree -17 removed; fixup bench cleaned. Usage: no new event; estimate ~41%.
