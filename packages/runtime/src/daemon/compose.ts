@@ -2192,6 +2192,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         stop.projectId,
         ...waitingOf((row?.limits ?? {}) as Record<string, unknown>).map((w) => w.projectId),
       ]);
+      // w8i-carried-minor (W8i-tc-estlag, never cut): the card's figure from the estimates the
+      // Start dialog reads (a Redo since the session started is no sample any more).
+      await refreshEstimates();
       let estimateUsdMicro = 0;
       for (const projectId of projects) {
         const project = await store.project.get(projectId).catch(() => undefined);
@@ -5245,6 +5248,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (!w?.startable || !w.startLabel) return null;
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
+    // w8i-carried-minor (W8i-tc-estlag): whether a kept start has work, as the dialog reads it.
+    await refreshEstimates();
     const check = await startCheck(
       { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
       project.id,
@@ -6092,15 +6097,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       // D4 (d1109-oversize-start): the chat's start reads back the Start dialog's warning when
       // the session would take a task larger than its work budget; it never refuses it.
-      startWarning: async (projectId, budgetUsdMicro) =>
-        oversizedWarning(
+      // w8i-carried-minor (W8i-tc-estlag): from the estimates the Start dialog reads.
+      startWarning: async (projectId, budgetUsdMicro) => {
+        await refreshEstimates();
+        return oversizedWarning(
           await startCheck(
             { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
             projectId,
             budgetUsdMicro,
           ),
           chfPerUsd(),
-        ),
+        );
+      },
       // An answer by chat, voice, the palette or the phone applies at once, as the inbox
       // route's does (an approved plan starts its follow-up, ADR 0053). The answer stands
       // when the sync fails: the next sync (an answer, the poll, a restart) applies it.

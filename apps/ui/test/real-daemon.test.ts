@@ -41633,3 +41633,57 @@ describe("w8i-carried-minor, wave 8: the default monthly cap is stored again at 
     }
   });
 });
+
+// w8i-carried-minor, wave 8 (W8i-tc-estlag, never cut: money figures that can lag). The live
+// estimates were refreshed before the Start dialog, the plan card, every start check and a
+// session's start (w8i-tests-carried), but GET /costs/estimates (Settings' Performance view of how
+// close the estimates came) read the model as it stood: after a Redo it still counted the task's
+// sample that the Start dialog no longer used, until some other screen refreshed it.
+describe("w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag)", () => {
+  it("after a Redo, GET /costs/estimates no longer counts the task's sample, before any other screen is read; after it is done again it counts it once", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { tryIt: false });
+    try {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({ name: "Notes", goal: "Notes in files" });
+      const a = await client.createTask(project.id, {
+        title: "Write notes/a.txt with one line",
+        outcome: "notes/a.txt holds one line",
+        specialist: "coder",
+      });
+      const run = async () => {
+        const started = await client.startSession({ agentId, projectId: project.id });
+        const id = started.session?.id ?? "";
+        expect(id, JSON.stringify(started)).not.toBe("");
+        await eventually(
+          async () => !["running", "paused"].includes((await client.session(id)).status),
+          "the session to end (60 s)",
+          async () =>
+            (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+          60_000,
+        );
+        await settleSessions(rt);
+      };
+      const samplesOf = async () => {
+        const view = await client.costEstimates();
+        return {
+          overall: view.overall.samples,
+          ofA: view.recent.filter((s) => s.task_id === a.id).length,
+        };
+      };
+      await run();
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.status).toBe("done");
+      const done = await samplesOf();
+      expect(done.ofA).toBe(1);
+      // Redo: the task is ready again; no other screen is read before GET /costs/estimates.
+      const row = (await client.tasks(project.id)).find((t) => t.id === a.id);
+      await client.taskAction(a.id, { version: row?.version ?? 0, action: "redo" });
+      // Before: { overall: done.overall, ofA: 1 } until the Start dialog or a plan card was read.
+      expect(await samplesOf()).toEqual({ overall: done.overall - 1, ofA: 0 });
+      await run();
+      expect(await samplesOf()).toEqual(done);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+});

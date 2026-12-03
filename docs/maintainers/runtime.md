@@ -13071,3 +13071,17 @@ stored again at a new rate, and no other cap is raised' (made at 1.25 and starte
 rate; a cap the person set, then 1.25 and 0.70; the default lowered by its USD amount, then 0.70),
 and the W8h-wf6-capmigrate case 'a cap the person set ... stays as set' now asserts Settings and
 GET /me both say CHF 156.25 (before, Settings said the stored CHF 100.00).
+
+**Every reader of the live estimates reads them as the Start dialog does (W8i-tc-estlag, never cut).**
+w8i-tests-carried refreshed the live estimates (`refreshEstimates`: the tasks closed outside a
+session folded, a task Redo, Try again or Reopen opened again taken out) before the Start dialog,
+the plan card, every start check and a session's start. The other readers read the model as it
+stood: `GET /costs/estimates` (the Performance view's accuracy, server.ts) still counted a redone
+task's sample until another screen refreshed it. It refreshes first now, and so do compose's
+readers that call `startCheck` directly rather than `startCheckNow`: the credential ask card's
+figure (`RouterTaskBilling`'s `ask`), the kept start's label (`startKeptWhen`) and chat's start
+warning (`startWarning`; chat's plan already passed the start gate, which refreshes). The refresh
+is incremental (two indexed reads since its cursors), so a reader pays little. Test:
+real-daemon.test.ts 'w8i-carried-minor, wave 8: every reader of the estimates reads them as the
+Start dialog does' (a task done, Redo, GET /costs/estimates before any other screen: the sample
+is out; done again: counted once).

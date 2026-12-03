@@ -3964,7 +3964,12 @@ export function createDaemonApp(
   );
 
   // Estimate accuracy (spec I): what the Performance screen shows next to the cost view.
-  app.get("/costs/estimates", (c) => c.json(estimateAccuracyView(rt.estimates, rt.clock.nowIso())));
+  // w8i-carried-minor (W8i-tc-estlag, never cut): read as the Start dialog reads them. Before,
+  // after a Redo it still counted the task's sample until another screen refreshed the model.
+  app.get("/costs/estimates", async (c) => {
+    await refreshEstimates();
+    return c.json(estimateAccuracyView(rt.estimates, rt.clock.nowIso()));
+  });
 
   // Performance (spec D.7, D.19): per mode the time to first token and total time against
   // target, from the Run rows and the chat and voice turns of the window, and the effort in
