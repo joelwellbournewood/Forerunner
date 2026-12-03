@@ -12560,7 +12560,9 @@ written as bob on Ada's pull request makes the case fail.
 `reviewWorktreeHere(task)` (runner.ts `TaskExecutor`, pr-executor.ts). That method reads
 `prepareReview`'s own conditions without a checkout or any git or GitHub call: the task's
 worktree with its branch for a repository task, or the project's folder for a local one, else
-null. With it, a kept result counts as "only its review is left" only where that folder is on this
+null. Whether the task is a repository task is read from the project's `repos` (w8i-redo-minor-b,
+W8h-st2-reviewhere; before, a computer that knew no address for the project asked GitHub at every
+start check, see capabilities.md). With it, a kept result counts as "only its review is left" only where that folder is on this
 computer and its changed files hash as they were kept (`workHash`), which is exactly what
 `reviewOnlyResult` checks before the pass. The start check (`StartCheckDeps.reviewWorktreeHere`,
 wired in compose.ts), the runner's plan (`reviewWaits`) and `priceNow` all read it this way.
