@@ -1,0 +1,67 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+Nothing left. CHF 0.04.
+
+just now · Open the session · All 2 sessions
+
+Your files
+/tmp/frbench/fix-w8i-redo-words/home/data/projects/01a23bc6-1b3d-706a-8595-e02e063f626e/workspace
+Copy path
+
+Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quote page: Approved. (Robin, 3 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Nothing can run: no task is ready.
+
+Open Tasks
+
+Give your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example "add a task: write the README".
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.94.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Cancel
+Start

@@ -850,3 +850,14 @@
 - W8i area 4 (w8i-fake-drift) review PASSED (no blocking; claims checked: 4 of 5 chf-anchor cases fail on base, 9 unit and 17 fake cases fail on base; suites green; bench walk at 0.80, 1.25, 0.70). Saved runW8-W8i-review-w8i-fake-drift.json. Routed (route-w8i-fd-rest.cjs): W8i-fd-capmoneyusd (never cut, money: settings-view capMoney returns a stale usdMicro) to w8j-chf-budgets (6 items, all never cut); W8i-fd-docscheck, -fakearchived, -left36twin to w8i-redo-tests (17, 3 never cut); W8i-fd-requestid to w8i-redo-minor-a (9); notes to final_check_additions.w8i_leftovers; CHANGELOG suggestions to phaseG-notes (39). Never-cut list 68.
 - Early merge of fix/w8i-fake-drift started as workflow wrehxhkza (run wf_578eb9be-634, BASE b23f0e13, bench merge-w42d 49613/3213; old-store cap check at 0.80, 1.25, 0.70; docs check must not say 'nothing was checked'). Worktrees -9 and -10 removed.
 - W8i area 5 (w8i-redo-words) fix in worktree -11 at 7b1869da (merged fix/w8i-fake-drift in first, 6580d366): W8i-chf-sessiondefault done (d010ab4c: the default session budget is CHF 5.00 at the day's rate in every place), W8i-wnc-usdtip done, W8h-ghwd-lefttoothers done. Backed up as claude/nifty-knuth-f9udt0-backup/w8i-fix-w8i-redo-words.
+
+## 2026-12-03 12:05 UTC, W8i area 4 merged and pushed
+- Merge workflow wrehxhkza: fix/w8i-fake-drift (a992fa6c) merged as cc3f1f51 and pushed (b23f0e1..cc3f1f5, 14 commits, all signed; no conflicts: the branch started at area 3's tip a351b113, tree-identical to b23f0e1). Validation: audit (no high/critical), check 6765 (docs-check ok, 44 files), UI 2069, take-out case 3/3, integration 30, e2e 27, injection 108/108, approvals-web 59, Playwright 47, smoke 25/25. No migration; no desktop changes.
+- Old-store cap check (store made at b23f0e1, opened with cc3f1f5 at 0.80, 1.25, 0.70): a set cap CHF 100 and session budget CHF 8 read CHF 100.00 / CHF 8.00 at every rate (USD 125 / 80 / 142.86), 'Left this month: CHF 100.00', and a start over it refused in words and over the wire (409, 0 sessions); an untouched default reads CHF 150.00 at every rate and the old mark is taken off at start. Saved runW8-W8i-merge-4.json.
+- problems_left all already routed: default session budget (W8i-chf-sessiondefault, done in area 5 at d010ab4c), stale session_cap usdMicro (W8i-fd-capmoneyusd to W8j), the other budgets (W8j), CHANGELOG lines (phase G).
+- CI 391 (47101670896) and Desktop app 136 (47101671016) on cc3f1f5 running.
+
+## 2026-12-03 12:20 UTC, check-in 70
+- Usage: no usage event since 09:22 (27%); estimate about 31%.
+- CI 391 and Desktop app 136 on cc3f1f5 (W8i areas 1-4): audit, Docker review, image, gitleaks green; checks and both tauri builds running.
+- W8i area 5 (w8i-redo-words) fix in worktree -11 at fe44731d (10 commits after merging area 4: sessiondefault, usdtip, lefttoothers, gone mark words, od3-adr, ghw3-repeat, jt2-stale, doccomments, wr7-oneplace). Backed up. Journal copied.

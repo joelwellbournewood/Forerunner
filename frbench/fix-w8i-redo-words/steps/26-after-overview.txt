@@ -1,0 +1,48 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+Nothing left. CHF 0.04.
+
+just now · Open the session · All 2 sessions
+
+Your files
+/tmp/frbench/fix-w8i-redo-words/home/data/projects/01a23bc6-1b3d-706a-8595-e02e063f626e/workspace
+Copy path
+
+Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quote page: Approved. (Robin, 3 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

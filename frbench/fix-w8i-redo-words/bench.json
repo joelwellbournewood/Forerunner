@@ -1,0 +1,26 @@
+{
+  "name": "fix-w8i-redo-words",
+  "daemonUrl": "http://127.0.0.1:49584",
+  "uiUrl": "http://127.0.0.1:3184",
+  "home": "/tmp/frbench/fix-w8i-redo-words/home",
+  "token": "ia5l1a5eI-80YIsLhcr47_-QSvGvJ_LM",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49584,
+  "uiPort": 3184,
+  "pids": {
+    "daemon": 22484,
+    "ui": 22559
+  },
+  "daemonNodePid": 22498,
+  "projectsRoot": "/tmp/frbench/fix-w8i-redo-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8i-redo-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8i-redo-words/daemon.log",
+    "ui": "/tmp/frbench/fix-w8i-redo-words/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8i-redo-words/steps",
+  "startedAt": "2026-12-03T11:59:20.812Z",
+  "stoppedAt": "2026-12-03T12:00:21.231Z"
+}
