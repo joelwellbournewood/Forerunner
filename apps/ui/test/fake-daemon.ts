@@ -731,6 +731,13 @@ export interface FakeDaemonState {
    */
   runReview: Record<string, string>;
   /**
+   * w8i-fake-drift (W8h-wr7-fakeplanning), as the daemon's run fold: a running session in its
+   * planning phase, by session id (the bar's 'plans the session'); `continues` when it is the
+   * continuation of the person's session of `at` (W8g-sm2-runbar: 'goes on with your session of
+   * 10:00'). A test sets it; absent: no session plans.
+   */
+  runPlanning?: Record<string, { continues?: { at: string | null } }>;
+  /**
    * l4-starts-sessions (the review of run L4g), as the daemon's `plan.startedBy.continues`: the
    * session each Continue went on with, by the new session's id.
    */
@@ -2185,9 +2192,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       if (!project) continue;
       busy.add(project.id);
       const review = state.runReview[s.id];
-      const task = review ? null : s.currentTask;
+      const planning = state.runPlanning?.[s.id];
+      const task = review || planning ? null : s.currentTask;
       const runState: RunningView["state"] =
-        s.status === "paused" ? "stopping" : review ? "reviewing" : task ? "working" : "between";
+        s.status === "paused"
+          ? "stopping"
+          : planning
+            ? "planning"
+            : review
+              ? "reviewing"
+              : task
+                ? "working"
+                : "between";
       // CS-7, as the daemon: the running task on the credential its choice puts second, and
       // the tasks that wait for the person's answer on the ask card.
       const credential = state.runCredential[s.id];
@@ -2197,6 +2213,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         specialist: task?.specialist ?? null,
         ...(runState === "working" && credential?.on ? { on: credential.on } : {}),
         ...(credential?.asking ? { asking: credential.asking.count } : {}),
+        // W8h-wr7-fakeplanning (W8g-sm2-runbar), as the daemon: a continuation that plans says
+        // whose session it goes on with.
+        ...(runState === "planning" && planning?.continues
+          ? { continues: planning.continues }
+          : {}),
       };
       // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session says when it was
       // last seen.

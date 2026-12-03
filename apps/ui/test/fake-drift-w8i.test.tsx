@@ -370,3 +370,54 @@ describe("w8i-fake-drift, wave 8: the fake's commands name their project as the 
     );
   });
 });
+
+/**
+ * W8h-wr7-fakeplanning (W8g-sm2-runbar): the fake models a running session in its planning
+ * phase, so the run bar's words are tested in the UI's own suite too: 'Atlas · plans the session',
+ * and for the continuation of the person's session that waited, 'Atlas · goes on with your session
+ * of 10:00' (real twin: real-daemon.test.ts 'w8h-words-redo, wave 8' W8g-sm2-runbar case: the
+ * same text through GET /running). Before, a running session of the fake was working or between
+ * tasks, never planning.
+ */
+describe("w8i-fake-drift, wave 8: a running session in its planning phase on the run bar (W8h-wr7-fakeplanning)", () => {
+  const planningSession = (harness: Harness) => {
+    const base = harness.daemon.state.sessions[0] as (typeof harness.daemon.state.sessions)[number];
+    harness.daemon.state.sessions.push({
+      ...base,
+      id: "sess_plans",
+      projectId: "proj_atlas",
+      status: "running",
+      endedAt: null,
+      startedAt: new Date(Date.now() - 60_000).toISOString(),
+      currentTask: null,
+    });
+  };
+  it("a session that plans: 'Atlas · plans the session'", async () => {
+    const harness = createHarness();
+    planningSession(harness);
+    harness.daemon.state.runPlanning = { sess_plans: {} };
+    renderApp("/", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    await waitFor(() =>
+      expect(within(bar).getByTestId("run-text").textContent).toBe("Atlas · plans the session"),
+    );
+  });
+  it("the continuation of your session of 10:00, while it plans: 'Atlas · goes on with your session of 10:00'", async () => {
+    const harness = createHarness();
+    planningSession(harness);
+    harness.daemon.state.runPlanning = { sess_plans: { continues: { at: "10:00" } } };
+    renderApp("/", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    await waitFor(() =>
+      expect(within(bar).getByTestId("run-text").textContent).toBe(
+        "Atlas · goes on with your session of 10:00",
+      ),
+    );
+    const running = await harness.client.running();
+    expect(running.find((v) => v.sessionId === "sess_plans")).toMatchObject({
+      state: "planning",
+      what: "goes on with your session of 10:00",
+      text: "Atlas · goes on with your session of 10:00",
+    });
+  });
+});

@@ -4074,3 +4074,7 @@ These cases run the UI's own client against the real daemon (no UI source change
   several refused with `severalProjectsWords`, none named with no project open "No project is open; say which project
   it is for." (before: the exact name only, and "This computer has no such project." for every miss). Tests:
   fake-drift-w8i.test.tsx and its real twin in real-daemon.test.ts.
+- apps/ui/test/fake-daemon.ts `state.runPlanning` (W8h-wr7-fakeplanning): a running session in its planning phase, by
+  session id, as the daemon's run fold; GET /running says "plans the session", and with `continues: { at }` "goes on
+  with your session of 10:00" (W8g-sm2-runbar, the daemon's `runWhat`). Tests: fake-drift-w8i.test.tsx (the run bar
+  through the UI); the real twin is real-daemon.test.ts' W8g-sm2-runbar case.
