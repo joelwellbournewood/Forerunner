@@ -4258,7 +4258,7 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, five items, all never cut. Cut line: none (money).",
+      "size": "One area, 11 items, 10 never cut (money). Cut line: none for the never-cut items; the one minor item (W8i-mb-stateapichf) goes last.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
@@ -4344,7 +4344,7 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, four items, three never cut.",
+      "size": "One area, six items, three never cut. Never-cut items first.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
@@ -4381,7 +4381,7 @@
       ],
       "decisions": [
         "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-commitid, W8i-mb-phoneraw, W8i-mb-watchid, W8i-mb-modelid, W8i-mb-calibcode, W8i-mb-capbuttons, W8i-mb-applied160, W8i-mb-oldplural, W8i-mb-fakeceiling from w8i-redo-minor-b. Items in this order: W8i-mb-commitid, W8i-mb-phoneraw, W8i-mb-watchid, W8i-mb-modelid, W8i-mb-calibcode, W8i-mb-capbuttons, W8i-mb-applied160, W8i-mb-oldplural, W8i-mb-fakeceiling.",
-        "Session lead, 2026-12-03 22:20 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-takeoutdone."
+        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-takeoutdone."
       ],
       "u_entries": [],
       "root_causes": [
@@ -4399,7 +4399,7 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, nine minor items.",
+      "size": "One area, ten items, none never cut (words). Last W8j area: as many as room allows, in the listed order; say which were reached.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
@@ -4452,7 +4452,7 @@
       ],
       "decisions": [
         "Session lead, 2026-12-03 21:35 UTC (w8i-redo-tests rest): carried W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome from w8i-redo-tests (not reached there) and added W8i-rt-uitsc. Order: the three behaviour changes first (syncpage, watchheld, zonesetting), then the knobs and tests, then guards. Items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient, W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome, W8i-rt-uitsc.",
-        "Session lead, 2026-12-03 22:20 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient. The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest."
+        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient. The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest."
       ],
       "u_entries": [],
       "root_causes": [
@@ -4607,13 +4607,13 @@
         "w8j-chf-budgets",
         "w8j-quit-wait",
         "w8j-start-truth",
-        "w8j-plain-words",
-        "w8j-carried-rest"
+        "w8j-carried-rest",
+        "w8j-plain-words"
       ],
       "depends_on_sub_runs": [
         "W8i"
       ],
-      "note": "W8j (session lead, 2026-12-03 10:55 UTC (W8j chf)): one money area after W8i's merge: ADR 0008's CHF anchoring for every budget the person sets (project, task, credential caps, wrap-up), with a migration (the next free number) and one helper for the USD at the day's rate. Same rules as W8i. Fix agents: run pnpm check with DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 so the docs check runs in a worktree."
+      "note": "W8j (session lead, 2026-12-03 22:55 UTC (W8j launch)): five areas after W8i's merge (e40e2edb). Sequential, each from the branch of the one before; the session lead merges each area as soon as its review (and fixup) is done, and the end merge takes the last. Order by never-cut weight: w8j-chf-budgets (ADR 0008's CHF anchoring for every budget the person sets: project, task, credential caps, wrap-up; a migration with the next free number and one helper for the USD at the day's rate), w8j-quit-wait (Quit never cuts a push, and says what it waits for), w8j-start-truth (Start says only what is true), w8j-carried-rest (what W8i left: never-cut items first), w8j-plain-words (no ids, raw codes or USD in what the person reads). Never-cut items first in every area. Same rules as W8i. Fix agents: pnpm check finds its docs base itself since W8i-fd-docscheck; DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 is still fine. The Desktop app workflow now runs the UI and approvals-web unit tests in their own ui-unit job (W8i-win-jobtime)."
     }
   ],
   "merge_order": [

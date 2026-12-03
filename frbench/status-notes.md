@@ -954,7 +954,7 @@
 - Fixed: doubled 'Carried here' sentence on W8i-ma-zonesetting (2 removals per plan file); carry-w8i-zonesetting.cjs no longer appends twice.
 - W8j now 5 areas: chf-budgets 11 (10 nc), quit-wait 2 (1), start-truth 6 (3), plain-words 9, carried-rest 14.
 
-## Check-in 84 (22:11-22:25 UTC, 3 Dec)
+## Check-in 84 (22:11-22:15 UTC, 3 Dec)
 - Area 8 review (review:w8i-redo-tests): PASS, nothing blocking. Saved runW8-W8i-review-w8i-redo-tests.json. No fixup needed.
 - W8i's own end merge (merge:wave42, agent a558c1ac7d4d616a7) started in the main checkout: e40e2edb = merge of fix/w8i-redo-tests onto eabe4b6b; check passed, integration/e2e running. It does NOT include fix/w8i-win-pathsep, so a small merge of the path fix follows it.
 - Path fix: 5ab05aa7 on fix/w8i-win-pathsep (signed; repoPath = toPosix(relative()); a win32.relative case failed first on Linux with the Windows message; no siblings in area 7 or area 8 tests; apps.md line). Agent still validating. Backed up as claude/nifty-knuth-f9udt0-backup/w8i-win-pathsep (area 8 already at backup/w8i-redo-tests).
@@ -963,3 +963,10 @@
 - Worktrees -18 and -19 removed (clean; only the untracked playwright config in -19). Journals copied.
 - CI 47200440551 on eabe4b6b: all green incl. check (windows-latest). Desktop 47200440610: only the path test failed on Windows.
 - Usage: no new rate_limit_event; estimate ~44%.
+- 22:21 path fix finished: 5ab05aa7 (UI suite 2123 passed, apps/ui tsc ok, pnpm check 6830 passed). Report runW8-W8i-fix-w8i-win-pathsep.json. Worktree wf_644d71c3-27a-1 removed (clean); branch kept for merge-9 after W8i's end merge pushes.
+
+## 2026-12-03 ~22:50 UTC, W8i done; W8j started
+- W8i (task wrbr977q3, run wf_79365c51-005) completed: 20 agents, 0 errors. Its end merge (merge:wave42) merged area 8 (fix/w8i-redo-tests 95d5e62a) as e40e2edb and pushed (eabe4b6b..e40e2edb, 17 commits, signed). Suites: check 6844, integration, e2e 27, live 63 (keys unset), injection 114, CI-style unit and UI 2132, approvals-web 59, Playwright 47; smoke 25/25 on merge-w42 (49610/3210) plus redo-promise 3/3. Reports runW8-W8i-merge.json and runW8-W8i-result.json. All its problems_left already routed (carried items in w8j-carried-rest, quitwait in w8j-quit-wait, USD budgets in w8j-chf-budgets).
+- merge-9 launched (task wc948ax3a, run wf_57e01bd4-607): fix/w8i-win-pathsep 5ab05aa7 onto e40e2edb; check, UI suite, integration, e2e; no bench.
+- W8j: sub-run note rewritten for five areas and keys reordered by never-cut weight (set-w8j-subrun.cjs, idempotent; backup wave8-plan.json.bak-w8jlaunch): chf-budgets 11 (10 nc), quit-wait 2 (1), start-truth 6 (3), carried-rest 18 (3), plain-words 10 (0, last). Stale area sizes corrected. Args built with build-wave8-args.cjs W8j e40e2edb: wave 43, 5 keys, sequential, fixNotes for all 5 (checked). Launched as task w813eudlb, run wf_203c4758-f16 (ports 49620+, UI 3220+).
+- Owner asked when the feature bar (9 work, 7 fixed to re-check) changes: answered (at F with the real model, about 4-5 Dec, or after the Sunday reset); offered an early real-model re-check of the chat features W8j does not touch; dashboard v216 explains it under the bar.

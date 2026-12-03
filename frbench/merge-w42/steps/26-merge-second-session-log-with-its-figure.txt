@@ -1,0 +1,41 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes · session at 22:48
+Done
+Robin's agent
+Open the project
+All sessions
+Steps
+12
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Tasks in this session
+"Write notes/a.txt with one line"
+Done
+CHF 0.02
+
+Did 1 task: "Write notes/a.txt with one line". Nothing left. CHF 0.02.
+
+Read aloud
+Details
+Follow
+22:48
+You started the session with a budget of CHF 5.00.
+22:48
+The coder started "Write notes/a.txt with one line" (about CHF 0.02).
+22:48
+The coder finished "Write notes/a.txt with one line" (CHF 0.01).
+CHF 0.01
+22:48
+The critic accepted "Write notes/a.txt with one line".
+CHF 0.01
+22:48
+Session over: 1 done. CHF 0.02.

@@ -1,0 +1,90 @@
+{
+ "merged": [
+  "fix/w8i-words-nc (ef4b402e): already merged and pushed before this run (7544f563); git merge reported 'Already up to date'",
+  "fix/w8i-tests-carried (d8105e53): already merged and pushed (9ee71512); 'Already up to date'",
+  "fix/w8i-carried-minor (a351b113, with its fix-up): already merged and pushed (b23f0e13); 'Already up to date'",
+  "fix/w8i-fake-drift (a992fa6c): already merged and pushed (cc3f1f51); 'Already up to date'",
+  "fix/w8i-redo-words (fe44731d): already merged and pushed (537dc8e9); 'Already up to date'",
+  "fix/w8i-redo-minor-a (dc8d7dc4): already merged and pushed (2bd25d33); the Windows test fix fix/w8i-win-flake3 (f8d69d15) was also merged earlier (021c6770); 'Already up to date'",
+  "fix/w8i-redo-minor-b (36099c37, with its fix-up): already merged and pushed (eabe4b6b, which was origin's tip at the start); 'Already up to date'",
+  "fix/w8i-redo-tests (95d5e62a, 15 commits): merged in this run with git merge --no-ff --no-edit. The merge is e40e2edb, with parents eabe4b6b and 95d5e62a. I amended it with -S to add the Co-Authored-By and Claude-Session trailers, and it is signed. Its tree is identical to fix/w8i-redo-tests' tree, which the reviewer validated (git diff fix/w8i-redo-tests HEAD is empty)."
+ ],
+ "head_sha": "e40e2edb0cd4b609edf599224e7d218845ede1bf",
+ "pushed": true,
+ "conflicts_resolved": [
+  "None. The first seven areas were already in claude/nifty-knuth-f9udt0 and on origin (merged one by one earlier), so each of their merges was 'Already up to date'. fix/w8i-redo-tests already held everything on the branch except the merge commit eabe4b6b, so git merged it with no conflict. git grep -n '^<<<<<<< ' finds nothing."
+ ],
+ "integration_fixes": [],
+ "validation": [
+  {
+   "command": "pnpm install --frozen-lockfile",
+   "result": "exit 0 (lockfile up to date)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. Lint: 22 warnings, 0 errors (the same 22 as before). check-paths ok (1750 files). Typecheck ok. Unit: 620 files, 6844 passed, 7 skipped. docs-check named its base itself ('against origin/claude/nifty-knuth-f9udt0, the branch this work started from') and said ok (28 files). link-check ok (216 files). secret-scan clean (2432 files)."
+  },
+  {
+   "command": "node scripts/docs-check.mjs --base origin/claude/nifty-knuth-f9udt0",
+   "result": "docs-check: ok (28 files)"
+  },
+  {
+   "command": "node scripts/docs-check.mjs --base f8e8bb60 (the whole W8i sub-run, an extra check)",
+   "result": "docs-check: ok (274 files)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped (Postgres or live gated); 30 tests passed, 89 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files passed; 27 tests passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock env -u FORERUNNER_ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN -u ANTHROPIC_API_KEY pnpm --filter @forerunner/live test",
+   "result": "exit 0: 11 files passed, 4 skipped; 63 tests passed, 17 skipped (the live cases skip)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock env -u <live keys> pnpm test:injection",
+   "result": "exit 0, PASS: 114 cases (79 hostile, 35 controls), 114 passed, 0 failed, 0 controls flagged. The new record-021..024 and record-110/111 are included."
+  },
+  {
+   "command": "CI style: flock ... env -u GIT_CONFIG_*/GIT_EDITOR/GIT_ASKPASS/<live keys> HOME=<empty dir> FORCE_COLOR=1 pnpm test (no git identity)",
+   "result": "exit 0: 620 files, 6844 passed, 7 skipped"
+  },
+  {
+   "command": "CI style: cd apps/ui && flock ... (same env) pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 135 files, 2132 tests passed"
+  },
+  {
+   "command": "CI style: cd apps/approvals-web && flock ... (same env) pnpm test (it now runs in the new ui-unit job)",
+   "result": "exit 0: 11 files, 59 tests passed"
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock ... npx playwright test --config playwright.local.config.ts)",
+   "result": "exit 0: 47 passed (1.1m). I removed the local config afterwards; it was never committed and the tree is clean."
+  },
+  {
+   "command": "cargo fmt --check / clippy / test (apps/desktop/src-tauri)",
+   "result": "not run: no area of W8i touched apps/desktop (git diff --stat f8e8bb60 HEAD -- apps/desktop is empty). No state migration was added either."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found"
+  },
+  {
+   "command": "signature check: for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD); do git cat-file commit $c | grep -q '^gpgsig' || echo unsigned $c; done",
+   "result": "Printed nothing: all 17 commits to push (15 area commits, their branch's merge, and the merge e40e2edb) carry a signature. The push was a fast-forward from eabe4b6b."
+  },
+  {
+   "command": "git push -u origin claude/nifty-knuth-f9udt0",
+   "result": "eabe4b6b..e40e2edb pushed on the first try. git ls-remote matches HEAD."
+  }
+ ],
+ "smoke": "Bench merge-w42 ran on e40e2edb (the main checkout): daemon on 49610, UI on 3210, --fresh, default --provider bench. The first start refused port 49610, because a short-lived TIME_WAIT socket was on it. The port was free seconds later, and the same command then started. node scripts/bench/journeys/smoke.cjs merge-w42 passed 25 of 25 checks, with 0 findings and 0 recorded problems. Model calls were intake 1, specialist 9, critic 6 and chat 1, all on the stand-in at USD 0.000. The plan was approved and its 2 tasks were done in 1 session. The result is in /tmp/frbench/merge-w42/steps/smoke-result.json and the log in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/m42/smoke.log. As an extra check I ran area 8's new journey on the same bench: node scripts/bench/journeys/redo-promise.cjs merge-w42 merge passed all 3 checks. The start right after Redo said 'It promised 1 task, about CHF 0.02.', which equals the cold figure, and the session page gave the same figure. The figure is lower than on a fresh bench because the smoke run had already taught samples. The smoke journey needed no update. I stopped the bench with stop.mjs --name merge-w42 --clean: no process is left, the home is removed, steps/ is kept, and ports 49610 and 3210 are free.",
+ "problems_left": [
+  "Nothing is broken on the merged result: every suite above is green on e40e2edb. Windows CI has not been run here. It runs on the push, including the new ui-unit job in the Desktop app workflow, and the session lead should check that run.",
+  "Carried, not merge breaks (from the area reports, for the session lead): w8i-redo-tests not_done items W8h-ct8-tests, W8i-tc-watchheld (a behaviour change), W8i-wnc-tests, W8i-fd-fakearchived, W8i-fd-left36twin, W8i-rw-repeatcases, W8i-ma-zonesetting, W8i-f3-inboxrace/stopallrace, W8i-ma-syncpage, W8i-mb-holdthinui, W8i-mb-e2eguard and W8i-mb-biome (the 22 lint warnings stay). Also w8i-redo-minor-a's W8i-cm-quitwait (desktop shell), w8i-fake-drift's other USD-anchored budgets (project budget, task budgets, credential caps, plan share, wrap-up line) and w8i-words-nc's two decision patches (W8e-left-67 one-place, W8h-wf6-capmigrate sibling).",
+  "Reviewer non-blocking notes on area 8 that the session lead may want to route: (1) scripts/docs-check.mjs hardcodes this round's branch name in BASE_CANDIDATES (origin/claude/nifty-knuth-f9udt0 before origin/main), which goes stale after the round. (2) With ui-unit split from build in .github/workflows/desktop.yml, a run whose UI unit tests fail still uploads installers, so docs/setup-guide.md's 'A red run has no installers' is less true."
+ ]
+}

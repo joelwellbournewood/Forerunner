@@ -57,7 +57,7 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   console.log(P, AREA.key, JSON.stringify(to.counts), "W8j keys", JSON.stringify((d.sub_runs || []).find((x) => x.name === "W8j")?.keys));
 }
 
-// ===== REVIEW SECTION (session lead, 2026-12-03 22:20 UTC): review:w8i-redo-tests passed with nothing blocking
+// ===== REVIEW SECTION (session lead, 2026-12-03 22:14 UTC): review:w8i-redo-tests passed with nothing blocking
 // (runW8-W8i-review-w8i-redo-tests.json). Its non-blocking items are classed by the never-cut rule: a red run that still
 // uploads installers while the setup guide says it has none, a 'connected' pill that stays green with the service stopped,
 // and a Last result that may still read two pull requests waiting are false things the person reads: never cut, first in
@@ -96,7 +96,7 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
       a.counts = { items: a.items.length, never_cut: a.problems.filter((p) => /never cut\]/.test(String(p))).length };
       a.decisions = (a.decisions || []).filter((x) => !String(x).includes(RTAG));
       const mine = [...RNC, ...RMINOR].filter((i) => i.area === k).map((i) => i.id);
-      a.decisions.push(`Session lead, 2026-12-03 22:20 UTC ${RTAG}: from the area 8 review's non-blocking items: ${mine.join(", ")}.${k === "w8j-carried-rest" ? " The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest." : ""}`);
+      a.decisions.push(`Session lead, 2026-12-03 22:14 UTC ${RTAG}: from the area 8 review's non-blocking items: ${mine.join(", ")}.${k === "w8j-carried-rest" ? " The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest." : ""}`);
       if (k === "w8j-carried-rest") { a.size = `One area, ${a.items.length} items, ${a.counts.never_cut} never cut.`; a.title = "What W8i left: a red Desktop run never ships installers, a 'connected' pill and a Last result that say what is true, then the missing tests and fake drift, the press-time knobs, the Settings time zone row, the model watch's held call, and an Inbox sync that reads only what changed."; }
     }
     if (Array.isArray(d.triage)) {

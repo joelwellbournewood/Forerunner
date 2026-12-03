@@ -10170,7 +10170,7 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, five items, all never cut. Cut line: none (money).",
+      "size": "One area, 11 items, 10 never cut (money). Cut line: none for the never-cut items; the one minor item (W8i-mb-stateapichf) goes last.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
@@ -10256,7 +10256,7 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, four items, three never cut.",
+      "size": "One area, six items, three never cut. Never-cut items first.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
@@ -10293,7 +10293,7 @@
       ],
       "decisions": [
         "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-commitid, W8i-mb-phoneraw, W8i-mb-watchid, W8i-mb-modelid, W8i-mb-calibcode, W8i-mb-capbuttons, W8i-mb-applied160, W8i-mb-oldplural, W8i-mb-fakeceiling from w8i-redo-minor-b. Items in this order: W8i-mb-commitid, W8i-mb-phoneraw, W8i-mb-watchid, W8i-mb-modelid, W8i-mb-calibcode, W8i-mb-capbuttons, W8i-mb-applied160, W8i-mb-oldplural, W8i-mb-fakeceiling.",
-        "Session lead, 2026-12-03 22:20 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-takeoutdone."
+        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-takeoutdone."
       ],
       "u_entries": [],
       "root_causes": [
@@ -10311,7 +10311,7 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, nine minor items.",
+      "size": "One area, ten items, none never cut (words). Last W8j area: as many as room allows, in the listed order; say which were reached.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
@@ -10364,7 +10364,7 @@
       ],
       "decisions": [
         "Session lead, 2026-12-03 21:35 UTC (w8i-redo-tests rest): carried W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome from w8i-redo-tests (not reached there) and added W8i-rt-uitsc. Order: the three behaviour changes first (syncpage, watchheld, zonesetting), then the knobs and tests, then guards. Items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient, W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome, W8i-rt-uitsc.",
-        "Session lead, 2026-12-03 22:20 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient. The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest."
+        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient. The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest."
       ],
       "u_entries": [],
       "root_causes": [
