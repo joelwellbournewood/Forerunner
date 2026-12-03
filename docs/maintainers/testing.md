@@ -3882,3 +3882,16 @@ finds the branch this work started from' (a module changed without its doc fails
 in a checkout with the remote-tracking ref, and with only the local branch; with the doc it
 passes; no base fails), which failed before; the earlier case 'says what it needs when origin/main
 is not there' now expects exit 1.
+
+## The Redo-then-start bench journey (w8i-redo-tests, 2026-12-03)
+
+`scripts/bench/journeys/redo-promise.cjs <bench> <label>` (W8i-tc-refreshcase, with `--provider
+bench`): a project with one coder task, a session that does it, Redo on the task, then a second
+session started through `POST /sessions` with no Start dialog or start check read first. Its
+checks: the task is done after the first session; the second session's "It promised 1 task, about
+CHF x." names the figure the start check gave before anything ran (a task with no sample, since
+the Redo takes the run's own sample out); and the session page's line "The coder started
+"<title>" (about CHF x)." says the same figure. Steps and the result are in `<bench>/steps/`
+(`<label>-redo-promise.json`). The tests for the same order are apps/ui/test/real-daemon.test.ts's
+three cases for W8i-tc-refreshcase (POST /sessions, chat, the phone's Start); the journey shows it
+in the app.
