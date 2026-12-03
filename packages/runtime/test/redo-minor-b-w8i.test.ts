@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cutAtSentence } from "../src/session/cut-words.ts";
 import { type ResultFacts, sessionResultLines } from "../src/session/result.ts";
 
 /**
@@ -73,5 +74,40 @@ describe("w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8
         }),
       ),
     ).toEqual(['"Write quiet.txt with one line" is ready to continue.']);
+  });
+});
+
+/**
+ * W8i-tc-cutword (area 2 review NB4): `cutAtSentence` took the end of its slice for a sentence
+ * end, so a cut just after the dot of a file name ended inside the word with no mark ('... names
+ * notes/readme.' from 'notes/readme.txt'); a cut at a whole sentence gave no sign that it went on.
+ */
+describe("w8i-redo-minor-b, wave 8: a cut never ends inside a word and is always marked (W8i-tc-cutword)", () => {
+  it("a slice that ends just after the dot of a file name is no sentence end: the last whole sentence, marked", () => {
+    const text = "The guide is written. Its index names notes/readme.txt and the other notes too.";
+    expect(text.slice(0, 51).endsWith("notes/readme.")).toBe(true);
+    // Before: 'The guide is written. Its index names notes/readme.'
+    expect(cutAtSentence(text, 51)).toBe("The guide is written. …");
+  });
+
+  it("with no sentence end in reach, at the last whole word, marked", () => {
+    const text = "Its index file names notes/readme.txt and all the other notes in the folder.";
+    expect(text.slice(0, 34).endsWith("notes/readme.")).toBe(true);
+    // Before: 'Its index file names notes/readme.'
+    expect(cutAtSentence(text, 34)).toBe("Its index file names…");
+    const code = "Use e.g.the helper in lib/util.ts for each page and then the rest of the work.";
+    expect(code.slice(0, 31).endsWith("lib/util.")).toBe(true);
+    // Before: 'Use e.g.the helper in lib/util.'
+    expect(cutAtSentence(code, 31)).toBe("Use e.g.the helper in…");
+  });
+
+  it("a cut at a whole sentence says it went on (' …'), within the length; a text that fits is whole", () => {
+    const text =
+      "Step one is done. Step two adds the links to the guide. Step three checks them all.";
+    const cut = cutAtSentence(text, 60);
+    // Before: 'Step one is done. Step two adds the links to the guide.'
+    expect(cut).toBe("Step one is done. Step two adds the links to the guide. …");
+    expect(cut.length).toBeLessThanOrEqual(60);
+    expect(cutAtSentence(text, 200)).toBe(text);
   });
 });

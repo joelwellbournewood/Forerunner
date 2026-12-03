@@ -1611,7 +1611,9 @@ ran out' with what it spent ("It spent CHF 0.31 of its budget of CHF 0.40."), th
 stopped and what is left in its own words, each point whole on its own line (**Where it
 stopped**: "contact.html has the form."; **Left to do**: "check the links"; three at most, then
 "and 2 more"; a long point shows whole up to about 400 characters, a longer one up to its last
-whole sentence, and the session that continues the task reads each point whole), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
+whole sentence followed by " …" so you see it goes on (a dot inside a file name such as
+"notes/readme.txt" never ends it), and the session that continues the task reads each point
+whole), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
 the same amount again or at least its estimate, and starts a session at once that goes on from
 where it stopped) and **Cancel task**. At a session's budget Continue asks for what the work left
 needs to fit a session ("Starts a session now with CHF 3.00; without it, your next Start takes

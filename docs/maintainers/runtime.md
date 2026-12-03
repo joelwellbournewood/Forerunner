@@ -2471,7 +2471,12 @@ budget-stop; the owner's decision of 2026-11-02).**
   fake daemon bundles the card words); the continuing brief quotes each item whole up to 1000
   (`task-context.ts`), and the budget card shows one whole up to 400 (`request-words.ts`
   `LEFT_ITEM_SHOWN`; before 220), a longer one at its last whole sentence (real-daemon "the budget
-  card shows a long 'Left to do' item whole", `where-last-run-stopped.test.ts`).
+  card shows a long 'Left to do' item whole", `where-last-run-stopped.test.ts`). w8i-redo-minor-b
+  (W8i-tc-cutword): a sentence ends only where a space follows it in the whole text, so the end
+  of the slice is no sentence end (before, a cut just after a file name's dot ended inside the word
+  with no mark: '... names notes/readme.' from 'notes/readme.txt'), and a cut at a whole sentence
+  is marked `CUT_SENTENCE_MARK` (" …"; before, it gave no sign that it went on); the length stays
+  within `max`. Tests: `test/redo-minor-b-w8i.test.ts`, the two cases above.
 - w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): a paused run's card names its replies cut off
   at their length limit. The executor counts the run's `reply_cut` events and their calls' cost
   into its handoff (`RunHandoff.replyCut`, `{ times, costUsdMicro }`, kept in the run's `{ handoff }`

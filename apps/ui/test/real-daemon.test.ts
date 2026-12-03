@@ -41562,10 +41562,12 @@ describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' i
       );
       const left = card?.lists?.find((l) => l.label === "Left to do")?.items ?? [];
       expect(left[0]).toBe(medium);
-      // Steps 5 to 9 fit in 400 characters (374); step 10 would not (451).
-      expect(left[1]).toBe(steps(5, 5));
+      // Steps 5 to 9 fit in 400 characters (374); step 10 would not (451). w8i-redo-minor-b
+      // (W8i-tc-cutword): the cut item says it went on (" …"); before, it ended at step 9 with
+      // no sign of the rest. An item shown whole has no mark.
+      expect(left[1]).toBe(`${steps(5, 5)} …`);
       expect(left[1]?.length).toBeLessThanOrEqual(400);
-      expect(JSON.stringify(card?.lists)).not.toContain("…");
+      expect(left[0]).not.toContain("…");
     } finally {
       await settleSessions(rt);
       await rt.close();
