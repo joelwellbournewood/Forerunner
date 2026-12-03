@@ -76,7 +76,7 @@ sessions are stopped "Ready: 3 tasks. Sessions are stopped.", the bar at the top
 Claude key: "Planning failed: Claude is not connected" with **Connect Claude**), or "You
 rejected the plan. Nothing was written." with **Draft a new plan**; "Done: all 7 tasks. Your
 files: <folder>". On a repository, done work whose pull request is not merged yet is named:
-"Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview." with
+"Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview." with
 **Open Overview** (a pull request that waits for a commit in its task's folder, was closed,
 could not be rebuilt or has a failed check needs you there, and is never said to wait to be
 merged). The project's page has the reason in full. Home and the project pages follow
@@ -164,10 +164,13 @@ shared database or server. You meet on GitHub:
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. The project's header counts only opened pull requests as waiting for your
-   Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
-   to merge, and 1 opens at your next Start once GitHub answers.'). It names Forerunner's docs
-   pull request apart from your tasks' ('1 pull request and the docs one wait for you to
-   merge.'), so its count is the one the Last result gives for the session (2026-12-02).
+   Merge and says the others in the same line ('Done: all 2 tasks. 2 pull requests open at your
+   next Start once GitHub answers.'). It names Forerunner's docs pull request apart from your
+   tasks' ('1 pull request and the docs one wait for you to merge.'), so its count is the one the
+   Last result gives for the session (2026-12-02). When all of that would make the line longer
+   than one short sentence, it gives one count ('Done: all 2 tasks. 3 pull requests and 1 task
+   wait for you on the Overview.'), and the Overview names each; a pull request that takes work
+   out and waits for your Merge is counted there too (2026-12-03).
    Your session's one Update in the Inbox names a task it left for another pull request or for
    GitHub after what it did ('Team site: did 1 task: "Write the news page". "Write the about
    page" waits for ada's pull request #3, which does the same work.') (2026-12-02).

@@ -12449,7 +12449,7 @@ describe("polish-words, wave 13", () => {
     // never as waiting to be merged (before: "Done: all 3 tasks. 1 pull request waits for you to
     // merge.").
     expect(line?.text).toBe(
-      "Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.",
+      "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview.",
     );
     expect(line?.action?.to).toBe(`/projects/${project.id}`);
   });
@@ -15317,7 +15317,7 @@ describe("w15-words, wave 15 run B", () => {
         (await client.tasks(project.id)).map((t) => `${t.title}=${t.display?.label}`).join(", ");
       expect((await client.project(project.id)).statusLine, await labels()).toMatchObject({
         kind: "done",
-        text: "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 needs you on the Overview.",
+        text: "Done: all 2 tasks. 1 pull request and 1 task wait for you on the Overview.",
         action: overview,
       });
       // A closed pull request does not wait to be merged.
@@ -15329,7 +15329,7 @@ describe("w15-words, wave 15 run B", () => {
       });
       const line = (await client.project(project.id)).statusLine;
       expect(line?.text).toBe(
-        "Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.",
+        "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview.",
       );
       // Home says the same.
       expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
@@ -33494,6 +33494,28 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
         "Left 1 reviewed pull request for you to merge.",
       );
+
+      // w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): the docs pull request is merged on
+      // GitHub. The Overview's listing no longer offers it, and the project's screens are told
+      // at once, so the header reads that listing's count. Before, no event: the header kept
+      // "... and the docs one wait ..." until something else made it read again.
+      const docsPr = open.find((p) => p.head.ref === "fr/docs-scaffold");
+      expect((await host.mergePullRequest(repo, docsPr?.number ?? 0)).merged).toBe(true);
+      const told: string[] = [];
+      const onProject = (e: { id?: string }) => {
+        if (e.id) told.push(e.id);
+      };
+      rt.events.on("project", onProject);
+      try {
+        const after = (await client.projectPullRequests(project.id)).waiting;
+        expect(after.map((r) => r.kind)).toEqual(["task"]);
+        expect(told).toContain(project.id);
+      } finally {
+        rt.events.off("project", onProject);
+      }
+      expect((await client.project(project.id)).statusLine?.text).toBe(
+        "Done: all 1 task. 1 pull request waits for you to merge.",
+      );
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -39494,8 +39516,10 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
         "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · pull request opens once GitHub answers",
       );
       const overview = { kind: "link", label: "Open Overview", to: `/projects/${site.id}` };
-      const both =
-        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.";
+      // w8i-redo-minor-a (W8h-wr7-doneline): within 80 characters, one count sentence; the
+      // Overview's Next says when the kept one opens. Before: '... 1 pull request waits for you
+      // to merge, and 1 opens at your next Start once GitHub answers.' (108).
+      const both = "Done: all 2 tasks. 2 pull requests wait for you on the Overview.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,

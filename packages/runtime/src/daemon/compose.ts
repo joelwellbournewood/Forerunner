@@ -3383,6 +3383,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       );
       copyRefreshes.add(refresh);
     },
+    // w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): the header reads the listing's docs count.
+    docsCounted: (projectId) => events.emit("project", { id: projectId }),
     // merged-actions: "Open this version" of a waiting pull request, beside the copy and under
     // its lock (`ProjectDocs.previewPullRequest`).
     previews: docs,

@@ -703,7 +703,12 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   // recommendation (b), built meanwhile: taken-out tasks still count as done).
   if (total > 0 && done === total) {
     const labels = input.tasks.map((t) => input.displays.get(t.id)?.label ?? "");
-    const takenOut = labels.filter((l) => /^Taken out in #\d+/.test(l)).length;
+    // w8i-redo-minor-a (W8h-wr7-doneline): a take-out whose pull request waits for the person's
+    // Merge ("Taken out in #9 (waiting for you to merge)") is counted with the pull requests that
+    // wait for Merge, as the Overview lists it; only one that is merged counts as taken out.
+    // Before, it counted as taken out and nothing waited, by the line.
+    const takenOut = labels.filter((l) => /^Taken out in #\d+$/.test(l)).length;
+    const takeOutPrs = labels.filter((l) => /^Taken out in #\d+ \(/.test(l)).length;
     // W8a-left-8: one rule for the header and the Overview's group: the task pull requests and
     // the docs pull requests that wait for the person's Merge (before: tasks only, so the header
     // said 5 while the group listed 6 with the plan's docs pull request).
@@ -711,7 +716,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // docs ones said apart, so the header counts what the Last result counts ("Left 1 reviewed
     // pull request for you to merge"). Before: "Done: all 1 task. 2 pull requests wait for you to
     // merge." beside it, the docs pull request in the 2 and nowhere named.
-    const taskPrs = labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length;
+    const taskPrs = labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length + takeOutPrs;
     const docsPrs = input.docsWaiting ?? 0;
     // W15B-12: accepted work that waits on the person in another way (its folder, a conflict, a
     // closed pull request, one that could not be rebuilt, a failed check) counts too, said as
@@ -724,11 +729,10 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // "Done: all 2 tasks. 1 pull request waits for you to merge." and nothing of the other.
     const opensHere = labels.filter((l) => l === PR_WAITS_LABEL).length;
     const opensThere = labels.filter((l) => l === PR_WAITS_THERE_LABEL).length;
-    // "1 pull request waits for you to merge, and 1 opens ..."; after anything else (the docs
-    // pull request alone included: fixup-w8h-words-redo), named.
-    const pr = (n: number) => (taskPrs ? `${n}` : plural(n, "pull request", "pull requests"));
+    // w8i-redo-minor-a (W8h-wr7-doneline, design section 5 rule 3): every count with its noun.
+    // Before, after a pull-request count: "..., and 1 opens ...", "..., and 2 need you ...".
     const opens = (n: number, where: string) =>
-      n ? `${pr(n)} ${n === 1 ? "opens" : "open"} ${where}` : "";
+      n ? `${plural(n, "pull request opens", "pull requests open")} ${where}` : "";
     // fixup-w8h-words-redo (W8h-wf6-prcount, review blocking): the tasks' and the docs pull
     // requests in one clause, so the plain line stays within 80 characters (design §5 rule 1):
     // "1 pull request and the docs one wait for you to merge"; alone, "The docs pull request
@@ -744,9 +748,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
         ? `${docsAlone} ${docsPrs === 1 ? "waits" : "wait"} for you to merge`
         : "";
     const others = needYou
-      ? taskPrs
-        ? `${needYou} ${needYou === 1 ? "needs" : "need"} you on the Overview`
-        : `${plural(needYou, "task needs", "tasks need")} you on the Overview`
+      ? `${plural(needYou, "task needs", "tasks need")} you on the Overview`
       : "";
     // w8h-words-redo (W8h-wf6-headeropens, never cut): the same words as Next and the drawer.
     // Once GitHub answers, the kept pull request opens only at the person's next Start; before,
@@ -761,14 +763,35 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
         ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`
         : (parts[0] ?? "")
       : "";
-    const merges = joined ? ` ${joined.charAt(0).toUpperCase()}${joined.slice(1)}.` : "";
+    const sentence = (s: string) => (s ? ` ${s.charAt(0).toUpperCase()}${s.slice(1)}.` : "");
+    const merges = sentence(joined);
+    // w8i-redo-minor-a (W8h-wr7-doneline, design section 5 rule 1): a line that would pass 80
+    // characters says one count sentence, every pull request and every task that waits for the
+    // person; the Overview names each. Before: up to about 140 characters ("Done: all 2 tasks. 1
+    // pull request and the docs one wait for you to merge, and 1 opens at your next Start once
+    // GitHub answers.").
+    const prsAll = taskPrs + docsPrs + opensHere + opensThere;
+    const counts = [
+      prsAll ? plural(prsAll, "pull request") : "",
+      needYou ? plural(needYou, "task") : "",
+    ].filter(Boolean);
+    const one = counts.length === 1 && prsAll + needYou === 1;
+    const short = sentence(
+      counts.length
+        ? `${counts.join(" and ")} ${one ? "waits" : "wait"} for you on the Overview`
+        : "",
+    );
     const head = `Done: all ${plural(total, "task")}`;
-    const withTakenOut = `${head}${takenOut ? `; ${takenOut} taken out` : ""}.${merges}`;
+    const taken = takenOut ? `; ${takenOut} taken out` : "";
+    // fixup-w8h-words-redo: the taken-out count (the person's own Take this work out, said on
+    // each such task's row) is said while the line has room; what waits for the person stays.
+    const text =
+      [`${head}${taken}.${merges}`, `${head}.${merges}`, `${head}${taken}.${short}`].find(
+        (t) => t.length <= STATUS_MAX,
+      ) ?? `${head}.${short}`;
     return {
       kind: "done",
-      // fixup-w8h-words-redo: the taken-out count (the person's own Take this work out, said on
-      // each such task's row) is said while the line has room; what waits for the person stays.
-      text: withTakenOut.length <= STATUS_MAX ? withTakenOut : `${head}.${merges}`,
+      text,
       action: merges
         ? {
             kind: "link",

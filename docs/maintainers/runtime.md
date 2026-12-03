@@ -7651,7 +7651,7 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   meanwhile). W15B-12: a done task whose accepted work waits on the person in any other way
   (`needsYouAfterAccept` in `task-words.ts`: `OWED_FOLDER_LABEL`, "Accepted · conflicts with
   main", every `LEFT_TO_YOU_LABELS` label) counts too, never as waiting to be merged: "Done: all 3
-  tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.", or alone "Done:
+  tasks. 1 pull request and 2 tasks wait for you on the Overview." (W8h-wr7-doneline), or alone "Done:
   all 2 tasks. 1 task needs you on the Overview.", with Open Overview (before, "Done: all 2 tasks."
   while #3 waited for a commit in its folder); a merge that goes on by itself (merging, waiting
   for its checks or for GitHub) is not counted. Then paused or draft work. The task words are `taskDisplay`'s, so the
@@ -12767,6 +12767,22 @@ Open Tasks (kind `waiting`), after the Ready branches (a task that can run still
 the counts; before, "0 of 2 done". Tests: project-status.test.ts "w8h-words-redo, wave 8: the line
 when every task waits for GitHub"; real-daemon.test.ts "w8g-github-work, wave 8: a task that waits
 for GitHub says so on its row and in Next" (GET /projects/:id and GET /projects).
+
+w8i-redo-minor-a (2026-12-03, W8h-wr7-doneline; design section 5 rules 1 and 3): every count in the
+Done line has its noun ("2 tasks need you on the Overview", "1 pull request opens ...": before, "and
+2 need you", "and 1 opens" after a pull-request count), and the line stays within `STATUS_MAX` (80):
+the full clauses while they fit, then without the taken-out count, then one count sentence, "Done:
+all 2 tasks. 3 pull requests and 1 task wait for you on the Overview." (every pull request that
+waits for Merge or has not opened, and every task that needs the person; Next and the Overview's
+groups name each). Before, a mix reached about 140 characters. A take-out pull request that waits
+for Merge ("Taken out in #9 (waiting for you to merge)") counts with the pull requests that wait
+for Merge, as the Overview lists it; only a merged take-out counts as "taken out". The header's
+docs count is the last listing's (`docsWaiting`), and a listing that changes it now tells the
+project's screens (`ProjectPullRequestsDeps.docsCounted`, compose emits `project`), so the header
+reads that count at once. Tests: project-status.test.ts "w8i-redo-minor-a, wave 8: the Done line
+within 80 characters" (exact text; every mix up to 99 tasks within 80 with a noun on every count);
+real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
+screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
 
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
