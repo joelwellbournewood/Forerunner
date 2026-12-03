@@ -50,7 +50,7 @@ import { countsList } from "../session/counts.ts";
 import { CREDENTIAL_ASK_KEY } from "../session/credential-ask.ts";
 import { CREDENTIAL_REFUSED_KEY, goesOnAtWords } from "../session/credential-wait.ts";
 import { runCapOf } from "../session/executor.ts";
-import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
+import { lastResultBesideNext, PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import { aboutWords, moneyWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { recordPlaceOf } from "../session/person-questions.ts";
@@ -662,6 +662,7 @@ export async function projectSummary(
     waitText?.endsWith("; then your session goes on.") && shownLast.includes(waitText)
       ? waitText
       : null;
+  const shownNext = facts?.startMissedNext ? [facts.startMissedNext, ...nextLines] : nextLines;
   return {
     goal: p.goal,
     stage: p.stage,
@@ -669,7 +670,8 @@ export async function projectSummary(
       ? {
           id: s.last_session.id,
           endedAt: s.last_session.ended_at,
-          summary: shownLast,
+          // w8i-redo-words (W8h-wr7-oneplace): a waiting pull request is said once, in Next.
+          summary: lastResultBesideNext(shownLast, shownNext),
           stopReason: s.last_session.stop_reason,
           changedFiles,
           ...(since.length ? { since } : {}),
@@ -678,7 +680,7 @@ export async function projectSummary(
       : null,
     nextSteps: joinedTo ? [] : next,
     // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, first.
-    next: facts?.startMissedNext ? [facts.startMissedNext, ...nextLines] : nextLines,
+    next: shownNext,
     openQuestions: s.open_questions ?? 0,
     spend: money(spend.usd_micro, chfPerUsd),
     spoken,

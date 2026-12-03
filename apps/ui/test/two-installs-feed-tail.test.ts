@@ -4942,7 +4942,7 @@ describe("w8h-github-words, wave 8: each of Bob's sessions is told after a first
  * is still to open); the Session page's summary is the same text, after a restart too.
  */
 describe("w8h-github-words, wave 8: the Last result says a done task's pull request waits for GitHub (W8g-ghw2-lastresult)", () => {
-  it("memory: GitHub stops answering Bob while his coder works; his Last result and Session page say '\"X\": its pull request opens at your next Start once GitHub answers.' and never 'Nothing left.', after a restart too", async () => {
+  it("memory: GitHub stops answering Bob while his coder works; his Session page and Next say '\"X\": its pull request opens at your next Start once GitHub answers.', his Last result 'Its pull request waits for GitHub.', never 'Nothing left.', after a restart too", async () => {
     const two = await composeTwo({ host: "memory" });
     const { bob } = two;
     try {
@@ -4975,13 +4975,19 @@ describe("w8h-github-words, wave 8: the Last result says a done task's pull requ
       await settleSessions(bob.rt);
       const said = prWaitsNext(TITLE);
       const expectSaid = async () => {
-        const last = (await bob.client.projectSummary(made.id)).lastSession?.summary ?? "";
+        const summary = await bob.client.projectSummary(made.id);
+        const last = summary.lastSession?.summary ?? "";
         const page = (await bob.client.session(sessionId)).summary ?? "";
         for (const text of [last, page]) {
           expect(text, await statuses()).toContain(`Did 1 task: "${TITLE}".`);
-          expect(text.split(said).length - 1, text).toBe(1);
           expect(text).not.toContain("Nothing left.");
         }
+        // The session page says it once; on the Overview, Next says it and the Last result
+        // beside it says the fact shorter (w8i-redo-words, W8h-wr7-oneplace: before, both).
+        expect(page.split(said).length - 1, page).toBe(1);
+        expect(summary.next).toContain(said);
+        expect(last).toContain(`Did 1 task: "${TITLE}". Its pull request waits for GitHub.`);
+        expect(last.split(said).length - 1, last).toBe(0);
       };
       await expectSaid();
       await bob.restart();

@@ -13296,6 +13296,18 @@ each held task's line again ('"X" is done in bob's merged pull request #N: mark 
 in session after session). Test: apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-words, wave
 8: a held task's line is said once in the log, not at every Start'.
 
+**A waiting pull request is said once on the Overview (w8i-redo-words, W8h-wr7-oneplace, 2026-12-03).**
+GET /projects/:id/summary (views.ts) reads the Last result beside Next with `lastResultBesideNext`
+(session/github-wait.ts), after `resultAfterWait`'s own rewrites (which look for the full
+sentence): a waiting pull request's sentence Next says word for word (`prWaitsNext`,
+`prWaitsThereNext`) becomes 'Did 1 task: "X". Its pull request waits for GitHub.' right after
+the Did line, else '"X": its pull request waits for GitHub.'; Next keeps when and where it opens.
+The stored text, the session page, the Inbox's Update line, chat and Read aloud keep the full
+sentence (no Next beside them). Before, the Overview said '"X": its pull request opens at your next
+Start once GitHub answers.' in both. Tests: real-daemon.test.ts 'GET /projects/:id/tasks and
+/summary: ...' (W8f-left-1's case, now also on the Last result), 'holdgone, two computers' and the
+grouped holdgone case, two-installs-feed-tail.test.ts 'GitHub stops answering Bob ...'.
+
 **Every doc comment sits on its member (w8i-redo-words, W8h-st2-doccomments, 2026-12-03).**
 A doc comment followed at once by another documents nothing. compose.ts's orphans went back to
 their members (`composeRuntime`, `refuseRemovedProject`, `credentialWaits`, `continuations`), as

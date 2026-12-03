@@ -2595,6 +2595,9 @@ is ready)."
   Start that found the hold; later Starts keep that line under Details while Next and the
   task's row still say it. If the hold changes (another pull request, or it was merged), the
   log says it again.
+- When a task's pull request waits for GitHub, the Overview says when it opens once, under
+  **Next**; the Last result beside it says only 'Its pull request waits for GitHub.' The
+  session's own page still says the whole sentence.
 - In Settings, if you close a change dialog right after **Yes**, the row shows the new value
   as soon as the change is made; before, it kept the old value until you opened Settings again.
 - When sessions are stopped and a project's Continue waits for a reset on another day, the bar

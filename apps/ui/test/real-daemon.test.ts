@@ -36561,9 +36561,15 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
           detail:
             "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.",
         });
-        expect((await client.projectSummary(site.id)).next).toContain(
+        const summary = await client.projectSummary(site.id);
+        expect(summary.next).toContain(
           `"${OFFLINE}": its pull request opens at your next Start once GitHub answers.`,
         );
+        // w8i-redo-words (W8h-wr7-oneplace): Next says it; the Last result beside it says the
+        // fact once, shorter (before: the same sentence in both).
+        const last = summary.lastSession?.summary ?? "";
+        expect(last).toContain(`Did 1 task: "${OFFLINE}". Its pull request waits for GitHub.`);
+        expect(last).not.toContain("opens at your next Start");
         const shown = JSON.stringify(await client.tasks(site.id));
         expect(shown).not.toMatch(/Failed|unreachable|127\.0\.0\.1|connection refused/);
       };
@@ -38626,13 +38632,19 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
           label: THERE_LABEL,
           detail: THERE_DETAIL,
         });
-        // Next and the Last result (the laptop's session said "at your next Start") say where.
+        // Next says where (the laptop's session said "at your next Start"); the Last result beside
+        // it says the fact once, shorter (w8i-redo-words, W8h-wr7-oneplace: before, THERE_NEXT).
         const summary = await desk.client.projectSummary(k.site.id);
         expect(summary.next).toContain(THERE_NEXT);
         expect(JSON.stringify(summary.next)).not.toContain("opens at your next Start");
         const last = summary.lastSession?.summary ?? "";
-        expect(last.split("\n")[0]).toBe(`Did 1 task: "${OFFLINE}". ${THERE_NEXT}`);
+        expect(last.split("\n")[0]).toBe(
+          `Did 1 task: "${OFFLINE}". Its pull request waits for GitHub.`,
+        );
         expect(last).not.toContain("opens at your next Start");
+        // The session page, with no Next beside it, keeps where.
+        const page = (await desk.client.session(summary.lastSession?.id ?? "")).summary ?? "";
+        expect(page.split("\n")[0]).toBe(`Did 1 task: "${OFFLINE}". ${THERE_NEXT}`);
         expect(THERE_DETAIL.length).toBeLessThanOrEqual(100);
         // The desk made no model call.
         expect(desk.specialistCalls.length + desk.criticCalls.length).toBe(0);
@@ -40101,7 +40113,7 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
   const A = "Write the offline note in offline.md";
   const B = "Write the help page in help.md";
 
-  it("two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same", async () => {
+  it("two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same (B's promise in Next, its Last result shorter)", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-grouped-"));
     homes.push(home);
     const bare = join(home, "site.git");
@@ -40194,10 +40206,15 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
         `\\"${B}\\": its pull request opens at your next Start once GitHub answers. \\"${A}\\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
       expect(told).not.toContain("their pull requests open at your next Start");
-      // The Overview's Last result reads the same.
-      const last = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      // The Overview reads the same: B's promise in Next, and the Last result beside it says the
+      // fact shorter (w8i-redo-words, W8h-wr7-oneplace: before, the same sentence in both).
+      const overview = await client.projectSummary(site.id);
+      const last = overview.lastSession?.summary ?? "";
+      expect(overview.next).toContain(
+        `"${B}": its pull request opens at your next Start once GitHub answers.`,
+      );
       expect(last).toContain(
-        `"${B}": its pull request opens at your next Start once GitHub answers. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+        `"${B}": its pull request waits for GitHub. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
       expect(last).not.toContain(grouped);
     } finally {
