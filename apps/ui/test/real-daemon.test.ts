@@ -40315,3 +40315,63 @@ describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W
     }
   });
 });
+
+// w8i-words-nc, wave 8 (W8h-ct8-explainwaits, never cut until shown not to happen). An action's
+// explain (the Tasks row's readyClause, the Inbox options' preparedExplain) read only facts about
+// the project, never the task's own waits: with "Start a session by itself" on, the Redo of a
+// done task whose dependency was reopened after it ran said "a session starts for it by itself",
+// and the Redo started none (the task waits for its dependency, so no session can run it). The
+// case was written first and showed the promise; the explain now reads the task's own waits.
+describe("w8i-words-nc, wave 8: an action's explain reads the task's own waits (W8h-ct8-explainwaits)", () => {
+  it("a done task whose dependency was reopened, 'Start a session by itself' on: GET /projects/:id/tasks says it runs once that is done, and its Redo starts no session; a task with nothing to wait for keeps the hands-off words", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const insert = (title: string, status: string, dependsOn: string[] = []) =>
+        rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is done`,
+          acceptance_criteria: ["it is done"],
+          status,
+          priority: 5,
+          risk_tier: 1,
+          depends_on: dependsOn,
+          reason: "planned",
+        } as never);
+      // The outline waits for a draft, so nothing can run it; the page that ran after it is done.
+      const draft = await insert("Pick the colours", "draft");
+      const outline = await insert("Write the outline", "ready", [draft.id]);
+      const page = await insert("Write the page", "done", [outline.id]);
+      const other = await insert("Write the footer", "done");
+      const on = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "start_by_itself", value: true, project: project.id },
+          },
+        ],
+        source: "ui",
+      });
+      await client.confirmCommand(on.pendingId ?? "", { answer: "yes" });
+      await settleSessions(rt);
+      const rows = await client.tasks(project.id);
+      const row = rows.find((t) => t.id === page.id);
+      // Before: "a session starts for it by itself".
+      expect(row?.readyClause).toBe('it runs once "Write the outline" is done');
+      expect(rows.find((t) => t.id === other.id)?.readyClause).toBe(
+        "a session starts for it by itself",
+      );
+      // The Redo the row's explain describes: it starts no session, as the explain now says.
+      await client.taskAction(page.id, { version: row?.version ?? 0, action: "redo" });
+      await settleSessions(rt);
+      expect(await client.sessions({ projectId: project.id })).toEqual([]);
+      expect((await client.tasks(project.id)).find((t) => t.id === page.id)?.display?.label).toBe(
+        'Waiting for "Write the outline"',
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

@@ -183,6 +183,11 @@ export interface RequestWordsContext {
   /** The person's quiet hours hold a start they did not press now (S-1). */
   quiet?: boolean;
   /**
+   * w8i-words-nc (W8h-ct8-explainwaits): the card's task's dependencies not done, by title: an
+   * option that makes it ready says it runs once they are (`preparedExplain`).
+   */
+  waitsOn?: readonly string[];
+  /**
    * fixup-w8-l4-leftovers-chat (W8a-left-11, -24): what the card's project is linked to, read
    * when the card is shown (`recordPlaceOf`): a person-questions card's body says where its
    * decision record is kept (in the app on this computer, not in the repository or the folder

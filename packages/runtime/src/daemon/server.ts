@@ -55,7 +55,12 @@ import { sessionSwitches, switchSpend } from "../session/credential-switch.ts";
 import { CREDENTIAL_WAIT_STOP } from "../session/credential-wait.ts";
 import { buildPeerFeed } from "../session/peers.ts";
 import { isPersonTask } from "../session/person-questions.ts";
-import { type PreparedContext, preparedExplain, startPendingOf } from "../session/prepared-work.ts";
+import {
+  type PreparedContext,
+  preparedExplain,
+  startPendingOf,
+  undoneDependencies,
+} from "../session/prepared-work.ts";
 import {
   applyProjectPlan,
   describeMilestoneChange,
@@ -1575,9 +1580,13 @@ export function createDaemonApp(
     // W8b-left-14: what a task made ready meets now, read once for the project (read-only).
     // W8f-left-6: every world that serves this route wires the port (compose, and the e2e worlds
     // since w8f-journey, W8e-left-49); a runtime without it reads the next Start's words.
-    const readyClause = preparedExplain(
-      (await rt.preparedContext?.(projectId).catch(() => undefined)) ?? ({} as PreparedContext),
-    );
+    const prepared =
+      (await rt.preparedContext?.(projectId).catch(() => undefined)) ?? ({} as PreparedContext);
+    // w8i-words-nc (W8h-ct8-explainwaits): each task's own waits, read with its row: a task that
+    // waits for one not done runs only once it is (before, the project's words for every row).
+    const byId = new Map(rows.map((r) => [r.id, r] as const));
+    const readyClauseOf = (t: TaskRow) =>
+      preparedExplain({ ...prepared, waitsOn: undoneDependencies(t, byId) });
     // w8g-github-work (W8f-left-4): a ready task another Forerunner's work holds says so in
     // Next's words, from the board's last good read (no GitHub call; a world without a status
     // board holds nothing), with no "it runs at your next Start".
@@ -1596,7 +1605,7 @@ export function createDaemonApp(
         runOrder: i,
         check: taskCheck(t, ctx.reviews?.get(t.id)),
         ...(booked.has(t.id) ? { spentUsdMicro: booked.get(t.id) } : {}),
-        ...(display.key === "held" ? {} : { readyClause }),
+        ...(display.key === "held" ? {} : { readyClause: readyClauseOf(t) }),
       });
     });
   };

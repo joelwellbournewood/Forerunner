@@ -1174,7 +1174,9 @@ for your next Start, and the card's Done line says which ("Trying "Write the FAQ
 at your next Start."). The option itself says so before you press it, as things stand when you
 look: "Tries again with your note, if any; it joins the running session if it fits." while a
 session of the project runs, "...; it runs at your next Start." when none does, and "...; a
-session starts for it by itself." with the setting below on. If you want work you make ready to start by itself, turn on **When work is
+session starts for it by itself." with the setting below on. For a task that waits for another
+one not done yet, the option and the Tasks row's actions say that instead ("...; it runs once
+"Write the outline" is done."): no session takes it before (2026-12-03). If you want work you make ready to start by itself, turn on **When work is
 ready: Start a session by itself** for the project in Settings (it asks you once; never in your
 quiet hours or while sessions are stopped, and never for work the agent made ready itself). CI
 results and pull request comments never start a session; the next session you start reads them.

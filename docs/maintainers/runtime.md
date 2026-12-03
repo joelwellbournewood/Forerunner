@@ -12939,3 +12939,16 @@ again. chat's answer after such a change now reads the prepared line (`GITHUB_WA
 through `withNextLine`): "... It runs at your next Start once GitHub answers.". Tests:
 ready-wait-reasons.test.ts, apps/ui/test/chat-tail-real.test.ts 'w8i-words-nc, wave 8' (drawer
 Save, chat add and remove, a restart, hands-off on, no session).
+
+**An action's explain reads its task's own waits (W8h-ct8-explainwaits, never cut).** The case
+was written first and showed the promise: with "Start a session by itself" on, a done task whose
+dependency was reopened after it ran had the Tasks row's `readyClause` "a session starts for it by
+itself", and its Redo started no session (the task waits for its dependency; `runnableNow` leaves
+it out). `PreparedContext.waitsOn` (session/prepared-work.ts) carries the titles of the task's
+dependencies not done (`undoneDependencies`), and `preparedExplain` says them first: 'it runs
+once "Write the outline" is done' (two by name, more as "the tasks it waits for"). The Tasks
+route reads it per row (server.ts `projectTaskViews`), the Inbox's card contexts per card's task
+(views.ts `requestContexts`, `RequestWordsContext.waitsOn`); the fake daemon's `readyClauseOf`
+does the same. Tests: explain-waits.test.ts (exact text, a failed task's Try again),
+real-daemon.test.ts 'w8i-words-nc, wave 8: an action's explain reads the task's own waits' (GET
+/projects/:id/tasks, the Redo, no session).

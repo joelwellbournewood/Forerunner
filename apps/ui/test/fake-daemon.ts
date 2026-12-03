@@ -3587,13 +3587,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     });
   // w8-l4-leftovers-chat (W8b-left-14): what a task made ready meets now, as the daemon's
   // `preparedExplain` words it: a running session of the project, else the next Start.
-  const readyClauseOf = (projectId: string) =>
+  // w8i-words-nc (W8h-ct8-explainwaits), as the daemon: the task's own waits (dependencies not
+  // done) come first.
+  const readyClauseOf = (projectId: string, task?: TaskView) =>
     preparedExplain({
       running: state.sessions.some(
         (s) => s.projectId === projectId && (s.status === "running" || s.status === "planned"),
       )
         ? "this_project"
         : null,
+      waitsOn: (task?.dependsOn ?? [])
+        .map((id) => state.tasks.find((x) => x.id === id))
+        .filter((d): d is TaskView => !!d && d.status !== "done")
+        .map((d) => d.title),
     });
   // w8g-github-work (W8f-left-4), as the daemon's projectTaskViews: a ready task another
   // Forerunner's work holds (state.heldWhy, or state.heldByOthers alone: it works on it) reads
@@ -3635,7 +3641,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const why = heldOf(projectId, t.id);
       return why && t.display?.key === "ready"
         ? { ...t, display: heldDisplay(t.title, why, t.display) }
-        : { ...t, readyClause: readyClauseOf(projectId) };
+        : { ...t, readyClause: readyClauseOf(projectId, t) };
     });
   const viewOf = (task: TaskView): TaskView =>
     taskViewsOf(task.projectId).find((v) => v.id === task.id) ?? task;

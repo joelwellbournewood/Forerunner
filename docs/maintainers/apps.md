@@ -3969,3 +3969,9 @@ These cases run the UI's own client against the real daemon (no UI source change
   after a restart too; with "Start a session by itself" on no session starts, and chat's answer
   is '"Write the intro page" waits for no other task now. It runs at your next Start once GitHub
   answers.' (W8h-ct8-waitkept).
+
+- apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8' also holds: a dependency change on a task
+  planned for the person (W8h-ct8-persontask) and an action's explain that reads the task's own
+  waits (GET /projects/:id/tasks readyClause and the Redo, W8h-ct8-explainwaits). The fake
+  daemon's `fakeDependenciesNextLine` and `readyClauseOf` say the same (tasks.test.tsx
+  'w8i-words-nc, wave 8').
