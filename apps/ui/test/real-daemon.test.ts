@@ -41829,4 +41829,213 @@ describe("w8i-carried-minor, wave 8: every reader of the estimates reads them as
       await rt.close();
     }
   }, 180_000);
+
+  // fixup-w8i-carried-minor (review of 83739a81, blocking 1): chat's start warning after a Redo.
+  // The warning reads the estimates through the start gate's check (which folds them) and then
+  // folds them itself, so it says what the Start dialog says. The case is built so the Redo
+  // decides the warning: what the redone task taught brings its figure under the session's work
+  // budget; without that sample it is over it.
+  it("after a Redo, 'start a session' in chat reads back the larger-task warning the redone task's figure now needs, as the Start dialog says it", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { tryIt: false });
+    try {
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const spec = {
+        title: "Write notes/a.txt with one line",
+        outcome: "notes/a.txt holds one line",
+        specialist: "coder",
+      };
+      const project = await client.createProject({ name: "Notes", goal: "Notes in files" });
+      const a = await client.createTask(project.id, spec);
+      // The same task on a project no session runs: the Start dialog's figure for it.
+      const probe = await client.createProject({ name: "Probe", goal: "Nothing runs here" });
+      await client.createTask(probe.id, spec);
+      const figureOf = async () =>
+        (await client.startCheck(probe.id)).runnable[0]?.estimate.usdMicro ?? 0;
+      const cold = await figureOf();
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const id = started.session?.id ?? "";
+      expect(id, JSON.stringify(started)).not.toBe("");
+      await eventually(
+        async () => !["running", "paused"].includes((await client.session(id)).status),
+        "the session to end (60 s)",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.status).toBe("done");
+      const learned = await figureOf();
+      // What the task taught lowers the figure (else the case would prove nothing).
+      expect(learned, `cold ${cold}, learned ${learned}`).toBeLessThan(cold * 0.8);
+      // A session budget whose work budget (80 %) lies between the two figures.
+      const capUsd = Math.ceil((learned + cold) / 2 / 0.8);
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        settings: { ...row.settings, session_cap_usd_micro: capUsd },
+      });
+      // Redo: the task is ready again; no screen is read before the chat's start.
+      const before = (await client.tasks(project.id)).find((t) => t.id === a.id);
+      await client.taskAction(a.id, { version: before?.version ?? 0, action: "redo" });
+      const say = (text: string) =>
+        client.chat({
+          humanId: me.id,
+          agentId: rt.agent.id,
+          projectId: project.id,
+          projectTab: true,
+          text,
+          source: "text",
+        });
+      const asked = await say("start a session");
+      // Before (no fold on this path): the read-back said no warning, the task at its learned
+      // figure under the work budget.
+      expect(asked.pendingConfirmation?.readback).toMatch(
+        /^Start a session on Notes \(up to CHF \d+\.\d\d\)\? "Write notes\/a\.txt with one line" needs more than its work budget of CHF \d+\.\d\d: it pauses with its work kept and asks you to continue\.$/,
+      );
+      // The Start dialog, read after: the same task is the larger one.
+      const check = await client.startCheck(project.id);
+      expect(check.oversized?.title).toBe(spec.title);
+      expect(asked.pendingConfirmation?.readback).toContain(
+        `work budget of CHF ${(check.workBudget.chfMicro / 1_000_000).toFixed(2)}:`,
+      );
+      // Nothing starts: the person says no.
+      await say("no");
+      expect(await client.sessions({ projectId: project.id })).toHaveLength(1);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  // fixup-w8i-carried-minor (review of 83739a81, blocking 1): the kept start's reader
+  // (`startKeptWhen`) after a Redo. Its answer is whether a session would take work, which no
+  // figure decides (packages/runtime/test/kept-start-estimates.test.ts pins why), so this case
+  // shows the reader at the person's boundary after a Redo: the redone task is the only work,
+  // and chat's start while the subscription rests is kept for its reset for it.
+  it("after a Redo of the only done task while the subscription rests, chat's start is kept for the reset ('at 11:40'), nothing starts", async () => {
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-keptredo-"));
+    const resetAt = "2026-03-05T10:40:00.000Z";
+    const oauth = ["sk-ant-oat01-", "keptredo", "8".repeat(40)].join(""); // not-a-secret
+    const apiKey = ["sk-ant-api03-", "keptredo", "9".repeat(40)].join(""); // not-a-secret
+    const sdkCalls: string[] = [];
+    // The subscription serves the first task run, then is at its limit until 11:40 (Zurich).
+    const sdkQuery: NonNullable<ComposeOptions["sdkQuery"]> = ({ prompt }) => {
+      sdkCalls.push(prompt);
+      const atLimit = sdkCalls.length > 1;
+      return (async function* () {
+        yield { type: "system", subtype: "init", session_id: "sdk" };
+        if (atLimit) {
+          yield {
+            type: "rate_limit_event",
+            rate_limit_info: { status: "rejected", resetsAt: Date.parse(resetAt) / 1000 },
+          };
+          yield {
+            type: "assistant",
+            error: "rate_limit",
+            message: { content: [{ type: "text", text: "You've hit your limit" }] },
+          };
+          yield { type: "result", subtype: "success", is_error: true, result: "limit" };
+          return;
+        }
+        yield {
+          type: "assistant",
+          message: {
+            id: `m${sdkCalls.length}`,
+            content: [{ type: "text", text: "Wrote it. Lesson: none." }],
+            usage: { input_tokens: 10, output_tokens: 5 },
+          },
+        };
+        yield { type: "result", subtype: "success", is_error: false, result: "Wrote it." };
+      })();
+    };
+    const onKey = new ScriptedProvider([{ text: "Done on the API key. Lesson: none." }], clock);
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({ anthropic_subscription_token: oauth, anthropic_api_key: apiKey }),
+      provider: new AcceptingCriticProvider(onKey),
+      sdkQuery,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const ended = (s: { status: string }) => !["running", "paused", "planned"].includes(s.status);
+    try {
+      const project = await client.createProject({ name: "Map notes", goal: "A note" });
+      const a = await client.createTask(project.id, {
+        title: "Write notes/map.md",
+        outcome: "notes/map.md holds the map",
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write notes/key.md",
+        outcome: "notes/key.md holds the key",
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const runOnce = async () => {
+        const started = await client.startSession({ agentId, projectId: project.id });
+        const id = started.session?.id ?? "";
+        expect(id, JSON.stringify(started)).not.toBe("");
+        await eventually(
+          async () => ended(await client.session(id)),
+          "the session to end (20 s)",
+          async () => (await client.session(id)).status,
+          20_000,
+        );
+      };
+      // The first session does A on the subscription, then B's run meets its limit; the person
+      // cancels the wait to go on, and B is cancelled: nothing is left to run.
+      await runOnce();
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.status).toBe("done");
+      await client.cancelContinuation(project.id);
+      const rowB = (await client.tasks(project.id)).find((t) => t.id === b.id);
+      await client.taskAction(b.id, { version: rowB?.version ?? 0, action: "cancel" });
+      const say = () =>
+        client.executeCommands({
+          commands: [{ name: "session.start", params: { project: project.id } }],
+          wordsUsed: "run it now",
+          source: "text",
+          projectId: project.id,
+        });
+      // With nothing to run, chat's start keeps nothing for the reset.
+      const before = await say();
+      expect((before as { readback?: string }).readback ?? "").not.toMatch(/ at 11:40 /);
+      if (before.status === "pending") await client.cancelCommand(before.pendingId ?? "");
+      // Redo: A is the only work again, and the kept start's reader sees it.
+      const rowA = (await client.tasks(project.id)).find((t) => t.id === a.id);
+      await client.taskAction(a.id, { version: rowA?.version ?? 0, action: "redo" });
+      const asked = await say();
+      expect(asked.status, JSON.stringify(asked)).toBe("pending");
+      expect((asked as { readback?: string }).readback).toMatch(
+        /^Start a session on Map notes at 11:40 \(up to CHF \d+\.\d{2}\)\?$/,
+      );
+      await client.cancelCommand(asked.pendingId ?? "");
+      expect(await client.sessions({ projectId: project.id })).toHaveLength(1);
+      expect(rt.scheduler.isActive(rt.agent.id)).toBe(false);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 120_000);
 });

@@ -13093,7 +13093,21 @@ warning (`startWarning`; chat's plan already passed the start gate, which refres
 is incremental (two indexed reads since its cursors), so a reader pays little. Test:
 real-daemon.test.ts 'w8i-carried-minor, wave 8: every reader of the estimates reads them as the
 Start dialog does' (a task done, Redo, GET /costs/estimates before any other screen: the sample
-is out; done again: counted once).
+is out; done again: counted once). The fixup of 2026-12-03 (review of 83739a81) adds a case per
+other reader. The ask card: credential-ask-figure.test.ts 'w8i-carried-minor, wave 8: the ask card
+reads the estimates as the Start dialog does after a Redo' (cred-world; a done task redone while
+the session's next run is held, then the subscription's limit at the following run: the card's
+"about CHF x" is the Start dialog's figure; without the ask's fold it said CHF 0.35 beside the
+dialog's CHF 0.52). Chat's start warning: real-daemon 'after a Redo, 'start a session' in chat
+reads back the larger-task warning ...' (a work budget between the redone task's learned and
+cold figures). It is fresh by two paths, the start gate's check in `session.start`'s plan and its
+own fold: either alone keeps the case green, both removed fail it. The kept start
+(`startKeptWhen`): its answer is whether a session would take work, which no figure decides (the
+first ready task is taken whole or as the larger task with the whole work budget,
+`cutPlanToBudget`), so no case after a Redo can fail without its fold; kept-start-estimates.test.ts
+pins that invariant over estimates and budgets, and real-daemon 'after a Redo of the only done
+task while the subscription rests, chat's start is kept for the reset' shows the reader after a
+Redo at the person's boundary.
 
 **The offer names who worked on the repository and their last day (W8e-left-68 b).**
 `activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the
