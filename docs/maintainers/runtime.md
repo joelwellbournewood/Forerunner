@@ -13184,3 +13184,17 @@ it behind. Tests: real-daemon.test.ts 'd1109-run-visible, run C' (the field whil
 after Cancel), words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8: the Last result points the whole
 wait sentence' (a clause with a period inside); the fake daemon's summary carries the field from
 its kept wait's text.
+
+**Recall pairs each answer with its question; a lesson follows a chain of joins (W8h-ct8-minor NB6, NB7).**
+NB6: `questionsDetail` (conversation/recall.ts) said a card's several answers as 'Answer: a1; a2;
+a3.' after its questions joined and cut as one, so once the questions were cut a later answer
+stood with no question beside it. Each question and its answer carry the same number now ('It
+asked: 1) Which stalls… 2) Should the page… 3) Who answers… Answers: 1) Bread and cheese first; 2)
+The whole market only; 3) Lea on Saturdays.'), every question cut to its share of the snippet's
+160 characters. Test: recall-rank.test.ts 'w8i-carried-minor, wave 8: a questions card's hit pairs
+each answer with its question'. NB7: `MemoryLoop.joinedInto` (loop/memory.ts) read one level of
+`joined_from`; it follows the chain now (each project once, at most 50 read), so Kite club's lesson
+reaches Club after Kite club was joined into Site and Site into Club, after a restart too, and an
+Undo anywhere in the chain takes its part out. Test: join-lessons.test.ts 'w8i-carried-minor, wave
+8: a lesson follows a chain of joins'. Not built: NB's L4-chat-101 (the app's own recall after a
+second absence claim; see the area's report).

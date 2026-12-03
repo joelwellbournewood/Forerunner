@@ -45,6 +45,10 @@ import {
   type StateStore,
 } from "@forerunner/state";
 import { joinedFromOf } from "../daemon/join-words.ts";
+
+/** w8i-carried-minor (NB7): at most this many projects read along a chain of joins. */
+const JOIN_CHAIN_MAX = 50;
+
 import { WEEK_MINUTES } from "../models/watch.ts";
 import { screenLessons } from "../session/lessons.ts";
 import type { Schedule, Scheduler, StartRequest } from "../session/triggers.ts";
@@ -253,11 +257,32 @@ export class MemoryLoop implements MemoryPort {
   // -------------------------------------------------------------------------------------
   // The port the runner and the executor use
 
-  /** The projects closed into `projectId` by Make one project (none on a failed read). */
+  /**
+   * The projects closed into `projectId` by Make one project (none on a failed read).
+   * w8i-carried-minor (W8h-ct8-minor, review NB7): the whole chain: a project joined into one
+   * that was later joined into this one counts too (before, one level only, so Kite club's
+   * lessons stopped at Site once Site was joined into Club). Each project once, at most
+   * `JOIN_CHAIN_MAX` read; an Undo anywhere in the chain takes its part out at once.
+   */
   private async joinedInto(projectId: string | null): Promise<string[]> {
     if (!projectId) return [];
-    const project = await this.deps.store.project.get(projectId).catch(() => undefined);
-    return project ? joinedFromOf(project) : [];
+    const seen = new Set<string>([projectId]);
+    const out: string[] = [];
+    let next = [projectId];
+    while (next.length && seen.size <= JOIN_CHAIN_MAX) {
+      const ids: string[] = [];
+      for (const id of next) {
+        const project = await this.deps.store.project.get(id).catch(() => undefined);
+        for (const joined of project ? joinedFromOf(project) : []) {
+          if (seen.has(joined)) continue;
+          seen.add(joined);
+          out.push(joined);
+          ids.push(joined);
+        }
+      }
+      next = ids;
+    }
+    return out;
   }
 
   async recall(req: MemoryRecallRequest): Promise<MemoryRecallResult> {

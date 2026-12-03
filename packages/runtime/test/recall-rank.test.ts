@@ -330,3 +330,48 @@ describe("w8f-chat-tail, wave 8: a three-question card's hit holds all three ans
     expect(snippet.length, snippet).toBeLessThanOrEqual(160);
   });
 });
+
+/**
+ * w8i-carried-minor, wave 8 (W8h-ct8-minor, review NB6): a card that asked several questions
+ * listed its answers as 'Answer: a1; a2; a3.' after its questions joined and cut as one, so once
+ * the questions were cut a later answer stood with no question beside it. Each question and its
+ * answer now carry the same number, every question cut to its share of the room.
+ */
+describe("w8i-carried-minor, wave 8: a questions card's hit pairs each answer with its question (W8h-ct8-minor NB6)", () => {
+  it("three long questions: the hit line numbers each question and its answer alike, within 160 characters", async () => {
+    const why = "Questions about the weekend market";
+    const steps = [
+      "Which stalls of the weekend market should the page list first, and in what order?",
+      "Should the page show the opening hours of each stall or only of the whole market?",
+      "Who answers questions sent through the contact form on weekends?",
+    ];
+    const answers = ["Bread and cheese first", "The whole market only", "Lea on Saturdays"];
+    const card = await store.humanRequest.insert({
+      human_id: human,
+      project_id: home.quote,
+      kind: "decision",
+      why,
+      steps,
+      options: [],
+      blocking: false,
+      risk: "low",
+      change_card: { key: `person_questions:${why}`, outcome: "answered" },
+    } as never);
+    await store.humanRequest.answer(
+      card.id,
+      card.version,
+      { answers: steps.map((question, i) => ({ question, answer: answers[i] })) } as never,
+      human,
+    );
+    const hits = await ask({ words: "weekend market", kinds: ["cards"] });
+    const line = hits.find((h) => h.includes("It asked:")) ?? "";
+    const snippet = line.slice(line.indexOf("It asked:")).replace(/ \(you\)$/, "");
+    expect(snippet.length, snippet).toBeLessThanOrEqual(160);
+    // Before: 'It asked: Which stalls ... | Should the page show the opening hours… Answer: Bread
+    // and cheese first; The whole market only; Lea on Saturdays.' (the third question gone).
+    expect(snippet, snippet).toMatch(/^It asked: 1\) Which.* 2\) Should.* 3\) Who.* Answers: /);
+    expect(snippet).toContain(
+      "Answers: 1) Bread and cheese first; 2) The whole market only; 3) Lea on Saturdays.",
+    );
+  });
+});

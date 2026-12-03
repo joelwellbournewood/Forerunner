@@ -827,8 +827,19 @@ function questionsDetail(
   if (!full) return null;
   // The questions are said once ("It asked: ..."), so the answers follow alone, in their order.
   const pairs = decisionPairs(r);
-  if (answerLine && pairs.length > 1)
-    answerLine = `Answer: ${pairs.map((p) => p.chosen).join("; ")}.`;
+  if (answerLine && pairs.length > 1) {
+    // w8i-carried-minor (W8h-ct8-minor, review NB6): each question and its answer carry the same
+    // number, every question cut to its share of the room, so a cut never leaves an answer with
+    // no question beside it. Before: the questions joined and cut as one ("Answer: a1; a2; a3."
+    // after the first question alone).
+    const answers = `Answers: ${pairs.map((p, i) => `${i + 1}) ${shown(p.chosen)}`).join("; ")}.`;
+    const room = SNIPPET_MAX - answers.length - 1 - "It asked: ".length;
+    const share = Math.max(12, Math.floor(room / pairs.length) - " 1)".length - 1);
+    const questions = pairs.map((p, i) => `${i + 1}) ${cut(p.question, share)}`).join(" ");
+    const asked = `It asked: ${questions}`;
+    const withSaid = [asked, answers, said].filter(Boolean).join(" ");
+    return withSaid.length <= SNIPPET_MAX ? withSaid : `${asked} ${answers}`;
+  }
   const room = SNIPPET_MAX - (answerLine ? answerLine.length + 1 : 0) - "It asked: ".length - 1;
   const asked = answerLine
     ? (askedOf(r, title, Math.max(30, Math.min(ASKED_MAX, room))) ?? full)
