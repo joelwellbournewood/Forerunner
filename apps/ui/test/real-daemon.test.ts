@@ -22927,7 +22927,8 @@ describe("d1109-cred-screens, run C", () => {
       // l4-cred-screens (L4-creds-15): with the plan's figure, as the ask card says it.
       expect((await card())?.planCredentialLine).toMatch(
         new RegExp(
-          `^Your subscription is at its limit until ${at}: you are asked before your API key is used \\(about CHF \\d+\\.\\d\\d\\)\\.$`,
+          // W8f-left-34: within 100 characters (was ": you are asked before your API key is used").
+          `^Your subscription is at its limit until ${at}: your API key needs your yes \\(about CHF \\d+\\.\\d\\d\\)\\.$`,
         ),
       );
       await setPolicyCs(client, "subscription_then_wait");
@@ -24608,7 +24609,8 @@ describe("l4-selftasks-check, run L4", () => {
       expect(after?.planTasks?.map((t) => [t.key, t.note ?? null])).toEqual([
         [
           "build",
-          '"Build the page in index.html, styles.css and script.js": its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.',
+          // W8f-left-34: under its own row, so its title is not said again.
+          "Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.",
         ],
         ["check", null],
       ]);
@@ -42367,3 +42369,126 @@ async function setMonthlyCapChf(
       : sent;
   expect(done.status, JSON.stringify(done)).toBe("done");
 }
+
+// w8i-fake-drift, wave 8 (W8f-left-34, W8c-left-21 b; L4a-left-4): the person's own session that
+// waited for its credential goes on after another project's session ("Goes on after the session
+// on ..."), said on its project's line by GET /projects/:id. Only a unit case (project-status.test.ts)
+// had it: here through the UI's client against the real daemon, the waiting start being the
+// continuation the scheduler holds (by "continuation"), while Quote page's session works. Every
+// model call waits at a gate the case opens, so the state is read while it lasts.
+describe("w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon (W8f-left-34)", () => {
+  class Gate {
+    readonly name: string;
+    readonly held: (() => void)[] = [];
+    private passing = false;
+    constructor(private readonly inner: AcceptingCriticProvider) {
+      this.name = inner.name;
+    }
+    listModels() {
+      return this.inner.listModels();
+    }
+    countTokens(text: string) {
+      return this.inner.countTokens(text);
+    }
+    async *stream(req: ModelRequest) {
+      if (!this.passing) await new Promise<void>((open) => this.held.push(open));
+      yield* this.inner.stream(req);
+    }
+    stopGating() {
+      this.passing = true;
+      for (const open of this.held.splice(0)) open();
+    }
+  }
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id: 'Goes on after the session on \"Quote page\"' with Cancel, for the continuation that waits behind it; gone once it is cancelled", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-goes-on-"));
+    homes.push(home);
+    const clock = new SystemClock();
+    const gate = new Gate(
+      new AcceptingCriticProvider(new ScriptedProvider([{ text: "Done." }], clock)),
+    );
+    const env = { FORERUNNER_HOME: home };
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: gate as never,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const task = (projectId: string, title: string) =>
+      client.createTask(projectId, {
+        title,
+        outcome: `${title} is done`,
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+        specialist: "coder",
+      });
+    try {
+      const quote = await client.createProject({ name: "Quote page", goal: "Quotes" });
+      const garden = await client.createProject({ name: "Garden site", goal: "Plants" });
+      await task(quote.id, "Write A");
+      await task(garden.id, "Water the plants");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      await client.startSession({ agentId, projectId: quote.id });
+      await eventually(
+        async () => gate.held.length > 0,
+        "Quote page's first model call at the gate (20 s)",
+        async () => JSON.stringify(await client.running()),
+        20_000,
+      );
+      // Garden site's session that waited for its credential goes on: the scheduler holds its
+      // continuation behind Quote page's session.
+      const waiting = await rt.scheduler.requestStart({
+        agentId,
+        projectId: garden.id,
+        trigger: "manual",
+        reason: "the credential is back",
+        by: "continuation",
+      });
+      expect(waiting.result).toBe("queued");
+      expect((await client.project(garden.id)).statusLine).toEqual({
+        kind: "paused",
+        text: 'Goes on after the session on "Quote page"',
+        action: {
+          kind: "cancel",
+          label: "Cancel",
+          to: null,
+          explain: "Cancel: it does not start after that session; its tasks wait for your Start.",
+        },
+      });
+      // A person's plain start waiting there is said as a new start, not as going on.
+      rt.scheduler.cancelPending(agentId, "test: the person's own start next", waiting.id);
+      expect((await client.project(garden.id)).statusLine?.text ?? "").not.toMatch(/^Goes on/);
+    } finally {
+      rt.scheduler.cancelPending(rt.agent.id, "test over");
+      gate.stopGating();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});

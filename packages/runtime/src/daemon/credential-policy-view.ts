@@ -419,6 +419,9 @@ export function sessionGoesOnLine(startedAt: string, goesOnAt: string, opts: Clo
 
 // ── CS-4: the plan card ──────────────────────────────────────────────────────────────────────
 
+/** The plan card's foot line is one line of at most this many characters (design §5 rule 1). */
+export const PLAN_CARD_LINE_MAX = 100;
+
 /**
  * The plan card's foot line: the preset's if-it-runs-out line, or while the first choice is out
  * its run-out form ("Your subscription is at its limit until 15:40: you are asked before your
@@ -448,8 +451,14 @@ export function planCardLine(
   const cost = otherKind === "api_key" ? ` (${opts.about ?? "costs money"})` : "";
   if (opts.granted)
     return `${head}: you said yes, so ${other} does the work meanwhile${otherKind === "api_key" && opts.about ? ` (${opts.about})` : ""}.`;
-  if (rule.whenStopped === "ask")
-    return `${head}: you are asked before ${other} is used${opts.about ? ` (${opts.about})` : ""}.`;
+  if (rule.whenStopped === "ask") {
+    // w8i-fake-drift (W8f-left-34; design §5 rule 1): one line within 100 characters. Before,
+    // "...: you are asked before your API key is used (about CHF 0.25)." ran to 104-117. The
+    // figure is said where it fits; the ask card and the plan's total say it too.
+    const base = `${head}: ${other} needs your yes`;
+    const figured = opts.about ? `${base} (${opts.about}).` : `${base}.`;
+    return figured.length <= PLAN_CARD_LINE_MAX ? figured : `${base}.`;
+  }
   if (rule.whenStopped === "next") return `${head}: ${other} does the work meanwhile${cost}.`;
   return `${head}: the work waits for it.`;
 }

@@ -5,7 +5,7 @@ import { PERSON_SPECIALIST } from "../session/person-questions.ts";
 import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
 import { webAccessOf } from "../wiring/web-access.ts";
 import type { CredentialRunsOn, HumanRequestView } from "./api-types.ts";
-import { oversizedPlanNote, reviewMayWaitLine } from "./oversize-words.ts";
+import { oversizedPlanNote, reviewMayWaitUnderRow } from "./oversize-words.ts";
 
 /**
  * An open plan card's tasks as this install would run them now (U-078, the credential chooser;
@@ -178,7 +178,8 @@ export async function planTaskViews(
   // l4-selftasks-101 (live check 4, LC-C30; the owner's answer 8: "it should get a warning, but
   // it should get done anyway"): a task whose own budget the plan sets below its estimate with
   // its review (the figure before the budget caps it) gets the Start dialog's line on the card.
-  const reviewMayWaitOf = (key: string | null, title: string): string | null => {
+  // W8f-left-34: under the task's own row, so the row's title is not said again.
+  const reviewMayWaitOf = (key: string | null): string | null => {
     const t = key !== null ? shaped?.get(key) : undefined;
     const figure = key !== null ? figures.get(key) : undefined;
     if (!t || !deps.estimate || !deps.workBudget || !(t.budgetUsdMicro > 0)) return null;
@@ -193,7 +194,7 @@ export async function planTaskViews(
     });
     if (whole < t.budgetUsdMicro) return null;
     const chfMicro = usdToChfMicro(t.budgetUsdMicro, deps.workBudget.chfPerUsd);
-    return reviewMayWaitLine(title, { chfMicro, text: formatChf(chfMicro) });
+    return reviewMayWaitUnderRow({ chfMicro, text: formatChf(chfMicro) });
   };
   const out: PlanTaskView[] = [];
   for (const t of tasks) {
@@ -238,7 +239,7 @@ export async function planTaskViews(
             .catch(() => null)
         : null,
       note:
-        [planTaskNote(known, deps), person ? null : reviewMayWaitOf(str(t.key), title)]
+        [planTaskNote(known, deps), person ? null : reviewMayWaitOf(str(t.key))]
           .filter((n): n is string => !!n)
           .join(" ") || null,
       ...(oversized ? { oversized } : {}),

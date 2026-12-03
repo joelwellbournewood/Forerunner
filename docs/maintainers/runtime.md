@@ -13230,3 +13230,15 @@ as the person does, in CHF through budget.set (test/month-cap.ts `setMonthlyCapC
 real-daemon file has its own); a raise in a world with no desktop row is confirmed on a paired
 desktop. Not built this way yet: the project budget, session budget, task budget, plan share and
 wrap-up line (their readers are listed in the area's report).
+
+**The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
+The plan card's note for a task whose own budget may leave too little for its review is
+`reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its
+review, which then waits for Continue." under the task's row, never its title again; the Start dialog keeps
+`reviewMayWaitLine` with the title. `planCardLine` under ask says "<head>: your API key needs your yes (about
+CHF 0.25)." and drops the figure when the line would run over `PLAN_CARD_LINE_MAX` (100; before, "you are asked
+before your API key is used (...)" ran 104 to 117). The weekly memory consolidation card, the rejected lessons'
+warning, the session review's correction and the CI Update say their plurals in words ("1 proposed change", "all
+2 checks passed"), never "(s)". Tests: credential-policy-view.test.ts, writing-rules.test.ts, loop-memory.test.ts,
+githost-watcher.test.ts, session-review-inbox.test.ts; inbox.test.tsx and real-daemon.test.ts (L4-selftasks-101, the
+foot line, and 'w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon').

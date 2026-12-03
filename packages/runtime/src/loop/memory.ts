@@ -1012,7 +1012,8 @@ export class MemoryLoop implements MemoryPort {
     const row = await this.deps.store.humanRequest.insert({
       human_id: this.deps.humanId,
       kind: "approval",
-      why: `Weekly memory consolidation: ${proposals.length} proposed change(s) (merge duplicates, flag contradictions, retire unused lessons). Nothing changes until you apply them.`,
+      // W8f-left-34 (design §5 rule 6): a plural said in words, never "(s)".
+      why: `Weekly memory consolidation: ${proposals.length} proposed ${proposals.length === 1 ? "change" : "changes"} (merge duplicates, flag contradictions, retire unused lessons). Nothing changes until you apply them.`,
       steps: proposals.slice(0, 100),
       options: [...CONSOLIDATION_OPTIONS],
       blocking: false,

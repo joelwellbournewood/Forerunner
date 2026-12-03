@@ -140,7 +140,9 @@ export function describeRejectedLessons(
 ): string {
   const where = origin ? ` from ${origin}` : "";
   const lines = rejected.map((r) => `- "${cut(r.text, 300)}" (${r.rules.join(", ")})`);
-  return `${rejected.length} proposed lesson(s)${where} read like instructions and were not stored in memory. They were ignored:\n${lines.join("\n")}`;
+  // W8f-left-34 (design §5 rule 6): a plural said in words, never "(s)".
+  const one = rejected.length === 1;
+  return `${rejected.length} proposed ${one ? "lesson" : "lessons"}${where} read like instructions and ${one ? "was" : "were"} not stored in memory. ${one ? "It was" : "They were"} ignored:\n${lines.join("\n")}`;
 }
 
 function cut(text: string, max: number): string {

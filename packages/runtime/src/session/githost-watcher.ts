@@ -817,7 +817,8 @@ export class GitHostWatcher {
       type = "warning";
       body = `CI: check "${ev.check.name}" concluded ${ev.check.conclusion} on ${where} (head ${ev.headSha.slice(0, 7)}) ${ev.check.detailsUrl ?? ev.pr.url}`;
     } else if (ev.kind === "checks_green") {
-      body = `CI: all ${ev.count} check(s) passed on ${where} (head ${ev.headSha.slice(0, 7)}) ${ev.pr.url}`;
+      // W8f-left-34 (design §5 rule 6): a plural said in words, never "(s)".
+      body = `CI: ${ev.count === 1 ? "the one check" : `all ${ev.count} checks`} passed on ${where} (head ${ev.headSha.slice(0, 7)}) ${ev.pr.url}`;
     } else {
       body = feedbackMessage(ev);
       if (ev.report.suspicious) {
@@ -962,7 +963,8 @@ function reasonOf(ev: GitHostEvent): string {
   const where = prKey(ev.pr.repo, ev.pr.number);
   if (ev.kind === "check_attention")
     return `${where} check "${ev.check.name}" ${ev.check.conclusion}`;
-  if (ev.kind === "checks_green") return `${where} all ${ev.count} check(s) passed`;
+  if (ev.kind === "checks_green")
+    return `${where} ${ev.count === 1 ? "the one check" : `all ${ev.count} checks`} passed`;
   const what =
     ev.comment.source === "review"
       ? "review"
