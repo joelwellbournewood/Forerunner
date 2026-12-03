@@ -394,6 +394,14 @@ function changeCardOutcome(card: JsonObject, answer: unknown): string | null {
     const sentence = str(card.sentence);
     return sentence ? cutWords(sentence, 160) : "Changed as you confirmed.";
   }
+  // w8i-redo-minor-b (W8i-wnc-answered, design section 3.8: the Done line says what happened): a
+  // Yes given in the Inbox, applied by the answer's sync, which records the change's sentence on
+  // the card (`change_card.applied`, answered-cards.ts); a No there changes nothing. Before, both
+  // read 'You answered "yes".' / 'You answered "no".'.
+  const applied = str(card.applied);
+  if (applied !== null) return cutWords(applied, 160);
+  if (typeof answer === "string" && /^(no|reject)$/i.test(answer.trim()))
+    return "You said no; nothing changed.";
   return null;
 }
 

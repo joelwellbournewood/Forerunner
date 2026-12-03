@@ -43096,3 +43096,75 @@ describe("w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc
     }
   }, 120_000);
 });
+
+// w8i-redo-minor-b, wave 8 (W8i-wnc-answered, design section 3.8: a Done line says what happened
+// or what happens next): a change card asked in Chat, Talk or Settings and answered Yes in the
+// Inbox is applied by the answer's sync (`syncAnsweredCards`), and its line said only 'You
+// answered "yes".' (the Inbox put "Done: " before it); one answered in Chat said the change's
+// sentence. The sync records the applied sentence on the card (`change_card.applied`); a No in
+// the Inbox says nothing changed.
+describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)", () => {
+  it("POST /requests/:id/answer yes, then GET /inbox: the answered line is the change's sentence; a no says nothing changed; also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-answered-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const other = await client.createProject({ name: "Waiting", goal: "Wait words" });
+      // A widening asks a yes (a narrowing back to "you" is done at once).
+      const ask = async (p: { id: string }) => {
+        const asked = await client.executeCommands({
+          commands: [
+            {
+              name: "settings.set",
+              params: { key: "merge_mode", value: "after_review", project: p.id },
+            },
+          ],
+          wordsUsed: "Settings: Who merges accepted work to Merge automatically after review",
+          source: "ui",
+          projectId: p.id,
+        });
+        expect(asked.status).toBe("pending");
+        const card = (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === p.id && r.status === "open",
+        );
+        expect(card).toBeDefined();
+        return card as NonNullable<typeof card>;
+      };
+      const line = async (id: string) =>
+        (await client.inbox(me.id)).requests.find((r) => r.id === id)?.outcome;
+      const yes = await ask(project);
+      await client.answerRequest(yes.id, { version: yes.version, answer: "yes" });
+      // The change's sentence, as a Yes in Chat reads (cut at 160 characters).
+      const sentence =
+        "Set who merges accepted work for Merging from You press Merge to Merge automatically after review: Forerunner merges each task's pull request once the critic…";
+      // Before: 'You answered "yes".'
+      expect(await line(yes.id)).toBe(sentence);
+      expect((await rt.store.project.mustGet(project.id)).settings.merge_mode).toBe("after_review");
+
+      const no = await ask(other);
+      await client.answerRequest(no.id, { version: no.version, answer: "no" });
+      // Before: 'You answered "no".'
+      expect(await line(no.id)).toBe("You said no; nothing changed.");
+      expect((await rt.store.project.mustGet(other.id)).settings.merge_mode).not.toBe(
+        "after_review",
+      );
+
+      // The line is kept on the card: the same after the daemon starts again.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      expect(await line(yes.id)).toBe(sentence);
+      expect(await line(no.id)).toBe("You said no; nothing changed.");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

@@ -1869,7 +1869,10 @@ While your session waits to go on, Working now says until when, with Cancel, and
 reads "It waits to go on (see Working now)." in place of the wait. A session that goes on says
 it once on its page: "Goes on with your session of 16:41.", then "It has CHF 5.00 left of its
 budget.". A Yes you gave in the Inbox that its change could no longer take reads, on the card,
-"Your Yes was not applied: ..." with why, and no Update repeats it.
+"Your Yes was not applied: ..." with why, and no Update repeats it; under Answered it keeps its
+amber. A Yes that made its change reads what changed ("Done: Set who merges accepted work for
+Atlas from You press Merge to Merge automatically after review. ..."), a No "You said no;
+nothing changed.".
 
 After an answer in the Inbox that readied work for your next Start, its Done line offers
 **Start**, which opens that project's Start dialog; it is not shown while a session of that

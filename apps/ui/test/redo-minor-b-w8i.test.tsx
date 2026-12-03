@@ -144,3 +144,156 @@ describe("w8i-redo-minor-b, wave 8: the fake refuses a task action the row does 
     expect(postedCalls(harness, "/sessions")).toHaveLength(0);
   });
 });
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-wnc-notapplied; design section 5 rule 10, W8e-left-67's sibling):
+ * a Yes its change could no longer take says so in the card's own place in amber, with no
+ * "Done:" (words-nc-w8i.test.tsx). Once the card moved to Inbox > Answered, the same line showed
+ * in the list's plain grey, like any answer that was done (evidence: w8i-words-nc fixup,
+ * 05-inbox-answered-chat-yes-refused-1280.png).
+ */
+describe("w8i-redo-minor-b, wave 8: Inbox > Answered shows a Yes that was not applied in amber (W8i-wnc-notapplied)", () => {
+  for (const width of [375, 1280])
+    it(`at ${width} px: the answered card's line says the Yes was not applied, in amber, with no "Done:"; a card that was done stays grey`, async () => {
+      window.innerWidth = width;
+      const user = userEvent.setup();
+      const harness = createHarness();
+      harness.daemon.state.requests.unshift({
+        id: "req_merge",
+        projectId: "proj_atlas",
+        projectName: "Atlas",
+        taskId: null,
+        taskTitle: null,
+        sessionId: null,
+        kind: "approval",
+        why: "Set who merges accepted work for Atlas to Merge automatically after review",
+        steps: [],
+        options: ["yes", "no"],
+        blocking: false,
+        risk: "medium",
+        changeCard: {
+          command: "settings.set",
+          what: "who merges accepted work for Atlas",
+          ask: "Set who merges accepted work for Atlas to Merge automatically after review?",
+          decision: "needs_yes",
+          email_token: "tok",
+          refuses:
+            "Who merges accepted work for Atlas is already Merge automatically after review.",
+        },
+        status: "open",
+        answer: null,
+        createdAt: "2026-12-03T08:00:00.000Z",
+        version: 1,
+      });
+      renderApp("/inbox", harness);
+      const requests = await screen.findAllByTestId("request");
+      const card = requests.find(
+        (r) => r.getAttribute("data-request-id") === "req_merge",
+      ) as HTMLElement;
+      const yes = within(card)
+        .getAllByTestId("option")
+        .find((b) => /^yes$/i.test(b.textContent ?? "")) as HTMLElement;
+      await user.click(yes);
+      await screen.findByTestId("done-line");
+      // Inbox > Answered, as the person finds it after the page is read again.
+      await user.click(screen.getByRole("button", { name: "Refresh" }));
+      const answered = await screen.findByTestId("answered");
+      await user.click(within(answered).getByText(/^Answered/));
+      const row = await waitFor(() => {
+        const r = within(answered)
+          .getAllByTestId("answered-request")
+          .find((a) => a.getAttribute("data-request-id") === "req_merge");
+        expect(r).toBeDefined();
+        return r as HTMLElement;
+      });
+      const line = within(row).getByTestId("answered-line");
+      expect(line.textContent).toBe(
+        "Your Yes was not applied: Who merges accepted work for Atlas is already Merge automatically after review.",
+      );
+      expect(line.textContent).not.toMatch(/Done:/);
+      // Before: the list's grey ("text-neutral-700"), as for an answer that was done.
+      expect(line.className).toMatch(/amber/);
+      expect(line.className).not.toMatch(/neutral/);
+      expect(line).toHaveAttribute("data-not-applied", "true");
+      // An answer that was done keeps the list's grey.
+      const done = within(answered)
+        .getAllByTestId("answered-request")
+        .find((a) => a.getAttribute("data-request-id") !== "req_merge");
+      if (done) {
+        const plain = within(done).getByTestId("answered-line");
+        expect(plain.className).toMatch(/neutral/);
+        expect(plain).not.toHaveAttribute("data-not-applied");
+      }
+    });
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-wnc-answered, design section 3.8: a Done line says what happened
+ * or what happens next): a change card's Yes in the Inbox read 'Done: You answered "yes".'. The
+ * line is the change's sentence now, as a Yes in Chat reads; a No says nothing changed. Real
+ * twin: real-daemon.test.ts 'w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says
+ * what changed'.
+ */
+describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)", () => {
+  const changeCard = (harness: ReturnType<typeof createHarness>, id: string, project: string) =>
+    harness.daemon.state.requests.unshift({
+      id,
+      projectId: project === "Atlas" ? "proj_atlas" : "proj_beacon",
+      projectName: project,
+      taskId: null,
+      taskTitle: null,
+      sessionId: null,
+      kind: "approval",
+      why: `Set who merges accepted work for ${project} to Merge automatically after review`,
+      steps: [],
+      options: ["yes", "no"],
+      blocking: false,
+      risk: "medium",
+      changeCard: {
+        command: "settings.set",
+        what: `who merges accepted work for ${project}`,
+        ask: `Set who merges accepted work for ${project} to Merge automatically after review?`,
+        decision: "needs_yes",
+        email_token: "tok",
+        sentence: `Set who merges accepted work for ${project} from You press Merge to Merge automatically after review. Undo.`,
+      },
+      status: "open",
+      answer: null,
+      createdAt: "2026-12-03T08:00:00.000Z",
+      version: 1,
+    });
+
+  for (const width of [375, 1280])
+    it(`at ${width} px: Yes reads 'Done: Set who merges ... Undo.', No reads 'Done: You said no; nothing changed.'`, async () => {
+      window.innerWidth = width;
+      const user = userEvent.setup();
+      const harness = createHarness();
+      changeCard(harness, "req_yes", "Atlas");
+      changeCard(harness, "req_no", "Beacon");
+      renderApp("/inbox", harness);
+      const answer = async (id: string, option: RegExp) => {
+        const requests = await screen.findAllByTestId("request");
+        const card = requests.find((r) => r.getAttribute("data-request-id") === id) as HTMLElement;
+        const button = within(card)
+          .getAllByTestId("option")
+          .find((b) => option.test(b.textContent ?? "")) as HTMLElement;
+        await user.click(button);
+        return waitFor(() => {
+          const line = screen
+            .getAllByTestId("done-line")
+            .find((d) => d.getAttribute("data-request-id") === id);
+          expect(line).toBeDefined();
+          return line as HTMLElement;
+        });
+      };
+      // Before: 'Done: You answered "yes".'
+      expect((await answer("req_yes", /^yes$/i)).textContent).toBe(
+        "Done: Set who merges accepted work for Atlas from You press Merge to Merge automatically after review. Undo.",
+      );
+      // Before: 'Done: You answered "no".'
+      expect((await answer("req_no", /^no$/i)).textContent).toBe(
+        "Done: You said no; nothing changed.",
+      );
+      expect(screen.queryByText(/You answered/)).toBeNull();
+    });
+});

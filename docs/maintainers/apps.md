@@ -618,7 +618,11 @@ session waits to go on (a `waiting` entry in Working now), the Last result's sto
 now)." (`pointAtWorkingNow`), the rest of the result as written. The Inbox's Done line of a Yes
 that was not applied (`change_card.not_applied` or the executor's `verdict: refused`) is the
 card's line alone, with no "Done:". Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px),
-`test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel".
+`test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel". In Inbox > Answered
+that line keeps the amber of its first place (`answered-line` with `data-not-applied`; before,
+the list's grey, as an answer that was done; w8i-redo-minor-b, W8i-wnc-notapplied), and a change
+card's Yes that was applied reads the change's sentence ("Done: Set who merges ... Undo."; before,
+'Done: You answered "yes".'; W8i-wnc-answered). Tests: `test/redo-minor-b-w8i.test.tsx`.
 w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refusals as the daemon
 does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
 Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`

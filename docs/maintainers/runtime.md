@@ -3918,7 +3918,15 @@ changed: ...'). The Inbox's Done line shows that line without "Done:". Tests: `r
 "w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" (the Inbox's Yes, and,
 since the fixup of the review, chat's yes through POST /commands/:id/confirm, the same line on the
 answered card and no Update, also after a restart) and the reworded W15-75 case;
-`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px).
+`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px). w8i-redo-minor-b (W8i-wnc-answered, design
+§3.8: a Done line says what happened or what happens next): a Yes the executor applies is recorded
+on its card too (`recordApplied`: `change_card.applied`, the result's past-tense sentence or the
+card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence, cut at 160
+characters); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
+answered "yes".' / 'You answered "no".' (the Inbox put "Done: " before them). The fake daemon
+records `applied` from its card's `sentence`. Tests: `real-daemon.test.ts` "w8i-redo-minor-b, wave
+8: a change card's Yes in the Inbox says what changed" (also after a restart) and its twin in
+`apps/ui/test/redo-minor-b-w8i.test.tsx`.
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
