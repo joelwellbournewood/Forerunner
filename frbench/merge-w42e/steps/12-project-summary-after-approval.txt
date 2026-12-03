@@ -1,0 +1,59 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page · the tester works on "Check that index.html, styles.css and…"
+just started
+Stop ▾
+Quote page
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Quote page · the tester works on "Check that index.html, styles.css and…"
+just started
+Stop ▾
+Last result
+Read aloud
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+Nothing left. CHF 0.04.
+
+just now · Open the session · All 2 sessions
+
+Your files
+/tmp/frbench/merge-w42e/home/data/projects/01a23c3e-7999-74d5-a2fc-8df221dbaed4/workspace
+Copy path
+
+Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quote page: Approved. (Robin, 3 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A one-page website that shows a random quote each time it is opened; plain HTML, CSS and JavaScript; no build step
+just now
+Dismiss

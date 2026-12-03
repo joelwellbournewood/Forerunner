@@ -1,0 +1,65 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · session at 14:13
+Done
+Agent
+Open the project
+All sessions
+Steps
+20
+Spent of this session's budget
+CHF 0.03 of CHF 5.00 (1%)
+Pull requests
+"Write the about page in about.md" · pull request #3
+Open
+"Write the news page in news.md" · pull request #4
+Open
+Tasks in this session
+"Write the about page in about.md"
+Done
+CHF 0.01
+"Write the news page in news.md"
+Done
+CHF 0.01
+
+Did 2 tasks: "Write the about page in about.md" and "Write the news page in news.md". This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.
+
+Read aloud
+Details
+Follow
+14:13
+You started the session with a budget of CHF 5.00.
+14:13
+The coder started "Write the about page in about.md" (about CHF 0.06).
+14:13
+Changed about.md, in pull request #3.
+14:13
+The coder finished "Write the about page in about.md" (CHF 0.01).
+CHF 0.01
+14:13
+The critic accepted "Write the about page in about.md".
+CHF 0.01
+14:13
+Pull request #3 waits for you to merge it: press Merge on the Overview.
+14:13
+The coder started "Write the news page in news.md" (about CHF 0.06).
+14:13
+Changed news.md, in pull request #4.
+14:13
+The coder finished "Write the news page in news.md" (CHF 0.01).
+CHF 0.01
+14:13
+The critic accepted "Write the news page in news.md".
+CHF 0.01
+14:13
+Pull request #4 waits for you to merge it: press Merge on the Overview.
+14:13
+Session over: 2 done. CHF 0.03.

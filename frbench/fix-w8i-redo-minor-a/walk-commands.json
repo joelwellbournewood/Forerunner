@@ -1,0 +1,41 @@
+{
+  "back": {
+    "status": 200,
+    "body": {
+      "status": "refused",
+      "commands": [
+        "project.switch"
+      ],
+      "card": null,
+      "reason": "There is no earlier project to go back to.",
+      "code": "validation",
+      "details": {}
+    }
+  },
+  "request": {
+    "status": 200,
+    "body": {
+      "status": "refused",
+      "commands": [
+        "request.answer"
+      ],
+      "card": null,
+      "reason": "No open request matches that; the Inbox lists the open ones.",
+      "code": "not_found",
+      "details": {}
+    }
+  },
+  "device": {
+    "status": 200,
+    "body": {
+      "status": "refused",
+      "commands": [
+        "device.revoke"
+      ],
+      "card": null,
+      "reason": "None of your paired devices is named \"Tablet\".",
+      "code": "not_found",
+      "details": {}
+    }
+  }
+}

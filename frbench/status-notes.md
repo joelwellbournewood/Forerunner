@@ -874,3 +874,14 @@
 - W8i area 5 (w8i-redo-words) review PASSED (nothing blocking; one wrong test path in the fix report). Saved runW8-W8i-review-w8i-redo-words.json. Review section added to route-w8i-rw-rest.cjs: W8i-rw-groupedrepeat and -blockerlength to w8i-redo-minor-a (20), -fakebeside to w8i-redo-minor-b (15), -runnerwait and -repeatcases to w8i-redo-tests (19). NOTE: area 6 (w8i-redo-minor-a) started at ~13:30, after the 13:05 routing but before these two review items: check its report and carry them on if it did not see them.
 - Early merge of fix/w8i-redo-words started as workflow w2p1hlmmh (run wf_a8cdde29-699, BASE cc3f1f51, bench merge-w42e 49614/3214; old-store session-budget check at 0.80, 1.25, 0.70: no budget set reads CHF 5.00, set CHF 8 reads CHF 8.00). Worktrees -11 and -12 removed.
 - W8i area 6 (w8i-redo-minor-a) fix in worktree -13 (first three items done).
+
+## 2026-12-03 14:15 UTC, W8i area 5 merged and pushed
+- Merge workflow w2p1hlmmh: fix/w8i-redo-words (fe44731d) merged as 537dc8e9 and pushed (cc3f1f5..537dc8e, 12 commits, all signed; two merge bases, clean; merged tree identical to fe44731d). Validation: audit (no high/critical), check 6775 (docs-check ok, 39 files), UI 2080, cloud runner 74, integration 30, e2e 27, injection 108/108, approvals-web 59, Playwright 47, smoke 25/25. No migration; no desktop changes.
+- Old-store session-budget check (stores made at cc3f1f5, opened with 537dc8e at 0.80, 1.25, 0.70): no budget set reads CHF 5.00 in Settings, GET /settings, the start check (USD 6.25 / 4.00 / 7.14) and the Start dialog prefill; a stand-in session at 1.25 ran with CHF 5.00 and its meter tooltip read 'Spent of this session's budget: CHF 0.02 of CHF 5.00 (0%)'; set CHF 8 reads CHF 8.00 everywhere; no USD in any title. Saved runW8-W8i-merge-5.json.
+- problems_left: the stale session_cap usdMicro (already routed: W8i-fd-capmoneyusd in w8j-chf-budgets); 9 low/moderate audit advisories (none high).
+- CI 392 (47123901364) and Desktop app 137 (47123901357) on 537dc8e running.
+
+## 2026-12-03 14:25 UTC, check-in 73
+- Usage: no usage event since 09:22 (27%); estimate about 34%.
+- CI 392 and Desktop app 137 on 537dc8e (W8i areas 1-5): audit, Docker review, image, gitleaks green; checks and both tauri builds running.
+- W8i area 6 (w8i-redo-minor-a) fix in worktree -13: 15 commits (feed2-zone, ghwd-clock, od3-blank, ghw3-redomark, od3-redowindow, wnc-takeoutpage, wnc-quoteregex, fd-requestid, and the carried wr7-doneline, -lowercase, -gistscope, -handoverids, ct8-nomodellink, -toolnames, rw-gonenames, -heldbyempty, -holdrepeat). Backed up as claude/nifty-knuth-f9udt0-backup/w8i-fix-w8i-redo-minor-a. Journal copied.

@@ -1,0 +1,45 @@
+{
+  "projectId": "01a23c40-8906-77f6-bdf7-1d5f7e7ea081",
+  "sessionId": "01a23c40-8bd5-734c-acd5-088788375457",
+  "status": "completed",
+  "summary": "Did 2 tasks: \"Write the about page in about.md\" and \"Write the news page in news.md\".\nThis session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.",
+  "lastResult": "Did 2 tasks: \"Write the about page in about.md\" and \"Write the news page in news.md\".\nThis session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.",
+  "sessions": {
+    "projectId": "01a23c40-8906-77f6-bdf7-1d5f7e7ea081",
+    "count": 1,
+    "working": [],
+    "rows": [
+      {
+        "id": "01a23c40-8bd5-734c-acd5-088788375457",
+        "startedAt": "2026-12-03T14:13:12.789Z",
+        "endedAt": "2026-12-03T14:13:16.364Z",
+        "durationMs": 3575,
+        "working": false,
+        "planning": false,
+        "gist": "Did 2 tasks: \"Write the about page in about.md\" and \"Write the news page in news.md\".",
+        "tasks": {
+          "done": 2,
+          "failed": 0,
+          "paused": 0,
+          "needsYou": 0,
+          "cancelled": 0,
+          "leftForYou": 0
+        },
+        "countsWords": "2 done",
+        "endedWords": "Done",
+        "spent": {
+          "usdMicro": 34155,
+          "chfMicro": 27323
+        },
+        "spentWords": "CHF 0.03",
+        "startedBy": null
+      }
+    ],
+    "next": null,
+    "chat": null,
+    "joined": []
+  },
+  "after-overview-last-result": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nClub site\nDone: all 2 tasks. 2 pull requests and the docs one wait for you to merge.\nOpen Overview\n2 of 2 done",
+  "after-sessions-tab": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 2 tasks. 2 pull requests and the docs one wait for you to merge.\nOpen Overview\nStart session\n\nPages for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 2 tasks: \"Write the about page in about.md\" and \"Write the news page in news.md\".\nThis session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.\n\njust now · Open the session\n\nYour files\n\nOn GitHub: ada/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the about page in about.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\"Write the news page in news.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: about.md, news.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "after-session-page": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site · session at 14:13\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n20\nSpent of this session's budget\nCHF 0.03 of CHF 5.00 (1%)\nPull requests\n\"Write the about page in about.md\" · pull request #3\nOpen\n\"Write the news page in news.md\" · pull request #4\nOpen\nTasks in this session\n\"Write the about page in about.md\"\nDone\nCHF 0.01\n\"Write the news page in news.md\"\nDone\nCHF 0.01\n\nDid 2 tasks: \"Write the about page in about.md\" and \"Write the news page in news.md\". This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.\n\nRead aloud\nDetails\nFollow\n14:13\nYou started the session with a budget of CHF 5.00.\n14:13\nThe coder started \"Write the about page in about.md\" (about CHF 0.06).\n14:13\nChanged about.md, in pull request #3.\n14:13\nThe coder finished \"Write the about page in about.md\" (CHF 0.01).\nCHF 0.01\n14:13\nThe critic accepted \"Write the about page in about.md\".\nCHF 0.01\n14:13\nPull request #3 waits for you to merge it: press Merge on the Overview.\n14:13\nThe coder started \"Write the news page in news.md\" (about CHF 0.06).\n14:13\nChanged news.md, in pull request #4.\n14:13\nThe coder finished \"Write the news page in news.md\" (CHF 0.01).\nCHF 0.01\n14:13\nThe critic accepted \"Write the news page in news.md\".\nCHF 0.01\n14:13\nPull request #4 waits for you to merge it: press Merge on the Overview.\n14:13\nSession over: 2 done. CHF 0.03."
+}
