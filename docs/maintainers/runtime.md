@@ -12893,3 +12893,18 @@ packages/runtime/test/intake-nothing-new.test.ts 'w8i-words-nc', apps/ui/test/tw
 'w8i-words-nc, wave 8' (Bob, two holders, the planner quoting nothing: "announced by ada's
 Forerunner." for a brief that is her title, "already in the project." for one no title matches,
 also after his restart).
+
+**A grouped pull-request promise read as it is now (W8h-st2-grouped, never cut).**
+`resultAfterWait`'s `keptWorkGoneNow` (daemon/run-indicator.ts) also reads the grouped sentence
+`prWaitsResultLine` stores for several tasks ('"A" and "B": their pull requests open at your
+next Start once GitHub answers.', `PR_WAITS_GROUPED_TAIL`): it finds each quoted name's task
+(`quotedWaitTitle`, session/github-wait.ts) and writes the tasks still waiting as the promise,
+those kept on the other computer with `prWaitsThereNext` (grouped: `PR_WAITS_THERE_GROUPED_TAIL`),
+and the gone ones with `prKeptGoneLine` (grouped: `prKeptGoneResultLine`). Tasks behind "and N
+more" were kept by the same session, so they go with the other computer's group when any named
+task is there, else with the waiting one. The chat runs compose's `forgetGoneKeptWork` before its
+facts read the tasks and the last session (`ConversationDeps.keptWorkSweep`), and so do the
+read tools tasks_list and session_last (`ReadToolDeps.keptWorkSweep`); before, chat saw the gone
+mark only after a screen or a start check had run the sweep. Tests: kept-there.test.ts
+'w8i-words-nc, wave 8' (exact text), real-daemon.test.ts 'w8i-words-nc, wave 8: a grouped
+pull-request promise' (what the chat model is told, before any screen).

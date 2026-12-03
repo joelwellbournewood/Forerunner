@@ -173,7 +173,9 @@ shared database or server. You meet on GitHub:
    page" waits for ada's pull request #3, which does the same work.') (2026-12-02).
    (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
-   any more, and Redo does the work again. Work your other computer kept stays waiting there:
+   any more, and Redo does the work again. This holds for a Last result that named several such
+   tasks together and for what the chat is told, even before you open a screen (2026-12-03).
+   Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
    its Start dialog, and a Start on the other computer opens it. (2026-12-02) A task your computer
    has no copy of yet begins anyway when only GitHub's website and API are down: its copy comes

@@ -6566,6 +6566,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     // w8h-own-devices-rest (W8g-od2-sessionpage): chat says where another device's session runs.
     sessionDevice: () => claimHolder.deviceId,
+    // w8i-words-nc (W8h-st2-grouped): chat reads gone kept work as the screens do.
+    keptWorkSweep: (projectId) => forgetGoneKeptWork(projectId),
     // L-17: which done tasks' pull requests are still open on the host, asked only when the
     // chat's files_list is called (d1109-chat-guard: no turn waits on GitHub; the facts read the
     // app's merge records).

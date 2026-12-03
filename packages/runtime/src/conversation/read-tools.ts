@@ -51,6 +51,11 @@ export interface ReadToolDeps {
    */
   openPullRequests?: (projectId: string) => Promise<readonly string[] | null>;
   /**
+   * w8i-words-nc (W8h-st2-grouped): compose's `forgetGoneKeptWork`, run before tasks_list and
+   * session_last read a project (`ConversationDeps.keptWorkSweep`).
+   */
+  keptWorkSweep?: (projectId: string) => Promise<void>;
+  /**
    * The recall tools' deps (d1109-chat-recall, ADR 0114): with them, readTools also returns
    * recall and recall_open, after the four, in a fixed place (the cached prefix holds). The
    * turn's RecallScope, the principal, the person's zone and line, the provider's counter, the
@@ -263,6 +268,7 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       step("tasks_list", input);
       const project = await projectOf(deps, input.project);
       if (typeof project === "string") return err(project);
+      await deps.keptWorkSweep?.(project.id).catch(() => undefined);
       return ok(
         await tasksBlock(deps.store, project.id, {
           sandboxReady: deps.sandboxReady?.() ?? null,
@@ -320,6 +326,7 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       step("session_last", input);
       const project = await projectOf(deps, input.project);
       if (typeof project === "string") return err(project);
+      await deps.keptWorkSweep?.(project.id).catch(() => undefined);
       // l4-chat-answers (L4-chat-103): the result as it holds now (after Cancel, no promise).
       const last = await lastSessionNow(deps.store, project, undefined, hereOf(deps));
       return ok(last || `${project.name} has had no session yet.`, "session");

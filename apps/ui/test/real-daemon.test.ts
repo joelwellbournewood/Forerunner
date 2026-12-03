@@ -40016,3 +40016,124 @@ describe("w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)"
     }
   }, 60_000);
 });
+
+/**
+ * w8i-words-nc, wave 8 (W8h-st2-grouped, never cut). A session that kept two tasks' work for
+ * GitHub stores one grouped sentence ('"A" and "B": their pull requests open at your next Start
+ * once GitHub answers.'). Once A's kept work is gone, the chat (the first thing the person opens,
+ * before any screen) is told what is true: A's row says its kept work is gone, and the Last
+ * session keeps B's promise only. Before: chat saw the gone mark only after a screen or a start
+ * check had run the sweep, and the grouped sentence was never rewritten, so the chat model was
+ * told both pull requests would open.
+ */
+describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's kept work is gone, as the chat is told it (W8h-st2-grouped)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const A = "Write the offline note in offline.md";
+  const B = "Write the help page in help.md";
+
+  it("two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-grouped-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client, chatCalls } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const startAndSettle = async (projectId: string) => {
+        const started = await client.startSession({ agentId: rt.agent.id, projectId });
+        expect(started.result).toBe("started");
+        await settleSessions(rt);
+      };
+      const site = await client.createProject({
+        name: "Kept site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      await client.createTask(site.id, {
+        title: "Write the notes page in notes.md",
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndSettle(site.id);
+      const a = await client.createTask(site.id, {
+        title: A,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await client.createTask(site.id, {
+        title: B,
+        outcome: "help.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      github.off = true;
+      await startAndSettle(site.id);
+      const grouped = `"${A}" and "${B}": their pull requests open at your next Start once GitHub answers.`;
+      expect((await client.projectSummary(site.id)).lastSession?.summary ?? "").toContain(grouped);
+      // A's kept work is gone from this computer (its folder removed by hand); GitHub answers.
+      rmSync(join(rt.dirs.worktrees, a.id, ".git", PUSH_HELD_FILE));
+      github.off = false;
+      // The first thing the person does is ask the chat: no screen has run the sweep.
+      await client.chat({
+        humanId: rt.human.id,
+        agentId: rt.agent.id,
+        projectId: site.id,
+        projectTab: true,
+        text: "Where does Kept site stand?",
+        source: "text",
+      });
+      const told = JSON.stringify(chatCalls.at(-1) ?? {});
+      expect(told).toContain(`- \\"${A}\\": Accepted · its kept work is gone`);
+      expect(told).toContain(
+        `\\"${B}\\": its pull request opens at your next Start once GitHub answers. \\"${A}\\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+      );
+      expect(told).not.toContain("their pull requests open at your next Start");
+      // The Overview's Last result reads the same.
+      const last = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      expect(last).toContain(
+        `"${B}": its pull request opens at your next Start once GitHub answers. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+      );
+      expect(last).not.toContain(grouped);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

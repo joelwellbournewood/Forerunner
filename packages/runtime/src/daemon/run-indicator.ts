@@ -8,9 +8,13 @@ import {
 } from "../session/credential-wait.ts";
 import {
   PR_KEPT_GONE_REASON,
+  PR_WAITS_GROUPED_TAIL,
+  PR_WAITS_THERE_GROUPED_TAIL,
   prKeptGoneLine,
+  prKeptGoneResultLine,
   prWaitsNext,
   prWaitsThereNext,
+  quotedWaitTitle,
 } from "../session/github-wait.ts";
 import {
   type ElsewhereSeen,
@@ -106,7 +110,10 @@ export async function resultAfterWait(
  * w8g-start-tail (W8g-sm2-holdgone): a stored result that said an accepted task's pull request
  * opens at the next Start once GitHub answers (`prWaitsNext`) reads, once that task's kept work is
  * gone from this computer (`PR_KEPT_GONE_REASON`), as the log and the row say it
- * (`prKeptGoneLine`). A sentence that names several tasks is left as it was written.
+ * (`prKeptGoneLine`). w8i-words-nc (W8h-st2-grouped, never cut): a sentence that names several
+ * tasks (`prWaitsResultLine`) is read the same way, by its names: the tasks still waiting keep
+ * the promise, the gone ones and the ones kept on the other computer get their own sentence
+ * (before, it was left as written, so it promised a pull request for work that was gone).
  */
 async function keptWorkGoneNow(
   store: StateStore,
@@ -114,20 +121,68 @@ async function keptWorkGoneNow(
   text: string,
   here?: { deviceId: string | null },
 ): Promise<string> {
-  if (!text.includes("opens at your next Start once GitHub answers")) return text;
+  const one = text.includes("opens at your next Start once GitHub answers");
+  const grouped = text.includes(PR_WAITS_GROUPED_TAIL);
+  if (!one && !grouped) return text;
   const done = await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 });
-  const gone = done.filter((t) => t.reason === PR_KEPT_GONE_REASON);
-  const goneSaid = gone.reduce(
-    (out, t) => out.split(prWaitsNext(t.title)).join(prKeptGoneLine(t.title)),
-    text,
-  );
+  const gone = new Set(done.filter((t) => t.reason === PR_KEPT_GONE_REASON).map((t) => t.id));
   // fixup-w8g-start-tail (review blocking 1): on the computer that did not keep the work, the
   // promise names the computer whose Start opens it, as the row and Next do there.
-  if (!here) return goneSaid;
-  const there = await keptThereOf(store, done, here.deviceId);
-  return done
-    .filter((t) => there.has(t.id))
-    .reduce((out, t) => out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title)), goneSaid);
+  const there = here ? await keptThereOf(store, done, here.deviceId) : new Set<string>();
+  let out = text;
+  for (const t of done) {
+    if (gone.has(t.id)) out = out.split(prWaitsNext(t.title)).join(prKeptGoneLine(t.title));
+    else if (there.has(t.id)) out = out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title));
+  }
+  if (!grouped) return out;
+  return out.replace(GROUPED_PR_WAITS, (sentence, list: string) => {
+    const names = list.match(/"[^"\n]*"/g) ?? [];
+    const more = Number(/ and (\d+) more$/.exec(list)?.[1] ?? 0);
+    const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
+    const waits: string[] = [];
+    const goneTitles: string[] = [];
+    const thereNames: string[] = [];
+    for (const name of names) {
+      const t = byName.get(name);
+      if (t && gone.has(t.id)) goneTitles.push(t.title);
+      else if (t && there.has(t.id)) thereNames.push(name);
+      else waits.push(name);
+    }
+    if (!goneTitles.length && !thereNames.length) return sentence;
+    // The tasks not named ("and N more") were kept by the same session, so on the same computer
+    // as the named ones: on the other computer when any named one is.
+    const moreThere = thereNames.length ? more : 0;
+    const moreHere = thereNames.length ? 0 : more;
+    const group = (list: string[], extra: number, one: (title: string) => string, tail: string) => {
+      const only = list.length === 1 && !extra ? byName.get(list[0] ?? "") : undefined;
+      if (only) return one(only.title);
+      // One task not named: its own sentence's form ("One other task: its pull request ...").
+      if (!list.length && extra === 1) return one("").replace(/^""/, "One other task");
+      return `${namesList(list, extra)}${tail}`;
+    };
+    const parts: string[] = [];
+    if (waits.length || moreHere)
+      parts.push(group(waits, moreHere, prWaitsNext, PR_WAITS_GROUPED_TAIL));
+    if (thereNames.length)
+      parts.push(group(thereNames, moreThere, prWaitsThereNext, PR_WAITS_THERE_GROUPED_TAIL));
+    if (goneTitles.length) parts.push(prKeptGoneResultLine(goneTitles));
+    return parts.join(" ");
+  });
+}
+
+/**
+ * `prWaitsResultLine`'s grouped sentence: up to three quoted names, then "and N more" (the names
+ * are task titles as `quotedWaitTitle` writes them; read back only to find their tasks).
+ */
+const GROUPED_PR_WAITS =
+  /((?:"[^"\n]*")(?:(?:, | and )"[^"\n]*")*(?: and \d+ more)?): their pull requests open at your next Start once GitHub answers\./g;
+
+/** Quoted names as `quotedList` joins them, with "and N more" for the ones not named. */
+function namesList(names: readonly string[], more: number): string {
+  if (more > 0 && !names.length) return `${more} other tasks`;
+  if (more > 0) return `${names.join(", ")} and ${more} more`;
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /** CE-7's ask form in a stored result ('Waits for your answer: use your API key? The card ...'). */
