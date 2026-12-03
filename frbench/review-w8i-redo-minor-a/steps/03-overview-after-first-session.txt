@@ -1,0 +1,69 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.
+Open Overview
+Start session
+
+Pages for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 2 tasks: "Write the about page in about.md" and "Write the news page in news.md".
+This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.
+
+just now · Open the session
+
+Your files
+
+On GitHub: ada/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the about page in about.md" · pull request #3
+Open
+Merge
+Open this version
+"Write the news page in news.md" · pull request #4
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: about.md, news.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

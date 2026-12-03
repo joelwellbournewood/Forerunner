@@ -1,0 +1,25 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Set up Forerunner
+Welcome
+Claude
+GitHub
+Done
+
+Forerunner needs two things to work for you: access to Claude (the AI models) and access to GitHub (where your projects live). This takes about five minutes. Every key is checked the moment you paste it and stored in an encrypted file on this computer.
+
+Your name
+Your agent's name
+Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.
+Time zone
+Used for your daily schedule and summaries.
+Set up later
+Continue

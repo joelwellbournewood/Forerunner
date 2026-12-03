@@ -1,0 +1,332 @@
+{
+  "area": "w8i-redo-minor-a",
+  "branch": "fix/w8i-redo-minor-a",
+  "head_sha": "dc8d7dc42c309fb371ec33f14a15a326f32ed43b",
+  "commits": [
+    {
+      "sha": "02fbba64",
+      "subject": "github feed: a zone change is used by the next view; the Start check waits on the Clock, once per read (W8g-feed2-zone, W8h-ghwd-clock)"
+    },
+    {
+      "sha": "4203d05b",
+      "subject": "ui: one Loading line while the first /health is on its way (W8h-od3-blank)"
+    },
+    {
+      "sha": "aff1c525",
+      "subject": "tests: a task you redid after Mark done stays yours through a failure, a restart and Try again (W8h-ghw3-redomark)"
+    },
+    {
+      "sha": "dce8e66d",
+      "subject": "redo: a Redo drops a result kept for a review-only pass; a rebuild card's Redo is recorded (W8h-od3-redowindow)"
+    },
+    {
+      "sha": "da4ca766",
+      "subject": "pr answers: a take-out cut short is found however many tasks were merged through (W8i-wnc-takeoutpage)"
+    },
+    {
+      "sha": "389ad92a",
+      "subject": "run indicator: a grouped pull-request promise finds a title with double quotes by its whole name (W8i-wnc-quoteregex)"
+    },
+    {
+      "sha": "48d92c89",
+      "subject": "session review: the correction names no request id (W8i-fd-requestid)"
+    },
+    {
+      "sha": "420039c2",
+      "subject": "project status: the Done line stays within 80 characters with a noun on every count (W8h-wr7-doneline)"
+    },
+    {
+      "sha": "71a951ba",
+      "subject": "commands: the last lowercase refusals are sentences with no ids said back (W8h-wr7-lowercase)"
+    },
+    {
+      "sha": "f6e5e689",
+      "subject": "sessions: the gist names a Start's GitHub wait, and the Last result's count is this session's (W8h-wr7-gistscope)"
+    },
+    {
+      "sha": "3ed56e8e",
+      "subject": "handover: the report's stuck places in plain words, the agent's detail only in the docs brief (W8h-wr7-handoverids)"
+    },
+    {
+      "sha": "9f70dbed",
+      "subject": "chat: the no-model reply links to Settings, where the setup assistant opens (W8h-ct8-nomodellink)"
+    },
+    {
+      "sha": "9d8a0439",
+      "subject": "chat: a tool's name goes with any article or possessive, and quoted titles keep their words (W8h-ct8-toolnames)"
+    },
+    {
+      "sha": "302d3628",
+      "subject": "runtime: a Last result whose listed tasks' kept work is all gone names them once (W8i-rw-gonenames)"
+    },
+    {
+      "sha": "b1af2e55",
+      "subject": "runtime: a held task with no login kept says whose pull request as far as it is known (W8i-rw-heldbyempty)"
+    },
+    {
+      "sha": "dc8d7dc4",
+      "subject": "runtime: an unchanged hold is said once in the Last result and the Update too (W8i-rw-holdrepeat)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Right after the person changed their time zone, the On GitHub block still used the old zone once. The Docs tab's Status row kept the zone the daemon started with until a restart.",
+      "u_ids": [
+        "W8g-feed2-zone"
+      ],
+      "failing_test_before": "packages/runtime/test/github-feed.test.ts 'w8i-redo-minor-a, wave 8: ...' (zone case); apps/ui/test/redo-minor-a-w8i.test.ts (the block and the Docs row right after setupProfile({ timezone }))",
+      "how": "GitHubFeed.view is now async and reads the stored zone before it answers. Before, it answered from this.zone and refreshed in the background. The Docs tab's Status row reads the stored zone too (DocsRoutesDeps.statusNote may return a promise).",
+      "check_in_the_app": "Settings: change your time zone. Open a project's Overview right away: the On GitHub block's times are in the new zone. Then open the Docs tab: its Status row's 'last updated HH:MM' is in the new zone without a restart."
+    },
+    {
+      "problem": "While GitHub hung, GitHubFeed.fresh waited on a raw setTimeout, so a simulated clock could not move it. Every Start check, including each re-check of the budget field, waited another 5 s on the same in-flight read.",
+      "u_ids": [
+        "W8h-ghwd-clock"
+      ],
+      "failing_test_before": "packages/runtime/test/github-feed.test.ts 'w8i-redo-minor-a, wave 8: ...' (clock case); apps/ui/test/redo-minor-a-w8i.test.ts",
+      "how": "fresh now waits on the feed's Clock. One read in flight has one window, and later checks wait only for what is left of it.",
+      "check_in_the_app": "With GitHub not answering (bench: node scripts/bench/cut.mjs <bench> github off), open the Start dialog and type in the budget field several times. The dialog answers within about 5 s once, not 5 s per keystroke."
+    },
+    {
+      "problem": "Since W8g-od2-routes, the main area was blank until the first /health answered.",
+      "u_ids": [
+        "W8h-od3-blank"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-a-w8i.test.tsx 'at /settings with /health held: the main area says Loading Forerunner… (before: blank)'",
+      "how": "Shell.tsx renders one 'Loading Forerunner…' line where the page will mount, instead of null. No page read is sent meanwhile.",
+      "check_in_the_app": "Open the app at /settings while the daemon is still starting. 'Loading Forerunner…' shows, then Settings."
+    },
+    {
+      "problem": "Concern: a task the person redid after Mark done that then fails and is tried again might read the merged hold again.",
+      "u_ids": [
+        "W8h-ghw3-redomark"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-a-w8i.test.ts 'a task you redid after Mark done stays yours through a failure, a restart and Try again'. This is a guard: it fails when the redone record is left out of sameWorkMerged. The code was already right, so no code change was needed.",
+      "how": "Verified that task.reopen records the Redo on the status board (kept across restarts) and that every reader passes it to sameWorkMerged. Added a composed two-home guard case.",
+      "check_in_the_app": "Two computers. Bob merges the same work. On Ada's computer: Mark done on the held task, then Redo. Let it fail, restart the app, press Try again. The row says Ready, not 'Done in bob's merged pull request', and Start runs it."
+    },
+    {
+      "problem": "A Redo after the app ended between the critic's verdict and dropping the kept review result made the next Start review the old work again instead of doing the task. A rebuild card's Redo was not recorded on the status board.",
+      "u_ids": [
+        "W8h-od3-redowindow"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-a-w8i.test.ts 'a Redo always does the work again, even when a kept result was left behind'; packages/commands/test/redo-kept-review.test.ts; packages/runtime/test/rebuild-redo-restart.test.ts (added checks)",
+      "how": "dropKeptForRedo (session/review-pending.ts) clears the reviewPending artifact in the Redo's own transaction. task.reopen and the rebuild card's Redo (pr-answers.ts applyRedo) call it. PrAnswersDeps.redone records the card's Redo via statusBoard.markRedone.",
+      "check_in_the_app": "Quit the app while the critic reviews a task, reopen it, let the task finish, then press Redo on it in Tasks and Start. The log shows the coder working again, not 'its work was done in an earlier session'."
+    },
+    {
+      "problem": "In a project with more than 2000 merged-through tasks, a Take this work out cut short by a crash was never finished. Each sync also read every merge record and each task's cards.",
+      "u_ids": [
+        "W8i-wnc-takeoutpage"
+      ],
+      "failing_test_before": "packages/runtime/test/pr-answers-takeout.test.ts '2001 merged-through tasks, the last one's Take this work out cut short: the next sync finishes it ...'",
+      "how": "syncPrAnswers pages the answered decision cards once (answeredPrCards) and picks the cut-short take-outs from that page. finishTakeOuts reads only the merge record of each such task.",
+      "check_in_the_app": "Press Take this work out on a card and quit the app before it answers. Reopen it: within one sync the card shows its answer instead of 'Taking the work out: the answer comes in a moment.'"
+    },
+    {
+      "problem": "A title with double quotes ('Fix the \"Save\" button') was matched mid-name in the grouped pull-request promise. With that task's kept work gone, the promise stayed; with the other task gone, the sentence was garbled. Next's line was also said twice beside it.",
+      "u_ids": [
+        "W8i-wnc-quoteregex"
+      ],
+      "failing_test_before": "packages/runtime/test/kept-there.test.ts 'a title with double quotes in it: the gone one is found by its whole name, and the one left keeps its own one-task sentence'",
+      "how": "quotedNamePattern (run-indicator.ts) tries the project's own quoted titles that the text holds first, longest first, then any other quoted text. NEXT_PR_WAITS in session/github-wait.ts takes the name up to its last quote.",
+      "check_in_the_app": "Two tasks, one titled 'Fix the \"Save\" button', both accepted while GitHub is down. Remove that task's kept folder. The Overview's Last result says its kept work is gone and keeps the other task's promise."
+    },
+    {
+      "problem": "'Correct the summary' on a session review card wrote the card's request id into the session summary that the person reads.",
+      "u_ids": [
+        "W8i-fd-requestid"
+      ],
+      "failing_test_before": "packages/runtime/test/session-review-inbox.test.ts '\"Correct the summary\" writes the true numbers into the session's summary and resolves the finding'",
+      "how": "The correction reads 'Corrected after the session review: ...'. The session view passes stored summaries through withoutIds, so ones stored the old way read without the id too.",
+      "check_in_the_app": "Answer a session review card with Correct the summary, then open the session page. The summary says 'Corrected after the session review: by the records, ...' with no id."
+    },
+    {
+      "problem": "The header's Done line reached about 140 characters, left counts without their noun, and counted a take-out pull request that waits for Merge as taken out. The docs count lagged the Overview's listing.",
+      "u_ids": [
+        "W8h-wr7-doneline"
+      ],
+      "failing_test_before": "packages/runtime/test/project-status.test.ts 'w8i-redo-minor-a, wave 8: the Done line within 80 characters, a noun on every count'; apps/ui/test/real-daemon.test.ts W8d-left-8 case",
+      "how": "Every count has its noun. The line falls back to shorter forms to stay within 80 characters. A waiting take-out pull request counts with the ones that wait for Merge. A listing that changes the docs count emits the project event (ProjectPullRequestsDeps.docsCounted).",
+      "check_in_the_app": "A done project with task pull requests, the docs one and a waiting take-out. The header's Done line is at most 80 characters, every number has its noun, and it updates as soon as the Overview lists a changed docs pull request."
+    },
+    {
+      "problem": "Several command refusals were lowercase fragments that said ids back ('no open request 0193', 'no device <id>', 'there is no previous project to go back to').",
+      "u_ids": [
+        "W8h-wr7-lowercase"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'POST /commands/execute: back with no project before, a request nobody has open, a device nobody paired, one name two devices match'",
+      "how": "project.ts, request.ts and device.ts refusals are now full sentences with no ids, for example 'There is no earlier project to go back to.' and 'None of your paired devices is named \"Tablet\".' The new severalNamesWords (commands/shared.ts) lists up to three names, then 'and N more'.",
+      "check_in_the_app": "In chat or the palette, ask to go back to the earlier project with none before. It says 'Not done: There is no earlier project to go back to.' Ask to forget a device you never paired: it names the device, never an id. Bench: walk-commands.json shows the three sentences."
+    },
+    {
+      "problem": "The Last result said 'Left 1 reviewed pull request for you to merge.' while the header counted the project's 2, so they looked like they disagreed. A Start that only met GitHub read 'Nothing finished.' on its Sessions row.",
+      "u_ids": [
+        "W8h-wr7-gistscope"
+      ],
+      "failing_test_before": "packages/runtime/test/session-list.test.ts 'sessionGist of a Start that only met GitHub ...' and 'the result's left-to-merge line is this session's ...'; apps/ui/test/real-daemon.test.ts 'GET /projects/:id/start-check: blocked null and pullRequestsWaiting with the kept task ...'",
+      "how": "The result says 'This session left N reviewed pull request(s) for you to merge.' (withoutReadyClause reads both forms). SessionRecord carries prsOpened, prsWaiting and githubWaits, and sessionGist names the Start's pull-request and GitHub waits.",
+      "check_in_the_app": "Run a session in a project on GitHub. The Overview's Last result says 'This session left 2 reviewed pull requests for you to merge.' beside the header's project count (bench screenshot 02-after-sessions-tab.png). A Start while GitHub is cut: its Sessions row says the pull request waits for GitHub, not 'Nothing finished.'"
+    },
+    {
+      "problem": "The handover report showed tool names, hook codes and error text to the person ('read_file docs/missing.md failed: ERROR: ENOENT'). fr jobs reports printed raw fields and the docs task's id.",
+      "u_ids": [
+        "W8h-wr7-handoverids"
+      ],
+      "failing_test_before": "packages/runtime/test/handover-job.test.ts 'a fresh agent with no memory runs the seeded change alone; ...'; packages/runtime/test/jobs-cli.test.ts 'reports lists the calibration reports and every project's handover reports'",
+      "how": "stuckPlaceWords (handover.ts) says each stuck place in plain words, for example '- Reading docs/missing.md did not work: the file is not there.' describeStuckPlace is kept for the docs task's brief only. The CLI line uses handoverSessionWords and the docs task's title.",
+      "check_in_the_app": "Run the handover job (fr jobs handover) on a project. Its Inbox report and fr jobs reports name stuck places as 'Reading X did not work' or 'Reading X was not allowed: it is outside the project's folder', with no tool names or codes."
+    },
+    {
+      "problem": "Without a Claude key, the chat reply said to go to Settings → Accounts and keys but had no link there.",
+      "u_ids": [
+        "W8h-ct8-nomodellink"
+      ],
+      "failing_test_before": "packages/runtime/test/chat-without-model.test.ts 'a line that needs the model says a Claude key is missing and where to add it'; apps/ui/test/chat-tail.test.tsx 'without a Claude key, a line only Claude can answer shows Open Settings, which opens Settings at Accounts and keys'",
+      "how": "NO_MODEL_CHAT_LINK ({ label: 'Open Settings', to: '/settings#accounts' }) goes with the reply and its chat.reply event, so it stays after a reload. The fake daemon uses the same constant.",
+      "check_in_the_app": "On an install with no Claude key, ask the chat something only Claude can answer. The reply has 'Open Settings', which opens Settings at Accounts and keys."
+    },
+    {
+      "problem": "Removing a tool's name from a reply garbled the words before it ('a recall_open lookup' became 'a the record'). It also rewrote a quoted task title that held a tool's name.",
+      "u_ids": [
+        "W8h-ct8-toolnames"
+      ],
+      "failing_test_before": "packages/runtime/test/chat-tail.test.ts 'w8i-redo-minor-a, wave 8: a tool's name with any article or possessive; quoted titles stay' (two cases)",
+      "how": "withoutToolNames takes in any article or possessive before the name (DETERMINERS) and keeps its capital. A quoted span that is more than a tool's name is left as it is (quotedTitleSpans).",
+      "check_in_the_app": "In chat, ask about a task titled 'Fix the files_list output'. The reply quotes the title unchanged and never says 'a the ...' or 'my the ...'."
+    },
+    {
+      "problem": "With two or more tasks' kept work gone, the Last result named the tasks again right after the 'Did N tasks' line had listed them.",
+      "u_ids": [
+        "W8i-rw-gonenames"
+      ],
+      "failing_test_before": "packages/runtime/test/kept-there.test.ts 'all the tasks the Did line lists are gone: they are named once; a gone list that differs keeps its names (W8i-rw-gonenames)'",
+      "how": "keptWorkGoneNow (run-indicator.ts) checks whether the gone group is exactly the tasks the preceding 'Did N tasks: ...' line lists, in any order. If so, it says PR_KEPT_GONE_GROUPED_DETAIL ('Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.'). A group that differs from that list keeps its names.",
+      "check_in_the_app": "Two tasks accepted while GitHub is down, so their pull requests wait. Remove both kept folders and open the Overview. The Last result reads 'Did 2 tasks: \"A\" and \"B\". Their work kept here for GitHub is not on this computer any more, ...' and names each task once."
+    },
+    {
+      "problem": "A held task whose holder's login was not kept read 'another Forerunner's pull request' even when it was your other computer's, with its number known. A grouped sentence of tasks waiting for one pull request read \"other Forerunners' pull requests\" as soon as one task had no login.",
+      "u_ids": [
+        "W8i-rw-heldbyempty"
+      ],
+      "failing_test_before": "packages/runtime/test/redo-words-w8i.test.ts 'w8i-redo-minor-a, wave 8: a held task with no login kept says whose pull request as far as it is known (W8i-rw-heldbyempty)' (three cases)",
+      "how": "holderKnown (a login or yours) decides the words in sameWorkWaitsLine, waitsForMergeLine, mergedOwnerWords and the row's heldLabel. In heldByPullRequestsLine, tasks waiting for one number are one holder's, named by whichever task knows it: \"bob's pull request #7\", or \"another Forerunner's [merged] pull request #7\".",
+      "check_in_the_app": "Two tasks held by one merged pull request whose author GitHub did not give. The Last result says '... are done in another Forerunner's merged pull request #7: mark them done in Tasks.' A task held by your other computer's pull request reads \"Waits for your other computer's pull request #3\" on its row."
+    },
+    {
+      "problem": "W8h-ghw3-repeat quieted only the log. The Overview's Last result, the session page and the Inbox Update still said a held task's line again at every Start that met it.",
+      "u_ids": [
+        "W8i-rw-holdrepeat"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-minor-a, wave 8: an unchanged hold is said once in the Last result and the Update (W8i-rw-holdrepeat)' (Start 2's Last result still said the held line)",
+      "how": "The runner computes heldRepeat before recording the hold. A repeated one is kept with saidBefore in leftToOthers and the outcome's LeftToOther, and leftToOthersLines skips it. The task stays out of 'ready to continue', and Next and its row keep the line. A changed hold is said again.",
+      "check_in_the_app": "Two computers. Bob merges the same work as Ada's task. Ada starts twice, each time with another task ready. The first Start's Last result and Update say '\"X\" is done in bob's merged pull request #N: mark it done in Tasks.' The second Start's do not. Next and the row still say it."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8i-cm-quitwait: quitting while work is still finishing should say what it waits for and not cut it short.",
+      "why": "It needs the desktop shell (Rust), the daemon and the UI together, which is beyond room in this area of minors. Evidence: apps/desktop/src-tauri supervisor.rs QUIT_TIMEOUT = 15 s ends the daemon after POST /shutdown whatever is in flight (a held push included). actions.rs finish_quit hides every window before stop_for_quit, so nothing can show what the close waits for. No route or event reports what a shutdown is finishing. A fix needs a daemon 'closing: waiting for X' state on /health or SSE, a shell window that stays and shows it, and a longer or open-ended wait while a push is held, with cargo tests."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, typecheck, 615 test files / 6791 tests passed (7 skipped), link-check ok, secret-scan clean. Docs check said 'nothing was checked' without a base, so it was run as below."
+    },
+    {
+      "command": "pnpm docs:check --base claude/nifty-knuth-f9udt0",
+      "result": "docs-check: ok (55 files)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files passed; 27 tests passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 134 files, 2088 tests passed"
+    },
+    {
+      "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts)",
+      "result": "exit 0: 47 passed (1.3m). The local config stays untracked."
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "nothing found"
+    },
+    {
+      "command": "node scripts/bench/start.mjs --name fix-w8i-redo-minor-a --daemon-port 49585 --ui-port 3185 --fresh --provider bench --githost 49587 --users ada; walk-minor-a.cjs; walk-commands.cjs; node scripts/bench/stop.mjs --name fix-w8i-redo-minor-a; rm -rf /tmp/frbench/fix-w8i-redo-minor-a/home",
+      "result": "The session on ada/shared did 2 tasks. Last result: 'Did 2 tasks: ... This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.' beside the header 'Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.' (gistscope; Done line under 80 characters). The Sessions row gist named the tasks. POST /commands/execute refusals were 'There is no earlier project to go back to.', 'No open request matches that; the Inbox lists the open ones.' and 'None of your paired devices is named \"Tablet\".' The bench is stopped and its home deleted."
+    },
+    {
+      "command": "cargo (desktop shell)",
+      "result": "not run: the desktop shell was not touched (W8i-cm-quitwait not done)"
+    }
+  ],
+  "screenshots": {
+    "before": [],
+    "after": [
+      "/tmp/frbench/fix-w8i-redo-minor-a-shots/01-after-overview-last-result.png",
+      "/tmp/frbench/fix-w8i-redo-minor-a-shots/02-after-sessions-tab.png",
+      "/tmp/frbench/fix-w8i-redo-minor-a-shots/03-after-session-page.png"
+    ]
+  },
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/approvals-poll.test.ts 'a sync in flight when the daemon closes ...' (W8i-win-takeout)",
+      "why": "W8i-wnc-takeoutpage: a sync no longer reads mergeRecord.list, so the test holds the same sync on the answered-cards page (humanRequest.list). Assertions unchanged."
+    },
+    {
+      "test": "packages/runtime/test/project-status.test.ts W8h-ghwd-header and W8h-wf6-prcount mixes; packages/runtime/test/w15-words.test.ts W15B-12; apps/ui/test/real-daemon.test.ts W14-5, W15B-12 and the W8h-ghwd-header journey",
+      "why": "W8h-wr7-doneline: the exact Done-line texts of mixes that passed 80 characters or lacked a noun now read the short form."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts W8h-wf6-prcount case; apps/ui/test/two-installs-feed-tail.test.ts W8g-sm2-adaside; loop-merge.test.ts; merge-in-app.test.ts",
+      "why": "W8h-wr7-gistscope: the result's left-to-merge sentence is now 'This session left N reviewed pull request(s) for you to merge.' (was 'Left N ...')."
+    },
+    {
+      "test": "packages/runtime/test/jobs-cli.test.ts 'reports lists the calibration reports and every project's handover reports'",
+      "why": "W8h-wr7-handoverids: the fr jobs reports line is in words (stuck place count, session words, the docs task's title), not raw fields and ids."
+    },
+    {
+      "test": "packages/runtime/test/kept-there.test.ts 'one of two gone: ... both gone: one sentence ...'",
+      "why": "W8i-rw-gonenames: with both tasks the Did line lists gone, the line names them once ('Their work kept here for GitHub ...') instead of repeating both titles."
+    }
+  ],
+  "new_problems": [
+    "W8i-rw-holdrepeat follow-on: a Start whose only news is holds that earlier sessions already said now gets a Last result without them. That falls back to 'Nothing ran.' or 'Nothing could run: no task is ready.' (sessionResultLines), while Next says why. That is true but thin; a later area may want a short 'X still waits for ...' form there.",
+    "W8i-rw-gonenames: when the gone tasks are only some of the Did line's list (Did 3, 2 gone), the gone sentence still names those two again, because the names say which tasks it means. By design here, but it is still a repeat.",
+    "W8i-rw-heldbyempty: for one task with no login kept and a number (same_work or needs_files), the per-task line still drops the number ('another Forerunner's pull request'). The grouped sentence for one pull request now says '#N'. This is only reachable for a merged pull request without an author, where both say the number.",
+    "Scheduled jobs (scheduleModelWatch, its reminders, scheduleMemoryConsolidation in wiring/compose.ts) still use the zone the daemon started with (W8g-feed2-zone's sibling, not in this area).",
+    "Request ids are still stored in reasons by several card modules (stripped only when shown).",
+    "syncPrAnswers pages all answered decision cards at every sync (bounded and paged now, but it grows with history).",
+    "The session review correction says 'a cost of USD 0.00', and the review card's steps say 'Summary claims 2 task(s) done' (USD and '(s)' literals in words a person reads).",
+    "ASK_FORM in daemon/run-indicator.ts still matches a quoted title with \"[^\"\\n]*\", so a title with double quotes garbles the ask-form rewrite (W8i-wnc-quoteregex's sibling).",
+    "The shell's 15 s quit (supervisor.rs QUIT_TIMEOUT) cuts a held push (see W8i-cm-quitwait in not_done).",
+    "depth.ts failureReply: the provider_auth reply ('check it in Settings.') and the unavailable reply ('check Settings.') have no Settings link (W8h-ct8-nomodellink's sibling).",
+    "fr jobs reports still prints each handover report's file path (kept on purpose for the CLI; a later area may decide)."
+  ],
+  "notes_for_other_areas": [
+    "GitHubFeed.view is async now; DocsRoutesDeps.statusNote may return a promise.",
+    "The shell shows 'Loading Forerunner…' before the first /health answer.",
+    "dropKeptForRedo (session/review-pending.ts) clears a kept review result on Redo; PrAnswersDeps.redone records a rebuild card's Redo on the status board.",
+    "finishTakeOuts gets its cut-short take-outs from answeredPrCards (one page per sync).",
+    "quotedNamePattern and groupedPrWaits are in daemon/run-indicator.ts. Use them to read stored sentences that quote titles. didListOf reads the 'Did N tasks: ...' list before a sentence.",
+    "PR_KEPT_GONE_GROUPED_DETAIL (session/github-wait.ts) is the gone sentence for exactly the Did line's tasks.",
+    "ProjectPullRequestsDeps.docsCounted emits the project event when the docs count changes. Done-line short form: 'Done: all N tasks. X pull requests and Y tasks wait for you on the Overview.'",
+    "The session view's summary passes through withoutIds.",
+    "severalNamesWords(what, named, names) is in packages/commands/src/commands/shared.ts: up to three quoted names, then 'and N more', then '. Say which one.'",
+    "SessionRecord has prsOpened, prsWaiting and githubWaits (NamedTask[]); sessionGist names them.",
+    "handover.ts has stuckPlaceWords(p) for the person's report and handoverSessionWords(status, claudeStop?). describeStuckPlace is for the docs task's brief only.",
+    "NO_MODEL_CHAT_LINK is in setup/no-model.ts.",
+    "withoutToolNames (conversation/transcript.ts) has DETERMINERS and quotedTitleSpans.",
+    "status-board-words.ts has holderKnown(line): a login or yours. heldByPullRequestsLine names one pull request's holder as far as any of its tasks knows it.",
+    "LeftToOther.saidBefore (session/result.ts) marks a hold an earlier session said unchanged. leftToOthersLines skips it, and the runner's leftToOthers map carries it.",
+    "Suggested UPDATE-LOG line: 'w8i-redo-minor-a (wave 8, W8i): the On GitHub block and the Docs row use a new time zone at once (W8g-feed2-zone); the Start check waits once per GitHub read (W8h-ghwd-clock); Loading Forerunner… before the first answer (W8h-od3-blank); a Redo always redoes the work (W8h-od3-redowindow, W8h-ghw3-redomark guard); a crashed take-out finishes in any project size (W8i-wnc-takeoutpage); titles with double quotes in grouped promises (W8i-wnc-quoteregex); no request id in a corrected summary (W8i-fd-requestid); the Done line within 80 characters (W8h-wr7-doneline); command refusals as sentences (W8h-wr7-lowercase); This session left N ... and gist names GitHub waits (W8h-wr7-gistscope); handover report in plain words (W8h-wr7-handoverids); the no-model chat reply links to Settings (W8h-ct8-nomodellink); tool names leave clean words and quoted titles intact (W8h-ct8-toolnames); a gone group named once (W8i-rw-gonenames); whose pull request when no login was kept (W8i-rw-heldbyempty); an unchanged hold said once in the Last result and the Update (W8i-rw-holdrepeat). Not done: W8i-cm-quitwait (desktop shell).'",
+    "Suggested CHANGELOG line: 'A held task is mentioned once in the result and the Inbox, gone kept work is named once, and several messages read as plain sentences.'"
+  ]
+}

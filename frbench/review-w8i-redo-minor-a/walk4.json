@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "how": "failed net::ERR_ABORTED",
+      "at": "17.0",
+      "ms": 1038,
+      "q": ""
+    },
+    {
+      "how": "failed net::ERR_ABORTED",
+      "at": "18.1",
+      "ms": 2525,
+      "q": "?budgetUsdMicro=3750000"
+    },
+    {
+      "how": "finished",
+      "at": "20.6",
+      "ms": 1461,
+      "q": "?budgetUsdMicro=42500000"
+    },
+    {
+      "how": "finished",
+      "at": "23.1",
+      "ms": 15,
+      "q": "?budgetUsdMicro=431250000"
+    },
+    {
+      "how": "finished",
+      "at": "25.6",
+      "ms": 16,
+      "q": "?budgetUsdMicro=4320000000"
+    }
+  ],
+  "cut": "bench review-w8i-redo-minor-a: GitHub reachable again (http://127.0.0.1:42349 -> http://127.0.0.1:49597)\n",
+  "pausedAt": "4.9",
+  "openedAt": "16.9",
+  "dialog": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 3 tasks. 4 pull requests wait for you on the Overview.\nOpen Overview\nStart session\n\nPages for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.\nCHF 0.01.\n\n6 min ago · Open the session · All 2 sessions\n\nNext\n\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: ada/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the about page in about.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\"Write the news page in news.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: offline.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session opens the waiting pull request of \"Write the offline note in offline.md\" if GitHub answers; it costs nothing.\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.96.\n\nThat is more than what is left of your monthly cap (CHF 149.96). Give the session less, or raise the cap in Settings.\n\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+}

@@ -1,0 +1,42 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 3 tasks. 4 pull requests wait for you on the Overview.
+Open Overview
+Start session
+
+Pages for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+2 of 10 present
+Kept by the agent; on a task with a full review the critic also checks they match the work.
+Refresh
+Doc	Path	State	Size	Updated
+Guide	AGENTS.md	missingnot written yet	—	—
+Guide for Claude Code	CLAUDE.md	missingnot written yet	—	—
+Readme	README.md	currentfrom this PC's copy of the repository	33 B	3 Dec 2026, 14:50
+Overview	docs/overview.md	missingnot written yet	—	—
+Architecture	docs/architecture.md	missingnot written yet	—	—
+Decisions	docs/decisions/README.md	missingnot written yet	—	—
+Runbook	docs/runbook.md	missingnot written yet	—	—
+Data	docs/data.md	missingnot written yet	—	—
+Testing	docs/testing.md	missingnot written yet	—	—
+Status	docs/status.md	currentStatus on GitHub: last updated 14:50; it updates when GitHub answers.	465 B	3 Dec 2026, 14:50

@@ -1,0 +1,33 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 3 tasks. 4 pull requests wait for you on the Overview.
+Open Overview
+Start session
+
+Pages for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+2 sessions
+Did 1 task: "Write the offline note in offline.md".
+14:51 · under a minute · 1 done · Done · CHF 0.01
+Did 2 tasks: "Write the about page in about.md" and "Write the news page in news.md".
+14:50 · under a minute · 2 done · Done · CHF 0.03

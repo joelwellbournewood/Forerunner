@@ -1,0 +1,51 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 3 tasks. 4 pull requests wait for you on the Overview.
+Open Overview
+Start session
+
+Pages for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the offline note in offline.md". Its pull request waits for GitHub.
+CHF 0.01.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Write the offline note in offline.md": its pull request opens at your next Start once GitHub answers.
+Your files
+
+On GitHub: ada/shared
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Changed by the last session: offline.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

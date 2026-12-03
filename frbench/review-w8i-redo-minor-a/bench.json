@@ -1,0 +1,40 @@
+{
+  "name": "review-w8i-redo-minor-a",
+  "daemonUrl": "http://127.0.0.1:49595",
+  "uiUrl": "http://127.0.0.1:3195",
+  "home": "/tmp/frbench/review-w8i-redo-minor-a/home",
+  "token": "c9gU6TlmyccresJ5Zgt1kOv3L4V1JaGK",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49595,
+  "uiPort": 3195,
+  "pids": {
+    "daemon": 18083,
+    "ui": 18140,
+    "githost": 18023,
+    "githubProxy": 18056
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49597",
+    "via": "http://127.0.0.1:42349",
+    "login": "ada",
+    "repos": [
+      "ada/shared",
+      "ada/empty"
+    ],
+    "users": [
+      "ada"
+    ]
+  },
+  "daemonNodePid": 18090,
+  "projectsRoot": "/tmp/frbench/review-w8i-redo-minor-a/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8i-redo-minor-a/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8i-redo-minor-a/daemon.log",
+    "ui": "/tmp/frbench/review-w8i-redo-minor-a/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8i-redo-minor-a/steps",
+  "startedAt": "2026-12-03T14:49:32.165Z",
+  "stoppedAt": "2026-12-03T14:59:29.183Z"
+}

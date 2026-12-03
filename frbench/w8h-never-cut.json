@@ -528,6 +528,22 @@
       "text": "A money constant in the release scenarios (never cut, money test; area 5 fix): tests/e2e/src/scenario-world.ts keeps DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000, a USD constant, while the runtime's default session budget is now CHF 5.00 at the day's rate (defaultSessionCapUsdMicro); the scenarios pass only because their world sets the rate to 0.80. Build it with the runtime's helper and run one scenario at a rate other than 0.80 (1.25) so a drift between CHF and USD fails a release scenario.",
       "area": "w8j-chf-budgets",
       "note": "(w8i-redo-words rest)"
+    },
+    {
+      "id": "W8i-ma-quitpush",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Quit can cut a push (never cut: the person's own work; area 6 fix): the desktop shell ends the daemon 15 s after POST /shutdown whatever is in flight (apps/desktop/src-tauri supervisor.rs QUIT_TIMEOUT), a held git push included, and finish_quit (actions.rs) hides every window first. Show with a case what a push cut by Quit leaves: the work must stay kept on this computer, the next start must finish it, and no sentence (Last result, task row, Inbox, chat) may say it was pushed or opened. Fix whatever does not hold, with cargo and real-daemon cases.",
+      "area": "w8j-quit-wait",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-reviewusd",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money in USD in words the person reads (never cut, money; area 6 fix): the session review's correction says 'a cost of USD 0.00' and the review card's steps say 'Summary claims 2 task(s) done'. Say money in CHF with two decimals at the day's rate and plurals in words; a case for each, and a guard that no person-facing review sentence holds 'USD' or '(s)'.",
+      "area": "w8i-redo-minor-b",
+      "note": "(w8i-redo-minor-a rest)"
     }
   ]
 }

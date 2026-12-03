@@ -1,0 +1,70 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 3 tasks. 4 pull requests wait for you on the Overview.
+Open Overview
+Start session
+
+Pages for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the news page in news.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the offline note in offline.md
+Light review · Medium priority
+	Accepted · pull request opens once GitHub answers	coder	CHF 0.01	Reviewed	
+Redo
+Redo "Write the about page in about.md"?
+×
+
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+
+Note for the agent (optional)
+Goes into the task's next brief.
+Not now
+Redo

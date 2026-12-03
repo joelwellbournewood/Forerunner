@@ -1,0 +1,61 @@
+{
+  "dialog": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 3 tasks. 4 pull requests wait for you on the Overview.\nOpen Overview\nStart session\n\nPages for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the about page in about.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the news page in news.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the offline note in offline.md\nLight review · Medium priority\n\tAccepted · pull request opens once GitHub answers\tcoder\tCHF 0.01\tReviewed\t\nRedo\nRedo \"Write the about page in about.md\"?\n×\n\nReopens it; the next attempt fixes what you say is wrong; it runs at your next Start.\n\nNote for the agent (optional)\nGoes into the task's next brief.\nNot now\nRedo",
+  "tasksAfterRedo": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nReady: 1 task waits for your Start\nStart session\n\nPages for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nReopened \"Write the about page in about.md\" to redo it. Your note goes into its next brief. It runs at your next Start.\nUndo\nIn Changes\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the about page in about.md\nLight review · Medium priority · PR\n\tReady\tcoder\tCHF 0.01\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel\n\nWrite the news page in news.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the offline note in offline.md\nLight review · Medium priority\n\tAccepted · pull request opens once GitHub answers\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+  "startDialog": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nReady: 1 task waits for your Start\nStart session\n\nPages for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.\nCHF 0.01.\n\n7 min ago · Open the session · All 2 sessions\n\nNext\n\"Write the about page in about.md\": Ready\n\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: ada/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the news page in news.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: offline.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nAbout \"Write the about page in about.md\": Add a line with the club's email address.\njust now\nDismiss\nStart a session\n×\n\nThis session runs \"Write the about page in about.md\" (about CHF 0.02).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.96.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+  "row": {
+    "id": "01a23c6a-6f50-77a1-893f-c90ba213b196",
+    "startedAt": "2026-12-03T14:58:58.000Z",
+    "endedAt": "2026-12-03T14:59:00.964Z",
+    "durationMs": 2964,
+    "working": false,
+    "planning": false,
+    "gist": "Did 1 task: \"Write the about page in about.md\".",
+    "tasks": {
+      "done": 1,
+      "failed": 0,
+      "paused": 0,
+      "needsYou": 0,
+      "cancelled": 0,
+      "leftForYou": 0
+    },
+    "countsWords": "1 done",
+    "endedWords": "Done",
+    "spent": {
+      "usdMicro": 21768,
+      "chfMicro": 17414
+    },
+    "spentWords": "CHF 0.02",
+    "startedBy": null
+  },
+  "calls": [
+    {
+      "role": "specialist",
+      "model": "fake-sonnet"
+    },
+    {
+      "role": "specialist",
+      "model": "fake-sonnet"
+    },
+    {
+      "role": "specialist",
+      "model": "fake-sonnet"
+    },
+    {
+      "role": "specialist",
+      "model": "fake-sonnet"
+    },
+    {
+      "role": "critic",
+      "model": "fake-sonnet"
+    },
+    {
+      "role": "critic",
+      "model": "fake-sonnet"
+    },
+    {
+      "role": "critic",
+      "model": "fake-sonnet"
+    }
+  ],
+  "overview": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 3 tasks. 3 pull requests and the docs one wait for you to merge.\nOpen Overview\nStart session\n\nPages for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the about page in about.md\". GitHub answered: \"Write the offline note in offline.md\" has its pull request #5 now.\nThis session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.02.\n\njust now · Open the session · All 3 sessions\n\nYour files\n\nOn GitHub: ada/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the about page in about.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\"Write the news page in news.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\"Write the offline note in offline.md\" · pull request #5\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: about.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+}

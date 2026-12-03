@@ -1,36 +1,62 @@
-// Review walk, part 6 (L4i-left-9, -10): Bob cancels his done task "Add the menu to index.html"
-// (its pull request stays open), sees Close with its consequence as text, presses Close, then
-// reads the Overview's Last result.
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-2/scripts/bench/recorder.cjs");
+// Review walk, stage 6: Redo of a done task from the Tasks tab with a note, then a Start:
+// the task is done again (a coder run), not only reviewed again.
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_79365c51-005-14/scripts/bench/recorder.cjs");
 const fs = require("node:fs");
-const N = "review-w8-github-feed";
-const S = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad";
-const state = JSON.parse(fs.readFileSync(`${S}/walk-state.json`, "utf8"));
-
+const NAME = "review-w8i-redo-minor-a";
+const OUT = "/tmp/frbench/review-w8i-redo-minor-a/walk6.json";
+const CALLS = "/tmp/frbench/review-w8i-redo-minor-a/home/bench/model-calls.jsonl";
 (async () => {
-  const tasks = await R.api(N, "GET", `/projects/${state.pid}/tasks`);
-  const t = tasks.find((x) => x.title === "Add the menu to index.html");
-  const r = await R.apiRaw(N, "POST", `/tasks/${t.id}/transition`, { version: t.version, to: "cancelled" });
-  console.log("cancel:", r.status, JSON.stringify(r.body).slice(0, 300));
-  const { browser, page } = await R.openApp(N);
+  const out = {};
+  const { browser, page } = await R.openApp(NAME);
+  const ui = R.bench(NAME).uiUrl;
   try {
-    const ui = R.bench(N).uiUrl.replace(/\/$/, "");
-    await page.goto(`${ui}/projects/${state.pid}`);
-    await page.waitForTimeout(4000);
-    const before = await R.step(page, "bob-overview-cancelled-row", { fullPage: true });
-    fs.writeFileSync(`${S}/overview-cancelled.txt`, before ?? "");
-    const explain = page.locator('[data-testid="pr-cancelled-close-explain"]');
-    console.log("explain count", await explain.count(), (await explain.count()) ? await explain.first().textContent() : "");
-    const close = page.locator('[data-testid="pr-cancelled-close"]');
-    if (await close.count()) {
-      await close.first().click();
-      await page.waitForTimeout(5000);
-    }
-    await page.reload();
-    await page.waitForTimeout(4000);
-    const after = await R.step(page, "bob-overview-after-close", { fullPage: true });
-    fs.writeFileSync(`${S}/overview-closed.txt`, after ?? "");
+    const projects = await R.api(NAME, "GET", "/projects");
+    const project = (projects.projects ?? projects)[0];
+    await page.goto(`${ui}/projects/${project.id}/tasks`);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.waitForTimeout(1000);
+    const row = page.getByTestId("task-row").filter({ hasText: "Write the about page" }).first();
+    await row.getByTestId("action-redo").click();
+    await page.getByTestId("action-note").fill("Add a line with the club's email address.");
+    out.dialog = await R.step(page, "redo-dialog");
+    await page.getByTestId("confirm-action").click();
+    await page.waitForTimeout(1500);
+    out.tasksAfterRedo = await R.step(page, "tasks-after-redo");
+    const callsBefore = fs.existsSync(CALLS) ? fs.readFileSync(CALLS, "utf8").split("\n").filter(Boolean).length : 0;
+    await page.goto(`${ui}/projects/${project.id}`);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.getByTestId("start-session").click();
+    await page.getByTestId("confirm-start-session").waitFor();
+    await page.waitForTimeout(2500);
+    out.startDialog = await R.step(page, "start-dialog-after-redo");
+    const before = (await R.api(NAME, "GET", `/projects/${project.id}/sessions`)).rows.length;
+    await page.getByTestId("confirm-start-session").click();
+    const sessions = await R.until(
+      async () => {
+        const s = await R.api(NAME, "GET", `/projects/${project.id}/sessions`);
+        return s.rows.length > before && !s.rows[0].working ? s : null;
+      },
+      240_000,
+      1000,
+      "the redo session to end",
+    );
+    out.row = sessions.rows[0];
+    const lines = fs.readFileSync(CALLS, "utf8").split("\n").filter(Boolean).slice(callsBefore);
+    out.calls = lines.map((l) => {
+      try {
+        const j = JSON.parse(l);
+        return { role: j.role ?? j.specialist ?? j.kind ?? j.purpose, model: j.model };
+      } catch {
+        return l.slice(0, 120);
+      }
+    });
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.goto(`${ui}/projects/${project.id}`);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.waitForTimeout(1500);
+    out.overview = await R.step(page, "overview-after-redo-session");
   } finally {
+    fs.writeFileSync(OUT, JSON.stringify(out, null, 2));
     await browser.close();
   }
 })().catch((e) => {
