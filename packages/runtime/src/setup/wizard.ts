@@ -73,7 +73,11 @@ export interface SetupConfig {
    * API-equivalent usage per month, the base of the plan usage share. Absent: the default
    * (`DEFAULT_PLAN_USD_MONTHLY`) applies at compose. Not a secret.
    */
-  subscription?: { planUsdMonthly: number };
+  /**
+   * The plan allowance: `planUsdMonthly` from `fr setup`; with `planChfMonthly` (the CHF set in
+   * Settings, w8j-chf-budgets) the CHF is the value and the USD it at the day's rate.
+   */
+  subscription?: { planUsdMonthly: number; planChfMonthly?: number };
   stateUrl: string;
   setupCompletedAt?: string;
   /**
@@ -422,7 +426,11 @@ export async function runSetup(vault: Vault, input: SetupInput): Promise<SetupRe
       ])
     : null;
   if (planAllowance && planAllowance.origin !== "default") {
-    config.subscription = { planUsdMonthly: planAllowance.usdMonthly };
+    // w8j-chf-budgets: an allowance kept from config.json keeps the CHF set in Settings with it.
+    config.subscription =
+      planAllowance.origin === "config" && existing?.subscription
+        ? existing.subscription
+        : { planUsdMonthly: planAllowance.usdMonthly };
   } else if (existing?.subscription) {
     config.subscription = existing.subscription;
   }

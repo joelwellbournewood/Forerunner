@@ -10589,22 +10589,32 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     });
   });
   // Settings -> Claude subscription allowance (U-052), mirroring
-  // packages/runtime/src/setup/plan-allowance-routes.ts: CHF in, USD stored at the day's rate.
-  const allowanceRate = 0.8;
-  const allowance = {
+  // packages/runtime/src/setup/plan-allowance-routes.ts: the CHF typed is kept (w8j-chf-budgets,
+  // ADR 0008's amendment of 2026-12-03) and its USD is the day's rate's; the USD default at it.
+  const allowance: {
+    usdMonthly: number;
+    chfMonthly: number | null;
+    origin: string;
+    overridden: boolean;
+  } = {
     usdMonthly: 50,
+    chfMonthly: null,
     origin: "default",
     overridden: options.planAllowanceOverridden ?? false,
   };
-  const allowanceView = () => ({
-    subscription: setup.credentials.subscription,
-    usdMonthly: allowance.usdMonthly,
-    chfMonthly: Math.round(allowance.usdMonthly * allowanceRate * 100) / 100,
-    chfPerUsd: allowanceRate,
-    origin: allowance.overridden ? "env" : allowance.origin,
-    overridden: allowance.overridden,
-    stopShare: 0.95,
-  });
+  const allowanceView = () => {
+    const rate = rateNow();
+    const chf = allowance.chfMonthly;
+    return {
+      subscription: setup.credentials.subscription,
+      usdMonthly: chf !== null ? Math.round((chf / rate) * 100) / 100 : allowance.usdMonthly,
+      chfMonthly: chf ?? Math.round(allowance.usdMonthly * rate * 100) / 100,
+      chfPerUsd: rate,
+      origin: allowance.overridden ? "env" : allowance.origin,
+      overridden: allowance.overridden,
+      stopShare: 0.95,
+    };
+  };
   app.get("/settings/plan-allowance", (c) => c.json(allowanceView()));
   app.post("/settings/plan-allowance", async (c) => {
     const { chfMonthly } = (await c.req.json().catch(() => ({}))) as { chfMonthly?: unknown };
@@ -10624,7 +10634,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         "FORERUNNER_PLAN_USD_MONTHLY is set on this computer and decides the allowance; remove it to set the allowance here.",
       );
     }
-    allowance.usdMonthly = Math.round((chfMonthly / allowanceRate) * 100) / 100;
+    allowance.chfMonthly = Math.round(chfMonthly * 100) / 100;
     allowance.origin = "config";
     // l4-cred-engine, run L4 (L4-creds-1): what the work that waited for the share does now.
     return c.json({ ...allowanceView(), changeLine: options.planAllowanceChangeLine ?? null });

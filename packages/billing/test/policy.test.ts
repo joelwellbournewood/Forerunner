@@ -201,3 +201,43 @@ describe("d1109-cred-engine, run C: stopKeyOf", () => {
     expect(grantOf("yes")).toBeNull();
   });
 });
+
+describe("w8j-chf-budgets, wave 8: a stop on a limit set in CHF", () => {
+  const now = Date.parse("2026-12-03T11:00:00Z");
+  const ok: BillingSourceStatus = { available: true };
+  // CHF 160 of plan and CHF 4.00 on the key, read at 0.80 and at 1.25 (the store builds the USD).
+  const subAt = (usd: number) => ({
+    kind: "subscription" as const,
+    limits: { planUsdMicro: usd, planChfMicro: 160_000_000 },
+  });
+  const keyAt = (usd: number) => ({
+    kind: "api_key" as const,
+    limits: { monthlyUsdMicro: usd, monthlyChfMicro: 4_000_000 },
+  });
+
+  it("is the same stop when only the day's rate moved, and a new one when the CHF set changes", () => {
+    const share = { ...ok, planUsageShare: 0.96 };
+    expect(stopKeyOf(subAt(200_000_000), share, now, 0.95)).toBe(
+      stopKeyOf(subAt(128_000_000), share, now, 0.95),
+    );
+    const raised = {
+      kind: "subscription" as const,
+      limits: { planUsdMicro: 250_000_000, planChfMicro: 200_000_000 },
+    };
+    expect(stopKeyOf(raised, share, now, 0.95)).not.toBe(
+      stopKeyOf(subAt(200_000_000), share, now, 0.95),
+    );
+    const spent = { ...ok, monthSpentUsdMicro: 5_000_000 };
+    expect(stopKeyOf(keyAt(5_000_000), spent, now, 0.95)).toBe(
+      stopKeyOf(keyAt(3_200_000), spent, now, 0.95),
+    );
+  });
+
+  it("stops a key at its CHF cap's USD at the day's rate: USD 4.00 spent is under CHF 4.00 at 0.80 and over it at 1.25", () => {
+    const spent = { ...ok, monthSpentUsdMicro: 4_000_000 };
+    expect(stopOf(keyAt(5_000_000), spent, now, 0.95)).toBeNull();
+    expect(stopOf(keyAt(3_200_000), spent, now, 0.95)).toMatchObject({ reason: "key_month" });
+    // At 0.70 the cap allows USD 5.71: still under.
+    expect(stopOf(keyAt(5_714_286), spent, now, 0.95)).toBeNull();
+  });
+});

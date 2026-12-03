@@ -20,8 +20,16 @@ export const BILLING_SOURCE_KINDS: readonly BillingSourceKind[] = [
 export type CostKind = "api" | "subscription" | "plan_credits";
 
 export interface BillingSourceLimits {
-  /** Hard monthly spend limit for this source in usd_micro (API-style sources). */
+  /**
+   * Hard monthly spend limit for this source in usd_micro (API-style sources). With
+   * `monthlyChfMicro` it is that CHF at the day's rate: the store builds it on every read.
+   */
   monthlyUsdMicro?: number;
+  /**
+   * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the monthly limit as the CHF the
+   * person set, the value kept; `monthlyUsdMicro` follows it at the day's rate.
+   */
+  monthlyChfMicro?: number;
   /** Plan usage share (0..1) above which a subscription is not routed to. */
   planShareCap?: number;
   /**
@@ -31,6 +39,12 @@ export interface BillingSourceLimits {
    * reported (ADR 0044).
    */
   planUsdMicro?: number;
+  /**
+   * w8j-chf-budgets: the allowance as the CHF the person set in Settings, the value kept;
+   * `planUsdMicro` follows it at the day's rate (the store builds it on every read). Absent
+   * when the allowance came in USD (`--plan-usd-monthly`, the environment, the default).
+   */
+  planChfMicro?: number;
   /**
    * ISO time the person last set the allowance in Settings (l4-cred-engine L4-creds-1): the
    * shares this month's rows carry from before were worked out with the old allowance, so only
@@ -169,8 +183,10 @@ export function assertCredentialRef(ref: string): string {
 const limitsSchema = z
   .object({
     monthlyUsdMicro: z.number().int().nonnegative().optional(),
+    monthlyChfMicro: z.number().int().positive().optional(),
     planShareCap: z.number().min(0).max(1).optional(),
     planUsdMicro: z.number().int().positive().optional(),
+    planChfMicro: z.number().int().positive().optional(),
     personalRunner: z.boolean().optional(),
     restingUntil: z.string().optional(),
     refusedAt: z.string().optional(),

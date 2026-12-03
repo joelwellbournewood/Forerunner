@@ -44690,3 +44690,54 @@ describe("w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, 
     }
   }, 90_000);
 });
+
+/**
+ * w8j-chf-budgets, wave 8 (W8j-chf-credcap): the Claude subscription's allowance typed in
+ * Settings is the CHF kept; the USD the plan share is worked out on follows the day's rate.
+ * Before: CHF 160 set at 0.70 was stored as USD 228.57 and the field read CHF 285.71 at 1.25.
+ */
+describe("w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("CHF 160 a month set at 0.70 reads CHF 160 at 1.25, 0.80 and 0.70 in Settings, with its USD at each day's rate", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-plan-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+    try {
+      const saved = await first.client.setPlanAllowance(160);
+      expect(saved).toMatchObject({ chfMonthly: 160, usdMonthly: 228.57, origin: "config" });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (const [rate, usdMonthly] of [
+      ["1.25", 128],
+      ["0.80", 200],
+      ["0.70", 228.57],
+    ] as const) {
+      const day = await composeWithRolePlayer(
+        {},
+        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
+      );
+      try {
+        expect(await day.client.planAllowance()).toMatchObject({
+          chfMonthly: 160,
+          usdMonthly,
+          chfPerUsd: Number(rate),
+          origin: "config",
+        });
+        // (This harness composes with `config: null`; the composed allowance and the billing
+        // row's are packages/runtime/test/plan-allowance-route.test.ts's wave 8 case.)
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});

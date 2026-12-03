@@ -222,6 +222,11 @@ function monthOf(nowMs: number): string {
  * stop never covers the next. The same row gives the same key; a new rest, a new refusal, a
  * raised allowance or cap, or a new month gives another. Null when the source is not stopped.
  */
+/** A limit in a stop key: the CHF set (`chf…`) when there is one, else the stored USD. */
+function limitKey(chfMicro: number | undefined, usdMicro: number): string {
+  return typeof chfMicro === "number" && chfMicro > 0 ? `chf${chfMicro}` : String(usdMicro);
+}
+
 export function stopOf(
   source: { kind: BillingSourceKind; limits: BillingSourceLimits },
   status: BillingSourceStatus,
@@ -242,7 +247,9 @@ export function stopOf(
       return {
         reason: "share",
         until: nextMonthStartIso(nowMs),
-        stopKey: `share:${monthOf(nowMs)}:${source.limits.planUsdMicro ?? 0}:${cap}`,
+        // w8j-chf-budgets: keyed by the CHF set when there is one, so the day's rate moving the
+        // USD it allows never makes the same stop a new one.
+        stopKey: `share:${monthOf(nowMs)}:${limitKey(source.limits.planChfMicro, source.limits.planUsdMicro ?? 0)}:${cap}`,
       };
   }
   if (
@@ -253,7 +260,7 @@ export function stopOf(
     return {
       reason: "key_month",
       until: nextMonthStartIso(nowMs),
-      stopKey: `key_month:${monthOf(nowMs)}:${source.limits.monthlyUsdMicro}`,
+      stopKey: `key_month:${monthOf(nowMs)}:${limitKey(source.limits.monthlyChfMicro, source.limits.monthlyUsdMicro)}`,
     };
   return null;
 }

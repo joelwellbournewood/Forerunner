@@ -109,9 +109,12 @@ export const SETUP_ROUTES = {
 export const PlanAllowanceView = z.object({
   /** A Claude subscription token is saved: the allowance applies to it. */
   subscription: z.boolean(),
-  /** USD of API-equivalent usage per month, as stored. */
+  /** USD of API-equivalent usage per month: the CHF set at `chfPerUsd` (w8j-chf-budgets). */
   usdMonthly: z.number(),
-  /** The same in CHF at `chfPerUsd`. */
+  /**
+   * The CHF the person set (w8j-chf-budgets: kept as set); an allowance given in USD (a flag,
+   * the environment, the default, an earlier version's field) at `chfPerUsd`.
+   */
   chfMonthly: z.number(),
   chfPerUsd: z.number(),
   /** Where the value in force came from: `default`, `config` (this field), `env`, ... */
@@ -137,7 +140,7 @@ export type PlanAllowanceBody = z.infer<typeof PlanAllowanceBody>;
 
 export const PLAN_ALLOWANCE_ROUTES = {
   planAllowance:
-    "GET /settings/plan-allowance (PlanAllowanceView: the Claude subscription's monthly allowance in USD as stored and in CHF at the day's rate, where it comes from, whether the environment overrides it; U-052)",
+    "GET /settings/plan-allowance (PlanAllowanceView: the Claude subscription's monthly allowance as the CHF set and in USD at the day's rate, where it comes from, whether the environment overrides it; U-052)",
   setPlanAllowance:
-    "POST /settings/plan-allowance { chfMonthly } (PlanAllowanceView: converted to USD at the day's rate and stored in config.json and on the subscription billing row, in force for the next pick; 400 validation for a non-positive amount, 409 when FORERUNNER_PLAN_USD_MONTHLY decides)",
+    "POST /settings/plan-allowance { chfMonthly } (PlanAllowanceView: the CHF kept in config.json and on the subscription billing row, its USD at the day's rate, in force for the next pick; 400 validation for a non-positive amount, 409 when FORERUNNER_PLAN_USD_MONTHLY decides)",
 } as const;

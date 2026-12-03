@@ -80,7 +80,8 @@ describe("Settings → Claude subscription allowance (U-052)", () => {
     expect(await first.rowAllowance()).toBe(200_000_000);
     expect(first.rt.billing.planAllowance).toMatchObject({ usdMonthly: 200, origin: "config" });
     const file = JSON.parse(readFileSync(configPath(first.dirs), "utf8")) as SetupConfig;
-    expect(file.subscription).toEqual({ planUsdMonthly: 200 });
+    // w8j-chf-budgets: the CHF set is kept beside the USD (an earlier version reads the USD).
+    expect(file.subscription).toEqual({ planUsdMonthly: 200, planChfMonthly: 160 });
 
     // An amount that is not one is refused in words, and nothing changes.
     const refused = await first.req("POST", { chfMonthly: -5 });
@@ -105,5 +106,108 @@ describe("Settings → Claude subscription allowance (U-052)", () => {
     const blocked = await third.req("POST", { chfMonthly: 400 });
     expect(blocked.status).toBe(409);
     expect(String(blocked.body.message)).toContain("FORERUNNER_PLAN_USD_MONTHLY");
+  }, 120_000);
+});
+
+describe("w8j-chf-budgets, wave 8: the allowance is the CHF set", () => {
+  const runtimes: RuntimeApp[] = [];
+  const vault = new MemoryVault({ [SECRET_NAMES.anthropicOauth]: OAUTH });
+  const home = mkdtempSync(join(tmpdir(), "fr-allowance-chf-"));
+  const start = async (chfPerUsd: number, env: Record<string, string> = {}) => {
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home, ...env },
+      dirs,
+      clock: new SimulatedClock("2026-12-03T11:00:00Z"),
+      stateUrl: `sqlite:${join(dirs.data, "state.sqlite")}`,
+      vault,
+      sdkQuery: noSdk,
+      chfPerUsd,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.1.0-test",
+    });
+    runtimes.push(rt);
+    const { app, token } = createDaemonApp(rt);
+    const req = async (method: string, body?: unknown) => {
+      const r = await app.request("/settings/plan-allowance", {
+        method,
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: r.status, body: (await r.json()) as PlanAllowanceView };
+    };
+    const row = async () => (await rt.billing.sources()).find((s) => s.kind === "subscription");
+    return { rt, dirs, req, row };
+  };
+  afterAll(async () => {
+    for (const rt of runtimes) await rt.close().catch(() => undefined);
+  });
+
+  it("CHF 160 set at 0.70 reads CHF 160.00 at 1.25, 0.80 and 0.70, and the share is worked out on that CHF's USD", async () => {
+    // Set at 0.70: the CHF typed, its USD at the day's rate.
+    const first = await start(0.7);
+    const saved = await first.req("POST", { chfMonthly: 160 });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ chfMonthly: 160, usdMonthly: 228.57, chfPerUsd: 0.7 });
+    expect((await first.row())?.limits).toMatchObject({
+      planUsdMicro: 228_571_429,
+      planChfMicro: 160_000_000,
+    });
+    const setAt = (await first.row())?.limits.planAllowanceSetAt;
+    expect(typeof setAt).toBe("string");
+    const file = JSON.parse(readFileSync(configPath(first.dirs), "utf8")) as SetupConfig;
+    expect(file.subscription).toEqual({ planUsdMonthly: 228.57, planChfMonthly: 160 });
+    await first.rt.close();
+
+    // Before: CHF 160 set at 0.70 was stored as USD 228.57 and read CHF 285.71 at 1.25.
+    for (const [rate, usdMonthly, usdMicro] of [
+      [1.25, 128, 128_000_000],
+      [0.8, 200, 200_000_000],
+      [0.7, 228.57, 228_571_429],
+    ] as const) {
+      const later = await start(rate);
+      expect((await later.req("GET")).body).toMatchObject({
+        chfMonthly: 160,
+        usdMonthly,
+        chfPerUsd: rate,
+        origin: "config",
+      });
+      // What the next pick and the plan share read: the CHF's USD at this rate.
+      expect((await later.row())?.limits).toMatchObject({
+        planUsdMicro: usdMicro,
+        planChfMicro: 160_000_000,
+        planAllowanceSetAt: setAt,
+      });
+      expect(later.rt.billing.planAllowance).toMatchObject({
+        usdMicro,
+        chfMicro: 160_000_000,
+        origin: "config",
+      });
+      await later.rt.close();
+    }
+
+    // The same CHF saved again at another rate is no new allowance: the month's shares stand.
+    const again = await start(1.25);
+    expect((await again.req("POST", { chfMonthly: 160 })).body).toMatchObject({
+      chfMonthly: 160,
+      usdMonthly: 128,
+    });
+    expect((await again.row())?.limits.planAllowanceSetAt).toBe(setAt);
+    await again.rt.close();
+
+    // FORERUNNER_PLAN_USD_MONTHLY decides in USD while it is set (the row drops the CHF), and
+    // the CHF set in Settings is in force again once it is removed.
+    const env = await start(1.25, { FORERUNNER_PLAN_USD_MONTHLY: "300" });
+    expect((await env.row())?.limits.planUsdMicro).toBe(300_000_000);
+    expect((await env.row())?.limits.planChfMicro).toBeUndefined();
+    await env.rt.close();
+    const back = await start(1.25);
+    expect((await back.row())?.limits).toMatchObject({
+      planUsdMicro: 128_000_000,
+      planChfMicro: 160_000_000,
+    });
+    expect(((await back.req("GET")).body as PlanAllowanceView).chfMonthly).toBe(160);
+    await back.rt.close();
   }, 120_000);
 });

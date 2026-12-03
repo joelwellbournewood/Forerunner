@@ -86,8 +86,9 @@ export interface Repos {
 }
 
 /**
- * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project and task
- * repositories read budgets at: each builds the USD a budget allows from its CHF figure.
+ * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project, task and
+ * billing-source repositories read budgets and limits at: each builds the USD a budget or a
+ * limit allows from its CHF figure.
  */
 export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = () => null): Repos {
   const finding = new FindingRepo(db, clock);
@@ -120,7 +121,7 @@ export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = (
     auditLog: new AuditLogRepo(db, clock),
     queue: new QueueRepo(db, clock),
     remoteCommand: new RemoteCommandRepo(db, clock),
-    billingSource: new BillingSourceRepo(db, clock),
+    billingSource: new BillingSourceRepo(db, clock, chfPerUsd),
     budgetWindow: new BudgetWindowRepo(db, clock),
     mergeRecord: new MergeRecordRepo(db, clock),
   };

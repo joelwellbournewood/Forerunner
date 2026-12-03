@@ -373,6 +373,7 @@ import { fileFiredKeys, Scheduler, type StartRequest, startByOf } from "../sessi
 import { readInstallRecord } from "../setup/install-record.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import {
+  configPlanAllowance,
   describePlanAllowance,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
@@ -2131,10 +2132,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // calls are booked to the source that paid, which the routed provider (below) chooses.
   // The plan allowance (`limits.planUsdMicro`): the option, the environment, config.json,
   // else the default, so the plan share cap is never silently absent.
-  const planAllowance = resolvePlanAllowance([
+  // w8j-chf-budgets: config.json's CHF set in Settings at the day's rate when there is one.
+  // `let`: Settings changes it while the daemon runs (`billing.planAllowance` below), and a
+  // credential saved later seeds its row with the allowance in force then, not this one.
+  let planAllowance = resolvePlanAllowance([
     { value: opts.billing?.planUsdMonthly, origin: "option" },
     { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
-    { value: config?.subscription?.planUsdMonthly, origin: "config" },
+    configPlanAllowance(config?.subscription, lastRate),
   ]);
   const billingRows = await seedBillingSources({
     store,
@@ -7476,7 +7480,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       pick: taskBilling,
       sdk: sdkDriver,
       hostCommands: sdkHostCommands,
-      planAllowance,
+      get planAllowance() {
+        return planAllowance;
+      },
+      set planAllowance(a: PlanAllowance) {
+        planAllowance = a;
+      },
       waits: credentialWaits,
     },
     chfPerUsd,

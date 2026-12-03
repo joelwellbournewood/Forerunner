@@ -246,3 +246,71 @@ describe("w8j-chf-budgets, wave 8", () => {
     }
   });
 });
+
+describe("w8j-chf-budgets, wave 8: billing limits set in CHF", () => {
+  it("a key's monthly cap and the subscription's allowance set in CHF read as that CHF's USD at 0.70, 0.80 and 1.25", async () => {
+    const url = `sqlite:${tempDb()}`;
+    const clock = new SimulatedClock("2026-12-03T11:00:00.000Z");
+    let rate = 0.8;
+    const store = await openStore({ url, clock, chfPerUsd: () => rate });
+    try {
+      const ada = await store.human.insert({ name: "Ada", email: "ada@example.test" });
+      // CHF 4.00 a month on the key and CHF 160 a month of plan, both set at 0.80.
+      const key = await store.billingSource.insert({
+        human_id: ada.id,
+        kind: "api_key",
+        label: "Anthropic API key",
+        limits: { monthlyUsdMicro: 5_000_000, monthlyChfMicro: 4_000_000 },
+      });
+      const sub = await store.billingSource.insert({
+        human_id: ada.id,
+        kind: "subscription",
+        label: "Claude subscription",
+        limits: { planShareCap: 0.95, planUsdMicro: 200_000_000, planChfMicro: 160_000_000 },
+      });
+      const read = async () => {
+        const k = await store.billingSource.mustGet(key.id);
+        const s = await store.billingSource.mustGet(sub.id);
+        return [
+          k.limits.monthlyUsdMicro,
+          k.limits.monthlyChfMicro,
+          s.limits.planUsdMicro,
+          s.limits.planChfMicro,
+        ];
+      };
+      expect(await read()).toEqual([5_000_000, 4_000_000, 200_000_000, 160_000_000]);
+      rate = 1.25;
+      expect(await read()).toEqual([3_200_000, 4_000_000, 128_000_000, 160_000_000]);
+      rate = 0.7;
+      expect(await read()).toEqual([5_714_286, 4_000_000, 228_571_429, 160_000_000]);
+      // The router's list reads the same (enabledFor), and the other limits stay as stored.
+      const listed = await store.billingSource.enabledFor(ada.id);
+      expect(listed.find((r) => r.id === key.id)?.limits).toMatchObject({
+        monthlyUsdMicro: 5_714_286,
+      });
+      expect((await store.billingSource.mustGet(sub.id)).limits.planShareCap).toBe(0.95);
+      // A limit given in USD alone (an earlier version, `--plan-usd-monthly`) reads as stored.
+      const usdOnly = await store.billingSource.insert({
+        human_id: ada.id,
+        kind: "api_key",
+        label: "Second key",
+        limits: { monthlyUsdMicro: 7_000_000 },
+      });
+      expect((await store.billingSource.mustGet(usdOnly.id)).limits.monthlyUsdMicro).toBe(
+        7_000_000,
+      );
+    } finally {
+      await store.close();
+    }
+    // After a restart at 1.25 the CHF set is still the value.
+    rate = 1.25;
+    const again = await openStore({ url, clock, chfPerUsd: () => rate });
+    try {
+      const rows = await again.billingSource.list({}, { limit: 10 });
+      const sub = rows.find((r) => r.kind === "subscription");
+      expect(sub?.limits).toMatchObject({ planUsdMicro: 128_000_000, planChfMicro: 160_000_000 });
+    } finally {
+      await again.close();
+    }
+  });
+});
