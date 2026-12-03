@@ -23,7 +23,11 @@
 import { syncBudgetStopAnswers } from "@forerunner/runtime/session/budget-card";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { coderRunaway, coderWrites, criticAccepts } from "../src/scenario-scripts.ts";
-import { type ScenarioWorld, scenarioWorld } from "../src/scenario-world.ts";
+import {
+  DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO,
+  type ScenarioWorld,
+  scenarioWorld,
+} from "../src/scenario-world.ts";
 
 const START = "2026-11-03T08:00:00Z"; // 09:00 Europe/Zurich
 const CAP = 150_000; // 0.15 USD; flat pricing: one token is one micro-USD
@@ -248,5 +252,51 @@ describe("scenario 5: budget", () => {
     expect((await w.store.costLedger.sum({ projectId: w.project.id })).usd_micro).toBe(
       ledger + secondLedger,
     );
+  }, 90_000);
+});
+
+/**
+ * w8j-chf-budgets, wave 8 (W8i-rw-e2eusd, W8j-chf-task; ADR 0008's amendment of 2026-12-03): the
+ * world at 1.25 CHF per USD. A session started without a budget gets the spec's CHF 5.00 at that
+ * rate, USD 4.00, built with the daemon's one helper (before: the world's USD 6.25 constant, which
+ * is CHF 7.81 at 1.25); a task's budget set as CHF 2.00 is kept as CHF 2.00 and allows USD 1.60.
+ */
+describe("w8j-chf-budgets, wave 8: scenario 5 at 1.25 CHF per USD", () => {
+  let w: ScenarioWorld;
+  beforeAll(async () => {
+    w = await scenarioWorld({ start: START, chfPerUsd: 1.25 });
+  });
+  afterAll(async () => {
+    await w?.close();
+  });
+
+  it("a session started without a budget may spend CHF 5.00, USD 4.00 at 1.25; a task's CHF 2.00 allows USD 1.60; the task completes", async () => {
+    const title = "Rate note";
+    w.provider.pushReplies(
+      ...coderWrites(title, { "docs/rate.md": "# Rate\n\nCHF per USD, read each day.\n" }),
+      ...criticAccepts(),
+    );
+    const t = await w.addTask({
+      title,
+      outcome: "docs/rate.md says how the rate is read",
+      priority: 90,
+      estimateUsdMicro: 10_000,
+      budgetChfMicro: 2_000_000,
+    });
+    const task = await w.store.task.mustGet(t.id);
+    expect(task.budget_chf_micro).toBe(2_000_000);
+    expect(task.budget_usd_micro).toBe(1_600_000);
+
+    const result = await w.runSession(w.alice);
+    expect(result.status).toBe("completed");
+    expect(result.completed).toEqual([t.id]);
+    const session = await w.store.session.mustGet(result.sessionId);
+    // CHF 5.00 at 1.25 (the 0.80 world's figure, USD 6.25, is not this world's).
+    expect(session.budget_cap_usd_micro).toBe(4_000_000);
+    expect(DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO).toBe(6_250_000);
+    const ledger = (await w.store.costLedger.sum({ sessionId: result.sessionId })).usd_micro;
+    expect(ledger).toBeGreaterThan(0);
+    expect(ledger).toBeLessThanOrEqual(4_000_000);
+    expect((await w.store.task.mustGet(t.id)).status).toBe("done");
   }, 90_000);
 });

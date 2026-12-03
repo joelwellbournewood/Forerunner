@@ -3597,3 +3597,28 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
     }
   });
 });
+
+/**
+ * w8j-chf-budgets, wave 8 (W8j-chf-wrapup): the wrap-up line follows the budget's CHF. A run's
+ * cap is the task's CHF budget at the day's rate (the store builds the USD); its reserve is a
+ * share of that cap (or two steps' price) and its line the cap less the reserve, so the amounts
+ * the session log names read back as that CHF at every rate, and the wrap-up message's share
+ * ("used 50% of what it may spend") is the same share of the CHF.
+ */
+describe("w8j-chf-budgets, wave 8: the wrap-up line follows the budget's CHF", () => {
+  const roundHalfUp = (n: number) => Math.sign(n) * Math.floor(Math.abs(n) + 0.5 + 1e-7);
+  for (const rate of [0.7, 0.8, 1.25]) {
+    it(`a task budget of CHF 2.00 at ${rate}: may spend CHF 2.00, wraps up past CHF 1.60, keeps CHF 0.40; half spent is 50%`, async () => {
+      const { budgetAt, budgetUsdOfChf } = await import("@forerunner/state/budget-chf");
+      const cap = budgetAt({ budget_usd_micro: 0, budget_chf_micro: 2_000_000 }, rate).usdMicro;
+      const chf = (usdMicro: number) =>
+        `CHF ${(roundHalfUp(usdMicro * rate) / 1_000_000).toFixed(2)}`;
+      expect(budgetLineWords(wrapUpLineOf(cap, 10_000), chf)).toBe(
+        "This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping a reserve of CHF 0.40 to finish.",
+      );
+      expect(wrapUpText(budgetUsdOfChf(1_000_000, rate), cap)).toContain(
+        "this run has used 50% of what it may spend",
+      );
+    });
+  }
+});
