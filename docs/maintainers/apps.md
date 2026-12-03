@@ -598,6 +598,18 @@ not "No session yet."; while a start of the project waits behind another project
 for a start already in line. Tests: `test/run-indicator.test.tsx` "l4-starts-sessions, run L4",
 `e2e/smoke.spec.ts` (one Cancel outside the bar at 1280 and 375 px; the fake daemon's
 `POST /__test/waiting` seeds the wait, its `runReview` the critic's review).
+w8i-words-nc (W8e-left-67, 2026-12-03; design §5 rule 10, one place per fact): the line's Cancel
+(`CancelWaitButton`, `ProjectState.tsx`) shows what it does as visible text beside it
+(`project-status-action-explain`; before, only its title); the Overview's Last result, while a
+start of the project waits in line or is kept for later (the card's `startsAfter`, or `startWait:
+'kept'`) and no session ended yet, reads "No session yet: yours waits to start (see above)."
+(`NO_SESSION_YET_WAITS`, `last-result-none`; before, "No session yet."); while the project's
+session waits to go on (a `waiting` entry in Working now), the Last result's stored wait sentence
+("Waits until 09:30 (...); then your session goes on.") reads "It waits to go on (see Working
+now)." (`pointAtWorkingNow`), the rest of the result as written. The Inbox's Done line of a Yes
+that was not applied (`change_card.not_applied` or the executor's `verdict: refused`) is the
+card's line alone, with no "Done:". Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px),
+`test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel".
 The Inbox's Done line offers **Start** (V-6, `DoneStart`) when the
 answer readied work for the person's next Start (`HumanRequestView.startOffer`) and no session of
 that project runs or waits (the same `running` list); it opens that project's Start dialog.

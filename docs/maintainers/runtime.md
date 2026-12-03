@@ -3869,7 +3869,18 @@ again if you still want it."): the question when the line fits, else what the ca
 else no name when the reason names it already, and the reason's first clause ("Your Yes about a
 GitHub repository for Bat count was not applied: Bat count already has a repository
 (bench/bat-count)."). Tests: the three "fixup R-repooffer" cases in `repo-create.test.ts` (Chat first, the
-offer's Yes closing a previewed card, a link made another way).
+offer's Yes closing a previewed card, a link made another way). w8i-words-nc (W8e-left-67, 2026-12-03;
+design §5 rule 10, one place per fact): that line is now the card's own answered line, and no
+Update repeats it. A Yes given in the Inbox is stored before the executor sees it, so
+`syncAnsweredCards` (`loop/answered-cards.ts`) records the executor's refusal on the card
+(`change_card.not_applied`, the reason; the person's answer stays as given) and passes
+`{ recorded }` to `onRefused`; compose's `onRefused` posts the old Update only when that record
+could not be written (the remote watcher's audit row is written either way). `changeCardOutcome`
+(`request-words.ts`) words both refusals, the recorded one and the executor's `verdict: refused`
+of a chat or voice Yes, with `changeNotAppliedWords` (before: 'You answered "Yes".' and 'Not
+changed: ...'). The Inbox's Done line shows that line without "Done:". Tests: `real-daemon.test.ts`
+"w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" and the reworded
+W15-75 case; `apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px).
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
@@ -7844,7 +7855,10 @@ page's "Tasks in this session" and of a planning call's row is written in
   page's first line, `startedLine`, from the `session.started` event's `by`: "Started by itself
   when work was ready (this project's setting), with a budget of CHF 1.00.", "Started on its
   schedule, ...", "You started the session ..." for the person's start whatever its trigger, an old
-  event without `by` by its trigger as before), `countsWords`.
+  event without `by` by its trigger as before; w8i-words-nc, W8e-left-67, 2026-12-03: a
+  continuation's line is "It has CHF 5.00 left of its budget.", since the `session.continues` line
+  before it already says "Goes on with your session of 16:41." (before, "It goes on with a budget
+  of CHF 5.00.", 'goes on' twice; test `continuation.test.ts` S-10's first case), `countsWords`.
 - **One figure per session, read when shown.** `sessionSpends` (one query,
   `CostLedgerRepo.sumsBySessionAndSource`) and `spentOf` give the ledger's sum as booked (a row
   without ledger rows reads its own counter at today's rate). `views.ts`' `sessionView` uses it

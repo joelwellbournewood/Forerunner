@@ -6306,7 +6306,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         commands,
         humanId: human.id,
         deviceId: remoteDevice?.id ?? null,
-        onRefused: async (card, r) => {
+        onRefused: async (card, r, seen) => {
+          // w8i-words-nc (W8e-left-67, design section 5 rule 10): the card's answered line says
+          // its Yes was not applied; this Update only when that could not be recorded on it.
+          if (seen.recorded) return;
           await store.message.send({
             from_agent_id: agent.id,
             to_human_id: human.id,

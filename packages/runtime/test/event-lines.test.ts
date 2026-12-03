@@ -556,7 +556,9 @@ describe("l4-starts-sessions, run L4: the session page's first line says who sta
     [
       "the person's session going on",
       { trigger: "manual", by: "continuation" },
-      "It goes on with a budget of CHF 1.00.",
+      // w8i-words-nc (W8e-left-67): its first line says it goes on; this one its budget (before:
+      // "It goes on with a budget of CHF 1.00.").
+      "It has CHF 1.00 left of its budget.",
     ],
     [
       "an old event of a press, with no by",

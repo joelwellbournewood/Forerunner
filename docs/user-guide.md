@@ -1836,6 +1836,15 @@ hours", 'Starts after the session on "Quote page"' (as soon as you press Start t
 needed; with **Cancel**, and the project offers no second **Start session** while it waits: a
 second press elsewhere keeps the one start and says 'A session of Bird notes already starts
 after the session on "Quote page".'), or "Ready: 3 tasks wait for your Start".
+(2026-12-03) Each wait is said in one place on the Overview: the project's line says when a
+start waits in line or is kept for later, with **Cancel** and, beside it, what Cancel does
+("Cancel: it does not start after that session; its tasks wait for your Start."); until a first
+session has run, Last result then reads "No session yet: yours waits to start (see above)."
+While your session waits to go on, Working now says until when, with Cancel, and Last result
+reads "It waits to go on (see Working now)." in place of the wait. A session that goes on says
+it once on its page: "Goes on with your session of 16:41.", then "It has CHF 5.00 left of its
+budget.". A Yes you gave in the Inbox that its change could no longer take reads, on the card,
+"Your Yes was not applied: ..." with why, and no Update repeats it.
 
 After an answer in the Inbox that readied work for your next Start, its Done line offers
 **Start**, which opens that project's Start dialog; it is not shown while a session of that

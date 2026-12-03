@@ -14184,8 +14184,10 @@ describe("w15-chat, wave 15", () => {
   }, 120_000);
 
   // W15-75 (wave 13 review of polish-words): a Yes the registry refused filed an Update of about
-  // 250 characters (changeNotAppliedWords, wired in compose's onRefused).
-  it("a Yes in the Inbox the change cannot take any more files a one-line Update (W15-75)", async () => {
+  // 250 characters (changeNotAppliedWords, wired in compose's onRefused). w8i-words-nc
+  // (W8e-left-67, one place per fact): the one line is the card's own answered line now, and no
+  // Update repeats it.
+  it("a Yes in the Inbox the change cannot take any more says so in one line, on its card (W15-75)", async () => {
     const { rt, client } = await composeW15();
     try {
       const project = await client.createProject({ name: "Merging", goal: "Merge words" });
@@ -14214,18 +14216,7 @@ describe("w15-chat, wave 15", () => {
         version: card?.version ?? 0,
         answer: "Yes",
       });
-      let update: string | undefined;
-      await eventually(
-        async () => {
-          update = (await client.inbox(me.id)).messages
-            .map((m) => m.body)
-            .find((b) => /was not applied/.test(b));
-          return !!update;
-        },
-        "the Update of the Yes not applied",
-        async () => JSON.stringify((await client.inbox(me.id)).messages.map((m) => m.body)),
-        15_000,
-      );
+      const update = (await client.inbox(me.id)).requests.find((r) => r.id === card?.id)?.outcome;
       // One line (design §5 rule 1): the question and why, no second sentence.
       // Before: "Your Yes to "Set who merges …?" was not applied: Who merges … is already Merge
       // automatically after review. Nothing changed; ask again if you still want it." (227).
@@ -14233,6 +14224,10 @@ describe("w15-chat, wave 15", () => {
         "Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.",
       );
       expect(update?.length).toBeLessThanOrEqual(140);
+      // w8i-words-nc (W8e-left-67): said once, on the card (before, also as this Update).
+      expect(
+        (await client.inbox(me.id)).messages.filter((m) => /was not applied/.test(m.body)),
+      ).toEqual([]);
     } finally {
       await rt.close();
     }
@@ -40374,4 +40369,54 @@ describe("w8i-words-nc, wave 8: an action's explain reads the task's own waits (
       await rt.close();
     }
   });
+});
+
+// w8i-words-nc, wave 8 (W8e-left-67, design section 5 rule 10: one place per fact): a Yes in the
+// Inbox that the change could not take any more read 'Done: You answered "Yes".' on its card and,
+// beside it, an Update saying it 'was not applied'. The card's answered line says it now, once:
+// the answer route's card (the Inbox's Done line), GET /inbox's answered card, and no Update.
+describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)", () => {
+  it("POST /requests/:id/answer and GET /inbox: the card's line says the Yes was not applied; no Update says it again", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const asked = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "merge_mode", value: "after_review", project: project.id },
+          },
+        ],
+        wordsUsed: "Settings: Who merges accepted work to Merge automatically after review",
+        source: "ui",
+        projectId: project.id,
+      });
+      expect(asked.status).toBe("pending");
+      // Meanwhile the setting is already so: the card's change has nothing left to do.
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.update(project.id, row.version, {
+        settings: { ...row.settings, merge_mode: "after_review" },
+      } as never);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Yes",
+      });
+      const line =
+        "Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.";
+      // The answer route's card: the Inbox's Done line reads it in the card's place.
+      expect(answered.outcome).toBe(line);
+      const inbox = await client.inbox(me.id);
+      expect(inbox.requests.find((r) => r.id === card?.id)?.outcome).toBe(line);
+      // Before: 'You answered "Yes".' on the card, and this Update beside it.
+      expect(inbox.messages.map((m) => m.body).filter((b) => /not applied/.test(b))).toEqual([]);
+      expect(line.length).toBeLessThanOrEqual(140);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
 });

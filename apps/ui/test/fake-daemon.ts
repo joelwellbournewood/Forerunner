@@ -5541,6 +5541,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     for (const p of state.projects) {
       if (p.id === r.projectId && p.waitingOnYou > 0) p.waitingOnYou -= 1;
     }
+    // w8i-words-nc (W8e-left-67), as the daemon's `syncAnsweredCards`: a change card's Yes the
+    // executor refuses (the fixture's `refuses`, the executor's reason) is recorded on the card
+    // (`not_applied`), whose answered line says it; no Update says it again.
+    const changeCard = r.changeCard as { command?: unknown; refuses?: unknown } | null;
+    if (
+      typeof changeCard?.command === "string" &&
+      typeof changeCard.refuses === "string" &&
+      /^(yes|approve)/i.test(String(parsed.data.answer))
+    )
+      r.changeCard = { ...changeCard, not_applied: changeCard.refuses };
     // U-022, as the daemon's `syncPersonQuestions`: answers close a planned person task (done)
     // or send a paused one back to ready; "Cancel task" cancels it; "Go ahead without", which
     // only a specialist's card offers (the route above refuses it on the person's own card,

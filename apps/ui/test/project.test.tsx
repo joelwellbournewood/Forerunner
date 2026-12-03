@@ -895,8 +895,11 @@ describe("l4-chat-answers, run L4: Last result after Cancel (L4-chat-103)", () =
         },
       ];
       renderApp("/projects/proj_atlas", harness);
+      // w8i-words-nc (W8e-left-67, one place per fact): while Working now says the wait, the Last
+      // result points to it (before: "Waits until 09:30 (your API key's limit); then your session
+      // goes on." here too).
       expect(await screen.findByTestId("last-result")).toHaveTextContent(
-        "Waits until 09:30 (your API key's limit); then your session goes on.",
+        "It waits to go on (see Working now).",
       );
       const status = (await screen.findByTestId("project-status")).textContent;
       const section = await screen.findByTestId("overview-working");

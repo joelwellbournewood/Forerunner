@@ -995,8 +995,21 @@ function DoneStart({ request }: { request: HumanRequestView }) {
   );
 }
 
+/** Whether an answered change card's Yes was refused by the executor (its line says so). */
+function notApplied(answered: HumanRequestView): boolean {
+  const card = answered.changeCard as { not_applied?: unknown } | null;
+  const answer = answered.answer as { verdict?: unknown } | null;
+  return (
+    typeof card?.not_applied === "string" ||
+    (answer !== null && typeof answer === "object" && answer.verdict === "refused")
+  );
+}
+
 /** The "Done" line that replaces a card after its answer (design §3.8). */
 function doneLine(answered: HumanRequestView, value: unknown): string {
+  // w8i-words-nc (W8e-left-67): a Yes that was not applied is not "Done": the card's own line
+  // says so, alone (the daemon recorded it on the card, `not_applied`, or the executor's verdict).
+  if (answered.outcome && notApplied(answered)) return answered.outcome;
   if (answered.outcome) return `Done: ${answered.outcome}`;
   return `Done: you answered "${answerText(value)}".`;
 }

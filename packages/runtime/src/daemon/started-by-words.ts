@@ -52,7 +52,10 @@ export function startedLine(
     case "hands_off":
       return `Started by itself when work was ready (this project's setting), with a budget of ${budget}.`;
     case "continuation":
-      return `It goes on with a budget of ${budget}.`;
+      // w8i-words-nc (W8e-left-67, one place per fact): the line before it says that it goes on
+      // ('Goes on with your session of 16:41.', `session.continues`); this one says its budget,
+      // the rest of that session's (before: 'It goes on with a budget of CHF 5.00.').
+      return `It has ${budget} left of its budget.`;
     default:
       return trigger === "manual" || trigger === "remote"
         ? `You started the session with a budget of ${budget}.`
