@@ -1,0 +1,58 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+
+Not known now: Forerunner's background service does not answer.
+
+Queue check · the coder works on "Write the second long note"
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Queue check
+The coder works on "Write the second long note" (1 of 2 done)
+Create a repository
+Open running session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last known
+
+Not known now: Forerunner's background service does not answer.
+
+Queue check · the coder works on "Write the second long note"
+Last result
+Read aloud
+
+Stopped: Forerunner was closed. "Write the second long note" is ready to continue. CHF 0.01.
+
+1 min ago · Open the session · All 4 sessions
+
+Next
+"Write the second long note": Running
+Your files
+/tmp/frbench/pm5-benches/pm5-new/home/data/projects/01a2428b-60a7-74cf-b378-ce9ff195906a/workspace
+Copy path
+
+Changed by the last session: notes/second.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -5,7 +5,7 @@ export const meta = {
 }
 // Fill before launch: HEAD = the head the W8j workflow's merge:wave43 pushed (origin/claude/nifty-knuth-f9udt0).
 const BASE = '9f0d2587'
-const HEAD = 'FILL_ME'
+const HEAD = 'd639a9e5'
 const CHECK = {
   type: 'object',
   properties: {

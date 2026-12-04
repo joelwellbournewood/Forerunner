@@ -1,0 +1,42 @@
+{
+  "name": "pm5-new",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench/pm5-benches/pm5-new/home",
+  "token": "fpxL_jdkFOw6IKIzjvQz0xOYLs5RYE0x",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70",
+    "FORERUNNER_BENCH_DELAY_MS": "1500",
+    "FORERUNNER_BENCH_LONG": "long note",
+    "FORERUNNER_BENCH_ASK": "asked note"
+  },
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 16333,
+    "ui": 3466
+  },
+  "daemonNodePid": 16345,
+  "projectsRoot": "/tmp/frbench/pm5-benches/pm5-new/home/data/projects",
+  "modelCallLog": "/tmp/frbench/pm5-benches/pm5-new/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/pm5-benches/pm5-new/daemon.log",
+    "ui": "/tmp/frbench/pm5-benches/pm5-new/ui.log"
+  },
+  "steps": "/tmp/frbench/pm5-benches/pm5-new/steps",
+  "startedAt": "2026-12-04T19:31:56.277Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T19:35:15.367Z",
+      "hard": false,
+      "stopped": "daemon: not running"
+    },
+    {
+      "at": "2026-12-04T19:36:05.284Z",
+      "hard": false,
+      "stopped": "daemon: not running"
+    }
+  ]
+}

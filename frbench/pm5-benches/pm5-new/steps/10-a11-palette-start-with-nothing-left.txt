@@ -1,0 +1,62 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Queue check
+Done: all 1 task.
+Open your files
+Create a repository
+Start session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Nothing was left to run.
+
+just now · Open the session · All 2 sessions
+
+Your files
+/tmp/frbench/pm5-benches/pm5-new/home/data/projects/01a2428b-60a7-74cf-b378-ce9ff195906a/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Nothing can run: no task is ready.
+
+Open Tasks
+
+Give your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example "add a task: write the README".
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.85.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Cancel
+Start

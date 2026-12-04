@@ -1,0 +1,81 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Queue check · the coder works on "Write the long note"
+just started
+Stop ▾
+Queue check
+The coder works on "Write the long note" (0 of 1 done)
+Create a repository
+Open running session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Queue check · the coder works on "Write the long note"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the long note": Running
+Your files
+/tmp/frbench/pm5-benches/pm5-new/home/data/projects/01a2428b-60a7-74cf-b378-ce9ff195906a/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+NAVIGATEGo to Home
+g h
+NAVIGATEGo to Inbox
+g i
+NAVIGATEGo to Memory
+g m
+NAVIGATEGo to Extensions
+g e
+NAVIGATEGo to Changes (change log, undo)
+g c
+NAVIGATEGo to Performance (response times)
+g t
+NAVIGATEGo to Updates
+g u
+NAVIGATEGo to Settings
+g s
+NAVIGATEOpen the active project
+g p
+PROJECTSSwitch project: Queue check
+active
+ACTIONSTalk to your agent (voice or text)
+ACTIONSStart session: Queue check
+the project on screen
+ACTIONSNew project
+ACTIONSStop all (1 running)
+asks first
+ACTIONSTheme: dark
+ACTIONSTheme: light
+ACTIONSTheme: follow the system
+current
+ACTIONSKeyboard shortcuts
+?

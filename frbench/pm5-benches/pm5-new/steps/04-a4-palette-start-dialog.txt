@@ -1,0 +1,62 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Queue check · the coder works on "Write the long note"
+just started
+Stop ▾
+Queue check
+The coder works on "Write the long note" (0 of 1 done)
+Create a repository
+Open running session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Queue check · the coder works on "Write the long note"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the long note": Running
+Your files
+/tmp/frbench/pm5-benches/pm5-new/home/data/projects/01a2428b-60a7-74cf-b378-ce9ff195906a/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Starts after the current session; then works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

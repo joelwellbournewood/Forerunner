@@ -1193,3 +1193,17 @@
 - postmerge-5-draft.js: the phone check through the real state-api now says how (throwaway Postgres as merge-4 did) and what to do if it cannot.
 - New: /tmp/frbench/build-sk-merge.cjs <key> <base> <prev fix branch> writes /tmp/frbench/merge-sk-<key>.js (per-area merge with that area's checks; tested for all 7 keys, test outputs removed).
 - Usage: no newer reading.
+- 18:59 backup-plan-files.sh: backup: pushed fb1de1720839ee06d5a2d4b06ec5f3ae95859339 (exit 0).
+
+## 19:23 UTC, W8j done
+- W8j workflow (w1m1c0ioi, wf_203c4758-f16) completed: 14 agents, 0 errors. merge:wave43 merged fix/w8j-plain-words (96ad2411, fix-up included) as d639a9e5 and pushed (9f0d2587..d639a9e5, 23 signed commits). One criss-cross conflict at the end of apps/ui/test/real-daemon.test.ts, resolved to the area's file. Validation: check 6925/7, integration 30, e2e 28, live 63, injection 114/114, CI-env unit 6925, UI 2184, approvals-web 59, Playwright 48, cargo 165; smoke 25/25 (merge-w43, 49650/3250). Saved runW8-W8j-merge-wave43.json.
+- Its problems_left are all already routed (W8j-st-unreachcount, W8j-fxpw-approvalsraw + W8j-fxfu-approvalscount, W8j-fxpw-gatesdoc, W8j-fxpw-answersmarker, W8j-rvpw-crashrunning, the 21 carried items; live checks W8j-rvpw-closexwalk and W8j-fxfu-phonereal in F). No MERGE SECTION needed.
+- CI 47407649003 and Desktop app 47407649069 on d639a9e5: in progress.
+- W8j worktrees -11, -12, -13 removed (benches were stopped; only the untracked local Playwright config in each).
+- postmerge-5 launched: task wn668hhis, run wf_72c90317-067 (script .claude/worktrees/_wf-scripts/forerunner-w8j-postmerge-5.js, HEAD d639a9e5, BASE 9f0d2587; benches 49618/3218/49619).
+- Next: when postmerge-5 reports and nothing blocks, generate SK with build-sk-args.cjs d639a9e5 (or a postmerge fix head) and launch.
+
+## 19:40 UTC, check-in 113
+- d639a9e5: CI 47407649003 in progress (dependency audit, sandbox image, Docker full-review, gitleaks: success; check ubuntu/windows running). Desktop app 47407649069 in progress (UI unit ubuntu, tauri build windows and ubuntu: success; UI unit windows, desktop window check windows running).
+- postmerge-5 (wn668hhis) running: started, no result yet.
+- SK waits for postmerge-5 and CI. Usage: no newer reading.

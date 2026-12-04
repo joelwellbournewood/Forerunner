@@ -1,0 +1,28 @@
+{
+  "name": "pm5-old",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench-pm5-home",
+  "token": "oGyvK6Hnw2IJfO1fujzUah8pVw22KkPz",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.80"
+  },
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 16605,
+    "ui": 16861
+  },
+  "daemonNodePid": 16612,
+  "projectsRoot": "/tmp/frbench-pm5-home/data/projects",
+  "modelCallLog": "/tmp/frbench-pm5-home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/pm5-benches/pm5-old/daemon.log",
+    "ui": "/tmp/frbench/pm5-benches/pm5-old/ui.log"
+  },
+  "steps": "/tmp/frbench/pm5-benches/pm5-old/steps",
+  "startedAt": "2026-12-04T19:26:05.463Z",
+  "stoppedAt": "2026-12-04T19:27:17.900Z"
+}

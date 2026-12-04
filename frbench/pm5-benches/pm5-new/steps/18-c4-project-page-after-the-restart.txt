@@ -1,0 +1,44 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Queue check
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Interrupted: Forerunner closed while this session ran. "Write the second long note" is ready again.
+
+just now · Open the session · All 4 sessions
+
+Next
+"Write the second long note": Ready
+Your files
+/tmp/frbench/pm5-benches/pm5-new/home/data/projects/01a2428b-60a7-74cf-b378-ce9ff195906a/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
