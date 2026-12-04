@@ -4299,3 +4299,11 @@ daemon ends by itself, nothing is ended), `quit_now_ends_the_wait_for_a_push`,
 `daemon::tests::health_reads_what_a_closing_daemon_finishes`,
 `windows::tests::the_closing_window_says_what_quit_waits_for_and_offers_quit_now` and
 `quit_now_is_the_closing_windows_own_link`.
+
+fixup-w8j-quit-wait (no shell change): an approvals sync under way when Quit comes (an answer in
+the Inbox) keeps the daemon answering with `finishing: null` until it is done, at most 8 s
+(`HELD_AT_MOST_MS`, runtime.md "Quit waits for the approvals sync under way"), well inside
+`QUIT_TIMEOUT`; while its Take this work out pushes and opens its pull request, `/health` says
+`sync`, so the closing window shows "Finishing a sync with GitHub; ..." and Quit now. The fake
+daemon's `finishing` stands for the same. Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
+wave 8 (fixup)".

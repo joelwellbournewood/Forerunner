@@ -1931,11 +1931,14 @@ After Quit nothing of Forerunner runs, so you can delete the install folder or i
 version. If you open Forerunner again while it is quitting, it waits until everything has
 stopped and then starts afresh.
 
-When Quit comes while Forerunner pushes a task's work to GitHub (or syncs with GitHub), it
-finishes that first. A small window says so ("Finishing a push to GitHub; Forerunner quits when
-it is done.") and closes when it is done. Its **Quit now** stops the push at once: the work
-stays on this computer, and your next Start pushes it and opens its pull request without
-running the task again. Nothing says the work was pushed until it was.
+When Quit comes while Forerunner pushes a task's work to GitHub, it finishes that first. A small
+window says so ("Finishing a push to GitHub; Forerunner quits when it is done.") and closes when
+it is done. Its **Quit now** stops the push at once: the work stays on this computer, and your
+next Start pushes it and opens its pull request without running the task again. Nothing says the
+work was pushed until it was. The same goes for a sync with GitHub: the Projects mirror updating
+a project's board, and the pull request that takes work out after you answered **Take this work
+out** in the Inbox. The window says "Finishing a sync with GitHub; Forerunner quits when it is
+done.", and its **Quit now** leaves that sync for the next start.
 
 ## Voice, phone and email
 
@@ -2673,9 +2676,14 @@ is ready)."
 
 ### Quit finishes a push first (2026-12-04)
 
-- When you quit while Forerunner pushes a task's work to GitHub, or syncs with GitHub, it
-  finishes that first. A small window says what it waits for ("Finishing a push to GitHub;
-  Forerunner quits when it is done.") and closes when it is done; Forerunner then quits.
+- When you quit while Forerunner pushes a task's work to GitHub, it finishes that first. A small
+  window says what it waits for ("Finishing a push to GitHub; Forerunner quits when it is
+  done.") and closes when it is done; Forerunner then quits.
+- A sync with GitHub is finished first the same way: the Projects mirror updating a project's
+  board, and the pull request that takes work out after you answered **Take this work out** in
+  the Inbox (also when you answered just before you quit). The window then says "Finishing a
+  sync with GitHub; Forerunner quits when it is done."; **Quit now** stops the sync, and
+  Forerunner syncs again when it starts.
 - **Quit now** in that window stops the push at once and says what that leaves: the work stays
   on this computer, and your next Start pushes it and opens its pull request without running
   the task again. The Last result, the task's row, the Inbox and Chat never say the work was

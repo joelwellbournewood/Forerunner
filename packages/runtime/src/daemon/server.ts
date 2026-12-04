@@ -199,7 +199,7 @@ import {
 import { createAuditRoutes } from "./audit-export.ts";
 import { createBillingOrderRoutes } from "./billing-order-routes.ts";
 import { changeRowViews } from "./change-rows.ts";
-import { closingHealth } from "./closing.ts";
+import { closingHealth, HELD_AT_MOST_MS } from "./closing.ts";
 import type { RuntimeApp } from "./compose.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord } from "./create-project.ts";
@@ -1872,7 +1872,11 @@ export function createDaemonApp(
     const project = await rt.store.project.mustGet(task.project_id);
     if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
       return c.json({ code: "forbidden", message: "not your project" }, 403);
-    const answer: TaskTakeOutAnswer = await rt.takeOut.takeOut(task.id);
+    // fixup-w8j-quit-wait (the sibling of the Inbox's Take this work out): Quit lets it finish
+    // before the daemon ends, held with no word (`finishing.holding`, at most HELD_AT_MOST_MS):
+    // nothing takes a cut one up again at the next start (the row offers it again), so it is
+    // not "a sync with GitHub" whose Quit now says "Forerunner syncs again when it starts".
+    const answer: TaskTakeOutAnswer = await rt.finishing.holding(() => rt.takeOut.takeOut(task.id));
     rt.events.emit("project", { id: task.project_id });
     if (answer.state === "conflict") rt.events.emit("inbox", {});
     return c.json(answer);
@@ -2978,6 +2982,13 @@ export function createDaemonApp(
   // closing window's words (`closing`), and the process is asked to end once it is done. The
   // desktop shell waits for it, with Quit now in its closing window. Before, the shell ended
   // the daemon 15 s after this answer whatever was in flight, and said nothing.
+  //
+  // fixup-w8j-quit-wait: an approvals sync under way (an answer in the Inbox) is held too, with
+  // no word until it does something with GitHub (`rt.finishing.holding`; at most
+  // HELD_AT_MOST_MS once nothing counted runs), so `/health` keeps answering and says "sync"
+  // when its Take this work out reaches GitHub. Counted work that begins in the last
+  // SHUTDOWN_DELAY_MS is waited for as well. Before, the process was asked to end 100 ms after
+  // this answer while the sync ran, and its take-out was cut with no word.
   app.post("/shutdown", async (c) => {
     const onShutdown = opts.onShutdown;
     if (!onShutdown)
@@ -2986,10 +2997,14 @@ export function createDaemonApp(
     const report = await rt.kill.stop("all", QUIT_REASON, { by: "quit" });
     const finishing = rt.finishing.now();
     logger.info("shutdown requested", { ...report, finishing });
-    void rt.finishing.settled().then(() => {
+    void (async () => {
+      do {
+        await rt.finishing.settled({ heldAtMostMs: HELD_AT_MOST_MS });
+        await new Promise((resolve) => setTimeout(resolve, SHUTDOWN_DELAY_MS));
+      } while (rt.finishing.now());
       if (finishing) logger.info("shutdown: what Quit waited for is done", { finishing });
-      setTimeout(onShutdown, SHUTDOWN_DELAY_MS);
-    });
+      onShutdown();
+    })();
     return c.json({ stopping: true, finishing, ...report }, 202);
   });
   /**

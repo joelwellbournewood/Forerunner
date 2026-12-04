@@ -68,6 +68,61 @@ describe("Finishing: the pushes and syncs with GitHub Quit waits for (W8i-cm-qui
     expect(settled).toBe(true);
   });
 
+  // fixup-w8j-quit-wait: an approvals sync under way is held with no word of its own; what it
+  // does with GitHub counts (`around`) and is named while it runs.
+  it("holds work with no word: settled waits for it, now() never names it, and its GitHub step is named while it runs", async () => {
+    const f = createFinishing();
+    const local = gate();
+    const github = gate();
+    let settled = false;
+    const held = f.holding(async () => {
+      await local.shut;
+      return f.around("sync", () => github.shut);
+    });
+    const done = f.settled().then(() => {
+      settled = true;
+    });
+    expect(f.now()).toBeNull();
+    expect(closingHealth(f)).toEqual({ finishing: null, line: null, quitNow: null });
+    local.open();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(f.now()).toBe("sync");
+    expect(settled).toBe(false);
+    github.open();
+    await held;
+    await done;
+    expect(settled).toBe(true);
+    expect(f.now()).toBeNull();
+  });
+
+  it("with heldAtMostMs, gives up on held work after the limit but still waits for counted work", async () => {
+    const f = createFinishing();
+    const local = gate();
+    const push = gate();
+    const held = f.holding(() => local.shut);
+    let settled = false;
+    const startedAt = Date.now();
+    await f.settled({ heldAtMostMs: 50 }).then(() => {
+      settled = true;
+    });
+    expect(settled).toBe(true);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(45);
+    // Counted work is waited for however long, held work beside it or not.
+    const pushing = f.around("push", () => push.shut);
+    let second = false;
+    const done = f.settled({ heldAtMostMs: 0 }).then(() => {
+      second = true;
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(second).toBe(false);
+    push.open();
+    await pushing;
+    await done;
+    expect(second).toBe(true);
+    local.open();
+    await held;
+  });
+
   it("is closing only once Quit began", () => {
     const f = createFinishing();
     expect(f.closing).toBe(false);

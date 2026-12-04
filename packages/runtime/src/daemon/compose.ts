@@ -6384,10 +6384,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // would both find the same answer unapplied (the plan mark is conditional as well).
   let syncChain: Promise<unknown> = Promise.resolve();
   const syncApprovals = () => {
-    const run = syncChain.then(() => syncApprovalsOnce());
+    // fixup-w8j-quit-wait (W8i-cm-quitwait, the review's blocking finding): Quit lets a sync
+    // under way, or one waiting its turn, finish before the daemon ends (`finishing.holding`:
+    // from the call, so no gap between two syncs ends it); what it does with GitHub counts as a
+    // sync while it runs (`syncingWithGitHub` below), so `/health` says so. Before, `/shutdown`
+    // asked the process to end 100 ms after its answer while this still ran, and its take-out
+    // was cut.
+    const run = finishing.holding(() => syncChain.then(() => syncApprovalsOnce()));
     syncChain = run.catch(() => undefined);
     return run;
   };
+  /**
+   * fixup-w8j-quit-wait: the approvals sync's own GitHub work that Quit waits for and names "a
+   * sync with GitHub" (`FINISHING_LINE.sync`): a Take this work out answered in the Inbox, and
+   * one a crash or Quit now cut short (`finishTakeOuts`, at the next start's sync, which is what
+   * `QUIT_NOW_LINE.sync` says).
+   */
+  const syncingWithGitHub = <T>(work: () => Promise<T>): Promise<T> =>
+    finishing.around("sync", work);
   /** Resolves once no sync runs or waits its turn (close waits for it; never rejects). */
   const syncSettled = async () => {
     let seen: Promise<unknown>;
@@ -6568,7 +6582,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         agentId: agent.id,
         merge,
         // L4-github-112: a merged-through card's Take this work out, as the Tasks row's button.
-        takeOut,
+        // fixup-w8j-quit-wait: its push and pull request are a sync with GitHub Quit waits for.
+        takeOut: { takeOut: (taskId) => syncingWithGitHub(() => takeOut.takeOut(taskId)) },
         // w8i-redo-minor-a: a rebuild card's Redo is recorded as the Tasks row's Redo is.
         redone: (task) => statusBoard.markRedone(task.project_id, task.id),
         ...resumeStart,

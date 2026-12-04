@@ -13742,6 +13742,36 @@ say it, the process is asked to end only once GitHub let the push through, the p
 open, nothing says the task moved or failed, and the next Start reviews it with no specialist
 call).
 
+**Quit waits for the approvals sync under way (fixup-w8j-quit-wait, the review's blocking
+finding).** `Finishing.holding(work)` holds work Quit lets finish with no word of its own:
+`settled` waits for it, `now()` never names it. `syncApprovals` is held from its call (a sync
+waiting its turn on `syncChain` too, so no gap between two syncs ends the process), and inside
+it the Take this work out that `syncPrAnswers` runs (an answer in the Inbox, and
+`finishTakeOuts`' finishing of one a crash or Quit now cut short at the next start's sync) is
+counted as `sync` (`syncingWithGitHub`), so `/shutdown`'s answer or `/health` says "Finishing a
+sync with GitHub" while that push and pull request run, and the desktop shell waits with Quit
+now. `POST /shutdown` waits `settled({ heldAtMostMs: HELD_AT_MOST_MS })` (8 s, the bound `fr
+daemon`'s own stop already gave a sync in `close()`): counted work however long, held work at
+most 8 s once nothing counted runs; then `SHUTDOWN_DELAY_MS`, and again while counted work began
+meanwhile; then `onShutdown`. The Tasks row's Take this work out (`POST /tasks/:id/take-out`) is
+held the same way but not counted: nothing takes a cut one up again at the next start (the row
+offers it again), so "Forerunner syncs again when it starts" would not be true of it. Before,
+`/shutdown` answered `finishing: null` and asked the process to end 100 ms later while the
+approvals sync still ran: `/health` went quiet, the shell read the daemon as gone, and the
+take-out was cut by `close()`'s bound with no word. Not counted, and why: a merge
+(`mergeApproved`) waits for checks up to `DEFAULT_CHECKS_WAIT_MS` (10 min) and the watcher
+retries an approved record; `repo.create` cut short is refused as existing when it
+is retried, so the sync's Quit now sentence would not be true; the intake docs pull request is
+not written again at the start. They stay held (at most 8 s), as before in `close()`. Tests:
+closing.test.ts "holds work with no word" and "with heldAtMostMs"; shutdown-route.test.ts
+"waits for an approvals sync under way" (a real `rt.syncApprovals()` held at its schema check:
+`finishing: null`, nothing said, the process asked to end only once it is done) and "waits for a
+Take this work out pressed on a Tasks row"; apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
+wave 8 (fixup)" (a card's Take this work out answered, the approvals sync held, `POST
+/shutdown`, then the take-out push held at a pre-receive hook: `/health` says the sync and Quit
+now, the process is asked to end only once GitHub let the push through, and the one take-out
+pull request is open with its sentence).
+
 **What a restart says of work Quit left kept (w8j-quit-wait, bench walk).** The start's own
 recovery (`recoverInterruptedSessions`, `endDeadSession` with `keptHere`) names a task whose
 runs kept its work on this computer for its review (`reviewWaitsFor`: its latest work run keeps a

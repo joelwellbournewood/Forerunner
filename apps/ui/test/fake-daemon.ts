@@ -658,6 +658,9 @@ export interface FakeDaemonState {
    * w8j-quit-wait (W8i-cm-quitwait): what the daemon finishes before it ends when Quit comes (a
    * push to GitHub, a sync with GitHub); `POST /shutdown` answers it and sets `closing`, and
    * `/health` then carries `closing` in the daemon's words (`closingHealth`). Default: nothing.
+   * fixup-w8j-quit-wait: an approvals sync's Take this work out reaching GitHub is "sync" too;
+   * an approvals sync that does nothing with GitHub yet is held with no word, which is null
+   * here (the fake ends no process, so the answer and `/health` are all it shows).
    */
   finishing?: FinishingKind | null;
   /** Set by `POST /shutdown`: `/health` says `closing` from then on, as the daemon's does. */
