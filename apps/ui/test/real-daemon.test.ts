@@ -39556,7 +39556,9 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       // w8i-redo-minor-a (W8h-wr7-doneline): within 80 characters, one count sentence; the
       // Overview's Next says when the kept one opens. Before: '... 1 pull request waits for you
       // to merge, and 1 opens at your next Start once GitHub answers.' (108).
-      const both = "Done: all 2 tasks. 2 pull requests wait for you on the Overview.";
+      // w8j-start-truth (W8i-ma-donecount): the kept one is not counted as waiting for you
+      // (before: "Done: all 2 tasks. 2 pull requests wait for you on the Overview.").
+      const both = "Done: all 2 tasks. 1 pull request waits for you; 1 pull request opens later.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,
@@ -44905,6 +44907,137 @@ describe("w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CH
         await settleSessions(day.rt);
         await day.rt.close();
       }
+    }
+  }, 120_000);
+});
+
+// w8j-start-truth, wave 8 (W8i-ma-donecount, never cut: a count that is not true). On the bench
+// the header said "Done: all 4 tasks. 4 pull requests wait for you on the Overview." while the
+// Overview's "Waiting for you to merge" listed 3: the fourth had not opened yet (kept on this
+// computer while GitHub did not answer; Next said it opens at the next Start). The count sentence
+// counted it with the ones that wait for the person's Merge.
+describe("w8j-start-truth, wave 8: the header's count is what the Overview lists to merge (W8i-ma-donecount)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id, GET /projects and GET /projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-count-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const startAndSettle = async (projectId: string) => {
+        const started = await client.startSession({ agentId: rt.agent.id, projectId });
+        expect(started.result).toBe("started");
+        await settleSessions(rt);
+      };
+      const site = await client.createProject({
+        name: "Club pages",
+        goal: "The club's pages",
+        repos: ["o/site"],
+      });
+      // Three tasks run with GitHub answering: their pull requests open and wait for Merge.
+      for (const [title, file] of [
+        ["Write the notes page in notes.md", "notes.md"],
+        ["Write the menu page in menu.md", "menu.md"],
+        ["Write the team page in team.md", "team.md"],
+      ] as const)
+        await client.createTask(site.id, {
+          title,
+          outcome: `${file} holds the page`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      await startAndSettle(site.id);
+      // The fourth is accepted while GitHub does not answer: its work is kept here.
+      await client.createTask(site.id, {
+        title: "Write the opening hours in open.md",
+        outcome: "open.md holds the hours",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      github.off = true;
+      await startAndSettle(site.id);
+      // GitHub answers again; until the person's next Start the kept one has not opened.
+      github.off = false;
+      const labels = (await client.tasks(site.id)).map((t) => t.display?.label);
+      expect(labels.filter((l) => l === "Accepted · waiting for you to merge")).toHaveLength(3);
+      expect(
+        labels.filter((l) => l === "Accepted · pull request opens once GitHub answers"),
+      ).toHaveLength(1);
+      // The Overview's "Waiting for you to merge": the rows it lists with Merge (the three
+      // tasks' and Forerunner's docs pull request).
+      const listed = (await client.projectPullRequests(site.id)).waiting.filter(
+        (pr) => pr.kind !== "cancelled" && pr.kind !== "listed" && pr.kind !== "other",
+      );
+      expect(listed.map((pr) => pr.title).sort()).toEqual([
+        "The project's standard docs",
+        "Write the menu page in menu.md",
+        "Write the notes page in notes.md",
+        "Write the team page in team.md",
+      ]);
+      // The header counts those, and says the kept one apart (before: "5 pull requests wait for
+      // you on the Overview.", the kept one counted with them).
+      const header = (await client.project(site.id)).statusLine;
+      expect(header).toMatchObject({
+        kind: "done",
+        text: "Done: all 4 tasks. 4 pull requests wait for you; 1 pull request opens later.",
+        action: { kind: "link", label: "Open Overview", to: `/projects/${site.id}` },
+      });
+      const count = /(\d+) pull requests? waits? for you/.exec(header?.text ?? "")?.[1];
+      expect(Number(count)).toBe(listed.length);
+      // Home says the same.
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(
+        header?.text,
+      );
+      // The Start that opens it: now the four tasks' wait, and the Overview lists them.
+      await startAndSettle(site.id);
+      const after = (await client.projectPullRequests(site.id)).waiting.filter(
+        (pr) => pr.kind === "task",
+      );
+      expect(after).toHaveLength(4);
+      expect((await client.project(site.id)).statusLine?.text).toBe(
+        "Done: all 4 tasks. 4 pull requests and the docs one wait for you to merge.",
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
     }
   }, 120_000);
 });

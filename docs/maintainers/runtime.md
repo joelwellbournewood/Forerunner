@@ -12914,6 +12914,23 @@ within 80 characters" (exact text; every mix up to 99 tasks within 80 with a nou
 real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
 screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
 
+w8j-start-truth (2026-12-04, W8i-ma-donecount, never cut: a count that is not true): the one count
+sentence counted the pull requests that had not opened yet (`PR_WAITS_LABEL`,
+`PR_WAITS_THERE_LABEL`) with the ones that wait for the person's Merge, so the bench's header read
+"Done: all 4 tasks. 4 pull requests wait for you on the Overview." while the Overview's "Waiting
+for you to merge" listed 3. The count is now only what waits for the person (`waitPrs`, the task,
+take-out and docs pull requests the Overview lists, and `needYou`); what has not opened is said
+apart while the line has room: "Done: all 4 tasks. 3 pull requests wait for you; 1 pull request
+opens later." (with "on the Overview" when it fits), alone "3 pull requests open later; the
+Overview says when", and with no room the count sentence alone (Next names the one that opens
+later). Tests: project-status.test.ts "w8j-start-truth, wave 8: the Done line counts only what
+waits for you" (the bench's mix word for word; in every mix up to 99 tasks the count said to wait
+is the Overview's to-merge count and what opens later is said as opening); real-daemon.test.ts
+"w8j-start-truth, wave 8: the header's count is what the Overview lists to merge" (three opened,
+one kept while GitHub is cut: GET /projects/:id, GET /projects and the rows of GET
+/projects/:id/pull-requests the Overview lists with Merge; fails on the old line with "5 pull
+requests wait for you on the Overview.").
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with

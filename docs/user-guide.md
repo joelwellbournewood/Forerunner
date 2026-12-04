@@ -164,13 +164,17 @@ shared database or server. You meet on GitHub:
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. The project's header counts only opened pull requests as waiting for your
-   Merge and says the others in the same line ('Done: all 2 tasks. 2 pull requests open at your
-   next Start once GitHub answers.'). It names Forerunner's docs pull request apart from your
-   tasks' ('1 pull request and the docs one wait for you to merge.'), so its count is the one the
-   Last result gives for the session (2026-12-02). When all of that would make the line longer
-   than one short sentence, it gives one count ('Done: all 2 tasks. 3 pull requests and 1 task
-   wait for you on the Overview.'), and the Overview names each; a pull request that takes work
-   out and waits for your Merge is counted there too (2026-12-03). The Last result's count is
+   Merge and says the others apart in the same line: when only those wait, 'Done: all 2 tasks.
+   2 pull requests open at your next Start once GitHub answers.'; beside ones that wait for
+   you, 'Done: all 4 tasks. 3 pull requests wait for you; 1 pull request opens later.', and the
+   Overview lists those 3 under "Waiting for you to merge" while its Next says when the fourth
+   opens (2026-12-04). It names Forerunner's docs pull request apart from your tasks' ('1 pull
+   request and the docs one wait for you to merge.'), so its count is the one the Last result
+   gives for the session (2026-12-02). When all of that would make the line longer than one
+   short sentence, it gives one count of what waits for you ('Done: all 3 tasks. 2 pull
+   requests and 1 task wait for you on the Overview.'), and the Overview names each; a pull
+   request that takes work out and waits for your Merge is counted there too (2026-12-03). The
+   Last result's count is
    the session's own ('This session left 1 reviewed pull request for you to merge.'), so when
    earlier sessions left more, the header's larger count is the project's (2026-12-03).
    Your session's one Update in the Inbox names a task it left for another pull request or for
