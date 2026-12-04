@@ -514,7 +514,9 @@ skipped `unavailable`, so a subscription at its cap and an API key at its limit 
 `unavailable` rather than real work booked to a stand-in). The plan allowance
 (`src/setup/plan-allowance.ts`, ADR 0044 item 8) is resolved most explicit first:
 `ComposeOptions.billing.planUsdMonthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`'s
-`subscription.planUsdMonthly` (what `fr setup` recorded), else `DEFAULT_PLAN_USD_MONTHLY`
+`subscription.planChfMonthly` at the day's rate (what Settings, the setup question or
+`fr setup --plan-chf-monthly` kept), else its `subscription.planUsdMonthly` (an operator's
+`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_USD_MONTHLY`
 (USD 50), so the caps' plan level always exists; a human-set value updates the row at the next
 compose, the default only fills a row that has none; `RuntimeApp.billing.planAllowance` and the
 compose log say which applies (`describePlanAllowance`). `RuntimeApp.billingSourceId` is the
@@ -827,10 +829,16 @@ on paste through `src/setup/validators.ts`, then stored in the vault by name; th
 order are the GitHub token, the Anthropic API key, the subscription token
 (`--subscription-token`, `FORERUNNER_SUBSCRIPTION_TOKEN`; skipped when the Anthropic step
 already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 0044) and, once a
-subscription source exists, the plan allowance (`--plan-usd-monthly`,
-`FORERUNNER_PLAN_USD_MONTHLY`; a positive number of USD per month, else the default USD 50;
-written to `config.json` as `subscription.planUsdMonthly` when given; a bad flag or
-environment value is a `validation` error before any credential is stored); the summary's
+subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
+question asks "Enter an amount of CHF" with the default in CHF at the run's rate,
+`planAllowanceQuestion(chfPerUsd)`, and takes "160", "160,50" or "CHF 160",
+`parsePlanChfMonthly`; `--plan-chf-monthly` the same; both kept as the CHF typed,
+`subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
+`chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
+`FORERUNNER_PLAN_USD_MONTHLY` are an operator's explicit USD, written as `planUsdMonthly` alone;
+else the default USD 50; a bad flag or environment value, or both flags at once, is a
+`validation` error before any credential is stored; test: `test/plan-allowance-route.test.ts`
+"w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed"); the summary's
 "Billing sources:" line names the sources the next start registers and the allowance with its
 origin; `--email <address>` and `--human-id <id>` name the human this install binds to on a
 shared store, written to `config.json` as `humanEmail` (lower case, format-checked) and

@@ -381,6 +381,7 @@ import {
 import { readInstallRecord } from "../setup/install-record.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import {
+  chfPerUsdOfEnv,
   configPlanAllowance,
   describePlanAllowance,
   PLAN_USD_MONTHLY_ENV,
@@ -1798,8 +1799,8 @@ export function configuredChfPerUsd(
   env: Record<string, string | undefined>,
 ): number {
   if (typeof opts.chfPerUsd === "number" && opts.chfPerUsd > 0) return opts.chfPerUsd;
-  const fromEnv = Number(env.FORERUNNER_CHF_PER_USD);
-  return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : 0.8;
+  // The rate `fr setup` keeps an allowance typed in CHF at too (w8j-carried-rest).
+  return chfPerUsdOfEnv(env);
 }
 
 /** The default monthly cap's CHF figure, as the first start stores it beside its USD amount. */

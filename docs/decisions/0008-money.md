@@ -126,10 +126,12 @@ CHF 2.63 at 0.70, and the limit stopped spending at that other figure.
 
 Limits that stay as they were:
 - An allowance with no CHF figure keeps its USD, said at the day's rate: one from
-  `FORERUNNER_PLAN_USD_MONTHLY`, from the setup question, or saved by an earlier version. Saving
-  it in Settings once stores the CHF.
-- No screen writes a key's monthly cap yet. The store and the billing policy read it as a CHF
-  figure when one is there.
+  `FORERUNNER_PLAN_USD_MONTHLY` or `fr setup --plan-usd-monthly` (an operator's explicit USD).
+  Saving it in Settings once stores the CHF. (The setup question and an earlier version's
+  Settings save are no longer on this list: the amendments "a store an earlier version wrote
+  reads the CHF set" and "an allowance typed at setup is the CHF typed" below.)
+- No screen or setup path writes a key's monthly cap yet. The store and the billing policy read
+  it as a CHF figure when one is there.
 
 The tests are the "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 in `packages/state`,
 `packages/billing`, `packages/runtime`, `apps/ui/test/real-daemon.test.ts` (with the fake daemon
@@ -154,8 +156,9 @@ CHF 9.38, CHF 6.25 and CHF 250.00. Project, task, session and monthly-cap figure
    save stored the USD config.json holds and config.json has no CHF figure, the daemon's start
    writes that CHF to config.json (`fillPlanChfOfSettingsSave`) before it works out the allowance,
    and the billing row keeps it too. No new allowance is marked: the month's shares stand. An
-   allowance given in USD another way (`fr setup --plan-usd-monthly`, the environment, the setup
-   question) matches no save and stays the USD given. This replaces "or saved by an earlier
+   allowance given in USD another way (`fr setup --plan-usd-monthly`, the environment) matches no
+   save and stays the USD given. (The setup question asks in CHF and keeps the CHF since
+   w8j-carried-rest: the amendment "an allowance typed at setup is the CHF typed" below.) This replaces "or saved by an earlier
    version" in the 2026-12-03 amendment's list of limits.
 
 The defaults a person never set stay USD amounts said at the day's rate: the calibration's USD 10
@@ -231,3 +234,36 @@ the USD") now covers the defaults too, as the session default CHF 5.00 already d
 The test is "w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF" in
 `apps/ui/test/real-daemon.test.ts` (Settings and the caps the runs are held to at 0.70, 0.80 and
 1.25), with the Settings dialog's case in `apps/ui/test/settings.test.tsx`.
+
+## Amendment of 2026-12-04: an allowance typed at setup is the CHF typed (w8j-carried-rest)
+
+The 2026-12-03 amendment's "Limits that stay as they were" left an allowance from the setup
+question as USD: `fr setup` asked "Enter a number of USD" and kept that USD only
+(`config.json`'s `planUsdMonthly`), so the CHF Settings read moved with the rate until the person
+saved it again there. CHF 160 meant at 0.80 and typed as USD 200 read CHF 250.00 at 1.25 and
+CHF 140.00 at 0.70.
+
+1. **The setup question asks in CHF and keeps the CHF typed.** The question says the default in
+   CHF at the rate of the run ("about CHF 40.00 a month at today's rate") and takes "160",
+   "160.50", "160,50" or "CHF 160". `config.json` keeps `planChfMonthly` (the value) beside
+   `planUsdMonthly` (its USD at that rate, for an earlier version), as a Settings save does, so
+   the daemon reads the CHF at its rate of the day (`configPlanAllowance`) and the billing row
+   keeps `planChfMicro`. The rate is FORERUNNER_CHF_PER_USD, else 0.80 (`chfPerUsdOfEnv`, the
+   rate the daemon starts at too).
+2. **`fr setup --plan-chf-monthly <chf>` is the CLI path in CHF**, kept the same way.
+3. **An operator's USD stays USD.** `fr setup --plan-usd-monthly` and
+   `FORERUNNER_PLAN_USD_MONTHLY` are an operator's explicit USD: kept as USD (the environment
+   decides while it is set, and Settings says so), said in CHF at the day's rate. Giving both
+   flags at once is refused before anything is stored.
+4. **No setup path asks for a key's monthly cap.** The setup question, the CLI flags, the app's
+   setup assistant and Settings were checked: none writes `limits.monthlyUsdMicro` or
+   `monthlyChfMicro`. The store and the billing policy read a CHF figure when one is there.
+
+This replaces "from the setup question" in the 2026-12-03 amendment's list of limits that stay:
+only an operator's USD (the flag, the environment) keeps its USD.
+
+The tests are "w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed" in
+`packages/runtime/test/plan-allowance-route.test.ts` (the question and the CHF flag at 0.80, then
+Settings, the billing row and the composed allowance at 1.25, 0.70 and 0.80; the USD flag kept as
+USD; both flags refused) and its UI case in `apps/ui/test/real-daemon.test.ts` (Settings read at
+the three rates through the app's client).

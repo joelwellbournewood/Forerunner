@@ -78,7 +78,7 @@ import {
 } from "@forerunner/runtime/session/review-pending";
 import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
-import { configPath, SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
+import { configPath, runSetup, SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
@@ -44749,6 +44749,65 @@ describe("w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set"
         });
         // (This harness composes with `config: null`; the composed allowance and the billing
         // row's are packages/runtime/test/plan-allowance-route.test.ts's wave 8 case.)
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+/**
+ * w8j-carried-rest, wave 8 (W8j-chf-setupallowance, never cut: money; ADR 0008 point 2). The
+ * allowance typed at `fr setup`'s question was asked in USD and kept as that USD only, so the CHF
+ * Settings read moved with the rate until it was saved again there (CHF 160 meant at 0.80, typed
+ * as USD 200, read CHF 250.00 at 1.25). The question asks in CHF and config.json keeps the CHF
+ * typed (`planChfMonthly`), as a Settings save does.
+ */
+describe("w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("CHF 160 a month typed at the setup question at 0.80 reads CHF 160 in Settings at 1.25, 0.70 and 0.80", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-setup-plan-"));
+    homes.push(home);
+    const oauth = ["sk-ant-oat01-", "setupallowance", "8".repeat(40)].join(""); // not-a-secret
+    const asked: string[] = [];
+    await runSetup(new MemoryVault(), {
+      nonInteractive: false,
+      installRecord: false,
+      subscriptionToken: oauth,
+      env: { FORERUNNER_HOME: home },
+      prompt: async (question) => {
+        asked.push(question);
+        return question.trim().startsWith("Plan allowance") ? "160" : "";
+      },
+    });
+    expect(asked.find((q) => q.trim().startsWith("Plan allowance"))).toMatch(
+      /Enter an amount of CHF/,
+    );
+    for (const [rate, usdMonthly] of [
+      ["1.25", 128],
+      ["0.70", 228.57],
+      ["0.80", 200],
+    ] as const) {
+      const day = await composeWithRolePlayer(
+        {},
+        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
+      );
+      try {
+        // Before: the 160 typed at the USD question read CHF 200.00 at 1.25 and 112.00 at 0.70.
+        expect(await day.client.planAllowance()).toMatchObject({
+          chfMonthly: 160,
+          usdMonthly,
+          chfPerUsd: Number(rate),
+          origin: "config",
+        });
       } finally {
         await settleSessions(day.rt);
         await day.rt.close();

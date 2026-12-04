@@ -157,8 +157,12 @@ export function buildProgram(deps: CliDeps = {}): Command {
       "Claude subscription token from `claude setup-token` (or FORERUNNER_SUBSCRIPTION_TOKEN); format-checked, stored in the vault",
     )
     .option(
+      "--plan-chf-monthly <chf>",
+      "the subscription's plan allowance: API-equivalent usage per month in CHF, kept as the CHF given (as Settings keeps it; what it allows in USD follows the day's rate); the plan share cap stops subscription work at 95% of it",
+    )
+    .option(
       "--plan-usd-monthly <usd>",
-      "the subscription's plan allowance: API-equivalent usage per month in USD (or FORERUNNER_PLAN_USD_MONTHLY); the plan share cap stops subscription work at 95% of it",
+      "an operator's explicit plan allowance in USD per month, kept as USD at every rate (or FORERUNNER_PLAN_USD_MONTHLY); give this or --plan-chf-monthly",
     )
     .option("--repos <list>", "comma separated owner/name repositories to verify access to")
     .option("--github-api <url>", "GitHub API base (fake git host in tests)")
@@ -196,6 +200,7 @@ export function buildProgram(deps: CliDeps = {}): Command {
           anthropicKey: opts.anthropicKey,
           subscriptionToken: opts.subscriptionToken,
           planUsdMonthly: opts.planUsdMonthly,
+          planChfMonthly: opts.planChfMonthly,
           repos: opts.repos
             ? String(opts.repos)
                 .split(",")
