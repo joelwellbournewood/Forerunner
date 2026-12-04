@@ -1,0 +1,55 @@
+Forerunner
+Cranes
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cranes
+Waiting for you: "Write the heron essay"
+Answer
+Create a repository
+Start session
+
+Notes about cranes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the heron essay
+Light review · Medium priority
+	Paused at its budget	coder	CHF 0.06
+of CHF 0.12 budget
+	—	
+Answer
+Cancel

@@ -1,0 +1,71 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site · the critic checks "Add the page…" · then Notes site two
+just started
+Stop ▾
+Notes site
+Picks the next task (2 of 5 done)
+Open running session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Notes site · the critic checks "Add the page…" · then Notes site two
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Add the page behaviour in script.js": Being reviewed
+"Style the page in styles.css": Ready
+"Check that index.html, styles.css and script.js work…": Waiting for "Add the page behaviour in script.js" and 1 more
+and 1 more
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Create the page skeleton in index.html" · pull request #3
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's docs from the plan" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+The plan for Notes site: Approved. (you, 4 Dec)
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small notes site with a home page and a notes page.
+just now
+Dismiss

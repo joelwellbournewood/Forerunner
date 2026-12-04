@@ -1,0 +1,97 @@
+{
+ "verdict": "pass",
+ "acceptance_walk": "Bench review-w8j-carried-rest (daemon 49633, UI 3233, --provider bench, stand-in GitHub 49643) ran from the worktree at 5b6051e5, in two parts. Holds were injected with git hooks in the stand-in's bare repo: a pre-receive hook held or refused pushes to fr/<8hex>-, and a reference-transaction hook held the update of main.\n\nWalk 1 used a --fresh bench with \"Kite notes\" on bench/seeded; Approve and start started the first session. Its screenshots were cleared by walk 2's --fresh start, so their texts are quoted here.\n(A) Quit during a held push. The push to fr/f3a8849d-... was held, then restart-daemon.mjs ran. GET /health at about 2.5 s returned closing {finishing:\"push\", line:\"Finishing a push to GitHub; Forerunner quits when it is done.\", quitNow:\"Quitting now stops the push: your work stays on this computer, and your next Start pushes it.\"}. GitHub released the push at 9 s, and restart-daemon printed \"waited 13 s while it finished push; quit by itself\". After the restart:\n- Overview Last result: \"Did 1 task: ... Stopped: Forerunner was closed. ... CHF 0.03.\" (stopReason quit).\n- Sessions tab row: \"1 done \u00b7 Stopped: Forerunner was closed\".\n- Inbox: only \"Kite notes: did 1 task ...\". There is no \"interrupted\" message.\n- PR #4 was open on GitHub. The task was Ready, and no specialist call ran after the restart (8 before, 8 after).\n(R) Next Start, push held again, Quit, and the stand-in refused the push at 4 s (\"waited 4 s ... quit by itself\"). The kept task \"Add the page behaviour\" was reviewed by the critic only (+3 critic calls, no specialist rerun) and became done. \"Style the page in styles.css\" became Failed with \"Forerunner could not push the work to bench/seeded: git said \"refused by the review walk\". Press Try again; ...\". The Inbox card showed Try again (\"it runs at your next Start\"), Mark done anyway and Cancel task. The Tasks row read Failed and its dependant read Stuck.\n(N) The next Start ran only the README task. The specialist calls for \"Style the page\" stayed at 4, so it was not run again.\n(S) restart-daemon --env FORERUNNER_CHF_PER_USD=1.25. The /settings rows were human.calibration {budget_chf:8, budget_usd:6.4} and project.handover {budget_chf:4, budget_usd:3.2}. Settings, Advanced read \"on, day 1 at 06:00, up to CHF 8.00, grades the light review\". The Change dialog read \"up to about CHF 8.00\" with the field \"Budget for the run (CHF)\".\n(P) stop.mjs --keep-ui with the app open. The pill read \"not connected\" with the yellow banner \"Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now\" (screenshot 15, viewed).\n\nWalk 2 used a new --fresh bench. The first session left PRs #3-#7 and docs #1. Screenshots are in /tmp/frbench/review-w8j-carried-rest/steps/:\n- 01-m-before-merge-overview.\n- 02-m-merge-held-overview: Merge was pressed in the app (data-testid pr-merge on #3), the hook held main, and the row read \"Merging\u2026\".\n- During restart-daemon, /health returned {finishing:\"merge\", line:\"Finishing a merge on GitHub; Forerunner quits when it is done.\", quitNow:\"Quitting now stops the merge; Forerunner finishes it when it starts.\"}. The merge was released at 9 s (\"waited 9 s while it finished merge; quit by itself\"), and #3 is merged on GitHub.\n- 03-m-after-restart-overview: #3 is gone from the waiting list, and the header reads \"4 pull requests and the docs one wait for you to merge\".\n- About 60 s later the watcher settled the record to merged.\n- 05-m-overview-after-settle: Last result shows \"Since then: merged #3.\"\n\nEvery sentence I saw is one line, CHF only, with no ids or raw states, which fits design \u00a75. The bench was stopped with stop.mjs --clean, and its home is gone.\n\nSuites:\n- pnpm check steps: lint \"Checked 2043 files\", no warnings; typecheck ok; unit 627 files, 6918 passed and 7 skipped; docs-check, link-check and secret-scan ok. The first combined run was stopped by my own 10-minute background limit, so I reran the remaining steps and they all passed.\n- UI vitest: 136 files, 2171 passed.\n- Playwright (local config): 48 passed, including connection.spec.ts.\n- git grep for conflict markers: none.\n\nThe branch was not modified (HEAD 5b6051e5).",
+ "blocking": [],
+ "claims_checked": [
+  {
+   "claim": "W8i-rv8-redinstallers: installers only after build, ui-unit and window pass; a red run keeps no build-* artifact",
+   "holds": true,
+   "note": "desktop.yml read (installers needs [build, ui-unit, window], merge with delete-merged; drop-unchecked); scripts/desktop-workflow.test.ts 6 cases pass. The check_in_the_app step names desktop-macos-latest, which this matrix (ubuntu-22.04, windows-latest) never makes."
+  },
+  {
+   "claim": "W8i-rv8-connectedpill: the pill says 'not connected' soon after the service stops",
+   "holds": true,
+   "note": "shell.test.tsx cases fail with base sse.ts and pass now; Playwright connection.spec passes; on the bench the pill read 'not connected' with the banner while stop.mjs ran."
+  },
+  {
+   "claim": "W8i-rv8-lastresultmerged: 'Since then' line through the UI and the fake",
+   "holds": true,
+   "note": "project-overview and last-result-since cases pass; on the real daemon walk 2 showed 'Since then: merged #3.'."
+  },
+  {
+   "claim": "W8j-chf-jobdefaults: the default run caps are CHF 8.00 and CHF 4.00 at any rate",
+   "holds": true,
+   "note": "Bench at 1.25: budget_chf 8/4 with USD 6.4/3.2; Settings row and dialog say CHF 8.00. real-daemon case passes (failing-first not re-run by me)."
+  },
+  {
+   "claim": "W8j-chf-setupallowance: the setup allowance is the CHF typed",
+   "holds": true,
+   "note": "plan-allowance-route cases pass; the question asks in CHF. The default allowance (USD 50) still moves with the rate (see non-blocking)."
+  },
+  {
+   "claim": "W8j-rvchf-pgfill: Postgres data-fill case for migration 0012",
+   "holds": true,
+   "note": "Not runnable here (no FORERUNNER_TEST_PG). I read the case; it rests on the fixer's Postgres run."
+  },
+  {
+   "claim": "W8j-rvst-planapproval: an approved plan runs on the filing session's CHF",
+   "holds": true,
+   "note": "plan-approval-daemon and plan-approval cases pass."
+  },
+  {
+   "claim": "W8j-quit-interrupted: Quit that waited ends the session as stopped by Quit, not 'Interrupted'",
+   "holds": true,
+   "note": "Failing-first confirmed: with base server.ts the real-daemon case fails ('Interrupted: Forerunner closed' vs 'Stopped: Forerunner was closed') and session-recovery fails. Bench A shows 'Stopped: Forerunner was closed.' and no interrupted message."
+  },
+  {
+   "claim": "W8j-rvquit-nocritic: with no critic, the kept work is pushed and not paid twice",
+   "holds": true,
+   "note": "quit-kept-no-critic fails with base runner.ts and passes now."
+  },
+  {
+   "claim": "W8j-rvquit-failedpush: a push GitHub refuses after a stop is Failed, not kept as cut short",
+   "holds": true,
+   "note": "Failing-first confirmed without pushCutShort: pr-executor 'killed' vs 'failed', real-daemon kept {hold,result}. Bench R and N: Failed with Inbox card, not run again at the next Start."
+  },
+  {
+   "claim": "W8j-rvquit-heldwrites: Quit waits for merge, repo, docs and take-out and says so",
+   "holds": true,
+   "note": "closing, shutdown-route, intake, repo-create and real-daemon cases pass. Bench merge walk: /health words right; waited 9 s; GitHub merged. The app's own record of that merge is written only at the next start's first poll (see non-blocking)."
+  },
+  {
+   "claim": "W8i-ma-syncpage: the answers sync reads only cards changed since its watermark after the first read",
+   "holds": true,
+   "note": "pr-answers-page cases (450 and 250 cards, composed watermark) pass; keyset SQL on updated_at and id read."
+  },
+  {
+   "claim": "W8j-quit-benchstop: stop and restart wait while the daemon finishes a write",
+   "holds": true,
+   "note": "Bench output: 'waited 13 s while it finished push', 'waited 9 s while it finished merge', 'quit by itself'; bench-scripts case passes."
+  },
+  {
+   "claim": "W8i-mb-biome: pnpm lint has 0 warnings",
+   "holds": true,
+   "note": "biome check: 'Checked 2043 files in 4s. No fixes applied.' with no warnings."
+  },
+  {
+   "claim": "Every item has a failing-first case or a stated reason in not_done",
+   "holds": true,
+   "note": "Holds, but 18 items share 'Not reached (same reason)', and W8i-ma-zonesetting and W8i-tc-watchheld were skipped although they come before benchstop and biome in the listed order."
+  },
+  {
+   "claim": "Validation suites green",
+   "holds": true,
+   "note": "Rerun here: check steps, UI vitest 2171, Playwright 48, no conflict markers. I did not rerun integration or e2e; cargo was not needed because the diff has no apps/desktop changes."
+  }
+ ],
+ "non_blocking": [
+  "Acceptance line not met: the Settings time zone row (read-back, Undo, Changes entry) was not built. W8i-ma-zonesetting is in not_done as 'Not reached'. W8i-tc-watchheld, another of the three behaviour changes in fix_scope, is also not done. The area's size note allows cutting items in listed order, but these two come before W8j-quit-benchstop and W8i-mb-biome, which were done. The session lead should route both, and the 16 other 'Not reached (same reason)' items.",
+  "Merge then Quit: POST /shutdown's kill.stop revokes the capability tokens before Quit waits. GitHub completes the merge, but the daemon then logs 'merge in the app failed: capability token revoked' and writes the record as waiting_checks with '#3 merges when its checks pass.'. Until the next start's first watcher poll (about 60 s on the bench), the task's reason stays 'PR left open for you' and Last result has no 'Since then' line. The real-daemon case accepts this by calling retryWaiting by hand after the restart. Revoking after the wait, or recording from GitHub's answer, would make Quit's 'quits when it is done' true in the app's own record too.",
+  "docs/maintainers/testing.md:3106 still says the window job downloads `desktop-windows-latest`. It now downloads build-windows-latest.",
+  "The redinstallers check_in_the_app step names desktop-macos-latest. The Desktop app matrix has only ubuntu-22.04 and windows-latest, so a green run lists two desktop-* artifacts.",
+  "Sibling of W8j-chf-jobdefaults: the subscription allowance default is still the USD 50 constant said at the day's rate. Settings reads 'Now: CHF 62.50 a month (the default).' at 1.25 and CHF 40.00 at 0.80, and the setup question says 'about CHF 40.00 a month at today's rate'. Decide under ADR 0008 whether this default should be a CHF constant like the job defaults.",
+  "The setup summary 'Plan allowance CHF 160/month accepted.' uses '/month' and no decimals. Design \u00a75 money reads 'CHF 160.00 a month'.",
+  "W8j-rvchf-pgfill could not be checked here (no FORERUNNER_TEST_PG). It rests on the fixer's Postgres run.",
+  "After a Quit that waited for a push (bench A), the task reads Ready while its pull request (#4) is already open on GitHub and unreviewed. The next Start reviews it without a second specialist run, which is correct (w8j-quit-wait's design), but the Overview does not mention that pull request until then."
+ ]
+}

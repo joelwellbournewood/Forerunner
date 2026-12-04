@@ -1,0 +1,447 @@
+diff --git a/docs/maintainers/model-watch.md b/docs/maintainers/model-watch.md
+index e8729ecc..bdd072bb 100644
+--- a/docs/maintainers/model-watch.md
++++ b/docs/maintainers/model-watch.md
+@@ -703,3 +703,14 @@ that passes, measured on the eval set), M.5 (model updates in the updates screen
+ `packages/runtime/test/wiring.test.ts`, `packages/runtime/test/model-config-wiring.test.ts`
+ (an adopted `models.json` changes the rung and effort of the next session and the chat rung
+ of the next turn without a restart; a malformed file is ignored with an audit row).
++
++## The recommendation's next step in words (w8j-plain-words, 2026-12-04)
++
++W8i-mb-watchid. The updates screen's line under a recommendation (`recommendedAction`, built by
++`ModelWatchUpdates` in `daemon/adapters.ts`) read "Decide in the inbox (request <id>)" while the
++report waited and "Decision: <state>" after it (`Decision: nothing_to_decide`). It is now
++`modelWatchActionText(health.decision)`: "Decide in the Inbox." while pending, then "You adopted
++it.", "You asked for its evaluations.", "You chose to ignore it.", "You asked to be reminded in a
++week." or "Nothing to decide.". The Inbox card is found by its title; the request id stays in
++the report's health row only. Test: tests/e2e/scenarios/phase7-gate.integration.test.ts (the
++view before the answer, with no id anywhere in it, and after adopt).
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index d05d6291..605507aa 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -14059,3 +14059,24 @@ into CHF at the day's rate: a CHF 7.00 session started at 0.80 read "CHF 10.94"
+ meter that read CHF 7.00. Test: real-daemon.test.ts "a session an earlier version started (its
+ started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
+ amendment of 2026-12-04 (w8j-plain-words) records both.
++
++**No request id in a commit, a model's tool result or the Updates screen (W8i-mb-commitid,
++W8i-mb-modelid, W8i-mb-watchid).** The commit that records the Inbox answers in a project's
++workspace (`answersIntoBaseline`, person-questions.ts; it reaches GitHub with the pull request)
++read "Answers recorded in <file> (request <id>)"; it is now `answersCommitMessage`: 'Answers for
++"<task title>" recorded in <file>' (`answersAbout`: the task's title in quotes, else "the
++questions in the Inbox"; the decision record's heading uses the same words and no longer falls
++back to the task's id). `ask_person`'s result to the model (`askPersonResult`) says "1 question
++is in the person's Inbox." / "N questions are ..." / "The person already has open questions for
++this task in their Inbox." with no id: on the Claude Code driver the model writes its last
++message after the tool's result, and a model that repeated it put the id in the run's report.
++The sign-off revision note to the owner agent (`tellOwner`, findings.ts) names the task only.
++The Updates screen's model recommendation (`modelWatchActionText`, daemon/adapters.ts) says
++"Decide in the Inbox." while it waits and the decision in words after ("You adopted it.", "You
++chose to ignore it.", "You asked to be reminded in a week.", "You asked for its evaluations.",
++"Nothing to decide."); before, "Decide in the inbox (request <id>)" and "Decision: <raw state>".
++Tests: continuity-cancel.test.ts "the answers written while the run went on stay in the decision
++record" (the commit subject), person-questions-daemon.test.ts "w8j-plain-words, wave 8:
++ask_person tells the model in words" (the exact text), signoff-answer.test.ts "revise: ...",
++redo-minor-b-w8i.test.ts (no `(request ${` line left in the card modules) and
++tests/e2e/scenarios/phase7-gate.integration.test.ts (the Updates view before and after adopt).
+diff --git a/packages/runtime/src/daemon/adapters.ts b/packages/runtime/src/daemon/adapters.ts
+index eeee4b56..33909072 100644
+--- a/packages/runtime/src/daemon/adapters.ts
++++ b/packages/runtime/src/daemon/adapters.ts
+@@ -1,6 +1,6 @@
+ import type { ExtensionCatalog } from "../extensions/catalog.ts";
+ import { panelKind } from "../extensions/registry.ts";
+-import type { ModelWatch } from "../models/watch.ts";
++import type { ModelWatch, ModelWatchHealth } from "../models/watch.ts";
+ import type {
+   ExtensionRef,
+   ModelWatchEntry,
+@@ -35,6 +35,29 @@ export class RegistryConnectorCatalog implements UpdateCatalogPort {
+   }
+ }
+ 
++/**
++ * A model recommendation's next step on the Updates screen, in words. w8j-plain-words
++ * (W8i-mb-watchid): before, "Decide in the inbox (request <id>)" while it waited, and the raw
++ * state after ("Decision: nothing_to_decide"); the Inbox card is the one place to decide, and it
++ * is found by its title, never by an id.
++ */
++export function modelWatchActionText(decision: ModelWatchHealth["decision"]): string {
++  switch (decision) {
++    case "pending":
++      return "Decide in the Inbox.";
++    case "adopted":
++      return "You adopted it.";
++    case "evaluate":
++      return "You asked for its evaluations.";
++    case "ignored":
++      return "You chose to ignore it.";
++    case "remind":
++      return "You asked to be reminded in a week.";
++    case "nothing_to_decide":
++      return "Nothing to decide.";
++  }
++}
++
+ export class ModelWatchUpdates implements ModelWatchReportPort {
+   constructor(private readonly watch: ModelWatch) {}
+ 
+@@ -83,10 +106,7 @@ export class ModelWatchUpdates implements ModelWatchReportPort {
+         provider: rec.kind === "reprice" ? "" : rec.provider,
+         kind: "recommendation",
+         summary: rec.text,
+-        recommendedAction:
+-          health.decision === "pending"
+-            ? `Decide in the inbox${health.request_id ? ` (request ${health.request_id})` : ""}`
+-            : `Decision: ${health.decision}`,
++        recommendedAction: modelWatchActionText(health.decision),
+         evidence: rec.kind === "reprice" ? [] : rec.evidence,
+         reportedAt: at,
+       });
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index f3b2c9b6..87741ef5 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -5955,8 +5955,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     agentId: agent.id,
+     chfPerUsd,
+     wakeLimitWaits,
+-    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
+-      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
++    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+     sessionCapOf: (project) => sessionCapNow(project.settings),
+     refusedCredential: (projectId, o) => refusedStart(projectId, o),
+     continuations,
+diff --git a/packages/runtime/src/session/findings.ts b/packages/runtime/src/session/findings.ts
+index 9dd90e8c..b1aef161 100644
+--- a/packages/runtime/src/session/findings.ts
++++ b/packages/runtime/src/session/findings.ts
+@@ -754,7 +754,8 @@ async function tellOwner(tx: StateStore, row: HumanRequestRow, task: TaskRow): P
+   const to = task.owner_agent_id;
+   if (!from || !to) return;
+   const body = [
+-    `Revision requested at sign-off for task "${task.title}" (request ${row.id}).`,
++    // w8j-plain-words (W8i-mb-modelid): no request id; the owner agent's model reads this.
++    `Revision requested at sign-off for task "${task.title}".`,
+     row.why,
+     row.steps.length ? "Required actions:" : "No specific finding was recorded.",
+     ...row.steps.map((s) => `- ${s}`),
+diff --git a/packages/runtime/src/session/person-questions.ts b/packages/runtime/src/session/person-questions.ts
+index bc96bf14..2dab8917 100644
+--- a/packages/runtime/src/session/person-questions.ts
++++ b/packages/runtime/src/session/person-questions.ts
+@@ -702,7 +702,7 @@ export function askPersonTool(
+       if (!ctx.taskId)
+         return { content: "ask_person works only inside a task's run.", isError: true };
+       const task = await deps.store.task.get(ctx.taskId);
+-      if (!task) return { content: `task ${ctx.taskId} not found`, isError: true };
++      if (!task) return { content: "This task is no longer in the project.", isError: true };
+       // Go ahead without (design §3.8: "the specialist decides and says what it assumed"): the
+       // person said not to be asked on this task. Live (L-3) the next run asked the same
+       // question again and the Inbox showed a second card, at a run's cost each time.
+@@ -718,17 +718,24 @@ export function askPersonTool(
+         questions: input.questions,
+         context: input.why ?? null,
+       });
+-      const n = request.steps.length;
+-      return {
+-        content: reused
+-          ? `The person already has open questions for this task (request ${request.id}). Stop here: the task waits for their answers.`
+-          : `${n} question(s) are in the person's Inbox (request ${request.id}). Stop here: this run ends, the task waits for the answers, and the next run gets them.`,
+-        endRun: true,
+-      };
++      return { content: askPersonResult(request.steps.length, reused), endRun: true };
+     },
+   };
+ }
+ 
++/**
++ * What `ask_person` tells the model once the questions are filed. w8j-plain-words
++ * (W8i-mb-modelid): no request id. A model repeats what a tool told it in its report and its
++ * chat replies, and an id there is a code the person cannot use; the Inbox card is found by its
++ * task, which the model knows.
++ */
++export function askPersonResult(questions: number, reused: boolean): string {
++  if (reused)
++    return "The person already has open questions for this task in their Inbox. Stop here: the task waits for their answers.";
++  const filed = questions === 1 ? "1 question is" : `${questions} questions are`;
++  return `${filed} in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.`;
++}
++
+ // ---------------------------------------------------------------------------------------
+ // The answers in the next run's brief
+ 
+@@ -1012,8 +1019,9 @@ export async function writeAnswersToDecisionDoc(input: {
+       : input.card.source === "specialist"
+         ? "Asked by the specialist working on the task."
+         : "Asked when the work stopped for your answers.";
++  const about = answersAbout(input.card);
+   const section = [
+-    `## Answers for "${input.card.task_title || input.request.task_id}" (${input.date.slice(0, 10)})`,
++    `## Answers for ${about} (${input.date.slice(0, 10)})`,
+     "",
+     marker(input.request.id),
+     `${asked} Answered by ${input.answeredBy} in the Inbox.`,
+@@ -1025,10 +1033,26 @@ export async function writeAnswersToDecisionDoc(input: {
+   ].join("\n");
+   await mkdir(join(input.workspace, ...DECISION_DOC_DIR.split("/")), { recursive: true });
+   await writeFile(path, withSection(current, section), "utf8");
+-  await answersIntoBaseline(input.workspace, path, input.request.id, section);
++  await answersIntoBaseline(input.workspace, path, input.request.id, section, about);
+   return path;
+ }
+ 
++/**
++ * What a card's answers are about, in the words the person read on the card: its task's title
++ * in quotes, else "the questions in the Inbox". w8j-plain-words (W8i-mb-commitid): the decision
++ * record's heading and the commit that records the answers in the workspace name this, never
++ * the request's or the task's id (the commit can reach GitHub with the pull request).
++ */
++function answersAbout(card: PersonQuestionsCard): string {
++  const title = card.task_title.replace(/\s+/g, " ").trim();
++  return title ? `"${title}"` : "the questions in the Inbox";
++}
++
++/** The commit message of the answers recorded in the workspace (no id: W8i-mb-commitid). */
++export function answersCommitMessage(about: string, rel: string): string {
++  return `Answers for ${about} recorded in ${rel}`;
++}
++
+ /**
+  * The decision doc `current` with `section` appended (a title and the record's mark first when it
+  * is empty, so the next answers find it: W8-guide-3).
+@@ -1060,6 +1084,7 @@ async function answersIntoBaseline(
+   path: string,
+   requestId: string,
+   section: string,
++  about: string,
+ ): Promise<void> {
+   if (!existsSync(join(workspace, ".git"))) return;
+   try {
+@@ -1068,11 +1093,7 @@ async function answersIntoBaseline(
+     const rel = toPosix(relative(workspace, path));
+     const before = (await git.fileAt("HEAD", rel)) ?? "";
+     if (before.includes(marker(requestId))) return;
+-    await git.commitFile(
+-      rel,
+-      withSection(before, section),
+-      `Answers recorded in ${rel} (request ${requestId})`,
+-    );
++    await git.commitFile(rel, withSection(before, section), answersCommitMessage(about, rel));
+   } catch (e) {
+     log("person-questions").warn("the answers were not committed into the workspace", {
+       requestId,
+diff --git a/packages/runtime/test/continuity-cancel.test.ts b/packages/runtime/test/continuity-cancel.test.ts
+index 16589c85..a0cbb8fe 100644
+--- a/packages/runtime/test/continuity-cancel.test.ts
++++ b/packages/runtime/test/continuity-cancel.test.ts
+@@ -1,3 +1,4 @@
++import { execFileSync } from "node:child_process";
+ import {
+   existsSync,
+   mkdirSync,
+@@ -644,6 +645,17 @@ describe("cancelling a run keeps the person's answers in the decision record (ph
+       return name ? readFileSync(join(dir, name), "utf8") : "";
+     };
+     expect(record()).toContain(A);
++    // w8j-plain-words (W8i-mb-commitid): the commit that records the answers in the workspace
++    // (it reaches GitHub with the pull request) names the task the questions were for; before,
++    // it ended "(request <id>)".
++    const subjects = execFileSync("git", ["log", "--format=%s", "-n", "5"], {
++      cwd: workspace,
++      encoding: "utf8",
++    });
++    expect(subjects).toMatch(
++      /^Answers for "Decide where the page is published" recorded in docs\/decisions\/\d{4}-\d\d-\d\d-project-decisions\.md$/m,
++    );
++    expect(subjects).not.toContain(String(card?.id));
+     // Then they cancel the run.
+     const loaded = await rt.store.task.mustGet(build.id);
+     const res = await req(`/tasks/${build.id}/action`, {
+diff --git a/packages/runtime/test/person-questions-daemon.test.ts b/packages/runtime/test/person-questions-daemon.test.ts
+index fecca555..62bac792 100644
+--- a/packages/runtime/test/person-questions-daemon.test.ts
++++ b/packages/runtime/test/person-questions-daemon.test.ts
+@@ -17,9 +17,12 @@ import { createDaemonApp } from "../src/daemon/server.ts";
+ import type { ModelProvider } from "../src/provider/types.ts";
+ import {
+   ASK_PERSON_TOOL,
++  askPersonResult,
++  askPersonTool,
+   DECISION_DOC_DIR,
+   DECISION_RECORD_MARK,
+   DEFAULT_DECISION_DOC,
++  pendingPersonQuestions,
+   recordPlaceOf,
+   recordWords,
+ } from "../src/session/person-questions.ts";
+@@ -979,3 +982,95 @@ describe("w8-l4-leftovers-chat, wave 8: the card says which file its answers go
+     expect(recordPlaceOf({ repos: [tmpdir()] })).toBe("folder");
+   });
+ });
++
++/**
++ * w8j-plain-words (W8i-mb-modelid): `ask_person` told the model "N question(s) are in the
++ * person's Inbox (request <id>)". On the Claude Code driver the model writes its last message
++ * after the tool's result, and that message is the run's report the person reads; a model that
++ * repeats what the tool said put the id there. The result names no id now, as exact text (the
++ * text the model receives is code).
++ */
++describe("w8j-plain-words, wave 8: ask_person tells the model in words, with no id (W8i-mb-modelid)", () => {
++  it("one question, two questions, and a card already open: the exact text the model receives, never the card's id", async () => {
++    const clock = new SimulatedClock("2026-12-04T09:00:00Z");
++    const home = mkdtempSync(join(tmpdir(), "fr-ask-person-words-"));
++    const { rt } = await compose(home, clock, new ScriptedProvider([{ text: "ok" }], clock));
++    try {
++      const project = await rt.store.project.insert({
++        name: "Site",
++        goal: "A site for the club",
++        autonomy_level: 2,
++        settings: { members: [rt.agent.id] },
++      });
++      const add = (title: string) =>
++        rt.store.task.insert({
++          project_id: project.id,
++          title,
++          outcome: "live",
++          acceptance_criteria: ["The site answers"],
++          risk_tier: 1,
++          status: "in_progress",
++          priority: 5,
++          specialist: "coder",
++          reason: "planned",
++          author_agent: rt.agent.id,
++        } as never);
++      const one = await add("Deploy the site");
++      const two = await add("Set up the mail");
++      const session = await rt.store.session.insert({
++        agent_id: rt.agent.id,
++        project_id: project.id,
++        trigger: "manual",
++        plan: {},
++        status: "running",
++        started_at: clock.nowIso(),
++        summary: "ask_person words",
++        author_agent: rt.agent.id,
++      } as never);
++      const tool = askPersonTool({ store: rt.store });
++      const ctx = (taskId: string) => ({
++        runId: `run-${taskId}`,
++        sessionId: session.id,
++        agentId: rt.agent.id,
++        humanId: rt.human.id,
++        projectId: project.id,
++        taskId,
++        allowedPaths: [],
++        signal: new AbortController().signal,
++      });
++      const first = await tool.execute({ questions: [ANSWER_ME] }, ctx(one.id));
++      expect(first).toEqual({
++        content:
++          "1 question is in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.",
++        endRun: true,
++      });
++      const again = await tool.execute({ questions: [ANSWER_ME] }, ctx(one.id));
++      expect(again).toEqual({
++        content:
++          "The person already has open questions for this task in their Inbox. Stop here: the task waits for their answers.",
++        endRun: true,
++      });
++      const pair = await tool.execute(
++        { questions: ["Which address gets the mail?", "Who reads it?"] },
++        ctx(two.id),
++      );
++      expect(pair.content).toBe(
++        "2 questions are in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.",
++      );
++      const cards = [
++        ...(await pendingPersonQuestions(rt.store, one.id)),
++        ...(await pendingPersonQuestions(rt.store, two.id)),
++      ];
++      expect(cards).toHaveLength(2);
++      for (const said of [first, again, pair])
++        for (const card of cards) expect(said.content).not.toContain(card.id);
++      expect(askPersonResult(3, false)).toBe(
++        "3 questions are in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.",
++      );
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++      removeHomes([home]);
++    }
++  }, 60_000);
++});
+diff --git a/packages/runtime/test/redo-minor-b-w8i.test.ts b/packages/runtime/test/redo-minor-b-w8i.test.ts
+index d8d2aac9..8ab083aa 100644
+--- a/packages/runtime/test/redo-minor-b-w8i.test.ts
++++ b/packages/runtime/test/redo-minor-b-w8i.test.ts
+@@ -394,12 +394,10 @@ describe("w8i-redo-minor-b, wave 8: card modules store reasons without request i
+     it(`${mod}: no "(request <id>)" in a reason it stores`, () => {
+       const lines = readFileSync(join(SRC, mod), "utf8").split("\n");
+       // A reason, a transition's or a start's words: every template with the id in parentheses
+-      // is one (the questions' tool result to the model and the commit message are not reasons).
+-      const stored = lines.filter(
+-        (l) =>
+-          /\(request \$\{/.test(l) &&
+-          !/Stop here|Answers recorded in|Revision requested at sign-off/.test(l),
+-      );
++      // is one. w8j-plain-words (W8i-mb-commitid, W8i-mb-modelid): the questions' tool result to
++      // the model, the answers' commit message and the sign-off note to the owner agent were
++      // let through here; none of them carries the id now, so no line is.
++      const stored = lines.filter((l) => /\(request \$\{/.test(l));
+       expect(stored, mod).toEqual([]);
+     });
+ });
+diff --git a/packages/runtime/test/signoff-answer.test.ts b/packages/runtime/test/signoff-answer.test.ts
+index b3f846ba..c2b2e0f9 100644
+--- a/packages/runtime/test/signoff-answer.test.ts
++++ b/packages/runtime/test/signoff-answer.test.ts
+@@ -180,6 +180,12 @@ describe("critic sign-off answers", () => {
+     const note = inbox.find((m) => m.task_id === s.task.id && m.body.includes("sign-off"));
+     expect(note).toMatchObject({ type: "request", requires_ack: true });
+     expect(note?.body).toContain("Add a retry");
++    // w8j-plain-words (W8i-mb-modelid): the owner agent's model reads this note and can repeat
++    // it; it names the task, never the request's id.
++    expect(note?.body.split("\n")[0]).toBe(
++      `Revision requested at sign-off for task "${s.task.title}".`,
++    );
++    expect(note?.body).not.toContain(s.request.id);
+     expect(card(await s.w.store.humanRequest.mustGet(s.request.id)).outcome).toBe("revise");
+     const audit = (await s.w.store.auditLog.list()).filter((r) => r.tool === SIGNOFF_AUDIT_TOOL);
+     expect(JSON.parse(audit[0]?.result_summary ?? "{}")).toMatchObject({
+diff --git a/tests/e2e/scenarios/phase7-gate.integration.test.ts b/tests/e2e/scenarios/phase7-gate.integration.test.ts
+index 20f94131..30c88029 100644
+--- a/tests/e2e/scenarios/phase7-gate.integration.test.ts
++++ b/tests/e2e/scenarios/phase7-gate.integration.test.ts
+@@ -918,9 +918,9 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
+       ["recommendation", "fake-sonnet"], // the lower effort on the rung's model
+       ["recommendation", CANDIDATE_MODEL], // the switch
+     ]);
+-    expect(view.models[2]?.recommendedAction).toContain(
+-      `Decide in the inbox (request ${decision?.id})`,
+-    );
++    // w8j-plain-words (W8i-mb-watchid): where to decide, without the request's id.
++    expect(view.models[2]?.recommendedAction).toBe("Decide in the Inbox.");
++    expect(JSON.stringify(view.models)).not.toContain(String(decision?.id));
+     expect(view.models[2]?.evidence).toEqual(switchRec?.evidence);
+     expect(view.models[1]?.summary).toBe(lowerRec?.text);
+ 
+@@ -942,6 +942,16 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
+       ],
+     });
+     expect(after.release.status).toBe("installed");
++    // w8j-plain-words (W8i-mb-watchid): the decision in words, not "Decision: adopted".
++    const decided = await updates.composeUpdatesView({
++      manager: alice.manager,
++      clock: w.clock,
++      checkFeed: false,
++      modelWatch: new ModelWatchUpdates(mw.watch),
++    });
++    expect(
++      decided.models.filter((m) => m.kind === "recommendation").map((m) => m.recommendedAction),
++    ).toEqual(["You adopted it.", "You adopted it."]);
+     // The files the daemon reads, under this install's config directory.
+     const models = modelSettings.parseModelSettings(readFileSync(mw.settings.modelsPath, "utf8"));
+     expect(models.ladder.sonnet?.fake).toBe(CANDIDATE_MODEL);

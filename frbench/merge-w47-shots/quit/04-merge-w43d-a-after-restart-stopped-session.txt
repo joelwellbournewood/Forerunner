@@ -1,0 +1,80 @@
+Forerunner
+Notes site two
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site · session at 14:09
+Stopped: Forerunner was closed
+Agent
+Open the project
+All sessions
+Steps
+32
+Spent of this session's budget
+CHF 0.05 of CHF 5.00 (1%)
+Pull requests
+"Create the page skeleton in index.html" · pull request #3
+Open
+"Add the page behaviour in script.js" · pull request #4
+Open
+"Style the page in styles.css" · pull request #5
+Open
+Tasks in this session
+"Create the page skeleton in index.html"
+Done
+CHF 0.02
+"Add the page behaviour in script.js"
+Done
+CHF 0.02
+"Style the page in styles.css"
+Worked on
+now: Ready
+CHF 0.01
+
+Did 2 tasks: "Create the page skeleton in index.html" and "Add the page behaviour in script.js". Stopped: Forerunner was closed. "Style the page in styles.css" and "Write the README: what the page does and how to open it" are ready to continue. This session left 2 reviewed pull requests for you to merge. 1 task waits on other tasks. CHF 0.05.
+
+Read aloud
+Details
+Follow
+14:09
+You started the session with a budget of CHF 5.00.
+14:09
+The coder started "Create the page skeleton in index.html" (about CHF 0.13).
+14:09
+Changed index.html, in pull request #3.
+14:09
+The coder finished "Create the page skeleton in index.html" (CHF 0.01).
+CHF 0.01
+14:09
+The critic accepted "Create the page skeleton in index.html".
+CHF 0.01
+14:09
+Pull request #3 waits for you to merge it: press Merge on the Overview.
+14:09
+The coder started "Add the page behaviour in script.js" (about CHF 0.04).
+14:09
+Changed script.js, in pull request #4.
+14:09
+The coder finished "Add the page behaviour in script.js" (CHF 0.01).
+CHF 0.01
+14:09
+The critic accepted "Add the page behaviour in script.js".
+CHF 0.01
+14:09
+Pull request #4 waits for you to merge it: press Merge on the Overview.
+14:09
+The designer started "Style the page in styles.css" (about CHF 0.13).
+14:10
+Changed styles.css, in pull request #5.
+14:10
+The designer finished "Style the page in styles.css" (CHF 0.01).
+CHF 0.01
+14:10
+Forerunner was closed during "Style the page in styles.css". It is ready again.
+14:10
+Session over: 2 done. CHF 0.05.

@@ -1,0 +1,81 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Ready: 1 task waits for your Start
+Start session
+
+A small site with an about, a contact and an FAQ page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the contact page". Its pull request waits for GitHub.
+CHF 0.02.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Write the FAQ page": Ready
+"Write the contact page": its pull request opens at your next Start once GitHub answers.
+Your files
+
+On GitHub: ada/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the about page" · pull request #3
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: notes/coder-write-the-contact-page.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+Session budget (CHF)
+Filling in the project's default… The session stops when it is used; a fifth is kept for reviews.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

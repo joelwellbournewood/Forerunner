@@ -1,0 +1,108 @@
+Forerunner
+Cap check
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap check · the coder works on "Write the nest note"
+just started
+Stop ▾
+Cap check
+Create a repository
+Open running session
+
+A one-page site with notes on the birds in the garden
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Added "Write the feeder note" to Cap check. It runs at your next Start.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the bird note
+Light review · Medium priority
+	Done	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the nest note
+Light review · Medium priority
+	Running
+Agent, just now
+	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Stop
+Cancel
+
+Write the feeder note
+Light review · Medium priority
+	Ready	Agent's choice	
+each run stops at CHF 2.40
+	—	
+Pause
+Cancel
+NAVIGATEGo to Home
+g h
+NAVIGATEGo to Inbox
+1 blocking · g i
+NAVIGATEGo to Memory
+g m
+NAVIGATEGo to Extensions
+g e
+NAVIGATEGo to Changes (change log, undo)
+g c
+NAVIGATEGo to Performance (response times)
+g t
+NAVIGATEGo to Updates
+g u
+NAVIGATEGo to Settings
+g s
+NAVIGATEOpen the active project
+g p
+PROJECTSSwitch project: Cap check
+active
+ACTIONSTalk to your agent (voice or text)
+ACTIONSStart session: Cap check
+the project on screen
+ACTIONSNew project
+ACTIONSStop all (1 running)
+asks first
+ACTIONSTheme: dark
+ACTIONSTheme: light
+ACTIONSTheme: follow the system
+current
+ACTIONSKeyboard shortcuts
+?

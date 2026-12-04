@@ -1,0 +1,43 @@
+Forerunner
+Herons
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Herons · session at 01:43
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.17 of CHF 5.00 (3%)
+Tasks in this session
+"Write the heron page"
+Done
+CHF 0.17
+
+Did 1 task: "Write the heron page". Nothing left. CHF 0.17.
+
+Read aloud
+Details
+Follow
+01:43
+You started the session with a budget of CHF 5.00.
+01:43
+The coder started "Write the heron page" (about CHF 0.09).
+01:43
+Changed notes/coder-write-the-heron-page.md.
+01:43
+The coder finished "Write the heron page" (CHF 0.16).
+CHF 0.16
+01:43
+The critic accepted "Write the heron page".
+CHF 0.01
+01:43
+Session over: 1 done. CHF 0.17.

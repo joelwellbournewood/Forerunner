@@ -1,0 +1,386 @@
+{
+ "area": "w8j-carried-rest",
+ "branch": "fix/w8j-carried-rest",
+ "head_sha": "5b6051e57186ea30f2223657c58d0894f42aad4e",
+ "commits": [
+  {
+   "sha": "7ae202f5",
+   "subject": "Merge branch 'fixup-w8j-start-truth' into worktree-wf_203c4758-f16-9 (base brought up to date before the area's work)"
+  },
+  {
+   "sha": "a0ab2ffe80fc9983259be49d7481b76187b72c46",
+   "subject": "ci: a red Desktop app run has no installers; the build's installers are handed over only when every test job passed (W8i-rv8-redinstallers)"
+  },
+  {
+   "sha": "3b503d24f26681e43efdff6ab2981f097b49489c",
+   "subject": "docs: release.md names the Desktop app run's artifacts and says a red run keeps none (W8i-rv8-redinstallers)"
+  },
+  {
+   "sha": "b691e445a70d36022358591c8827f9037a7d853a",
+   "subject": "ui: the connection pill says \"not connected\" as soon as the live stream drops with the service stopped (W8i-rv8-connectedpill)"
+  },
+  {
+   "sha": "e43920241c1e504d2de4a5ea7130efe9fcc5b152",
+   "subject": "ui: format the connection pill browser test (W8i-rv8-connectedpill)"
+  },
+  {
+   "sha": "d67c7edeff870f1f6139e67ceaa13df934bb018c",
+   "subject": "runtime: the monthly jobs' default run caps are CHF 8.00 and CHF 4.00, their USD at the day's rate (W8j-chf-jobdefaults)"
+  },
+  {
+   "sha": "038808ae2a2d2fd3ae9ad75c3647664ff40d41b6",
+   "subject": "state: migration 0012's data fill has its Postgres case (W8j-rvchf-pgfill)"
+  },
+  {
+   "sha": "eed2a2282877afd169737e74981718a5b586518f",
+   "subject": "runtime: an approved plan runs on the CHF its filing session was set to (W8j-rvst-planapproval)"
+  },
+  {
+   "sha": "00db50bbeac259bd397343e7e4e46ba5c6d9ded9",
+   "subject": "scripts: typecheck the handover live run's default and the workflow test's needs list (W8j-chf-jobdefaults, W8i-rv8-redinstallers)"
+  },
+  {
+   "sha": "7da1753776b0471f7c3d8611d97125cfd4a0a0e7",
+   "subject": "runtime: the allowance typed at fr setup is the CHF typed, its USD at the day's rate (W8j-chf-setupallowance)"
+  },
+  {
+   "sha": "12075209ef7f499c42989791bec12aec3f2a3fce",
+   "subject": "last result: the merged and closed \"Since then\" line through the UI (W8i-rv8-lastresultmerged)"
+  },
+  {
+   "sha": "14e187f3ed92fc11e5824387fb75354b786871a8",
+   "subject": "runtime: Quit writes the end of the session it stops before the process ends (W8j-quit-interrupted)"
+  },
+  {
+   "sha": "0097c0684ef6eebd9616e96750a99cf30eeb0291",
+   "subject": "runtime: a push Quit cut short is kept and finished with no critic set (W8j-rvquit-nocritic)"
+  },
+  {
+   "sha": "0c83e6221b5e00b8fb34940b0effdd0b700fb3ac",
+   "subject": "capabilities, runtime: a push GitHub refused after a stop is not kept as cut short (W8j-rvquit-failedpush)"
+  },
+  {
+   "sha": "891ada85d13d9971829448c3a8bef11b794205a0",
+   "subject": "runtime: Quit waits for a merge, a new repository, the plan's documents and a take-out, and says what quitting now leaves (W8j-rvquit-heldwrites)"
+  },
+  {
+   "sha": "bd66193169449894a0dc1f6ae8f38e236b81ac5c",
+   "subject": "runtime, ui tests, docs: Quit's merge and repository cases; the guide's Quit paragraph true for every write (W8j-rvquit-heldwrites)"
+  },
+  {
+   "sha": "497e1353f54ee6e0755a93b03ce532e1167f3a0a",
+   "subject": "runtime, state: the pull-request answers sync reads only the cards written since its last read (W8i-ma-syncpage)"
+  },
+  {
+   "sha": "aecddc943edf17ea9efd10d6f1336bcf7551c919",
+   "subject": "bench: stop waits while the daemon finishes a write on GitHub; --hard ends it at once (W8j-quit-benchstop)"
+  },
+  {
+   "sha": "1d993881036449414c48dcd5f0cc839ac21aa17d",
+   "subject": "lint: biome check has no warnings left (W8i-mb-biome)"
+  },
+  {
+   "sha": "5b6051e57186ea30f2223657c58d0894f42aad4e",
+   "subject": "runtime: keepForReview's doc comment sits on keepForReview again (W8j-rvquit-failedpush)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8i-rv8-redinstallers (never cut): a Desktop app run whose UI unit tests or window check failed still carried installers. The build job uploaded desktop-<os> itself, but the setup guide says a red run has none, and the owner installs from these runs.",
+   "u_ids": [],
+   "failing_test_before": "scripts/desktop-workflow.test.ts \"w8j-carried-rest, wave 8: a red Desktop app run has no installers\" (six cases)",
+   "how": "desktop.yml: the build uploads build-<os>. A last job, installers, needs build, ui-unit and window, and renames the artifacts to desktop-<os> (upload-artifact/merge, delete-merged). drop-unchecked deletes the build-* artifacts of a red or cancelled run. The setup guide and release.md name the real artifacts and say never to install a build-* one. scripts/desktop-window-check.test.ts reads build-<os>.",
+   "check_in_the_app": "In GitHub Actions, open a Desktop app workflow run. A green run lists desktop-windows-latest, desktop-macos-latest and desktop-ubuntu-22.04. A red or cancelled run lists no desktop-* artifact and no build-* artifact."
+  },
+  {
+   "problem": "W8i-rv8-connectedpill (never cut): the header pill stayed a green \"connected\" while the background service was stopped. EventSource reconnects by itself, and the client counted three drops before it asked the daemon.",
+   "u_ids": [],
+   "failing_test_before": "apps/ui/test/shell.test.tsx \"w8j-carried-rest, wave 8: the connection pill follows the live stream (W8i-rv8-connectedpill)\" (both cases); apps/ui/e2e/connection.spec.ts \"the connection pill says 'not connected' when the service stops, and 'connected' when it is back\"",
+   "how": "On the first stream drop the pill reads \"connecting\" and the poller probes client.health() once. No answer calls onDown (\"not connected\", the banner and Retry) and starts the 5 s poll. The first answer, or the stream opening again, calls onUp. The fake daemon gained GET /__test/streams and POST /__test/end-streams.",
+   "check_in_the_app": "Open Forerunner and stop its background service while the window stays open. Within a few seconds the header pill reads \"not connected\" and the yellow banner offers Retry now. Start the service again and the pill goes back to \"connected\". Bench after-shot 08 shows it."
+  },
+  {
+   "problem": "W8i-rv8-lastresultmerged (never cut): when a session's pull requests were later merged or closed, the daemon's Last result said so under \"Since then\". The UI's fake daemon could not say it, so no UI case read the line.",
+   "u_ids": [],
+   "failing_test_before": "apps/ui/test/project-overview.test.tsx \"the pull requests the session left: #12 closed, #13 merged\", \"...: #12's change reached main through #13\", \"...: both closed\"",
+   "how": "The words moved to mergedSinceWords(handoff, recordOf) in daemon/since-words.ts, which imports nothing from the store. views.ts uses it over the store's merge records and the fake daemon over taskMeta.merges. packages/runtime/test/last-result-since.test.ts pins the exact words.",
+   "check_in_the_app": "Run a session that leaves two pull requests. On GitHub, merge one and close the other. Open the project's Overview: Last result reads \"Since then: merged #13. #12 was closed without merging.\""
+  },
+  {
+   "problem": "W8j-chf-jobdefaults (never cut): with no run cap set, the monthly calibration and the handover test ran on USD 10 and USD 5 constants. The CHF that Settings showed moved with the exchange rate (CHF 12.50 at 1.25, CHF 7.00 at 0.70).",
+   "u_ids": [],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)\" (at 0.70: expected 7 to be 8)",
+   "how": "DEFAULT_CALIBRATION_RUN_CHF = 8 and DEFAULT_HANDOVER_RUN_CHF = 4. jobDefaultUsdMicro(chf, rate) builds the USD at the day's rate. calibrationSettingsOf, handoverSettingsOf and settings-view withRunChf use them, and the calibration session's budgetChfMicro is the CHF as set. The dialog's fallback starts from the CHF default. ADR 0008 is amended and the user guide is updated.",
+   "check_in_the_app": "Settings, Advanced: with no run cap set, the monthly check's row says up to CHF 8.00 and the handover test's row says CHF 4.00 at any day's rate. Change opens each dialog at that CHF."
+  },
+  {
+   "problem": "W8j-chf-setupallowance (never cut): the fr setup allowance question asked for USD and stored only the USD, so the CHF that Settings and the plan share read changed with the exchange rate until the person saved it again in Settings.",
+   "u_ids": [
+    "U-052"
+   ],
+   "failing_test_before": "packages/runtime/test/plan-allowance-route.test.ts \"w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed\" (both cases); apps/ui/test/real-daemon.test.ts \"w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed\"",
+   "how": "The question asks in CHF and names the default in CHF at the run's rate. parsePlanChfMonthly accepts \"160\", \"160,50\" and \"CHF 160\". The answer is stored as planChfMonthly beside its USD at FORERUNNER_CHF_PER_USD or 0.80 (chfPerUsdOfEnv). The new --plan-chf-monthly flag is the CLI path in CHF. --plan-usd-monthly stays an explicit USD, and passing both is refused. ADR 0008, runtime.md, billing.md and the setup guide are updated.",
+   "check_in_the_app": "Run fr setup and answer the allowance question with 160. Settings then shows the subscription allowance as CHF 160.00 at any day's rate (try FORERUNNER_CHF_PER_USD=1.25 and 0.70)."
+  },
+  {
+   "problem": "W8j-rvchf-pgfill (never cut): migration 0012's Postgres data fill (jsonb paths, numeric casts, ROUND) had never run on Postgres rows. Only the SQLite case checked the figures.",
+   "u_ids": [],
+   "failing_test_before": "None failed: the migration was correct. The new case packages/state/test/migrations.integration.test.ts \"w8j-carried-rest, wave 8: migrates a v11 database's budgets to the CHF set ...\" was checked to fail on a broken fill (ROUND swapped for FLOOR, rate path misnamed), then the file was restored.",
+   "how": "New Postgres case: a v11 database with the SQLite case's rows plus rounding and type edges is migrated. It checks the figures, that version and updated_at are kept, that a second run changes nothing, and that the store reads the CHF set at 1.25. It ran green with FORERUNNER_TEST_PG in this round.",
+   "check_in_the_app": "On a team install (Postgres store) upgraded from v11, the budgets on Tasks and project Settings read the CHF that was set, at the day's rate."
+  },
+  {
+   "problem": "W8j-rvst-planapproval (never cut): an approved plan started with only the filing session's USD budget, and that USD was turned back into CHF, so the result was not the CHF as set (off by one micro at 1.25).",
+   "u_ids": [],
+   "failing_test_before": "packages/runtime/test/plan-approval-daemon.test.ts \"w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing session was set to\" (expected 7500003 to be 7500002)",
+   "how": "plan-approval.ts sends budgetChfMicro (the filing session's budget_cap_chf_micro) with the start request, and startBudgetAt builds the USD from that CHF at the follow-up's rate.",
+   "check_in_the_app": "Start a session with a CHF 7.50 budget whose chat files a plan that waits for approval. Approve it in the Inbox. The follow-up session's page says a budget of CHF 7.50."
+  },
+  {
+   "problem": "W8j-quit-interrupted (never cut): after Quit waited for a push and the process ended cleanly, the next start still called the session \"Interrupted: Forerunner closed while this session ran.\" and posted \"Your last session was interrupted\". The process exited 100 ms after the wait, before the stopped session wrote its end.",
+   "u_ids": [
+    "U-018"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit before the process ends ...\"; packages/runtime/test/session-recovery.test.ts \"clean Quit: the process is asked to end only once the stopped session wrote its end ...\"",
+   "how": "daemon/quit-ends.ts: /shutdown reads the sessions it stops (sessionsQuitStops) and waits up to 8 s (SESSION_END_AT_MOST_MS) for each to end. One still open is ended as stopped by Quit: stopReason quit, \"Stopped: Forerunner was closed.\", and session.ended is emitted. \"Interrupted\" stays the words of a crash and of Quit now.",
+   "check_in_the_app": "Start a session and Quit from the tray while a task pushes. Reopen Forerunner. Last result reads \"... Stopped: Forerunner was closed. ...\" and the Inbox has no \"interrupted\" message. In the bench walk, before-03 said \"Interrupted: Forerunner closed while this session ran\", while after-03 and after-04 show \"Stopped: Forerunner was closed\" and \"Session over: 2 done\"."
+  },
+  {
+   "problem": "W8j-rvquit-nocritic (never cut): with no critic configured, the work of a push that Quit cut short was not kept, so the next Start ran the task again and paid the specialist twice.",
+   "u_ids": [
+    "U-018"
+   ],
+   "failing_test_before": "packages/runtime/test/quit-kept-no-critic.test.ts \"no critic: the next Start pushes the kept work and opens its pull request without running the specialist again\" (expected null to match { prWaitsForGitHub: true })",
+   "how": "keepResult keeps the result with or without a critic. reviewOnlyResult takes it with none, the task goes to in_review, and openOrKeepWaiting pushes the work and opens its pull request. What was kept is dropped afterwards. \"The critic goes on with the review\" is said only when there is a critic.",
+   "check_in_the_app": "Not visible in the desktop app: the daemon always has a critic. The user guide's Quit paragraph (\"your next Start pushes it and opens its pull request without running the task again\") is now true for runners without one."
+  },
+  {
+   "problem": "W8j-rvquit-failedpush (never cut): after a stop or Quit, any push failure counted as cut short, including a refusal by GitHub. The refused work was kept and reviewed, the task went back to Ready, and the next Start ran the specialist again.",
+   "u_ids": [
+    "U-018"
+   ],
+   "failing_test_before": "packages/capabilities/test/pr-executor.test.ts \"a push GitHub refuses after a stop is not kept ...\" (expected 'killed' to be 'failed'); apps/ui/test/real-daemon.test.ts \"w8j-carried-rest: Quit during the push and GitHub refuses it ...\" (expected 'ready' to be 'failed')",
+   "how": "GitOps.must reports when git was ended by a signal. pushCutShort(e) is true only for git ended by a signal or a connection cut mid-push. Refused results carry pushRefused, and the runner's settleRefusedPush applies them once the stop has given the task back: failed with its card, or needs_human with its card and the kept branch. 5b6051e5 moves keepForReview's doc comment back onto keepForReview; settleRefusedPush had been inserted between them.",
+   "check_in_the_app": "Use a repository where the token cannot push (or the branch is protected). Start, and Quit during the push. Reopen: the task is Failed with its Inbox card saying Forerunner could not push, not Ready, and the next Start does not run it again."
+  },
+  {
+   "problem": "W8j-rvquit-heldwrites (never cut): Quit held four GitHub writes for at most 8 s and then cut them with no word: a Merge pressed in the app (and the approvals sync's merge), a repository created from an Inbox answer, the first plan's documents pull request, and Take this work out. A cut plan-documents write was lost, and a cut repository create was refused on retry as already existing.",
+   "u_ids": [
+    "U-018",
+    "U-064"
+   ],
+   "failing_test_before": "packages/runtime/test/intake.test.ts \"w8j-carried-rest: Quit and the first plan's documents\" (both cases); packages/runtime/test/shutdown-route.test.ts \"waits for a Take this work out pressed on a Tasks row ... and says so\"; packages/runtime/test/closing.test.ts \"names a merge, a new repository, ...\"; packages/runtime/test/repo-create.test.ts \"w8j-carried-rest: Quit and the repository the Inbox's answer creates\"; apps/ui/test/real-daemon.test.ts \"w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app\"",
+   "how": "closing.ts adds the finishing kinds merge, merge_again, repo, docs and take_out, each with its closing line and its own Quit now words. FINISHING_ORDER decides which one /health names. Merges, repo.create, the intake documents write and take-out all count. The project carries repo_creating until the repository is linked, so a cut create's retry takes up the repository GitHub made. The approval card carries docs_sending_at, and intake.resumeCutDocs() sends a cut write again at start without opening a second pull request.",
+   "check_in_the_app": "Press Merge on a pull request and Quit at once. The closing window says it is finishing a merge on GitHub, Quit now says what that leaves, and Forerunner quits when the merge is done. Do the same right after approving a first plan (documents), after answering a repository question in the Inbox, and after Take this work out."
+  },
+  {
+   "problem": "W8i-ma-syncpage: the pull-request answers sync read every answered card the person ever had at every sync.",
+   "u_ids": [],
+   "failing_test_before": "packages/runtime/test/pr-answers-page.test.ts: \"450 cards applied long ago: the first sync reads them all, a later one reads only the card answered since, and applies it\"; \"a take-out a crash cut short, among 250 old cards ...\"; \"a composed daemon's watermark lasts until it stops ...\" (read counts)",
+   "how": "HumanRequestRepo.answeredDecisions(humanId, {since, after, limit}) is keyset paged by updated_at and id. syncPrAnswers keeps a watermark (answeredCardsWatermark, PrAnswersDeps.since), the newest updated_at seen minus 5 minutes (WATERMARK_MARGIN_MS). The watermark is capped by the cards left for the next sync (take-outs running now or that errored) and kept in memory per composed runtime, so the first sync after a start reads everything. A state suite case covers the repo method; data-model.md and runtime.md are updated.",
+   "check_in_the_app": "Nothing new to see. Answer a pull-request card in the Inbox, including after a restart, and the answer is applied at the next sync as before; syncs with many old answered cards stay quick."
+  },
+  {
+   "problem": "W8j-quit-benchstop: scripts/bench stop.mjs and restart-daemon.mjs ended the daemon's process group 10 s after POST /shutdown and never read /health closing.finishing, so a slow push or merge was cut on every bench stop.",
+   "u_ids": [],
+   "failing_test_before": "scripts/bench-scripts.test.ts \"bench: stop waits while the daemon finishes a write on GitHub (W8j-quit-benchstop)\" (a stand-in finishing a 12 s push was ended at 10 s)",
+   "how": "stopDaemon(b, {hard, maxMs}) polls /health after /shutdown. It waits while closing.finishing names a write, at most --max-wait seconds (default 180), and 10 s once nothing is finishing; the report line names what it waited for. --hard ends the group at once. restart-daemon.mjs goes through the same path.",
+   "check_in_the_app": "Bench: hold a push at the stand-in and run node scripts/bench/stop.mjs --name <n>. Before, it printed \"did not quit in 10 s; group ended\" and the branch never reached GitHub. Now it prints \"waited 16 s while it finished push; quit by itself\" and the branch is on GitHub (walk results in /tmp/frbench/fix-w8j-carried-rest-shots/{before,after}/carried-walk-*.json)."
+  },
+  {
+   "problem": "W8i-mb-biome: pnpm lint printed 20 warnings (noNonNullAssertion, useOptionalChain, an unused parameter) plus one format error from this branch's own workflow test, so a new warning in a change was lost among them.",
+   "u_ids": [],
+   "failing_test_before": "pnpm lint (biome check .): 20 warnings and 1 format error in scripts/desktop-workflow.test.ts before; 0 now (2043 files)",
+   "how": "Guards that throw instead of non-null assertions, `null as T | null` where a closure assigns, a firstPre helper in sdk-driver.test.ts, optional chains with the same meaning, and `_w` for the unused parameter. No behaviour change.",
+   "check_in_the_app": "Nothing in the app; pnpm lint is clean."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8i-tc-watchheld",
+   "why": "Needs a scheduler design that was not reached. The weekly watch schedule is persisted, and triggers.ts markFired records the period as fired when the start leaves the line, whatever the outcome, so a held run cannot leave the period not done. runOnce turns eval errors into unrun and still writes the report. A fix would detect unavailable or provider_usage_limit (as calibration.ts heldReviewsReason does), write no report, log one line, and add a scheduler re-fire or un-fire."
+  },
+  {
+   "problem": "W8i-ma-zonesetting",
+   "why": "Not reached: the 11 never-cut items, syncpage, benchstop, biome, the before and after bench walks and the full validation used the room."
+  },
+  {
+   "problem": "W8i-f3-inboxrace and W8i-f3-stopallrace",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-mb-holdthinui",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-wnc-tests",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-rw-repeatcases",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-fd-fakearchived",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-fd-left36twin",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8h-ct8-tests",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-mb-e2eguard",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-rt-uitsc",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8i-rv8-phoneclient",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-chf-keycapscreen",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-chf-fakeoldstore",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-rvquit-closex",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-rvquit-keepahead",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-rvquit-eventtext",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-rvquit-mirrorcase",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-rvquit-winhook",
+   "why": "Not reached (same reason)."
+  },
+  {
+   "problem": "W8j-rvst-queuedstart",
+   "why": "Not reached (same reason)."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0 after 5b6051e5: lint 0 warnings, typecheck clean, 627 test files with 6918 passed and 7 skipped, docs-check ok (84 files), docs links ok, secret scan clean (2447 files). The first run failed one test, redo-words-w8i.test.ts \"no .ts or .tsx source file has a doc comment followed at once by another\" (runner.ts:5975, from 0c83e622), fixed in 5b6051e5."
+  },
+  {
+   "command": "FORERUNNER_TEST_PG=postgres://postgres@127.0.0.1:55623/postgres flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 11 files passed and 1 skipped; 117 tests passed and 4 skipped. A verbose rerun of packages/state/test/migrations.integration.test.ts passed 5 of 5 Postgres cases, including the w8j-carried-rest v11 CHF fill."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files; 28 tests passed and 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 136 files; 2171 tests passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm exec playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 48 passed"
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "no match"
+  },
+  {
+   "command": "cargo fmt/clippy/test",
+   "result": "Not run: git diff --stat 7ae202f5..HEAD -- apps/desktop is empty, so the shell was not touched."
+  },
+  {
+   "command": "Bench walk before (base 7ae202f5, temporary worktree) and after (HEAD), bench fix-w8j-carried-rest, daemon 49623, UI 3223, --provider bench --githost 49633, script /tmp/frbench/w8j-carried-walks/carried-walk.cjs",
+   "result": "Before: restart-daemon.mjs and stop.mjs both printed \"did not quit in 10 s; group ended\" with the push held. The branch did not reach GitHub, and Last result read \"Interrupted: Forerunner closed while this session ran.\" After: both printed \"waited 16 s while it finished push; quit by itself\". The branch is on GitHub, pull request #5 is open, Last result reads \"Stopped: Forerunner was closed.\" with stopReason quit, and the session log ends \"Session over: 2 done. CHF 0.05.\" With the daemon stopped and the app still open, the pill reads \"not connected\" with the banner. The bench was stopped with --clean, its home removed, and the temporary worktree removed."
+  },
+  {
+   "command": "Postgres cleanup",
+   "result": "pg_ctl stop on /tmp/frbench/pg-w8j-carried-rest; folder deleted"
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/plan-approval.test.ts \"an approved plan becomes one start ...\"",
+   "why": "The start request now carries budgetChfMicro (800_000) beside budgetUsdMicro (W8j-rvst-planapproval)."
+  },
+  {
+   "test": "scripts/desktop-workflow.test.ts and scripts/desktop-window-check.test.ts",
+   "why": "The build now uploads build-<os>; only the installers job hands over desktop-<os> (W8i-rv8-redinstallers)."
+  },
+  {
+   "test": "packages/runtime/test/subscription-path.test.ts",
+   "why": "The setup allowance question is now answered in CHF (CHF 120, USD 150 at 0.80), and the default line names --plan-chf-monthly and Settings (W8j-chf-setupallowance)."
+  },
+  {
+   "test": "packages/capabilities/test/pr-executor.test.ts \"a stop while the push is under way and the push cut short\"",
+   "why": "A push counts as cut short only when git is ended by a signal or the connection drops, so the case now cuts git with a signal instead of a hook refusal (W8j-rvquit-failedpush)."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts \"Quit during the push: the work is kept ...\"",
+   "why": "Same design change: the push is cut by a spy on GitOps.prototype.push that ends git with a signal (W8j-rvquit-failedpush)."
+  },
+  {
+   "test": "packages/runtime/test/shutdown-route.test.ts take-out case",
+   "why": "Take this work out is now counted as finishing take_out (finishing was null) (W8j-rvquit-heldwrites)."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/01-before-plan-approved.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/02-before-a-restart-push-held.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/03-before-a-after-restart-overview.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/04-before-b-next-session-ended-overview.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/05-before-b-next-session-ended-tasks.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/06-before-c-stop-push-held.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/07-before-c-daemon-stopped-app-still-open.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/before/carried-walk-before.json"
+  ],
+  "after": [
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/01-after-plan-approved.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/02-after-a-restart-push-held.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/03-after-a-after-restart-overview.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/04-after-a-after-restart-stopped-session.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/05-after-b-next-session-ended-overview.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/06-after-b-next-session-ended-tasks.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/07-after-c-stop-push-held.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/08-after-c-daemon-stopped-app-still-open.png",
+   "/tmp/frbench/fix-w8j-carried-rest-shots/after/carried-walk-after.json"
+  ]
+ },
+ "new_problems": [
+  "The other answer syncs still read all of a person's answered cards at every sync: packages/runtime/src/session/person-questions.ts (~1203), task-proposal.ts (~353) and repo-create.ts (~551). In the composed case of pr-answers-page.test.ts there were 4 reads of answered cards per sync before syncpage narrowed the pull-request one. They could use HumanRequestRepo.answeredDecisions with a watermark the same way.",
+  "W8i-tc-watchheld (not fixed): triggers.ts markFired marks a persisted every-schedule (the weekly model watch) as fired when its start leaves the line, whatever the outcome. A run held by a usage limit or an unavailable provider is therefore lost for its period, and runOnce still writes an 'unrun' report.",
+  "An open page keeps a stale Working now row after Quit (seen on the bench, not fixed). In after-shot /tmp/frbench/fix-w8j-carried-rest-shots/after/08-after-c-daemon-stopped-app-still-open.png the header reads \"Ready: 1 task. Sessions are stopped.\" and Last result reads \"Stopped: Forerunner was closed.\", yet Working now and the run bar still show \"Notes site two \u00b7 picks the next task, just started\" with a red Stop button while the pill says \"not connected\". The store has that session ended (killed at 11:57:41, Quit summary). It looks like the run bar's re-read on session.ended lost the race with the process exit, and the page keeps its last running rows while disconnected. Before this round (before-07) the whole page still said Running."
+ ],
+ "notes_for_other_areas": [
+  "closing.ts FinishingKind gains merge, merge_again, repo, docs and take_out (FINISHING_ORDER says which one /health closing.finishing names); POST /shutdown's finishing enum and DAEMON_ROUTES list them.",
+  "New constants REPO_CREATING_SETTING (project mark while repo.create is in flight) and DOCS_SENDING_KEY (approval card mark while the plan's documents write is in flight); intake.resumeCutDocs() runs at start and resends a cut documents write.",
+  "daemon/quit-ends.ts: sessionsQuitStops plus SESSION_END_AT_MOST_MS (8 s). Quit ends a still-open session with stopReason 'quit' (\"Stopped: Forerunner was closed.\"); 'Interrupted' is kept for a crash and for Quit now.",
+  "A Quit's kill persists on the runtime, so tests should use one composed runtime per Quit.",
+  "capabilities: GitOps.must reports details.signal; pushCutShort(e) decides a cut push. Executor results carry pushRefused, and the runner's settleRefusedPush applies them after a stop.",
+  "daemon/since-words.ts mergedSinceWords(handoff, recordOf) is the one source of the Last result 'Since then' words (daemon and fake).",
+  "Fake daemon: GET /__test/streams and POST /__test/end-streams end the open /events streams the way a stopped daemon does. The UI poller has a probe (client.health()) on the first stream drop.",
+  "State: HumanRequestRepo.answeredDecisions(humanId, {since, after, limit}) is keyset paged by updated_at and id. Runtime: answeredCardsWatermark() / PrAnswersDeps.since, WATERMARK_MARGIN_MS.",
+  "Money: DEFAULT_CALIBRATION_RUN_CHF = 8, DEFAULT_HANDOVER_RUN_CHF = 4, jobDefaultUsdMicro(chf, rate); parsePlanChfMonthly, `fr setup --plan-chf-monthly`, chfPerUsdOfEnv (also the daemon's configuredChfPerUsd); plan-approval start requests carry budgetChfMicro.",
+  "Bench: stopDaemon(b, {hard, maxMs}); stop.mjs --hard and --max-wait <s>; restart-daemon.mjs waits the same way. A test that spawns a child must not block its event loop with spawnSync, or the exited child stays a zombie that looks alive to kill -0.",
+  "Desktop workflow: the build uploads build-<os>; only the installers job (needs build, ui-unit, window) publishes desktop-<os>; drop-unchecked deletes build-* on a red or cancelled run.",
+  "Reusable bench walk: /tmp/frbench/w8j-carried-walks/carried-walk.cjs (FR_REPO=<checkout> node carried-walk.cjs <bench> <label>) holds a task's push with a pre-receive gate, then runs restart-daemon.mjs and stop.mjs against it."
+ ]
+}

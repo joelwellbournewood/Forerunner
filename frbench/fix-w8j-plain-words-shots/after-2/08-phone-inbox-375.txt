@@ -1,0 +1,65 @@
+Forerunner
+PharmaWatch
+live
+Inbox
+Refresh
+Needs you (3)
+PharmaWatch
+20 Oct 2026, 07:00
+
+Task: Write the feed parser
+
+Merge the feed parser PR?
+
+Details
+Approve
+Reject
+Ask later
+20 Oct 2026, 06:30
+
+Raise the monthly cap to CHF 250.00?
+
+Change: the monthly cap.
+From CHF 150.00 to CHF 250.00.
+Scope: everything.
+How long: until reverted.
+Risk: high. Spend impact: +CHF 100.00.
+Undo: Say undo or tap Undo in the change log.
+Details
+
+High risk: answering asks for your fingerprint or face first.
+
+Approve
+Makes the change now.
+Reject
+Nothing changes.
+Space game
+20 Oct 2026, 05:00
+
+Which name for the trading hub?
+
+Nexus
+Harbour
+Send
+Updates
+J's agent
+needs acknowledgement
+20 Oct 2026, 06:00
+Mark read
+
+Done: parser skeleton. In flight: feed fixtures. Next: schedule.
+
+J's agent
+19 Oct 2026, 22:00
+
+Weekly release tagged.
+
+Home
+Inbox1
+Chat
+Reviews
+Upload
+Remote
+Settings
+
+Running outside the Android shell: WebCrypto key and browser storage in use.

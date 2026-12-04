@@ -1,0 +1,277 @@
+{
+  "area": "w8j-chf-budgets (W8j): ADR 0008 CHF anchoring. Every budget the person sets is kept as the CHF they set: project, task, plan allowance, a key's monthly cap, monthly job run caps, and the wrap-up line. The USD is built from that CHF at the day's rate. This run also covers the W8i money items (fd-capmoneyusd, rw-e2eusd, mb-cutround, mb-estscope, m7-sessioncapusd, mb-stateapichf). The resume run took aa5f58ff as 7423cfcc and fixed what the old-store check found (e545b9f4).",
+  "branch": "fix/w8j-chf-budgets",
+  "head_sha": "e545b9f41f7148279f73bb0aac783146c11bc9ca",
+  "commits": [
+    {
+      "sha": "3448ca417db6784060ff308575ba25def6ac9f8e",
+      "subject": "state: project and task budgets kept as the CHF set, USD built at the day's rate (W8j-chf-project, W8j-chf-task, W8i-fd-capmoneyusd, W8i-m7-sessioncapusd)"
+    },
+    {
+      "sha": "3ab5f0b00485a6c27d900cb2ea73d09c50072681",
+      "subject": "ui-tests: real-daemon cases for budgets kept as the CHF set at three rates (W8j-chf-project, W8j-chf-task, W8i-m7-sessioncapusd)"
+    },
+    {
+      "sha": "6710d87aba8b19bbddb346dc76ff9d96494229e3",
+      "subject": "ui: New task and Edit send the CHF typed; the fake daemon keeps budgets as the CHF set (W8j-chf-task)"
+    },
+    {
+      "sha": "13cb6a835edabaa88a9b29fb74429e6be706b5b5",
+      "subject": "billing: the plan allowance and a key's monthly cap are the CHF set, their USD at the day's rate (W8j-chf-credcap)"
+    },
+    {
+      "sha": "8399ff8e0b1a46deabc545250eb6011b47b94f5d",
+      "subject": "jobs: a monthly job's run cap typed in Settings is the CHF set, its USD at the day's rate (W8j-chf-credcap)"
+    },
+    {
+      "sha": "4c32237064acfd4b2e08f3fb5840e83fe5d12469",
+      "subject": "tests: the e2e world builds its session cap from CHF 5.00 at its rate, one scenario at 1.25; budgets set as CHF in tests (W8i-rw-e2eusd, W8j-chf-wrapup, W8j-chf-tests)"
+    },
+    {
+      "sha": "2bae7c494a161070cc9fec3e5154f91841812479",
+      "subject": "docs: ADR 0008 amended, every budget the person sets is the CHF set; the user guide says it (W8j-chf-tests, W8j-chf-wrapup)"
+    },
+    {
+      "sha": "871a154b7d7a5e365e864524c00cb86d596e37d3",
+      "subject": "tests: the paused card's cut-replies figure is the exact sum, rounded once (W8i-mb-cutround)"
+    },
+    {
+      "sha": "79e93d04a18644466d10010bcb7cbe69d8feee7e",
+      "subject": "runtime: a GET's estimate read ends with its answer; a stream or timer it started folds for itself (W8i-mb-estscope)"
+    },
+    {
+      "sha": "c5fc39297c8cba60be346fbf078f6db92c01c1ef",
+      "subject": "state-api: the phone's budgets read as the CHF set, tested; the service builds no amount text, said and tested (W8j-chf-project, W8j-chf-task, W8i-mb-stateapichf)"
+    },
+    {
+      "sha": "7423cfcca92b883d23616d226e0e4288f6c517c3",
+      "subject": "w8j-chf-budgets: validation fixes: doc comments back above their functions, the mirror test's task row, a test's zod shape type, a formatted expectation (W8j-chf-tests)"
+    },
+    {
+      "sha": "e545b9f41f7148279f73bb0aac783146c11bc9ca",
+      "subject": "runtime, commands: a store an earlier version wrote reads the CHF set: the job run caps and the allowance (W8j-chf-credcap, W8j-chf-tests)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "A project's budget was stored as USD only, converted from the CHF typed at the rate of that day. Every reader converted it back at today's rate, so CHF 20.00 set at 0.80 read CHF 31.25 at 1.25 and CHF 17.50 at 0.70. This showed in Settings, on the project page and card, and on the phone (bench before: /tmp/frbench/fix-w8j-chf-budgets-shots/before-all/24-before-125-settings-project-budget.png).",
+      "u_ids": [
+        "W8j-chf-project"
+      ],
+      "failing_test_before": "packages/state/test/budget-chf.test.ts \"w8j-chf-budgets, wave 8\" (budgetAt at 0.70/0.80/1.25, the v11 to v12 fill, old store restarts); apps/ui/test/real-daemon.test.ts \"w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate\" > \"CHF 20.00 for the project, CHF 2.00 for a task (New task) and CHF 8.00 per session, set at 0.80; the daemon started again at 1.25, 0.70 and 0.80 ...\"; services/state-api/test/routes.test.ts \"w8j-chf-budgets, wave 8: the phone's budgets are the CHF set\" (USD 50.00 / CHF 62.50 with the views change reversed)",
+      "how": "Done in 3448ca41, 3ab5f0b0 and c5fc3929, with docs in 2bae7c49. Migration 0012 adds project.budget_chf_micro and task.budget_chf_micro. It fills them from the W8i settings pair, else from the USD at the row's stored rate (session_budget_override.rate_chf_per_usd), else at 0.80. One helper, budgetAt / budgetWrite in packages/state/src/budget-chf.ts, rebuilds budget_usd_micro from the CHF at the store's rate on every read. openStore takes chfPerUsd, and compose passes the daemon's rate. budget.set and POST /projects store the CHF. settings-view, views, the join preview, the budget card's Continue and the state-api views all read through budgetAt.",
+      "check_in_the_app": "Start the app with FORERUNNER_CHF_PER_USD=0.80. In Talk or in Settings, set the project budget to CHF 20.00 and confirm the card. Quit, start again with FORERUNNER_CHF_PER_USD=1.25, then again with 0.70. Each time, Settings (Project budget), the project page and the project card all say CHF 20.00. Before the fix they said CHF 31.25 and CHF 17.50."
+    },
+    {
+      "problem": "A task's budget was stored as USD at the rate of the day it was typed. New task and Edit converted the typed CHF to USD at the page's rate, so CHF 2.00 set at 0.80 read CHF 3.13 at 1.25 and CHF 1.75 at 0.70 in the task row, the drawer and Edit. The model's task.create and task.update took USD only.",
+      "u_ids": [
+        "W8j-chf-task"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-chf-budgets, wave 8: every budget the person sets is the CHF set ...\" > \"FORERUNNER_CHF_PER_USD=1.25: the drawer's Edit sends the CHF typed; the line says it, Undo puts back the CHF it had, and the chat's task.update with budget_chf_micro keeps the CHF said\" and the first case (task row); packages/commands/test/task-budget-chf.test.ts \"w8j-chf-budgets, wave 8: the task budget the model passes is the CHF the person said\"; tests/e2e/scenarios/05-budget.scenario.test.ts \"w8j-chf-budgets, wave 8: scenario 5 at 1.25 CHF per USD\"",
+      "how": "Done in 3448ca41, 6710d87a and 3ab5f0b0, with tests in c5fc3929 and 4c322370. task.create and task.update take budget_chf_micro (TASK_BUDGET_CHF_PARAM). POST /projects/:id/tasks and PUT /tasks/:id take budgetChfMicro. TaskRepo stores the CHF and builds the USD at the day's rate. NewTaskDialog and TaskDrawer Edit send the CHF typed (budgetChfMicro) and no USD. Undo puts back the CHF the task had. The fake daemon follows the same model.",
+      "check_in_the_app": "At FORERUNNER_CHF_PER_USD=0.80, open a project's Tasks, click New task and type budget 2.00, then save. Restart at 1.25 and at 0.70. Each time, the task row says \"CHF 2.00 budget\", the drawer says \"budget CHF 2.00\", and Edit shows 2.00. In the drawer, Edit the budget to 3.00, then Undo: the budget is CHF 2.00 again."
+    },
+    {
+      "problem": "The plan allowance (Settings, Claude subscription allowance) and a key's monthly cap were stored only as USD. At another rate they read another CHF amount: CHF 160 set at 0.80 read CHF 250 at 1.25 and CHF 140 at 0.70. The calibration's and the handover test's run caps were typed in CHF but kept as budget_usd: CHF 6.00 read CHF 9.38 at 1.25, and CHF 4.00 read CHF 6.25. A store written by 3ca9f16b's code still read these three wrong after the first fix, because its Settings had saved them as USD only.",
+      "u_ids": [
+        "W8j-chf-credcap"
+      ],
+      "failing_test_before": "packages/state/test/budget-chf.test.ts \"w8j-chf-budgets, wave 8: billing limits set in CHF\"; packages/runtime/test/plan-allowance-route.test.ts \"w8j-chf-budgets, wave 8: the allowance is the CHF set\" (row 228_571_429 at every rate, field CHF 285.71 at 1.25) and \"w8j-chf-budgets, wave 8: an allowance an earlier version saved reads the CHF typed\" (CHF 250 instead of 160 at 1.25); packages/billing/test/policy.test.ts \"w8j-chf-budgets, wave 8: a stop on a limit set in CHF\"; apps/ui/test/real-daemon.test.ts \"the allowance set in Settings is the CHF set\", \"a monthly job's run cap set in Settings is the CHF set\" (budget_chf 12.5 at 1.25) and \"a store an earlier version wrote reads the CHF the person set\" (calibration CHF 9.38 instead of 6 at 1.25); packages/commands/test/task-budget-chf.test.ts \"w8j-chf-budgets, wave 8: a monthly job's run cap given in USD is kept as its CHF\"",
+      "how": "Done in 13cb6a83, 8399ff8e and e545b9f4. The billing limits gain planChfMicro and monthlyChfMicro, and BillingSourceRepo rebuilds the USD from them at the store's rate on every read. Stop keys name the CHF, so a rate move does not count as a new stop. The allowance route keeps the CHF typed: config.json planChfMonthly plus the row's planChfMicro. Saving the same CHF again leaves planAllowanceSetAt unchanged. Monthly job settings take budget_chf. jobRunChf reads a job's cap as the CHF set; a budget_usd given alone reads at 0.80, the rate migration 0012 uses. jobBudgetUsdMicro builds the run's cap from it at the day's rate, and settings-view withRunChf shows it. In commands, settings.set (withRunChfSet) stores budget_chf beside a budget_usd given alone, at the rate of the write. At daemon start, fillPlanChfOfSettingsSave writes back the CHF of an earlier version's Settings save, taken from its audit row (\"chf_monthly: 160\"). It writes it to config.json and the billing row before the allowance is worked out.",
+      "check_in_the_app": "At FORERUNNER_CHF_PER_USD=0.80, open Settings > Claude subscription allowance, enter 160 and save. Then set the calibration's \"Budget for the run (CHF)\" to 6.00 and the handover test's to 4.00. Restart at 1.25 and at 0.70: the allowance says \"Now: CHF 160.00 a month\", and the calibration and handover rows show CHF 6.00 and CHF 4.00. With a store from the earlier version (budgets set there at 0.80), start this build at 1.25: the same CHF 160, 6.00 and 4.00 show (bench: /tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/08-oldstore-fixed-125-plan-allowance.png)."
+    },
+    {
+      "problem": "The wrap-up line and its share were worked out from a cap stored as the USD of the day the budget was set. At another rate, a run under a project budget of CHF 0.06 set at 0.80 stopped at CHF 0.09 at 1.25, and the wrap-up message's \"used N% of what it may spend\" was a share of that USD.",
+      "u_ids": [
+        "W8j-chf-wrapup"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-chf-budgets, wave 8: every budget the person sets is the CHF set ...\" > \"a session at 1.25 under a project budget of CHF 0.06 set at 0.80 stops at CHF 0.06: nothing past it is spent, the result says CHF 0.06, and the caps hook holds USD 0.048\" (before: CHF 0.09); guard: packages/runtime/test/budget-pause.test.ts \"w8j-chf-budgets, wave 8: the wrap-up line follows the budget's CHF\" (0.70, 0.80, 1.25)",
+      "how": "Done in 3448ca41, with tests in 3ab5f0b0 and 4c322370 and the ADR and guide in 2bae7c49. A run's cap is now the budget's CHF at the day's rate (budgetAt), so the reserve, the wrap-up line and the share are all worked out from the CHF. At every rate the session log says \"This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping a reserve of CHF 0.40 to finish.\"",
+      "check_in_the_app": "At 0.80, give a task a budget of CHF 2.00. Restart at 1.25 and start a session on it. The session log's budget line says \"This run may spend CHF 2.00 ... past CHF 1.60 ... reserve of CHF 0.40\". If it wraps up at half, it says it used 50%."
+    },
+    {
+      "problem": "Tests set budgets as USD figures, and the scenario world ran at 0.80 only, so no test held the CHF promise at another rate. After the first fixes, the old-store check (a store written by 3ca9f16b, opened at 1.25 and 0.70) found the job run caps and the allowance still moving with the rate.",
+      "u_ids": [
+        "W8j-chf-tests"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set\" (calibration CHF 9.38 instead of 6 at 1.25); packages/runtime/test/plan-allowance-route.test.ts \"an allowance an earlier version saved reads the CHF typed\"; packages/commands/test/task-budget-chf.test.ts \"a monthly job's run cap given in USD is kept as its CHF\"",
+      "how": "Done in 3ab5f0b0, 4c322370, 2bae7c49, 7423cfcc and e545b9f4. Real-daemon cases read every budget after restarts at 0.80, 1.25 and 0.70, including an old store upgraded by 0012. Budget-pause covers the wrap-up at three rates, and commands tests check the exact model-facing words. security-daemon and brief-person-note set budgets as the CHF the app sends. ADR 0008 gets amendments dated 2026-12-03 and 2026-12-04, and docs/user-guide.md says \"Every budget you set is the CHF amount you set; what it allows in US dollars follows the day's exchange rate.\" 7423cfcc is the area's earlier validation fixes (aa5f58ff), taken as they were. The old-store check on the bench passes: a store from 3ca9f16b with every budget set at 0.80, opened at 1.25, 0.70 and 0.80, reads project CHF 20, session CHF 8, monthly CHF 120, task CHF 2, calibration CHF 6, handover CHF 4 and allowance CHF 160 at every rate. USD appears only where code needs it.",
+      "check_in_the_app": "With the earlier version installed, set the project budget to CHF 20, the per-session budget to CHF 8, the monthly cap to CHF 120, a task budget to CHF 2, the calibration to CHF 6, the handover test to CHF 4 and the allowance to CHF 160, all at 0.80. Install this build and start it at 1.25, then at 0.70. Settings, the task row and the drawer show the same CHF figures every time."
+    },
+    {
+      "problem": "Settings' capMoney returned the USD stored beside the CHF pair: 10000000 for CHF 8.00 set at 0.80, at every rate. The money pair Settings carried therefore disagreed with what the session's own cap used at the day's rate.",
+      "u_ids": [
+        "W8i-fd-capmoneyusd"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-chf-budgets, wave 8: every budget the person sets is the CHF set ...\" > \"CHF 20.00 for the project, CHF 2.00 for a task (New task) and CHF 8.00 per session, set at 0.80; the daemon started again at 1.25, 0.70 and 0.80 ...\" (Settings' session cap usdMicro 10000000 at 1.25)",
+      "how": "Done in 3448ca41. capMoney in packages/runtime/src/daemon/settings-view.ts builds the USD from the CHF at the day's rate, the same way sessionCapFromSettings does. On the bench at 1.25, CHF 8.00 now reads as USD 6.40.",
+      "check_in_the_app": "At 0.80, set Budget per session to CHF 8.00. Restart at 1.25: Settings says \"Budget per session ... CHF 8.00\", and the Start dialog's session budget is CHF 8.00."
+    },
+    {
+      "problem": "The e2e scenario world started every session with no budget at a USD constant (6_250_000, which is CHF 5.00 only at 0.80), and its store was fixed at 0.80. No scenario saw the CHF promise at another rate: at 1.25 the default read CHF 7.81.",
+      "u_ids": [
+        "W8i-rw-e2eusd"
+      ],
+      "failing_test_before": "tests/e2e/scenarios/05-budget.scenario.test.ts \"w8j-chf-budgets, wave 8: scenario 5 at 1.25 CHF per USD\" (before: the task's CHF read 800000 with the world at 0.80, and the session cap 6250000)",
+      "how": "Done in 4c322370. tests/e2e/src/scenario-world.ts gains a chfPerUsd option (default 0.80) that feeds the store and the ports. The default session cap is defaultSessionCapUsdMicro(rate), re-exported from packages/runtime. addTask takes budgetChfMicro. Scenario 5 runs once at 1.25: the cap is USD 4.00, and the task's CHF 2.00 allows USD 1.60.",
+      "check_in_the_app": "At FORERUNNER_CHF_PER_USD=1.25, start a session without setting a budget: the Start dialog and the session meter say CHF 5.00."
+    },
+    {
+      "problem": "The review asked that the paused card's \"N of its replies were cut off at their length limit (CHF x)\" be the exact amounts summed and then rounded once, not the sum of rounded parts.",
+      "u_ids": [
+        "W8i-mb-cutround"
+      ],
+      "failing_test_before": "none: packages/runtime/test/budget-pause.test.ts \"w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact sum, rounded once\" passed when written; no bug was found, and the case is kept as a guard",
+      "how": "Done in 871a154b. No code change: the run already adds each cut call's exact micro-USD into replyCut.costUsdMicro (agent/loop.ts), and the card's words round that sum once. The case uses two cut calls of USD 0.0075 each (CHF 0.006 at 0.80). Each log line says CHF 0.01 and the card says CHF 0.01; adding the rounded parts would say CHF 0.02. It uses two cuts because CUT_OFF_RETRIES allows two asks again before a third cut ends the run.",
+      "check_in_the_app": "With the stand-in, run a task to its budget so that two replies are cut off at their length limit. The paused card says \"2 of its replies were cut off at their length limit (CHF 0.01)\", matching the session log's per-call figures summed and then rounded."
+    },
+    {
+      "problem": "The daemon runs each GET in oneEstimateRead, an AsyncLocalStorage scope, so estimates are folded once per read. That scope never ended. An SSE stream or a timer started during a GET reused the fold from when the GET answered, so a stream left open across a change priced every later frame from the old estimates.",
+      "u_ids": [
+        "W8i-mb-estscope"
+      ],
+      "failing_test_before": "packages/runtime/test/estimate-read-scope.test.ts \"w8j-chf-budgets, wave 8: a GET's estimate read ends with its answer (W8i-mb-estscope)\" (SSE stream across a change, and a timer set during a GET: refresh called 1 time, expected 2)",
+      "how": "Done in 79e93d04. oneEstimateRead marks its scope as answered once fn settles, and refreshEstimates shares a fold only inside a scope that has not answered yet. The GET's own readers still fold once (the real-daemon \"one GET refreshes the estimates once\" case passes unchanged). docs/maintainers/runtime.md says so.",
+      "check_in_the_app": "Open a session's page so its live stream stays open. In another window, change the task's budget or its specialist so its estimate changes. Without reloading, the open page's next update shows the new figure in CHF."
+    },
+    {
+      "problem": "The per-session budget (project.session_cap) carried in Settings and the start check used the USD stored at the rate of the day it was set, not the CHF set at today's rate.",
+      "u_ids": [
+        "W8i-m7-sessioncapusd"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-chf-budgets, wave 8: every budget the person sets is the CHF set ...\" > \"CHF 20.00 for the project, CHF 2.00 for a task (New task) and CHF 8.00 per session, set at 0.80; the daemon started again at 1.25, 0.70 and 0.80 ...\" (start check and Settings' session cap at 1.25)",
+      "how": "Done in 3448ca41, with tests in 3ab5f0b0. The session cap's money is the CHF set, with its USD built at the day's rate, through the same capMoney and sessionCapFromSettings path. The bench after-walk at 1.25 shows startCheck.sessionBudget as {usdMicro 6400000, chfMicro 8000000}.",
+      "check_in_the_app": "At 0.80, set Budget per session to CHF 8.00. Restart at 1.25 and at 0.70, then open Start session: the dialog's session budget says CHF 8.00, and Settings says CHF 8.00."
+    },
+    {
+      "problem": "The review asked that the state service format CHF with two decimals wherever it builds card text, or say why it cannot. The views' change of this area (budgets through budgetAt) had no state-service case and no doc.",
+      "u_ids": [
+        "W8i-mb-stateapichf"
+      ],
+      "failing_test_before": "services/state-api/test/routes.test.ts \"w8j-chf-budgets, wave 8: the phone's budgets are the CHF set\" (fails with the views change reversed: USD 50.00, CHF 62.50); services/state-api/test/push.test.ts \"w8j-chf-budgets, wave 8: the state service builds no text with an amount (W8i-mb-stateapichf)\" passed when written and is kept as a guard",
+      "how": "Done in c5fc3929. The service builds no text with an amount. Views send money as whole micro-unit pairs (money(): {usdMicro, chfMicro}), which the phone words with two decimals (apps/ui/src/mobile/change-card.ts). Push notices name a share or a limit, never a figure. views.ts and docs/maintainers/state-service.md say so. routes.test checks that the phone reads CHF 40.00 / CHF 2.00 at a ledger rate of 1.25.",
+      "check_in_the_app": "Pair the phone. At 0.80, set the project budget to CHF 40.00 and a task budget to CHF 2.00. At 1.25, the phone's Home and task card still say CHF 40.00 and CHF 2.00."
+    }
+  ],
+  "not_done": [],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check (on e545b9f4)",
+      "result": "exit 0: lint, typecheck, unit (623 files, 6867 passed, 7 skipped), docs check, links, secret scan all ok. The 22 lint warnings are also on base 3ca9f16b."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 135 files, 2140 tests passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (the live/keyed suites skip by design without keys); 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files passed; 28 tests passed, 1 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "exit 0: every case passes, \"Failures: None.\""
+    },
+    {
+      "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts)",
+      "result": "exit 0: 47 passed (1.1 min). The local config was removed afterwards and never committed."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm --filter ./services/state-api test",
+      "result": "exit 0: 14 files, 186 tests passed"
+    },
+    {
+      "command": "cargo fmt/clippy/test (apps/desktop/src-tauri)",
+      "result": "not run: the branch does not touch the desktop shell"
+    },
+    {
+      "command": "Bench before-walk on base 3ca9f16b (--provider bench --subscription, port 49620/3220): set every budget at 0.80, then read at 0.80, 1.25 and 0.70",
+      "result": "Before, at 1.25: project CHF 31.25, task CHF 3.13 (Edit 3.13), calibration CHF 9.38, handover CHF 6.25, allowance CHF 250. At 0.70: CHF 17.50, 1.75, 5.25, 3.50 and 140. Session and monthly caps already held (W8i)."
+    },
+    {
+      "command": "Bench after-walk on e545b9f4: the same steps through the UI",
+      "result": "At 0.80, 1.25 and 0.70: project CHF 20, session CHF 8, monthly CHF 120, task CHF 2 (Edit 2.00), calibration CHF 6, handover CHF 4, allowance CHF 160. The USD follows the rate (task USD 2.50 / 1.60 / 2.86; allowance USD 200 / 128 / 228.57)."
+    },
+    {
+      "command": "Old-store check: a store made by 3ca9f16b's code with every budget set in CHF at 0.80, opened with this branch at 1.25, 0.70 and 0.80",
+      "result": "Before e545b9f4, at 1.25: calibration CHF 9.38, handover CHF 6.25, allowance CHF 250. From e545b9f4 on: the same CHF everywhere at all three rates (20 / 8 / 120 / 2 / 6 / 4 / 160), and config.json gained planChfMonthly 160. USD appears only where code needs it."
+    },
+    {
+      "command": "Cleanup",
+      "result": "Removed the base worktree /tmp/frbench/fix-w8j-chf-budgets-base, the old-store home and apps/ui/playwright.local.config.ts. The bench was stopped with scripts/bench/stop.mjs --clean. The working tree is clean, and fix/w8j-chf-budgets is at e545b9f4. Nothing was pushed and no PR was made."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/24-before-125-settings-project-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/25-before-125-settings-money.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/26-before-125-plan-allowance.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/27-before-125-task-drawer.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/28-before-125-task-edit-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/29-before-070-settings-project-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/32-before-070-task-drawer.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/01-oldstore-125-settings-project-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/02-oldstore-125-settings-money.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/03-oldstore-125-plan-allowance.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/before-all/w8j-chf-walk.json"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/24-after-125-settings-project-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/25-after-125-settings-money.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/26-after-125-plan-allowance.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/27-after-125-task-drawer.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/28-after-125-task-edit-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/29-after-070-settings-project-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/32-after-070-task-drawer.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/06-oldstore-fixed-125-settings-project-budget.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/07-oldstore-fixed-125-settings-money.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/08-oldstore-fixed-125-plan-allowance.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/12-oldstore-fixed-070-settings-money.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/13-oldstore-fixed-070-plan-allowance.png",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/after/w8j-chf-walk.json",
+      "/tmp/frbench/fix-w8j-chf-budgets-shots/oldstore/w8j-chf-walk.json"
+    ]
+  },
+  "new_problems": [
+    "The default run caps for the calibration and the handover test are still USD constants (USD 10 and USD 5). When the person has not set one, its words move with the rate: at 1.25 Settings says \"Once a month the critic is graded ... up to about CHF 12\" (12.50), and at 0.70 it says about CHF 7.00. In the after-walk at 1.25 this sits beside a set value of CHF 6.00 (/tmp/frbench/fix-w8j-chf-budgets-shots/after/25-after-125-settings-money.txt). The defaults should become CHF constants (CHF 8.00 and CHF 4.00) built at the day's rate, as the session default CHF 5.00 already is.",
+    "The Start dialog's session budget is still sent as USD at the page's rate, and a queued start keeps that USD. ADR 0008's 2026-12-03 amendment lists this as what stays. A session queued at one rate and started after a rate change runs on the old USD.",
+    "A key's monthly cap (limits.monthlyChfMicro) has no screen that writes it. The store and billing read it as CHF, but only the setup paths write a USD cap, which is said at the day's rate.",
+    "The handover test's Settings row (handoverWords) shows no cap in its words: \"Monthly handover test on, day 1 at 07:00 ...\". The CHF set appears only in Change. The calibration row does show its cap.",
+    "The fake daemon (apps/ui/test/fake-daemon.ts) has no idea of an old store. It keeps what Settings sends (both fields), so UI tests cannot see the USD-only job caps or allowance an earlier version wrote. Only the real-daemon cases cover them."
+  ],
+  "notes_for_other_areas": [
+    "packages/state/src/budget-chf.ts: budgetAt(row, chfPerUsd) and budgetWrite are the one helper for a stored budget. Read budget_chf_micro and build the USD at the day's rate; never read project.budget_usd_micro or task.budget_usd_micro as the value set. Import from @forerunner/state/budget-chf in UI-bundled code, because the package root loads node:sqlite. BUDGET_FILL_CHF_PER_USD = 0.8 is the rate migration 0012 and the old-store readers use for a USD-only value.",
+    "Migration 0012 (0012-budget-chf) takes the number that was kept free for the skills area; the skills migration is now 0013.",
+    "openStore takes chfPerUsd (compose passes the daemon's rate). ProjectRepo, TaskRepo and BillingSourceRepo rebuild the USD from the CHF on every read.",
+    "Routes: POST /projects, POST /projects/:id/tasks and PUT /tasks/:id take budgetChfMicro, and the UI sends no budgetUsdMicro for a typed budget. task.create and task.update take budget_chf_micro (TASK_BUDGET_CHF_PARAM in packages/commands).",
+    "Billing limits: planChfMicro and monthlyChfMicro sit beside planUsdMicro and monthlyUsdMicro; limitKey and stop keys name the CHF when there is one. config.json subscription carries planChfMonthly beside planUsdMonthly. fillPlanChfOfSettingsSave (packages/runtime/src/setup/plan-allowance-routes.ts) runs at daemon start for an earlier version's save.",
+    "Monthly jobs: settings take budget_chf. jobRunChf(settings) in packages/runtime/src/jobs/calibration.ts is a job's run cap as the CHF set, and jobBudgetUsdMicro(settings, chfPerUsd) is the run's cap. settings.set's withRunChfSet stores budget_chf beside a budget_usd given alone.",
+    "packages/runtime re-exports defaultSessionCapUsdMicro(rate) for callers without the billing package (for example the e2e scenario world, whose option is chfPerUsd).",
+    "oneEstimateRead's scope now ends when the GET answers. Work a GET starts (an SSE body or a timer) folds its own estimates, so do not rely on the GET's fold outside it."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "apps/ui/test/settings.test.tsx \"maps settings to the registry's commands and leaves the rest read-only\"",
+      "why": "Settings now sends the CHF typed as budget_chf beside budget_usd in the calibration and handover values (8399ff8e)."
+    },
+    {
+      "test": "packages/runtime/test/plan-allowance-route.test.ts U-052 case",
+      "why": "config.json's subscription now carries planChfMonthly beside planUsdMonthly, because the CHF typed is the value kept (13cb6a83)."
+    },
+    {
+      "test": "apps/ui/test/start-tests-w8h.test.tsx (typed budget sent at the daemon's rate), apps/ui/test/words-fake-money.test.tsx (budget typed anew), apps/ui/test/tasks.test.tsx (New task body)",
+      "why": "New task and Edit send the CHF typed (budgetChfMicro) instead of a USD worked out at the page's rate. The tests assert budgetChfMicro, and that no budgetUsdMicro is sent (6710d87a)."
+    },
+    {
+      "test": "packages/state/test/schema.test.ts and packages/state/test/migrations.integration.test.ts (applied versions and the schema diff)",
+      "why": "Migration 0012 adds project.budget_chf_micro and task.budget_chf_micro, so the expected versions end at 12 and the new column is one of the allowed differences (3448ca41, formatting in 7423cfcc)."
+    },
+    {
+      "test": "packages/capabilities/test/projects-mirror.test.ts task row; packages/runtime/test/security-daemon.test.ts; packages/runtime/test/brief-person-note.test.ts",
+      "why": "Their rows and set-up carry the new budget_chf_micro and set budgets as the CHF the app sends. What they assert is unchanged (4c322370, 7423cfcc)."
+    }
+  ]
+}

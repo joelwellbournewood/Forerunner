@@ -1,0 +1,55 @@
+Forerunner
+Cranes
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (2)
+Cranes
+Task: Write the heron essay
+1 min ago
+
+"Write the heron essay" paused at its budget of CHF 0.12
+
+It stopped before it could say where it stood; its work so far is kept.
+
+Continue (CHF 0.12 more)
+Adds CHF 0.12 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it; its work is set aside unless a later task built on it.
+Egrets
+Task: Write the heron map
+2 min ago
+
+"Write the heron map" paused before the project's budget ran out
+
+It stopped before it could say where it stood; its work so far is kept. Ready again once you raise the project's budget in Settings; it runs at your next Start.
+
+Open Settings
+Raise it there; the task is ready again then.
+Cancel task
+Drops it; its work is set aside unless a later task built on it.
+Updates
+Mark all read (3)
+
+Storks: did 2 tasks: "Write the heron diary" and "Write the heron atlas".
+
+Agent · 2 min ago
+Mark read
+
+Egrets: did 1 task: "Write the heron list".
+
+Agent · 2 min ago
+Mark read
+
+Herons: did 1 task: "Write the heron page".
+
+Agent · 2 min ago
+Mark read
+Answered (1)

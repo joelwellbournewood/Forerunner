@@ -1,0 +1,347 @@
+Forerunner
+Egrets
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Settings
+Basics
+Your name
+Name
+How your agent and the app address you.
+Save
+Your agent
+
+The name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.
+
+Name
+1 to 60 characters, one line.
+Save
+Accounts and keys
+Claude: connected
+GitHub: not connected
+
+The setup assistant checks a pasted key at once and keeps it in this computer's credential store.
+
+Open the setup assistant
+Which Claude does the work
+
+No Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude
+
+Money, autonomy and quiet hours
+Budget per session
+Egrets
+CHF 5.00
+Change
+
+The most one session on Egrets may spend (CHF 5.00 unless set)
+
+Budget per session
+Herons
+CHF 5.00
+Change
+
+The most one session on Herons may spend (CHF 5.00 unless set)
+
+Monthly spending cap
+CHF 150.00
+Change
+
+The most all your projects together may spend in a month; no model call goes past it.
+
+Chat asks first
+before a stronger model or an answer over CHF 0.10
+Change
+
+Below that it thinks longer when it helps, on the same model.
+
+Default autonomy for new projects
+Standard: routine, reversible actions run; the rest asks you
+Change
+
+New projects start at this level; each project's own level is under Advanced.
+
+Quiet hours
+off
+Change
+
+No notifications and no sessions that start on their own between these times (your local time); off when unset
+
+Sandbox (Docker)
+Docker not running
+
+Full-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.
+
+Docker is installed but not running.
+
+Start Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).
+Click Check again in Settings → Sandbox (Docker).
+Image
+forerunner-runner:local
+Engine
+none usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH
+Check again
+Advancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting
+Claude subscription allowance
+
+Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more.
+
+No Claude subscription is connected. This applies once you add its token under Accounts and keys.
+
+Now: CHF 62.50 a month (the default).
+
+CHF per month
+API-equivalent usage your plan covers each month.
+Save
+What each can do here
+What
+	API key (not saved)	Claude subscription (not saved)
+Read web pages	Yes	Yes
+Search the web	Yes	Yes
+Run commands (its tests)	Yes, in a separate folder; a full review waits for Docker	No
+Ask you while it works	Yes	No: it lists its questions in its report
+What it costs	Money per use	Your plan's limits, no money per use
+Appearance
+Dark mode
+Follow the system
+Light
+Dark
+scope: this device
+Global hotkey
+
+Press it anywhere to bring up Forerunner and start talking to your agent (push-to-talk: press again to send). Without voice it opens the conversation for typing.
+
+unavailable unavailable here: the global hotkey needs the Forerunner desktop app (this page runs in a browser)
+
+Daemon connection
+Status
+connected
+URL
+http://127.0.0.1:49630 from shell
+Token
+present (never shown)
+Realtime
+sse
+Daemon
+v1.0.4 · default · linux · up 20.6 s · updates
+State
+sqlite:/tmp/frbench/review-w8j-chf-budgets/home/data/state.sqlite
+Vault
+file
+Sessions
+0 active
+Sandbox
+process stand-in docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH
+Extensions
+0 enabled open
+This PC
+paired device 01a23eb8-8cc2-7720-a7f3-22645ab8d745: confirms high-risk changes here
+Devices
+Refresh
+Pair a phone
+
+Each phone or web session has its own key. Revoking one refuses it at once; the others keep working.
+
+To pair a phone, Forerunner needs its shared state service first: a small server of yours that this PC and your phone both reach over the internet. It is not part of the app. Until it is set up, the list below shows this PC's own record.
+
+Run the state service on a server you control (a small cloud server, or a computer at home reachable over HTTPS). When you start it, you choose its admin token: a long random password that only Forerunner on your PCs knows.
+Tell this PC the service's address. Forerunner reads it from a setting of your user account called an environment variable: add one named FORERUNNER_STATE_API_URL whose value is the address, for example https://state.example.org. On Windows: open Start, type "environment variables", choose "Edit environment variables for your account", then New. Then quit Forerunner from the tray icon and open it again.
+Paste the service's admin token here. It stays in this computer's credential store and never leaves this PC except to the service.
+Save
+
+Nothing saved yet. It is kept in this computer's credential store as state_api_admin, never in the settings.
+
+The setup guide: what to set up first
+↗
+
+Name	Kind	Paired	Last seen	
+vm this device	Desktop · linux	4 Dec 2026, 01:43	just now	the app runs here
+Sources
+Connect GitHub organisations, accounts, repositories or local folders; a scan proposes one project per repository or folder and never one that exists already.
+
+No sources connected yet.
+
+Kind
+GitHub organisation
+GitHub account
+GitHub repository
+Local folder
+Locator
+the org's login, e.g. acme
+Display name
+Optional.
+Token reference
+A reference to the vault (secret:<name>), never the token itself; default secret:github_token from fr setup.
+Connect source
+Opus fast mode
+
+For urgent work. Off by default. Only API-key runs go fast; a subscription ignores the flag (API only) and every ignored run is noted in the audit log.
+
+Opus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.
+
+Egrets
+off: standard speed and rate
+Turn on
+Herons
+off: standard speed and rate
+Turn on
+Models per agent and specialist
+
+Provider fake · takes no temperature (none is sent, none is shown) · fast mode not available. Defaults come from the effort table or the specialist's registry file. A specialist with no speed mode of its own follows the project's Opus fast mode; standard keeps it standard, and fast applies only where the project allows fast mode. Chat and planning always run at standard speed, so they offer no speed choice. Each row says the highest model it runs at; a project's Highest model (in All settings below) raises it.
+
+Agent or specialist	Model	Effort	Max tokens	Speed mode	Timeout (min)
+Agent · planning
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) effort table	high effort table	16000 effort table	standard (always)	5 effort table
+Agent · chat
+Chat runs at most opus; no setting raises it.
+	haiku (fake-haiku) effort table	low effort table	1024 effort table	standard (always)	0.5 effort table
+Agent · chat, thorough answers
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) effort table	medium effort table	4096 effort table	standard (always)	2 effort table
+Critic · light review
+The critic's model and effort follow the review: one for the light review, one for the full review.
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) effort table	medium effort table	8192 effort table	standard effort table	0.5 effort table
+Critic · full review
+The critic's model and effort follow the review: one for the light review, one for the full review.
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	opus (fake-opus) effort table	high effort table	8192 effort table	standard effort table	10 effort table
+coder
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	45 registry file
+data-analyst
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	40 registry file
+designer
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	30 registry file
+migration-specialist
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	60 registry file
+ops-deploy
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	60 registry file
+researcher
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	high effort table	4096 effort table	standard effort table	40 registry file
+reviewer
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	20 registry file
+science-evaluator
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	40 registry file
+tester
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	30 registry file
+writer-marketing
+Runs at most opus unless a project raises its highest model (Settings, per project: Highest model).
+	sonnet (fake-sonnet) registry file	medium effort table	4096 effort table	standard effort table	30 registry file
+Voice
+not chosen
+Speech recognition
+not checked yet
+Speech
+not checked yet
+GPU
+none found (nvidia-smi not found (no NVIDIA driver))
+
+Installs into /tmp/frbench/review-w8j-chf-budgets/home/data/voice
+
+None
+0 GB on disk · nothing to download
+Turn off
+
+No local speech: voice is off unless a cloud voice provider (Deepgram, Cartesia, ElevenLabs) is set up in Extensions.
+
+CPU
+recommended here
+about 2.3 GB on disk · about 1 GB to download
+Switch to CPU
+
+Works on any PC. Replies start slower: about 1 s before the first spoken word on a desktop CPU.
+
+GPU (NVIDIA)
+NVIDIA only
+about 8 GB on disk · about 4.5 GB to download
+Switch to GPU (NVIDIA)
+
+Fastest replies. Needs an NVIDIA GPU with a current driver; falls back to the CPU, with a warning, when CUDA cannot be used.
+
+The same from a terminal: fr voice install --cpu, --gpu or fr voice remove; fr voice status shows what is installed.
+
+Voice providers in force
+unavailable
+STT
+none
+TTS
+none
+
+install voice in Settings → Voice (no STT provider available: faster-whisper: python3: import faster_whisper failed: ModuleNotFoundError: No module named 'faster_whisper'; deepgram: no value for secret:deepgram_api_key)
+
+Local voice (above) is used unless a cloud voice extension is on in Extensions (voice-deepgram for speech recognition, voice-cartesia or voice-elevenlabs for speech); a cloud one needs its key, typed on its row there. A change applies at the next voice session.
+
+Desktop control: allowed applications
+
+The applications your agent may use when desktop control is on (Extensions). Any other application needs your yes in the Inbox, for one session at a time. Name an application by its program (for example code or firefox) or its window class.
+
+No application yet.
+Allow an application
+Add
+Capabilities
+Email — a mailbox and a sending mode per agent, the limits that stay on, pause, the command audit.
+The browser and desktop control are switched on in Extensions.
+Other settings
+Change a value here or by asking in chat or voice: every route runs the same command, shows the same change card and writes the same entry in Changes.
+Per human
+Scope	Setting	Value	Description	
+you	Where notifications go	This computer (desktop notifications)	The channel your notifications use first (desktop when unset)	Change
+you	Code tasks that need commands	My first choice anyway (on a subscription their tests do not run)	Your first choice anyway (on a Claude subscription they cannot run commands, so their own tests do not run), or the API key, which runs them in the sandbox and costs money	Change
+you	Read urgent notifications aloud	off	Speak urgent notifications through the voice provider while the app is open, outside quiet hours	Change
+you	Monthly critic calibration	on, day 1 at 06:00, up to CHF 12.50, grades the light review	Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 12.50, grading the light review	Change
+you	Model watch evaluations	asks before any paid evaluation; evaluations need a container	Whether the weekly model watch runs its paid eval sets without asking, and whether eval commands may run without a container	Change
+Per project
+Scope	Setting	Value	Description	
+Egrets	Autonomy	Standard: routine, reversible actions run; the rest asks you	Autonomy for Egrets	Change
+Egrets	Project budget	no budget	The most Egrets may spend in all. 0 means no budget: only the monthly cap limits it	Change
+Egrets	Highest model	opus (the default)	The highest model the runs of Egrets may use: specialists, retries, planning and the critic (opus unless set; fable only when set here)	Change
+Egrets	Small-project mode	off	One milestone, a flat task list and the light review for new tasks on Egrets	Change
+Egrets	Monthly handover test	off	Once a month a fresh agent makes a set change on Egrets from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on	Change
+Egrets	When work is ready	Wait for my Start	Wait for my Start (the default), or Start a session by itself when work you make ready on Egrets can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped	Change
+Egrets	Opus fast mode	off	Opus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.	Change
+Egrets	Web pages research may read	any public website	Any public website, or only the websites you list (with their subdomains); never this computer or your home or office network. The agent browser's own site list is separate and changes nothing here. This computer names a proxy for the internet, which Forerunner's page reader does not use yet: where the internet is reached only through it, pages cannot be read here; web search still works	Change
+Egrets	Speed or quality	balanced (0)	Speed versus quality for Egrets: every mode's effort one step down or up	Change
+Herons	Autonomy	Standard: routine, reversible actions run; the rest asks you	Autonomy for Herons	Change
+Herons	Project budget	no budget	The most Herons may spend in all. 0 means no budget: only the monthly cap limits it	Change
+Herons	Highest model	opus (the default)	The highest model the runs of Herons may use: specialists, retries, planning and the critic (opus unless set; fable only when set here)	Change
+Herons	Small-project mode	off	One milestone, a flat task list and the light review for new tasks on Herons	Change
+Herons	Monthly handover test	off	Once a month a fresh agent makes a set change on Herons from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on	Change
+Herons	When work is ready	Wait for my Start	Wait for my Start (the default), or Start a session by itself when work you make ready on Herons can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped	Change
+Herons	Opus fast mode	off	Opus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.	Change
+Herons	Web pages research may read	any public website	Any public website, or only the websites you list (with their subdomains); never this computer or your home or office network. The agent browser's own site list is separate and changes nothing here. This computer names a proxy for the internet, which Forerunner's page reader does not use yet: where the internet is reached only through it, pages cannot be read here; web search still works	Change
+Herons	Speed or quality	balanced (0)	Speed versus quality for Herons: every mode's effort one step down or up	Change
+Change "Project budget" for Egrets
+×
+
+The most Egrets may spend in all. 0 means no budget: only the monthly cap limits it. The same change chat and voice make, with the same change card and the same entry in Changes.
+
+the project budget for Egrets
+medium risk
+this project
+until reverted
+
+no budget → CHF 0.30
+
+Cost impact: CHF 0.30
+
+Undo it from Changes.
+
+Set the project budget for Egrets from no budget to CHF 0.30.
+Undo
+Close
+
+Logged in Changes.

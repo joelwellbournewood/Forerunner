@@ -1,0 +1,7 @@
+Forerunner
+
+Finishing a push to GitHub; Forerunner quits when it is done.
+
+Quitting now stops the push: your work stays on this computer, and your next Start pushes it.
+
+Quit now

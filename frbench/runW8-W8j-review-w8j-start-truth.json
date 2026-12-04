@@ -1,0 +1,70 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "Bench \"review-w8j-start-truth\" ran from worktree /home/user/Forerunner/.claude/worktrees/wf_203c4758-f16-7 at head 289f02c3. Ports: daemon 49632, UI 3232, githost 49652. Options: --provider bench, --users ada, FORERUNNER_CHF_PER_USD=1.25. Project \"Club site\" on ada/shared. Screenshots are in /tmp/frbench/review-w8j-start-truth/steps/.\n\n(A) Default Start\n- The dialog field read 5.00 with \"The project's default is filled in.\"\n- The POST /sessions body carried no budget. The session cap was USD 4.00 / CHF 5.00.\n- Header: \"Done: all 1 task. 1 pull request and the docs one wait for you to merge.\" The Overview listed 2 rows. The counts match.\n\n(B) Double read\n- Opening the Overview from the Inbox sends /summary, /github and /pull-requests twice each, and the first of each is aborted. This is the dev server's StrictMode double mount; one of each is answered.\n\n(C) Failure injection: GitHub cut, then back (scripts/bench/cut.mjs)\n- Cut: the header read \"Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.\" (76 characters). The Overview said \"GitHub did not answer, so the pull requests are not listed. Try again later.\" Next said the kept one \"opens at your next Start once GitHub answers\".\n- GitHub back: the same header beside exactly 2 rows under \"Waiting for you to merge\". The count matches.\n\n(D) Failure injection: GitHub hangs (SIGSTOP on the bench's own github-proxy PID)\n- At 0.7 s and 2.7 s the field was empty, the hint read \"Filling in the project's default\u2026\", and there was no false \"is filled in\" (step 07).\n- After SIGCONT, the field read 5.00 with \"The project's default is filled in.\" The plan named the kept pull request (step 09).\n\n(E) Dialog with a ready task plus a kept pull request (steps 09 to 11, 05 and 06)\n- Plan: 'This session runs \"Write the FAQ page\" (about CHF 0.03). It also opens the waiting pull request of \"Write the contact page\" if GitHub answers; that costs nothing.'\n- Field emptied: \"Left empty, the session runs with the project's default.\"\n- 8 typed: \"The project's default is CHF 5.00.\"\n- POST body: {budgetChfMicro: 8000000}, with no USD.\n- Session cap {6400000, 8000000}. The session page read \"CHF 0.02 of CHF 8.00 (0%)\" and \"You started the session with a budget of CHF 8.00.\" The Start opened #4 (kept) and #5.\n- Header afterwards: \"3 pull requests and the docs one wait for you to merge.\" The Overview listed 4 rows.\n\n(F) Queued Start with CHF 8 while one ran (through the API; the palette did not open in my scripted walk)\n- The second Start returned \"queued\". The first had done the last task.\n- Summary \"Nothing was left to run.\", cap {6400000, 8000000}.\n- Overview Last result: \"Nothing was left to run.\" (step 18). Session page: \"Nothing spent of this session's budget of CHF 8.00\" (step 19).\n\n(G) Daemon restarted at 0.70 (restart-daemon.mjs --env)\n- The CHF-8 session page still read CHF 8.00, and the route cap became {11428571, 8000000} (step 20).\n- The dialog filled 5.00 with \"is filled in\" (step 21).\n- Real daemon: start-check?budgetChfMicro=8000000 returned sessionBudget {11428571, 8000000}; without the parameter, {7142857, 5000000}.\n\nOther results:\n- R.problems was empty. 24 model calls, all the stand-in.\n- I compared the screenshots with core-experience \u00a75: CHF only, no ids, no \"(s)\", status lines at most 80 characters. No breach.\n- Bench stopped with scripts/bench/stop.mjs. All PIDs I started are gone, and /tmp/frbench/review-w8j-start-truth/home is deleted.\n\nSuites on the branch, after stopping the bench, each under flock:\n- lint, typecheck, docs:check: 0 (22 lint warnings, all in files outside the diff).\n- unit: 623 files, 6874 passed.\n- UI vitest: 136 files, 2153 passed.\n- integration: 5 passed, 7 skipped.\n- e2e: 14 files, 28 passed.\n\nThe branch is unmodified. Only the untracked apps/ui/playwright.local.config.ts remains.",
+  "blocking": [
+    {
+      "issue": "Validation rule 3: GET /projects/:id/start-check changed (it now takes a budgetChfMicro query, and the Start dialog sends it every time it opens), but no real-daemon case calls start-check with budgetChfMicro.",
+      "evidence": "server.ts:2090 adds `budgetChfMicro: intQuery(c, \"budgetChfMicro\", ...)`. client.ts:1205 sends it, StartSessionDialog.tsx:388 calls `client.startCheck(projectId, { budgetChfMicro }, signal)`, and fake-daemon.ts:4624 reads it. A grep of apps/ui/test/real-daemon.test.ts finds only `startCheck(id)` and `startCheck(id, { budgetUsdMicro })` (lines 724, 4865, 4923, ...). The new w8j describes (from line 45055) send budgetChfMicro to POST /sessions only. If the query name or its handling drifted on the real daemon, the dialog would silently size the plan and the later/runnable split with the default cap while the fake and every UI test stay green. That is the 'route only in the fake' failure rule 3 exists to catch. The behaviour is correct today: on the bench at 0.70, start-check?budgetChfMicro=8000000 returned {11428571, 8000000}.",
+      "expected": "A case in apps/ui/test/real-daemon.test.ts, in the same commit as any fake change, that calls client.startCheck(projectId, { budgetChfMicro: 8_000_000 }) against a composed daemon at a rate other than 0.80. At 1.25, sessionBudget should be {usdMicro 6_400_000, chfMicro 8_000_000}; at 0.70, {11_428_571, 8_000_000}. The case should also check that the runnable/later split uses that budget, for example a task that fits CHF 8 but not the CHF 5 default is runnable only with the parameter.",
+      "where": "apps/ui/test/real-daemon.test.ts (w8j-start-truth describes, around line 45055); route at packages/runtime/src/daemon/server.ts:2083-2090"
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8i-ma-donecount: the Done line's count equals what the Overview lists under 'Waiting for you to merge'; unopened pull requests are said apart ('M opens later')",
+      "holds": true,
+      "note": "Bench: matched in A, C3 and E6 (1+docs vs 2 rows; 2 vs 2 rows; 3+docs vs 4 rows). The real-daemon donecount case fails on base with a header mismatch."
+    },
+    {
+      "claim": "W8i-ma-prefillwait: the dialog never says the default is filled in while the field is empty; while filling it says 'Filling in the project's default\u2026'",
+      "holds": true,
+      "note": "Bench step D with GitHub hung: field empty plus 'Filling in\u2026' at 0.7 s and 2.7 s, then 5.00 plus 'is filled in'. The UI case fails on base: 'The project's default is filled in.' next to an empty field."
+    },
+    {
+      "claim": "W8i-ma-dialogopens: the plan names every pull request the Start will open (opensAlsoSentence, at most three)",
+      "holds": true,
+      "note": "Bench E1 plan names the kept PR beside the run, and the Start opened it (#4). The real-daemon and two UI cases fail on base."
+    },
+    {
+      "claim": "W8j-chf-queuedstart: the dialog sends the CHF typed; the daemon builds USD at the day's rate for direct, queued and kept starts, and for start-check",
+      "holds": true,
+      "note": "POST body {budgetChfMicro: 8000000} with no USD. Cap {6400000, 8000000} at 1.25 for both the direct and the queued start. The kept start at 0.80 started at 1.25 and 0.70 correctly in the real-daemon case, which fails on base (USD 4000000 vs 6400000; 7142857 vs 11428571). start-check is correct on the bench but lacks a real-daemon case (blocking item)."
+    },
+    {
+      "claim": "W8j-rvchf-sessioncap: the session cap is stored as CHF (migration 0013) and the page and meter say the CHF set, also after a restart at another rate",
+      "holds": true,
+      "note": "After the restart at 0.70 the session page still read CHF 8.00, and the route cap was {11428571, 8000000}. The restart cases are in the real-daemon test; the case fails on base."
+    },
+    {
+      "claim": "W8i-ma-guideexample, W8i-f3-doubleread, W8i-mb-alldone (minor items)",
+      "holds": true,
+      "note": "The guide example now reads 'Done: all 3 tasks. 2 pull requests and 1 task wait for you on the Overview.' The Overview reads once per mount (UI counting case 2 vs 1 on base; the bench shows only the StrictMode abort pair). A Start that waited for a session that did the last task reads 'Nothing was left to run.' (real-daemon case; base said 'Nothing could run: no task is ready.')."
+    },
+    {
+      "claim": "Named tests pass on the branch and the important ones fail on base",
+      "holds": true,
+      "note": "Branch: runtime and state 6 files with 120 tests, UI 5 files with 110 tests, real-daemon w8j plus the Done line 8 tests, all pass. Base source with the branch's tests: all 7 real-daemon w8j cases fail, and all 6 UI cases fail."
+    },
+    {
+      "claim": "Full suites green",
+      "holds": true,
+      "note": "Rerun by me: unit 6874, UI 2153, integration 30 (89 skipped), e2e 28, plus lint, typecheck and docs:check."
+    },
+    {
+      "claim": "No weakened tests; the changed assertions follow the design",
+      "holds": true,
+      "note": "The budgetUsdMicro\u2192budgetChfMicro edits each add not.toHaveProperty('budgetUsdMicro'). closeout-autonomy expects the new sentence. The Done-line strings follow the new forms. The migration lists add 13."
+    }
+  ],
+  "non_blocking": [
+    "plan-approval.ts:374 still starts an approved plan with only `budgetUsdMicro: filing.budget_cap_usd_micro`, while the cloud runner's twin now carries the CHF. startBudgetAt converts it back at the day's rate, so the result is the same CHF up to one micro of rounding. Passing filing.budget_cap_chf_micro would make the one-helper rule hold everywhere.",
+    "The short Done form says '1 pull request opens later' while Next and the long form say 'opens at your next Start once GitHub answers'. Both are true; the short one is vaguer, and the Overview says when.",
+    "Pre-existing since W8h-wr7-doneline (the fixer flagged it too): the docs pull request is folded into the short form's count ('2 pull requests and 1 task wait for you on the Overview').",
+    "With GitHub unreachable, the header still counts 2 waiting while the Overview lists no rows and says GitHub did not answer. The Overview explains the gap, so the count is not false, but the two do not match on screen at that moment.",
+    "The session page status for a Start that found nothing left reads 'Ended: nothing could run', while the Overview's Last result and the summary read 'Nothing was left to run.'. Two wordings for one fact.",
+    "The fix branch does not contain the w8j-quit-wait merge (6afcf07a). git merge-tree shows append-style conflicts in apps/ui/test/real-daemon.test.ts and docs/maintainers/apps.md to resolve at merge.",
+    "While a session runs, Home and the project header offer no Start (the header shows 'Open running session'); the command palette is the only path to the queued Start. Not changed by this branch.",
+    "ADR 0008 says a running session keeps its start USD, but SessionRepo.decode rebuilds budget_cap_usd_micro from the CHF on every read. Enforcement uses the runner's in-memory cap, so the outcome is consistent; the ADR wording could say which figure is read where.",
+    "The bench UI under StrictMode sends each mount-time read twice and aborts the first. This is expected in dev; the production build reads once, which the UI counting case shows."
+  ]
+}

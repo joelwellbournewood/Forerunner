@@ -1,0 +1,106 @@
+diff --git a/packages/billing/src/policy.ts b/packages/billing/src/policy.ts
+index 4cef693a..c1aae7a2 100644
+--- a/packages/billing/src/policy.ts
++++ b/packages/billing/src/policy.ts
+@@ -217,16 +217,16 @@ function monthOf(nowMs: number): string {
+   return new Date(nowMs).toISOString().slice(0, 7);
+ }
+ 
+-/**
+- * The stop a source is at now and its key (CE-2): one key per stop, so an answer given for one
+- * stop never covers the next. The same row gives the same key; a new rest, a new refusal, a
+- * raised allowance or cap, or a new month gives another. Null when the source is not stopped.
+- */
+ /** A limit in a stop key: the CHF set (`chf…`) when there is one, else the stored USD. */
+ function limitKey(chfMicro: number | undefined, usdMicro: number): string {
+   return typeof chfMicro === "number" && chfMicro > 0 ? `chf${chfMicro}` : String(usdMicro);
+ }
+ 
++/**
++ * The stop a source is at now and its key (CE-2): one key per stop, so an answer given for one
++ * stop never covers the next. The same row gives the same key; a new rest, a new refusal, a
++ * raised allowance or cap, or a new month gives another. Null when the source is not stopped.
++ */
+ export function stopOf(
+   source: { kind: BillingSourceKind; limits: BillingSourceLimits },
+   status: BillingSourceStatus,
+diff --git a/packages/capabilities/test/projects-mirror.test.ts b/packages/capabilities/test/projects-mirror.test.ts
+index 0846e328..d887dfae 100644
+--- a/packages/capabilities/test/projects-mirror.test.ts
++++ b/packages/capabilities/test/projects-mirror.test.ts
+@@ -155,6 +155,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
+     claim_expires: null,
+     depends_on: [],
+     budget_usd_micro: 0,
++    budget_chf_micro: 0,
+     est_cost_usd_micro: 0,
+     actual_cost_usd_micro: 1_234_567,
+     owner_agent_id: null,
+diff --git a/packages/commands/test/task-budget-chf.test.ts b/packages/commands/test/task-budget-chf.test.ts
+index 328ad614..b3aa3a70 100644
+--- a/packages/commands/test/task-budget-chf.test.ts
++++ b/packages/commands/test/task-budget-chf.test.ts
+@@ -13,7 +13,7 @@ describe("w8j-chf-budgets, wave 8: the task budget the model passes is the CHF t
+       "The task's own budget in micro-CHF, the CHF amount the person said (CHF 2.40 is 2400000); 0: none of its own. Use this, not budget_usd_micro, for a budget the person gives.",
+     );
+     for (const spec of [taskCreate, taskUpdate]) {
+-      const shape = (spec.params as unknown as z.ZodObject<z.ZodRawShape>).shape;
++      const shape = (spec.params as unknown as z.ZodObject<Record<string, z.ZodType>>).shape;
+       expect(shape.budget_chf_micro?.description, spec.name).toBe(TASK_BUDGET_CHF_PARAM);
+       // A whole number of micro-CHF, none below zero, and optional (USD alone stays accepted).
+       expect(shape.budget_chf_micro?.safeParse(2_400_000).success, spec.name).toBe(true);
+diff --git a/packages/runtime/src/jobs/calibration.ts b/packages/runtime/src/jobs/calibration.ts
+index c7c8a721..bcff453f 100644
+--- a/packages/runtime/src/jobs/calibration.ts
++++ b/packages/runtime/src/jobs/calibration.ts
+@@ -66,7 +66,6 @@ export const DEFAULT_CALIBRATION_SETTINGS: Readonly<CalibrationSettings> = Objec
+   specialists: null,
+ });
+ 
+-/** `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. */
+ /**
+  * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a monthly job's run cap in usd_micro. The
+  * CHF typed in Settings (`budget_chf`) is the cap kept: its USD at `chfPerUsd`, the day's rate.
+@@ -92,6 +91,7 @@ export function jobBudgetUsdMicro(
+     : null;
+ }
+ 
++/** `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. */
+ export function calibrationSettingsOf(
+   prefs: JsonObject | null | undefined,
+   chfPerUsd?: number,
+diff --git a/packages/runtime/src/setup/wizard.ts b/packages/runtime/src/setup/wizard.ts
+index a994e721..6b3b1013 100644
+--- a/packages/runtime/src/setup/wizard.ts
++++ b/packages/runtime/src/setup/wizard.ts
+@@ -71,11 +71,9 @@ export interface SetupConfig {
+    * The subscription's plan allowance the human gave (`--plan-usd-monthly`,
+    * `FORERUNNER_PLAN_USD_MONTHLY` or the interactive question; ADR 0044): USD of
+    * API-equivalent usage per month, the base of the plan usage share. Absent: the default
+-   * (`DEFAULT_PLAN_USD_MONTHLY`) applies at compose. Not a secret.
+-   */
+-  /**
+-   * The plan allowance: `planUsdMonthly` from `fr setup`; with `planChfMonthly` (the CHF set in
+-   * Settings, w8j-chf-budgets) the CHF is the value and the USD it at the day's rate.
++   * (`DEFAULT_PLAN_USD_MONTHLY`) applies at compose. Not a secret. With `planChfMonthly` (the
++   * CHF set in Settings, w8j-chf-budgets) the CHF is the value, and the USD is what it allows at
++   * the day's rate.
+    */
+   subscription?: { planUsdMonthly: number; planChfMonthly?: number };
+   stateUrl: string;
+diff --git a/packages/state/test/schema.test.ts b/packages/state/test/schema.test.ts
+index a0e4cef7..9b2a9994 100644
+--- a/packages/state/test/schema.test.ts
++++ b/packages/state/test/schema.test.ts
+@@ -632,7 +632,10 @@ describe("migrations", () => {
+         (await db.query(`SELECT name FROM sqlite_master WHERE name = 'merge_record'`)).length,
+       ).toBe(0);
+ 
+-      expect(await migrate(db, { clock })).toEqual({ applied: [6, 7, 8, 9, 10, 11, 12], version: 12 });
++      expect(await migrate(db, { clock })).toEqual({
++        applied: [6, 7, 8, 9, 10, 11, 12],
++        version: 12,
++      });
+       expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+ 
+       const repos = createRepos(db, clock);

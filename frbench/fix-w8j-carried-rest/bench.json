@@ -1,0 +1,44 @@
+{
+  "name": "fix-w8j-carried-rest",
+  "daemonUrl": "http://127.0.0.1:49623",
+  "uiUrl": "http://127.0.0.1:3223",
+  "home": "/tmp/frbench/fix-w8j-carried-rest/home",
+  "token": "jNmGd_qdcsdaHNS8g5ZPys6nWa9Pc_5p",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49623,
+  "uiPort": 3223,
+  "pids": {
+    "daemon": 22884,
+    "ui": 19676,
+    "githost": 19230,
+    "githubProxy": 19288
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49633",
+    "via": "http://127.0.0.1:46879",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 22891,
+  "projectsRoot": "/tmp/frbench/fix-w8j-carried-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8j-carried-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8j-carried-rest/daemon.log",
+    "ui": "/tmp/frbench/fix-w8j-carried-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8j-carried-rest/steps",
+  "startedAt": "2026-12-04T11:56:31.020Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T11:57:04.789Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; waited 16 s while it finished push; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-04T11:58:29.795Z"
+}

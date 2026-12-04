@@ -1,0 +1,157 @@
+{
+  "area": "w8j-quit-wait",
+  "branch": "fix/w8j-quit-wait",
+  "head_sha": "b1a1468922e49d02212005d86122a1df2e8bb574",
+  "commits": [
+    {
+      "sha": "7ee9764de7cfbe1537e69d31c0e9aa4936b527d3",
+      "subject": "capabilities, runtime: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush)"
+    },
+    {
+      "sha": "6a856c6b5fc47e676763017d7895425b9136b09b",
+      "subject": "runtime, capabilities: Quit finishes a push or a sync with GitHub first and says so on /shutdown and /health (W8i-cm-quitwait)"
+    },
+    {
+      "sha": "81525167e5afebc025b662639742cc2bfb91c30d",
+      "subject": "desktop: Quit keeps a closing window while the daemon finishes a push or a sync, waits for it, and offers Quit now (W8i-cm-quitwait)"
+    },
+    {
+      "sha": "b1a1468922e49d02212005d86122a1df2e8bb574",
+      "subject": "runtime: after Quit or a crash, the restart's Update names the work kept on this computer, never \"Nothing was left half done.\" (W8i-ma-quitpush, W8i-cm-quitwait)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Quitting during a push to GitHub lost the work. POST /shutdown stopped the run and gave its task back, but `git push` kept going until the shell ended the daemon's process tree. A push that went through was dropped by the runner (the task was no longer in progress). A push that was cut kept nothing. In both cases the next Start reset the branch and ran the specialist again, so the work was paid for twice. Bench walk before the fix: \"Add the page behaviour in script.js\" went from 5 to 10 specialist calls, 26 calls in total.",
+      "u_ids": [
+        "W8i-ma-quitpush"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-quit-wait, wave 8: a push Quit cuts short is kept ... > Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before\" (on base: { hold: false, result: false })",
+      "how": "PrExecutor.executeIn now keeps the work before the push starts (keepAhead). It writes the folder's hold with waitsForGitHub and cutShort, and saves the run's result through the new execute-context keepResult (the runner's keepForReview, with prWaitsForGitHub). This happens before the fetch and again right before `git push`. settleAhead then clears the kept work if the push ends in a state of its own. If the pull request opened, it rewrites the kept work with the pull request. If a stop cut the push, it leaves the work kept, and the run reads killed, never failed. The next Start reviews the kept work with no specialist call, pushes it, and opens its pull request. That line reads '\"X\" has its pull request #N now.', with no \"GitHub answered\" (prOpenedAfterCutLine, WaitingPullRequest.cutShort). Unit cases are in packages/capabilities/test/pr-executor.test.ts \"w8j-quit-wait, wave 8: the work is kept ahead of its push\".",
+      "check_in_the_app": "1. Start a session on a project. 2. While a task's push to GitHub is under way, choose Quit in the tray. 3. Press \"Quit now\" in the small window. 4. Open Forerunner again. The task reads Ready with no pull request. The Inbox Update and the Last result say '\"<task>\" keeps its work on this computer; your next Start reviews it without running it again.' Nothing says it was pushed or opened. 5. Press Start. The task is reviewed with no new coder run (Costs shows no second coder run), its pull request opens, and the line reads '\"<task>\" has its pull request #N now.' A push lasts about a second, so it is hard to catch by hand; the bench walk holds it with a pre-receive hook."
+    },
+    {
+      "problem": "Quit said nothing about what it was doing. /shutdown asked the process to end 100 ms after it answered, whatever was still running, and /health had no way to say \"finishing a push\". A push or a mirror sync with GitHub was cut without a word.",
+      "u_ids": [
+        "W8i-cm-quitwait"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-quit-wait ... > Quit while the push is under way waits for it: /shutdown and /health say it finishes a push in the closing window's words, the process is asked to end only once the push is through, and the next Start reviews it with no specialist call\" (on 7ee9764d: /shutdown's answer had no `finishing`)",
+      "how": "New packages/runtime/src/daemon/closing.ts. Finishing counts each push (the PR executor's whilePushing, plus kept work pushed at a Start) and each sync (manual and scheduled mirror runs). closingHealth gives the words. POST /shutdown begins closing, stops every run as before, answers 202 with finishing (push, sync or null), and asks the process to end only once nothing counted is still running. While closing, GET /health carries closing {finishing, line, quitNow}. For a push: \"Finishing a push to GitHub; Forerunner quits when it is done.\" and \"Quitting now stops the push: your work stays on this computer, and your next Start pushes it.\" For a sync: \"Finishing a sync with GitHub; Forerunner quits when it is done.\" and \"Quitting now stops the sync; Forerunner syncs again when it starts.\" The runner now ends a session whose run comes back after Quit's stop as stopped, never as \"moved while it ran\". The fake daemon answers /shutdown and carries closing in the same way. New tests: packages/runtime/test/closing.test.ts, and the shutdown-route.test.ts case \"finishes a sync with GitHub under way first\".",
+      "check_in_the_app": "1. Start a session. 2. Choose Quit while a task is pushing to GitHub, or while \"Sync now\" is running. Forerunner keeps one small window that says \"Finishing a push to GitHub; Forerunner quits when it is done.\" Under it, the window says what quitting now leaves and shows a \"Quit now\" link. 3. Wait. The window goes, and Forerunner quits once the push is through. On the next start, the pull request is there."
+    },
+    {
+      "problem": "The shell ended the daemon 15 s after Quit (QUIT_TIMEOUT) whatever the daemon was doing, and it hid every window first. The person could not see that Forerunner was still busy, and had no way to quit at once knowing what that leaves.",
+      "u_ids": [
+        "W8i-cm-quitwait"
+      ],
+      "failing_test_before": "apps/desktop/src-tauri supervisor::tests::quit_waits_while_the_daemon_finishes_a_push_and_shows_what_it_waits_for (before, the shell ended the daemon after the quit timeout)",
+      "how": "daemon::Closing reads /health.closing. In supervisor.rs, wait_while_closing (behind the QuitWait trait) has no time limit while the daemon finishes a push or a sync. It shows the daemon's words in one small closing window: windows::show_closing, served by frshell at /closing, with no script and the words escaped as text. The Quit now link is caught by on_navigation and never loaded. It ends the wait, and the daemon is then ended as one that does not go, which leaves the push kept for the next Start (first fix). Once the daemon is finishing nothing, the window goes and QUIT_TIMEOUT counts from then. An older daemon without closing still gets the 15 s. New cargo tests: quit_now_ends_the_wait_for_a_push, an_older_daemon_that_does_not_go_is_ended_after_the_quit_timeout, daemon::tests::health_reads_what_a_closing_daemon_finishes, windows::tests::the_closing_window_says_what_quit_waits_for_and_offers_quit_now, quit_now_is_the_closing_windows_own_link.",
+      "check_in_the_app": "Installed desktop build: 1. Quit while a push or a sync runs. One small \"Forerunner\" window stays and says what it finishes. It waits longer than 15 s if the push takes that long. 2. Press \"Quit now\". Forerunner quits at once. On the next start the task reads Ready, and the Inbox says its work is kept on this computer and that your next Start reviews it without running it again."
+    },
+    {
+      "problem": "After Quit, Quit now or a crash, the restart's Update and the session's Last result said \"Your last session was interrupted when Forerunner closed. Nothing was left half done.\" That was untrue: work was still kept on this computer, and the next Start would review it and open its pull request. Found in the after walk.",
+      "u_ids": [
+        "W8i-ma-quitpush",
+        "W8i-cm-quitwait"
+      ],
+      "failing_test_before": "packages/runtime/test/session-recovery.test.ts \"w8j-quit-wait: a task whose run Quit stopped with its work kept says so, never 'Nothing was left half done.'\" and \"w8j-quit-wait: a task a crash left with its work kept is named once, as kept, not as ready again\"",
+      "how": "recoverInterruptedSessions now passes keptHere to endDeadSession. That names each task the session's runs worked on whose latest work run keeps a review-pending entry of its current attempt (reviewWaitsFor). The new keptHereSentence is used once, in the summary and in the one Update: '\"X\" keeps its work on this computer; your next Start reviews it without running it again.' A kept task is not also called \"ready again\". RecoveredSession gains kept. A person's Stop of a dead session, and another computer's session, do not pass keptHere.",
+      "check_in_the_app": "After either of the Quit steps above, open Inbox. The Update reads 'Your last session was interrupted when Forerunner closed. \"<task>\" keeps its work on this computer; your next Start reviews it without running it again.' The project's Last result says the same."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "The closing window was not seen in a real installed desktop build.",
+      "why": "There is no desktop display or installer on this machine. The cargo tests check the window's HTML, its escaping and the Quit now link. The bench walk rendered the same page (windows.rs closing_html) with the daemon's /health words in Chromium: after-part1-closing-window.png and after-part2-closing-window.png. The owner's install walk should check the real window."
+    },
+    {
+      "problem": "The session itself is still ended by the next start's recovery as \"Interrupted: Forerunner closed while this session ran.\", even when Quit waited for the push and the process ended cleanly.",
+      "why": "The process exits right after the last push settles, before the session's own end is written. The words are now true and name the kept work. Ending the session as \"Stopped when you quit\" before the exit is a separate change and is outside this area's acceptance."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "pass: 624 test files, 6877 tests passed, 7 skipped; lint, typecheck, docs-check (26 files), link-check and secret-scan clean"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "pass: 5 files passed, 7 skipped; 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "pass: 14 files; 28 tests passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "pass: 135 files, 2142 tests"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts (fake-daemon.ts changed)",
+      "result": "pass: 47 passed"
+    },
+    {
+      "command": "cd apps/desktop/src-tauri && CARGO_TARGET_DIR=/tmp/frbench/cargo-target cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
+      "result": "pass: fmt clean, clippy clean, 164 tests passed"
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "nothing found"
+    },
+    {
+      "command": "bench walk before (base e545b9f4) and after (b1a14689): node scripts/bench/start.mjs --name fix-w8j-quit-wait (daemon 49621, UI 3221), scratchpad quit-walk.cjs",
+      "result": "Before: /shutdown answered with no finishing and /health had no closing; the daemon went while the push was held; the next Start ran the specialist again (5 to 10 calls for one task, 26 in total). After: /shutdown answered 202 with finishing \"push\" and /health carried the closing words; the daemon stayed past 20 s while the push was held and went 501 ms after release; PR #4 opened. Quit now left the next task kept with no PR; the next Start reviewed it with no specialist call and opened PR #5 (21 calls in total). The Inbox shows two kept Updates. Bench stopped with stop.mjs and its home deleted."
+    }
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/review-hard-end.test.ts \"the daemon ends hard while the critic reviews: the restart puts the task back to Ready, ...\"",
+      "why": "The restart's summary now names the work kept for the review: '\"X\" keeps its work on this computer; your next Start reviews it without running it again.' It used to say '\"X\" is ready again.', which said nothing of the kept work. The assertion is unchanged otherwise."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts \"the UI client against the real daemon: Quit during 'Being reviewed', then the daemon starts again (stops, L-1)\"",
+      "why": "The Update's expected words changed to the kept sentence for \"Contact page in contact.html\". The case is renamed \"the task reads Ready, the Update says its work is kept for the next Start, which reviews it without running it again\". It now also checks that the next Start makes no specialist call (second.specialistCalls has length 0), as the Update promises. The test is stronger, not weaker."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8j-quit-wait-shots/before/01-before-plan-approved.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/before/02-before-part1-push-held.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/before/03-before-part1-after-restart-overview.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/before/04-before-last-session-ended-overview.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/before/05-before-last-session-ended-tasks.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/before/quit-walk-before.json"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/after-part1-closing-window.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/after-part2-closing-window.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/11-after-kept-updates-inbox.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/12-after-project-overview.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/03-after-part1-quit-waits-past-15-s.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/01-after-plan-approved.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/02-after-part1-push-held.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/04-after-part1-after-restart-overview.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/05-after-part1-after-restart-inbox.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/06-after-part2-push-held.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/07-after-part2-after-quit-now-overview.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/08-after-part2-after-quit-now-inbox.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/09-after-last-session-ended-overview.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/10-after-last-session-ended-tasks.png",
+      "/tmp/frbench/fix-w8j-quit-wait-shots/after/quit-walk-after.json"
+    ]
+  },
+  "new_problems": [
+    "The bench's stopDaemon (scripts/bench/lib.mjs:529) still ends the daemon's process group 10 s after POST /shutdown and ignores /health.closing. A bench stopped while a push is held cuts the push, unlike the desktop shell now. The work stays kept, so nothing is lost. The walk used its own wait and restart-daemon.mjs --hard for Quit now.",
+    "Walk limitation, not a product bug: the walk never pressed \"Set up later\" on the bench home, so most walk screenshots (both before 01-05 and after 01-10) show the setup assistant over the page. The evidence is in each step's .txt (the run bar) and in quit-walk-before.json and quit-walk-after.json (the API and /health). After the walk, 11-after-kept-updates-inbox.png and 12-after-project-overview.png were taken with recorder skipSetup and show the Inbox and the Overview.",
+    "After Quit waited for the push and the process ended cleanly, the next start's recovery still ends the session as \"Interrupted: Forerunner closed while this session ran.\" rather than as a session Quit stopped. The words are true and name the kept work, but \"interrupted\" overstates a clean Quit (quit-walk-after.json, part 1 after restart)."
+  ],
+  "notes_for_other_areas": [
+    "packages/runtime/src/daemon/closing.ts: createFinishing() returns Finishing {around(kind, work), now(), settled(), beginClosing(), closing}; closingHealth(finishing) returns {finishing, line, quitNow}. FINISHING_LINE and QUIT_NOW_LINE hold the exact words. Wrap any new long GitHub write that Quit should wait for in finishing.around(\"push\" | \"sync\", ...); the PR executor takes it as deps.whilePushing.",
+    "GET /health has an optional `closing: { finishing: \"push\"|\"sync\"|null, line, quitNow }` only after POST /shutdown (HealthView in api-types.ts). POST /shutdown's 202 body has a new `finishing` field (DAEMON_ROUTES.shutdown).",
+    "apps/ui/test/fake-daemon.ts: FakeDaemonState.finishing (FinishingKind | null) and FakeDaemonState.closing (set by POST /shutdown) mirror the daemon.",
+    "packages/runtime/src/session/recovery.ts: keptHereSentence(titles) and RecoveredSession.kept (TaskRow[]). endDeadSession(..., { keptHere: true }) names tasks whose work is kept for review (reviewWaitsFor). Only the start's own recovery passes it.",
+    "PrExecutor execute context: optional keepResult(result | null) keeps a run's result ahead of its push. The held file gains cutShort, and WaitingPullRequest.cutShort makes the opened line prOpenedAfterCutLine ('\"X\" has its pull request #N now.').",
+    "Desktop shell: daemon::Closing, supervisor::QuitWait / wait_while_closing, windows::show_closing (frshell://localhost/closing, Quit now link caught in on_navigation). QUIT_TIMEOUT counts only once the daemon finishes nothing.",
+    "Suggested UPDATE-LOG lines: \"2026-12-04 w8j-quit-wait: Quit finishes a push or a sync with GitHub first; one small window says what it waits for ('Finishing a push to GitHub; Forerunner quits when it is done.') and offers Quit now, which says what it leaves (W8i-cm-quitwait).\" / \"2026-12-04 w8j-quit-wait: a push Quit cuts short is kept on this computer; the next Start reviews it with no specialist call and opens its pull request, never paid twice (W8i-ma-quitpush).\" / \"2026-12-04 w8j-quit-wait: after Quit or a crash, the restart's Update names work kept on this computer ('\\\"X\\\" keeps its work on this computer; your next Start reviews it without running it again.') instead of 'Nothing was left half done.'\""
+  ]
+}

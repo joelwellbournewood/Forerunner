@@ -1,0 +1,26 @@
+{
+  "name": "merge-w43a",
+  "daemonUrl": "http://127.0.0.1:49611",
+  "uiUrl": "http://127.0.0.1:3211",
+  "home": "/tmp/frbench/merge-w43a/home",
+  "token": "liqV8zziJiFqCPORevdd-WlB7LMfyf5l",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49611,
+  "uiPort": 3211,
+  "pids": {
+    "daemon": 25129,
+    "ui": 25253
+  },
+  "daemonNodePid": 25136,
+  "projectsRoot": "/tmp/frbench/merge-w43a/home/data/projects",
+  "modelCallLog": "/tmp/frbench/merge-w43a/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-w43a/daemon.log",
+    "ui": "/tmp/frbench/merge-w43a/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-w43a/steps",
+  "startedAt": "2026-12-04T03:19:53.457Z",
+  "stoppedAt": "2026-12-04T03:20:36.270Z"
+}

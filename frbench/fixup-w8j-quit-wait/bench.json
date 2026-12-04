@@ -1,0 +1,39 @@
+{
+  "name": "fixup-w8j-quit-wait",
+  "daemonUrl": "http://127.0.0.1:49641",
+  "uiUrl": "http://127.0.0.1:3241",
+  "home": "/tmp/frbench/fixup-w8j-quit-wait/home",
+  "token": "lzhG42zZ17DOPKceSOWeCbPkEoRCwFAQ",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_GITHOST_POLL_MS": "2000"
+  },
+  "daemonPort": 49641,
+  "uiPort": 3241,
+  "pids": {
+    "daemon": 14143,
+    "ui": 14266,
+    "githost": 13962,
+    "githubProxy": 14012
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49642",
+    "via": "http://127.0.0.1:38465",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 14150,
+  "projectsRoot": "/tmp/frbench/fixup-w8j-quit-wait/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8j-quit-wait/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8j-quit-wait/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8j-quit-wait/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8j-quit-wait/steps",
+  "startedAt": "2026-12-04T05:27:27.613Z",
+  "stoppedAt": "2026-12-04T05:28:09.711Z"
+}

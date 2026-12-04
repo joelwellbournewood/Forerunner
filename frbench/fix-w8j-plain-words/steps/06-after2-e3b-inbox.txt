@@ -1,0 +1,29 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you
+
+Nothing needs you.
+
+Updates
+Mark all read (2)
+
+Notes site: did 5 tasks: "Create the page skeleton in index.html", "Add the page behaviour in script.js", "Style the page in styles.css" and 2 more.
+
+Agent · just now
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Create the page skeleton in index.html" keeps its work in pull request #3; your next Start reviews it without running it again.
+
+Agent · 1 min ago
+Mark read
+Answered (1)

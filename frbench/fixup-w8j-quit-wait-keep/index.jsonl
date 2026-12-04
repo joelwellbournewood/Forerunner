@@ -1,0 +1,3 @@
+{"n":1,"label":"before inbox card","url":"http://127.0.0.1:3241/inbox","time":"2026-12-04T05:27:42.170Z","png":"/tmp/frbench/fixup-w8j-quit-wait/steps/01-before-inbox-card.png","txt":"/tmp/frbench/fixup-w8j-quit-wait/steps/01-before-inbox-card.txt"}
+{"n":2,"label":"before take-out pushing","url":"http://127.0.0.1:3241/inbox","time":"2026-12-04T05:27:42.636Z","png":"/tmp/frbench/fixup-w8j-quit-wait/steps/02-before-take-out-pushing.png","txt":"/tmp/frbench/fixup-w8j-quit-wait/steps/02-before-take-out-pushing.txt"}
+{"n":3,"label":"before after quit","url":"http://127.0.0.1:3241/inbox","time":"2026-12-04T05:27:58.680Z","png":"/tmp/frbench/fixup-w8j-quit-wait/steps/03-before-after-quit.png","txt":"/tmp/frbench/fixup-w8j-quit-wait/steps/03-before-after-quit.txt"}

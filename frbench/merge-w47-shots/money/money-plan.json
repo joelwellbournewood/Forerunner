@@ -1,0 +1,134 @@
+{
+  "chf": "7.30",
+  "steps": [
+    {
+      "what": "autonomy set",
+      "data": "Change \"Autonomy\" for Francs check × Autonomy for Francs check. The same change chat and voice make, with the same change card and the same entry in Changes. the autonomy of Francs check medium risk this project until reverted 2 (Standard) → 1 (Assisted) Undo it from Changes. Set the autonomy of Francs check from 2 (Standard) to 1 (Assisted). Undo Close Logged in Changes."
+    },
+    {
+      "what": "session budget set",
+      "data": "Change \"Budget per session\" for Francs check × The most one session on Francs check may spend (CHF 5.00 unless set). The same change chat and voice make, with the same change card and the same entry in Changes. the session budget for Francs check medium risk every session of Francs check until reverted CHF 5.00 → CHF 7.30 Cost impact: CHF 2.30 Undo it from Changes. Raised the session budget for Francs check from CHF 5.00 to CHF 7.30. Undo Close Logged in Changes."
+    },
+    {
+      "what": "filing session",
+      "data": {
+        "trigger": "message",
+        "status": "stopped",
+        "startedAt": "2026-12-04T14:04:19.675Z",
+        "budgetCap": {
+          "usdMicro": 5840000,
+          "chfMicro": 7300000
+        },
+        "stepCap": 200,
+        "stopReason": "plan_awaiting_approval",
+        "statusText": "Ended with a plan for you to approve"
+      }
+    },
+    {
+      "what": "inbox lines",
+      "data": [
+        "Forerunner",
+        "Francs check",
+        "▾",
+        "Home",
+        "Inbox1",
+        "More ▾",
+        "connected",
+        "Talk",
+        "Ctrl+K",
+        "⚙",
+        "Inbox",
+        "Refresh",
+        "Needs you (1)",
+        "Francs check",
+        "just now",
+        "Assisted mode",
+        "approve this session plan before work starts.",
+        "Details",
+        "Approve",
+        "Starts the session with these tasks, in this order.",
+        "Reject",
+        "Nothing runs; the tasks stay ready and your next session asks again.",
+        "Updates",
+        "No updates.",
+        "Answered (3)"
+      ]
+    },
+    {
+      "what": "plan card options",
+      "data": [
+        "Approve",
+        "Reject"
+      ]
+    },
+    {
+      "what": "plan card text",
+      "data": "Francs check just now Assisted mode approve this session plan before work starts. Details Approve Starts the session with these tasks, in this order. Reject Nothing runs; the tasks stay ready and your next session asks again."
+    },
+    {
+      "what": "follow-up session",
+      "data": {
+        "trigger": "message",
+        "status": "running",
+        "startedAt": "2026-12-04T14:04:25.822Z",
+        "budgetCap": {
+          "usdMicro": 5840000,
+          "chfMicro": 7300000
+        },
+        "stepCap": 200,
+        "stopReason": null,
+        "statusText": "Working"
+      }
+    },
+    {
+      "what": "follow-up session row",
+      "data": {
+        "trigger": "message",
+        "status": "completed",
+        "startedAt": "2026-12-04T14:04:25.822Z",
+        "budgetCap": {
+          "usdMicro": 5840000,
+          "chfMicro": 7300000
+        },
+        "stepCap": 200,
+        "stopReason": "completed",
+        "statusText": "Done"
+      }
+    },
+    {
+      "what": "follow-up session page money",
+      "data": [
+        "Spent of this session's budget",
+        "CHF 0.03 of CHF 7.30 (0%)",
+        "CHF 0.03",
+        "Did 1 task: \"Build the page in index.html, styles.css and script.js\". \"Check that index.html, styles.css and script.js work together\" is ready to continue. CHF 0.03.",
+        "You started the session with a budget of CHF 7.30.",
+        "The coder started \"Build the page in index.html, styles.css and script.js\" (about CHF 0.20).",
+        "The coder finished \"Build the page in index.html, styles.css and script.js\" (CHF 0.01).",
+        "CHF 0.01",
+        "CHF 0.02",
+        "Session over: 1 done. CHF 0.03."
+      ]
+    },
+    {
+      "what": "follow-up session page USD",
+      "data": []
+    },
+    {
+      "what": "shot",
+      "data": "/tmp/frbench/merge-w43d/steps/money-plan-follow-up-session.png"
+    },
+    {
+      "what": "filing session page money",
+      "data": [
+        "Ended with a plan for you to approve",
+        "Nothing spent of this session's budget of CHF 7.30",
+        "The plan waits for your approval in the Inbox; nothing ran. \"Build the page in index.html, styles.css and script.js\" is ready to continue. 1 task waits on other tasks.",
+        "You started the session with a budget of CHF 7.30.",
+        "The plan waits for your approval in the Inbox.",
+        "Ended with a plan for you to approve: nothing done."
+      ]
+    }
+  ],
+  "problems": []
+}

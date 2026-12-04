@@ -1,0 +1,92 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site · session at 15:28
+Done
+Agent
+Open the project
+All sessions
+Steps
+52
+Spent of this session's budget
+CHF 0.07 of CHF 5.00 (1%)
+Pull requests
+"Style the page in styles.css" · pull request #5
+Open
+"Check that index.html, styles.css and script.js work together" · pull request #6
+Open
+"Write the README: what the page does and how to open it" · pull request #7
+Open
+Tasks in this session
+"Add the page behaviour in script.js"
+Done
+CHF 0.01
+"Style the page in styles.css"
+Done
+CHF 0.02
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.02
+"Write the README: what the page does and how to open it"
+Done
+CHF 0.02
+
+Did 4 tasks: "Add the page behaviour in script.js", "Style the page in styles.css", "Check that index.html, styles.css and script.js work together" and 1 more. This session left 4 reviewed pull requests for you to merge. Nothing left. CHF 0.07.
+
+Read aloud
+Details
+Follow
+15:28
+You started the session with a budget of CHF 5.00.
+15:28
+The critic reviews "Add the page behaviour in script.js": its work was done in an earlier session.
+15:28
+The critic accepted "Add the page behaviour in script.js".
+CHF 0.01
+15:28
+Pull request #4 waits for you to merge it: press Merge on the Overview.
+15:28
+The designer started "Style the page in styles.css" (about CHF 0.13).
+15:28
+Changed styles.css, in pull request #5.
+15:28
+The designer finished "Style the page in styles.css" (CHF 0.01).
+CHF 0.01
+15:28
+The critic accepted "Style the page in styles.css".
+CHF 0.01
+15:28
+Pull request #5 waits for you to merge it: press Merge on the Overview.
+15:28
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+15:28
+Changed checks/check-that-index-html-styles-css-and-scr.md, in pull request #6.
+15:28
+The tester finished "Check that index.html, styles.css and script.js work…" (CHF 0.01).
+CHF 0.01
+15:28
+The critic accepted "Check that index.html, styles.css and script.js work…".
+CHF 0.01
+15:28
+Pull request #6 waits for you to merge it: press Merge on the Overview.
+15:28
+The writer started "Write the README: what the page does and how to open it" (about CHF 0.10).
+15:28
+Changed README.md, in pull request #7.
+15:28
+The writer finished "Write the README: what the page does and how to open it" (CHF 0.01).
+CHF 0.01
+15:28
+The critic accepted "Write the README: what the page does and how to open it".
+CHF 0.01
+15:28
+Pull request #7 waits for you to merge it: press Merge on the Overview.
+15:28
+Session over: 4 done. CHF 0.07.

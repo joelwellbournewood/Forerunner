@@ -1,0 +1,72 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "Bench \"review-w8j-chf-budgets\" (daemon 49630, UI 3230, --provider bench, FORERUNNER_BENCH_USAGE=heron:40000). Every money figure was read through the UI with Playwright (recorder.cjs). Each step was screenshotted and I looked at the shots.\n\n1) Old store. I set up a store with the BASE code (3ca9f16b) at FORERUNNER_CHF_PER_USD=0.80, using the --subscription stand-in. Through Settings and New task I set: project \"Budgets\" CHF 20, \"Bird notes\" CHF 0.06, session budget CHF 8, monthly cap CHF 120, calibration run cap CHF 6, handover test CHF 4 (turned on), allowance CHF 160, task \"Write the menu page\" CHF 2.\n- Base code reopened at 1.25 showed the bug: project CHF 31.25, Bird notes CHF 0.09, task CHF 3.13 (Edit field 3.13), calibration \"up to CHF 9.38\", allowance CHF 250.00.\n- Fix code (e545b9f4) opened the same store at 1.25, upgraded it through migration 0012 and read every figure as set: Settings rows CHF 20.00 / 0.06 / 8.00 / 120.00, calibration \"up to CHF 6.00\", handover budget_chf 4, \"Now: CHF 160.00 a month.\" (config.json gained planChfMonthly 160). Tasks row \"CHF 2.00 budget\", drawer \"budget CHF 2.00\", Edit field 2.00. Start dialog \"Session budget (CHF) 8.00 ... Left this month: CHF 120.00\". The start-check session budget was {6.4M USD, 8M CHF}.\n\n2) Edit path at 1.25. Drawer Edit to 2.50 saved \"Changed ... budget to CHF 2.50\", stored as {usd 2.0M, chf 2.5M}. Undo gave \"Undone ... as it was\", back to CHF 3.00 from my earlier edit. New task at CHF 1.50 stored {1.2M, 1.5M}.\n\n3) Stop at 1.25 with project budget CHF 0.06 (failure injection: a budget below the task estimate). Session ended \"Ended before the project's budget ran out\". The log says the task \"stopped at the project's budget of CHF 0.06: it spent CHF 0.00\". The Inbox card and the Updates line both say CHF 0.06. The old code would have stopped at CHF 0.09 here.\n\n4) Restart on the same store at 0.70 and at 0.80, Read phase each time. Every figure stayed the same: project CHF 20 (USD 28.57 / 25.00), Bird notes 0.30 after a raise through the Settings card \"CHF 0.06 -> CHF 0.30\", tasks CHF 3.00 / 1.50, session 8, monthly 120, calibration 6, handover 4, allowance 160 (USD 228.57 / 200).\n\n5) Fresh bench without the subscription stand-in at 1.25, sessions that really spend. Shots 01-12 in /tmp/frbench/review-w8j-chf-budgets/steps:\n- Task budget CHF 0.20 typed in New task: spent CHF 0.17, Done.\n- Project budget CHF 0.30 set in Settings: the session spent CHF 0.28 in total. It stopped \"at the project's budget of CHF 0.30, less the CHF 0.04 kept for its review\". Inbox card \"paused before the project's budget ran out\".\n- Session budget CHF 0.40 typed in the Start dialog: CHF 0.34 of CHF 0.40 spent; \"Left for next time ... this session's CHF 0.40 was used\".\n- Task budget CHF 0.12: spent CHF 0.11, \"paused at its budget of CHF 0.12\". Inbox \"Continue (CHF 0.12 more)\".\n\n6) Restart at 0.70 (shots 13-17). The paused task still reads \"of CHF 0.12 budget\" and the card still reads \"Continue (CHF 0.12 more)\". Pressing Continue stored exactly CHF 0.24 ({usd 342857, chf 240000}). The continuation finished at CHF 0.19 in total, inside CHF 0.24.\n\nWriting rules (design section 5): every money figure on these screens is CHF. No USD, no ids, no raw states. The only path shown is the existing workspace path.\n\nThe bench was stopped with stop.mjs --clean, and the home was deleted. I left only the steps folder and bench.json.\n\nSuites, run one at a time under flock with the bench stopped, all green:\n- pnpm check: 623 files, 6867 tests, docs/links/secrets ok\n- apps/ui vitest: 135 files, 2140 tests\n- pnpm test:integration: 5 passed, 7 skipped\n- pnpm test:e2e: 14 files, 28 tests\n- pnpm test:injection: no failures\n- state-api: 14 files, 186 tests\n- Playwright with the local config: 47 passed (config file removed afterwards)\n- Private Postgres 16: packages/state migrations and postgres integration tests passed (78 tests). I also ran migration 0012's Postgres SQL by hand on sample v11 rows: pair 20000000 kept; rate 1.25 gives 12500000; plain 3750000 gives 3000000; a string \"abc\" in budget_chf_micro falls through without error to 4000000; no budget stays 0; task 2500000 gives 2000000. The server was stopped through its own data dir, its PID confirmed gone, and the dir deleted.\n\nThe worktree stayed clean at e545b9f4. The desktop shell is untouched by the diff.",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "Named tests pass on the fix branch",
+      "holds": true,
+      "note": "Unit 117/117 across the 6 named files, the real-daemon 'w8j-chf-budgets, wave 8' describes 7/7, state-api 2, e2e 05-budget 2. The full suites are green too."
+    },
+    {
+      "claim": "The important cases fail on base 3ca9f16b",
+      "holds": true,
+      "note": "With the sources reverted to base, all 7 real-daemon w8j cases fail; the stop case fails with 'expected 75000 to be 48000', and the allowance, calibration and old-store cases fail too. Also failing on base: estimate-read-scope, state budget-chf store/migration, plan-allowance 2 of 3, task-budget-chf, state-api routes.test, and one billing policy case. The cases the fixer called guards pass on base as stated: budget-pause wrap-up at 3 rates, cutround, push.test, one policy case, one plan-allowance case, and the pure budgetAt/budgetWrite cases."
+    },
+    {
+      "claim": "Project and task budgets are kept as the CHF set (migration 0012), with USD built at the day's rate by one helper",
+      "holds": true,
+      "note": "Bench: the same store read CHF 20 / 2.00 / 3.00 / 1.50 at 1.25, 0.70 and 0.80, and the USD followed the rate."
+    },
+    {
+      "claim": "An old store upgrades and shows every figure it showed (allowance from the audit row, job run caps at 0.80)",
+      "holds": true,
+      "note": "A base-written store at 0.80, opened at 1.25 and 0.70, read calibration CHF 6, handover CHF 4 and allowance CHF 160 (config.json gained planChfMonthly 160). Base code at 1.25 read 9.38 / 6.25 / 250."
+    },
+    {
+      "claim": "No session, task or project spends more CHF than its budget at another rate",
+      "holds": true,
+      "note": "Bench at 1.25: task CHF 0.12 spent 0.11; project CHF 0.30 spent 0.28; session CHF 0.40 spent 0.34. After Continue at 0.70 the task reached CHF 0.24 and spent 0.19."
+    },
+    {
+      "claim": "Budget card Continue adds the CHF the card named, at the card's rate",
+      "holds": true,
+      "note": "The card was built at 1.25 and answered at 0.70. 'Continue (CHF 0.12 more)' set chf 240000 exactly."
+    },
+    {
+      "claim": "Migration 0012 works on both dialects",
+      "holds": true,
+      "note": "SQLite is covered by the unit tests. Postgres: the integration tests pass and my manual data run gave the expected fills."
+    },
+    {
+      "claim": "W8i-mb-cutround: the cut-replies figure is the exact sum, rounded once",
+      "holds": true,
+      "note": "The case uses 2 cuts rather than 3; the fixer justified this, and the sum is exact micro-USD with one rounding on the card."
+    },
+    {
+      "claim": "W8i-mb-estscope: a GET's estimate read ends with its answer",
+      "holds": true,
+      "note": "estimate-read-scope.test.ts fails on base and passes on the fix."
+    },
+    {
+      "claim": "ADR 0008 amended twice and the user guide says it",
+      "holds": true,
+      "note": "The amendments of 2026-12-03 and 2026-12-04 list the limits that stay USD. The user guide has the sentence about the CHF set."
+    },
+    {
+      "claim": "Changed existing tests keep their intent",
+      "holds": true,
+      "note": "These tests now set CHF or check version 12, and assert the same visible results: settings.test.tsx, start-tests-w8h, tasks, words-fake-money, schema/migrations, projects-mirror, security-daemon, brief-person-note."
+    }
+  ],
+  "non_blocking": [
+    "validation.md rule 3 (fake updated in the same commit) is met only across the whole branch, not per commit. 3448ca41 changed POST /projects, POST /projects/:id/tasks and PUT /tasks/:id to take budgetChfMicro (server.ts, api-types.ts). The fake daemon was updated in 6710d87a and the real-daemon cases came in 3ab5f0b0. The end state is consistent.",
+    "Defaults the person never set still change with the rate, as the ADR documents. The calibration description reads 'up to about CHF 12.50' at 1.25, 'about CHF 7.00' at 0.70 and 'about CHF 8.00' at 0.80, right beside the set 'up to CHF 6.00'. An unset handover row's stored budget_chf reads 6.25 at 1.25, 3.5 at 0.70 and 4 at 0.80.",
+    "The Monthly handover test row in Settings says only 'on, day 1 at 07:00' and never shows its CHF cap. The calibration row shows 'up to CHF 6.00'.",
+    "The Start dialog's session budget, and a session's own budget_cap_usd_micro, stay USD (documented). A started or kept session re-reads its typed CHF at a new rate after a restart, and a kept Start keeps its USD.",
+    "Spent amounts are USD shown at the day's rate, so a paused task read 'CHF 0.11 of CHF 0.12' at 1.25 and 'CHF 0.06 of CHF 0.12' at 0.70. This follows ADR 0008, but the person sees the spent figure move while the budget holds.",
+    "A key's monthly cap (limits.monthlyChfMicro) has no screen or writer yet (documented).",
+    "Migration 0012's Postgres SQL has no data case in the repo; the integration tests only run it on a v1 store with no budgets. A Postgres row case in migrations.integration.test.ts would lock the fill. My manual run on Postgres 16 gave the right figures.",
+    "With --subscription the bench stand-in cannot run work. A Bird notes session stopped 'Stopped to wait for a Claude credential', which scripts/bench/README.md documents; the spend checks were walked on a bench without it."
+  ]
+}

@@ -513,6 +513,22 @@
     {
       "id": "W8i-rt-changelog",
       "note": "UPDATE-LOG and CHANGELOG lines for w8i-redo-tests (tests, CI and scripts only; the Desktop app workflow now runs the UI unit tests in their own job; the docs check finds its base and fails without one): see /tmp/frbench/runW8-W8i-fix-w8i-redo-tests.json notes_for_other_areas and the review's claims_checked. (w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8j-quit-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines for w8j-quit-wait: see /tmp/frbench/runW8-W8j-fix-w8j-quit-wait.json notes_for_other_areas item 6 (three suggested UPDATE-LOG lines: Quit finishes a push or sync first with one small window and Quit now; a push Quit cuts short is kept and finished at the next Start, never paid twice; the restart's Update names work kept on this computer). (w8j-quit-wait rest)"
+    },
+    {
+      "id": "W8j-quit-ownerwalk",
+      "note": "Owner's install walk (before release): the closing window was never seen in a real installed desktop build (no display here; the cargo tests check its HTML and the bench rendered the same page in Chromium). Add to the U-entry's 'Check in the app' steps: start a task that pushes to GitHub, press Quit while it pushes: one small window says 'Finishing a push to GitHub; Forerunner quits when it is done.' with Quit now; Forerunner quits by itself when the push is done; the next Start opens the pull request without running the task again. (w8j-quit-wait rest)"
+    },
+    {
+      "id": "W8j-st-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines for w8j-start-truth: /tmp/frbench/runW8-W8j-fix-w8j-start-truth.json notes_for_other_areas items 10 (UPDATE-LOG) and 11 (four CHANGELOG lines: header counts only pull requests waiting for your Merge; Start dialog says when it is filling in and names the waiting pull requests a Start opens; a session's budget stays the CHF you typed; 'Nothing was left to run.'). Migration 0013-session-cap-chf. (w8j-start-truth rest)"
+    },
+    {
+      "id": "W8j-fxcr-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines for w8j-carried-rest: /tmp/frbench/runW8-W8j-fix-w8j-carried-rest.json fixed (14 items, all 11 never cut) and notes_for_other_areas (12). CHANGELOG lines: a red Desktop app run hands over no installers; the connection pill says 'not connected' as soon as the service stops; the monthly jobs' default run caps (CHF 8.00, CHF 4.00) and the allowance typed at fr setup are CHF, their USD at the day's rate; an approved plan runs on its filing session's CHF; Quit writes the end of the session it stops ('Stopped: Forerunner was closed.'), finishes a cut push even with no critic, never keeps a push GitHub refused as cut short, and waits for a merge, a new repository, the plan's documents and a take-out. No new migration (0012's Postgres fill case only). (w8j-carried-rest rest)"
     }
   ]
 }

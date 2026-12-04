@@ -1,0 +1,19 @@
+{
+  "label": "setup125",
+  "at": "2026-12-04T14:08:40.381Z",
+  "api": {
+    "subscription": true,
+    "usdMonthly": 128,
+    "chfMonthly": 160,
+    "chfPerUsd": 1.25,
+    "origin": "config",
+    "overridden": false,
+    "stopShare": 0.95
+  },
+  "ui": {
+    "planAllowance": "Claude subscription allowance Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more. Now: CHF 160.00 a month. CHF per month API-equivalent usage your plan covers each month. Save",
+    "field": "160",
+    "shot": "/tmp/frbench/merge-w43d/steps/allowance-setup125.png"
+  },
+  "usd": []
+}

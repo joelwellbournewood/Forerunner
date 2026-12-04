@@ -616,6 +616,152 @@
       "never_cut": true,
       "text": "Possibly a false sentence the person reads (never cut; pre-existing): after task A's pull request was closed and task B's merged on GitHub (A's change reached main through B), the Overview's Last result still says 'This session left 2 reviewed pull requests for you to merge' (area 8 review, walk C, screens 22 and 25). W8d's L4i-left-9 added a 'Since then' line for closed records (packages/runtime/src/daemon/views.ts mergedSinceLine; merged and merged_through counted). Walk this case on the bench: if no 'Since then' line says what happened to both (#A closed without merging, #B merged), or the paragraph can be read as two still waiting, fix it so the Last result says what is true now, with an exact-text case (views test and a UI case) for closed + merged, merged_through, and both closed.",
       "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8j-chf-queuedstart",
+      "area": "w8j-start-truth",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2): the Start dialog's session budget is still sent as USD worked out at the page's rate (budgetUsdMicro on POST /sessions), and a start the app keeps for later (a queued or kept start) keeps that USD, so a session queued at one rate and started after a rate change runs on a USD that is no longer the CHF the person typed. ADR 0008's w8j-chf-budgets amendment lists this under 'Limits that stay as they were'; that limit ends here. Fix: the Start dialog sends the CHF typed (budgetChfMicro, as New task and Edit already do since 6710d87a); POST /sessions and every kept or queued start keep the CHF and build the USD at the rate of the moment the session starts (one helper, packages/state/src/budget-chf.ts budgetAt/budgetWrite, or the billing default-cap helper); a start an earlier version kept with USD only reads at BUDGET_FILL_CHF_PER_USD as migration 0012 does. Failing-first cases: a start queued at 0.80 with CHF 8.00 typed and started at 1.25 and at 0.70 runs on CHF 8.00 (USD 6.40 / 11.43), real-daemon and fake daemon kept in step; amend ADR 0008 (remove the limit line) and the user guide if it says otherwise.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "id": "W8j-chf-jobdefaults",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2 and the W8i-chf-sessiondefault rule): the default run caps of the monthly calibration and the handover test are still USD constants (USD 10 and USD 5), so when the person has not set one its words move with the rate: at 1.25 Settings says 'Once a month the critic is graded ... up to about CHF 12' (12.50) and at 0.70 about CHF 7.00, beside a set value that stays (after-walk /tmp/frbench/fix-w8j-chf-budgets-shots/after/25-after-125-settings-money.txt). Make the defaults CHF constants (CHF 8.00 and CHF 4.00) with the USD built at the day's rate, as the session default CHF 5.00 is (defaultSessionCapUsdMicro); jobRunChf / jobBudgetUsdMicro in packages/runtime/src/jobs/calibration.ts read them; Settings, the job's run and the daemon's /settings say the same CHF at 0.70, 0.80 and 1.25 (failing-first, exact text); ADR 0008 and the user guide say the defaults are CHF.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "id": "W8j-chf-setupallowance",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2): a plan allowance or a key's monthly cap that comes from the setup question (or the CLI setup paths) is still kept as USD and said at the day's rate (ADR 0008 w8j amendment, 'Limits that stay as they were'), so the CHF the person reads moves with the rate until they save it again in Settings. Find every setup path that asks the person for an allowance or a cap (packages/runtime/src/setup, apps/cli setup, the onboarding screens): where the person types an amount, keep the CHF typed (planChfMicro / monthlyChfMicro, planChfMonthly in config.json) and build the USD at the day's rate; where the question asks in USD, ask in CHF (design: money is shown in CHF). FORERUNNER_PLAN_USD_MONTHLY stays an operator's explicit USD (say so in the ADR). Failing-first: an allowance typed at setup at 0.80 reads the same CHF at 1.25 and 0.70 in Settings and on the plan card; ADR 0008's limit lines updated.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "id": "W8j-rvchf-sessioncap",
+      "area": "w8j-start-truth",
+      "after": "W8j-chf-queuedstart",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2), with W8j-chf-queuedstart: a session's own cap (sessions.budget_cap_usd_micro) is kept as USD, and the review saw a started or kept session's cap re-read at a new rate after a daemon restart. Write the failing-first case first (start a session with CHF 8.00 typed at 0.80, restart the daemon at 1.25 and at 0.70 while it runs or waits, read the session's cap in the session page, the run bar and the start check, and where it stops): the cap must stay the CHF typed at every rate, its USD built at the day's rate (keep the CHF beside the USD on the session row, or the one helper in packages/state/src/budget-chf.ts). If the case already passes on the area's base, say so with the case and keep it as a guard.",
+      "note": "(w8j-chf-budgets review rest)"
+    },
+    {
+      "id": "W8j-rvchf-pgfill",
+      "area": "w8j-carried-rest",
+      "after": "W8j-chf-setupallowance",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of money (never cut): migration 0012's Postgres SQL has no data case; the integration tests only run it on a v1 store with no budgets (the review checked the fill by hand on Postgres 16). Add a Postgres row case in packages/state/test/migrations.integration.test.ts: a store at v11 with a project budget and a task budget (USD only, with and without the W8i settings pair and the row's stored rate) migrates to the same CHF as the SQLite case (from the pair, else the row's rate, else 0.80).",
+      "note": "(w8j-chf-budgets review rest)"
+    },
+    {
+      "id": "W8j-quit-interrupted",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A sentence the person reads that overstates what happened (never cut): after Quit waited for a push and the process ended cleanly, the next start's recovery still ends the session as 'Interrupted: Forerunner closed while this session ran.' (quit-walk-after.json, part 1 after restart; w8j-quit-wait not_done). The process exits right after the last push settles, before the session's own end is written. Fix: when Quit (POST /shutdown) stops a session, write its end as stopped by Quit ('Stopped when you quit.' or the words design section 5 gives) before the process exits, so the restart's Update, the Sessions row and the session's Last result say the person quit, and keep 'Interrupted' for a crash or a hard end; Quit now keeps its own true words (what it leaves). Failing-first cases: a session runtime case (clean Quit vs hard end) and a real-daemon case through the UI client reading the Update and the Sessions row.",
+      "note": "(w8j-quit-wait rest)"
+    },
+    {
+      "id": "W8j-rvquit-nocritic",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; review NB2): with no critic configured, the PR executor's keepResult keeps nothing, so a task Quit cut short is run again at the next Start (building on its work in progress) and paid for twice. Keep the run's result ahead of its push whether or not a critic is set (the held file as with a critic), so the next Start pushes it without a second specialist run; failing-first runtime case with no critic configured (count the specialist calls) and the user-guide Quit paragraph true for both set-ups.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "id": "W8j-rvquit-failedpush",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; review NB3): a push that fails for another reason (refused, no access, a conflict) after a stop or Quit reads as 'killed' and is kept, so the next Start pays for a critic review and then the push fails again. Keep only a push Quit or a stop actually cut (the process signal, not any failure); a push refused for another reason takes the existing refused-push path (its words and holds) with no second review; failing-first case for a refused push after a stop.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "id": "W8j-rvquit-heldwrites",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's work (never cut; review NB1 and the fixup's not_done): four GitHub writes are held by Quit for at most 8 s and then cut with no word: a Merge pressed in the app (pullRequests.idle) and the approvals sync's mergeApproved; repo.create (RepoProposals; a cut one is refused as existing when retried); the intake docs pull request (writeDocsAsPullRequest; not written again at the next start); and a Take this work out pressed on a Tasks row (not taken up again; the row offers the button again). For each one: either make it finish at the next start (then count it with finishing.around and its true Quit now words), or have Quit say what it leaves (the closing words and the restart's Update name it and what the person does next: 'Press Merge again', 'Take this work out again', the docs pull request offered again), and make a cut repo.create's retry find the repository it made instead of refusing. Failing-first cases per write (shutdown-route with the real call in flight) and the user guide's Quit paragraph true for all of them.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "id": "W8j-rvst-planapproval",
+      "area": "w8j-carried-rest",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; review NB0): plan-approval.ts about line 374 starts an approved plan with only budgetUsdMicro: filing.budget_cap_usd_micro, while the cloud runner's twin carries the CHF. startBudgetAt turns it back at the day's rate, so today the result is the same CHF to within one micro, but it breaks the one-helper rule (a session's budget is the CHF the person set). Pass filing.budget_cap_chf_micro (budgetChfMicro) to startBudgetAt; a case that approves a plan at 1.25 and reads the session's CHF cap exactly.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "id": "W8j-rvst-nothingran",
+      "area": "w8j-plain-words",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A status line that says something else happened (never cut; review NB4): a Start that found every task done ends with the session page's status 'Ended: nothing could run', while the Overview's Last result and the summary say 'Nothing was left to run.' 'Nothing could run' is the wording kept for a project with open tasks that cannot run (session/result.ts), so here it reads as a problem. One sentence for one fact: the session page says 'Ended: nothing was left to run' (or the summary's words); a real-daemon case through the client for the session page's status.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "id": "W8j-fxst-floorfirst",
+      "area": "w8j-plain-words",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; seen by the w8j-start-truth fixup on the bench at 0.70): the start check's workBudget CHF reads 3_999_999 and 6_399_999 because its USD is floored first (5_714_285 and 9_142_856) and then converted back. formatChf rounds to the cent, so the dialog still says CHF 4.00 and CHF 6.40 and no screen is wrong today, but a CHF figure built back from a floored USD can fall one micro short of what the person set. Build the CHF figures the start check returns from the CHF (the budget's CHF less the reserve's CHF), not back from the floored USD; a case at 0.70 that reads workBudget.chfMicro exactly (4_000_000 and 6_400_000).",
+      "note": "(w8j-start-truth fixup rest)"
+    },
+    {
+      "id": "W8j-mg3-startedline",
+      "area": "w8j-plain-words",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money and a false sentence (never cut; seen by merge-3's old-store check): a session started before migration 0013 has a started event that carries only budgetCapUsdMicro, so its first feed line 'You started the session with a budget of CHF X' converts that USD at the day's rate (startedCapChf in packages/runtime/src/daemon/event-lines.ts). A CHF 7 session started at 0.80 reads 'CHF 10.94' at 1.25 and 'CHF 6.13' at 0.70, while the meter beside it reads CHF 7.00 at every rate. The person set CHF 7. For such events read the session row's budget_cap_chf_micro (filled by 0013), and keep the day's-rate fallback only where no row CHF exists; a case with an old started event (USD only) read at 1.25 and 0.70 that reads 'CHF 7.00' exactly, and the ADR 0008 amendment point 4 sentence updated to say the row's CHF comes first.",
+      "note": "(w8j-start-truth merge rest)"
+    },
+    {
+      "id": "W8j-fxcr-stalerun",
+      "area": "w8j-plain-words",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A false sentence after Quit (never cut; seen by the w8j-carried-rest fix on the bench, not fixed): with the app still open after Forerunner was closed, the project page's header reads 'Ready: 1 task. Sessions are stopped.' and Last result reads 'Stopped: Forerunner was closed.', yet Working now and the run bar still show 'Notes site two · picks the next task, just started' with a red Stop button, while the pill says 'not connected'. The store has that session ended (killed at 11:57:41, Quit summary). The run bar's re-read on session.ended seems to lose the race with the process exit, and a disconnected page keeps its last running rows. When the stream drops with the service stopped, the page must not show a running session as running: re-read once the service answers, or mark the rows 'not known while Forerunner is closed'; a real-daemon case through the client that quits during a run and reads Working now and the run bar (after-shot /tmp/frbench/fix-w8j-carried-rest-shots/after/08-after-c-daemon-stopped-app-still-open.png).",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "id": "W8j-rvcr-mergequit",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A false record after Merge then Quit (never cut; review NB2): POST /shutdown's kill.stop revokes the capability tokens before Quit waits. GitHub completes the merge, but the daemon then logs 'merge in the app failed: capability token revoked' and writes the record as waiting_checks with '#3 merges when its checks pass.'. Until the next start's first watcher poll (about 60 s on the bench), the task's reason stays 'PR left open for you' and Last result has no 'Since then' line, while the pull request is merged. Revoke after the wait, or record from GitHub's answer, so Quit's 'quits when it is done' is true in the app's own record; the real-daemon case must stop calling retryWaiting by hand after the restart and read the record the person sees.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "id": "W8j-rvcr-allowdefault",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; review NB5, sibling of W8j-chf-jobdefaults): the subscription allowance default is still the USD 50 constant said at the day's rate. Settings reads 'Now: CHF 62.50 a month (the default).' at 1.25 and 'CHF 40.00' at 0.80, and fr setup asks 'about CHF 40.00 a month at today's rate'. Under ADR 0008 point 2 (a budget the person sets or is offered is CHF) make the default a CHF constant (like DEFAULT_CALIBRATION_RUN_CHF), its USD at the day's rate; a dated ADR 0008 amendment line; cases at 0.80 and 1.25 that read the same CHF in Settings and the setup question; an old store whose default was never set reads the CHF constant.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "id": "W8j-rvcr-macosstep",
+      "severity": "docs",
+      "never_cut": true,
+      "text": "A false step in a check the owner walks (never cut; review NB4): the W8i-rv8-redinstallers U-entry's 'Check in the app' step names desktop-macos-latest, but the Desktop app matrix has only ubuntu-22.04 and windows-latest, so a green run lists two desktop-* artifacts (desktop-ubuntu-22.04, desktop-windows-latest). Name the artifacts the run makes; check docs/requirements.md and release.md say the same.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "id": "W8j-mg4-loglines",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; seen by merge-4's money check): a session page's log lines convert the USD recorded with each line at today's rate (packages/runtime/src/daemon/event-lines.ts: 'Money is CHF at the day's rate'), while ADR 0008 point 2 says CHF totals never change retroactively because the rate used is stored with the entry. After a move from 1.25 to 0.70 the same page shows the header 'CHF 0.03 of CHF 7.30' and summary 'CHF 0.03' beside 'The critic accepted ... CHF 0.01' (was CHF 0.02) and 'Session over: 1 done. CHF 0.02.' (was CHF 0.03); the started line's estimate moved from 'about CHF 0.20' to 'about CHF 0.11'. Each money line reads the CHF stored with its entry (or the entry's stored rate), never today's rate; the started-line estimate likewise. W8j-mg3-startedline (in w8j-plain-words) changes the same file for the started line's budget: build on what it merged. Cases: a session whose lines were written at 1.25, read at 0.70, every CHF figure on the page unchanged (shots /tmp/frbench/merge-w47-shots/money/money-r125plan-plan-session.png and money-r070-plan-session.png). The same holds for every spent figure, not only the log lines: ADR 0008 point 2 says each ledger entry stores usd_micro, chf_micro and rate_chf_per_usd and that CHF totals never change retroactively, yet a paused task reads 'CHF 0.11 of CHF 0.12' at 1.25 and 'CHF 0.06 of CHF 0.12' at 0.70 (w8j-chf-budgets review walk). W8j-rvchf-spentrate (w8j-plain-words, 0e82d33d) wrongly took that as following ADR 0008 and wrote in docs/user-guide.md's money section that what you spent 'is shown in CHF at today's rate, so it can change a little from day to day': once spent figures read the stored CHF, that sentence must say the opposite (what you spent is shown in CHF at the rate of the day it was spent and does not change; your budgets stay as you set them), and the ADR 0008 amendments must not say spent amounts move. Sum chf_micro of the entries (or each entry's usd at its stored rate) for every spent figure the person reads: session meter and tooltip, task budget line, project and month totals, Last result, summaries, log lines; one case per reader at a rate change.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest merge rest)"
     }
   ]
 }

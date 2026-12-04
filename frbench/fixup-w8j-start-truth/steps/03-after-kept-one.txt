@@ -1,0 +1,51 @@
+Forerunner
+Start truth
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Start truth
+Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.
+Open Overview
+Start session
+
+A small site with an about, a contact and an FAQ page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the contact page". Its pull request waits for GitHub.
+CHF 0.02.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Write the contact page": its pull request opens at your next Start once GitHub answers.
+Your files
+
+On GitHub: ada/shared
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Changed by the last session: notes/coder-write-the-contact-page.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -1,0 +1,33 @@
+Forerunner
+Kite club
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Kite club
+Task: Write kite/club.txt with one line
+just now
+
+"Write kite/club.txt with one line" reached main through pull request #4
+
+#3 was closed, but its change reached main through #4.
+
+Details
+Take this work out
+Opens a pull request that takes only the change of #3 out of main; nothing changes until you merge it.
+Keep it
+Closes this card; main keeps the change of #3.
+Updates
+Mark all read (1)
+
+Kite club: did 2 tasks: "Write kite/club.txt with one line" and "Write kite/club-day.txt after the club file".
+
+Agent · just now
+Mark read

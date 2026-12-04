@@ -1,0 +1,83 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I used bench review-w8j-quit-wait with --provider bench and the stand-in GitHub on branch fix/w8j-quit-wait at b1a14689. A pre-receive hook (gate/hold/release/cut) held each task push. I drove the UI and the daemon API with scratch scripts walk.cjs and stopnow.cjs. The screenshots were copied to /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/rv-quit/steps/ and the bench home was deleted.\n\nPart 1: Quit while a push is held, then Quit waits.\n- With the push of \"Add the page behaviour in script.js\" held (02-part1-push-held-tasks.png), the task row read Running and never said \"Waiting for GitHub\" or \"pushed\".\n- POST /shutdown answered 202 {stopping:true, finishing:\"push\"}.\n- GET /health.closing gave exactly \"Finishing a push to GitHub; Forerunner quits when it is done.\" and \"Quitting now stops the push: your work stays on this computer, and your next Start pushes it.\"\n- The closing page that windows.rs builds shows those words with a Quit now link (rv-part1-closing-window.png). It is plain and small, and design §5 is followed: no ids, no money, no jargon.\n- The daemon stayed up for 22 s while the push was held and went 501 ms after I released it. PR #4 opened.\n- After the restart, the task read Ready with PR #4 on Tasks (03, 04).\n- Last result and the Inbox Update said '\"Add the page behaviour in script.js\" keeps its work on this computer; your next Start reviews it without running it again.' (05).\n\nPart 2: Quit now cuts the push.\n- The Start (06) reviewed \"Add the page behaviour\" with no specialist call (5 calls before and after) and accepted it.\n- The push of \"Style the page in styles.css\" was held (07). I sent /shutdown, then Quit now (hard restart), and the hook cut the push.\n- No PR existed afterwards. The task read Ready with prUrl null (09).\n- Last result and the Update used the kept sentence (08, 10; rv-part2-closing-window.png).\n- No sentence in the session log, the Last result, the task row or the Inbox said pushed or opened.\n\nPart 3: the next Start finishes the work.\n- The Start (11) reviewed \"Style the page\" with no specialist call (the count stayed at 4).\n- The log said '\"Style the page in styles.css\" has its pull request #5 now.' (13).\n- The session completed with every task done and PRs #5 to #7 (12, 14). No task was paid twice.\n\nNeighbouring flow: Stop now while a push is held (15 to 17).\n- The session stayed running until the push was released, then read \"Stopped by you\". The task read Ready with PR #8.\n- The next Start reviewed it with no specialist call (3 calls before and after).\n\nOutside the bench:\n- On base (src from claude/nifty-knuth-f9udt0, the branch's tests kept), all 3 real-daemon cases and all 7 unit cases fail. They pass on the branch.\n- cargo fmt --check, clippy -D warnings and cargo test (164 passed) are clean.\n- pnpm check is green: 624 files, 6877 tests passed.\n- The apps/ui vitest suite passed: 135 files, 2142 tests, real-daemon included.\n\nThe one gap is the approvals sync. A scratch case that holds rt.syncApprovals() in flight shows POST /shutdown answering finishing:null and /health.closing all null. onShutdown was called while that sync still ran.",
+  "blocking": [
+    {
+      "issue": "Quit does not count, report or wait for the approvals sync, which is the sync this item was opened for. W8i-cm-quitwait comes from area 3 review NB5: close() waits for a running approvals sync, and that sync can call GitHub and push a take-out branch. finishing.around(\"sync\") wraps only the mirror runs, at compose.ts:3814 and :4728. syncApprovals at compose.ts:6386 is not wrapped, and neither is the take-out push it can run (syncPrAnswers, then TaskTakeOut.takeOut, then pr-executor.ts takeOutIn `await git.push(req.branch, { force: true, defaultBranch: target.base })`, outside whilePushing). So POST /shutdown answers finishing:null and the server stops. close() then waits for syncSettled() only up to EXIT_DEADLINE_MS, which is 8 s (cli/main.ts:73 and :425-430), and by then /health has stopped answering. The shell reads Gone and never shows the closing window. A take-out under way is cut after 8 s with no word. No work is lost, because finishTakeOuts completes a cut take-out at the next start. But the new user-guide sentence 'When Quit comes while Forerunner pushes a task's work to GitHub (or syncs with GitHub), it finishes that first. A small window says so' is untrue for this sync. The fixer's not_done does not name the gap. The only sync test, the shutdown-route case, calls rt.finishing.around directly, so it does not show that any real sync is counted.",
+      "where": "packages/runtime/src/daemon/compose.ts:6386 (syncApprovals not wrapped; the only finishing.around sites are :3160, :3814, :4728); packages/capabilities/src/githost/pr-executor.ts takeOutIn git.push; packages/runtime/src/cli/main.ts:425-430; docs/user-guide.md (new Quit paragraph)",
+      "evidence": "Scratch case /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/rv-quit/zz-review-approvals-quit.test.ts, run on b1a14689 with the composeRuntime setup of shutdown-route.test.ts. It holds rt.syncApprovals() inside schemaSync.assertCanSync, then POSTs /shutdown. Output: 'REVIEW finishing= null closing= {\"finishing\":null,\"line\":null,\"quitNow\":null} endedWhileSyncRuns= 1', and the assertion expect(body.finishing).toBe(\"sync\") failed. I removed the case from the worktree afterwards. Source of the item: wave8-plan.json W8i-cm-quitwait ('area 3 review NB5 ... close() now waits for a running approvals sync, which can include GitHub calls ... and git pushes').",
+      "expected": "An approvals sync under way, at least one that pushes a take-out branch or calls GitHub, counts as 'sync' in finishing (or its take-out push counts as 'push'). Then /shutdown and /health say so, and the shell's closing window waits with Quit now. This needs a /shutdown case with a real syncApprovals in flight, not rt.finishing.around called directly. If the session lead rules the approvals sync out of scope instead, the user-guide sentence must be narrowed to what is counted, and the item's not_done must name the approvals sync and take-out push."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "The real-daemon case 'Quit during the push' fails on base and passes on the branch: the work is kept, with the hold file and the kept result.",
+      "holds": true,
+      "note": "On base, keptNow was {hold:false,result:false}. It passes on b1a14689."
+    },
+    {
+      "claim": "The real-daemon case 'Quit while the push is under way waits for it' fails on base and passes on the branch.",
+      "holds": true,
+      "note": "On base, /shutdown's answer had no finishing. It passes on the branch."
+    },
+    {
+      "claim": "The unit cases in session-recovery (2), review-hard-end, shutdown-route sync, closing and pr-executor (3) are new or changed, fail first and now pass.",
+      "holds": true,
+      "note": "All 7 named cases I ran with base src fail. 84 tests in the 5 files pass on the branch."
+    },
+    {
+      "claim": "Cargo tests cover the wait, Quit now, the old-daemon timeout, the /health closing read and the closing window's HTML and escaping.",
+      "holds": true,
+      "note": "164 passed. fmt --check and clippy -D warnings are clean."
+    },
+    {
+      "claim": "The fake daemon (finishing, closing, POST /shutdown) changed in the same commit as the real-daemon case.",
+      "holds": true,
+      "note": "Both are in commit 6a856c6b."
+    },
+    {
+      "claim": "Quit now leaves the work on this computer. The next Start reviews it without running it again, pushes it and says '\"X\" has its pull request #N now.'",
+      "holds": true,
+      "note": "Bench parts 2 and 3: the specialist call count stayed at 4, and PR #5 opened at the next Start."
+    },
+    {
+      "claim": "Nothing says the work was pushed or its pull request opened until it was.",
+      "holds": true,
+      "note": "I checked the task row, Last result, Inbox and session log while the push was held and after the cut."
+    },
+    {
+      "claim": "QUIT_TIMEOUT counts only from when the daemon finishes nothing more.",
+      "holds": true,
+      "note": "The cargo test passes, and on the bench the daemon stayed 22 s while the push was held."
+    },
+    {
+      "claim": "Finishing counts each push and each sync; the user guide says Quit finishes a push 'or syncs with GitHub' first.",
+      "holds": false,
+      "note": "Only mirror runs count as a sync. The approvals sync, which the item came from and which can push a take-out branch, is not counted. See the blocking issue."
+    },
+    {
+      "claim": "No test was weakened.",
+      "holds": true,
+      "note": "The changes in review-hard-end and in the real-daemon 'Being reviewed' case are design rewordings. The latter also gains expect(second.specialistCalls).toHaveLength(0)."
+    },
+    {
+      "claim": "The full suites are green.",
+      "holds": true,
+      "note": "pnpm check: 624 files, 6877 passed, 7 skipped. UI vitest: 135 files, 2142 passed."
+    }
+  ],
+  "non_blocking": [
+    "If the person closes the closing window with its X, the window is destroyed and Quit keeps waiting with no window and no Quit now. lib.rs on_window_event handles only MAIN, and capabilities/*.json grant only main and splash. Catch CloseRequested on the closing window and either keep it or treat the close as Quit now.",
+    "A Merge pressed in the app (pullRequests.idle(), which close() waits for) is a GitHub call that finishing does not count either. It is bounded by the same 8 s.",
+    "With no critic configured, keepResult keeps nothing, so the next Start runs a cut task again, building on its work in progress, and pays for that run twice. This was not seen on the bench, which has a critic.",
+    "A push that fails for another reason after a stop or Quit reads as 'killed' and is kept. The next Start pays for a critic review and then the push fails again.",
+    "keepAhead runs twice, before the fetch and again before git push. A crash between the rebase and the second write could leave a stale hold that readHeld drops. The window is tiny.",
+    "In part 1 the push finished while Quit waited and PR #4 opened, yet the Update says only that the task 'keeps its work on this computer; your next Start reviews it'. That is true but leaves out that the pull request is already open.",
+    "The kept-work Update is long: about 180 characters in two sentences.",
+    "After part 2 the Inbox keeps two Updates, and the older one is stale. Updates of this kind behaved the same way before this branch.",
+    "Recovery ends a session as 'Interrupted' even after a clean Quit, as the fixer noted. The session.ended event text 'Interrupted: Forerunner closed: 1 done. CHF 0.03.' differs from the summary. That difference was there before this branch.",
+    "The shutdown-route sync case drives rt.finishing.around directly. No boundary test shows a real mirror run being counted.",
+    "The closing window was never seen in an installed desktop build. The Windows git-hook loop with sleep 0.1 has not run on Windows CI, although Windows tests already use pre-receive hooks.",
+    "The bench's stopDaemon kills after 10 s, so a walk that holds a push longer must release it first. The fixer noted this."
+  ]
+}

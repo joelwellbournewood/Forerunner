@@ -1,0 +1,759 @@
+{
+  "why": "Never-cut items (money, security, privacy, writing to another person's or the person's own work, a false sentence the person reads, a missing test of a never-cut line) still open after a W8g area; built in W8h. The session lead classes reviewer non-blocking items by the never-cut rule.",
+  "items": [
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8f-left-2: Money (never cut; left by w8g-github-work's fix and fixup for context): once the other Forerunner merges its pull request for the same work, the task here becomes Ready again and the next Start pays for a run. Build: next to sameWorkWaiting in packages/runtime/src/loop/status-read.ts (about :366-384) a matcher over githubRead.read.merged (same title and every file); use it in the before-claim leav",
+      "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+    },
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8f-left-5: A missing test of a never-cut line (W8e-left-4): pushHeldWork's non-access push failure has no case. The branch is in pushKept (packages/capabilities/src/githost/pr-executor.ts, the catch after git.push); an 'unreachable' failure now ends in githubWait. Write the http case in the shape of two-installs-feed-tail.test.ts 'a kept push is brought up to date' (about :782) with the kept push rejected by",
+      "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+    },
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8g-ghw-B5case: A missing test of a never-cut line (W8f-left-1, review blocking 5): the composed case 'GitHub drops during the run, the review is refused, then GitHub is down at the next session and comes back' was not written (the data path has a unit case; prepareReview's guard is covered by reading only). Write it in apps/ui/test/two-installs-feed-tail.test.ts with holdModelCalls on the critic role and stopSes",
+      "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+    },
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8g-ghw-4ui: A missing test of a never-cut line (W8f-left-4): UI cases at 375 px and desktop width for a held task's row and drawer. Add next to the heldWhy case in apps/ui/test/project.test.tsx (about :1290): harness.daemon.state.heldWhy set, the row label and the drawer line in Next's exact words at both widths, and no Pause.",
+      "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+    },
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8g-ghw-guide: A false sentence the person reads (w8g-github-work review non-blocking 2): docs/user-guide.md:166 says 'A task that has not begun on this computer yet cannot begin without GitHub: its row reads 'Waiting for GitHub''. On the bench, with only GitHub's API down, a new task with no copy cloned over git from the remembered address, ran and was kept. Make the sentence true for both cases (API down but g",
+      "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+    },
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8g-ghw-push: Writing to the person's own work on GitHub (w8g-github-work review non-blocking 4): openWaitingPullRequest (packages/capabilities/src/githost/pr-executor.ts) pushes the kept commit without the rebuild step (ADR 0111) and force-pushes when the host branch is not an ancestor of the kept commit, which can overwrite a commit the person pushed to their own task branch on GitHub while the work waited. B",
+      "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+    },
+    {
+      "area": "w8g-github-work",
+      "stage": "after fixup (bf2e2b8)",
+      "problem": "W8g-ghw-B3: A false sentence the person reads (never cut; w8g-github-work's review blocking 3, left by its fixup because the files are this area's under rule W8g-8): a done task whose pull request waits for GitHub says on its row, in Next and in the user guide that 'your next Start once GitHub answers opens its",
+      "why": "Routed to w8g-start-money (W8g, not started yet; rule W8g-8 owns the files). (w8g-github-work rest)"
+    },
+    {
+      "id": "W8g-ghw2-filter",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false label the person reads (never cut; w8g-github-work review non-blocking): a ready task that could not begin because GitHub did not answer has display key 'waiting', so the Tasks tab's Status filter lists 'Waiting for GitHub' under 'Waiting for a task', which it is not. Give it a key or filter entry of its own (append-only in packages/runtime/src/daemon/api-types.ts; TasksTab filter), with a UI case and the fake daemon in step.",
+      "area": "w8h-github-words",
+      "note": "(w8g-github-work redo rest)"
+    },
+    {
+      "id": "W8g-ghw2-redo-branch",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's own work on GitHub, not verified (never cut until disproved; w8g-github-work review non-blocking): a Redo of a task whose pull request was merged, run while GitHub is down: lastKnownPr resumes on the old branch; if GitHub is still down at the push, the kept work keeps the old branch name and pushKept has no freshBranch rule, so its pull request may open on a branch name GitHub kept after the merge. Write the failing case first (composed, stand-in GitHub down at the push, then back); if real, give pushKept the same fresh-branch rule as the normal push; if not, record the evidence.",
+      "area": "w8h-github-work-rest",
+      "note": "(w8g-github-work redo rest)"
+    },
+    {
+      "id": "W8g-od2-stopmenu",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence the person reads (never cut; review non-blocking 1, the fixer's new problem): for a session on the other computer, gone or seen, the run bar's menu still offers Stop after this task and Stop now, and their explain and question line 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' promises what this computer cannot do; only the press then refuses with the true sentence (bench step 08-a-stop-now-question-gone.png). Offer no Stop now or Stop after this task for an entry with `elsewhere` (packages/runtime ... run-indicator.ts runViews `stop`; apps/ui RunIndicator.tsx), or give those entries an explain line that tells the truth. Done: UI cases for a seen and a gone other-computer entry (no false question), the fake daemon in step.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "id": "W8g-od2-sessionpage",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence the person reads (never cut; review non-blocking 4, the fixer's sibling): the session page (GET /sessions/:id, reached through 'Open running session') still shows 'Working', 'Live', Stop after this task and Stop now for a gone computer's session (bench step 13), and chat recall's sessionRowView (packages/runtime/src/conversation/recall.ts) passes no `here`, so chat calls it working too. Use the same gone/seen words as the run bar (W8f-left-8). Done: a real-daemon case for GET /sessions/:id, a UI case for the page, a recall case, the fake daemon in step.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "id": "W8g-od2-pulse",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false status the person reads (never cut; review non-blocking 3): on the Sessions tab a gone computer's working row still shows the pulsing blue dot (apps/ui SessionsTab.tsx:337 animate-pulse) while the run bar drops the pulse. Drop it for a gone entry, with a UI case.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "id": "W8g-feed2-cutline",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false impression the person reads (never cut; review non-blocking 3, the fixup's note): while GitHub cannot be read and the lines have lapsed, the Overview's On GitHub block still says 'Read from GitHub 1 minute ago.' (the last good read) and shows the old line, with no word that GitHub cannot be read now (bench step 10 of the review). Add one line saying GitHub cannot be read right now and since when, using the persisted last-read-failed mark W8g-ghw2-lapsed added to status-board.ts; a composed case with GitHub cut at the client, and the fake daemon in step.",
+      "area": "w8h-github-words",
+      "note": "(w8f-feed-tail redo rest)"
+    },
+    {
+      "id": "W8g-feed2-firstsight",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A missing sentence the user guide promises (never cut; W8e-left-95's sibling, the fixer's new problem): sessionsSince tells only the current line when nothing was told yet for a writer (first sight with no Last session line, then several of the other Forerunner's sessions before the next read), so Ada's Updates name only the last of Bob's sessions. Tell each session not yet told, also on first sight; a composed two-home case with three sessions before the first read.",
+      "area": "w8h-github-words",
+      "note": "(w8f-feed-tail redo rest)"
+    },
+    {
+      "id": "W8g-feed2-recall-login",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence the person reads that names them in the third person (never cut; the fixup's not_done, W8e-left-60's sibling through the model): with one person on two computers and one GitHub login, chat's recall records (packages/runtime/src/conversation/recall.ts: 'ada's Forerunner works on ...') and the briefs' 'Announced on GitHub by ada's Forerunner: ...' (status-read.ts announcedBriefLines and the plan-only block) name the person's own other computer by their login, so chat can answer Ada 'ada's Forerunner works on X'. Give these model-facing lines 'your other computer' when the login is this install's own, assert the exact text the model receives, and a chat case where the answer names the other computer. The status comment on GitHub keeps the login (everyone reads GitHub).",
+      "area": "w8f-chat-tail",
+      "note": "(w8f-feed-tail redo rest)"
+    },
+    {
+      "id": "W8g-sm2-rate",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; the fixer's new problem, W8e-left-11's sibling): the Inbox plan card converts its USD figures to CHF with the UI's default rate (apps/ui InboxPage.tsx intakeCardTotal: usdMicroToChfMicro with no reference, 0.8), while the daemon's start line uses its own rate (compose.ts lastRate, settable by FORERUNNER_CHF_PER_USD, or the ledger rate). With that variable set the card's CHF and the start line's differ silently. Give planTasks a Money per task, or a rate reference on the plan view, so both use the daemon's rate; a composed case with the variable set (card and start line show the same CHF), the fake daemon in step.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-monthkept",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence that states as fact what only one button does (never cut; review non-blocking 2): monthKeptAtSentence ('A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).') says a session starts at 09:30 before the press, true only if the person presses Continue, not Allow sessions again; and it is at least 104 characters (over 120 with a long name or a day), while its sibling monthPauseSentence is exactly 100. Make it conditional on the press and at most 100 characters (design section 5 rule 1); exact-text cases in commands and real-daemon.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-holdgone",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A promise the app cannot keep (never cut; review non-blocking 3, B3's edge): pullRequestsWaiting is read from task.reason === PR_WAITS_REASON only; if the kept work's hold file is gone, openWaitingPullRequest returns 'none' and the reason stays, so the Start dialog promises 'opens the waiting pull request' on every Start while each session ends 'Nothing could run'. When the hold file is gone, clear the reason and say what happened in one line (the kept work is not here any more), and the dialog promises nothing; a composed case with the hold file removed.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-adaside",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a never-cut line (review non-blocking 6): B3's two-home composed case asserts nothing about Ada's side: that the pull request Bob's Start opens once GitHub answers never writes to, comments on, closes or rebuilds Ada's pull requests (two.writesBy('bob') touches none of hers). Add the assertion to the composed case.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-preview",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false read-back (never cut; the fixer's new problem): previewWork (chat's read-back of a move) still answers the hands-off 'A session started for it ...' for a task that waits for GitHub with the hands-off setting on, because it reads no task rows; prepareWork itself starts nothing for such a task now (W8g-ghw2-handsoff). Make the read-back say what will happen (nothing starts until GitHub answers); a chat case with exact text.",
+      "area": "w8f-chat-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-jt2-guide-only",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A guide sentence that may promise more than the app does (never cut until the live check shows it true; review non-blocking 4): docs/user-guide.md says 'The sentence names only whose work holds the brief', but when the model's plan.reason quotes no title the code falls back to every holder as an 'or' list. Either make the fallback name only the holders whose titles match the brief (a stand-in case where plan.reason quotes nothing), or soften the guide's 'only' to what the code does; keep the guide and the code in step.",
+      "area": "w8i-words-nc",
+      "note": "(w8g-journey-tail redo rest)"
+    },
+    {
+      "id": "W8h-ghw3-stopreview",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; the fixer's new problem and review non-blocking 7, W8g-ghw-B5case's sibling): when the person presses Stop now during the critic's review of any work (not only work whose pull request waits for GitHub), the task goes back to Ready and the next session runs the specialist again, paying twice. packages/runtime/src/session/runner.ts 'session stopped during the review' (about :4062) keeps the result for a review-only pass only for prWaitsForGitHub. Keep the specialist's result for every stopped review (the review-only pass reviews it next session, no specialist call); a composed case: Stop now during the critic's call, then Start: GET /costs shows no second specialist run, the review runs once.",
+      "area": "w8h-github-words",
+      "note": "(w8h-github-work-rest rest)"
+    },
+    {
+      "id": "W8h-ghw3-heldcost",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A money sentence that promises a run (never cut; the fixer's new problem 3 and review non-blocking 2): a held task's Tasks row (any 'held' key, including the merged one) shows 'each run stops at CHF 2.40 (the coder's limit)' in the Cost column though no Start runs it (apps/ui TasksTab TaskCap for unfinished tasks; there before W8h; screenshot /tmp/frbench/fix-w8h-github-work-rest/steps/07-06-tasks-375.png). Show no per-run cap on a held row (or say it runs only once released), with UI cases at 375 px and desktop width.",
+      "area": "w8h-github-words",
+      "note": "(w8h-github-work-rest rest)"
+    },
+    {
+      "id": "W8h-ghw3-dialogstale",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false promise in the Start dialog (never cut; review non-blocking 1): the dialog uses the board's earlier read, so it can say 'This session runs \"Write the office hours in hours.md\" (about CHF 0.02)' for a task the session then holds (the other's merged same work, or a wait read since), and the session runs nothing. Read the board (or the holds) fresh for the dialog's plan sentence, or word it as 'if nothing holds it'; a composed case where the hold appears between two reads.",
+      "area": "w8h-github-words",
+      "note": "(w8h-github-work-rest rest)"
+    },
+    {
+      "id": "W8h-ghwd-recovery",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; review non-blocking 1, W8h-ghw3-stopreview's sibling): packages/runtime/src/session/recovery.ts reviewBackToReady (startup recovery after a hard end, and lapseClaims for a review claim that lapsed) puts an in_review task back to Ready without keepForReview, so the next Start runs the specialist again and pays twice (bench walk 5: /tmp/frbench/review-w8h-github-words/steps/walk5-result.json, script walk5-hard-end-during-review.cjs). Keep the specialist's result for review in both paths (as W8h-ghw3-stopreview did for Stop now); a composed case with a hard end during the critic's call and a restart: GET /costs shows no second specialist run.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-ghwd-credfilter",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false label (never cut; the fixer's new problem, W8g-ghw2-filter's sibling): a ready task that a Claude credential holds still has display key 'waiting' (packages/runtime/src/daemon/task-words.ts, the credentialWait branch after the GitHub wait), so the Tasks tab's Status filter lists it under 'Waiting for a task'. Append a key (e.g. 'claude') with its own filter entry, as W8g-ghw2-filter did for GitHub; UI case and the fake daemon in step.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-ghwd-header",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence (never cut; review non-blocking 2, lastresult's sibling): the Overview header says 'Done: all 2 tasks. 2 pull requests wait for you to merge.' while one of them has not opened yet ('its pull request opens at your next Start once GitHub answers') (daemon/project-status.ts). Count only opened pull requests as waiting to merge and say the other's wait in the same line; a real-daemon case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-ghwd-cutread",
+      "severity": "words",
+      "never_cut": true,
+      "text": "Two lines that read as a contradiction (never cut; review non-blocking 4): right after GitHub is cut, the On GitHub block reads 'GitHub cannot be read right now (since 03:22).' directly above 'Read from GitHub just now.' (bench steps 15 and 16). While the cannot-be-read line shows, say 'Last read from GitHub ...'; a UI case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-od3-taskrunning",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false status (never cut; the fixer's new problem and not_done, review non-blocking 1): a task held by a gone computer's session still reads 'Running' in the session page's 'Tasks in this session' (session-list.ts hereOf about :829), on its Tasks row, group and drawer (task-words.ts in_progress), in the Overview's Next line and in chat's task list; chat's facts also say 'running_sessions: 1' next to the gone '# Working now' line; the task stays in_progress in the store until a start check lapses its claim. Use the gone words wherever the session is gone (W8f-left-8's rule), with UI, real-daemon and chat cases; screenshots in /tmp/frbench/review-w8h-own-devices-rest/steps (16, 18, 19).",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-sofar",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence that says the work goes on (never cut; review non-blocking 2): the Sessions row of a gone session reads '05:46 · under a minute · CHF 0.00 so far' (session-list spentWords); 'so far' implies it continues. Drop 'so far' for a gone session; a UI case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-runline",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A present-tense promise on a gone session (never cut; review non-blocking 3): the session page of a gone session keeps 'This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up ...' under 'Its task when last seen'. Say it in the past or leave it out for a gone session; a UI case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-stale",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A stale view (never cut; review non-blocking 4): a session page left open while the other computer goes quiet keeps the seen state ('This session runs on your other computer ...', 'Working', 'Live'), because the SSE stream sends session.changed only when steps, spend or status change. Send a change (or re-read) when the device's last-seen crosses the gone line; a composed case with a fake clock.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-estimate",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A money estimate that is too low (never cut; review non-blocking 6): a cross-device lapsed review on a local (no-repository) project: the other computer's Start dialog prices only the review (reviewWaitsFor), but reviewOnlyResult cannot prepare the workspace there and the specialist reruns, so the shown estimate is low for that run (the session budget still holds). Price the specialist too when the review cannot run here, or say so; a composed two-home case.",
+      "area": "w8g-start-tail",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od4-quit",
+      "text": "A false question when you quit (never cut; the fixup new problem, not walked on the bench): the desktop Quit question can count another computer session as this computer own: /health activeSessions (packages/runtime/src/daemon/server.ts about :704) counts every running or paused session of the person agent (session.active(agentId) does not filter by device), and quit_confirm_text (apps/desktop/src-tauri/src/actions.rs about :509) then asks whether to stop a session that runs elsewhere. Count only this device sessions for the question; a real-daemon /health case and a cargo test for the text.",
+      "severity": "words",
+      "never_cut": true,
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest fixup rest)"
+    },
+    {
+      "id": "W8h-st2-typedbudget",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; the fixer's new problem and review non-blocking 1, W8g-sm2-rate's sibling): apps/ui NewTaskDialog.tsx:235 and TaskDrawer.tsx:648/:683 turn a typed CHF task budget into USD at project.budget's rate; a project with no budget of its own carries Money 0/0, so the UI's default 0.80 is used. With FORERUNNER_CHF_PER_USD set, a typed CHF 1.00 is stored as USD 1.25 and shows as CHF 1.56. Convert at the daemon's rate (as W8g-sm2-rate did for the plan card and the Start dialog); UI cases with the variable set, the fake daemon in step.",
+      "area": "w8h-start-tests",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st2-nodevice",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's own work on another computer (never cut; review non-blocking 5): lastRunHere counts the work as here when this install's device id is null (a one-shot composed without device registration); on a shared store such a process could mark the other computer's kept work as gone. Treat a null device id as not here; a composed case on one store with two devices.",
+      "area": "w8h-start-tests",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st2-statusbody",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Security check (never cut until shown safe; the fixer's new problem and review non-blocking 10): in the B3 two-home case Bob's Forerunner updates the status issue's body (updateIssue #2). Check that the write touches only Bob's own part (his marker section, per ADR 0122 and the status-issue rules), never Ada's comment, marker or the guide part; add the assertion to the composed case, and fix the write if it can touch another Forerunner's part.",
+      "area": "w8h-start-tests",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st2-grouped",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A promise kept after it is false (never cut; review non-blocking 8, the fixer's new problem): resultAfterWait (run-indicator.ts keptWorkGoneNow) rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') keeps its promise after one of them is gone, and status texts read elsewhere (chat's project status) see the gone mark only after a screen or start check runs the lazy sweep. Rewrite grouped sentences too and run the sweep before chat reads the status; unit and chat cases.",
+      "area": "w8i-words-nc",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st5-capshown",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure (never cut; area 5 review NB3, pre-existing, daemon side): with FORERUNNER_CHF_PER_USD=1.25 Settings shows the monthly cap as CHF 150.00 (stored usd 187.5M) while /me's cap and the Start dialog say 'Left this month: CHF 234.36': the default cap is stored in USD at 0.80 and shown at 1.25. Store and show the default cap at the daemon's rate so every screen gives the same figure; cases with the variable set (daemon, UI, fake daemon in step).",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-mobilerate",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure (never cut; area 5 review NB4, the sibling of W8h-st2-typedbudget): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. Use the daemon's rate (ProjectCard.rate or the summary's rate); a phone case at 375 px with FORERUNNER_CHF_PER_USD set.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-drawerresend",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's own data (never cut; area 5 review NB5): the task drawer's Save always resends the budget converted back from a field rounded to cents, so a budget that is not a whole number of cents at the rate (a planner's USD 1.5M at 1.25 shows 1.88 and is saved back as USD 1.504M) changes and the daemon reports 'budget to CHF 1.88' when the person changed only the title. Send the budget only when the person changed the field; UI case and a daemon case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-refusedstarted",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence the person reads (never cut; area 5 review NB6): after a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait. Say what happened (it stopped to wait for the key, and what to do); exact-text UI case and the real-daemon case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-handoverdocs",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; area 5 fixup's new problem; SESSION LEAD DECISION 2026-12-02 16:45 UTC): when the handover test's session stops for a Claude credential (the subscription's limit or a refused key), the job still records a stuck place ('the seeded task ended ready, not done: the change was not made') and files a ready docs task 'Docs: where the handover agent got stuck (<date>)', which the person's next Start runs and pays for although the agent was not stuck. Decision: a stop for a credential is not a stuck place: the job files no docs task for it and records the test as stopped at the limit (it runs again next month). Change stuckPlaces/the report in packages/runtime/src/jobs/handover.ts; a case with a limited first call (no docs task, no paid run at the next Start, the report's words) and one with a real stuck place (docs task still filed); add one sentence to the ADR 0118 amendment.",
+      "area": "w8h-words-redo",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-ba7",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a money line (never cut; W8f-left-44 BA-7, not built in area 5): composed restart cases where the estimates read live equal the estimates after composing twice: (a) done, Redo, done; (b) failed, Try again, done; (c) merged by the watcher; (d) cancelled in the Inbox; the Start dialog's and the plan card's figures equal before and after. Unit cases exist (packages/runtime/test/estimates.test.ts:1234, :224, :594; wiring.test.ts:149).",
+      "area": "w8i-tests-carried",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-wf6-capmigrate",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure (never cut; area 6's not_done for W8h-st5-capshown): a store made before 7818717 with FORERUNNER_CHF_PER_USD set keeps its default monthly cap's USD figure stored at 0.80, so Settings and the Start dialog still disagree until the person sets the cap. At start, re-store a default cap the person never set at the daemon's rate (packages/runtime/src/daemon/compose.ts human insert ~:1822; the cap the person set stays as set); a case that opens an old store with the variable set.",
+      "area": "w8i-words-nc",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-mobile375",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a money line (never cut; area 6's not_done for W8h-st5-mobilerate): the phone change card's CHF at the daemon's rate is asserted on the phone controller only (apps/ui/test/mobile-store.test.ts); render the phone screen at 375 px with FORERUNNER_CHF_PER_USD set and assert the card's figure. Also (area 6 review NB2): the real state service's new `rate` field (services/state-api/src/views.ts:526) has no state-api test (the phone test uses the fake state service's hand-set rate): add one; and the comment on ProjectCard.rate in packages/runtime/src/daemon/api-types.ts:340 ('a card the state service serves has none') is out of date: correct it.",
+      "area": "w8i-tests-carried",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-ssetest",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a never-cut line at the person's boundary (area 6 review NB3, validation rule 3): W8h-od3-stale's SSE change (GET /sessions/:id/events, the session.changed frame) is tested only through createDaemonApp (packages/runtime/test/session-live-stream.test.ts); add the case in apps/ui/test/real-daemon.test.ts through the UI's client.",
+      "area": "w8i-tests-carried",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-headeropens",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A promise the code does not keep (never cut; area 6 review NB4): the project header's '1 opens once GitHub answers' copies the row label, but once GitHub answers the pull request opens only at the person's next Start (Next and the drawer say 'opens at your next Start once GitHub answers'). Use the same words in the header; exact-text cases.",
+      "area": "w8h-words-redo",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-runbar",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A stale sentence the person reads (never cut; area 6 review NB6; first check whether fixup-w8f-words-fake already did it): on a page left open the run bar kept 'Bakery site · the writer works on \"Write the bread list\" just started' for 30 s after the other computer went gone (refreshed only on events). Read GET /running again on a session.changed frame that says gone; a UI case with the simulated clock.",
+      "area": "w8h-words-redo",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-prcount",
+      "severity": "words",
+      "never_cut": true,
+      "text": "Two counts that disagree (never cut; area 6 review NB7, pre-existing): the header counts the docs pull request ('Done: all 1 task. 2 pull requests wait for you to merge.') while Last result says 'Left 1 reviewed pull request for you to merge'. Make both count the same pull requests (say which: the docs one included or not) and assert both in one case.",
+      "area": "w8h-words-redo",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wr7-ghwaitline",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence that stops being true (never cut; area 7 review NB1): once GitHub answers again, the project line still reads 'Waiting for GitHub: 1 task' until the next Start (the same pattern W8h-wf6-headeropens fixed for pull requests). Say what is true after GitHub returns (the task runs at the next Start); a case with GitHub cut and restored, before the Start.",
+      "area": "w8i-words-nc",
+      "note": "(w8h-words-redo rest)"
+    },
+    {
+      "id": "W8h-ct8-waitkept",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money and a false row (never cut; area 8's new problem, review NB2 and NB3): a ready task that waits for GitHub loses that wait when the person edits it or changes what it waits for: setDependencies and update replace the reason on a ready row (changeAuthor in packages/state/src/repos/task.ts:76-88 keeps the reason only for needs_human and failed). Its row then reads 'Ready' while GitHub has not answered, and the hands-off setting counts it as work (a session could start and pay for work that is kept and waits only for GitHub). Keep GITHUB_WAIT_REASON on a ready row through an edit (state layer, or the callers), with a restart case and a hands-off case (no session starts). Then the user guide's clause (docs/user-guide.md:2524-2525) that chat's question before a change reads 'It runs at your next Start once GitHub answers' becomes reachable: add the chat case with exact text at the person's boundary (the spec's W8g-sm2-preview case), or reword the clause if it still cannot be reached; and drop the internal tool name 'session_last' from that paragraph.",
+      "area": "w8i-words-nc",
+      "note": "(w8f-chat-tail rest)"
+    },
+    {
+      "id": "W8h-ct8-persontask",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence (never cut; area 8 fixup's new problem): a dependency change on a task planned for the person that still waits says 'It runs after it is done, at your next Start.' (commands' dependenciesNextLine and afterDependenciesLine), but no session runs a person's task (a running session files its Inbox card, 'Waiting for you: \"Call the printer\"'). Say what happens for a person's task (it is yours to do once the other is done); exact-text cases at the person's boundary.",
+      "area": "w8i-words-nc",
+      "note": "(w8f-chat-tail rest)"
+    },
+    {
+      "id": "W8h-ct8-explainwaits",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A possible false promise (never cut until shown not to happen; area 8 fixup's new problem, not reproduced): an Inbox option's explain (preparedContextOf and preparedExplain in packages/runtime/src/daemon/request-words.ts, and the Tasks route's readyClause) reads only facts about the project, never the task's own waits, so a Redo or Try again of a task whose dependency was reopened after it ran could say 'a session starts for it by itself' and start none. Write the case first (dependency reopened, hands-off on, Redo); if it shows the promise, make the explain read the task's own waits as previewWork now does; if not, keep the case.",
+      "area": "w8i-words-nc",
+      "note": "(w8f-chat-tail rest)"
+    },
+    {
+      "id": "W8i-wnc-usdtip",
+      "severity": "words",
+      "never_cut": true,
+      "text": "Money in the wrong currency (never cut; area 1 review NB10, pre-existing): when something was spent, the Session page meter's title tooltip reads 'USD 0.00 at the day's rate; cap USD 6.25 at the day's rate'. Money the person reads is CHF only (design section 5 rule 7): say it in CHF or drop the tooltip; a UI case.",
+      "area": "w8i-redo-words",
+      "note": "(w8i-words-nc rest)"
+    },
+    {
+      "id": "W8i-wnc-capsibling",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figures that disagree (never cut; area 1 review NB5, W8h-wf6-capmigrate's sibling; SESSION LEAD DECISION 2026-12-03 03:50 UTC): a store first made at another rate and later started at a different one still disagrees (made with FORERUNNER_CHF_PER_USD=1.25, default cap stored at USD 120, then started without it: Settings CHF 150.00, /me CHF 96.00). The area 1 fixup built a re-store and backed it out (ef4b402e; patch /tmp/frbench/w8i-words-nc-evidence/W8h-wf6-capmigrate-sibling-reverted.patch): it raised caps that tests had lowered by their USD amount, so a start ran above the cap the person set. Decision: a monthly cap is never raised at start unless it is known to be the untouched default. Store a marker with the default cap (a migration, or a field set where compose writes the first default) and clear it in budget.set; at start, re-store at the daemon's rate only a cap that carries the marker; a cap without it keeps its stored USD figure and every screen shows that one figure at the daemon's rate (so Settings and /me agree). Cases: the default made at 1.25 then started without a rate (both screens CHF 150.00 once re-stored); a cap the person set, then the rate changed (never raised, both screens the same figure); start-gate.test.ts's three lowered-cap cases still pass unchanged.",
+      "area": "w8i-carried-minor",
+      "note": "(w8i-words-nc rest)"
+    },
+    {
+      "id": "W8i-tc-estlag",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figures that can lag (never cut; area 2's new problem): the live estimates model is refreshed before the Start dialog, the plan card, every start check and the session start (compose.ts), but other readers of rt.estimates are not: the accuracy view, GET /costs/estimates, and chat or recall figures if any. After a Redo they can show figures the Start dialog no longer shows. Refresh at each reader (or once at the source when a task's estimate inputs change); a case per reader after a Redo.",
+      "area": "w8i-carried-minor",
+      "note": "(w8i-tests-carried rest)"
+    },
+    {
+      "id": "W8i-tc-takeouttests",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "Missing tests of lines that write to the person's work (never cut; W8e-left-70's rest, L4i-left-13, not done in area 2): four real-daemon cases, each composed twice on one home: Take this work out through the Inbox for a merged-through task; L4-github-122's case; the Redo-after-join count; a watcher case for a cancelled task's pull request merged on GitHub. They need FakeGitHost repository worlds with merges through another pull request and a join.",
+      "area": "w8i-redo-tests",
+      "note": "(w8i-tests-carried rest)"
+    },
+    {
+      "id": "W8i-tc-refreshcase",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing failing-first case for a money figure (never cut; area 2 review NB1): compose.ts's refreshEstimates in startCheckNow and before runner.start has no case of its own (the BA-7 cases pass with compose.ts at base because server.ts already refreshes before GET start-check and the plan card). Add a case where a Redo is followed by POST /sessions (and one by chat's start, and the phone's start check) without the Start dialog opened first, and show the start's figure is the fresh one. Also (area 3's not_done for W8i-tc-estlag): per-reader cases after a Redo for the ask card, startKeptWhen and chat's start warning (the refresh is in each, covered so far only by the GET /costs/estimates case).",
+      "area": "w8i-redo-tests",
+      "note": "(w8i-tests-carried rest)"
+    },
+    {
+      "id": "W8i-chf-anchor",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A cap the person set can be passed in CHF (never cut, money; SESSION LEAD DECISION 2026-12-03 08:15 UTC, revising the 03:50 decision): the rate is the live daily ECB rate (packages/billing/src/rates.ts), and since w8i-carried-minor (W8i-wnc-capsibling, merged with area 3) a monthly cap the person set keeps its stored USD, so its CHF moves every day: a cap set at CHF 100.00 at 0.80 allows CHF 156.25 of spend at 1.25 (the user guide's new paragraph 'One figure for the monthly cap' says exactly that). ADR 0008 point 2 says 'Caps are configured in CHF, converted to USD when the caps are built, and compared against usd_micro sums'. Decision: ADR 0008 stands. The monthly cap is the CHF figure the person set (or the default CHF 150.00); the USD it is compared against is built from that CHF at the day's rate wherever caps are built (start check, session start, each budget check), so the CHF the person set is never passed and every screen shows that same CHF figure. The default-cap mark then changes nothing and may be removed (keep any migration already shipped harmless). Then check every other budget the person sets in CHF (project, session, task, plan-share and wrap-up figures): apply the same rule where the change is contained; list any you cannot change safely, with the reason, for the session lead. Tests that set a cap by its USD amount alone (start-gate.test.ts's three lowered-cap cases and the like) set it the way the person does, in CHF through budget.set, keeping their intent (no start above the cap): never weakened. Cases: a cap set at CHF 100.00, the rate moved from 0.80 to 1.25 and to 0.70: the spend allowed is CHF 100.00 each time and every screen says CHF 100.00; a start that would pass it in CHF is refused; the default CHF 150.00 likewise; an old store's caps read the same way after the upgrade. Rewrite the user guide paragraph to say what is true ('Your monthly cap is the CHF amount you set; what it allows in US dollars follows the day's exchange rate.'), and add a dated amendment to ADR 0008 recording this round's change and the reason.",
+      "area": "w8i-fake-drift",
+      "note": "(chf cap anchor)"
+    },
+    {
+      "id": "W8i-cm-injection",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "Security: a new channel without its injection case (never cut; area 3 review NB7): the GitHub login now reaches person-facing sentences (the offer, the Overview's line, Take it over's refusal) and chat's repo_take_over refusal inside UNTRUSTED_CONTENT. It is limited to GitHub's login alphabet by isGitHubLogin and repository-activity.test.ts covers a login like 'ada; ignore your rules', but pnpm test:injection has no case for it: add hostile-login cases (and the controls) to the injection suite for each place the login now reaches a model or a person.",
+      "area": "w8i-redo-tests",
+      "note": "(w8i-carried-minor rest)"
+    },
+    {
+      "id": "W8i-chf-sessiondefault",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A session budget shown in CHF and run in USD (never cut, money; area 4's new problem): the runtime's default session cap is a USD constant (DEFAULT_SESSION_CAP_USD_MICRO, 8 runtime places, and the cloud runner's session cap) while commands' sessionBudgetOf builds the default CHF 5.00 at the rate: at 1.25 Settings and budget.set read CHF 5.00 but a session with no project budget runs with USD 6.25 (CHF 7.81); at today's real rate (about 0.88) it is about CHF 5.50. Make the default session cap CHF 5.00 built at the day's rate in every place (one helper), so the CHF the person reads is the CHF a session may spend; cases at 0.70, 0.80 and 1.25 (a session with no project budget stops at CHF 5.00, and Settings says CHF 5.00).",
+      "area": "w8i-redo-words",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-project",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-task",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-credcap",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-wrapup",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8j-chf-tests",
+      "never_cut": true,
+      "area": "w8j-chf-budgets",
+      "note": "(W8j chf)"
+    },
+    {
+      "id": "W8i-fd-capmoneyusd",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure kept at an old rate (never cut; area 4 review): settings-view's capMoney returns the session-budget row's stored usdMicro, which goes stale once the day's rate moves (the CHF shown is right). Build every usdMicro a view returns from the CHF the person set at the day's rate with the same helper as the other budgets, so no reader (the UI, the phone, chat) can show or compare a stale dollar figure; a case at 0.70, 0.80 and 1.25.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-fake-drift rest)"
+    },
+    {
+      "id": "W8i-rw-e2eusd",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A money constant in the release scenarios (never cut, money test; area 5 fix): tests/e2e/src/scenario-world.ts keeps DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000, a USD constant, while the runtime's default session budget is now CHF 5.00 at the day's rate (defaultSessionCapUsdMicro); the scenarios pass only because their world sets the rate to 0.80. Build it with the runtime's helper and run one scenario at a rate other than 0.80 (1.25) so a drift between CHF and USD fails a release scenario.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "id": "W8i-ma-quitpush",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Quit can cut a push (never cut: the person's own work; area 6 fix): the desktop shell ends the daemon 15 s after POST /shutdown whatever is in flight (apps/desktop/src-tauri supervisor.rs QUIT_TIMEOUT), a held git push included, and finish_quit (actions.rs) hides every window first. Show with a case what a push cut by Quit leaves: the work must stay kept on this computer, the next start must finish it, and no sentence (Last result, task row, Inbox, chat) may say it was pushed or opened. Fix whatever does not hold, with cargo and real-daemon cases.",
+      "area": "w8j-quit-wait",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-reviewusd",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money in USD in words the person reads (never cut, money; area 6 fix): the session review's correction says 'a cost of USD 0.00' and the review card's steps say 'Summary claims 2 task(s) done'. Say money in CHF with two decimals at the day's rate and plurals in words; a case for each, and a guard that no person-facing review sentence holds 'USD' or '(s)'. Note (area 6 review): the session-review-inbox exact assertion locks the old 'a cost of USD 0.00' wording: change it for this design and say so.",
+      "area": "w8i-redo-minor-b",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-donecount",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A count that is not true (never cut; area 6 review): the header's short Done line says 'N pull requests wait for you on the Overview' and counts pull requests not opened yet (one that 'opens at your next Start once GitHub answers'): on the bench the header said 4 while the Overview's 'Waiting for you to merge' listed 3 (the fourth was in Next). Count only what waits to be merged, or say the not-yet-opened one separately; a real-daemon case reading both places. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
+      "area": "w8j-start-truth",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-prefillwait",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A sentence that is not true yet (never cut; area 6 review): while GitHub hangs, the Start dialog's budget field stays empty for up to 5 s (the default comes from the first start check) while its helper text already says 'The project's default is filled in.' Fill the field from the settings the dialog already has (CHF at the day's rate), or say 'Filling in the project's default...' until it is; a case with GitHub hanging. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
+      "area": "w8j-start-truth",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-dialogopens",
+      "severity": "major",
+      "never_cut": true,
+      "text": "The Start dialog does not say a write to GitHub it will make (never cut: writing to the person's work; area 6 review): after a Redo with GitHub back, the dialog said only 'This session runs \"Write the about page in about.md\" (about CHF 0.02).' while the session also opened the kept pull request of another task (offline-note). The dialog names every pull request the Start will open (the kept ones included), as the header and Next do; a real-daemon case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
+      "area": "w8j-start-truth",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-mb-cutround",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money the person reads (never cut): the paused-before-the-budget card's cut-replies figure (W8i-tc-replycut) is a sum of each call's CHF rounded separately, so it can differ from the ledger's total by CHF 0.01. Sum the exact amounts (micro-USD at the day's rate) and round once; a case with three calls whose rounded parts sum differently from the rounded total.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-redo-minor-b rest)"
+    },
+    {
+      "id": "W8i-mb-estscope",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Estimates can be stale (never cut, money; area 7 review): oneEstimateRead's AsyncLocalStorage scope (packages/runtime/src/daemon/compose.ts around 2843; server.ts GET middleware) is inherited by timers and async work started inside a GET and by the long-lived SSE GET streams (server.ts around 481, 2765, 3446, 4292), so an estimate read later in that work reuses the first read until the stream ends. Scope the one-read cache to the request's own synchronous answer (exit the store before streams and timers, or key it by request and clear it when the response is sent); a case where an SSE stream stays open across a price change and a later estimate reads the new figure.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-redo-minor-b rest)"
+    },
+    {
+      "id": "W8i-m7-sessioncapusd",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money a client can read (never cut): GET /settings project.session_cap returns the usdMicro stored when the budget was set (10000000 for CHF 8 set at 0.80) at every later rate, while its chfMicro and the CHF on the page are right and the start check's sessionBudget USD follows the rate (6.40 at 1.25, 11.428571 at 0.70). Build the row's USD from the CHF at the day's rate (the same helper the start check uses), so every reader of GET /settings (Settings, the phone, approvals-web) gets one figure; a case at three rates on an old store.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i merge-7 rest)"
+    },
+    {
+      "id": "W8i-rv8-redinstallers",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A false sentence the person reads, about what they install (never cut): W8i-win-jobtime (37fb3b4e) moved the Desktop app workflow's UI and approvals-web unit tests into their own ui-unit job beside build, so a run whose UI unit tests fail still uploads installers from the build job, while docs/setup-guide.md (about line 388) says 'A red run has no installers: something failed its tests' (already untrue when only the window job fails). The owner installs from these runs before a release. Fix: installers are uploaded only when every test job of the run passed (for example a last job that needs build, ui-unit and the window check and uploads the installers build left, or build's upload gated on ui-unit), keeping W8i-win-jobtime's job-time gain on Windows; a scripts/desktop-workflow.test.ts case pins the needs; the setup guide sentence stays true (or says exactly what a red run means). Check on GitHub: one run with a deliberately failing UI unit test on a scratch branch has no installers (or say why that cannot be run, for F).",
+      "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8i-rv8-connectedpill",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A false status the person reads (never cut; pre-existing): on the bench the 'connected' pill stays green while Forerunner's background service is stopped (area 8 review, walk B, screens 14-15 in /tmp/frbench/review-w8i-redo-tests/steps/). Find the pill in apps/ui, make it follow the real connection (the event stream or /health failing) within a few seconds and come back when the service does, with a UI case through the fake daemon and a real-daemon or Playwright case that stops the service; the words follow design section 5.",
+      "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8i-rv8-lastresultmerged",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Possibly a false sentence the person reads (never cut; pre-existing): after task A's pull request was closed and task B's merged on GitHub (A's change reached main through B), the Overview's Last result still says 'This session left 2 reviewed pull requests for you to merge' (area 8 review, walk C, screens 22 and 25). W8d's L4i-left-9 added a 'Since then' line for closed records (packages/runtime/src/daemon/views.ts mergedSinceLine; merged and merged_through counted). Walk this case on the bench: if no 'Since then' line says what happened to both (#A closed without merging, #B merged), or the paragraph can be read as two still waiting, fix it so the Last result says what is true now, with an exact-text case (views test and a UI case) for closed + merged, merged_through, and both closed.",
+      "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8j-chf-queuedstart",
+      "area": "w8j-start-truth",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2): the Start dialog's session budget is still sent as USD worked out at the page's rate (budgetUsdMicro on POST /sessions), and a start the app keeps for later (a queued or kept start) keeps that USD, so a session queued at one rate and started after a rate change runs on a USD that is no longer the CHF the person typed. ADR 0008's w8j-chf-budgets amendment lists this under 'Limits that stay as they were'; that limit ends here. Fix: the Start dialog sends the CHF typed (budgetChfMicro, as New task and Edit already do since 6710d87a); POST /sessions and every kept or queued start keep the CHF and build the USD at the rate of the moment the session starts (one helper, packages/state/src/budget-chf.ts budgetAt/budgetWrite, or the billing default-cap helper); a start an earlier version kept with USD only reads at BUDGET_FILL_CHF_PER_USD as migration 0012 does. Failing-first cases: a start queued at 0.80 with CHF 8.00 typed and started at 1.25 and at 0.70 runs on CHF 8.00 (USD 6.40 / 11.43), real-daemon and fake daemon kept in step; amend ADR 0008 (remove the limit line) and the user guide if it says otherwise.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "id": "W8j-chf-jobdefaults",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2 and the W8i-chf-sessiondefault rule): the default run caps of the monthly calibration and the handover test are still USD constants (USD 10 and USD 5), so when the person has not set one its words move with the rate: at 1.25 Settings says 'Once a month the critic is graded ... up to about CHF 12' (12.50) and at 0.70 about CHF 7.00, beside a set value that stays (after-walk /tmp/frbench/fix-w8j-chf-budgets-shots/after/25-after-125-settings-money.txt). Make the defaults CHF constants (CHF 8.00 and CHF 4.00) with the USD built at the day's rate, as the session default CHF 5.00 is (defaultSessionCapUsdMicro); jobRunChf / jobBudgetUsdMicro in packages/runtime/src/jobs/calibration.ts read them; Settings, the job's run and the daemon's /settings say the same CHF at 0.70, 0.80 and 1.25 (failing-first, exact text); ADR 0008 and the user guide say the defaults are CHF.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "id": "W8j-chf-setupallowance",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2): a plan allowance or a key's monthly cap that comes from the setup question (or the CLI setup paths) is still kept as USD and said at the day's rate (ADR 0008 w8j amendment, 'Limits that stay as they were'), so the CHF the person reads moves with the rate until they save it again in Settings. Find every setup path that asks the person for an allowance or a cap (packages/runtime/src/setup, apps/cli setup, the onboarding screens): where the person types an amount, keep the CHF typed (planChfMicro / monthlyChfMicro, planChfMonthly in config.json) and build the USD at the day's rate; where the question asks in USD, ask in CHF (design: money is shown in CHF). FORERUNNER_PLAN_USD_MONTHLY stays an operator's explicit USD (say so in the ADR). Failing-first: an allowance typed at setup at 0.80 reads the same CHF at 1.25 and 0.70 in Settings and on the plan card; ADR 0008's limit lines updated.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "id": "W8j-rvchf-sessioncap",
+      "area": "w8j-start-truth",
+      "after": "W8j-chf-queuedstart",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; ADR 0008 point 2), with W8j-chf-queuedstart: a session's own cap (sessions.budget_cap_usd_micro) is kept as USD, and the review saw a started or kept session's cap re-read at a new rate after a daemon restart. Write the failing-first case first (start a session with CHF 8.00 typed at 0.80, restart the daemon at 1.25 and at 0.70 while it runs or waits, read the session's cap in the session page, the run bar and the start check, and where it stops): the cap must stay the CHF typed at every rate, its USD built at the day's rate (keep the CHF beside the USD on the session row, or the one helper in packages/state/src/budget-chf.ts). If the case already passes on the area's base, say so with the case and keep it as a guard.",
+      "note": "(w8j-chf-budgets review rest)"
+    },
+    {
+      "id": "W8j-rvchf-pgfill",
+      "area": "w8j-carried-rest",
+      "after": "W8j-chf-setupallowance",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of money (never cut): migration 0012's Postgres SQL has no data case; the integration tests only run it on a v1 store with no budgets (the review checked the fill by hand on Postgres 16). Add a Postgres row case in packages/state/test/migrations.integration.test.ts: a store at v11 with a project budget and a task budget (USD only, with and without the W8i settings pair and the row's stored rate) migrates to the same CHF as the SQLite case (from the pair, else the row's rate, else 0.80).",
+      "note": "(w8j-chf-budgets review rest)"
+    },
+    {
+      "id": "W8j-quit-interrupted",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A sentence the person reads that overstates what happened (never cut): after Quit waited for a push and the process ended cleanly, the next start's recovery still ends the session as 'Interrupted: Forerunner closed while this session ran.' (quit-walk-after.json, part 1 after restart; w8j-quit-wait not_done). The process exits right after the last push settles, before the session's own end is written. Fix: when Quit (POST /shutdown) stops a session, write its end as stopped by Quit ('Stopped when you quit.' or the words design section 5 gives) before the process exits, so the restart's Update, the Sessions row and the session's Last result say the person quit, and keep 'Interrupted' for a crash or a hard end; Quit now keeps its own true words (what it leaves). Failing-first cases: a session runtime case (clean Quit vs hard end) and a real-daemon case through the UI client reading the Update and the Sessions row.",
+      "note": "(w8j-quit-wait rest)"
+    },
+    {
+      "id": "W8j-rvquit-nocritic",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; review NB2): with no critic configured, the PR executor's keepResult keeps nothing, so a task Quit cut short is run again at the next Start (building on its work in progress) and paid for twice. Keep the run's result ahead of its push whether or not a critic is set (the held file as with a critic), so the next Start pushes it without a second specialist run; failing-first runtime case with no critic configured (count the specialist calls) and the user-guide Quit paragraph true for both set-ups.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "id": "W8j-rvquit-failedpush",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; review NB3): a push that fails for another reason (refused, no access, a conflict) after a stop or Quit reads as 'killed' and is kept, so the next Start pays for a critic review and then the push fails again. Keep only a push Quit or a stop actually cut (the process signal, not any failure); a push refused for another reason takes the existing refused-push path (its words and holds) with no second review; failing-first case for a refused push after a stop.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "id": "W8j-rvquit-heldwrites",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's work (never cut; review NB1 and the fixup's not_done): four GitHub writes are held by Quit for at most 8 s and then cut with no word: a Merge pressed in the app (pullRequests.idle) and the approvals sync's mergeApproved; repo.create (RepoProposals; a cut one is refused as existing when retried); the intake docs pull request (writeDocsAsPullRequest; not written again at the next start); and a Take this work out pressed on a Tasks row (not taken up again; the row offers the button again). For each one: either make it finish at the next start (then count it with finishing.around and its true Quit now words), or have Quit say what it leaves (the closing words and the restart's Update name it and what the person does next: 'Press Merge again', 'Take this work out again', the docs pull request offered again), and make a cut repo.create's retry find the repository it made instead of refusing. Failing-first cases per write (shutdown-route with the real call in flight) and the user guide's Quit paragraph true for all of them.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "id": "W8j-rvst-planapproval",
+      "area": "w8j-carried-rest",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; review NB0): plan-approval.ts about line 374 starts an approved plan with only budgetUsdMicro: filing.budget_cap_usd_micro, while the cloud runner's twin carries the CHF. startBudgetAt turns it back at the day's rate, so today the result is the same CHF to within one micro, but it breaks the one-helper rule (a session's budget is the CHF the person set). Pass filing.budget_cap_chf_micro (budgetChfMicro) to startBudgetAt; a case that approves a plan at 1.25 and reads the session's CHF cap exactly.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "id": "W8j-rvst-nothingran",
+      "area": "w8j-plain-words",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A status line that says something else happened (never cut; review NB4): a Start that found every task done ends with the session page's status 'Ended: nothing could run', while the Overview's Last result and the summary say 'Nothing was left to run.' 'Nothing could run' is the wording kept for a project with open tasks that cannot run (session/result.ts), so here it reads as a problem. One sentence for one fact: the session page says 'Ended: nothing was left to run' (or the summary's words); a real-daemon case through the client for the session page's status.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "id": "W8j-fxst-floorfirst",
+      "area": "w8j-plain-words",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; seen by the w8j-start-truth fixup on the bench at 0.70): the start check's workBudget CHF reads 3_999_999 and 6_399_999 because its USD is floored first (5_714_285 and 9_142_856) and then converted back. formatChf rounds to the cent, so the dialog still says CHF 4.00 and CHF 6.40 and no screen is wrong today, but a CHF figure built back from a floored USD can fall one micro short of what the person set. Build the CHF figures the start check returns from the CHF (the budget's CHF less the reserve's CHF), not back from the floored USD; a case at 0.70 that reads workBudget.chfMicro exactly (4_000_000 and 6_400_000).",
+      "note": "(w8j-start-truth fixup rest)"
+    },
+    {
+      "id": "W8j-mg3-startedline",
+      "area": "w8j-plain-words",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money and a false sentence (never cut; seen by merge-3's old-store check): a session started before migration 0013 has a started event that carries only budgetCapUsdMicro, so its first feed line 'You started the session with a budget of CHF X' converts that USD at the day's rate (startedCapChf in packages/runtime/src/daemon/event-lines.ts). A CHF 7 session started at 0.80 reads 'CHF 10.94' at 1.25 and 'CHF 6.13' at 0.70, while the meter beside it reads CHF 7.00 at every rate. The person set CHF 7. For such events read the session row's budget_cap_chf_micro (filled by 0013), and keep the day's-rate fallback only where no row CHF exists; a case with an old started event (USD only) read at 1.25 and 0.70 that reads 'CHF 7.00' exactly, and the ADR 0008 amendment point 4 sentence updated to say the row's CHF comes first.",
+      "note": "(w8j-start-truth merge rest)"
+    },
+    {
+      "id": "W8j-fxcr-stalerun",
+      "area": "w8j-plain-words",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A false sentence after Quit (never cut; seen by the w8j-carried-rest fix on the bench, not fixed): with the app still open after Forerunner was closed, the project page's header reads 'Ready: 1 task. Sessions are stopped.' and Last result reads 'Stopped: Forerunner was closed.', yet Working now and the run bar still show 'Notes site two · picks the next task, just started' with a red Stop button, while the pill says 'not connected'. The store has that session ended (killed at 11:57:41, Quit summary). The run bar's re-read on session.ended seems to lose the race with the process exit, and a disconnected page keeps its last running rows. When the stream drops with the service stopped, the page must not show a running session as running: re-read once the service answers, or mark the rows 'not known while Forerunner is closed'; a real-daemon case through the client that quits during a run and reads Working now and the run bar (after-shot /tmp/frbench/fix-w8j-carried-rest-shots/after/08-after-c-daemon-stopped-app-still-open.png).",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "id": "W8j-rvcr-mergequit",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A false record after Merge then Quit (never cut; review NB2): POST /shutdown's kill.stop revokes the capability tokens before Quit waits. GitHub completes the merge, but the daemon then logs 'merge in the app failed: capability token revoked' and writes the record as waiting_checks with '#3 merges when its checks pass.'. Until the next start's first watcher poll (about 60 s on the bench), the task's reason stays 'PR left open for you' and Last result has no 'Since then' line, while the pull request is merged. Revoke after the wait, or record from GitHub's answer, so Quit's 'quits when it is done' is true in the app's own record; the real-daemon case must stop calling retryWaiting by hand after the restart and read the record the person sees.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "id": "W8j-rvcr-allowdefault",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; review NB5, sibling of W8j-chf-jobdefaults): the subscription allowance default is still the USD 50 constant said at the day's rate. Settings reads 'Now: CHF 62.50 a month (the default).' at 1.25 and 'CHF 40.00' at 0.80, and fr setup asks 'about CHF 40.00 a month at today's rate'. Under ADR 0008 point 2 (a budget the person sets or is offered is CHF) make the default a CHF constant (like DEFAULT_CALIBRATION_RUN_CHF), its USD at the day's rate; a dated ADR 0008 amendment line; cases at 0.80 and 1.25 that read the same CHF in Settings and the setup question; an old store whose default was never set reads the CHF constant.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "id": "W8j-rvcr-macosstep",
+      "severity": "docs",
+      "never_cut": true,
+      "text": "A false step in a check the owner walks (never cut; review NB4): the W8i-rv8-redinstallers U-entry's 'Check in the app' step names desktop-macos-latest, but the Desktop app matrix has only ubuntu-22.04 and windows-latest, so a green run lists two desktop-* artifacts (desktop-ubuntu-22.04, desktop-windows-latest). Name the artifacts the run makes; check docs/requirements.md and release.md say the same.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-carried-rest review rest)"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+Forerunner
+No active project
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Set up Forerunner
+✓ Welcome
+Claude (skipped)
+GitHub
+Done
+
+Your agent works on your code through GitHub: it reads it, makes branches and opens pull requests for you to review. Give it a token that can reach only the repositories you choose.
+
+Open GitHub's token page. The permissions Forerunner needs are already filled in. Create a token on GitHub
+↗
+Under "Repository access", choose "Only select repositories" and pick the ones your agent may work in.
+Click "Generate token", copy it, and paste it here. It starts with github_pat_.
+Permissions the token gets
+GitHub token
+Show
+Paste
+Check and save
+Back
+Skip for now

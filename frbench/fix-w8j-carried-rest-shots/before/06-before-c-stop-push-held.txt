@@ -1,0 +1,59 @@
+Forerunner
+Notes site two
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site two · the coder works on "Create the page skeleton in index.html"
+just started
+Stop ▾
+Notes site two
+The coder works on "Create the page skeleton in index.html" (0 of 5 done)
+Open running session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Notes site two · the coder works on "Create the page skeleton in index.html"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Create the page skeleton in index.html": Running
+"Add the page behaviour in script.js": Waiting for "Create the page skeleton in index.html"
+"Style the page in styles.css": Waiting for "Create the page skeleton in index.html"
+and 2 more
+Your files
+
+On GitHub: bench/empty
+
+Merging: you press Merge · Change
+
+No pull request waits for you.
+
+Research reads: any public website · Change
+Decisions
+The plan for Notes site two: Approved. (you, 4 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small notes site with a home page and a notes page.
+just now
+Dismiss

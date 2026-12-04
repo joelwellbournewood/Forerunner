@@ -1,0 +1,61 @@
+{
+  "name": "fix-w8j-plain-words",
+  "daemonUrl": "http://127.0.0.1:49624",
+  "uiUrl": "http://127.0.0.1:3224",
+  "home": "/tmp/frbench/fix-w8j-plain-words/home",
+  "token": "iJcQV8hGy9sQfhyucxMh8BImSTTYShBn",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": ""
+  },
+  "daemonPort": 49624,
+  "uiPort": 3224,
+  "pids": {
+    "daemon": 22499,
+    "ui": 17296,
+    "githost": 16967,
+    "githubProxy": 17017
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49634",
+    "via": "http://127.0.0.1:37503",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 22506,
+  "projectsRoot": "/tmp/frbench/fix-w8j-plain-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8j-plain-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8j-plain-words/daemon.log",
+    "ui": "/tmp/frbench/fix-w8j-plain-words/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8j-plain-words/steps",
+  "startedAt": "2026-12-04T15:32:56.250Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T15:33:03.797Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-04T15:33:13.788Z",
+      "hard": true,
+      "stopped": "daemon: group ended without asking (gone)"
+    },
+    {
+      "at": "2026-12-04T15:34:12.838Z",
+      "hard": true,
+      "stopped": "daemon: group ended without asking (gone)"
+    },
+    {
+      "at": "2026-12-04T15:34:19.855Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-04T15:36:04.771Z"
+}

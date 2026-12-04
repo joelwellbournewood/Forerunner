@@ -1,0 +1,40 @@
+{
+  "rate": "1.25",
+  "answer": "160",
+  "exit": 0,
+  "questions": [
+    "2026-12-04T14:07:38.710Z INFO  [vault] vault backend: file {\"path\":\"/tmp/frbench/merge-w43d/home/config/vault.default.json\",\"mode\":\"device-key\"}",
+    "What: An API key from the Claude Console (or a subscription token from `claude setup-token`).",
+    "What: A long-lived token from `claude setup-token` for your own Claude Pro, Max or Team plan.",
+    "Plan allowance\nWhat: the API-equivalent usage your Claude plan covers per month, in CHF (an estimate; not a secret).\nWhy: the provider reports no plan usage to the Agent SDK, so Forerunner estimates the plan share from this and stops subscription work at the plan share cap (the API key takes over when there is one).\nEnter an amount of CHF, or press Enter for the default, about CHF 62.50 a month at today's rate (change it any time in Settings, Claude subscription allowance):"
+  ],
+  "answered": [
+    "(Enter)",
+    "(Enter)",
+    "(Enter)",
+    "160"
+  ],
+  "lines": [
+    "What: An API key from the Claude Console (or a subscription token from `claude setup-token`).",
+    "What: A long-lived token from `claude setup-token` for your own Claude Pro, Max or Team plan.",
+    "Scopes: Your own plan only: a subscription token is never granted to another person's agent; Plan usage limits apply; Forerunner stops subscription work at the plan share cap",
+    "Where: A terminal with Claude Code logged in: run `claude setup-token` and paste the token it prints",
+    "Verified: The format is checked on paste (sk-ant-oat…) and the token is stored in the vault by name; the first subscription run proves it works, and the live harness checks it against the Agent SDK. No request is made during setup.",
+    "Plan allowance",
+    "What: the API-equivalent usage your Claude plan covers per month, in CHF (an estimate; not a secret).",
+    "Why: the provider reports no plan usage to the Agent SDK, so Forerunner estimates the plan share from this and stops subscription work at the plan share cap (the API key takes over when there is one).",
+    "Enter an amount of CHF, or press Enter for the default, about CHF 62.50 a month at today's rate (change it any time in Settings, Claude subscription allowance): 2026-12-04T14:07:38.725Z INFO  [setup] setup written {\"configPath\":\"/tmp/frbench/merge-w43d/home/config/config.json\",\"installRecordPath\":\"/tmp/frbench/merge-w43d/home/config/install.json\",\"installDir\":\"/home/user/Forerunner\",\"platform\":\"linux\",\"keychain\":\"libsecret\",\"vault\":\"file\",\"stored\":[],\"skipped\":[\"github\",\"anthropic\"],\"complete\":false,\"sources\":{\"subscription\":true,\"apiKey\":\"[REDACTED]\",\"planAllowance\":\"plan allowance CHF 160/month as entered\"}}",
+    "Identity: the store's only human (created at first start; on a shared store run fr setup --email or --human-id)",
+    "planAllowance: ok - Plan allowance CHF 160/month accepted.",
+    "Billing sources: subscription (anthropic_subscription_token, Agent SDK; plan allowance CHF 160/month as entered)",
+    "Not configured yet: github, anthropic (run fr setup again any time)",
+    "Setup saved; credentials can be added later."
+  ],
+  "config": {
+    "file": "/tmp/frbench/merge-w43d/home/config/config.json",
+    "subscription": {
+      "planUsdMonthly": 128,
+      "planChfMonthly": 160
+    }
+  }
+}

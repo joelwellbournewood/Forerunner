@@ -1,0 +1,535 @@
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 677a0a19..efe1f431 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -69,7 +69,12 @@ import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
+ import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
+ import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
+ import { isIntakeSession } from "@forerunner/runtime/session/recovery";
+-import { keepPending, workHash } from "@forerunner/runtime/session/review-pending";
++import {
++  keepPending,
++  latestWorkRun,
++  pendingOfRun,
++  workHash,
++} from "@forerunner/runtime/session/review-pending";
+ import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
+ import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
+ import { configPath, SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
+@@ -44908,3 +44913,189 @@ describe("w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CH
+     }
+   }, 120_000);
+ });
++
++// w8j-quit-wait, wave 8 (W8i-ma-quitpush, never cut): Quit (`POST /shutdown`) while a run's push
++// is under way. The push is held at GitHub (the bare repository's pre-receive hook waits) and then
++// cut short (the hook refuses), as when the desktop shell ends the daemon before the push is
++// through. While it is held, the state on this computer is what an end of the process would
++// leave; after the cut, the daemon closes and starts again on the same home. The work must stay
++// kept on this computer, the next Start must finish it with no specialist call, and no sentence
++// (the task row, the Last result, the Inbox, the session log) may say it was pushed or opened.
++describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush)", () => {
++  const homes: string[] = [];
++  afterAll(() => removeHomes(homes));
++
++  /** Words that say the work reached GitHub: pushed, opened, a pull request's number. */
++  const SAYS_PUSHED = /\bpushed\b|\bopened\b|has its pull request|pull request #\d|\/pull\/\d/i;
++
++  it("Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-quitpush-"));
++    homes.push(home);
++    const bare = join(home, "site.git");
++    await run(["git", "init", "--bare", "-b", "main", bare]);
++    const seed = new GitOps({
++      cwd: join(home, "seed"),
++      identity: { name: "Seed", email: "seed@example.test" },
++    });
++    await seed.clone(bare);
++    writeFileSync(join(home, "seed", "README.md"), "# site\n");
++    await seed.commitAll("seed");
++    await seed.push("main");
++    // GitHub holds the push of the task's branch (`fr/<id>-write-the-notes-page...`) while
++    // `gate/hold` is there: it says so (`gate/held`) and waits until the case lets it through
++    // (`gate/release`) or cuts it short (`gate/cut`). Other pushes (the docs scaffold) go through.
++    const gate = join(home, "gate");
++    mkdirSync(gate);
++    const g = gate.replace(/\\/g, "/");
++    writeFileSync(
++      join(bare, "hooks", "pre-receive"),
++      [
++        "#!/bin/sh",
++        "grep -q ' refs/heads/fr/[0-9a-f]*-write-the-notes-page' || exit 0",
++        `[ -e '${g}/hold' ] || exit 0`,
++        `: > '${g}/held'`,
++        `while [ ! -e '${g}/release' ] && [ ! -e '${g}/cut' ]; do sleep 0.1; done`,
++        `[ -e '${g}/cut' ] && exit 1`,
++        "exit 0",
++        "",
++      ].join("\n"),
++      { mode: 0o755 },
++    );
++    const memory = new MemoryGitHost("alice");
++    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
++    const env = { FORERUNNER_HOME: home };
++    const over = {
++      env,
++      dirs: appDirs({ env }),
++      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++      gitHost: memory,
++    };
++    const TITLE = "Write the notes page in notes.md";
++    // The task's pull requests on GitHub (the docs scaffold's own is not one of them).
++    const taskPullRequests = async () =>
++      (await memory.listPullRequests({ owner: "o", name: "site" }, { state: "all" })).filter((p) =>
++        p.head.ref.includes("write-the-notes-page"),
++      );
++    const first = await composeWithRolePlayer({}, over);
++    let projectId = "";
++    let taskId = "";
++    let firstSession = "";
++    const said = async (c: DaemonClient, sessionIds: string[]) => {
++      const rows = await c.tasks(projectId);
++      const summary = await c.projectSummary(projectId);
++      const me = await c.me();
++      const inbox = (await c.inbox(me.id)).messages.map((m) => `${m.title ?? ""} ${m.body}`);
++      const log: string[] = [];
++      for (const id of sessionIds)
++        log.push(
++          ...(await c.sessionEvents(id)).filter((e) => e.audience === "person").map((e) => e.text),
++        );
++      return {
++        row: rows.find((t) => t.id === taskId),
++        texts: [
++          JSON.stringify(rows.find((t) => t.id === taskId)?.display ?? null),
++          summary.lastSession?.summary ?? "",
++          ...summary.next,
++          ...inbox,
++          ...log,
++        ],
++      };
++    };
++    try {
++      const site = await first.client.createProject({
++        name: "Notes site",
++        goal: "A site",
++        repos: ["o/site"],
++      });
++      projectId = site.id;
++      const task = await first.client.createTask(site.id, {
++        title: TITLE,
++        outcome: "notes.md holds the notes",
++        riskTier: 1,
++        specialist: "coder",
++      });
++      taskId = task.id;
++      writeFileSync(join(gate, "hold"), "");
++      const started = await first.client.startSession({ agentId: first.rt.agent.id, projectId });
++      firstSession = started.session?.id ?? "";
++      await eventually(
++        async () => existsSync(join(gate, "held")),
++        "the run's push to reach GitHub",
++        async () => (await first.client.tasks(projectId)).map((t) => t.status).join(", "),
++        30_000,
++      );
++      expect(first.specialistCalls.length).toBeGreaterThan(0);
++      // Quit, as the desktop shell asks it.
++      const { app, token } = createDaemonApp(first.rt, { onShutdown: () => undefined });
++      const quit = await app.request("/shutdown", {
++        method: "POST",
++        headers: { authorization: `Bearer ${token}` },
++      });
++      expect(quit.status).toBe(202);
++      // What the end of the process leaves now: the work kept in the task's folder for its pull
++      // request, and the run's result kept for its review.
++      const holdFile = join(first.rt.dirs.worktrees, taskId, ".git", PUSH_HELD_FILE);
++      const keptNow = async (rt: RuntimeApp) => {
++        const kept = await latestWorkRun(rt.store, taskId);
++        return {
++          hold: existsSync(holdFile)
++            ? (JSON.parse(readFileSync(holdFile, "utf8")) as { waitsForGitHub?: boolean })
++                .waitsForGitHub === true
++            : false,
++          result: !!kept && !!pendingOfRun(kept),
++        };
++      };
++      expect(await keptNow(first.rt)).toEqual({ hold: true, result: true });
++      // GitHub cuts the push short.
++      writeFileSync(join(gate, "cut"), "");
++      await settleSessions(first.rt);
++      expect(await keptNow(first.rt)).toEqual({ hold: true, result: true });
++      const before = await said(first.client, [firstSession]);
++      expect(before.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
++      expect(before.row?.prUrl ?? null).toBeNull();
++      expect(await taskPullRequests()).toEqual([]);
++    } finally {
++      // Never left held: a failed expectation above still lets the session end.
++      writeFileSync(join(gate, "cut"), "");
++      await settleSessions(first.rt);
++      await first.rt.close();
++    }
++
++    // Forerunner opens again on the same home; GitHub takes pushes again.
++    rmSync(join(gate, "hold"));
++    const second = await composeWithRolePlayer({}, over);
++    try {
++      const reopened = await said(second.client, [firstSession]);
++      expect(reopened.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
++      expect(reopened.row?.status).toBe("ready");
++      expect(reopened.row?.display?.label).toBe("Ready");
++      const started = await second.client.startSession({
++        agentId: second.rt.agent.id,
++        projectId,
++      });
++      expect(started.result).toBe("started");
++      await settleSessions(second.rt);
++      // Reviewed with no specialist call; its pull request opened.
++      expect(second.specialistCalls).toHaveLength(0);
++      expect(second.criticCalls.length).toBeGreaterThan(0);
++      const done = await second.client.task(taskId);
++      expect(done.task.status).toBe("done");
++      const prs = await taskPullRequests();
++      expect(prs).toHaveLength(1);
++      expect(done.task.prUrl).toBe(prs[0]?.htmlUrl);
++      // The log says the pull request opened, as a fact of this session; never "GitHub
++      // answered" (GitHub was not what it waited for).
++      const log = (await second.client.sessionEvents(started.session?.id ?? ""))
++        .filter((e) => e.audience === "person")
++        .map((e) => e.text);
++      expect(log).toContain(`"${TITLE}" has its pull request #${prs[0]?.number} now.`);
++      expect(log.filter((t) => /GitHub answered/.test(t))).toEqual([]);
++      expect(existsSync(join(second.rt.dirs.worktrees, taskId, ".git", PUSH_HELD_FILE))).toBe(
++        false,
++      );
++    } finally {
++      await settleSessions(second.rt);
++      await second.rt.close();
++    }
++  }, 120_000);
++});
+diff --git a/packages/capabilities/src/githost/pr-executor.ts b/packages/capabilities/src/githost/pr-executor.ts
+index efdff41a..814a8871 100644
+--- a/packages/capabilities/src/githost/pr-executor.ts
++++ b/packages/capabilities/src/githost/pr-executor.ts
+@@ -396,6 +396,14 @@ interface PushHeld {
+    * never forced over (`bringInPushedMeanwhile`). Absent from a record kept before it.
+    */
+   hostSha?: string | null;
++  /**
++   * w8j-quit-wait (W8i-ma-quitpush): kept ahead of the run's own push (`keepAhead`), from the
++   * fetch before it to its pull request, and still here: that push did not finish (Quit or an end
++   * of the process cut it short), although GitHub may well have answered. Kept and opened as work
++   * that waits for GitHub is (`waitsForGitHub` is set with it); the line that says its pull
++   * request opened never says "GitHub answered" (`WaitingPullRequest.cutShort`).
++   */
++  cutShort?: boolean;
+ }
+ 
+ /**
+@@ -1556,7 +1564,12 @@ export class PrTaskExecutor implements TaskExecutor {
+         await git.fetch();
+         const done = await this.pushKept(ctx, target, git, dir, kept, { conflictCard: false });
+         if (done?.outcome === "in_review" && done.prUrl)
+-          return { status: "opened", prUrl: done.prUrl, branch: done.branch ?? kept.branch };
++          return {
++            status: "opened",
++            prUrl: done.prUrl,
++            branch: done.branch ?? kept.branch,
++            ...(kept.cutShort ? { cutShort: true } : {}),
++          };
+         this.logger.warn("kept work's pull request not opened", {
+           taskId: task.id,
+           outcome: done?.outcome ?? null,
+@@ -2030,8 +2043,24 @@ export class PrTaskExecutor implements TaskExecutor {
+     // someone else's, brought in before the push, never forced over.
+     const leasedBranch = branch;
+     const leased = await git.resolveRef(`refs/remotes/origin/${branch}`).catch(() => null);
++    // w8j-quit-wait (W8i-ma-quitpush, never cut: money): before the work leaves for GitHub it is
++    // kept on this computer (`keepAhead`: its hold, and the run's result for the review-only
++    // pass), so an end nothing here can catch during the push (Quit that does not wait for it, a
++    // power cut, a crash) leaves it: the next Start reviews it with no specialist call and opens
++    // its pull request. Before, such an end left nothing kept, and the next session ran the
++    // specialist again (paid twice). The push's own end settles it (`settleAhead`).
++    await this.keepAhead(ctx, {
++      git,
++      dir,
++      branch,
++      result,
++      changedFiles: result.changedFiles ?? [],
++      force: forceKnown,
++      hostSha: leased,
++    });
++    let pushed: TaskExecutionResult;
+     try {
+-      return await this.pushAndOpen(ctx, {
++      pushed = await this.pushAndOpen(ctx, {
+         git,
+         dir,
+         target,
+@@ -2050,7 +2079,10 @@ export class PrTaskExecutor implements TaskExecutor {
+         },
+       });
+     } catch (e) {
+-      if (!githubDidNotAnswer(e)) throw e;
++      if (!githubDidNotAnswer(e)) {
++        await this.settleAhead(ctx, dir, null);
++        throw e;
++      }
+       return this.keepUntilGitHubAnswers(ctx, {
+         git,
+         dir,
+@@ -2061,6 +2093,91 @@ export class PrTaskExecutor implements TaskExecutor {
+         hostSha: branch === leasedBranch ? leased : null,
+       });
+     }
++    await this.settleAhead(ctx, dir, pushed);
++    return pushed;
++  }
++
++  /**
++   * w8j-quit-wait (W8i-ma-quitpush): keeps a paid run's work ahead of its push, as GitHub's
++   * no-answer keeps it (`keepUntilGitHubAnswers`): its branch's head in the folder's hold
++   * (`waitsForGitHub`, `cutShort`) and the run's result on its Run row for the review-only pass
++   * (`keepResult`, with `prWaitsForGitHub`). Called before the fetch and again right before the
++   * push (its head after the rebase). A failure to keep it only costs what it cost before.
++   */
++  private async keepAhead(
++    ctx: ExecuteCtx,
++    c: {
++      git: GitOps;
++      dir: string;
++      branch: string;
++      result: TaskExecutionResult;
++      changedFiles: string[];
++      force: boolean | undefined;
++      hostSha: string | null;
++    },
++  ): Promise<void> {
++    const { git, dir, branch, result } = c;
++    try {
++      await this.keepPushHeld(git, dir, {
++        taskId: ctx.task.id,
++        branch,
++        sha: await git.headSha(),
++        summary: result.summary,
++        changedFiles: c.changedFiles,
++        ...(c.force !== undefined ? { force: c.force } : {}),
++        hostSha: c.hostSha,
++        waitsForGitHub: true,
++        cutShort: true,
++        sessionId: ctx.session.id,
++        startedAt: ctx.session.started_at ?? ctx.session.created_at ?? null,
++      });
++      await ctx.keepResult?.({
++        ...result,
++        outcome: "in_review",
++        branch,
++        changedFiles: c.changedFiles,
++        prWaitsForGitHub: true,
++        worktree: result.worktree ?? dir,
++      });
++    } catch (e) {
++      this.logger.warn("the run's work not kept ahead of its push", {
++        taskId: ctx.task.id,
++        error: errorMessage(e),
++      });
++    }
++  }
++
++  /**
++   * w8j-quit-wait (W8i-ma-quitpush): what `keepAhead` kept, once the push has ended. Its pull
++   * request opened: the hold goes and the kept result names the pull request (a stop that comes
++   * before the runner's own keep still finds it). A stop cut the push short (`killed`): both
++   * stay, for the next Start. Anything else ends in a state of its own (a conflict card, an
++   * access hold that keeps the work its own way, a failure, nothing to push): what was kept ahead
++   * goes, so nothing reviews or opens it later.
++   */
++  private async settleAhead(
++    ctx: ExecuteCtx,
++    dir: string,
++    pushed: TaskExecutionResult | null,
++  ): Promise<void> {
++    if (pushed?.outcome === "killed") return;
++    const opened =
++      !!pushed?.prUrl && (pushed.outcome === "done" || pushed.outcome === "in_review");
++    try {
++      if (!pushed?.workKept) {
++        const file = this.pushHeldPath(dir);
++        const held = existsSync(file)
++          ? (JSON.parse(readFileSync(file, "utf8")) as Partial<PushHeld>)
++          : null;
++        if (held?.cutShort && held.taskId === ctx.task.id) rmSync(file, { force: true });
++      }
++      await ctx.keepResult?.(opened && pushed ? pushed : null);
++    } catch (e) {
++      this.logger.warn("the work kept ahead of its push not settled", {
++        taskId: ctx.task.id,
++        error: errorMessage(e),
++      });
++    }
+   }
+ 
+   /**
+@@ -2194,6 +2311,17 @@ export class PrTaskExecutor implements TaskExecutor {
+     // Forerunner's own branch with no pull request yet: a rebase onto the base replaces it.
+     const pushedWip = !!wip && !existingPr && (await git.hasRef(`origin/${branch}`));
+     const forced = !!existingPr || replace || pushedWip;
++    // w8j-quit-wait (W8i-ma-quitpush): kept again as it is pushed (its head after the rebase, the
++    // force and GitHub's branch as this fetch read them).
++    await this.keepAhead(ctx, {
++      git,
++      dir,
++      branch,
++      result,
++      changedFiles,
++      force: forced,
++      hostSha: await git.resolveRef(`refs/remotes/origin/${branch}`).catch(() => null),
++    });
+     try {
+       // W15B-01: brought up to date (a rebase gives new commits), still Forerunner's own.
+       await this.markOwnUnpushed(git);
+@@ -2204,6 +2332,24 @@ export class PrTaskExecutor implements TaskExecutor {
+     } catch (e) {
+       // W8f-left-1: the push never reached GitHub: the work is kept (`executeIn`).
+       if (githubDidNotAnswer(e)) throw e;
++      // w8j-quit-wait (W8i-ma-quitpush): the session was stopped (Quit, Stop all) while its push
++      // was under way, and the push did not go through: the run was stopped, never failed. Its
++      // work stays kept (`keepAhead`), and the next Start reviews it with no specialist call and
++      // opens its pull request. Before, it read '"X" failed: Forerunner could not push ...' and
++      // nothing was kept, so the next session ran the specialist again.
++      if (ctx.signal.aborted && !isNeverPushed(e)) {
++        this.logger.info("push cut short by a stop: the work is kept on this computer", {
++          taskId: task.id,
++          branch,
++        });
++        return {
++          ...result,
++          outcome: "killed",
++          branch,
++          changedFiles,
++          worktree: result.worktree ?? dir,
++        };
++      }
+       // w8-shared-repo (W8-repo-1, D-W8-10): GitHub refused the push because this account may
+       // not push there (any more): the task waits on the one sentence of what to ask for, its
+       // work kept in its folder, instead of failing with git's words.
+diff --git a/packages/runtime/src/session/github-wait.ts b/packages/runtime/src/session/github-wait.ts
+index 36a5fc73..f710b6ca 100644
+--- a/packages/runtime/src/session/github-wait.ts
++++ b/packages/runtime/src/session/github-wait.ts
+@@ -91,6 +91,17 @@ export function prOpenedLine(title: string, number: number | null): string {
+     : `GitHub answered: ${quoted(title)} has its pull request #${number} now.`;
+ }
+ 
++/**
++ * w8j-quit-wait (W8i-ma-quitpush): the session log's line once the pull request of work kept ahead
++ * of a push that Quit or an end of the process cut short opened. GitHub was not what it waited
++ * for, so no "GitHub answered" (`prOpenedLine`).
++ */
++export function prOpenedAfterCutLine(title: string, number: number | null): string {
++  return number === null
++    ? `${quoted(title)} has its pull request now.`
++    : `${quoted(title)} has its pull request #${number} now.`;
++}
++
+ /** Next's line for a task that could not begin. */
+ export function githubWaitNext(title: string): string {
+   return `${quoted(title)} runs at your next Start once GitHub answers.`;
+diff --git a/packages/runtime/src/session/runner.ts b/packages/runtime/src/session/runner.ts
+index 015e06ba..8ff5ccaa 100644
+--- a/packages/runtime/src/session/runner.ts
++++ b/packages/runtime/src/session/runner.ts
+@@ -154,6 +154,7 @@ import {
+   PR_WAITS_REASON,
+   prKeptGoneLine,
+   prNumberOfUrl,
++  prOpenedAfterCutLine,
+   prOpenedLine,
+   prStillWaitsLine,
+   prWaitsLine,
+@@ -559,7 +560,17 @@ export interface TaskExecutionResult {
+  * task keeps no such work.
+  */
+ export type WaitingPullRequest =
+-  | { status: "opened"; prUrl: string; branch: string }
++  | {
++      status: "opened";
++      prUrl: string;
++      branch: string;
++      /**
++       * w8j-quit-wait (W8i-ma-quitpush): the work was kept ahead of a push that Quit or an end
++       * of the process cut short, not because GitHub did not answer: its line never says
++       * "GitHub answered" (`prOpenedAfterCutLine`).
++       */
++      cutShort?: boolean;
++    }
+   | { status: "waits" }
+   | { status: "none" };
+ 
+@@ -664,6 +675,15 @@ export interface TaskExecutor {
+       /** The run goes on with work its credential stopped (`lastRunCredentialStopped`). */
+       continues?: boolean;
+     }) => void;
++    /**
++     * w8j-quit-wait (W8i-ma-quitpush, never cut: money): keeps a finished run's result on its Run
++     * row for the review-only pass (`keepForReview`) before its work leaves for GitHub, so an end
++     * nothing here can catch during the push (Quit that does not wait for it, a power cut) leaves
++     * it: the next session reviews it with no specialist call. Called again with the result the
++     * push ended on (its pull request opened), or with null to drop what was kept (the push
++     * ended in a state of its own). Absent, or with no critic: nothing is kept.
++     */
++    keepResult?: (result: TaskExecutionResult | null) => Promise<void>;
+   }): Promise<TaskExecutionResult>;
+   /**
+    * A task the person cancelled while it ran or was reviewed (phase C, live walk 2 C1): what
+@@ -3541,6 +3561,9 @@ export class SessionRunner {
+           };
+           // W8c-left-1: the GitHub sections this brief carries, kept on its work run below.
+           const githubBrief = kept ? {} : githubBriefFor();
++          // w8j-quit-wait (W8i-ma-quitpush): the Run row whose result the executor kept ahead
++          // of its push (`keepResult`).
++          let keptAheadRun: string | null = null;
+           try {
+             result =
+               kept ??
+@@ -3555,6 +3578,17 @@ export class SessionRunner {
+                 ...(notes.length ? { notes } : {}),
+                 ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
+                 ...githubBrief,
++                // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
++                // its push (`keepForReview`) and drops it when the push ends in a state of its
++                // own; with no critic there is no review-only pass and nothing is kept.
++                keepResult: async (kept) => {
++                  if (!this.deps.critic) return;
++                  if (kept) {
++                    keptAheadRun = kept.runId ?? keptAheadRun;
++                    await this.keepForReview(task, kept, runItem.specialist);
++                  } else if (keptAheadRun)
++                    await this.dropKeptForReview(task.id, { runId: keptAheadRun });
++                },
+                 onStarted: ({ specialist, switched, continues, sourceKind }) => {
+                   const startedAt = clock.nowIso();
+                   steps = steps
+@@ -5893,7 +5927,10 @@ export class SessionRunner {
+    * review ran. A failure only leaves it there: the next pass still checks the attempt and the
+    * work before it takes it (`reviewOnlyResult`).
+    */
+-  private async dropKeptForReview(taskId: string, result: TaskExecutionResult): Promise<void> {
++  private async dropKeptForReview(
++    taskId: string,
++    result: Pick<TaskExecutionResult, "runId">,
++  ): Promise<void> {
+     if (!result.runId) return;
+     try {
+       const run = await this.deps.store.run.get(result.runId);
+@@ -6330,7 +6367,10 @@ export class SessionRunner {
+         title: task.title,
+         kind: "pull_request_opened",
+         prUrl: r.prUrl,
+-        line: prOpenedLine(task.title, prNumberOfUrl(r.prUrl)),
++        line: (r.cutShort ? prOpenedAfterCutLine : prOpenedLine)(
++          task.title,
++          prNumberOfUrl(r.prUrl),
++        ),
+       });
+       return "opened";
+     }

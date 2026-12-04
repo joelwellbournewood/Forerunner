@@ -1,0 +1,444 @@
+{
+  "label": "before",
+  "steps": [
+    {
+      "at": "2026-12-04T03:40:25.989Z",
+      "what": "project planned",
+      "data": {
+        "projectId": "01a23f23-8e17-76ec-a442-9b06b97bad93",
+        "tasks": [
+          "Create the page skeleton in index.html",
+          "Add the page behaviour in script.js",
+          "Style the page in styles.css",
+          "Check that index.html, styles.css and script.js work together",
+          "Write the README: what the page does and how to open it"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:30.108Z",
+      "what": "part 1: Start",
+      "data": {
+        "start": {
+          "result": "queued",
+          "startId": "41ca7054-b34d-4ef5-88b9-d4e659c930ed",
+          "session": null,
+          "ahead": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:30.609Z",
+      "what": "part1: push held at GitHub",
+      "data": {
+        "ref": "0000000000000000000000000000000000000000 e131f0995210fd13950cda249bc33d3bcdd265fc refs/heads/fr/4359a9bd-add-the-page-behaviour-in-script-js"
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:32.881Z",
+      "what": "part1: POST /shutdown",
+      "data": {
+        "status": 202,
+        "body": {
+          "stopping": true,
+          "stoppedRuns": 1,
+          "killedProcesses": 0,
+          "revokedTokens": 6,
+          "durationMs": 2,
+          "scope": "all"
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:33.183Z",
+      "what": "part1: GET /health while closing",
+      "data": {
+        "closing": null
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:33.184Z",
+      "what": "part1: no closing words on /health: the shell shows nothing and waits 15 s"
+    },
+    {
+      "at": "2026-12-04T03:40:33.184Z",
+      "what": "part 1: the 20 s after /shutdown",
+      "data": {
+        "goneAtMs": 0,
+        "timeline": [],
+        "pushStillHeld": true
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:33.185Z",
+      "what": "part 1: the daemon went while its push was held; the push is cut"
+    },
+    {
+      "at": "2026-12-04T03:40:33.188Z",
+      "what": "part 1: pull requests after Quit",
+      "data": {
+        "pulls": [
+          {
+            "number": 3,
+            "head": "fr/6fb25595-create-the-page-skeleton-in-index-html",
+            "state": "open"
+          },
+          {
+            "number": 1,
+            "head": "fr/intake-b97bad93-notes-site-docs",
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:36.671Z",
+      "what": "part 1: restart",
+      "data": {
+        "out": "bench fix-w8j-quit-wait: daemon: POST /shutdown failed (fetch failed); quit by itself; group ended; new daemon pid 8006 at http://127.0.0.1:49621 (new token in bench.json; pages opened with openApp reload with it, or call reconnect(page, \"fix-w8j-quit-wait\"))"
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:39.874Z",
+      "what": "part 1: what every place says after the restart",
+      "data": {
+        "tasks": [
+          {
+            "title": "Create the page skeleton in index.html",
+            "status": "done",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": "http://127.0.0.1:49631/bench/seeded/pull/3"
+          },
+          {
+            "title": "Add the page behaviour in script.js",
+            "status": "ready",
+            "display": {
+              "key": "ready",
+              "label": "Ready",
+              "tone": "neutral",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": null
+          },
+          {
+            "title": "Style the page in styles.css",
+            "status": "ready",
+            "display": {
+              "key": "ready",
+              "label": "Ready",
+              "tone": "neutral",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": null
+          },
+          {
+            "title": "Check that index.html, styles.css and script.js work together",
+            "status": "ready",
+            "display": {
+              "key": "waiting",
+              "label": "Waiting for \"Add the page behaviour in script.js\" and 1 more",
+              "tone": "neutral",
+              "detail": "It runs once that is done.",
+              "agentName": null,
+              "since": null,
+              "blocker": {
+                "kind": "task",
+                "taskId": "01a23f23-9239-720b-bb93-16854359a9bd",
+                "requestId": null,
+                "title": "Add the page behaviour in script.js"
+              }
+            },
+            "prUrl": null
+          },
+          {
+            "title": "Write the README: what the page does and how to open it",
+            "status": "ready",
+            "display": {
+              "key": "waiting",
+              "label": "Waiting for \"Add the page behaviour in script.js\"",
+              "tone": "neutral",
+              "detail": "It runs once that is done.",
+              "agentName": null,
+              "since": null,
+              "blocker": {
+                "kind": "task",
+                "taskId": "01a23f23-9239-720b-bb93-16854359a9bd",
+                "requestId": null,
+                "title": "Add the page behaviour in script.js"
+              }
+            },
+            "prUrl": null
+          }
+        ],
+        "lastResult": {
+          "id": "01a23f23-93f7-747a-abd3-fc473f7adbc0",
+          "endedAt": "2026-12-04T03:40:29.983Z",
+          "summary": "Interrupted: Forerunner closed while this session ran.",
+          "stopReason": "interrupted",
+          "changedFiles": [
+            "index.html"
+          ]
+        },
+        "next": [
+          "\"Add the page behaviour in script.js\": Ready",
+          "\"Style the page in styles.css\": Ready",
+          "\"Check that index.html, styles.css and script.js work…\": Waiting for \"Add the page behaviour in script.js\" and 1 more",
+          "and 1 more"
+        ],
+        "inbox": [
+          "Your last session was interrupted when Forerunner closed. Nothing was left half done."
+        ],
+        "requests": [
+          "Plan for \"Notes site\": 5 tasks"
+        ],
+        "events": {}
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:39.876Z",
+      "what": "part 1: specialist calls before the next Start",
+      "data": {
+        "total": 8,
+        "byTask": {
+          "Create the page skeleton in index.html": 3,
+          "Add the page behaviour in script.js": 5
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:39.904Z",
+      "what": "last: Start",
+      "data": {
+        "start": {
+          "result": "started",
+          "startId": "31819bc1-940b-45a9-a931-bb82498746c8",
+          "session": {
+            "id": "01a23f23-ca5b-71f4-9883-ae578567009a",
+            "agentId": "01a23f23-7ff5-7066-97bd-a7e88803f15f",
+            "agentName": "Agent",
+            "projectId": "01a23f23-8e17-76ec-a442-9b06b97bad93",
+            "trigger": "manual",
+            "status": "running",
+            "startedAt": "2026-12-04T03:40:39.899Z",
+            "endedAt": null,
+            "budgetCap": {
+              "usdMicro": 6250000,
+              "chfMicro": 5000000
+            },
+            "spent": {
+              "usdMicro": 0,
+              "chfMicro": 0
+            },
+            "stepCap": 200,
+            "steps": 0,
+            "currentTask": null,
+            "summary": "",
+            "handoff": {},
+            "runner": "pc",
+            "stopReason": null,
+            "statusText": "Working"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:56.503Z",
+      "what": "last: what every place says",
+      "data": {
+        "tasks": [
+          {
+            "title": "Create the page skeleton in index.html",
+            "status": "done",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": "http://127.0.0.1:49631/bench/seeded/pull/3"
+          },
+          {
+            "title": "Add the page behaviour in script.js",
+            "status": "done",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": "http://127.0.0.1:49631/bench/seeded/pull/4"
+          },
+          {
+            "title": "Style the page in styles.css",
+            "status": "done",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": "http://127.0.0.1:49631/bench/seeded/pull/5"
+          },
+          {
+            "title": "Check that index.html, styles.css and script.js work together",
+            "status": "done",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": "http://127.0.0.1:49631/bench/seeded/pull/6"
+          },
+          {
+            "title": "Write the README: what the page does and how to open it",
+            "status": "done",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            },
+            "prUrl": "http://127.0.0.1:49631/bench/seeded/pull/7"
+          }
+        ],
+        "lastResult": {
+          "id": "01a23f23-ca5b-71f4-9883-ae578567009a",
+          "endedAt": "2026-12-04T03:40:51.941Z",
+          "summary": "Did 4 tasks: \"Add the page behaviour in script.js\", \"Style the page in styles.css\", \"Check that index.html, styles.css and script.js work together\" and 1 more.\nThis session left 4 reviewed pull requests for you to merge. Nothing left. CHF 0.08.",
+          "stopReason": "completed",
+          "changedFiles": [
+            "script.js",
+            "styles.css",
+            "checks/check-that-index-html-styles-css-and-scr.md",
+            "README.md"
+          ]
+        },
+        "next": [],
+        "inbox": [
+          "Notes site: did 4 tasks: \"Add the page behaviour in script.js\", \"Style the page in styles.css\", \"Check that index.html, styles.css and script.js work together\" and 1 more.",
+          "Your last session was interrupted when Forerunner closed. Nothing was left half done."
+        ],
+        "requests": [
+          "Plan for \"Notes site\": 5 tasks"
+        ],
+        "events": {
+          "01a23f23-ca5b-71f4-9883-ae578567009a": [
+            "You started the session with a budget of CHF 5.00.",
+            "The coder started \"Add the page behaviour in script.js\" (about CHF 0.04).",
+            "Changed script.js, in pull request #4.",
+            "The coder finished \"Add the page behaviour in script.js\" (CHF 0.01).",
+            "The critic accepted \"Add the page behaviour in script.js\".",
+            "Pull request #4 waits for you to merge it: press Merge on the Overview.",
+            "The designer started \"Style the page in styles.css\" (about CHF 0.13).",
+            "Changed styles.css, in pull request #5.",
+            "The designer finished \"Style the page in styles.css\" (CHF 0.01).",
+            "The critic accepted \"Style the page in styles.css\".",
+            "Pull request #5 waits for you to merge it: press Merge on the Overview.",
+            "The tester started \"Check that index.html, styles.css and script.js work…\" (about CHF 0.13).",
+            "Changed checks/check-that-index-html-styles-css-and-scr.md, in pull request #6.",
+            "The tester finished \"Check that index.html, styles.css and script.js work…\" (CHF 0.01).",
+            "The critic accepted \"Check that index.html, styles.css and script.js work…\".",
+            "Pull request #6 waits for you to merge it: press Merge on the Overview.",
+            "The writer started \"Write the README: what the page does and how to open it\" (about CHF 0.10).",
+            "Changed README.md, in pull request #7.",
+            "The writer finished \"Write the README: what the page does and how to open it\" (CHF 0.01).",
+            "The critic accepted \"Write the README: what the page does and how to open it\".",
+            "Pull request #7 waits for you to merge it: press Merge on the Overview.",
+            "Session over: 4 done. CHF 0.08."
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:56.509Z",
+      "what": "last: pull requests",
+      "data": {
+        "pulls": [
+          {
+            "number": 7,
+            "head": "fr/ef0d912a-write-the-readme-what-the-page-does-and",
+            "state": "open"
+          },
+          {
+            "number": 6,
+            "head": "fr/7f28a5aa-check-that-index-html-styles-css-and-scr",
+            "state": "open"
+          },
+          {
+            "number": 5,
+            "head": "fr/29326065-style-the-page-in-styles-css",
+            "state": "open"
+          },
+          {
+            "number": 4,
+            "head": "fr/4359a9bd-add-the-page-behaviour-in-script-js",
+            "state": "open"
+          },
+          {
+            "number": 3,
+            "head": "fr/6fb25595-create-the-page-skeleton-in-index-html",
+            "state": "open"
+          },
+          {
+            "number": 1,
+            "head": "fr/intake-b97bad93-notes-site-docs",
+            "state": "open"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T03:40:56.513Z",
+      "what": "last: specialist calls (before -> after)",
+      "data": {
+        "before": {
+          "total": 8,
+          "byTask": {
+            "Create the page skeleton in index.html": 3,
+            "Add the page behaviour in script.js": 5
+          }
+        },
+        "after": {
+          "total": 26,
+          "byTask": {
+            "Create the page skeleton in index.html": 3,
+            "Add the page behaviour in script.js": 10,
+            "Style the page in styles.css": 4,
+            "Check that index.html, styles.css and script.js work together": 5,
+            "Write the README: what the page does and how to open it": 4
+          }
+        }
+      }
+    }
+  ]
+}

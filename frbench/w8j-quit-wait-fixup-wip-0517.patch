@@ -1,0 +1,232 @@
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index ab513f0b..93ef3d5b 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -45200,3 +45200,227 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
+     await nextStartFinishes(w);
+   }, 120_000);
+ });
++
++// fixup-w8j-quit-wait (the review's blocking finding on W8i-cm-quitwait, area 3 review NB5): the
++// approvals sync is the sync this item was opened for. An answer in the Inbox runs it, and its
++// Take this work out pushes a branch to GitHub and opens a pull request there. Before, Quit
++// (`POST /shutdown`) neither waited for it nor said so: the answer read `finishing: null`, the
++// process was asked to end 100 ms later while the sync still ran, `/health` stopped answering,
++// and the take-out was cut after the daemon's 8 s stop with no word.
++describe("w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under way and says so while it syncs with GitHub (W8i-cm-quitwait)", () => {
++  const homes: string[] = [];
++  afterAll(() => removeHomes(homes));
++
++  it("Take this work out answered in the Inbox, then Quit: the daemon waits for that answer's sync; while its take-out pushes, /health says it finishes a sync with GitHub in the closing window's words; the process is asked to end only once the take-out is through, and its one pull request is open", async () => {
++    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-sync-"));
++    homes.push(work);
++    const clock = new SystemClock();
++    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
++    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
++    const name = "w8jsync";
++    await host.createRepo({
++      owner: "alice",
++      name,
++      private: true,
++      defaultBranch: "main",
++      initialFiles: { "README.md": `# ${name}\n` },
++    });
++    const REPO = { owner: "alice", name };
++    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
++    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
++    const home = join(work, "home");
++    mkdirSync(home, { recursive: true });
++    const homeEnv = { FORERUNNER_HOME: home };
++    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
++    const vault = new MemoryVault();
++    await vault.set(SECRET_NAMES.github, token);
++    const { rt, client } = await composeWithRolePlayer(
++      {},
++      {
++        env: homeEnv,
++        dirs: appDirs({ env: homeEnv }),
++        stateUrl,
++        gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock }),
++        vault,
++        tryIt: false,
++        githostWatch: { enabled: true, pollMs: 86_400_000 },
++        config: {
++          version: 1,
++          profile: "default",
++          timezone: "UTC",
++          githubApiBase: host.baseUrl,
++          anthropicApiBase: "http://an.test",
++          repos: [],
++          credentials: { github: true, anthropic: false, anthropicSubscription: false },
++          stateUrl,
++        },
++      },
++    );
++    // GitHub holds the push of a take-out branch while `gate/hold` is there; it says so
++    // (`gate/held`) and waits until the case lets it through (`gate/release`) or cuts it
++    // (`gate/cut`). The tasks' own pushes go through.
++    const gate = join(work, "gate");
++    mkdirSync(gate);
++    const g = gate.replace(/\\/g, "/");
++    const bare = host.repo(`alice/${name}`)?.dir ?? "";
++    writeFileSync(
++      join(bare, "hooks", "pre-receive"),
++      [
++        "#!/bin/sh",
++        "grep -q ' refs/heads/.*-take-out$' || exit 0",
++        `[ -e '${g}/hold' ] || exit 0`,
++        `: > '${g}/held'`,
++        `while [ ! -e '${g}/release' ] && [ ! -e '${g}/cut' ]; do sleep 0.1; done`,
++        `[ -e '${g}/cut' ] && exit 1`,
++        "exit 0",
++        "",
++      ].join("\n"),
++      { mode: 0o755 },
++    );
++    // The answer's sync is held before it does anything (as a slow store would hold it), so the
++    // Quit comes while it runs and before it reaches GitHub.
++    let syncHeld = false;
++    let letSyncGo: () => void = () => undefined;
++    const syncGate = new Promise<void>((resolve) => {
++      letSyncGo = resolve;
++    });
++    let ended: { afterRelease: boolean } | null = null;
++    try {
++      const me = await client.me();
++      const project = await client.createProject({
++        name: "Kite club",
++        goal: "The club's pages",
++        repos: [`alice/${name}`],
++      });
++      const a = await client.createTask(project.id, {
++        title: "Write kite/club.txt with one line",
++        outcome: "kite/club.txt holds one line",
++        riskTier: 1,
++        specialist: "coder",
++      });
++      const b = await client.createTask(project.id, {
++        title: "Write kite/club-day.txt after the club file",
++        outcome: "kite/club-day.txt names the club day",
++        riskTier: 1,
++        specialist: "coder",
++        dependsOn: [a.id],
++      });
++      const agentId = (await client.agents())[0]?.id ?? "";
++      const started = await client.startSession({ agentId, projectId: project.id });
++      await eventually(
++        async () => (await client.session(started.session?.id ?? "")).status !== "running",
++        "the session to end (at least 60 s)",
++        async () =>
++          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
++        60_000,
++      );
++      await settleSessions(rt);
++      const prOf = (url: string | null | undefined) =>
++        Number(/\/pull\/(\d+)/.exec(url ?? "")?.[1]);
++      const [prA, prB] = [
++        prOf((await rt.store.task.mustGet(a.id)).pr_url),
++        prOf((await rt.store.task.mustGet(b.id)).pr_url),
++      ];
++      // A is closed on GitHub and B, which holds A's change, is merged there; one poll files
++      // A's card with Take this work out.
++      await github.updatePullRequest(REPO, prA, { state: "closed" });
++      expect((await github.mergePullRequest(REPO, prB)).merged).toBe(true);
++      await host.settle();
++      await rt.githostWatcher?.pollOnce();
++      await host.settle();
++      const [card] = (await client.inbox(me.id)).requests.filter(
++        (r) => r.taskId === a.id && r.status === "open",
++      );
++      expect(card?.choices?.map((x) => x.label)).toEqual(["Take this work out", "Keep it"]);
++
++      writeFileSync(join(gate, "hold"), "");
++      const real = rt.schemaSync.assertCanSync.bind(rt.schemaSync);
++      vi.spyOn(rt.schemaSync, "assertCanSync").mockImplementation(async (what) => {
++        if (what === "approvals.sync" && !syncHeld) {
++          syncHeld = true;
++          await syncGate;
++        }
++        return real(what);
++      });
++      // The person presses Take this work out in the Inbox; the answer's sync runs.
++      const answering = client.answerRequest(card?.id ?? "", {
++        version: card?.version ?? 0,
++        answer: "Take this work out",
++      });
++      await eventually(
++        async () => syncHeld,
++        "the answer's sync to begin",
++        async () => "not begun",
++        30_000,
++      );
++
++      // Quit, as the desktop shell asks it.
++      const { app, token: bearer } = createDaemonApp(rt, {
++        onShutdown: () => {
++          ended ??= { afterRelease: existsSync(join(gate, "release")) };
++        },
++      });
++      const health = async () => (await (await app.request("/health")).json()) as HealthView;
++      const quit = await app.request("/shutdown", {
++        method: "POST",
++        headers: { authorization: `Bearer ${bearer}` },
++      });
++      expect(quit.status).toBe(202);
++      // Nothing is said while the sync has not reached GitHub (it does nothing there yet) ...
++      expect(await quit.json()).toMatchObject({ stopping: true, finishing: null });
++      expect((await health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
++      // ... but the process is not asked to end while it runs (before: 100 ms after the answer).
++      await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
++      expect(ended).toBeNull();
++
++      // The sync goes on and reaches GitHub: the take-out's push is held there.
++      letSyncGo();
++      await eventually(
++        async () => existsSync(join(gate, "held")),
++        "the take-out's push to reach GitHub (at least 30 s)",
++        async () => JSON.stringify((await health()).closing ?? null),
++        30_000,
++      );
++      // What the desktop shell's closing window says while it waits.
++      expect((await health()).closing).toEqual({
++        finishing: "sync",
++        line: "Finishing a sync with GitHub; Forerunner quits when it is done.",
++        quitNow: "Quitting now stops the sync; Forerunner syncs again when it starts.",
++      });
++      expect(ended).toBeNull();
++      expect(
++        (await github.listPullRequests(REPO, { state: "all" })).filter((p) =>
++          p.title.startsWith("Take out:"),
++        ),
++      ).toEqual([]);
++
++      // GitHub takes the push: the take-out opens its pull request, then the process is asked
++      // to end.
++      writeFileSync(join(gate, "release"), "");
++      await eventually(
++        async () => ended !== null,
++        "Quit to ask the process to end once the take-out is through (at least 30 s)",
++        async () => JSON.stringify((await health()).closing ?? null),
++        30_000,
++      );
++      expect(ended).toEqual({ afterRelease: true });
++      expect((await health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
++      const outs = (await github.listPullRequests(REPO, { state: "open" })).filter((p) =>
++        p.title.startsWith("Take out:"),
++      );
++      expect(outs.map((p) => p.title)).toEqual(["Take out: Write kite/club.txt with one line"]);
++      const n = outs[0]?.number ?? 0;
++      // The answer the Inbox gets back says what came of it.
++      expect((await answering).outcome).toBe(
++        `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`,
++      );
++    } finally {
++      letSyncGo();
++      writeFileSync(join(gate, "cut"), "");
++      vi.restoreAllMocks();
++      await settleSessions(rt);
++      await rt.close();
++      await host.stop();
++    }
++  }, 240_000);
++});

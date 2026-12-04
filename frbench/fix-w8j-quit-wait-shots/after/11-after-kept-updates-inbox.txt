@@ -1,0 +1,34 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you
+
+Nothing needs you.
+
+Updates
+Mark all read (3)
+
+Notes site: did 3 tasks: "Style the page in styles.css", "Write the README: what the page does and how to open it" and "Check that index.html, styles.css and script.js…"
+
+Agent · 2 min ago
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Style the page in styles.css" keeps its work on this computer; your next Start reviews it without running it again.
+
+Agent · 2 min ago
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Add the page behaviour in script.js" keeps its work on this computer; your next Start reviews it without running it again.
+
+Agent · 2 min ago
+Mark read
+Answered (1)

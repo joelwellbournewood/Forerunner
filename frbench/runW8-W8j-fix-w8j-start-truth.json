@@ -1,0 +1,200 @@
+{
+  "area": "w8j-start-truth: The Start dialog and the project header say only what is true: every count, every filled-in figure and every pull request a Start will open.",
+  "branch": "fix/w8j-start-truth",
+  "head_sha": "289f02c381c609bd1d5139ec06a78fd407c481fd",
+  "commits": [
+    {
+      "sha": "21df8286",
+      "subject": "runtime: the Done line counts only what waits for you; a pull request not opened yet is said apart (W8i-ma-donecount, W8i-ma-guideexample)"
+    },
+    {
+      "sha": "954942fe",
+      "subject": "ui: the Start dialog says what it fills in and every pull request a Start opens (W8i-ma-prefillwait, W8i-ma-dialogopens)"
+    },
+    {
+      "sha": "c9262de7",
+      "subject": "start-truth: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)"
+    },
+    {
+      "sha": "3018afe5",
+      "subject": "start-truth: the Overview reads each list once as it opens; a Start that finds every task done says nothing was left to run (W8i-f3-doubleread, W8i-mb-alldone)"
+    },
+    {
+      "sha": "b19430f1",
+      "subject": "ui: the project page keeps the card the list read, so On GitHub is read once as it opens (W8i-f3-doubleread)"
+    },
+    {
+      "sha": "db6ed878",
+      "subject": "runtime: chfOf's doc comment sits on chfOf again, not above startedCapChf's (W8j-rvchf-sessioncap)"
+    },
+    {
+      "sha": "289f02c3",
+      "subject": "ui: the browser test reads the CHF the Start dialog sends (W8j-chf-queuedstart)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "The header's short Done line counted pull requests that had not opened yet (kept on this computer until GitHub answers, or on the other computer) together with the ones that wait for the person's Merge. On the BEFORE bench, with GitHub cut and one pull request kept, the header said \"Done: all 2 tasks. 3 pull requests wait for you on the Overview.\" Only 2 wait for a Merge (the about page and the docs one). The user guide's example did not show the behaviour its paragraph describes.",
+      "u_ids": [
+        "W8i-ma-donecount",
+        "W8i-ma-guideexample"
+      ],
+      "failing_test_before": "packages/runtime/test/project-status.test.ts \"w8j-start-truth, wave 8: the Done line counts only what waits for you (W8i-ma-donecount)\" (both cases); apps/ui/test/real-daemon.test.ts \"w8j-start-truth, wave 8: the header's count is what the Overview lists to merge (W8i-ma-donecount)\" (old line \"5 pull requests wait for you on the Overview.\" beside 4 listed)",
+      "how": "projectStatusLine (packages/runtime/src/daemon/project-status.ts) now counts only what the Overview lists to merge, plus the tasks that need the person there. Pull requests not opened yet are said apart while the line has room, e.g. \"Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.\" When only those wait, the line reads \"3 pull requests open later; the Overview says when\". With no room, it gives the true count alone. The user guide's example was rewritten. AFTER bench: 2a header \"1 pull request and the docs one wait for you to merge\" beside 2 rows. 2b header \"2 pull requests wait for you; 1 pull request opens later.\" 4d: 3 and the docs one beside 4 rows. 5b: 4 and the docs one beside 5 rows.",
+      "check_in_the_app": "1. In a project with a GitHub repository, press Start and let one task finish (GitHub up). 2. Take the computer offline (or block GitHub). 3. Add a task and press Start. Its pull request is kept. 4. The header reads \"Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.\" It does not say 3 wait. 5. Go back online and open the Overview. The header's count equals the rows under \"Waiting for you to merge\", plus the docs one."
+    },
+    {
+      "problem": "While GitHub hung, the Start dialog's budget field stayed empty for up to 5 s. All that time its hint said \"The project's default is filled in.\" After the person typed a figure, the hint still said so. BEFORE bench: 3a field \"\" with that hint; 4a after typing 8 the hint was unchanged.",
+      "u_ids": [
+        "W8i-ma-prefillwait"
+      ],
+      "failing_test_before": "apps/ui/test/start-truth-w8j.test.tsx \"w8j-start-truth, wave 8: the Start dialog never says the default is filled in while the field is empty (W8i-ma-prefillwait)\"",
+      "how": "budgetHint in StartSessionDialog.tsx says what the field holds. Before the field is filled: \"Filling in the project's default\u2026\". Once filled: \"The project's default is filled in.\". After the person empties it: \"Left empty, the session runs with the project's default.\". Beside a typed figure: \"The project's default is CHF 5.00.\". Continue's figure is filled in at once. AFTER bench: 3a field \"\" with \"Filling in the project's default\u2026\"; 3b field 5.00 with \"\u2026is filled in.\"; 4a after typing 8, \"The project's default is CHF 5.00.\"",
+      "check_in_the_app": "1. Block GitHub (go offline) in a repository project with a ready task. 2. Press Start session. 3. While the budget field is still empty, the hint under it reads \"Filling in the project's default\u2026\". 4. When 5.00 appears, the hint reads \"The project's default is filled in.\". 5. Type 8. The hint now reads \"The project's default is CHF 5.00.\""
+    },
+    {
+      "problem": "After a pull request was kept here while GitHub was down, the Start dialog said only 'This session runs \"Write the FAQ page\" (about CHF 0.03).'. The Start also opened the kept pull request of \"Write the contact page\" (#4 on the BEFORE bench), but the dialog never named it.",
+      "u_ids": [
+        "W8i-ma-dialogopens"
+      ],
+      "failing_test_before": "apps/ui/test/start-truth-w8j.test.tsx \"w8j-start-truth, wave 8: the Start dialog names every pull request the Start opens (W8i-ma-dialogopens)\"; apps/ui/test/real-daemon.test.ts \"w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens)\"; packages/runtime/test/github-wait.test.ts \"w8j-start-truth, wave 8: the sentence for the kept pull requests a Start opens beside its work\"",
+      "how": "planSentence named pullRequestsWaiting only when nothing else ran. It now adds opensAlsoSentence (packages/runtime/src/session/github-wait.ts): 'It also opens the waiting pull request of \"Y\" if GitHub answers; that costs nothing.' It names at most three. AFTER bench 3b: 'This session runs \"Write the FAQ page\" (about CHF 0.03). It also opens the waiting pull request of \"Write the contact page\" if GitHub answers; that costs nothing.' The Start then opened #4 with #5.",
+      "check_in_the_app": "1. With GitHub blocked, let a task finish so its pull request is kept. 2. Add a second task. 3. Press Start session. The plan sentence names the new task. It then says it also opens the waiting pull request of the first task if GitHub answers, and that this costs nothing. 4. Go back online and press Start. Both pull requests open."
+    },
+    {
+      "problem": "The Start dialog turned the CHF typed into USD at the rate of the moment it was pressed. A start the app kept, or one queued behind another session, carried that USD. The session row stored USD only. So CHF 8.00 typed at 0.80, kept, then started at 1.25 ran on USD 10.00 (CHF 12.50). The session page, run bar, Continue and the started line then said CHF 12.50, or CHF 7.00 at 0.70. BEFORE bench 4b: the request body was budgetUsdMicro 6400000, budgetChfMicro null.",
+      "u_ids": [
+        "W8j-chf-queuedstart",
+        "W8j-rvchf-sessioncap"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)\" (kept at 0.80, started at 1.25 / 0.70; an earlier version's kept USD; a waiting session after a restart: cap CHF 12.50 vs 8.00); packages/state/test/budget-chf.test.ts \"w8j-start-truth, wave 8: a session's cap is the CHF set (migration 0013, W8j-rvchf-sessioncap)\"; services/state-api/test/routes.test.ts \"w8j-start-truth, wave 8: the phone's session cap is the CHF set (W8j-rvchf-sessioncap)\"",
+      "how": "POST /sessions and GET /projects/:id/start-check take budgetChfMicro (real daemon and fake daemon). The dialog sends the CHF typed. startBudgetAt (session/triggers.ts) builds the USD at the rate of the moment the session runs. KeptStart and StartRequest carry the CHF. Migration 0013 adds session.budget_cap_chf_micro, and SessionRepo rebuilds the USD from it. session.started carries budgetCapChfMicro, and every reader shows the CHF column. ADR 0008 has a 2026-12-04 amendment. AFTER bench 4b: body budgetChfMicro 8000000, budgetUsdMicro null. 4c: cap usd 6400000 / chf 8000000. The session page reads \"You started the session with a budget of CHF 8.00\" and \"CHF 0.02 of CHF 8.00\".",
+      "check_in_the_app": "1. Press Start session, type 8 and press Start. 2. The session page says \"You started the session with a budget of CHF 8.00\". Its meter reads \"\u2026 of CHF 8.00\". 3. Press Start again while the first session runs, so the second waits. Let it start later. It also shows CHF 8.00, whatever the day's rate is when it starts."
+    },
+    {
+      "problem": "Each time the Overview opened, it read its summary, its pull request list and the 'On GitHub' block more than once. BEFORE bench, dev build, per open from the Inbox: 3 GETs of /summary, 4 of /github and 3 of /pull-requests.",
+      "u_ids": [
+        "W8i-f3-doubleread"
+      ],
+      "failing_test_before": "apps/ui/test/project-overview.test.tsx \"w8j-start-truth, wave 8: the Overview reads each list once as it opens (W8i-f3-doubleread) > opening the Overview reads Last result, the pull requests and On GitHub once each; a change to the project reads them again\" (summary read 2 times); same describe \"> opened with the project list already read (from the Inbox), On GitHub is read once\" (2 GETs of /github)",
+      "how": "There were two causes. (1) SummaryCard, RepositoryFiles and useOnGitHub each called reload() as they mounted, right after useAsync's own read. The new useReloadOnChange(key, reload) (apps/ui/src/lib/use-async.ts) reads again only when the key changes from one known value to another. (2) ProjectPage put its own read of the card in the store with project.upsert, which always makes a new object. useOnGitHub is keyed on the card, so the same card arriving as a new object read GitHub again. The page now upserts only when the card differs. AFTER bench: 2 GETs each of /summary, /pull-requests and /github per open. One of each is StrictMode's aborted first mount in the dev build, so one read each is answered. A task finishing still reads all three again.",
+      "check_in_the_app": "1. Open the Inbox, then open a project's Overview. 2. Watch the network panel, or the daemon's request log in a release build. /summary, /pull-requests and /github are each read once. 3. Let a task finish. Each is read once more."
+    },
+    {
+      "problem": "A Start queued behind the session that did the project's last task ended with \"Nothing could run: no task is ready.\". The header beside it said \"Done: all 4 tasks.\", so it read as if something were missing (BEFORE bench 5b).",
+      "u_ids": [
+        "W8i-mb-alldone"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone)\"",
+      "how": "The \"nothing could run\" builder in packages/runtime/src/session/result.ts reads ResultFacts.openTasks. When the project has no open task, it says NOTHING_LEFT_TO_RUN, \"Nothing was left to run.\". AFTER bench 5b: Last result \"Nothing was left to run.\" beside \"Done: all 4 tasks. 4 pull requests and the docs one wait for you to merge.\"",
+      "check_in_the_app": "1. In a project with one ready task, press Start. 2. While it runs, press Start again; the second Start waits. 3. When both have ended, the Overview's Last result reads \"Nothing was left to run.\" It does not read \"no task is ready\"."
+    }
+  ],
+  "not_done": [],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "First run failed: redo-words-w8i.test.ts found a doc comment followed by another at event-lines.ts:415, from c9262de7. Fixed in db6ed878. Rerun passed: lint, lint:paths, typecheck, unit 623 files / 6874 passed / 7 skipped, docs-check ok, link-check ok, secret-scan clean. After the last commit, docs:check (53 files), docs:links (216 files) and biome passed again."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "passed: 5 files passed, 7 skipped; 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "passed: 14 files; 28 tests passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "passed: 136 files, 2153 tests"
+    },
+    {
+      "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && npx playwright test --config playwright.local.config.ts)",
+      "result": "First run: 1 failed. e2e/session.spec.ts still expected budgetUsdMicro 5000000 from the dialog. Changed for the design in 289f02c3. Rerun: 47 passed."
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "empty"
+    },
+    {
+      "command": "bench fix-w8j-start-truth (--provider bench, githost 49642, --users ada, FORERUNNER_CHF_PER_USD=1.25): node st-walk.cjs before (base 84b8305a) and after (branch), plus st-count.cjs after the open-read fix",
+      "result": "BEFORE: reads per open 3/4/3. 2b header \"3 pull requests wait for you on the Overview.\" 3a empty field with \"is filled in\". 3b plan without the kept PR. 4a hint unchanged. 4b budgetUsdMicro 6400000. 5b \"Nothing could run: no task is ready.\". AFTER: all fixed as listed. Reads 2/2/2 with 1 StrictMode abort each. Problems []. 24 model calls, all fake, no price. Bench stopped with stop.mjs and its home deleted."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/01-before-first-task-done.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/03-before-kept-one.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/04-before-dialog-as-it-opens.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/05-before-dialog-answered.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/06-before-dialog-chf-8-typed.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/07-before-session-page-chf-8.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-before/09-before-all-done.png"
+    ],
+    "after": [
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/01-after-first-task-done.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/03-after-kept-one.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/04-after-dialog-as-it-opens.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/05-after-dialog-answered.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/06-after-dialog-chf-8-typed.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/07-after-session-page-chf-8.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/09-after-all-done.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-after/10-after-fix-overview-reads-counted.png"
+    ]
+  },
+  "new_problems": [
+    "Words, not count: with GitHub up and the docs pull request waiting, the header says \"1 pull request and the docs one wait for you to merge\". With a kept pull request the docs one is folded into the count: \"2 pull requests wait for you; 1 pull request opens later.\" Both counts are true, but the two forms differ. A words area may want one form (bench 2a vs 2b, st-after/01 and 03).",
+    "With GitHub unreachable, the header says \"2 pull requests wait for you\" while the Overview says \"GitHub did not answer, so the pull requests are not listed.\" The count is true (it comes from the store), but the person cannot see the rows to check it until GitHub answers (st-after/03-after-kept-one.png).",
+    "The bench UI runs the Vite dev server under StrictMode. Every mount-time read is sent twice in that build and the first is aborted. Per-open read counts on the bench are therefore 2 for 1 real read; a release build sends 1. This is not a product bug, but walkers who count requests should know it.",
+    "The 'dialog as it opens' screenshot (st-after/04) is taken after the start check answered, because the recorder's step() settles first. The walk's text capture taken before it (3a in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/st-walk-after.json) holds the empty-field state."
+  ],
+  "notes_for_other_areas": [
+    "runtime session/github-wait.ts opensAlsoSentence(titles): 'It also opens the waiting pull request of \"Y\" if GitHub answers; that costs nothing.' (at most three names). The UI's planSentence appends it whenever the start check lists pullRequestsWaiting beside work.",
+    "apps/ui StartSessionDialog budgetHint(state): four hint texts, chosen by whether the field is filling, filled, emptied or typed. The `reference` prop of StartSessionDialog was removed; the dialog no longer converts CHF to USD.",
+    "POST /sessions and GET /projects/:id/start-check take budgetChfMicro (real and fake daemon). Send the CHF typed, never USD. budgetUsdMicro is still accepted for old callers.",
+    "session/triggers.ts startBudgetAt(...) is the one helper that turns a named CHF (or the default) into the USD at the rate of the moment. POST /sessions, runSession, personStart, missKeptStart and the cloud runner call it. KeptStart.budgetChfMicro and StartRequest.budgetChfMicro carry the CHF; a kept start without it is read at 0.80.",
+    "Migration 0013 adds session.budget_cap_chf_micro (old rows filled at 0.80). The skills area's planned 0013 must move to 0014.",
+    "session.started events carry budgetCapChfMicro. The runner options take it. event-lines.ts startedCapChf(payload, rate) reads it, falling back to the USD at the day's rate. sessionCapMoney / sessionLeftMoney read the CHF column.",
+    "apps/ui/src/lib/use-async.ts useReloadOnChange(key, reload): reload only when a key changes from one known value to another. Use it instead of `useEffect(() => { if (x) reload() }, [x])`, which reads twice on mount.",
+    "ProjectPage upserts its own read of the card only when it differs from the store's card. Live project.changed still always replaces it. Code keyed on the card's identity re-runs only on a real change or a live event.",
+    "runtime session/result.ts NOTHING_LEFT_TO_RUN = \"Nothing was left to run.\": the result of a Start that found no open task. \"Nothing could run: no task is ready.\" stays for a project with open tasks that cannot run.",
+    "projectStatusLine short form: the 'wait for you' count is only what the Overview lists to merge (plus person tasks). Unopened pull requests are said as '\u2026; N pull request(s) open later.'",
+    "Suggested UPDATE-LOG line (2026-12-04): w8j-start-truth \u2014 the header counts only the pull requests that wait for your Merge (those not opened yet are said apart); the Start dialog says 'Filling in the project's default\u2026' until it is filled and names every waiting pull request the Start opens; a session's budget is the CHF you type, kept through a reset or a queue (migration 0013); the Overview reads each list once as it opens; a Start that finds every task done says 'Nothing was left to run.' (W8i-ma-donecount, W8i-ma-guideexample, W8i-ma-prefillwait, W8i-ma-dialogopens, W8j-chf-queuedstart, W8j-rvchf-sessioncap, W8i-f3-doubleread, W8i-mb-alldone).",
+    "Suggested CHANGELOG lines: 'The project header no longer counts pull requests that have not opened yet as waiting for you.' / 'The Start dialog says when it is still filling in the default budget, and names the waiting pull requests a Start will open.' / 'A session's budget stays the CHF you typed, even when it starts later at another exchange rate.' / 'A Start that finds every task done now says \"Nothing was left to run.\"'",
+    "No open owner question was met in this area, so no default was built in its place."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/project-status.test.ts \"w8h-words-redo, wave 8: the Done line says the docs pull request apart (W8h-wf6-prcount) > each mix, word for word\"",
+      "why": "One kept pull request is no longer counted as waiting. The expected line is now \"Done: all 1 task. 1 pull request waits for you; 1 pull request opens later.\"; it was \"2 pull requests wait for you on the Overview.\""
+    },
+    {
+      "test": "apps/ui/test/project.test.tsx \"starts a session from the dialog ...\"",
+      "why": "The dialog sends the CHF typed: body budgetChfMicro 4_000_000 instead of a USD figure."
+    },
+    {
+      "test": "apps/ui/test/d1109-oversize.test.tsx \"the only ready task is larger ...\"",
+      "why": "The dialog's request carries budgetChfMicro 2_000_000 instead of USD."
+    },
+    {
+      "test": "apps/ui/test/start-tail-w8h.test.tsx (typed CHF 5 at 1.25)",
+      "why": "The typed CHF 5 is sent as CHF 5.00; the fake's session runs on USD 4.00 / CHF 5.00."
+    },
+    {
+      "test": "apps/ui/e2e/session.spec.ts \"start a session from the project page and watch the live view fill over SSE\"",
+      "why": "The browser test now expects budgetChfMicro 4_000_000 and no budgetUsdMicro. Before, it expected USD 5.00 for CHF 4 at 0.80."
+    },
+    {
+      "test": "packages/state/test/schema.test.ts, packages/state/test/migrations.integration.test.ts, packages/state/test/budget-chf.test.ts (existing cases)",
+      "why": "These count or migrate to migration 13 (session.budget_cap_chf_micro)."
+    },
+    {
+      "test": "apps/ui/test/project-overview.test.tsx W8i-win-flake3 case",
+      "why": "Its second read of the pull request list came from the double read on opening, which is now gone. The case now sends ON_GITHUB_CHANGED before waiting for the held read."
+    },
+    {
+      "test": "packages/runtime/test/closeout-autonomy.test.ts (second start bound to a plan whose task is done, ~line 448)",
+      "why": "With no open task left, the expected summary is now \"Nothing was left to run.\"; it was \"Nothing could run: no task is ready.\""
+    }
+  ]
+}

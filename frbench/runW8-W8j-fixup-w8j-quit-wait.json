@@ -1,0 +1,98 @@
+{
+  "area": "w8j-quit-wait (fixup)",
+  "branch": "fix/w8j-quit-wait",
+  "head_sha": "fdfb938f368cd51826218a932853f2e542ec369d",
+  "commits": [
+    {
+      "sha": "fdfb938f368cd51826218a932853f2e542ec369d",
+      "subject": "runtime: Quit waits for the approvals sync under way and names its Take this work out a sync with GitHub (W8i-cm-quitwait)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "This was the review's blocking finding. Quit did not count, report or wait for the approvals sync, which is the sync this item was opened for. When nothing counted was running, POST /shutdown asked the process to end 100 ms after it answered. The approvals sync (syncApprovals) and the Take this work out it runs (syncPrAnswers, then takeOut.takeOut, a push and a pull request) were never counted. So /shutdown answered finishing: null, /health stopped answering while the take-out was still pushing, and the shell read the daemon as gone. close() then cut the push at its 8 s bound without saying so. The user-guide sentence 'or syncs with GitHub' was not true for this sync. On the bench, before the fix, the daemon exited 8 s after /shutdown with the take-out push still held at GitHub, and no take-out pull request was ever opened.",
+      "u_ids": [
+        "W8i-cm-quitwait"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under way and says so while it syncs with GitHub\" (failed with: expected { afterRelease: false } to be null). Also packages/runtime/test/shutdown-route.test.ts \"waits for an approvals sync under way before it asks the process to end, and says nothing of it while it does nothing with GitHub\" and \"waits for a Take this work out pressed on a Tasks row before it asks the process to end\". Both failed on b1a14689 with: expected false to be null. Also packages/runtime/test/closing.test.ts \"holds work with no word\" and \"with heldAtMostMs, gives up on held work after the limit but still waits for counted work\" (these cover the new API).",
+      "how": "packages/runtime/src/daemon/closing.ts:\n- New `Finishing.holding(work)`. `settled` waits for held work, but `now()` never names it.\n- `settled` takes `{ heldAtMostMs }`. Counted work is waited for however long it takes. Held work is waited for at most that long once nothing counted is running.\n- `HELD_AT_MOST_MS` = 8000, the same bound `close()` already gave a sync.\n\ncompose.ts:\n- `syncApprovals` is held from the moment it is called, including a sync waiting its turn on syncChain, so no gap between two syncs ends the process.\n- The `takeOut` that `syncPrAnswers` gets is wrapped in `finishing.around(\"sync\")` (`syncingWithGitHub`). This covers both an Inbox answer and `finishTakeOuts` finishing a cut take-out at the next start.\n\nserver.ts:\n- POST /shutdown loops: `settled({ heldAtMostMs })`, then `SHUTDOWN_DELAY_MS`, and repeats while counted work began meanwhile. Then it calls `onShutdown`.\n- POST /tasks/:id/take-out (the Tasks row's button) is held but not counted. Nothing takes a cut row take-out up again at the next start, so the sync's Quit now sentence would not be true for it.\n\nResult: while the take-out reaches GitHub, /shutdown's answer and /health.closing say finishing: sync with the closing window's words and Quit now, and the shell (unchanged) waits with no time limit.\n\nDocs:\n- docs/maintainers/runtime.md has a new paragraph.\n- docs/maintainers/apps.md has a new note.\n- The DAEMON_ROUTES.shutdown string and the closing schema comment are updated.\n- The fake daemon's `finishing` comment is updated.\n- docs/user-guide.md is narrowed to what is counted: a task's push, the Projects mirror updating a board, and the take-out after Take this work out in the Inbox.\n\nfake-daemon.ts gets a comment only, because the route's shape and fields did not change.",
+      "check_in_the_app": "Installed desktop build:\n1. Run two tasks where the second waits for the first.\n2. On GitHub, close the first task's pull request and merge the second's.\n3. In the Inbox, the first task's card offers \"Take this work out\". Press it, and choose Quit in the tray while Forerunner opens the take-out pull request.\n4. The small window says \"Finishing a sync with GitHub; Forerunner quits when it is done.\", with \"Quitting now stops the sync; Forerunner syncs again when it starts.\" and Quit now.\n5. Wait. Forerunner quits once the pull request is opened, and on GitHub there is exactly one \"Take out: ...\" pull request.\n\nThe take-out is fast, so it is hard to catch by hand. The bench walk held its push with a pre-receive hook:\n- Bench: fixup-w8j-quit-wait. Driver: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/quit-sync-walk.cjs.\n- After the fix: POST /shutdown answered 202 with finishing: sync. /health.closing had exactly those words, and still did 16 s later. The daemon ended 401 ms after GitHub took the push, and take-out pull request #5 is open.\n- Before the fix (b1a14689): finishing was null, /health went quiet, the daemon exited 8 s after /shutdown with the push still held, and no take-out pull request was opened."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "A merge the approvals sync runs (mergeApproved for an approved pull request) is held for at most 8 s but is not counted or named.",
+      "why": "It waits for checks for up to DEFAULT_CHECKS_WAIT_MS (10 min). Counting it would hold Quit with no time limit, and the watcher retries an approved record anyway. Before this change, close() already gave it the same 8 s."
+    },
+    {
+      "problem": "repo.create (RepoProposals through commands.execute) in the approvals sync is held, not counted.",
+      "why": "A repo.create that is cut short is refused as existing when it is retried. 'Forerunner syncs again when it starts' would then not be true, so naming it 'a sync' would promise something the app does not keep."
+    },
+    {
+      "problem": "The intake docs pull request (writeDocsAsPullRequest) in the approvals sync is held, not counted.",
+      "why": "It is not written again at the next start, so the sync's Quit now sentence would not be true for it."
+    },
+    {
+      "problem": "A Take this work out pressed on a Tasks row is held for at most 8 s but is not named on /health.",
+      "why": "Nothing takes a cut one up again at the next start (the row offers the button again), so the 'sync' Quit now sentence would be false for it. Naming it would need its own words and a new FinishingKind (design section 5)."
+    },
+    {
+      "problem": "The closing window's X (a non-blocking item from the review of the shell) was not changed.",
+      "why": "Out of scope for this fixup's blocking finding. The desktop shell was not touched."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock npx vitest run --project unit packages/runtime/test/closing.test.ts packages/runtime/test/shutdown-route.test.ts",
+      "result": "13 passed. With b1a14689's compose/server/closing.ts, the two new shutdown-route cases fail (expected false to be null)."
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, lint:paths, typecheck, 624 files / 6881 tests passed (7 skipped), docs:check, docs:links, secret-scan clean"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres); 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files, 28 tests passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 135 files, 2143 tests passed (includes the new real-daemon fixup case)"
+    },
+    {
+      "command": "Playwright and the cargo checks",
+      "result": "Not run: no UI source and no desktop shell source changed. Only apps/ui test files changed."
+    },
+    {
+      "command": "node scripts/bench/start.mjs --name fixup-w8j-quit-wait --daemon-port 49641 --ui-port 3241 --fresh --provider bench --githost 49642 --env FORERUNNER_GITHOST_POLL_MS=2000; node <scratchpad>/quit-sync-walk.cjs fixup-w8j-quit-wait after|before; node scripts/bench/stop.mjs --name fixup-w8j-quit-wait --clean",
+      "result": "After the fix: all 11 checks ok (finishing: sync on /shutdown and /health, still waiting 16 s later, the daemon ended 401 ms after release, one take-out PR #5). Before the fix (b1a14689 source): finishing null, /health gone, the daemon exited 8 s after /shutdown with the push held, no take-out PR. The bench was stopped and its home removed; steps were kept."
+    }
+  ],
+  "tests_changed_for_design": [],
+  "new_problems": [
+    "In the bench walk's last capture (/tmp/frbench/fixup-w8j-quit-wait-keep/03-after-after-quit.txt), the UI page still showed 'connected' after the daemon had ended. This was a page captured right after Quit in a plain browser, with no desktop shell. It may just be a stale reading taken before the event stream noticed. I did not investigate it, and it is outside this area."
+  ],
+  "notes_for_other_areas": [
+    "`Finishing.holding(work)` (packages/runtime/src/daemon/closing.ts) holds work that Quit lets finish with no word of its own. Wrap any new background work with GitHub in `rt.finishing.around('push'|'sync', ...)` only when its Quit now sentence is true for it (it is finished at the next start). Otherwise use `holding`.",
+    "`HELD_AT_MOST_MS` (8000) and `settled({ heldAtMostMs })`: POST /shutdown waits for counted work however long it takes, and for held work at most 8 s once nothing counted is running.",
+    "`syncApprovals` is now held from the moment it is called. The take-out inside it (`syncingWithGitHub` in compose.ts) counts as 'sync'.",
+    "Bench walk driver for this journey (not committed): /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/quit-sync-walk.cjs. It holds a take-out push with a pre-receive hook in <bench>/githost/bench/seeded.git."
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/01-before-inbox-card.png",
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/02-before-take-out-pushing.png",
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/03-before-after-quit.png",
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/before-quit-sync.json"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/01-after-inbox-card.png",
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/02-after-take-out-pushing.png",
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/03-after-after-quit.png",
+      "/tmp/frbench/fixup-w8j-quit-wait-keep/after-quit-sync.json"
+    ]
+  }
+}

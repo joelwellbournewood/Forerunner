@@ -1,0 +1,63 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site · session at 15:27
+Stopped: Forerunner was closed
+Agent
+Open the project
+All sessions
+Steps
+19
+Spent of this session's budget
+CHF 0.03 of CHF 5.00 (1%)
+Pull requests
+"Create the page skeleton in index.html" · pull request #3
+Open
+"Add the page behaviour in script.js" · pull request #4
+Open
+Tasks in this session
+"Create the page skeleton in index.html"
+Done
+CHF 0.02
+"Add the page behaviour in script.js"
+Worked on
+now: Ready
+CHF 0.01
+
+Did 1 task: "Create the page skeleton in index.html". Stopped: Forerunner was closed. "Add the page behaviour in script.js" and "Style the page in styles.css" are ready to continue. This session left 1 reviewed pull request for you to merge. 2 tasks wait on other tasks. CHF 0.03.
+
+Read aloud
+Details
+Follow
+15:27
+You started the session with a budget of CHF 5.00.
+15:27
+The coder started "Create the page skeleton in index.html" (about CHF 0.13).
+15:27
+Changed index.html, in pull request #3.
+15:27
+The coder finished "Create the page skeleton in index.html" (CHF 0.01).
+CHF 0.01
+15:27
+The critic accepted "Create the page skeleton in index.html".
+CHF 0.01
+15:27
+Pull request #3 waits for you to merge it: press Merge on the Overview.
+15:27
+The coder started "Add the page behaviour in script.js" (about CHF 0.04).
+15:28
+Changed script.js, in pull request #4.
+15:28
+The coder finished "Add the page behaviour in script.js" (CHF 0.01).
+CHF 0.01
+15:28
+Forerunner was closed during "Add the page behaviour in script.js". It is ready again.
+15:28
+Session over: 1 done. CHF 0.03.

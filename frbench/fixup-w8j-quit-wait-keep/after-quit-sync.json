@@ -1,0 +1,85 @@
+{
+  "label": "after",
+  "checks": [
+    {
+      "name": "both tasks have a pull request",
+      "ok": true,
+      "detail": "#3 #4"
+    },
+    {
+      "name": "A closed and B merged on GitHub",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the card offers Take this work out",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the take-out's push reached GitHub and is held there",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "POST /shutdown answers 202 with finishing: sync",
+      "ok": true,
+      "detail": "{\"stopping\":true,\"finishing\":\"sync\",\"stoppedRuns\":0,\"killedProcesses\":0,\"revokedTokens\":7,\"durationMs\":1,\"scope\":\"all\"}"
+    },
+    {
+      "name": "/health says the closing window's words",
+      "ok": true,
+      "detail": "{\"finishing\":\"sync\",\"line\":\"Finishing a sync with GitHub; Forerunner quits when it is done.\",\"quitNow\":\"Quitting now stops the sync; Forerunner syncs again when it starts.\"}"
+    },
+    {
+      "name": "16 s later the daemon still answers and still finishes the sync",
+      "ok": true,
+      "detail": "{\"finishing\":\"sync\",\"line\":\"Finishing a sync with GitHub; Forerunner quits when it is done.\",\"quitNow\":\"Quitting now stops the sync; Forerunner syncs again when it starts.\"}"
+    },
+    {
+      "name": "no take-out pull request yet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the daemon ended once GitHub took the push",
+      "ok": true,
+      "detail": "401 ms after release"
+    },
+    {
+      "name": "one take-out pull request is open",
+      "ok": true,
+      "detail": "#5 Take out: Write kite/club.txt with one line"
+    }
+  ],
+  "notes": [
+    {
+      "shutdown": {
+        "status": 202,
+        "body": {
+          "stopping": true,
+          "finishing": "sync",
+          "stoppedRuns": 0,
+          "killedProcesses": 0,
+          "revokedTokens": 7,
+          "durationMs": 1,
+          "scope": "all"
+        }
+      }
+    },
+    {
+      "closingWhileHeld": {
+        "finishing": "sync",
+        "line": "Finishing a sync with GitHub; Forerunner quits when it is done.",
+        "quitNow": "Quitting now stops the sync; Forerunner syncs again when it starts."
+      }
+    },
+    {
+      "endedMsAfterRelease": 401
+    },
+    {
+      "daemonPid": 10145,
+      "daemonLogTail": "2026-12-04T05:26:35.024Z INFO  [daemon] listening {\"url\":\"http://127.0.0.1:49641\",\"file\":\"/tmp/frbench/fixup-w8j-quit-wait/home/runtime/daemon.json\"}\nForerunner daemon listening on http://127.0.0.1:49641 (daemon.json in /tmp/frbench/fixup-w8j-quit-wait/home/runtime)\n2026-12-04T05:26:39.084Z INFO  [project-docs] standard docs scaffolded {\"projectId\":\"01a23f84-d12a-70dc-9e9c-c4a6f797e964\",\"location\":\"repo\",\"created\":8,\"prUrl\":\"http://127.0.0.1:49642/bench/seeded/pull/1\",\"firstCommit\":false}\n2026-12-04T05:26:39.145Z INFO  [billing-pick] billing source picked {\"sourceId\":\"01a23f84-c270-73e6-924d-1a44bfb330b3\",\"kind\":\"fake\",\"driver\":\"loop\",\"agentId\":\"01a23f84-c26e-7756-9582-6d6b7c21020f\",\"runner\":\"pc\"}\n2026-12-04T05:26:39.149Z INFO  [billing-pick] billing source picked {\"sourceId\":\"01a23f84-c270-73e6-924d-1a44bfb330b3\",\"kind\":\"fake\",\"driver\":\"loop\",\"agentId\":\"01a23f84-c26e-7756-9582-6d6b7c21020f\",\"runner\":\"pc\"}\n2026-12-04T05:26:39.379Z INFO  [billing-pick] billing source picked {\"sourceId\":\"01a23f84-c270-73e6-924d-1a44bfb330b3\",\"kind\":\"fake\",\"driver\":\"loop\",\"agentId\":\"01a23f84-c26e-7756-9582-6d6b7c21020f\",\"runner\":\"pc\"}\n2026-12-04T05:26:39.385Z WARN  [sandbox] sandbox: process (no container engine): docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH {\"taskId\":\"01a23f84-d2fe-72fc-b903-00105e7a527f\",\"riskTier\":1}\n2026-12-04T05:26:39.394Z WARN  [sandbox:process] sandbox: process (no container engine) {\"worktree\":\"/tmp/frbench/fixup-w8j-quit-wait/home/worktrees/01a23f84-d2fe-72fc-b903-00105e7a527f\",\"network\":\"none\",\"egressProxyPort\":40769}\n2026-12-04T05:26:40.541Z INFO  [pr-executor] pull request ready {\"taskId\":\"01a23f84-d2fe-72fc-b903-00105e7a527f\",\"branch\":\"fr/5e7a527f-write-kite-club-txt-with-one-line\",\"prUrl\":\"http://127.0.0.1:49642/bench/seeded/pull/3\",\"buildsOn\":[]}\n2026-12-04T05:26:40.676Z INFO  [merge] merge record {\"taskId\":\"01a23f84-d2fe-72fc-b903-00105e7a527f\",\"prUrl\":\"http://127.0.0.1:49642/bench/seeded/pull/3\",\"state\":\"left_to_you\",\"status\":\"not_allowed\",\"sentence\":\"#3 waits for you to merge it: press Merge on the Overview.\"}\n2026-12-04T05:26:40.943Z INFO  [billing-pick] billing source picked {\"sourceId\":\"01a23f84-c270-73e6-924d-1a44bfb330b3\",\"kind\":\"fake\",\"driver\":\"loop\",\"agentId\":\"01a23f84-c26e-7756-9582-6d6b7c21020f\",\"runner\":\"pc\"}\n2026-12-04T05:26:40.947Z WARN  [sandbox] sandbox: process (no container engine): docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH {\"taskId\":\"01a23f84-d30b-703e-af37-fca1fc7a311e\",\"riskTier\":1}\n2026-12-04T05:26:40.949Z WARN  [sandbox:process] sandbox: process (no container engine) {\"worktree\":\"/tmp/frbench/fixup-w8j-quit-wait/home/worktrees/01a23f84-d30b-703e-af37-fca1fc7a311e\",\"network\":\"none\",\"egressProxyPort\":34561}\n2026-12-04T05:26:42.143Z INFO  [pr-executor] pull request ready {\"taskId\":\"01a23f84-d30b-703e-af37-fca1fc7a311e\",\"branch\":\"fr/fc7a311e-write-kite-club-day-txt-after-the-club-f\",\"prUrl\":\"http://127.0.0.1:49642/bench/seeded/pull/4\",\"buildsOn\":[3]}\n2026-12-04T05:26:42.388Z INFO  [merge] merge record {\"taskId\":\"01a23f84-d30b-703e-af37-fca1fc7a311e\",\"prUrl\":\"http://127.0.0.1:49642/bench/seeded/pull/4\",\"state\":\"left_to_you\",\"status\":\"not_allowed\",\"sentence\":\"#4 waits for you to merge it: press Merge on the Overview.\"}\n2026-12-04T05:26:42.543Z WARN  [notify] not delivered {\"kind\":\"session_ended\",\"humanId\":\"01a23f84-c26b-74b2-907a-7bafd019ef7f\",\"outcome\":\"failed\",\"reasons\":[\"desktop: no shell connected and notify-send is not on PATH\",\"telegram: no Telegram chat id\",\"signal: no Signal sender account configured\",\"email: no email sender: enable the agent email capability\"]}\n2026-12-04T05:26:43.420Z INFO  [dependent-branches] closed pull request's change reached main through another {\"taskId\":\"01a23f84-d2fe-72fc-b903-00105e7a527f\",\"pr\":3,\"through\":4}\n2026-12-04T05:26:43.426Z WARN  [notify] not delivered {\"kind\":\"request_opened\",\"humanId\":\"01a23f84-c26b-74b2-907a-7bafd019ef7f\",\"outcome\":\"failed\",\"reasons\":[\"desktop: no shell connected and notify-send is not on PATH\",\"telegram: no Telegram chat id\",\"signal: no Signal sender account configured\",\"email: no email sender: enable the agent email capability\"]}\n2026-12-04T05:26:43.519Z INFO  [dependent-branches] pull request merged on the host {\"taskId\":\"01a23f84-d30b-703e-af37-fca1fc7a311e\",\"pr\":4,\"mergeSha\":\"3ffe27daa37c538f814b1ead2b4c70e4af822c81\",\"method\":\"merge\"}\n2026-12-04T05:26:43.520Z INFO  [compose] pull request merged {\"taskId\":\"01a23f84-d30b-703e-af37-fca1fc7a311e\",\"mergeSha\":\"3ffe27daa37c538f814b1ead2b4c70e4af822c81\",\"method\":\"merge\"}\n2026-12-04T05:26:48.328Z INFO  [setup] setup written {\"configPath\":\"/tmp/frbench/fixup-w8j-quit-wait/home/config/config.json\",\"installRecordPath\":\"/tmp/frbench/fixup-w8j-quit-wait/home/config/install.json\",\"installDir\":\"/home/user/Forerunner/.claude/worktrees/wf_203c4758-f16-5\",\"platform\":\"linux\",\"keychain\":\"libsecret\",\"vault\":\"file\",\"stored\":[],\"skipped\":[\"github\",\"anthropic\",\"subscription\"],\"complete\":false,\"sources\":{\"subscription\":false,\"apiKey\":\"[REDACTED]\",\"planAllowance\":null}}\n2026-12-04T05:26:51.556Z WARN  [killswitch] stopped {\"stoppedRuns\":0,\"killedProcesses\":0,\"revokedTokens\":\"[REDACTED]\",\"durationMs\":1,\"scope\":\"all\",\"reason\":\"Forerunner quit\",\"by\":\"quit\"}\n2026-12-04T05:26:51.556Z WARN  [browser] revoked {\"scope\":\"all\",\"reason\":\"kill switch\",\"sessions\":0,\"browsers\":0}\n2026-12-04T05:26:51.557Z INFO  [daemon] shutdown requested {\"stoppedRuns\":0,\"killedProcesses\":0,\"revokedTokens\":\"[REDACTED]\",\"durationMs\":1,\"scope\":\"all\",\"finishing\":\"sync\"}\n2026-12-04T05:26:51.559Z WARN  [notify] not delivered {\"kind\":\"kill_switch\",\"humanId\":\"01a23f84-c26b-74b2-907a-7bafd019ef7f\",\"outcome\":\"failed\",\"reasons\":[\"desktop: no shell connected and notify-send is not on PATH\",\"telegram: no Telegram chat id\",\"signal: no Signal sender account configured\",\"email: no email sender: enable the agent email capability\"]}\n2026-12-04T05:27:07.617Z INFO  [pr-executor] work taken out {\"taskId\":\"01a23f84-d2fe-72fc-b903-00105e7a527f\",\"how\":\"merge\",\"commits\":1}\n2026-12-04T05:27:07.692Z INFO  [take-out] take-out opened {\"taskId\":\"01a23f84-d2fe-72fc-b903-00105e7a527f\",\"pr\":5,\"how\":\"merge\"}\n2026-12-04T05:27:07.793Z INFO  [daemon] shutdown: what Quit waited for is done {\"finishing\":\"sync\"}\n=== bench supervisor 2026-12-04T05:27:07.872Z: the daemon exited with 0; not started again\n"
+    }
+  ]
+}

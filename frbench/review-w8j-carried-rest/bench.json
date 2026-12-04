@@ -1,0 +1,44 @@
+{
+  "name": "review-w8j-carried-rest",
+  "daemonUrl": "http://127.0.0.1:49633",
+  "uiUrl": "http://127.0.0.1:3233",
+  "home": "/tmp/frbench/review-w8j-carried-rest/home",
+  "token": "3JU60J--ulCifxHm3OcyosDz-__ILSfB",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49633,
+  "uiPort": 3233,
+  "pids": {
+    "daemon": 29299,
+    "ui": 23467,
+    "githost": 23155,
+    "githubProxy": 23201
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49643",
+    "via": "http://127.0.0.1:40681",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 29306,
+  "projectsRoot": "/tmp/frbench/review-w8j-carried-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8j-carried-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8j-carried-rest/daemon.log",
+    "ui": "/tmp/frbench/review-w8j-carried-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8j-carried-rest/steps",
+  "startedAt": "2026-12-04T13:00:17.662Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T13:01:29.415Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; waited 9 s while it finished merge; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-04T13:03:15.381Z"
+}

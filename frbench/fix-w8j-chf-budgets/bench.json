@@ -3,19 +3,19 @@
   "daemonUrl": "http://127.0.0.1:49620",
   "uiUrl": "http://127.0.0.1:3220",
   "home": "/tmp/frbench/fix-w8j-chf-budgets/home",
-  "token": "K5FHo2ZaPZZqpZlV8yD2ECghaSMeg3Jk",
+  "token": "lie3kazpCvzazsLR_3NdkNk1ab1WW3-Q",
   "provider": "bench",
   "live": false,
   "env": {
-    "FORERUNNER_CHF_PER_USD": "1.25"
+    "FORERUNNER_CHF_PER_USD": "0.70"
   },
   "daemonPort": 49620,
   "uiPort": 3220,
   "pids": {
-    "daemon": 30382,
-    "ui": 10998
+    "daemon": 26172,
+    "ui": 25557
   },
-  "daemonNodePid": 30390,
+  "daemonNodePid": 26179,
   "projectsRoot": "/tmp/frbench/fix-w8j-chf-budgets/home/data/projects",
   "modelCallLog": "/tmp/frbench/fix-w8j-chf-budgets/home/bench/model-calls.jsonl",
   "logs": {
@@ -23,23 +23,18 @@
     "ui": "/tmp/frbench/fix-w8j-chf-budgets/ui.log"
   },
   "steps": "/tmp/frbench/fix-w8j-chf-budgets/steps",
-  "startedAt": "2026-12-03T22:59:56.850Z",
+  "startedAt": "2026-12-04T00:53:54.367Z",
   "restarts": [
     {
-      "at": "2026-12-03T23:01:41.345Z",
+      "at": "2026-12-04T00:54:36.897Z",
       "hard": false,
       "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
     },
     {
-      "at": "2026-12-03T23:01:58.260Z",
-      "hard": false,
-      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
-    },
-    {
-      "at": "2026-12-03T23:02:20.268Z",
+      "at": "2026-12-04T00:54:47.932Z",
       "hard": false,
       "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
     }
   ],
-  "stoppedAt": "2026-12-03T23:02:51.388Z"
+  "stoppedAt": "2026-12-04T00:55:02.496Z"
 }

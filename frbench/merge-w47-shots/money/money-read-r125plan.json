@@ -1,0 +1,91 @@
+{
+  "label": "r125plan",
+  "at": "2026-12-04T14:06:05.816Z",
+  "api": {
+    "settings": [
+      {
+        "key": "human.calibration",
+        "scopeId": "01a2415d-d3a5-76fc-8908-528a29709f6f",
+        "value": {
+          "budget_chf": 8,
+          "budget_usd": 6.4
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "scopeId": "01a2415d-f4d4-71dd-a5a9-eef33744db6a",
+        "value": {
+          "usdMicro": 5840000,
+          "chfMicro": 7300000
+        }
+      },
+      {
+        "key": "project.handover",
+        "scopeId": "01a2415d-f4d4-71dd-a5a9-eef33744db6a",
+        "value": {
+          "budget_chf": 4,
+          "budget_usd": 3.2
+        }
+      }
+    ],
+    "planAllowance": {
+      "subscription": false,
+      "usdMonthly": 50,
+      "chfMonthly": 62.5,
+      "chfPerUsd": 1.25,
+      "origin": "default",
+      "overridden": false,
+      "stopShare": 0.95
+    },
+    "planSession": {
+      "trigger": "message",
+      "status": "completed",
+      "startedAt": "2026-12-04T14:04:25.822Z",
+      "budgetCap": {
+        "usdMicro": 5840000,
+        "chfMicro": 7300000
+      },
+      "stepCap": 200,
+      "stopReason": "completed",
+      "statusText": "Done"
+    }
+  },
+  "ui": {
+    "human.calibration": [
+      "you Monthly critic calibration on, day 1 at 06:00, up to CHF 8.00, grades the light review Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review Change"
+    ],
+    "project.handover": [
+      "Francs check Monthly handover test off Once a month a fresh agent makes a set change on Francs check from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on Change"
+    ],
+    "project.session_cap": [
+      "Budget per session Francs check CHF 7.30 Change The most one session on Francs check may spend (CHF 5.00 unless set)"
+    ],
+    "planAllowance": "Claude subscription allowance Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more. No Claude subscription is connected. This applies once you add its token under Accounts and keys. Now: CHF 62.50 a month (the default). CHF per month API-equivalent usage your plan covers each month. Save",
+    "rowsShot": "/tmp/frbench/merge-w43d/steps/money-r125plan-settings-rows.png",
+    "calibrationDialog": "Change \"Monthly critic calibration\" × Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review. The same change chat and voice make, with the same change card and the same entry in Changes. Grade the critic every month Day of the month Time (your local time) Budget for the run (CHF) The run stops at this amount; it counts against your caps. Review graded Light review Full review Full review and your sign-off Preview and apply Cancel",
+    "calibrationField": {
+      "value": "8.00",
+      "label": "Budget for the run (CHF) The run stops at this amount; it counts against your caps."
+    },
+    "dialogShot": "/tmp/frbench/merge-w43d/steps/money-r125plan-calibration-dialog.png",
+    "planSessionMoney": [
+      "Spent of this session's budget",
+      "CHF 0.03 of CHF 7.30 (0%)",
+      "CHF 0.03",
+      "Did 1 task: \"Build the page in index.html, styles.css and script.js\". \"Check that index.html, styles.css and script.js work together\" is ready to continue. CHF 0.03.",
+      "You started the session with a budget of CHF 7.30.",
+      "The coder started \"Build the page in index.html, styles.css and script.js\" (about CHF 0.20).",
+      "The coder finished \"Build the page in index.html, styles.css and script.js\" (CHF 0.01).",
+      "CHF 0.01",
+      "CHF 0.02",
+      "Session over: 1 done. CHF 0.03."
+    ],
+    "planSessionShot": "/tmp/frbench/merge-w43d/steps/money-r125plan-plan-session.png"
+  },
+  "usd": {
+    "settings": [],
+    "calibrationDialog": [],
+    "planSession": []
+  },
+  "problems": []
+}

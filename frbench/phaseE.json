@@ -10223,6 +10223,8 @@
         "W8i-ma-donecount",
         "W8i-ma-prefillwait",
         "W8i-ma-dialogopens",
+        "W8j-chf-queuedstart",
+        "W8j-rvchf-sessioncap",
         "W8i-ma-guideexample",
         "W8i-f3-doubleread",
         "W8i-mb-alldone"
@@ -10231,6 +10233,8 @@
         "[major, never cut] W8i-ma-donecount: A count that is not true (never cut; area 6 review): the header's short Done line says 'N pull requests wait for you on the Overview' and counts pull requests not opened yet (one that 'opens at your next Start once GitHub answers'): on the bench the header said 4 while the Overview's 'Waiting for you to merge' listed 3 (the fourth was in Next). Count only what waits to be merged, or say the not-yet-opened one separately; a real-daemon case reading both places. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
         "[major, never cut] W8i-ma-prefillwait: A sentence that is not true yet (never cut; area 6 review): while GitHub hangs, the Start dialog's budget field stays empty for up to 5 s (the default comes from the first start check) while its helper text already says 'The project's default is filled in.' Fill the field from the settings the dialog already has (CHF at the day's rate), or say 'Filling in the project's default...' until it is; a case with GitHub hanging. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
         "[major, never cut] W8i-ma-dialogopens: The Start dialog does not say a write to GitHub it will make (never cut: writing to the person's work; area 6 review): after a Redo with GitHub back, the dialog said only 'This session runs \"Write the about page in about.md\" (about CHF 0.02).' while the session also opened the kept pull request of another task (offline-note). The dialog names every pull request the Start will open (the kept ones included), as the header and Next do; a real-daemon case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
+        "[major, never cut] W8j-chf-queuedstart: Money (never cut; ADR 0008 point 2): the Start dialog's session budget is still sent as USD worked out at the page's rate (budgetUsdMicro on POST /sessions), and a start the app keeps for later (a queued or kept start) keeps that USD, so a session queued at one rate and started after a rate change runs on a USD that is no longer the CHF the person typed. ADR 0008's w8j-chf-budgets amendment lists this under 'Limits that stay as they were'; that limit ends here. Fix: the Start dialog sends the CHF typed (budgetChfMicro, as New task and Edit already do since 6710d87a); POST /sessions and every kept or queued start keep the CHF and build the USD at the rate of the moment the session starts (one helper, packages/state/src/budget-chf.ts budgetAt/budgetWrite, or the billing default-cap helper); a start an earlier version kept with USD only reads at BUDGET_FILL_CHF_PER_USD as migration 0012 does. Failing-first cases: a start queued at 0.80 with CHF 8.00 typed and started at 1.25 and at 0.70 runs on CHF 8.00 (USD 6.40 / 11.43), real-daemon and fake daemon kept in step; amend ADR 0008 (remove the limit line) and the user guide if it says otherwise. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+        "[major, never cut] W8j-rvchf-sessioncap: Money (never cut; ADR 0008 point 2), with W8j-chf-queuedstart: a session's own cap (sessions.budget_cap_usd_micro) is kept as USD, and the review saw a started or kept session's cap re-read at a new rate after a daemon restart. Write the failing-first case first (start a session with CHF 8.00 typed at 0.80, restart the daemon at 1.25 and at 0.70 while it runs or waits, read the session's cap in the session page, the run bar and the start check, and where it stops): the cap must stay the CHF typed at every rate, its USD built at the day's rate (keep the CHF beside the USD on the session row, or the one helper in packages/state/src/budget-chf.ts). If the case already passes on the area's base, say so with the case and keep it as a guard. (w8j-chf-budgets review rest) Source: runW8-W8j-review-w8j-chf-budgets.json (review of e545b9f4, verdict pass) non_blocking.",
         "[minor] W8i-ma-guideexample: The user guide's example changed to '2 pull requests open at your next Start...' and no longer shows the 'says the others in the same line' behaviour its paragraph describes: make the example and the paragraph say the same; the docs check. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
         "[minor] W8i-f3-doubleread: The Overview reads each list twice every time it opens: RepositoryFiles (apps/ui/src/pages/project/SummaryTab.tsx) reads GET /projects/:id/pull-requests from useAsync and again from the effect `useEffect(() => { if (version) reload(); }, [version, reload])`, which also runs on mount; SummaryCard (/summary) and useOnGitHub (/github) do the same. With the real daemon each list read is a GitHub call. Skip the version effect's first run (or key it on a changed version) so one open is one read; a case that counts reads on open (pullRequestReads) and after a version change. (w8i-win-flake3 rest) Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere.",
         "[minor] W8i-mb-alldone: After a Start pressed when every task was done, the Overview says 'Nothing could run: no task is ready.' beside 'Done: all 2 tasks' (pre-existing; area 7 bench 08-after-overview.png). When every task is done, say that nothing was left to run (one sentence, no repeat of the Done line); a case. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking."
@@ -10238,7 +10242,9 @@
       "decisions": [
         "Session lead, 2026-12-03 15:20 UTC (w8i-redo-minor-a rest): added W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample from w8i-redo-minor-a. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample.",
         "Session lead, 2026-12-03 16:25 UTC (w8i-win-flake3 rest): added W8i-f3-doubleread from the Windows test fix. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample, W8i-f3-doubleread.",
-        "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-alldone from w8i-redo-minor-b. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample, W8i-f3-doubleread, W8i-mb-alldone."
+        "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-alldone from w8i-redo-minor-b. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample, W8i-f3-doubleread, W8i-mb-alldone.",
+        "Session lead, 2026-12-04 01:50 UTC (w8j-chf-budgets rest): from w8j-chf-budgets' fix report (new_problems): W8j-chf-queuedstart. Never-cut money items come right after the area's earlier never-cut items.",
+        "Session lead, 2026-12-04 02:35 UTC (w8j-chf-budgets review rest): from the w8j-chf-budgets review's non-blocking items: W8j-rvchf-sessioncap."
       ],
       "u_entries": [],
       "root_causes": [
@@ -10256,18 +10262,23 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, six items, three never cut. Never-cut items first.",
+      "size": "One area, 8 items, 5 never cut. Never-cut items first.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
-        "items": 6,
-        "never_cut": 3
+        "items": 8,
+        "never_cut": 5
       }
     },
     {
       "key": "w8j-plain-words",
       "title": "No id, raw code or raw state reaches the person: on the phone, in the Inbox, in commit messages, or through the model.",
       "items": [
+        "W8j-rvst-nothingran",
+        "W8j-fxst-floorfirst",
+        "W8j-mg3-startedline",
+        "W8j-fxcr-stalerun",
+        "W8j-rvquit-closex",
         "W8i-mb-commitid",
         "W8i-mb-phoneraw",
         "W8i-mb-watchid",
@@ -10277,9 +10288,43 @@
         "W8i-mb-applied160",
         "W8i-mb-oldplural",
         "W8i-mb-fakeceiling",
-        "W8i-rv8-takeoutdone"
+        "W8i-rv8-takeoutdone",
+        "W8j-chf-handoverwords",
+        "W8j-rvchf-spentrate",
+        "W8j-rvquit-prword",
+        "W8j-rvquit-staleupdate",
+        "W8j-st-docsform",
+        "W8j-st-unreachcount",
+        "W8j-rvst-opensvague",
+        "W8j-rvst-adrread",
+        "W8i-tc-watchheld",
+        "W8i-ma-zonesetting",
+        "W8i-f3-inboxrace",
+        "W8i-f3-stopallrace",
+        "W8i-mb-holdthinui",
+        "W8i-wnc-tests",
+        "W8i-rw-repeatcases",
+        "W8i-fd-fakearchived",
+        "W8i-fd-left36twin",
+        "W8h-ct8-tests",
+        "W8i-mb-e2eguard",
+        "W8i-rt-uitsc",
+        "W8i-rv8-phoneclient",
+        "W8j-chf-keycapscreen",
+        "W8j-chf-fakeoldstore",
+        "W8j-rvquit-keepahead",
+        "W8j-rvquit-eventtext",
+        "W8j-rvquit-mirrorcase",
+        "W8j-rvquit-winhook",
+        "W8j-rvst-queuedstart",
+        "W8j-fxcr-othersyncs"
       ],
       "problems": [
+        "[words, never cut] W8j-rvst-nothingran: A status line that says something else happened (never cut; review NB4): a Start that found every task done ends with the session page's status 'Ended: nothing could run', while the Overview's Last result and the summary say 'Nothing was left to run.' 'Nothing could run' is the wording kept for a project with open tasks that cannot run (session/result.ts), so here it reads as a problem. One sentence for one fact: the session page says 'Ended: nothing was left to run' (or the summary's words); a real-daemon case through the client for the session page's status. (w8j-start-truth review rest) Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+        "[minor, never cut] W8j-fxst-floorfirst: Money (never cut; seen by the w8j-start-truth fixup on the bench at 0.70): the start check's workBudget CHF reads 3_999_999 and 6_399_999 because its USD is floored first (5_714_285 and 9_142_856) and then converted back. formatChf rounds to the cent, so the dialog still says CHF 4.00 and CHF 6.40 and no screen is wrong today, but a CHF figure built back from a floored USD can fall one micro short of what the person set. Build the CHF figures the start check returns from the CHF (the budget's CHF less the reserve's CHF), not back from the floored USD; a case at 0.70 that reads workBudget.chfMicro exactly (4_000_000 and 6_400_000). Merge-3's old-store check saw it too: at 0.70 the start check with budgetChfMicro 8000000 returned workBudget {9142856, 6399999}. (w8j-start-truth fixup rest) Source: runW8-W8j-fixup-w8j-start-truth.json (51133b65) new_problems.",
+        "[minor, never cut] W8j-mg3-startedline: Money and a false sentence (never cut; seen by merge-3's old-store check): a session started before migration 0013 has a started event that carries only budgetCapUsdMicro, so its first feed line 'You started the session with a budget of CHF X' converts that USD at the day's rate (startedCapChf in packages/runtime/src/daemon/event-lines.ts). A CHF 7 session started at 0.80 reads 'CHF 10.94' at 1.25 and 'CHF 6.13' at 0.70, while the meter beside it reads CHF 7.00 at every rate. The person set CHF 7. For such events read the session row's budget_cap_chf_micro (filled by 0013), and keep the day's-rate fallback only where no row CHF exists; a case with an old started event (USD only) read at 1.25 and 0.70 that reads 'CHF 7.00' exactly, and the ADR 0008 amendment point 4 sentence updated to say the row's CHF comes first. (w8j-start-truth merge rest) Source: runW8-W8j-merge-3.json (64312082) problems_left and old_store.",
+        "[minor, never cut] W8j-fxcr-stalerun: A false sentence after Quit (never cut; seen by the w8j-carried-rest fix on the bench, not fixed): with the app still open after Forerunner was closed, the project page's header reads 'Ready: 1 task. Sessions are stopped.' and Last result reads 'Stopped: Forerunner was closed.', yet Working now and the run bar still show 'Notes site two · picks the next task, just started' with a red Stop button, while the pill says 'not connected'. The store has that session ended (killed at 11:57:41, Quit summary). The run bar's re-read on session.ended seems to lose the race with the process exit, and a disconnected page keeps its last running rows. When the stream drops with the service stopped, the page must not show a running session as running: re-read once the service answers, or mark the rows 'not known while Forerunner is closed'; a real-daemon case through the client that quits during a run and reads Working now and the run bar (after-shot /tmp/frbench/fix-w8j-carried-rest-shots/after/08-after-c-daemon-stopped-app-still-open.png). Merge-4 saw it too (stale 'Working now' row and two Stop buttons beside 'Sessions are stopped.'). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[major] W8j-rvquit-closex: Closing the closing window with its X destroys it, and Quit keeps waiting with no window and no Quit now (review NB0): lib.rs on_window_event handles only MAIN, and capabilities/*.json grant only main and splash. Catch CloseRequested on the closing window and treat it as Quit now (with its words) or keep the window; a cargo test for the event handling; the owner's install walk checks it (W8j-quit-ownerwalk). (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
         "[minor] W8i-mb-commitid: person-questions.ts:1074 writes '(request <id>)' into the answers' commit message in the person's workspace, which can reach GitHub through the pull request. Write the question's words, not an id; a case on the commit message. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
         "[minor] W8i-mb-phoneraw: The phone Inbox (apps/ui/src/mobile/InboxScreen.tsx:131) shows the raw request.why, the steps, and raw risk and kind badges ('[high]' step labels), against design section 5 (no raw states). Show the same plain sentences and labels the desktop Inbox shows; a 375px case. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
         "[minor] W8i-mb-watchid: daemon/adapters.ts:88: the model watch's recommendedAction says 'Decide in the inbox (request <id>)' (tests/e2e/scenarios/phase7-gate.integration.test.ts:922 asserts it). Say where to decide without the id; change the assertion to the new sentence. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
@@ -10289,11 +10334,48 @@
         "[minor] W8i-mb-applied160: The applied line of an answered change card is cut at 160 characters, so the merge-mode Done line ends '...once the critic…'. Use a shorter applied sentence for the card (what changed, from and to), so it is never cut in the Inbox. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
         "[minor] W8i-mb-oldplural: Old stored session-review cards can still read '1 of the 2 tasks ... are done' (plural mismatch); new cards use plainPlurals. Re-word old cards when read, or note why not; a case with an old stored card. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
         "[minor] W8i-mb-fakeceiling: The fake state service still says 'Raise the monthly hard ceiling' ('ceiling' is listed in design section 5 rule 6). Use the real service's words. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
-        "[words] W8i-rv8-takeoutdone: The take-out card's Done line is three sentences (area 8 review, walk C, screen 20: 'Opened #5 ...'). Design section 5: one sentence read at a glance. Make it one sentence that keeps the pull request number and what merging it does; update its assertions (inbox and real-daemon take-out cases). (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking."
+        "[words] W8i-rv8-takeoutdone: The take-out card's Done line is three sentences (area 8 review, walk C, screen 20: 'Opened #5 ...'). Design section 5: one sentence read at a glance. Make it one sentence that keeps the pull request number and what merging it does; update its assertions (inbox and real-daemon take-out cases). (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking.",
+        "[words] W8j-chf-handoverwords: The handover test's Settings row (handoverWords) says no cap: 'Monthly handover test on, day 1 at 07:00 ...', while the calibration row says its cap; the CHF set shows only in Change. Make the row say its cap the same way the calibration row does (one sentence, exact-text case). (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+        "[words] W8j-rvchf-spentrate: Spent amounts are USD shown at the day's rate, so a paused task reads 'CHF 0.11 of CHF 0.12' at 1.25 and 'CHF 0.06 of CHF 0.12' at 0.70: the spent figure moves while the budget holds (review walk). This follows ADR 0008; make sure the user guide's money section says it in one plain sentence (what you spent is charged in US dollars and shown in CHF at today's rate, so it can change a little from day to day; your budgets stay as you set them), and that no screen says the opposite. (w8j-chf-budgets review rest) Source: runW8-W8j-review-w8j-chf-budgets.json (review of e545b9f4, verdict pass) non_blocking.",
+        "[words] W8j-rvquit-prword: When the push finished while Quit waited and the pull request opened, the restart's Update says only that the task 'keeps its work on this computer; your next Start reviews it' (review NB5): true, but it leaves out that the pull request is already open. Say the open pull request (#N) when there is one, in one sentence (review NB6: the kept-work Update is about 180 characters in two sentences; design section 5 asks one short sentence). (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[words] W8j-rvquit-staleupdate: After a second Quit the Inbox keeps two kept-work Updates and the older one is stale (review NB7; pre-existing for Updates of this kind). The newer Update replaces the older one for the same task, or the older one reads as done. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[words] W8j-st-docsform: The header's Done line says the docs pull request in two forms: with GitHub up and the docs pull request waiting, '1 pull request and the docs one wait for you to merge'; with a kept pull request too, the docs one is folded into the count: '2 pull requests wait for you; 1 pull request opens later.' Both are true; use one form (projectStatusLine in packages/runtime/src/daemon/project-status.ts), within the line's length limit, and a case for each set-up (w8j-start-truth bench 2a vs 2b). Review NB2 saw it too ('2 pull requests and 1 task wait for you on the Overview'; pre-existing since W8h-wr7-doneline). (w8j-start-truth rest) Source: runW8-W8j-fix-w8j-start-truth.json (289f02c3) new_problems.",
+        "[words] W8j-st-unreachcount: With GitHub unreachable, the header says '2 pull requests wait for you' (true, from the store) while the Overview says 'GitHub did not answer, so the pull requests are not listed.', so the person cannot check the count. Name them where the Overview can (from the store, marked as last seen) or say in the header that they are listed once GitHub answers; one sentence each, a real-daemon case with GitHub cut (st-after/03-after-kept-one.png). Review NB3 saw it too (the Overview explains the gap, so the count is not false). (w8j-start-truth rest) Source: runW8-W8j-fix-w8j-start-truth.json (289f02c3) new_problems.",
+        "[words] W8j-rvst-opensvague: The header's short Done form says '1 pull request opens later' while Next and the long form say 'opens at your next Start once GitHub answers' (review NB1). Both true; say when in the short form too if it fits the line's limit, or keep 'later' and say it in the same words as Next where there is room. (w8j-start-truth review rest) Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+        "[docs] W8j-rvst-adrread: ADR 0008 says a running session keeps its start USD, but SessionRepo.decode rebuilds budget_cap_usd_micro from the CHF column on every read; enforcement uses the runner's in-memory cap, so the outcome is the same (review NB7). Amend ADR 0008 (dated) to say which figure each reader uses: the runner's cap fixed at start, the store's USD rebuilt at the reader's rate for display only. (w8j-start-truth review rest) Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+        "[tests] W8i-tc-watchheld: W8h-st5-heldjob's other half (not done in area 2): a held call in models/watch.ts runOnce leaves the period not done with one log line; a case. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass). Area 8 found this is a behaviour change, not a missing test: runOnce (packages/runtime/src/models/watch.ts from about line 906) catches price-list and listModels errors into 'skipped' and writes the run; it has no branch for a credential-router hold. Do it as d8105e53 did for calibration under W8h-st5-heldjob: failing-first case, runtime.md entry. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) The w8j-carried-rest fix read it: triggers.ts markFired records the period as fired when the start leaves the line, whatever the outcome, so a held run cannot leave the period not done; runOnce turns eval errors into unrun and still writes the report. Fix: detect unavailable or provider_usage_limit (as calibration.ts heldReviewsReason does), write no report, log one line, and add a scheduler re-fire or un-fire. The w8j-carried-rest review (NB1) notes it was one of the three behaviour changes of the area's fix_scope. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) The w8j-carried-rest review (NB1) notes this was an acceptance line of the area's fix_scope (Settings time zone row with read-back, Undo, Changes entry). Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-f3-inboxrace: Same race shape as the Windows project-overview failure: apps/ui/test/inbox.test.tsx ('an answer the card cannot act on shows its options under the card, which stays open (U-034)', about lines 348-350) changes the stored request's options behind the page and then clicks 'Approve' on the card; an Inbox re-read in between replaces the button the test holds. Make the fake change the options when the answer arrives (a press-time knob, as pullRequestGoneAtPreview in apps/ui/test/fake-daemon.ts), keep every assertion; a case that holds the re-read proves it. Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-f3-stopallrace: Same race shape: apps/ui/test/small-fixes.test.tsx ('starting a session under Stop all says what to do, from the daemon's 409', about lines 66-67) sets killActive then clicks confirm-start-session; a re-read of the start check or /health in between would disable the button and the click would send nothing. Add a press-time knob in the fake's POST /sessions; keep every assertion. Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-mb-holdthinui: The holdthin two-installs case (area 7) calls scheduler.requestStart directly; add the same case through the UI client's Start (the person's boundary), as the grouped case does. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8i-wnc-tests: Tests area 1 left (review NB1, NB7): a real-daemon Overview case for W8h-wr7-leftboth (a task left for its budget and one left for someone else, both named in the Last result); a case for the chat or voice path's refused verdict ('Your Yes was not applied: ...', was 'Not changed: ...') and one for the remote watcher's drain recording not_applied on the card. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e). Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8i-rw-repeatcases: Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-fd-fakearchived: Fake drift (area 4 review): the fake daemon's resolveFake does not filter projects by status the way the daemon's matchProjects may (archived projects); match the daemon, with a fake case and its real twin. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass). Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass). Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8h-ct8-tests: Tests area 8 did not reach (W8e-left-53 and -54, above the cut line there): L4a-left-6 (L4-creds-6's composed test on the subscription: the plan-form footer and ask line on an answered chat, the ledger row kind 'subscription' with planUsageShare; packages/runtime/test/cred-world.ts); L4i-left-41 (L4-selftasks-109's restart composed twice on one home, -111's critic-notes body at the real daemon, a CostsTab render test for -114, -112 (a) quoting two sentences); L4i-left-46 (the suggestion card's Answered lines, L4h-left-4's Done line with waits_for_you and appliedChanges and L4h-left-5's recovery: a GET /inbox case, a UI case and a compose-twice case); L4i-left-55 (L4-chat-208's at least three lookups before the wrap-up on a 10,000-token context, L4-chat-202's eval file and words-only offer check, L4-chat-201's optional floor without the ask line); L4i-left-56 rest (the stepped history window's and Go ahead's restart cases with composeRuntime twice on one home, not w.restart()); and review NB5: a compose-twice case that reads chat.reply's link and change_card.conversation after a restart. (w8f-chat-tail rest) Sources: runW8-W8h-fix-w8f-chat-tail.json (3207f8f), runW8-W8h-review-w8f-chat-tail.json (fix-needed), runW8-W8h-fixup-w8f-chat-tail.json (3075763). Area 8: about ten separate tests (cred-world, real-daemon, CostsTab, chat evals), each with its own fixtures; split across the area's room and say which were reached. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-mb-e2eguard: pnpm check does not run tests/e2e, so a RuntimeApp field the phase 5 harness (tests/e2e/src/gate5-daemon.ts) builds by hand can go missing unseen until test:e2e (it happened with oneEstimateRead). Add a typecheck-time guard (a satisfies over the harness's field list, or build it from the real composer) so pnpm check catches it. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest) Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8i-rt-uitsc: Vitest strips types, so a UI test can pass in the UI suite while pnpm check (tsc over apps/ui) fails on it (it happened twice in area 8, fixed in 95d5e62a). Make the apps/ui test script typecheck first (or add the apps/ui tsc to the UI suite's command and to docs/maintainers/validation.md), so the suite a fixer runs catches it. (w8i-redo-tests rest) Sources: runW8-W8i-fix-w8i-redo-tests.json (95d5e62a) not_done and new_problems. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8i-rv8-phoneclient: W8i-tc-refreshcase's phone case enqueues the remote command straight into the store (remoteCommand.enqueue plus watcher.drain); drive it through the phone's own client (apps/approvals-web's API client or the relay path the phone uses), so the case starts where the person starts. (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8j-chf-keycapscreen: A key's monthly cap (limits.monthlyChfMicro) has no screen that writes it; the store and billing read it as CHF. If Settings' key rows already show the cap, add a set or change with read-back, Undo and a Changes entry, writing the CHF typed; if they do not show it, say in the report why none is needed now and leave the ADR line ('No screen writes a key's monthly cap yet') as it is. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8j-chf-fakeoldstore: The fake daemon (apps/ui/test/fake-daemon.ts) has no idea of an old store: it keeps what Settings sends (both fields), so UI tests cannot see the USD-only job caps or allowance an earlier version wrote. Add a seed for an earlier version's USD-only values that the fake reads at BUDGET_FILL_CHF_PER_USD as the real daemon does, with one UI case at 1.25 that reads the same CHF; only the real-daemon cases cover it now. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8j-rvquit-keepahead: keepAhead runs twice, before the fetch and again before git push; a crash between the rebase and the second write could leave a stale hold that readHeld drops (review NB4). Write the hold once with what the push will send, or make readHeld keep a hold whose commit is still the branch's tip; a case that crashes between the two writes. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8j-rvquit-eventtext: With W8j-quit-interrupted (review NB8): the session.ended event text ('Interrupted: Forerunner closed: 1 done. CHF 0.03.') differs from the session's summary; make both one sentence from one helper and true for a clean Quit and a crash. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8j-rvquit-mirrorcase: The shutdown-route sync case drives rt.finishing.around directly (review NB9): add a boundary case with a real mirror run in flight (as the fixup did for the approvals sync), so a mirror sync is shown counted. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[tests] W8j-rvquit-winhook: The git-hook loop the quit cases use to hold a push (a shell loop with sleep 0.1) has not run on Windows CI (review NB10). Check the cases run on windows-latest (not skipped) and pass there, or hold the push in a way that works on both (a node hook). (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8j-rvst-queuedstart: While a session runs, Home and the project header offer no Start (the header shows 'Open running session'); only the command palette reaches the queued Start (review NB6, pre-existing). Offer 'Start after this session' beside 'Open running session' where the header has room, or say in the running session's page how to queue the next Start; a UI case. (w8j-start-truth review rest) Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking. Carried from w8j-carried-rest (not reached there). (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+        "[minor] W8j-fxcr-othersyncs: The other answer syncs still read all of a person's answered cards at every sync (seen by the w8j-carried-rest fix): packages/runtime/src/session/person-questions.ts (~1203), task-proposal.ts (~353) and repo-create.ts (~551). In the composed case of pr-answers-page.test.ts there were 4 reads of answered cards per sync before W8i-ma-syncpage narrowed the pull-request one. Use HumanRequestRepo.answeredDecisions with a watermark the same way (answeredCardsWatermark, WATERMARK_MARGIN_MS); a case that counts the reads per sync. (w8j-carried-rest rest) Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-commitid, W8i-mb-phoneraw, W8i-mb-watchid, W8i-mb-modelid, W8i-mb-calibcode, W8i-mb-capbuttons, W8i-mb-applied160, W8i-mb-oldplural, W8i-mb-fakeceiling from w8i-redo-minor-b. Items in this order: W8i-mb-commitid, W8i-mb-phoneraw, W8i-mb-watchid, W8i-mb-modelid, W8i-mb-calibcode, W8i-mb-capbuttons, W8i-mb-applied160, W8i-mb-oldplural, W8i-mb-fakeceiling.",
-        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-takeoutdone."
+        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-takeoutdone.",
+        "Session lead, 2026-12-04 01:50 UTC (w8j-chf-budgets rest): from w8j-chf-budgets' fix report (new_problems): W8j-chf-handoverwords. Never-cut money items come right after the area's earlier never-cut items.",
+        "Session lead, 2026-12-04 02:35 UTC (w8j-chf-budgets review rest): from the w8j-chf-budgets review's non-blocking items: W8j-rvchf-spentrate.",
+        "Session lead, 2026-12-04 06:05 UTC (w8j-quit-wait review rest): from the w8j-quit-wait review and fixup: W8j-rvquit-prword, W8j-rvquit-staleupdate.",
+        "Session lead, 2026-12-04 08:12 UTC (w8j-start-truth rest): from w8j-start-truth's fix report: W8j-st-docsform, W8j-st-unreachcount.",
+        "Session lead, 2026-12-04 09:00 UTC (w8j-start-truth review rest): from the w8j-start-truth review: W8j-rvst-nothingran, W8j-rvst-opensvague, W8j-rvst-adrread. Never-cut items first (W8j-rvst-nothingran), then the rest in the listed order.",
+        "Session lead, 2026-12-04 09:38 UTC (w8j-start-truth fixup rest): from the w8j-start-truth fixup: W8j-fxst-floorfirst (money, never cut). Placed in this area because w8j-carried-rest had already read its list (it started at 09:32); do it first with the area's other never-cut item. The fixup fixed review B1 only; the review's other items stay as routed (W8j-rvst-*).",
+        "Session lead, 2026-12-04 10:40 UTC (w8j-start-truth merge rest): from merge-3's problems_left: W8j-mg3-startedline (money and a false sentence, never cut), with the area's other never-cut items first. The 0.70 round trip merge-3 saw is W8j-fxst-floorfirst (evidence added). The review items merge-3 listed are already in this area or in w8j-carried-rest.",
+        "Session lead, 2026-12-04 13:08 UTC (w8j-carried-rest rest): from w8j-carried-rest's fix report: W8j-fxcr-stalerun (never cut: a false sentence) after this area's never-cut items; W8j-rvquit-closex (major, carried) next; then this area's own items; then the 20 carried items w8j-carried-rest did not reach and W8j-fxcr-othersyncs, as room allows. Say which were reached; the session lead routes what is left to SK or F."
       ],
       "u_entries": [],
       "root_causes": [
@@ -10311,12 +10393,12 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, ten items, none never cut (words). Last W8j area: as many as room allows, in the listed order; say which were reached.",
+      "size": "One area, 44 items, 4 never cut, 1 major. Last W8j area: never-cut items first, then the major item, then its own word items, then the carried items as room allows, in the listed order; say which were reached.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
-        "items": 10,
-        "never_cut": 0
+        "items": 44,
+        "never_cut": 4
       }
     },
     {
@@ -10326,6 +10408,14 @@
         "W8i-rv8-redinstallers",
         "W8i-rv8-connectedpill",
         "W8i-rv8-lastresultmerged",
+        "W8j-chf-jobdefaults",
+        "W8j-chf-setupallowance",
+        "W8j-rvchf-pgfill",
+        "W8j-quit-interrupted",
+        "W8j-rvquit-nocritic",
+        "W8j-rvquit-failedpush",
+        "W8j-rvquit-heldwrites",
+        "W8j-rvst-planapproval",
         "W8i-ma-syncpage",
         "W8i-tc-watchheld",
         "W8i-ma-zonesetting",
@@ -10340,12 +10430,29 @@
         "W8i-mb-e2eguard",
         "W8i-mb-biome",
         "W8i-rt-uitsc",
-        "W8i-rv8-phoneclient"
+        "W8i-rv8-phoneclient",
+        "W8j-chf-keycapscreen",
+        "W8j-chf-fakeoldstore",
+        "W8j-quit-benchstop",
+        "W8j-rvquit-closex",
+        "W8j-rvquit-keepahead",
+        "W8j-rvquit-eventtext",
+        "W8j-rvquit-mirrorcase",
+        "W8j-rvquit-winhook",
+        "W8j-rvst-queuedstart"
       ],
       "problems": [
         "[major, never cut] W8i-rv8-redinstallers: A false sentence the person reads, about what they install (never cut): W8i-win-jobtime (37fb3b4e) moved the Desktop app workflow's UI and approvals-web unit tests into their own ui-unit job beside build, so a run whose UI unit tests fail still uploads installers from the build job, while docs/setup-guide.md (about line 388) says 'A red run has no installers: something failed its tests' (already untrue when only the window job fails). The owner installs from these runs before a release. Fix: installers are uploaded only when every test job of the run passed (for example a last job that needs build, ui-unit and the window check and uploads the installers build left, or build's upload gated on ui-unit), keeping W8i-win-jobtime's job-time gain on Windows; a scripts/desktop-workflow.test.ts case pins the needs; the setup guide sentence stays true (or says exactly what a red run means). Check on GitHub: one run with a deliberately failing UI unit test on a scratch branch has no installers (or say why that cannot be run, for F). (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking.",
         "[major, never cut] W8i-rv8-connectedpill: A false status the person reads (never cut; pre-existing): on the bench the 'connected' pill stays green while Forerunner's background service is stopped (area 8 review, walk B, screens 14-15 in /tmp/frbench/review-w8i-redo-tests/steps/). Find the pill in apps/ui, make it follow the real connection (the event stream or /health failing) within a few seconds and come back when the service does, with a UI case through the fake daemon and a real-daemon or Playwright case that stops the service; the words follow design section 5. (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking.",
         "[major, never cut] W8i-rv8-lastresultmerged: Possibly a false sentence the person reads (never cut; pre-existing): after task A's pull request was closed and task B's merged on GitHub (A's change reached main through B), the Overview's Last result still says 'This session left 2 reviewed pull requests for you to merge' (area 8 review, walk C, screens 22 and 25). W8d's L4i-left-9 added a 'Since then' line for closed records (packages/runtime/src/daemon/views.ts mergedSinceLine; merged and merged_through counted). Walk this case on the bench: if no 'Since then' line says what happened to both (#A closed without merging, #B merged), or the paragraph can be read as two still waiting, fix it so the Last result says what is true now, with an exact-text case (views test and a UI case) for closed + merged, merged_through, and both closed. (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking.",
+        "[major, never cut] W8j-chf-jobdefaults: Money (never cut; ADR 0008 point 2 and the W8i-chf-sessiondefault rule): the default run caps of the monthly calibration and the handover test are still USD constants (USD 10 and USD 5), so when the person has not set one its words move with the rate: at 1.25 Settings says 'Once a month the critic is graded ... up to about CHF 12' (12.50) and at 0.70 about CHF 7.00, beside a set value that stays (after-walk /tmp/frbench/fix-w8j-chf-budgets-shots/after/25-after-125-settings-money.txt). Make the defaults CHF constants (CHF 8.00 and CHF 4.00) with the USD built at the day's rate, as the session default CHF 5.00 is (defaultSessionCapUsdMicro); jobRunChf / jobBudgetUsdMicro in packages/runtime/src/jobs/calibration.ts read them; Settings, the job's run and the daemon's /settings say the same CHF at 0.70, 0.80 and 1.25 (failing-first, exact text); ADR 0008 and the user guide say the defaults are CHF. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+        "[major, never cut] W8j-chf-setupallowance: Money (never cut; ADR 0008 point 2): a plan allowance or a key's monthly cap that comes from the setup question (or the CLI setup paths) is still kept as USD and said at the day's rate (ADR 0008 w8j amendment, 'Limits that stay as they were'), so the CHF the person reads moves with the rate until they save it again in Settings. Find every setup path that asks the person for an allowance or a cap (packages/runtime/src/setup, apps/cli setup, the onboarding screens): where the person types an amount, keep the CHF typed (planChfMicro / monthlyChfMicro, planChfMonthly in config.json) and build the USD at the day's rate; where the question asks in USD, ask in CHF (design: money is shown in CHF). FORERUNNER_PLAN_USD_MONTHLY stays an operator's explicit USD (say so in the ADR). Failing-first: an allowance typed at setup at 0.80 reads the same CHF at 1.25 and 0.70 in Settings and on the plan card; ADR 0008's limit lines updated. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+        "[tests, never cut] W8j-rvchf-pgfill: A missing test of money (never cut): migration 0012's Postgres SQL has no data case; the integration tests only run it on a v1 store with no budgets (the review checked the fill by hand on Postgres 16). Add a Postgres row case in packages/state/test/migrations.integration.test.ts: a store at v11 with a project budget and a task budget (USD only, with and without the W8i settings pair and the row's stored rate) migrates to the same CHF as the SQLite case (from the pair, else the row's rate, else 0.80). (w8j-chf-budgets review rest) Source: runW8-W8j-review-w8j-chf-budgets.json (review of e545b9f4, verdict pass) non_blocking.",
+        "[major, never cut] W8j-quit-interrupted: A sentence the person reads that overstates what happened (never cut): after Quit waited for a push and the process ended cleanly, the next start's recovery still ends the session as 'Interrupted: Forerunner closed while this session ran.' (quit-walk-after.json, part 1 after restart; w8j-quit-wait not_done). The process exits right after the last push settles, before the session's own end is written. Fix: when Quit (POST /shutdown) stops a session, write its end as stopped by Quit ('Stopped when you quit.' or the words design section 5 gives) before the process exits, so the restart's Update, the Sessions row and the session's Last result say the person quit, and keep 'Interrupted' for a crash or a hard end; Quit now keeps its own true words (what it leaves). Failing-first cases: a session runtime case (clean Quit vs hard end) and a real-daemon case through the UI client reading the Update and the Sessions row. (w8j-quit-wait rest) Source: runW8-W8j-fix-w8j-quit-wait.json (b1a14689) not_done and new_problems.",
+        "[major, never cut] W8j-rvquit-nocritic: Money (never cut; review NB2): with no critic configured, the PR executor's keepResult keeps nothing, so a task Quit cut short is run again at the next Start (building on its work in progress) and paid for twice. Keep the run's result ahead of its push whether or not a critic is set (the held file as with a critic), so the next Start pushes it without a second specialist run; failing-first runtime case with no critic configured (count the specialist calls) and the user-guide Quit paragraph true for both set-ups. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[major, never cut] W8j-rvquit-failedpush: Money (never cut; review NB3): a push that fails for another reason (refused, no access, a conflict) after a stop or Quit reads as 'killed' and is kept, so the next Start pays for a critic review and then the push fails again. Keep only a push Quit or a stop actually cut (the process signal, not any failure); a push refused for another reason takes the existing refused-push path (its words and holds) with no second review; failing-first case for a refused push after a stop. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[major, never cut] W8j-rvquit-heldwrites: Writing to the person's work (never cut; review NB1 and the fixup's not_done): four GitHub writes are held by Quit for at most 8 s and then cut with no word: a Merge pressed in the app (pullRequests.idle) and the approvals sync's mergeApproved; repo.create (RepoProposals; a cut one is refused as existing when retried); the intake docs pull request (writeDocsAsPullRequest; not written again at the next start); and a Take this work out pressed on a Tasks row (not taken up again; the row offers the button again). For each one: either make it finish at the next start (then count it with finishing.around and its true Quit now words), or have Quit say what it leaves (the closing words and the restart's Update name it and what the person does next: 'Press Merge again', 'Take this work out again', the docs pull request offered again), and make a cut repo.create's retry find the repository it made instead of refusing. Failing-first cases per write (shutdown-route with the real call in flight) and the user guide's Quit paragraph true for all of them. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[minor, never cut] W8j-rvst-planapproval: Money (never cut; review NB0): plan-approval.ts about line 374 starts an approved plan with only budgetUsdMicro: filing.budget_cap_usd_micro, while the cloud runner's twin carries the CHF. startBudgetAt turns it back at the day's rate, so today the result is the same CHF to within one micro, but it breaks the one-helper rule (a session's budget is the CHF the person set). Pass filing.budget_cap_chf_micro (budgetChfMicro) to startBudgetAt; a case that approves a plan at 1.25 and reads the session's CHF cap exactly. (w8j-start-truth review rest) Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
         "[minor] W8i-ma-syncpage: Not done in area 7 (plan in its report): syncPrAnswers / answeredPrCards (packages/runtime pr-answers.ts:191) pages through all the person's answered decision cards at every sync. (1) a HumanRequestRepo method (packages/state/src/repos/human-request.ts) for the human's answered decision requests with updated_at >= ?, ordered by updated_at and id, paged; (2) a per-daemon in-memory watermark: highest updated_at seen minus a few minutes; (3) the first sync after a daemon start still reads everything, so a take-out cut short by a crash is still found; (4) a state docs.ts entry, a case with many old applied cards that checks only new ones are read, and a restart case. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
         "[tests] W8i-tc-watchheld: W8h-st5-heldjob's other half (not done in area 2): a held call in models/watch.ts runOnce leaves the period not done with one log line; a case. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass). Area 8 found this is a behaviour change, not a missing test: runOnce (packages/runtime/src/models/watch.ts from about line 906) catches price-list and listModels errors into 'skipped' and writes the run; it has no branch for a credential-router hold. Do it as d8105e53 did for calibration under W8h-st5-heldjob: failing-first case, runtime.md entry. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
         "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
@@ -10360,11 +10467,28 @@
         "[minor] W8i-mb-e2eguard: pnpm check does not run tests/e2e, so a RuntimeApp field the phase 5 harness (tests/e2e/src/gate5-daemon.ts) builds by hand can go missing unseen until test:e2e (it happened with oneEstimateRead). Add a typecheck-time guard (a satisfies over the harness's field list, or build it from the real composer) so pnpm check catches it. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
         "[minor] W8i-mb-biome: Pre-existing biome useOptionalChain warnings at packages/runtime/src/.../task.ts:1280 and 1632 and executor.ts:2772: fix them without changing behaviour. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Also the noNonNullAssertion warnings in packages/runtime tests (anthropic-provider, billing-ports, sdk-driver, session, setup-validators): pnpm check's 22 lint warnings should end at 0. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
         "[minor] W8i-rt-uitsc: Vitest strips types, so a UI test can pass in the UI suite while pnpm check (tsc over apps/ui) fails on it (it happened twice in area 8, fixed in 95d5e62a). Make the apps/ui test script typecheck first (or add the apps/ui tsc to the UI suite's command and to docs/maintainers/validation.md), so the suite a fixer runs catches it. (w8i-redo-tests rest) Sources: runW8-W8i-fix-w8i-redo-tests.json (95d5e62a) not_done and new_problems.",
-        "[tests] W8i-rv8-phoneclient: W8i-tc-refreshcase's phone case enqueues the remote command straight into the store (remoteCommand.enqueue plus watcher.drain); drive it through the phone's own client (apps/approvals-web's API client or the relay path the phone uses), so the case starts where the person starts. (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking."
+        "[tests] W8i-rv8-phoneclient: W8i-tc-refreshcase's phone case enqueues the remote command straight into the store (remoteCommand.enqueue plus watcher.drain); drive it through the phone's own client (apps/approvals-web's API client or the relay path the phone uses), so the case starts where the person starts. (w8i-redo-tests review rest) Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking.",
+        "[minor] W8j-chf-keycapscreen: A key's monthly cap (limits.monthlyChfMicro) has no screen that writes it; the store and billing read it as CHF. If Settings' key rows already show the cap, add a set or change with read-back, Undo and a Changes entry, writing the CHF typed; if they do not show it, say in the report why none is needed now and leave the ADR line ('No screen writes a key's monthly cap yet') as it is. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+        "[tests] W8j-chf-fakeoldstore: The fake daemon (apps/ui/test/fake-daemon.ts) has no idea of an old store: it keeps what Settings sends (both fields), so UI tests cannot see the USD-only job caps or allowance an earlier version wrote. Add a seed for an earlier version's USD-only values that the fake reads at BUDGET_FILL_CHF_PER_USD as the real daemon does, with one UI case at 1.25 that reads the same CHF; only the real-daemon cases cover it now. (w8j-chf-budgets rest) Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+        "[tests] W8j-quit-benchstop: The bench's stopDaemon (scripts/bench/lib.mjs about line 529) ends the daemon's process group 10 s after POST /shutdown and ignores /health.closing, so a bench stopped while a push is held cuts the push (the work stays kept), unlike the desktop shell since w8j-quit-wait. Make stopDaemon wait while /health.closing.finishing is set (with an upper bound and a --hard to cut it, as restart-daemon.mjs --hard does), and say it in scripts/bench/README.md. (w8j-quit-wait rest) Source: runW8-W8j-fix-w8j-quit-wait.json (b1a14689) not_done and new_problems.",
+        "[major] W8j-rvquit-closex: Closing the closing window with its X destroys it, and Quit keeps waiting with no window and no Quit now (review NB0): lib.rs on_window_event handles only MAIN, and capabilities/*.json grant only main and splash. Catch CloseRequested on the closing window and treat it as Quit now (with its words) or keep the window; a cargo test for the event handling; the owner's install walk checks it (W8j-quit-ownerwalk). (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[minor] W8j-rvquit-keepahead: keepAhead runs twice, before the fetch and again before git push; a crash between the rebase and the second write could leave a stale hold that readHeld drops (review NB4). Write the hold once with what the push will send, or make readHeld keep a hold whose commit is still the branch's tip; a case that crashes between the two writes. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[minor] W8j-rvquit-eventtext: With W8j-quit-interrupted (review NB8): the session.ended event text ('Interrupted: Forerunner closed: 1 done. CHF 0.03.') differs from the session's summary; make both one sentence from one helper and true for a clean Quit and a crash. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[tests] W8j-rvquit-mirrorcase: The shutdown-route sync case drives rt.finishing.around directly (review NB9): add a boundary case with a real mirror run in flight (as the fixup did for the approvals sync), so a mirror sync is shown counted. (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[tests] W8j-rvquit-winhook: The git-hook loop the quit cases use to hold a push (a shell loop with sleep 0.1) has not run on Windows CI (review NB10). Check the cases run on windows-latest (not skipped) and pass there, or hold the push in a way that works on both (a node hook). (w8j-quit-wait review rest) Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+        "[minor] W8j-rvst-queuedstart: While a session runs, Home and the project header offer no Start (the header shows 'Open running session'); only the command palette reaches the queued Start (review NB6, pre-existing). Offer 'Start after this session' beside 'Open running session' where the header has room, or say in the running session's page how to queue the next Start; a UI case. (w8j-start-truth review rest) Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking."
       ],
       "decisions": [
         "Session lead, 2026-12-03 21:35 UTC (w8i-redo-tests rest): carried W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome from w8i-redo-tests (not reached there) and added W8i-rt-uitsc. Order: the three behaviour changes first (syncpage, watchheld, zonesetting), then the knobs and tests, then guards. Items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient, W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome, W8i-rt-uitsc.",
-        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient. The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest."
+        "Session lead, 2026-12-03 22:14 UTC (w8i-redo-tests review rest): from the area 8 review's non-blocking items: W8i-rv8-redinstallers, W8i-rv8-connectedpill, W8i-rv8-lastresultmerged, W8i-rv8-phoneclient. The three never-cut items come first (redinstallers, connectedpill, lastresultmerged), then the three behaviour changes, then the rest.",
+        "Session lead, 2026-12-04 01:50 UTC (w8j-chf-budgets rest): from w8j-chf-budgets' fix report (new_problems): W8j-chf-jobdefaults, W8j-chf-setupallowance, W8j-chf-keycapscreen, W8j-chf-fakeoldstore. Never-cut money items come right after the area's earlier never-cut items.",
+        "Session lead, 2026-12-04 02:35 UTC (w8j-chf-budgets review rest): from the w8j-chf-budgets review's non-blocking items: W8j-rvchf-pgfill. The review also saw an unset handover row's stored budget_chf move with the rate (6.25 at 1.25, 3.5 at 0.70): W8j-chf-jobdefaults covers it.",
+        "Session lead, 2026-12-04 04:40 UTC (w8j-quit-wait rest): from w8j-quit-wait's fix report: W8j-quit-interrupted, W8j-quit-benchstop. The never-cut item comes right after the area's earlier never-cut items.",
+        "Session lead, 2026-12-04 06:05 UTC (w8j-quit-wait review rest): from the w8j-quit-wait review and fixup: W8j-rvquit-nocritic, W8j-rvquit-failedpush, W8j-rvquit-heldwrites, W8j-rvquit-closex, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook. Never-cut items first (money, then the person's work, then false sentences), then the rest in the listed order; this area is large: say which items were reached and leave the rest in not_done with a reason.",
+        "Session lead, 2026-12-04 06:05 UTC (w8j-quit-wait review rest): W8i-rv8-connectedpill was seen again by the w8j-quit-wait fixup (a page captured right after Quit still read 'connected' with the daemon gone: /tmp/frbench/fixup-w8j-quit-wait-keep/03-after-after-quit.txt).",
+        "Session lead, 2026-12-04 09:00 UTC (w8j-start-truth review rest): from the w8j-start-truth review: W8j-rvst-planapproval, W8j-rvst-queuedstart.",
+        "Session lead, 2026-12-04 13:08 UTC (w8j-carried-rest rest): the fix (5b6051e5) fixed 14 items, all 11 never cut; the 21 items it did not reach moved to w8j-plain-words (W8j-rvquit-closex, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-rt-uitsc, W8i-rv8-phoneclient, W8j-chf-keycapscreen, W8j-chf-fakeoldstore, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook, W8j-rvst-queuedstart).",
+        "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): the review passed (no blocking). Its non-blocking items went to skills-area-plan.json area sk-w8j-carried (W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr); NB1's two items are already in w8j-plain-words; NB7 (pgfill unchecked) goes to merge-4 and F."
       ],
       "u_entries": [],
       "root_causes": [
@@ -10382,12 +10506,12 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, 18 items, 3 never cut.",
+      "size": "One area, 35 items, 11 never cut. Never-cut items first; then as many as room allows in the listed order; say which were reached.",
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
-        "items": 18,
-        "never_cut": 3
+        "items": 35,
+        "never_cut": 11
       }
     }
   ],
@@ -21698,6 +21822,486 @@
       "area": "w8j-plain-words",
       "evidence": "Source: runW8-W8i-review-w8i-redo-tests.json (review of 95d5e62a, verdict pass) non_blocking.",
       "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "n": "W8j-chf-queuedstart",
+      "item": "W8j-chf-queuedstart: Money (never cut; ADR 0008 point 2): the Start dialog's session budget is still sent as USD worked out at the page's rate (budgetUsdMicro on POST /sessions), and a start the app keeps for later (a queued or kept start) keeps that USD, so a session queued at one rate and started after a rate change runs on a USD that is no longer the CHF the person typed. ADR 0008's w8j-chf-budgets amendment lists this under 'Limits that stay as they were'; that limit ends here. Fix: the Start dialog sends the CHF typed (budgetChfMicro, as New task and Edit already do since 6710d87a); POST /sessions and every kept or queued start keep the CHF and build the USD at the rate of the moment the session starts (one helper, packages/state/src/budget-chf.ts budgetAt/budgetWrite, or the billing default-cap helper); a start an earlier version kept with USD only reads at BUDGET_FILL_CHF_PER_USD as migration 0012 does. Failing-first cases: a start queued at 0.80 with CHF 8.00 typed and started at 1.25 and at 0.70 runs on CHF 8.00 (USD 6.40 / 11.43), real-daemon and fake daemon kept in step; amend ADR 0008 (remove the limit line) and the user guide if it says otherwise.",
+      "decision": "fix",
+      "area": "w8j-start-truth",
+      "evidence": "Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+      "note": "(w8j-chf-budgets rest) never cut"
+    },
+    {
+      "n": "W8j-chf-jobdefaults",
+      "item": "W8j-chf-jobdefaults: Money (never cut; ADR 0008 point 2 and the W8i-chf-sessiondefault rule): the default run caps of the monthly calibration and the handover test are still USD constants (USD 10 and USD 5), so when the person has not set one its words move with the rate: at 1.25 Settings says 'Once a month the critic is graded ... up to about CHF 12' (12.50) and at 0.70 about CHF 7.00, beside a set value that stays (after-walk /tmp/frbench/fix-w8j-chf-budgets-shots/after/25-after-125-settings-money.txt). Make the defaults CHF constants (CHF 8.00 and CHF 4.00) with the USD built at the day's rate, as the session default CHF 5.00 is (defaultSessionCapUsdMicro); jobRunChf / jobBudgetUsdMicro in packages/runtime/src/jobs/calibration.ts read them; Settings, the job's run and the daemon's /settings say the same CHF at 0.70, 0.80 and 1.25 (failing-first, exact text); ADR 0008 and the user guide say the defaults are CHF.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+      "note": "(w8j-chf-budgets rest) never cut"
+    },
+    {
+      "n": "W8j-chf-setupallowance",
+      "item": "W8j-chf-setupallowance: Money (never cut; ADR 0008 point 2): a plan allowance or a key's monthly cap that comes from the setup question (or the CLI setup paths) is still kept as USD and said at the day's rate (ADR 0008 w8j amendment, 'Limits that stay as they were'), so the CHF the person reads moves with the rate until they save it again in Settings. Find every setup path that asks the person for an allowance or a cap (packages/runtime/src/setup, apps/cli setup, the onboarding screens): where the person types an amount, keep the CHF typed (planChfMicro / monthlyChfMicro, planChfMonthly in config.json) and build the USD at the day's rate; where the question asks in USD, ask in CHF (design: money is shown in CHF). FORERUNNER_PLAN_USD_MONTHLY stays an operator's explicit USD (say so in the ADR). Failing-first: an allowance typed at setup at 0.80 reads the same CHF at 1.25 and 0.70 in Settings and on the plan card; ADR 0008's limit lines updated.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+      "note": "(w8j-chf-budgets rest) never cut"
+    },
+    {
+      "n": "W8j-chf-keycapscreen",
+      "item": "W8j-chf-keycapscreen: A key's monthly cap (limits.monthlyChfMicro) has no screen that writes it; the store and billing read it as CHF. If Settings' key rows already show the cap, add a set or change with read-back, Undo and a Changes entry, writing the CHF typed; if they do not show it, say in the report why none is needed now and leave the ADR line ('No screen writes a key's monthly cap yet') as it is.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "n": "W8j-chf-fakeoldstore",
+      "item": "W8j-chf-fakeoldstore: The fake daemon (apps/ui/test/fake-daemon.ts) has no idea of an old store: it keeps what Settings sends (both fields), so UI tests cannot see the USD-only job caps or allowance an earlier version wrote. Add a seed for an earlier version's USD-only values that the fake reads at BUDGET_FILL_CHF_PER_USD as the real daemon does, with one UI case at 1.25 that reads the same CHF; only the real-daemon cases cover it now.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "n": "W8j-chf-handoverwords",
+      "item": "W8j-chf-handoverwords: The handover test's Settings row (handoverWords) says no cap: 'Monthly handover test on, day 1 at 07:00 ...', while the calibration row says its cap; the CHF set shows only in Change. Make the row say its cap the same way the calibration row does (one sentence, exact-text case).",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-chf-budgets.json (e545b9f4) new_problems and notes_for_other_areas.",
+      "note": "(w8j-chf-budgets rest)"
+    },
+    {
+      "n": "W8j-rvchf-sessioncap",
+      "item": "W8j-rvchf-sessioncap: Money (never cut; ADR 0008 point 2), with W8j-chf-queuedstart: a session's own cap (sessions.budget_cap_usd_micro) is kept as USD, and the review saw a started or kept session's cap re-read at a new rate after a daemon restart. Write the failing-first case first (start a session with CHF 8.00 typed at 0.80, restart the daemon at 1.25 and at 0.70 while it runs or waits, read the session's cap in the session page, the run bar and the start check, and where it stops): the cap must stay the CHF typed at every rate, its USD built at the day's rate (keep the CHF beside the USD on the session row, or the one helper in packages/state/src/budget-chf.ts). If the case already passes on the area's base, say so with the case and keep it as a guard.",
+      "decision": "fix",
+      "area": "w8j-start-truth",
+      "evidence": "Source: runW8-W8j-review-w8j-chf-budgets.json (review of e545b9f4, verdict pass) non_blocking.",
+      "note": "(w8j-chf-budgets review rest) never cut"
+    },
+    {
+      "n": "W8j-rvchf-pgfill",
+      "item": "W8j-rvchf-pgfill: A missing test of money (never cut): migration 0012's Postgres SQL has no data case; the integration tests only run it on a v1 store with no budgets (the review checked the fill by hand on Postgres 16). Add a Postgres row case in packages/state/test/migrations.integration.test.ts: a store at v11 with a project budget and a task budget (USD only, with and without the W8i settings pair and the row's stored rate) migrates to the same CHF as the SQLite case (from the pair, else the row's rate, else 0.80).",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-review-w8j-chf-budgets.json (review of e545b9f4, verdict pass) non_blocking.",
+      "note": "(w8j-chf-budgets review rest) never cut"
+    },
+    {
+      "n": "W8j-rvchf-spentrate",
+      "item": "W8j-rvchf-spentrate: Spent amounts are USD shown at the day's rate, so a paused task reads 'CHF 0.11 of CHF 0.12' at 1.25 and 'CHF 0.06 of CHF 0.12' at 0.70: the spent figure moves while the budget holds (review walk). This follows ADR 0008; make sure the user guide's money section says it in one plain sentence (what you spent is charged in US dollars and shown in CHF at today's rate, so it can change a little from day to day; your budgets stay as you set them), and that no screen says the opposite.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-review-w8j-chf-budgets.json (review of e545b9f4, verdict pass) non_blocking.",
+      "note": "(w8j-chf-budgets review rest)"
+    },
+    {
+      "n": "W8j-quit-interrupted",
+      "item": "W8j-quit-interrupted: A sentence the person reads that overstates what happened (never cut): after Quit waited for a push and the process ended cleanly, the next start's recovery still ends the session as 'Interrupted: Forerunner closed while this session ran.' (quit-walk-after.json, part 1 after restart; w8j-quit-wait not_done). The process exits right after the last push settles, before the session's own end is written. Fix: when Quit (POST /shutdown) stops a session, write its end as stopped by Quit ('Stopped when you quit.' or the words design section 5 gives) before the process exits, so the restart's Update, the Sessions row and the session's Last result say the person quit, and keep 'Interrupted' for a crash or a hard end; Quit now keeps its own true words (what it leaves). Failing-first cases: a session runtime case (clean Quit vs hard end) and a real-daemon case through the UI client reading the Update and the Sessions row.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-fix-w8j-quit-wait.json (b1a14689) not_done and new_problems.",
+      "note": "(w8j-quit-wait rest) never cut"
+    },
+    {
+      "n": "W8j-quit-benchstop",
+      "item": "W8j-quit-benchstop: The bench's stopDaemon (scripts/bench/lib.mjs about line 529) ends the daemon's process group 10 s after POST /shutdown and ignores /health.closing, so a bench stopped while a push is held cuts the push (the work stays kept), unlike the desktop shell since w8j-quit-wait. Make stopDaemon wait while /health.closing.finishing is set (with an upper bound and a --hard to cut it, as restart-daemon.mjs --hard does), and say it in scripts/bench/README.md.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-fix-w8j-quit-wait.json (b1a14689) not_done and new_problems.",
+      "note": "(w8j-quit-wait rest)"
+    },
+    {
+      "n": "W8j-rvquit-nocritic",
+      "item": "W8j-rvquit-nocritic: Money (never cut; review NB2): with no critic configured, the PR executor's keepResult keeps nothing, so a task Quit cut short is run again at the next Start (building on its work in progress) and paid for twice. Keep the run's result ahead of its push whether or not a critic is set (the held file as with a critic), so the next Start pushes it without a second specialist run; failing-first runtime case with no critic configured (count the specialist calls) and the user-guide Quit paragraph true for both set-ups.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest) never cut"
+    },
+    {
+      "n": "W8j-rvquit-failedpush",
+      "item": "W8j-rvquit-failedpush: Money (never cut; review NB3): a push that fails for another reason (refused, no access, a conflict) after a stop or Quit reads as 'killed' and is kept, so the next Start pays for a critic review and then the push fails again. Keep only a push Quit or a stop actually cut (the process signal, not any failure); a push refused for another reason takes the existing refused-push path (its words and holds) with no second review; failing-first case for a refused push after a stop.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest) never cut"
+    },
+    {
+      "n": "W8j-rvquit-heldwrites",
+      "item": "W8j-rvquit-heldwrites: Writing to the person's work (never cut; review NB1 and the fixup's not_done): four GitHub writes are held by Quit for at most 8 s and then cut with no word: a Merge pressed in the app (pullRequests.idle) and the approvals sync's mergeApproved; repo.create (RepoProposals; a cut one is refused as existing when retried); the intake docs pull request (writeDocsAsPullRequest; not written again at the next start); and a Take this work out pressed on a Tasks row (not taken up again; the row offers the button again). For each one: either make it finish at the next start (then count it with finishing.around and its true Quit now words), or have Quit say what it leaves (the closing words and the restart's Update name it and what the person does next: 'Press Merge again', 'Take this work out again', the docs pull request offered again), and make a cut repo.create's retry find the repository it made instead of refusing. Failing-first cases per write (shutdown-route with the real call in flight) and the user guide's Quit paragraph true for all of them.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest) never cut"
+    },
+    {
+      "n": "W8j-rvquit-closex",
+      "item": "W8j-rvquit-closex: Closing the closing window with its X destroys it, and Quit keeps waiting with no window and no Quit now (review NB0): lib.rs on_window_event handles only MAIN, and capabilities/*.json grant only main and splash. Catch CloseRequested on the closing window and treat it as Quit now (with its words) or keep the window; a cargo test for the event handling; the owner's install walk checks it (W8j-quit-ownerwalk).",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-rvquit-keepahead",
+      "item": "W8j-rvquit-keepahead: keepAhead runs twice, before the fetch and again before git push; a crash between the rebase and the second write could leave a stale hold that readHeld drops (review NB4). Write the hold once with what the push will send, or make readHeld keep a hold whose commit is still the branch's tip; a case that crashes between the two writes.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-rvquit-eventtext",
+      "item": "W8j-rvquit-eventtext: With W8j-quit-interrupted (review NB8): the session.ended event text ('Interrupted: Forerunner closed: 1 done. CHF 0.03.') differs from the session's summary; make both one sentence from one helper and true for a clean Quit and a crash.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-rvquit-mirrorcase",
+      "item": "W8j-rvquit-mirrorcase: The shutdown-route sync case drives rt.finishing.around directly (review NB9): add a boundary case with a real mirror run in flight (as the fixup did for the approvals sync), so a mirror sync is shown counted.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-rvquit-winhook",
+      "item": "W8j-rvquit-winhook: The git-hook loop the quit cases use to hold a push (a shell loop with sleep 0.1) has not run on Windows CI (review NB10). Check the cases run on windows-latest (not skipped) and pass there, or hold the push in a way that works on both (a node hook).",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-rvquit-prword",
+      "item": "W8j-rvquit-prword: When the push finished while Quit waited and the pull request opened, the restart's Update says only that the task 'keeps its work on this computer; your next Start reviews it' (review NB5): true, but it leaves out that the pull request is already open. Say the open pull request (#N) when there is one, in one sentence (review NB6: the kept-work Update is about 180 characters in two sentences; design section 5 asks one short sentence).",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-rvquit-staleupdate",
+      "item": "W8j-rvquit-staleupdate: After a second Quit the Inbox keeps two kept-work Updates and the older one is stale (review NB7; pre-existing for Updates of this kind). The newer Update replaces the older one for the same task, or the older one reads as done.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Sources: runW8-W8j-review-w8j-quit-wait.json (review of b1a14689, fix-needed) non_blocking; runW8-W8j-fixup-w8j-quit-wait.json (fdfb938f) not_done and new_problems.",
+      "note": "(w8j-quit-wait review rest)"
+    },
+    {
+      "n": "W8j-st-docsform",
+      "item": "W8j-st-docsform: The header's Done line says the docs pull request in two forms: with GitHub up and the docs pull request waiting, '1 pull request and the docs one wait for you to merge'; with a kept pull request too, the docs one is folded into the count: '2 pull requests wait for you; 1 pull request opens later.' Both are true; use one form (projectStatusLine in packages/runtime/src/daemon/project-status.ts), within the line's length limit, and a case for each set-up (w8j-start-truth bench 2a vs 2b).",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-start-truth.json (289f02c3) new_problems.",
+      "note": "(w8j-start-truth rest)"
+    },
+    {
+      "n": "W8j-st-unreachcount",
+      "item": "W8j-st-unreachcount: With GitHub unreachable, the header says '2 pull requests wait for you' (true, from the store) while the Overview says 'GitHub did not answer, so the pull requests are not listed.', so the person cannot check the count. Name them where the Overview can (from the store, marked as last seen) or say in the header that they are listed once GitHub answers; one sentence each, a real-daemon case with GitHub cut (st-after/03-after-kept-one.png).",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-start-truth.json (289f02c3) new_problems.",
+      "note": "(w8j-start-truth rest)"
+    },
+    {
+      "n": "W8j-rvst-planapproval",
+      "item": "W8j-rvst-planapproval: Money (never cut; review NB0): plan-approval.ts about line 374 starts an approved plan with only budgetUsdMicro: filing.budget_cap_usd_micro, while the cloud runner's twin carries the CHF. startBudgetAt turns it back at the day's rate, so today the result is the same CHF to within one micro, but it breaks the one-helper rule (a session's budget is the CHF the person set). Pass filing.budget_cap_chf_micro (budgetChfMicro) to startBudgetAt; a case that approves a plan at 1.25 and reads the session's CHF cap exactly.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+      "note": "(w8j-start-truth review rest) never cut"
+    },
+    {
+      "n": "W8j-rvst-nothingran",
+      "item": "W8j-rvst-nothingran: A status line that says something else happened (never cut; review NB4): a Start that found every task done ends with the session page's status 'Ended: nothing could run', while the Overview's Last result and the summary say 'Nothing was left to run.' 'Nothing could run' is the wording kept for a project with open tasks that cannot run (session/result.ts), so here it reads as a problem. One sentence for one fact: the session page says 'Ended: nothing was left to run' (or the summary's words); a real-daemon case through the client for the session page's status.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+      "note": "(w8j-start-truth review rest) never cut"
+    },
+    {
+      "n": "W8j-rvst-opensvague",
+      "item": "W8j-rvst-opensvague: The header's short Done form says '1 pull request opens later' while Next and the long form say 'opens at your next Start once GitHub answers' (review NB1). Both true; say when in the short form too if it fits the line's limit, or keep 'later' and say it in the same words as Next where there is room.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "n": "W8j-rvst-queuedstart",
+      "item": "W8j-rvst-queuedstart: While a session runs, Home and the project header offer no Start (the header shows 'Open running session'); only the command palette reaches the queued Start (review NB6, pre-existing). Offer 'Start after this session' beside 'Open running session' where the header has room, or say in the running session's page how to queue the next Start; a UI case.",
+      "decision": "fix",
+      "area": "w8j-carried-rest",
+      "evidence": "Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "n": "W8j-rvst-adrread",
+      "item": "W8j-rvst-adrread: ADR 0008 says a running session keeps its start USD, but SessionRepo.decode rebuilds budget_cap_usd_micro from the CHF column on every read; enforcement uses the runner's in-memory cap, so the outcome is the same (review NB7). Amend ADR 0008 (dated) to say which figure each reader uses: the runner's cap fixed at start, the store's USD rebuilt at the reader's rate for display only.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-review-w8j-start-truth.json (review of 289f02c3, fix-needed) non_blocking.",
+      "note": "(w8j-start-truth review rest)"
+    },
+    {
+      "n": "W8j-fxst-floorfirst",
+      "item": "W8j-fxst-floorfirst: Money (never cut; seen by the w8j-start-truth fixup on the bench at 0.70): the start check's workBudget CHF reads 3_999_999 and 6_399_999 because its USD is floored first (5_714_285 and 9_142_856) and then converted back. formatChf rounds to the cent, so the dialog still says CHF 4.00 and CHF 6.40 and no screen is wrong today, but a CHF figure built back from a floored USD can fall one micro short of what the person set. Build the CHF figures the start check returns from the CHF (the budget's CHF less the reserve's CHF), not back from the floored USD; a case at 0.70 that reads workBudget.chfMicro exactly (4_000_000 and 6_400_000).",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fixup-w8j-start-truth.json (51133b65) new_problems.",
+      "note": "(w8j-start-truth fixup rest) never cut"
+    },
+    {
+      "n": "W8j-mg3-startedline",
+      "item": "W8j-mg3-startedline: Money and a false sentence (never cut; seen by merge-3's old-store check): a session started before migration 0013 has a started event that carries only budgetCapUsdMicro, so its first feed line 'You started the session with a budget of CHF X' converts that USD at the day's rate (startedCapChf in packages/runtime/src/daemon/event-lines.ts). A CHF 7 session started at 0.80 reads 'CHF 10.94' at 1.25 and 'CHF 6.13' at 0.70, while the meter beside it reads CHF 7.00 at every rate. The person set CHF 7. For such events read the session row's budget_cap_chf_micro (filled by 0013), and keep the day's-rate fallback only where no row CHF exists; a case with an old started event (USD only) read at 1.25 and 0.70 that reads 'CHF 7.00' exactly, and the ADR 0008 amendment point 4 sentence updated to say the row's CHF comes first.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-merge-3.json (64312082) problems_left and old_store.",
+      "note": "(w8j-start-truth merge rest) never cut"
+    },
+    {
+      "n": "W8j-fxcr-stalerun",
+      "item": "W8j-fxcr-stalerun: A false sentence after Quit (never cut; seen by the w8j-carried-rest fix on the bench, not fixed): with the app still open after Forerunner was closed, the project page's header reads 'Ready: 1 task. Sessions are stopped.' and Last result reads 'Stopped: Forerunner was closed.', yet Working now and the run bar still show 'Notes site two · picks the next task, just started' with a red Stop button, while the pill says 'not connected'. The store has that session ended (killed at 11:57:41, Quit summary). The run bar's re-read on session.ended seems to lose the race with the process exit, and a disconnected page keeps its last running rows. When the stream drops with the service stopped, the page must not show a running session as running: re-read once the service answers, or mark the rows 'not known while Forerunner is closed'; a real-daemon case through the client that quits during a run and reads Working now and the run bar (after-shot /tmp/frbench/fix-w8j-carried-rest-shots/after/08-after-c-daemon-stopped-app-still-open.png).",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest) never cut"
+    },
+    {
+      "n": "W8j-fxcr-othersyncs",
+      "item": "W8j-fxcr-othersyncs: The other answer syncs still read all of a person's answered cards at every sync (seen by the w8j-carried-rest fix): packages/runtime/src/session/person-questions.ts (~1203), task-proposal.ts (~353) and repo-create.ts (~551). In the composed case of pr-answers-page.test.ts there were 4 reads of answered cards per sync before W8i-ma-syncpage narrowed the pull-request one. Use HumanRequestRepo.answeredDecisions with a watermark the same way (answeredCardsWatermark, WATERMARK_MARGIN_MS); a case that counts the reads per sync.",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvquit-closex",
+      "item": "W8j-rvquit-closex: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-tc-watchheld",
+      "item": "W8i-tc-watchheld: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-ma-zonesetting",
+      "item": "W8i-ma-zonesetting: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-f3-inboxrace",
+      "item": "W8i-f3-inboxrace: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-f3-stopallrace",
+      "item": "W8i-f3-stopallrace: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-mb-holdthinui",
+      "item": "W8i-mb-holdthinui: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-wnc-tests",
+      "item": "W8i-wnc-tests: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-rw-repeatcases",
+      "item": "W8i-rw-repeatcases: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-fd-fakearchived",
+      "item": "W8i-fd-fakearchived: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-fd-left36twin",
+      "item": "W8i-fd-left36twin: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8h-ct8-tests",
+      "item": "W8h-ct8-tests: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-mb-e2eguard",
+      "item": "W8i-mb-e2eguard: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-rt-uitsc",
+      "item": "W8i-rt-uitsc: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8i-rv8-phoneclient",
+      "item": "W8i-rv8-phoneclient: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-chf-keycapscreen",
+      "item": "W8j-chf-keycapscreen: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-chf-fakeoldstore",
+      "item": "W8j-chf-fakeoldstore: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvquit-keepahead",
+      "item": "W8j-rvquit-keepahead: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvquit-eventtext",
+      "item": "W8j-rvquit-eventtext: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvquit-mirrorcase",
+      "item": "W8j-rvquit-mirrorcase: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvquit-winhook",
+      "item": "W8j-rvquit-winhook: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvst-queuedstart",
+      "item": "W8j-rvst-queuedstart: moved from w8j-carried-rest (not reached)",
+      "decision": "fix",
+      "area": "w8j-plain-words",
+      "evidence": "Source: runW8-W8j-fix-w8j-carried-rest.json (5b6051e5) not_done and new_problems.",
+      "note": "(w8j-carried-rest rest)"
+    },
+    {
+      "n": "W8j-rvcr-mergequit",
+      "item": "W8j-rvcr-mergequit: A false record after Merge then Quit (never cut; review NB2): POST /shutdown's kill.stop revokes the capability tokens before Quit waits. GitHub completes the merge, but the daemon then logs 'merge in the app failed: capability token revoked' and writes the record as waiting_checks with '#3 merges when its checks pass.'. Until the next start's first watcher poll (about 60 s on the bench), the task's reason stays 'PR left open for you' and Last result has no 'Since then' line, while the pull request is merged. Revoke after the wait, or record from GitHub's answer, so Quit's 'quits when it is done' is true in the app's own record; the real-daemon case must stop calling retryWaiting by hand after the restart and read the record the person sees.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
+      "note": "(w8j-carried-rest review rest) never cut"
+    },
+    {
+      "n": "W8j-rvcr-allowdefault",
+      "item": "W8j-rvcr-allowdefault: Money (never cut; review NB5, sibling of W8j-chf-jobdefaults): the subscription allowance default is still the USD 50 constant said at the day's rate. Settings reads 'Now: CHF 62.50 a month (the default).' at 1.25 and 'CHF 40.00' at 0.80, and fr setup asks 'about CHF 40.00 a month at today's rate'. Under ADR 0008 point 2 (a budget the person sets or is offered is CHF) make the default a CHF constant (like DEFAULT_CALIBRATION_RUN_CHF), its USD at the day's rate; a dated ADR 0008 amendment line; cases at 0.80 and 1.25 that read the same CHF in Settings and the setup question; an old store whose default was never set reads the CHF constant.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
+      "note": "(w8j-carried-rest review rest) never cut"
+    },
+    {
+      "n": "W8j-rvcr-macosstep",
+      "item": "W8j-rvcr-macosstep: A false step in a check the owner walks (never cut; review NB4): the W8i-rv8-redinstallers U-entry's 'Check in the app' step names desktop-macos-latest, but the Desktop app matrix has only ubuntu-22.04 and windows-latest, so a green run lists two desktop-* artifacts (desktop-ubuntu-22.04, desktop-windows-latest). Name the artifacts the run makes; check docs/requirements.md and release.md say the same.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
+      "note": "(w8j-carried-rest review rest) never cut"
+    },
+    {
+      "n": "W8j-rvcr-testingdoc",
+      "item": "W8j-rvcr-testingdoc: docs/maintainers/testing.md:3106 still says the window job downloads `desktop-windows-latest`; since W8i-rv8-redinstallers it downloads build-windows-latest (review NB3).",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "n": "W8j-rvcr-allowformat",
+      "item": "W8j-rvcr-allowformat: The setup summary 'Plan allowance CHF 160/month accepted.' uses '/month' and no decimals; design §5 money reads 'CHF 160.00 a month' (review NB6). One formatter for the setup summary and Settings; a case.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "n": "W8j-rvcr-readyopenpr",
+      "item": "W8j-rvcr-readyopenpr: After a Quit that waited for a push, the task reads Ready while its pull request (#4) is already open on GitHub and not reviewed; the next Start reviews it without a second specialist run (correct), but the Overview does not mention that pull request until then (review NB8). Say it on the task row or Next: 'its pull request is open; your next Start reviews it (no new work)'; a real-daemon case.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
+      "note": "(w8j-carried-rest review rest)"
+    },
+    {
+      "n": "W8j-mg4-loglines",
+      "item": "W8j-mg4-loglines: Money (never cut; seen by merge-4's money check): a session page's log lines convert the USD recorded with each line at today's rate (packages/runtime/src/daemon/event-lines.ts: 'Money is CHF at the day's rate'), while ADR 0008 point 2 says CHF totals never change retroactively because the rate used is stored with the entry. After a move from 1.25 to 0.70 the same page shows the header 'CHF 0.03 of CHF 7.30' and summary 'CHF 0.03' beside 'The critic accepted ... CHF 0.01' (was CHF 0.02) and 'Session over: 1 done. CHF 0.02.' (was CHF 0.03); the started line's estimate moved from 'about CHF 0.20' to 'about CHF 0.11'. Each money line reads the CHF stored with its entry (or the entry's stored rate), never today's rate; the started-line estimate likewise. W8j-mg3-startedline (in w8j-plain-words) changes the same file for the started line's budget: build on what it merged. Cases: a session whose lines were written at 1.25, read at 0.70, every CHF figure on the page unchanged (shots /tmp/frbench/merge-w47-shots/money/money-r125plan-plan-session.png and money-r070-plan-session.png). The same holds for every spent figure, not only the log lines: ADR 0008 point 2 says each ledger entry stores usd_micro, chf_micro and rate_chf_per_usd and that CHF totals never change retroactively, yet a paused task reads 'CHF 0.11 of CHF 0.12' at 1.25 and 'CHF 0.06 of CHF 0.12' at 0.70 (w8j-chf-budgets review walk). W8j-rvchf-spentrate (w8j-plain-words, 0e82d33d) wrongly took that as following ADR 0008 and wrote in docs/user-guide.md's money section that what you spent 'is shown in CHF at today's rate, so it can change a little from day to day': once spent figures read the stored CHF, that sentence must say the opposite (what you spent is shown in CHF at the rate of the day it was spent and does not change; your budgets stay as you set them), and the ADR 0008 amendments must not say spent amounts move. Sum chf_micro of the entries (or each entry's usd at its stored rate) for every spent figure the person reads: session meter and tooltip, task budget line, project and month totals, Last result, summaries, log lines; one case per reader at a rate change.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-merge-4.json (9f0d2587) problems_left and money.",
+      "note": "(w8j-carried-rest merge rest) never cut"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

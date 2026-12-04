@@ -1,0 +1,288 @@
+{
+  "projectId": "01a23e8b-3924-7337-8676-c3ce412aa4c2",
+  "taskId": "01a23e8b-3941-77fd-8908-ec4c1ccf8a7b",
+  "set": {
+    "projectBudget": "Change \"Project budget\" for Budgets × The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it. The same change chat and voice make, with the same change card and the same entry in Changes. the project budget for Budgets medium risk this project until reverted no budget → CHF 20.00 Cost impact: CHF 20.00 Undo it from Changes. Set the project budget for Budgets to CHF 20.00? Yes No",
+    "sessionCap": "Change \"Budget per session\" for Budgets × The most one session on Budgets may spend (CHF 5.00 unless set). The same change chat and voice make, with the same change card and the same entry in Changes. the session budget for Budgets medium risk every session of Budgets until reverted CHF 5.00 → CHF 8.00 Cost impact: CHF 3.00 Undo it from Changes. Raise the session budget for Budgets to CHF 8.00? Yes No",
+    "monthlyCap": "Change \"Monthly spending cap\" × The most all your work may spend in a month; nothing runs beyond it. It cannot be 0, and raising it needs this computer's OK. The same change chat and voice make, with the same change card and the same entry in Changes. the monthly cap medium risk everything until reverted CHF 150.00 → CHF 120.00 Cost impact: CHF -30.00 Undo it from Changes. Lower the monthly cap to CHF 120.00? Yes No",
+    "calibration": "Change \"Monthly critic calibration\" × Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review. The same change chat and voice make, with the same change card and the same entry in Changes. the monthly critic calibration medium risk everything until reverted on, day 1 at 06:00 (the default) → on, day 1 at 06:00 Undo it from Changes. Set the monthly critic calibration to on, day 1 at 06:00? Each month the critic grades the eval sets. Yes No",
+    "handover": "Change \"Monthly handover test\" for Budgets × Once a month a fresh agent makes a set change on Budgets from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on. The same change chat and voice make, with the same change card and the same entry in Changes. the monthly handover test for Budgets medium risk this project until reverted off → on, day 1 at 07:00 Undo it from Changes. Set the monthly handover test for Budgets to on, day 1 at 07:00? Each month a fresh agent runs the seeded change and its stuck places become a docs task. Yes No",
+    "planAllowance": "Claude subscription allowance Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more. Now: CHF 160.00 a month. CHF per month API-equivalent usage your plan covers each month. Saved. Subscription work stops at 95% of CHF 160.00 a month, from the next task on. Save"
+  },
+  "at_after-080": {
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "value": {
+          "usdMicro": 150000000,
+          "chfMicro": 120000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "value": {
+          "usdMicro": 25000000,
+          "chfMicro": 20000000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "value": {
+          "usdMicro": 10000000,
+          "chfMicro": 8000000
+        }
+      },
+      {
+        "key": "human.calibration",
+        "value": {
+          "enabled": true,
+          "day": 1,
+          "time": "06:00",
+          "budget_usd": 7.5,
+          "budget_chf": 6,
+          "tier": 1
+        }
+      },
+      {
+        "key": "project.handover",
+        "value": {
+          "enabled": true,
+          "day": 1,
+          "time": "07:00",
+          "budget_usd": 5,
+          "budget_chf": 4
+        }
+      }
+    ],
+    "planAllowanceApi": {
+      "subscription": true,
+      "usdMonthly": 200,
+      "chfMonthly": 160,
+      "chfPerUsd": 0.8,
+      "origin": "config",
+      "overridden": false,
+      "stopShare": 0.95
+    },
+    "taskApi": {
+      "budget": {
+        "usdMicro": 2500000,
+        "chfMicro": 2000000
+      }
+    },
+    "meCap": {
+      "usdMicro": 150000000,
+      "chfMicro": 120000000
+    },
+    "startCheck": {
+      "sessionBudget": {
+        "usdMicro": 10000000,
+        "chfMicro": 8000000
+      }
+    },
+    "settings": {
+      "projectBudget": [
+        "Budgets Project budget CHF 20.00 The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it Change"
+      ],
+      "sessionCap": [
+        "Budget per session Budgets CHF 8.00 Change The most one session on Budgets may spend (CHF 5.00 unless set)"
+      ],
+      "monthlyCap": [
+        "Monthly spending cap CHF 120.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "calibration": [
+        "you Monthly critic calibration on, day 1 at 06:00, up to CHF 6.00, grades the light review Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review Change"
+      ],
+      "handover": [
+        "Budgets Monthly handover test on, day 1 at 07:00 Once a month a fresh agent makes a set change on Budgets from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on Change"
+      ]
+    },
+    "planAllowance": "Claude subscription allowance Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more. Now: CHF 160.00 a month. CHF per month API-equivalent usage your plan covers each month. Save",
+    "taskRow": "Write the note Light review · Medium priority Ready Agent's choice CHF 2.00 budget — Pause Cancel",
+    "drawerTop": "Write the note × Ready Light review · Medium priority · Agent's choice · budget CHF 2.00 What done looks like the note is written What you can do Pause No session runs it until you press Resume. Edit Change the wording, priority, budget, review level or specialist. Change what it waits for Pick the ",
+    "editBudget": "2.00"
+  },
+  "at_after-125": {
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "value": {
+          "usdMicro": 96000000,
+          "chfMicro": 120000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "value": {
+          "usdMicro": 16000000,
+          "chfMicro": 20000000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "value": {
+          "usdMicro": 6400000,
+          "chfMicro": 8000000
+        }
+      },
+      {
+        "key": "human.calibration",
+        "value": {
+          "enabled": true,
+          "day": 1,
+          "time": "06:00",
+          "budget_usd": 4.8,
+          "budget_chf": 6,
+          "tier": 1
+        }
+      },
+      {
+        "key": "project.handover",
+        "value": {
+          "enabled": true,
+          "day": 1,
+          "time": "07:00",
+          "budget_usd": 3.2,
+          "budget_chf": 4
+        }
+      }
+    ],
+    "planAllowanceApi": {
+      "subscription": true,
+      "usdMonthly": 128,
+      "chfMonthly": 160,
+      "chfPerUsd": 1.25,
+      "origin": "config",
+      "overridden": false,
+      "stopShare": 0.95
+    },
+    "taskApi": {
+      "budget": {
+        "usdMicro": 1600000,
+        "chfMicro": 2000000
+      }
+    },
+    "meCap": {
+      "usdMicro": 96000000,
+      "chfMicro": 120000000
+    },
+    "startCheck": {
+      "sessionBudget": {
+        "usdMicro": 6400000,
+        "chfMicro": 8000000
+      }
+    },
+    "settings": {
+      "projectBudget": [
+        "Budgets Project budget CHF 20.00 The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it Change"
+      ],
+      "sessionCap": [
+        "Budget per session Budgets CHF 8.00 Change The most one session on Budgets may spend (CHF 5.00 unless set)"
+      ],
+      "monthlyCap": [
+        "Monthly spending cap CHF 120.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "calibration": [
+        "you Monthly critic calibration on, day 1 at 06:00, up to CHF 6.00, grades the light review Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 12.50, grading the light review Change"
+      ],
+      "handover": [
+        "Budgets Monthly handover test on, day 1 at 07:00 Once a month a fresh agent makes a set change on Budgets from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on Change"
+      ]
+    },
+    "planAllowance": "Claude subscription allowance Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more. Now: CHF 160.00 a month. CHF per month API-equivalent usage your plan covers each month. Save",
+    "taskRow": "Write the note Light review · Medium priority Ready Agent's choice CHF 2.00 budget — Pause Cancel",
+    "drawerTop": "Write the note × Ready Light review · Medium priority · Agent's choice · budget CHF 2.00 What done looks like the note is written What you can do Pause No session runs it until you press Resume. Edit Change the wording, priority, budget, review level or specialist. Change what it waits for Pick the ",
+    "editBudget": "2.00"
+  },
+  "at_after-070": {
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "value": {
+          "usdMicro": 171428571,
+          "chfMicro": 120000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "value": {
+          "usdMicro": 28571429,
+          "chfMicro": 20000000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "value": {
+          "usdMicro": 11428571,
+          "chfMicro": 8000000
+        }
+      },
+      {
+        "key": "human.calibration",
+        "value": {
+          "enabled": true,
+          "day": 1,
+          "time": "06:00",
+          "budget_usd": 8.57,
+          "budget_chf": 6,
+          "tier": 1
+        }
+      },
+      {
+        "key": "project.handover",
+        "value": {
+          "enabled": true,
+          "day": 1,
+          "time": "07:00",
+          "budget_usd": 5.71,
+          "budget_chf": 4
+        }
+      }
+    ],
+    "planAllowanceApi": {
+      "subscription": true,
+      "usdMonthly": 228.57,
+      "chfMonthly": 160,
+      "chfPerUsd": 0.7,
+      "origin": "config",
+      "overridden": false,
+      "stopShare": 0.95
+    },
+    "taskApi": {
+      "budget": {
+        "usdMicro": 2857143,
+        "chfMicro": 2000000
+      }
+    },
+    "meCap": {
+      "usdMicro": 171428571,
+      "chfMicro": 120000000
+    },
+    "startCheck": {
+      "sessionBudget": {
+        "usdMicro": 11428571,
+        "chfMicro": 8000000
+      }
+    },
+    "settings": {
+      "projectBudget": [
+        "Budgets Project budget CHF 20.00 The most Budgets may spend in all. 0 means no budget: only the monthly cap limits it Change"
+      ],
+      "sessionCap": [
+        "Budget per session Budgets CHF 8.00 Change The most one session on Budgets may spend (CHF 5.00 unless set)"
+      ],
+      "monthlyCap": [
+        "Monthly spending cap CHF 120.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "calibration": [
+        "you Monthly critic calibration on, day 1 at 06:00, up to CHF 6.00, grades the light review Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 7.00, grading the light review Change"
+      ],
+      "handover": [
+        "Budgets Monthly handover test on, day 1 at 07:00 Once a month a fresh agent makes a set change on Budgets from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on Change"
+      ]
+    },
+    "planAllowance": "Claude subscription allowance Claude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more. Now: CHF 160.00 a month. CHF per month API-equivalent usage your plan covers each month. Save",
+    "taskRow": "Write the note Light review · Medium priority Ready Agent's choice CHF 2.00 budget — Pause Cancel",
+    "drawerTop": "Write the note × Ready Light review · Medium priority · Agent's choice · budget CHF 2.00 What done looks like the note is written What you can do Pause No session runs it until you press Resume. Edit Change the wording, priority, budget, review level or specialist. Change what it waits for Pick the ",
+    "editBudget": "2.00"
+  }
+}

@@ -1,0 +1,73 @@
+Forerunner
+Cap check
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap check
+Create a repository
+Start session
+
+A one-page site with notes on the birds in the garden
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+Search
+Refresh
+New task
+Added "Write the bird note" to Cap check. It runs at your next Start.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the bird note
+Light review · Medium priority
+	Ready	Agent's choice	
+each run stops at CHF 2.40
+	—	
+Pause
+Cancel
+Start a session
+×
+
+This session runs "Write the bird note" (about CHF 0.06).
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

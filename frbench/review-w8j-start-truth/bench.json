@@ -1,0 +1,49 @@
+{
+  "name": "review-w8j-start-truth",
+  "daemonUrl": "http://127.0.0.1:49632",
+  "uiUrl": "http://127.0.0.1:3232",
+  "home": "/tmp/frbench/review-w8j-start-truth/home",
+  "token": "Q8vtXTrbRxLWJKID2ggb_iJKgeFioYEA",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.7"
+  },
+  "daemonPort": 49632,
+  "uiPort": 3232,
+  "pids": {
+    "daemon": 3397,
+    "ui": 10140,
+    "githost": 9706,
+    "githubProxy": 9767
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49652",
+    "via": "http://127.0.0.1:39599",
+    "login": "ada",
+    "repos": [
+      "ada/shared",
+      "ada/empty"
+    ],
+    "users": [
+      "ada"
+    ]
+  },
+  "daemonNodePid": 3404,
+  "projectsRoot": "/tmp/frbench/review-w8j-start-truth/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8j-start-truth/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8j-start-truth/daemon.log",
+    "ui": "/tmp/frbench/review-w8j-start-truth/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8j-start-truth/steps",
+  "startedAt": "2026-12-04T08:11:32.585Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T08:18:56.804Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-04T08:21:48.345Z"
+}

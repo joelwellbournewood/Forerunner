@@ -1,0 +1,91 @@
+Forerunner
+Budgets
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budgets
+Create a repository
+Start session
+
+A one-page site with notes on the birds in the garden
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the bird note
+Light review · Medium priority
+	Ready	Agent's choice	
+CHF 2.00 budget
+	—	
+Pause
+Cancel
+Write the bird note
+×
+
+Change the wording, priority, budget, review level or specialist.
+
+Title
+What done looks like
+Criteria (optional)
+One per line.
+Review level
+Light review: the critic reads the work and tries it here; nothing runs in Docker
+Full review: needs Docker, not running on this computer
+Full review and your sign-off: needs Docker, not running on this computer
+Priority
+Low
+Medium
+High
+High runs first.
+Budget (CHF, optional)
+Its work, the critic's reviews and any fixes count. Empty: each run stops at its specialist's limit.
+Who does it
+Let the agent choose
+coder: Implements a scoped code change with tests inside a sandboxed worktre…
+data-analyst: Answers quantitative questions from provided data files with reproduc…
+designer: Produces interface designs as specs and simple markup, grounded in th…
+migration-specialist: Plans and implements schema, data-format and dependency migrations wi…
+ops-deploy: Builds, packages and deploys to the environment named in the brief us…
+researcher: Answers a question from the sources it is given, cites every claim, a…
+reviewer: Reads a change for correctness, scope and conventions and returns fin…
+science-evaluator: Checks a scientific or quantitative claim against its data, method an…
+tester: Writes and runs tests that prove or disprove a change against its acc…
+writer-marketing: Writes user-facing text, release notes, documentation pages and marke…
+Me: ask me in the Inbox
+Note for the agent (optional)
+Goes into the task's next brief.
+Back
+Save

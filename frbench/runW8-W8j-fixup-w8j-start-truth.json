@@ -1,0 +1,81 @@
+{
+  "area": "w8j-start-truth (fixup): the start check the Start dialog asks with the CHF typed now has its real-daemon case (review blocking 1, validation rule 3)",
+  "branch": "fix/w8j-start-truth",
+  "head_sha": "51133b65524fd1ac302169ccd8075fc73c3af0a8",
+  "commits": [
+    {
+      "sha": "51133b65",
+      "subject": "ui: the start check the Start dialog asks with the CHF typed has its real-daemon case (W8j-chf-queuedstart)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking 1 (validation rule 3). The fix changed GET /projects/:id/start-check: it now takes budgetChfMicro, and the Start dialog sends that query whenever the person types a figure. The fake daemon changed too, but no case in real-daemon.test.ts called the route with budgetChfMicro. If the query name or its handling drifted on the real daemon, the dialog would size its plan, its later list and its larger-task note with the CHF 5.00 default, and every UI test would stay green. The behaviour was correct (the reviewer's bench at 0.70 answered {11428571, 8000000}); only the coverage was missing.",
+      "u_ids": [
+        "W8j-chf-queuedstart"
+      ],
+      "failing_test_before": "There was no case before, so nothing could fail. I checked that the new cases catch the drift they exist for. (1) apps/ui/test/real-daemon.test.ts \"w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs ... > GET start-check with budgetChfMicro (CHF 8.00) at 1.25 / 0.7 ...\": both cases fail when server.ts reads another query name (sessionBudget comes back at the default). (2) apps/ui/test/start-truth-w8j.test.tsx \"w8j-start-truth, wave 8: the Start dialog sizes its plan with the CHF typed (W8j-chf-queuedstart)\": fails when the fake reads another query name (the larger-task note stays). Each file was restored after its check.",
+      "how": "Test-only change; the route and the dialog are unchanged. (1) A real-daemon it.each at 1.25 and 0.70, in the area's CHF describe. It goes through the UI's client against a composed daemon at that rate. Checks: the default session budget is CHF 5.00 (USD 4.00 / 7.142857). With budgetChfMicro 8_000_000 it is CHF 8.00 (USD 6.40 / 11.428571). Setup patches the task's est_cost so its price falls between the two work budgets. With CHF 8.00 asked, the task is the plan (runnable, nothing over budget, oversized null). Without the figure, runnable is [] and oversized names the task. A budgetUsdMicro sent beside the CHF is ignored. No session starts. (2) Its fake-daemon twin through the Start dialog, at the fake's 1.25. With the default, the dialog shows the larger-task note and its query has neither figure. After typing 8, the query carries budgetChfMicro=8000000 and no budgetUsdMicro, the note goes, and the plan reads 'This session runs \"...\" (about CHF n.nn).' Docs: docs/maintainers/runtime.md (start-check paragraph) and apps.md (Start dialog paragraph) name both cases.",
+      "check_in_the_app": "No new behaviour. The live check stays as the fixer wrote it. To see this route at the boundary: 1. In a project with a ready task, press Start session. 2. Clear the budget and type 8. 3. In the network panel (or the daemon's request log), the start check is asked with budgetChfMicro=8000000 and no budgetUsdMicro. Its answer's sessionBudget is CHF 8.00, and its USD follows the day's rate (6.40 at 1.25, 11.43 at 0.70). 4. A task larger than the work budget of the CHF 5.00 default shows the larger-task note with the default. It runs as the plan once 8 is typed."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Reviewer non-blocking items, left as they were: plan-approval.ts:374 starts an approved plan with budgetUsdMicro only, not the filing session's budget_cap_chf_micro; the short Done line's wording; the docs pull request folded into the short form's count; the header's count while GitHub is unreachable; the two wordings 'Ended: nothing could run' and 'Nothing was left to run.'; the ADR 0008 wording on which figure is read where.",
+      "why": "The task asked me to fix the blocking finding only. The plan-approval one gives the same CHF to within one micro of rounding (startBudgetAt converts back at the day's rate). Changing it would also change plan-approval.test.ts expectations, so it is better done in its own area. The wording items belong to w8j-plain-words or a words area."
+    }
+  ],
+  "validation": [
+    {
+      "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/real-daemon.test.ts -t \"GET start-check with budgetChfMicro\"",
+      "result": "2 passed. With server.ts reading the query name \"budgetChf\" (temporary change, restored): 2 failed, sessionBudget at the default."
+    },
+    {
+      "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/start-truth-w8j.test.tsx",
+      "result": "5 passed. With fake-daemon.ts reading \"budgetChf\" (temporary change, restored): the new case failed, the larger-task note stayed."
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0. Lint, lint:paths, typecheck; unit 623 files, 6874 passed, 7 skipped; docs-check ok (53 files); link-check ok (216 files); secret-scan clean."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 136 files, 2156 tests passed (2153 plus the 3 new)."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 89 skipped."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files; 28 passed, 1 skipped."
+    },
+    {
+      "command": "Playwright",
+      "result": "Not run: no UI source changed (only vitest files under apps/ui/test and docs). The fixer's last run was 47 passed on 289f02c3."
+    },
+    {
+      "command": "bench fixup-w8j-start-truth (--provider bench, daemon 49642, UI 3242, githost 49662, --users ada, FORERUNNER_CHF_PER_USD=1.25; then restart-daemon --env FORERUNNER_CHF_PER_USD=0.70): node scratchpad/fx-st-walk.cjs fixup-w8j-start-truth after",
+      "result": "Full acceptance journey re-walked. 2a: header '1 pull request and the docs one wait for you to merge' beside 2 rows. Overview reads per open 2/2/2 (StrictMode pair). 2b (GitHub cut): 'Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.' 3a: field empty, hint 'Filling in the project's default\u2026'. 3b: 5.00, 'is filled in', plan names the kept pull request of 'Write the contact page'. 4a: hint 'The project's default is CHF 5.00.'. The start checks the page asked: query {} answered {4000000, 5000000}; query {budgetChfMicro: 8000000} answered {6400000, 8000000}. 4b: POST body budgetChfMicro 8000000, no USD. 4c: cap {6400000, 8000000}; the Start opened #4. 4d: 3 and the docs one beside 4 rows. 5b: queued Start, 'Nothing was left to run.'. 6 (restart at 0.70): dialog query {budgetChfMicro: 8000000} answered {11428571, 8000000}; the default answered {7142857, 5000000}. 24 model calls, all the stand-in, no price. Problems: only the expected refused /events connection during the restart. Screenshots in /tmp/frbench/fixup-w8j-start-truth/steps/. Bench stopped with stop.mjs --clean; its home is deleted."
+    }
+  ],
+  "screenshots": {
+    "after": [
+      "/tmp/frbench/fixup-w8j-start-truth/steps/05-after-dialog-answered.png",
+      "/tmp/frbench/fixup-w8j-start-truth/steps/06-after-dialog-chf-8-typed.png",
+      "/tmp/frbench/fixup-w8j-start-truth/steps/07-after-session-page-chf-8.png",
+      "/tmp/frbench/fixup-w8j-start-truth/steps/09-after-all-done.png",
+      "/tmp/frbench/fixup-w8j-start-truth/steps/10-after-dialog-chf-8-typed-at-0-70.png"
+    ]
+  },
+  "new_problems": [
+    "Not new; from the reviewer's non-blocking list and still open. packages/runtime/src/session/plan-approval.ts:374-385 starts an approved plan with `budgetUsdMicro: filing.budget_cap_usd_micro` only. Passing `budgetChfMicro: filing.budget_cap_chf_micro` would make the one-helper rule (startBudgetAt) hold on this path too. Today the result is the same CHF to within one micro.",
+    "At 0.70 the start check's workBudget CHF reads 3_999_999 and 6_399_999. Its USD is floored first (5_714_285 and 9_142_856), then converted. formatChf rounds to the cent, so the dialog still says CHF 4.00 and CHF 6.40. Seen on the bench (fx-st-walk step 6); no screen is wrong."
+  ],
+  "notes_for_other_areas": [
+    "The real-daemon case for GET /projects/:id/start-check?budgetChfMicro= is in apps/ui/test/real-daemon.test.ts, describe \"w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs ...\", it.each \"GET start-check with budgetChfMicro (CHF 8.00) at %s ...\". A later area that changes the start check's query or its budget handling updates it there and in the fake twin (start-truth-w8j.test.tsx \"the Start dialog sizes its plan with the CHF typed\").",
+    "Merge note (unchanged from the review): this branch does not contain the w8j-quit-wait merge 6afcf07a. Expect append-style conflicts in apps/ui/test/real-daemon.test.ts and docs/maintainers/apps.md; keep both areas' describe blocks and paragraphs.",
+    "Suggested UPDATE-LOG addition for this fixup: the Start dialog's start check with the CHF typed (budgetChfMicro) has a real-daemon case at 1.25 and 0.70, plus its fake twin through the dialog (validation rule 3)."
+  ],
+  "tests_changed_for_design": []
+}

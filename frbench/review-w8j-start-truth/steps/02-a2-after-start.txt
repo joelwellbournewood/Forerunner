@@ -1,0 +1,66 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · the coder works on "Write the about page"
+just started
+Stop ▾
+Club site
+The coder works on "Write the about page" (0 of 1 done)
+Open running session
+
+A small site with an about, a contact and an FAQ page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Club site · the coder works on "Write the about page"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the about page": Running
+Your files
+
+On GitHub: ada/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

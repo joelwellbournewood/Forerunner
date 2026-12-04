@@ -1,0 +1,4 @@
+3e717b5df2d8aec6efb9512fad06c190  wave8-plan.json
+701038430b0966334f3d133e05ab83cd  phaseE.json
+a71974323435da42afaf154012bef36b  w8h-never-cut.json
+794c7b0189bb369b1e8ebe57bbef89f0  phaseG-notes.json

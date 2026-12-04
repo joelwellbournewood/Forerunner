@@ -988,3 +988,162 @@
 - 3ca9f16b fully green: CI 47225638355 (check ubuntu + windows, audit, gitleaks, sandbox, Docker review) and Desktop 47225638348 (tauri build windows + ubuntu, UI unit tests windows + ubuntu, desktop window check). The browser-imports path fix holds on Windows. W8i is closed out on GitHub.
 - W8j area 1 (w8j-chf-budgets) fixing at c5fc3929, 10 commits: project/task budgets as CHF set (3448ca41), real-daemon cases at three rates, UI sends CHF typed, plan allowance and key monthly cap as CHF set (13cb6a83), monthly job run cap (8399ff8e), e2e at 1.25 and CHF 5.00 cap (4c322370), ADR 0008 amended and guide (2bae7c49), cutround (871a154b), estscope (79e93d04), state-api phone budgets (c5fc3929). Validation and bench walk still to come. Backup updated.
 - Usage: no new rate_limit_event; estimate ~47%.
+
+## 2026-12-04 00:32 UTC, container restart 5; W8j resumed
+- The container restarted at about 00:20 UTC; task w813eudlb (W8j) was stopped during fix:w8j-chf-budgets's final validation (no result in the journal). /tmp/frbench, the repo, the branches, the journals and the scratchpad survived.
+- Area 1 state: fix/w8j-chf-budgets c5fc3929 (10 signed commits, all 11 items done). Its uncommitted validation fixes (6 files: doc comment placement in policy.ts and calibration.ts, wizard comment, mirror test row field, zod type, formatting) saved as patch w8j-chf-budgets-wip-0024.patch and as signed WIP commit aa5f58ff on wip/w8j-chf-budgets-restart; both branches backed up (w8j-chf-budgets, w8j-wip-chf-budgets-restart). Old worktree wf_203c4758-f16-1 unlocked and removed.
+- RESUME note added to ARGS.fixNotes['w8j-chf-budgets'] (add-w8j-resume-note.cjs; script backup forerunner-phase-e6-W8j.js.bak-restart5): build on c5fc3929, take aa5f58ff if right; left: validation, old-store check, bench walk, report.
+- W8j resumed as task w1m1c0ioi (same run wf_203c4758-f16). Check-in 88's prompt updated to the new task id.
+
+## Check-in 88 (01:02 UTC, 4 Dec)
+- Resumed W8j fixer (task w1m1c0ioi, run wf_203c4758-f16) built on c5fc3929: fix/w8j-chf-budgets now e545b9f4 (7423cfcc = the wip validation fixes, e545b9f4 = old-store reads of job run caps and the allowance). Backed up to claude/nifty-knuth-f9udt0-backup/w8j-chf-budgets (c5fc3929..e545b9f4, fast-forward).
+- Fixer is running pnpm check under the heavy lock. No stage results in the journal yet. Journal copied.
+- origin = 3ca9f16b, CI 47225638355 and Desktop 47225638348 green.
+- Usage: rate_limit_event returned no data; estimate about 48% (47% at 00:18 + 1.27%/h).
+
+## Check-in 89 (01:45 UTC, 4 Dec)
+- fix:w8j-chf-budgets finished at 01:28: e545b9f4, 12 commits, not_done [], every suite green (check 6867 unit, UI 2140, integration, e2e, injection, Playwright 47, state-api 186), bench before/after at 0.80/1.25/0.70 and the old-store check (3ca9f16b store) read the same CHF everywhere. Report saved: runW8-W8j-fix-w8j-chf-budgets.json.
+- review:w8j-chf-budgets running since 01:28 (worktree -2, detached at e545b9f4).
+- Routed new_problems with route-w8j-chf-rest.cjs (tag "(w8j-chf-budgets rest)", idempotent, run twice, md5 same; backups *.bak-w8jchfrest): never cut W8j-chf-queuedstart -> w8j-start-truth (after its 3 never-cut items), W8j-chf-jobdefaults and W8j-chf-setupallowance -> w8j-carried-rest (after its 3 never-cut items); minor W8j-chf-keycapscreen, W8j-chf-fakeoldstore -> carried-rest; W8j-chf-handoverwords -> plain-words. skills-agents decision: migration 0012 taken, skills takes the next free (0013). Final-check note W8j-chf-notes. Never-cut list 83.
+- Counts now: start-truth 7 (4 nc), carried-rest 22 (5 nc), plain-words 11.
+- Removed the finished fix worktree wf_203c4758-f16-1 (clean; no process inside).
+- origin 3ca9f16b green (CI/Desktop). Usage: no rate_limit data; estimate about 49%.
+
+## Check-in 90 (02:29 UTC, 4 Dec)
+- review:w8j-chf-budgets finished at 02:15: verdict pass, blocking []. Report saved: runW8-W8j-review-w8j-chf-budgets.json. Walk: old store from 3ca9f16b at 0.80 read the same CHF at 1.25/0.70/0.80; stops at CHF 0.06 at 1.25; real spend under task/project/session budgets at 1.25 and after Continue at 0.70.
+- Routed the review's non-blocking items (REVIEW SECTION of route-w8j-chf-rest.cjs, tag "(w8j-chf-budgets review rest)", run twice, md5 same; backups *.bak-w8jchfreview): never cut W8j-rvchf-sessioncap -> start-truth after W8j-chf-queuedstart; never cut W8j-rvchf-pgfill (Postgres data case for 0012) -> carried-rest after W8j-chf-setupallowance; words W8j-rvchf-spentrate -> plain-words; final note W8j-rvchf-notes. Counts: start-truth 8 (5 nc), carried-rest 23 (6 nc), plain-words 12. Never-cut list 85.
+- Merge launched: workflow forerunner-w8j-merge-1 (task wpt72znz4, run wf_be8582fc-45d), base 3ca9f16b, bench merge-w43a(-old) on 49611/3211, old-store check at 0.80/1.25/0.70 incl. key cap and allowance, wrap-up line at two rates, migration 0012 confirmed next free (0011 last on base). The main checkout already shows merge commit 84b8305a (not pushed yet; validating).
+- fix:w8j-quit-wait started (worktree -3, branch fix/w8j-quit-wait from e545b9f4). Backed up as claude/nifty-knuth-f9udt0-backup/w8j-quit-wait. Removed review worktree -2 (clean, idle).
+- origin 3ca9f16b green. Usage: no rate_limit data; estimate about 50%.
+
+## Check-in 91 (03:10 UTC, 4 Dec)
+- merge:w8j-1 (task wpt72znz4, run wf_be8582fc-45d) still running: at 03:09 it was reading the old store with the merged code at 1.25 (chf-walk.cjs read merge-w43a new-125). origin still 3ca9f16b (green). Agent log active (03:10).
+- fix:w8j-quit-wait (agent a15cdb9af204ce0f9, worktree -3) active at 03:10, no commits yet; uncommitted work in pr-executor.ts, github-wait.ts, runner.ts, real-daemon.test.ts. Saved as /tmp/frbench/w8j-quit-wait-wip-0310.patch (535 lines) in case of a restart.
+- Journals copied (W8j and merge-1). Usage: no rate_limit data; estimate about 51%.
+
+## Merge-1 done (03:22 UTC, 4 Dec)
+- forerunner-w8j-merge-1 (wf_be8582fc-45d) pushed 84b8305a (fast-forward from 3ca9f16b, 13 signed commits). Report: runW8-W8j-merge-1.json. All suites green (check 6867, UI 2140, state-api 186, integration, e2e, injection 114, approvals-web 59, Playwright 47); migration 0012 the only new one (0011 last on base); old store from 3ca9f16b at 0.80 read the same CHF at 1.25/0.70/0.80 through the UI, API USD = CHF/rate, no USD in any text; wrap-up line CHF same at 0.80 and 1.25 (fresh project); smoke 25/25. Key monthly cap: no path writes one on 3ca9f16b (skipped; W8j-chf-keycapscreen routed).
+- problems_left are all already routed (jobdefaults, queuedstart, keycapscreen, handoverwords, fakeoldstore, spentrate).
+- CI 47258511377 and Desktop 47258511290 running on 84b8305a.
+
+## Check-in 92 (03:52 UTC, 4 Dec)
+- origin 84b8305a (W8j area 1 merged). CI 47258511377: all jobs green except check (windows-latest) still running; Desktop 47258511290: tauri build both OSes, window check, UI unit tests ubuntu green; UI unit tests (windows-latest) still running.
+- fix:w8j-quit-wait (agent a15cdb9af204ce0f9) active at 03:52 with 4 commits: 7ee9764d (a push Quit cuts short is kept and finished at the next Start), 6a856c6b (Quit finishes a push or sync first, said on /shutdown and /health), 81525167 (desktop: closing window waits, offers Quit now), b1a14689 (restart Update names the work kept). Working tree clean except the local Playwright config (validation under way). Backed up: claude/nifty-knuth-f9udt0-backup/w8j-quit-wait (e545b9f4..b1a14689). Area 2 touches apps/desktop: its merge must run the cargo checks.
+- Usage: no rate_limit data; estimate about 52%.
+
+## Check-in 93 (04:35 UTC, 4 Dec)
+- 84b8305a (W8j area 1 merged) is green: CI 47258511377 and Desktop 47258511290 success on Windows and Linux.
+- fix:w8j-quit-wait finished at 04:22: b1a14689, 4 commits, both items fixed; all suites green (check 6877, UI 2142, integration, e2e, Playwright 47, cargo fmt/clippy/164 tests); bench walk before/after (push held across Quit, Quit now, PR #4 opened, no second specialist run). Report saved: runW8-W8j-fix-w8j-quit-wait.json. not_done: the real installed window (no display here) and 'Interrupted' after a clean Quit.
+- Routed with route-w8j-quit-rest.cjs (tag "(w8j-quit-wait rest)", run twice, md5 same; backups *.bak-w8jquitrest): never cut W8j-quit-interrupted -> carried-rest (after its never-cut items); minor W8j-quit-benchstop -> carried-rest; G notes W8j-quit-changelog, W8j-quit-ownerwalk (owner's install walk: Quit during a push); final note W8j-quit-notes. carried-rest now 25 items (7 nc). Never-cut list 86; phaseG notes 46.
+- review:w8j-quit-wait running in worktree -4 since 04:22. Removed fix worktree -3 (idle; only the local Playwright config untracked).
+- Usage: no rate_limit data; estimate about 53%.
+
+## Check-in 94 (05:17 UTC, 4 Dec)
+- review:w8j-quit-wait finished at 05:05: verdict fix-needed. Blocking B1: Quit does not count, report or wait for the approvals sync (syncApprovals, compose.ts:6386, and the take-out push it can run, pr-executor takeOutIn git.push), so /shutdown says finishing null and close() cuts it after 8 s; the new user-guide sentence is untrue for that sync. 12 non-blocking (closing window's X, a Merge in flight not counted, no-critic keepResult pays twice (money), a push failing for another reason after Quit is kept and the next Start pays a review (money), keepAhead twice, Update omits the open PR, Update long, stale second Update, Interrupted (routed), shutdown sync case drives finishing directly, Windows hook loop, bench stopDaemon (routed)). Report saved: runW8-W8j-review-w8j-quit-wait.json. Routing waits for the fixup report (REVIEW SECTION in route-w8j-quit-rest.cjs).
+- fixup:w8j-quit-wait running in worktree -5 (branch fixup-w8j-quit-wait from b1a14689); WIP patch saved /tmp/frbench/w8j-quit-wait-fixup-wip-0517.patch (232 lines). Removed review worktree -4 (idle).
+- origin 84b8305a green (CI, Desktop).
+- Usage: rate_limit_event at 05:11:42 says seven_day utilization 0.48 (resets 1796533200 = Sun 6 Dec 05:00 UTC). My estimates were high; use 48% from now.
+
+## Check-in 95 (06:02 UTC, 4 Dec)
+- Area 2 fixup report saved (runW8-W8j-fixup-w8j-quit-wait.json, fdfb938f: B1 fixed, Quit waits for the approvals sync and names its take-out push a sync).
+- route-w8j-quit-rest.cjs REVIEW SECTION "(w8j-quit-wait review rest)": never cut W8j-rvquit-nocritic, -failedpush (money), -heldwrites (person's work: Merge/mergeApproved, repo.create, intake docs PR, Tasks-row take-out) to carried-rest after its never-cut items; minor -closex, -keepahead, -eventtext, -mirrorcase, -winhook to carried-rest; -prword, -staleupdate to plain-words; final note W8j-rvquit-notes. Ran twice, md5 identical. carried-rest 33 items (10 never cut), plain-words 14, never-cut list 89.
+- Merge-2 launched: task w25bqlb6c, run wf_640718dc-28b (base 84b8305a, merge fix/w8j-quit-wait fdfb938f, no common files, trial merge clean; bench merge-w43b 49612/3212, githost 49613; cargo; Quit walk). Walk scripts kept in /tmp/frbench/w8j-quit-walks/.
+- Worktree wf_203c4758-f16-5 removed (clean, idle). Backups: w8j-quit-wait and w8j-fixup-quit-wait pushed (fast-forward).
+- Area 3 fix:w8j-start-truth running in worktree -6 (no commits yet, 4 files changed).
+- CI 47258511377 and Desktop 47258511290 on 84b8305a: success. Usage: no new reading (48% at 05:11).
+
+## Merge-2 done (06:41 UTC)
+- 6afcf07a pushed (merge of fix/w8j-quit-wait fdfb938f onto 84b8305a; no conflicts; signed). check 6881, UI 2143, integration, e2e 28, injection 114, approvals-web 59, Playwright 47, cargo fmt/clippy clean and 164 tests; no migration; smoke 25/25.
+- Quit walk: finishing push/sync seen on /shutdown and /health; waits past 18 s; ends ~500 ms after release; Quit now keeps work, next Start opens PR #7 with no specialist call.
+- Report saved runW8-W8j-merge-2.json; problems_left all already routed; final note W8j-merge2-notes added (MERGE SECTION, idempotent).
+
+## Check-in 96 (06:47 UTC, 4 Dec)
+- Merge-2 handled (see above). CI 47283164047 and Desktop 47283164160 on 6afcf07a in progress (gitleaks, audit, sandbox, full-review done; check on Windows and Linux running).
+- Area 3 fix:w8j-start-truth (worktree -6): 2 commits (21df8286 donecount/guideexample, 954942fe prefillwait/dialogopens); working on the session budget in CHF: new migration 0013-session-cap-chf (untracked). WIP patch /tmp/frbench/w8j-start-truth-wip-0644.patch plus /tmp/frbench/w8j-start-truth-wip-0644-untracked/. skills-area-plan.json notes skills-agents takes 0014 if area 3 merges (tag "(w8j-start-truth migration)"). fix/w8j-start-truth backed up.
+- Usage: no new reading (last 48% at 05:11).
+
+## Check-in 97 (07:28 UTC, 4 Dec)
+- CI 47283164047 on 6afcf07a: ubuntu check, gitleaks, audit, sandbox, full-review green; check (windows-latest) still running. Desktop 47283164160: tauri builds (Linux, Windows), UI unit tests (Linux), window check (Windows) green; UI unit tests (windows-latest) still running.
+- Area 3 fix:w8j-start-truth: 5 commits at b19430f1 (all items reached: donecount+guideexample, prefillwait+dialogopens, queuedstart+sessioncap with migration 0013, doubleread, alldone); now validating (Playwright local config in place; no other uncommitted change). Backed up to claude/nifty-knuth-f9udt0-backup/w8j-start-truth (b19430f1).
+- Trial merge of b19430f1 onto 6afcf07a: conflicts in apps/ui/test/real-daemon.test.ts and docs/maintainers/apps.md (both areas touched them; also overlap in fake-daemon.ts, api-types.ts, compose.ts, server.ts, runner.ts, github-wait.ts, user-guide, runtime.md which auto-merge). The merge-3 agent resolves them.
+- Usage: no reading in the last two pages of events (last 48% at 05:11).
+
+## Check-in 98 (08:13 UTC, 4 Dec)
+- CI 47283164047 and Desktop 47283164160 on 6afcf07a: success (Windows and Linux).
+- Area 3 fix done: runW8-W8j-fix-w8j-start-truth.json saved (289f02c3, 7 commits, not_done empty; all items reached). Review:w8j-start-truth running in worktree -7 (detached at 289f02c3).
+- route-w8j-start-rest.cjs "(w8j-start-truth rest)": W8j-st-docsform, W8j-st-unreachcount to plain-words (now 16 items); G note W8j-st-changelog (phaseG 47); final note W8j-st-notes. Ran twice, md5 identical.
+- Worktree -6 removed (fix done, only the untracked Playwright local config, no process). fix/w8j-start-truth backed up at 289f02c3.
+- Usage: no reading (last 48% at 05:11).
+
+## Check-in 99 (09:02 UTC, 4 Dec)
+- Review:w8j-start-truth: fix-needed, saved runW8-W8j-review-w8j-start-truth.json. B1 (never cut, a missing test of money): no real-daemon case for GET /projects/:id/start-check with budgetChfMicro (behaviour right on the bench at 0.70). Fixup:w8j-start-truth started in worktree -8 (branch fixup-w8j-start-truth, from 289f02c3).
+- route-w8j-start-rest.cjs REVIEW SECTION "(w8j-start-truth review rest)": never cut W8j-rvst-planapproval (money, carried-rest) and W8j-rvst-nothingran (misleading status line, top of plain-words); minor W8j-rvst-opensvague, -adrread (plain-words), -queuedstart (carried-rest); NB2/NB3 evidence added to W8j-st-docsform/-unreachcount. carried-rest 35 (11 never cut), plain-words 19 (1 never cut), never-cut list 91. Ran twice, md5 identical.
+- Review worktree -7 removed when clean and idle. Origin 6afcf07a, CI green. Usage: no reading (last 48% at 05:11).
+
+## Check-in 100 (09:45 UTC, 4 Dec)
+- Fixup:w8j-start-truth done: runW8-W8j-fixup-w8j-start-truth.json saved (51133b65, test only: real-daemon start-check with budgetChfMicro at 1.25 and 0.70, and its fake twin through the Start dialog). fix/w8j-start-truth = fixup-w8j-start-truth = 51133b65; both backed up (w8j-start-truth, w8j-fixup-start-truth). Worktree -8 removed.
+- route-w8j-start-rest.cjs FIXUP PART "(w8j-start-truth fixup rest)": W8j-fxst-floorfirst (money rounding, never cut) placed at the top of w8j-plain-words (carried-rest had already read its list at 09:32). plain-words 20 (2 never cut); carried-rest 35 (11 never cut); never-cut list 92. Ran twice, md5 identical.
+- Area 4 fix:w8j-carried-rest started ~09:32 in worktree -9; it first merged fixup-w8j-start-truth onto 6afcf07a itself (7ae202f5, signed). Merge-3 told to take 7ae202f5's resolution of the two conflicted files so the trees match.
+- Merge-3 launched: task wqykb6nfq, run wf_c9bd1de8-00c (bench merge-w43c 49614/3214, githost 49615; old-store money check at 0.80/1.25/0.70; area walk).
+- Usage: no reading (last 48% at 05:11).
+
+## Check-in 101 (10:20 UTC, 4 Dec)
+- Merge-3 (wqykb6nfq): merge commit 64312082 made (tree equals 7ae202f5, as asked); validating; no result yet. Origin still 6afcf07a.
+- Area 4 fix:w8j-carried-rest (worktree -9): 7 commits on 7ae202f5 at eed2a228: redinstallers (2), connectedpill (2), chf-jobdefaults, rvchf-pgfill, rvst-planapproval; working on plan-allowance-route test. WIP patch /tmp/frbench/w8j-carried-rest-wip-1018.patch. Branch worktree-wf_203c4758-f16-9 backed up to claude/nifty-knuth-f9udt0-backup/w8j-carried-rest-wip.
+- Usage: no rate_limit_event in two pages back (last 48% at 05:11).
+
+## Merge-3 done (10:40 UTC, 4 Dec)
+- Merge-3 (wqykb6nfq / wf_c9bd1de8-00c) pushed 64312082 (fast-forward from 6afcf07a, 9 signed commits). check 6888/7 skipped, UI 2159, cloud-runner 76, state-api 187, integration 30, e2e 28, injection 114, approvals-web 59, Playwright 47. Migration 0013 follows 0012. Old-store check at 0.80/1.25/0.70: CHF kept everywhere except old sessions' first feed line. Area walk all points passed; smoke passed.
+- Saved runW8-W8j-merge-3.json. route-w8j-start-rest.cjs MERGE SECTION "(w8j-start-truth merge rest)": W8j-mg3-startedline (never cut, money/false sentence) -> plain-words (now 21 items, 3 never cut); evidence on W8j-fxst-floorfirst; final note W8j-mg3-notes. Never-cut list 93. Ran twice, md5 OK. skills-area-plan.json migration note: 0013 taken by merged area 3, skills-agents takes 0014.
+- CI 47314964630 and Desktop 47314964604 on 64312082 in progress.
+- Area 4 (carried-rest) still running in worktree -9 (eed2a228 + uncommitted work on plan-allowance / setup allowance).
+
+## Check-in 102 (11:00 UTC, 4 Dec)
+- W8j journal: 8 results; fix:w8j-carried-rest still running (worktree -9 at 0097c068, 12 commits past 64312082: redinstallers x3, connectedpill x2, jobdefaults, pgfill, planapproval, setupallowance, lastresultmerged, quit-interrupted, rvquit-nocritic; uncommitted work on git.ts/pr-executor.ts = failedpush). Never-cut done so far: 9 of 11 (left: failedpush in progress, heldwrites).
+- CI 47314964630 on 64312082: Linux green, Windows check in progress. Desktop 47314964604: success.
+- WIP patch w8j-carried-rest-wip-HHMM.patch (264 lines) saved; branch backed up to claude/nifty-knuth-f9udt0-backup/w8j-carried-rest-wip at 0097c068. Journals copied.
+- Usage: no rate_limit_event on the latest page (last measured 48% at 05:11).
+
+## Check-in 103 (11:42 UTC, 4 Dec)
+- CI 47314964630 on 64312082: all jobs success (Windows and Linux). Desktop 47314964604 success. Areas 1-3 fully green.
+- Area 4 fix:w8j-carried-rest still running: worktree -9 at 497e1353, 17 commits past 64312082. All 11 never-cut done (failedpush 0c83e622, heldwrites 891ada85+bd661931); now on W8i-ma-syncpage (497e1353) and bench script work (uncommitted scripts/bench/*).
+- WIP patch (257 lines) saved; branch backed up at 497e1353; journal copied. Usage: no rate_limit_event on the latest page.
+
+## Check-in 104 (12:23 UTC, 4 Dec)
+- Origin head unchanged (64312082, all green).
+- Area 4 fix:w8j-carried-rest: worktree -9 at 5b6051e5, 20 commits past 64312082 (new: aecddc94 bench stop waits for a GitHub write; 1d993881 biome warnings cleared; 5b6051e5 doc comment). Working tree clean; it is in validation (vitest e2e running). No result yet.
+- Branch backed up; journal copied. Usage: no rate_limit_event on the latest page.
+- Usage: 55% seven-day at 12:20 UTC (from 48% at 05:11: about 1% an hour; resets Sun 6 Dec 05:00 UTC; at this pace 92% comes around Sun 01:00).
+
+## Check-in 105 (13:04 UTC, 4 Dec)
+- fix:w8j-carried-rest DONE: 5b6051e5 (20 commits), 14 fixed incl. all 11 never cut; 21 not reached (none never cut; closex major); 3 new problems. Saved runW8-W8j-fix-w8j-carried-rest.json. Validation: check 6918/7 skipped (lint 0 warnings), integration 117, e2e 28, UI 2171, Playwright 48; no apps/desktop change; bench before/after walk passed.
+- review:w8j-carried-rest running (on suites at 13:04).
+- Created route-w8j-carried-rest.cjs "(w8j-carried-rest rest)": W8j-fxcr-stalerun (never cut: stale Working now row after Quit) -> plain-words after its NC items; W8j-rvquit-closex (major) next; 20 unreached carried items + W8j-fxcr-othersyncs at the tail; watchheld evidence; G note W8j-fxcr-changelog; final note W8j-fxcr-notes. plain-words now 44 items, 4 never cut, 1 major. Never-cut list 94; phaseG 48. Ran twice, md5 OK. Area 5 not started yet (11 started labels).
+
+## Check-in 106 (13:48 UTC, 4 Dec)
+- review:w8j-carried-rest PASS (no blocking; 16 claims hold). Saved runW8-W8j-review-w8j-carried-rest.json. No fixup.
+- fix:w8j-plain-words started at 13:43 (read the 44-item list incl. W8j-fxcr-stalerun).
+- route-w8j-carried-rest.cjs REVIEW SECTION "(w8j-carried-rest review rest)": new SK area sk-w8j-carried in skills-area-plan.json (6 items, 3 never cut: W8j-rvcr-mergequit, -allowdefault, -macosstep; minor: -testingdoc, -allowformat, -readyopenpr); NB1 evidence on zonesetting/watchheld in plain-words; final note W8j-rvcr-notes. Never-cut list 97. Ran twice, md5 OK.
+- Merge-4 launched: task wk7df01pr / run wf_b7327eee-714 (fix/w8j-carried-rest 5b6051e5 onto 64312082; Postgres cluster on 55633; bench merge-w43d 49616/3216/49617; money at 0.80/1.25/0.70; Quit walk; desktop.yml read; smoke).
+
+## Merge-4 done (14:30 UTC, 4 Dec)
+- Merge-4 (wk7df01pr / wf_b7327eee-714) pushed 9f0d2587 (fast-forward from 64312082; 21 signed commits; tree = 5b6051e5). check 6918, UI 2171, integration with Postgres 16 117 (+4 skipped, no Docker), migrations on PG 5/5 incl. 0012 CHF fill, e2e 28, injection 114, approvals-web 59, Playwright 48. Money at 0.80/1.25/0.70 kept CHF (jobs 8/4, session cap, plan 7.30, setup allowance 160). Quit walk passed. desktop.yml read OK. Smoke 25/25.
+- Saved runW8-W8j-merge-4.json. MERGE SECTION "(w8j-carried-rest merge rest)": W8j-mg4-loglines (never cut, money: log lines convert recorded USD at today's rate) -> sk-w8j-carried (now 7 items, 4 never cut); evidence on allowdefault and stalerun; final note W8j-mg4-notes. Never-cut list 98. md5 OK.
+- CI 47354403251 and Desktop 47354403225 on 9f0d2587 in progress.
+- Removed worktrees -9 and -10.
+- Part 5 (plain-words, worktree -11) at fb83dd3b: all 4 never-cut + closex major done (dcf83faa, be7c144a, fb83dd3b; closex touches apps/desktop -> cargo at merge-5); working on words items.
+
+## Check-in 107 (15:12 UTC, 4 Dec)
+- 9f0d2587: Desktop 47354403225 success; CI 47354403251 Windows check still running (Linux green).
+- Part 5 (worktree -11) at 601b532b: 11 more commits (floorfirst follow-up, commitid/modelid/watchid, phoneraw, capbuttons, fakeceiling, calibcode, adrread+spentrate docs 0e82d33d, handoverwords, takeoutdone, applied160, oldplural); uncommitted work on session/recovery.ts.
+- Finding: 0e82d33d (W8j-rvchf-spentrate) wrote in the user guide that spent amounts are shown at today's rate and change day to day. ADR 0008 point 2 says each ledger entry stores chf_micro and its rate and CHF totals never change retroactively; the routed item text (from the w8j-chf-budgets review) wrongly said the moving spent figure follows ADR 0008. Widened W8j-mg4-loglines (sk-w8j-carried, never cut) to every spent reader plus the guide sentence and amendments. md5 OK.
+- Branch backed up at 601b532b; journal copied.
+- 15:16 check-in 107 done: dashboard v243 published; check-in 108 scheduled for 15:54 (trig_01NDbU3RvCXYpRJ6rhzf5tpu).
+
+## Check-in 108 (15:54 UTC, 4 Dec)
+- CI 47354403251 on 9f0d2587: all 6 jobs success (Windows done). Desktop 47354403225 success earlier. W8j areas 1-4 fully green on GitHub.
+- W8j journal: 12 started / 10 results; fix:w8j-plain-words still running. Worktree -11 at b78c31eb, 20 commits past f06d6c04 (latest 15:48: floorfirst test carries CHF set; staleupdate, docsform, prword done). In validation: flock pnpm check running since ~15:48.
+- WIP patch w8j-plain-words-wip-1555.patch empty (no uncommitted except local playwright config). Backup branch fast-forwarded 601b532b..b78c31eb.
+- Journal copied. Usage: no rate_limit_event in latest 200 events; last reading 55% at 12:20.
+- 15:56 dashboard v244; merge-5 drafted at /tmp/frbench/merge-5-draft.js; check-in 109 scheduled 16:37 (trig_01DvTFpB6JCEqDJZxBpPnxUT).
+- Note: backup script path is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/backup-plan-files.sh (not /tmp/frbench). Started 15:57.

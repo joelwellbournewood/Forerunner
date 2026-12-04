@@ -1,0 +1,29 @@
+{
+  "name": "review-w8j-chf-budgets",
+  "daemonUrl": "http://127.0.0.1:49630",
+  "uiUrl": "http://127.0.0.1:3230",
+  "home": "/tmp/frbench/review-w8j-chf-budgets/home",
+  "token": "36Vbcu2ODT4fOJGgDHzjE0qOq9AZKxTw",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_USAGE": "heron:40000",
+    "FORERUNNER_CHF_PER_USD": "0.70"
+  },
+  "daemonPort": 49630,
+  "uiPort": 3230,
+  "pids": {
+    "daemon": 20768,
+    "ui": 20822
+  },
+  "daemonNodePid": 20775,
+  "projectsRoot": "/tmp/frbench/review-w8j-chf-budgets/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8j-chf-budgets/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8j-chf-budgets/daemon.log",
+    "ui": "/tmp/frbench/review-w8j-chf-budgets/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8j-chf-budgets/steps",
+  "startedAt": "2026-12-04T01:45:59.943Z",
+  "stoppedAt": "2026-12-04T01:46:34.551Z"
+}

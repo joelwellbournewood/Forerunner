@@ -1,0 +1,49 @@
+{
+  "name": "fixup-w8j-start-truth",
+  "daemonUrl": "http://127.0.0.1:49642",
+  "uiUrl": "http://127.0.0.1:3242",
+  "home": "/tmp/frbench/fixup-w8j-start-truth/home",
+  "token": "-MGkNmX8a-QCiHXMqh8aWY4Oe2P0nh3S",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70"
+  },
+  "daemonPort": 49642,
+  "uiPort": 3242,
+  "pids": {
+    "daemon": 12369,
+    "ui": 7165,
+    "githost": 6693,
+    "githubProxy": 6749
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49662",
+    "via": "http://127.0.0.1:34395",
+    "login": "ada",
+    "repos": [
+      "ada/shared",
+      "ada/empty"
+    ],
+    "users": [
+      "ada"
+    ]
+  },
+  "daemonNodePid": 12376,
+  "projectsRoot": "/tmp/frbench/fixup-w8j-start-truth/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8j-start-truth/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8j-start-truth/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8j-start-truth/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8j-start-truth/steps",
+  "startedAt": "2026-12-04T08:57:29.982Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T08:58:51.179Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-04T08:59:16.127Z"
+}

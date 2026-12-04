@@ -1,0 +1,113 @@
+diff --git a/packages/runtime/src/session/recovery.ts b/packages/runtime/src/session/recovery.ts
+index c8e2fed6..358aa852 100644
+--- a/packages/runtime/src/session/recovery.ts
++++ b/packages/runtime/src/session/recovery.ts
+@@ -171,11 +171,32 @@ export function interruptedSummary(titles: readonly string[]): string {
+  * a power cut while the push was under way or after it. The next Start reviews that work with no
+  * specialist call, and pushes it and opens its pull request when GitHub does not have it yet.
+  * '"X" keeps its work on this computer; your next Start reviews it without running it again.'
++ * w8j-plain-words (W8j-rvquit-prword, review NB5): when the push finished while Quit waited and
++ * the pull request opened, the same sentence names it: '"X" keeps its work in pull request #7;
++ * ...'; before, it said only "on this computer" though #7 was open.
+  */
+-export function keptHereSentence(titles: readonly string[]): string {
++export function keptHereSentence(
++  kept: readonly (string | Pick<TaskRow, "title" | "pr_url">)[],
++): string {
++  const rows = kept.map((k) => (typeof k === "string" ? { title: k, pr_url: null } : k));
++  const titles = rows.map((r) => r.title);
++  const prs = rows
++    .map((r) => /\/pull\/(\d+)(?:[/?#]|$)/.exec(r.pr_url ?? "")?.[1])
++    .filter((n): n is string => n !== undefined)
++    .map((n) => `#${n}`);
+   const one = titles.length === 1;
+   const it = one ? "it" : "them";
+-  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work on this computer; your next Start reviews ${it} without running ${it} again.`;
++  const shown = prs.length > 3 ? [...prs.slice(0, 3), `${prs.length - 3} more`] : prs;
++  const prList = `pull request${prs.length > 1 ? "s" : ""} ${
++    shown.length <= 1 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`
++  }`;
++  const where =
++    prs.length === 0
++      ? "on this computer"
++      : prs.length === rows.length
++        ? `in ${prList}`
++        : `on this computer, with ${prList} open`;
++  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work ${where}; your next Start reviews ${it} without running ${it} again.`;
+ }
+ 
+ /** "X", "X" and "Y", "X", "Y" and 2 more (writing rules §5.5). */
+@@ -315,7 +336,7 @@ export async function endDeadSession(
+   }
+   const titles = tasks.filter((t) => !kept.some((k) => k.id === t.id)).map((t) => t.title);
+   const said = (opts.summary ?? interruptedSummary)(titles);
+-  const summary = kept.length ? `${said} ${keptHereSentence(kept.map((t) => t.title))}` : said;
++  const summary = kept.length ? `${said} ${keptHereSentence(kept)}` : said;
+   // What the session did before it died (the leftovers of wave 7): the tasks its runs worked on
+   // that are done now, and what it spent (the cost ledger's rows for it, else the row's own
+   // count). Before, its end said "nothing done. CHF 0.00." whatever it had finished.
+@@ -539,7 +560,7 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
+   const theirs = out.filter((r) => r.session.project_id !== null);
+   if (theirs.length) {
+     // w8j-quit-wait: a task whose work is kept on this computer is named as kept, once.
+-    const kept = theirs.flatMap((r) => r.kept.map((t) => t.title));
++    const kept = theirs.flatMap((r) => r.kept);
+     const titles = theirs.flatMap((r) =>
+       r.tasks.filter((t) => !r.kept.some((k) => k.id === t.id)).map((t) => t.title),
+     );
+diff --git a/packages/runtime/test/session-recovery.test.ts b/packages/runtime/test/session-recovery.test.ts
+index 08d45b7f..1744235f 100644
+--- a/packages/runtime/test/session-recovery.test.ts
++++ b/packages/runtime/test/session-recovery.test.ts
+@@ -376,6 +376,51 @@ describe("a session a dead daemon left running is ended at the next start (desig
+     expect((await rt.store.task.mustGet(ghost.task.id)).status).toBe("ready");
+   }, 120_000);
+ 
++  it("w8j-plain-words (W8i-rvquit-prword): a kept task whose pull request opened while Quit waited says the pull request, in one sentence", async () => {
++    // Review NB5 of w8j-quit-wait: the push finished while Quit waited and #N opened, but the
++    // restart's Update said only '"X" keeps its work on this computer; your next Start reviews
++    // it without running it again.', leaving out that its pull request is already open.
++    const home = mkdtempSync(join(tmpdir(), "fr-recovery-quit-kept-pr-"));
++    const clock = new SimulatedClock("2026-11-01T12:00:00Z");
++    const first = await compose(home, clock, false);
++    const ghost = await leaveAGhost(first);
++    const run = (await first.store.run.forSession(ghost.session.id))[0];
++    if (!run) throw new Error("no run");
++    const task = await first.store.task.mustGet(ghost.task.id);
++    await keepPending(first.store, run.id, {
++      attempt: task.attempt,
++      specialist: "coder",
++      summary: "Wrote index.html.",
++      finalReport: "Wrote index.html.",
++      changedFiles: ["index.html"],
++      workHash: "kept",
++    });
++    // The push Quit waited for finished and opened the task's pull request.
++    await first.store.task.patch(task.id, {
++      pr_url: "https://github.com/ada/site/pull/7",
++      version: task.version,
++    } as never);
++    const quit = createDaemonApp(first, { onShutdown: () => undefined });
++    const shutdown = await quit.app.request("/shutdown", {
++      method: "POST",
++      headers: { authorization: `Bearer ${quit.token}` },
++    });
++    expect(shutdown.status).toBe(202);
++    opened.splice(0);
++
++    const rt = await compose(home, clock, true);
++    const kept =
++      '"Create the page skeleton" keeps its work in pull request #7; your next Start reviews it without running it again.';
++    const human = (await rt.store.human.list({}, { limit: 1 }))[0];
++    const updates = (await rt.store.message.inbox({ humanId: human?.id ?? "" }))
++      .filter((m) => /interrupted/.test(m.body))
++      .map((m) => m.body);
++    expect(updates).toEqual([`Your last session was interrupted when Forerunner closed. ${kept}`]);
++    expect((await rt.store.session.mustGet(ghost.session.id)).summary).toBe(
++      `Interrupted: Forerunner closed while this session ran. ${kept}`,
++    );
++  }, 120_000);
++
+   it("w8j-quit-wait: a task a crash left with its work kept is named once, as kept, not as ready again", async () => {
+     // A power cut during the push: the task is still claimed, and its work was kept ahead of the
+     // push. The restart releases it; the Update says what the next Start does with it.

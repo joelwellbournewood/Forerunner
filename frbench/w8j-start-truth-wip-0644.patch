@@ -1,0 +1,995 @@
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 5c2a8748..31604f87 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -45161,3 +45161,314 @@ describe("w8j-start-truth, wave 8: the Start dialog names the kept pull request
+     }
+   }, 120_000);
+ });
++
++// w8j-start-truth, wave 8 (W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut: money; ADR
++// 0008 point 2 and its amendment of 2026-12-04). A session's budget is the CHF the person typed;
++// what it allows in US dollars follows the rate of the moment the session starts. Before, the
++// Start dialog sent USD built at the day's rate, a Start kept for a credential's reset kept that
++// USD, and the session kept its cap as USD: CHF 8.00 typed at 0.80 (USD 10.00) ran on CHF 12.50
++// at 1.25 and on CHF 7.00 at 0.70, and the session's page read those figures after a restart.
++describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)", () => {
++  const oauth = ["sk-ant-oat01-", "starttruth", "8".repeat(40)].join(""); // not-a-secret
++  const apiKey = ["sk-ant-api03-", "starttruth", "9".repeat(40)].join(""); // not-a-secret
++  // 11:40 in Zurich.
++  const resetAt = "2026-03-05T10:40:00.000Z";
++  const CHF_8 = 8_000_000;
++  const homes: string[] = [];
++  afterAll(() => removeHomes(homes));
++
++  /** Claude Code on the subscription: at its limit on the first turn when `limitFirst`. */
++  const claudeCode =
++    (calls: string[], limitFirst: boolean): NonNullable<ComposeOptions["sdkQuery"]> =>
++    ({ prompt }) => {
++      calls.push(prompt);
++      const atLimit = limitFirst && calls.length <= 1;
++      return (async function* () {
++        yield { type: "system", subtype: "init", session_id: "sdk" };
++        if (atLimit) {
++          yield {
++            type: "rate_limit_event",
++            rate_limit_info: { status: "rejected", resetsAt: Date.parse(resetAt) / 1000 },
++          };
++          yield {
++            type: "assistant",
++            error: "rate_limit",
++            message: { content: [{ type: "text", text: "You've hit your limit" }] },
++          };
++          yield { type: "result", subtype: "success", is_error: true, result: "limit" };
++          return;
++        }
++        yield {
++          type: "assistant",
++          message: {
++            id: `m${calls.length}`,
++            content: [{ type: "text", text: "Wrote it. Lesson: none." }],
++            usage: { input_tokens: 10, output_tokens: 5 },
++          },
++        };
++        yield { type: "result", subtype: "success", is_error: false, result: "Wrote it." };
++      })();
++    };
++
++  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
++  async function compose(
++    home: string,
++    clock: SimulatedClock,
++    rate: number,
++    calls: string[],
++    limitFirst = false,
++  ) {
++    if (!homes.includes(home)) homes.push(home);
++    const env = { FORERUNNER_HOME: home };
++    const rt = await composeRuntime({
++      env,
++      dirs: appDirs({ env }),
++      config: null,
++      clock,
++      chfPerUsd: rate,
++      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++      vault: new MemoryVault({ anthropic_subscription_token: oauth, anthropic_api_key: apiKey }),
++      provider: new AcceptingCriticProvider(
++        new ScriptedProvider([{ text: "Done on the API key. Lesson: none." }], clock),
++      ),
++      sdkQuery: claudeCode(calls, limitFirst),
++      registryDir: REGISTRY,
++      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
++      appVersion: "0.0.0-ui-contract",
++      sandboxDetection: NO_ENGINE,
++      startServices: false,
++    });
++    const { app, token } = createDaemonApp(rt);
++    const client = createClient(
++      {
++        baseUrl: "http://daemon.test",
++        token,
++        source: "env",
++        installId: null,
++        platform: null,
++        shellVersion: null,
++      },
++      (input, init) => Promise.resolve(app.request(input, init)),
++    );
++    return { rt, client };
++  }
++
++  const addReady = (client: DaemonClient, projectId: string, title: string) =>
++    client.createTask(projectId, {
++      title,
++      outcome: `${title} is done`,
++      acceptanceCriteria: ["it is done"],
++      priority: "medium",
++      status: "ready",
++      dependsOn: [],
++      budgetUsdMicro: 0,
++      specialist: "coder",
++      riskTier: 0,
++    });
++
++  /** The subscription's row rests until `until` (its usage limit), as the router writes it. */
++  async function restSubscription(rt: RuntimeApp, until: string) {
++    const row = (await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })).find(
++      (r) => r.kind === "subscription",
++    );
++    if (!row) throw new Error("no subscription row");
++    await rt.store.billingSource.update(row.id, row.version, {
++      limits: { ...(row.limits as Record<string, unknown>), restingUntil: until } as never,
++    });
++  }
++
++  /** The project's sessions started at the reset (the kept start's, or the continuation's). */
++  const atReset = async (rt: RuntimeApp, projectId: string) =>
++    (await rt.store.session.list({ project_id: projectId } as never, { limit: 10 })).filter(
++      (s) => s.trigger === "budget_reset",
++    );
++
++  /** At the reset, the kept start starts; its session's row once it has ended. */
++  async function startAtReset(rt: RuntimeApp, clock: SimulatedClock, projectId: string) {
++    clock.set(Date.parse("2026-03-05T10:41:00Z"));
++    expect(await rt.billing.waits.wake()).toBe(1);
++    await eventually(
++      async () => (await atReset(rt, projectId)).some((s) => s.ended_at),
++      "the session started at the reset to end",
++      async () => JSON.stringify((await atReset(rt, projectId)).map((s) => s.status)),
++      20_000,
++    );
++    await settleSessions(rt);
++    const [row] = await atReset(rt, projectId);
++    if (!row) throw new Error("no session at the reset");
++    return row;
++  }
++
++  it.each([
++    [1.25, 6_400_000, 0.7, 11_428_571],
++    [0.7, 11_428_571, 1.25, 6_400_000],
++  ])(
++    "POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at %s: the session runs on CHF 8.00 (USD %i); its page and its meter say CHF 8.00, also after a restart at %s",
++    async (rate, usd, laterRate, laterUsd) => {
++      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-kept-"));
++      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
++      const calls: string[] = [];
++      let projectId = "";
++      let sessionId = "";
++      const first = await compose(home, clock, 0.8, calls);
++      try {
++        const { client, rt } = first;
++        const project = await client.createProject({ name: "Quote page", goal: "A note" });
++        projectId = project.id;
++        await addReady(client, project.id, "Write note A");
++        await restSubscription(rt, resetAt);
++        const agentId = (await client.agents())[0]?.id ?? "";
++        // The Start dialog sends the CHF typed (before: the USD at the day's rate, USD 10.00).
++        const kept = await client.startSession({
++          agentId,
++          projectId: project.id,
++          budgetChfMicro: CHF_8,
++        });
++        expect(kept.result).toBe("kept");
++        expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
++      } finally {
++        await settleSessions(first.rt);
++        await first.rt.close();
++      }
++      // The app starts again on a day at another rate; at the reset the kept Start starts.
++      const second = await compose(home, clock, rate, calls);
++      try {
++        const row = await startAtReset(second.rt, clock, projectId);
++        sessionId = row.id;
++        // Where it stops: the cap it ran with is CHF 8.00 at today's rate (before: USD 10.00,
++        // CHF 12.50 at 1.25 and CHF 7.00 at 0.70).
++        expect(row.budget_cap_usd_micro).toBe(usd);
++        expect(row.budget_cap_chf_micro).toBe(CHF_8);
++        // The session's page and its meter (SpendBar reads `budgetCap`).
++        expect((await second.client.session(sessionId)).budgetCap).toEqual({
++          usdMicro: usd,
++          chfMicro: CHF_8,
++        });
++        // Its log's first line says the same figure.
++        const started = (await second.client.sessionEvents(sessionId)).find(
++          (e) => e.type === "session.started",
++        );
++        expect(started?.text ?? "").toContain("CHF 8.00");
++      } finally {
++        await settleSessions(second.rt);
++        await second.rt.close();
++      }
++      // W8j-rvchf-sessioncap: read again after a restart at a third rate, the cap is still the
++      // CHF it ran with (before: USD kept, so CHF 8.00 read CHF 4.48 or CHF 14.63).
++      const third = await compose(home, clock, laterRate, calls);
++      try {
++        expect((await third.client.session(sessionId)).budgetCap).toEqual({
++          usdMicro: laterUsd,
++          chfMicro: CHF_8,
++        });
++        const started = (await third.client.sessionEvents(sessionId)).find(
++          (e) => e.type === "session.started",
++        );
++        expect(started?.text ?? "").toContain("CHF 8.00");
++      } finally {
++        await settleSessions(third.rt);
++        await third.rt.close();
++      }
++    },
++    120_000,
++  );
++
++  it("a Start an earlier version kept with USD 10.00 only is read at 0.80 (CHF 8.00) and runs on CHF 8.00 at 1.25 (USD 6.40)", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-old-"));
++    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
++    const calls: string[] = [];
++    let projectId = "";
++    const first = await compose(home, clock, 0.8, calls);
++    try {
++      const { client, rt } = first;
++      const project = await client.createProject({ name: "Quote page", goal: "A note" });
++      projectId = project.id;
++      await addReady(client, project.id, "Write note A");
++      await restSubscription(rt, resetAt);
++      const agentId = (await client.agents())[0]?.id ?? "";
++      expect((await client.startSession({ agentId, projectId: project.id })).result).toBe("kept");
++      // As an earlier version stored it: the USD at the day's rate, no CHF figure.
++      const row = (
++        await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })
++      ).find((r) => r.kind === "subscription");
++      if (!row) throw new Error("no subscription row");
++      const limits = row.limits as { waiting?: Array<Record<string, unknown>> };
++      const waiting = (limits.waiting ?? []).map((w) =>
++        w.projectId === project.id
++          ? { ...w, kept: { by: "person", budgetUsdMicro: 10_000_000, at: clock.nowIso() } }
++          : w,
++      );
++      expect(waiting.some((w) => w.projectId === project.id)).toBe(true);
++      await rt.store.billingSource.update(row.id, row.version, {
++        limits: { ...limits, waiting } as never,
++      });
++    } finally {
++      await settleSessions(first.rt);
++      await first.rt.close();
++    }
++    const second = await compose(home, clock, 1.25, calls);
++    try {
++      const row = await startAtReset(second.rt, clock, projectId);
++      expect(row.budget_cap_chf_micro).toBe(CHF_8);
++      expect(row.budget_cap_usd_micro).toBe(6_400_000);
++    } finally {
++      await settleSessions(second.rt);
++      await second.rt.close();
++    }
++  }, 120_000);
++
++  it("a session started at 0.80 with CHF 8.00 that ended to wait: after a restart at 1.25 its page, Continue's figure and the session that goes on at the reset all hold CHF 8.00", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-wait-"));
++    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
++    const calls: string[] = [];
++    let projectId = "";
++    let sessionId = "";
++    const first = await compose(home, clock, 0.8, calls, true);
++    try {
++      const { client, rt } = first;
++      const project = await client.createProject({ name: "Quote page", goal: "A note" });
++      projectId = project.id;
++      await addReady(client, project.id, "Write note A");
++      const agentId = (await client.agents())[0]?.id ?? "";
++      const started = await client.startSession({
++        agentId,
++        projectId: project.id,
++        budgetChfMicro: CHF_8,
++      });
++      expect(started.result).toBe("started");
++      sessionId = started.session?.id ?? "";
++      await eventually(
++        async () =>
++          !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
++        "the session to end at the limit",
++        async () => (await client.session(sessionId)).status,
++        20_000,
++      );
++      await settleSessions(rt);
++      const ended = await client.session(sessionId);
++      expect(ended.budgetCap).toEqual({ usdMicro: 10_000_000, chfMicro: CHF_8 });
++      // The subscription's turn at its limit costs nothing.
++      expect(ended.spent.usdMicro).toBe(0);
++      expect(ended.waitBlock?.budgetLeft.chfMicro).toBe(CHF_8);
++    } finally {
++      await settleSessions(first.rt);
++      await first.rt.close();
++    }
++    const second = await compose(home, clock, 1.25, calls, true);
++    try {
++      const { client, rt } = second;
++      // While it waits, after the restart: the page, the meter and Continue's figure.
++      const waiting = await client.session(sessionId);
++      expect(waiting.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: CHF_8 });
++      expect(waiting.waitBlock?.budgetLeft).toEqual({ usdMicro: 6_400_000, chfMicro: CHF_8 });
++      // At the reset it goes on with the rest of its budget: CHF 8.00, USD 6.40 today.
++      const row = await startAtReset(rt, clock, projectId);
++      expect((row.plan as { startedBy?: { by?: string } }).startedBy?.by).toBe("continuation");
++      expect(row.budget_cap_chf_micro).toBe(CHF_8);
++      expect(row.budget_cap_usd_micro).toBe(6_400_000);
++    } finally {
++      await settleSessions(second.rt);
++      await second.rt.close();
++    }
++  }, 120_000);
++});
+diff --git a/packages/runtime/src/daemon/api-types.ts b/packages/runtime/src/daemon/api-types.ts
+index 97d3311f..c64dbd21 100644
+--- a/packages/runtime/src/daemon/api-types.ts
++++ b/packages/runtime/src/daemon/api-types.ts
+@@ -1574,7 +1574,15 @@ export const NOT_YOUR_AGENT_START = "That agent is not one of yours, so no sessi
+ export const StartSessionBody = z.object({
+   agentId: z.string(),
+   projectId: z.string().optional(),
++  /** The session budget in micro-USD (an API caller's); read as its CHF at the rate of the press. */
+   budgetUsdMicro: z.number().int().positive().optional(),
++  /**
++   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the session budget
++   * as the person typed it, in micro-CHF (the Start dialog sends this). It is the budget: the
++   * session runs on the USD it allows at the rate of the moment it starts, also when the start
++   * waits in line or is kept for a credential's reset. Wins over `budgetUsdMicro` when both come.
++   */
++  budgetChfMicro: z.number().int().positive().optional(),
+   trigger: z.enum(["manual", "remote"]).default("manual"),
+   reason: z.string().optional(),
+   /**
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index 3ee6a9b2..6d13533e 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -84,6 +84,7 @@ import {
+   type ReviewVerdict,
+   type StateStore,
+ } from "@forerunner/state";
++import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
+ import {
+   ensureInstallWrapKey,
+   openVault,
+@@ -369,7 +370,13 @@ import { dropStartMissed, noteStartMissed } from "../session/start-missed.ts";
+ import { taskReasonForStop } from "../session/stop-words.ts";
+ import { type TaskCheckDeps, callsOf as taskChangeCalls } from "../session/task-check.ts";
+ import { fileTaskProposal, syncTaskProposals } from "../session/task-proposal.ts";
+-import { fileFiredKeys, Scheduler, type StartRequest, startByOf } from "../session/triggers.ts";
++import {
++  fileFiredKeys,
++  Scheduler,
++  type StartRequest,
++  startBudgetAt,
++  startByOf,
++} from "../session/triggers.ts";
+ import { readInstallRecord } from "../setup/install-record.ts";
+ import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
+ import {
+@@ -1018,7 +1025,8 @@ export interface RuntimeApp {
+       projectId: string,
+       agentId: string,
+       opts: {
+-        budgetUsdMicro?: number;
++        /** w8j-start-truth (W8j-chf-queuedstart): the budget as typed, in micro-CHF. */
++        budgetChfMicro?: number;
+         continues?: string;
+         note?: string;
+         /** fixup-l4-starts-carried: the kept start's own id (chat's start, for its Undo). */
+@@ -4542,7 +4550,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       // A card's start names no budget when it runs with the project's session budget, as the
+       // Start dialog's default does: it is measured at that budget, as the dialog measures it.
+       const project = await store.project.get(req.projectId).catch(() => undefined);
+-      const budget = req.budgetUsdMicro ?? (project ? sessionCapNow(project.settings) : undefined);
++      const budget =
++        startBudgetAt(req, chfPerUsd())?.usdMicro ??
++        (project ? sessionCapNow(project.settings) : undefined);
+       const why = await startGateNow().refusalOf(
+         {
+           agentId: req.agentId,
+@@ -4638,7 +4648,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       // tonight" exactly as one started by the command (spec Q.12).
+       const cap = sessionCapNow(project?.settings);
+       // A start bound to an approved plan carries the filing session's cap (`syncPlanApprovals`).
+-      const budgetUsdMicro = req.budgetUsdMicro ?? cap;
++      // w8j-start-truth (W8j-chf-queuedstart, ADR 0008's amendment of 2026-12-04): a start that
++      // names the CHF typed runs on the USD it allows at the rate of now, whenever it was pressed,
++      // queued or kept (`startBudgetAt`); the session keeps that CHF as its cap.
++      const named = startBudgetAt(req, chfPerUsd());
++      const budgetUsdMicro = named?.usdMicro ?? cap;
+       const result = await runner.start({
+         agentId: req.agentId,
+         projectId: req.projectId,
+@@ -4647,6 +4661,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+         ...(startByOf(req) ? { by: startByOf(req) } : {}),
+         ...(req.continues ? { continues: req.continues } : {}),
+         budgetCapUsdMicro: budgetUsdMicro,
++        ...(named ? { budgetCapChfMicro: named.chfMicro } : {}),
+         // The approved plan's id from the inbox answer (`syncPlanApprovals`); never a bare true.
+         ...(req.planApproved ? { planApproved: req.planApproved } : {}),
+         // The person's note for this session reaches every task's brief (design §4.6).
+@@ -5269,7 +5284,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       await taskBilling.noteWait(wait.sourceId, projectId, agentId);
+       const kept = await keepStartAtReset(store, projectId, {
+         at: clock.nowIso(),
+-        ...(opts.budgetUsdMicro ? { budgetUsdMicro: opts.budgetUsdMicro } : {}),
++        ...(opts.budgetChfMicro ? { budgetChfMicro: opts.budgetChfMicro } : {}),
+         ...(opts.continues ? { continues: opts.continues } : {}),
+         ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
+         ...(opts.id ? { id: opts.id } : {}),
+@@ -5555,15 +5570,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+   const missKeptStart = async (
+     projectId: string,
+     agentId: string,
+-    kept: { by?: string | undefined; budgetUsdMicro?: number | undefined },
++    kept: { by?: string | undefined; budgetChfMicro?: number | undefined },
+     caller?: string,
+   ): Promise<boolean> => {
+     const gate = startGateNow();
++    // w8j-start-truth (W8j-chf-queuedstart): the kept CHF, measured at the rate of now.
++    const keptUsd = startBudgetAt(kept, chfPerUsd())?.usdMicro;
+     const why = await gate.moneyRefusal(
+       {
+         agentId,
+         projectId,
+-        ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
++        ...(keptUsd ? { budgetUsdMicro: keptUsd } : {}),
+       },
+       caller ?? (kept.by === "continuation" ? "continuation" : "kept start"),
+     );
+@@ -5571,7 +5588,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     await dropKeptStart(store, projectId).catch(() => undefined);
+     const project = await store.project.get(projectId).catch(() => undefined);
+     const left = await gate.monthLeftUsdMicro().catch(() => null);
+-    const budget = project ? (kept.budgetUsdMicro ?? sessionCapNow(project.settings)) : 0;
++    const budget = project ? (keptUsd ?? sessionCapNow(project.settings)) : 0;
+     // Only the month's cap's refusal is said this way (a removed project says nothing).
+     if (project && left !== null && budget > left && !removedProjectRefusal(project)) {
+       await noteStartMissed(store, projectId, {
+@@ -5700,7 +5717,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+           trigger: "budget_reset",
+           by: kept.by,
+           ...(kept.continues ? { continues: kept.continues } : {}),
+-          ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
++          // w8j-start-truth (W8j-chf-queuedstart): the CHF kept; the session runs on the USD it
++          // allows at the rate of now (before: the USD kept at the rate of the press).
++          ...(kept.budgetChfMicro ? { budgetChfMicro: kept.budgetChfMicro } : {}),
+           // A kept Start's note, as the person gave it to the Start dialog (quoted as data).
+           ...(kept.note ? { note: kept.note } : {}),
+           reason:
+@@ -6131,7 +6150,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+         if (!(await startKeptWhen(projectId))) return null;
+         const keptId = newId(clock.now());
+         const sentence = await continuations.keepStart(projectId, agent.id, {
+-          ...(budgetUsdMicro > 0 ? { budgetUsdMicro } : {}),
++          // w8j-start-truth (W8j-chf-queuedstart): kept as its CHF at the rate of the press.
++          ...(budgetUsdMicro > 0
++            ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
++            : {}),
+           id: keptId,
+         });
+         return sentence ? { sentence, keptId } : null;
+@@ -6485,7 +6507,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+               trigger: "manual",
+               by: "person",
+               ...(kept.kept.continues ? { continues: kept.kept.continues } : {}),
+-              ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
++              ...(kept.kept.budgetChfMicro ? { budgetChfMicro: kept.kept.budgetChfMicro } : {}),
+               // A kept Start's note, as the person gave it to the Start dialog (quoted as data).
+               ...(kept.kept.note ? { note: kept.kept.note } : {}),
+               reason: "your yes: your API key does the work until your subscription can again",
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 49742303..b664fa26 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -87,7 +87,7 @@ import {
+   taskReasonForStop,
+ } from "../session/stop-words.ts";
+ import type { StartRequest } from "../session/triggers.ts";
+-import { startByOf } from "../session/triggers.ts";
++import { startBudgetAt, startByOf } from "../session/triggers.ts";
+ import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
+ import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
+ import { createSetupRoutes } from "../setup/routes.ts";
+@@ -2080,7 +2080,16 @@ export function createDaemonApp(
+     });
+ 
+   app.get("/projects/:id/start-check", async (c) => {
+-    const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER);
++    // w8j-start-truth (W8j-chf-queuedstart): the dialog asks with the CHF typed; its USD is
++    // built at the day's rate here, as POST /sessions builds it (`startBudgetAt`).
++    const budget =
++      startBudgetAt(
++        {
++          budgetUsdMicro: intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER),
++          budgetChfMicro: intQuery(c, "budgetChfMicro", 0, Number.MAX_SAFE_INTEGER),
++        },
++        chf(),
++      )?.usdMicro ?? 0;
+     // L4-money-204: a task paused at a limit the person raised is ready before the check reads
+     // it (before, its card was read as "needs your answer" until the scheduler's next tick).
+     await rt.wakeLimitWaits();
+@@ -2332,6 +2341,18 @@ export function createDaemonApp(
+       return c.json({ ...NOT_YOURS, message: NOT_YOUR_AGENT_START }, 403);
+     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
+     await rt.wakeLimitWaits();
++    // w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget is
++    // the CHF typed (`budgetChfMicro`, the Start dialog's); the checks below measure the USD it
++    // allows at the rate of now, and every kept or queued start carries the CHF, so the session
++    // runs on that CHF at the rate of the moment it starts. An API caller's USD is read as its
++    // CHF at the rate of the press.
++    {
++      const named = startBudgetAt(body, chf());
++      if (named) {
++        body.budgetUsdMicro = named.usdMicro;
++        body.budgetChfMicro = named.chfMicro;
++      }
++    }
+     // w8-start-money (L4i-left-1): the one start check's first steps (`start-gate.ts`): Continue
+     // goes on with the rest of the earlier session's budget (refused when none is left), and a
+     // removed project starts nothing, before any yes for "Use API key" is written.
+@@ -2340,10 +2361,12 @@ export function createDaemonApp(
+         agentId: body.agentId,
+         projectId: body.projectId,
+         budgetUsdMicro: body.budgetUsdMicro,
++        budgetChfMicro: body.budgetChfMicro,
+         continues: body.continues,
+       });
+       if (pre.projectId) body.projectId = pre.projectId;
+       if (pre.budgetUsdMicro !== undefined) body.budgetUsdMicro = pre.budgetUsdMicro;
++      if (pre.budgetChfMicro !== undefined) body.budgetChfMicro = pre.budgetChfMicro;
+     }
+     // d1109-cred-screens (CS-3): the Start dialog's "Use API key" under "ask" or "wait" with the
+     // first choice out: the person's yes for this stop (the ask card's grant, by "start"; an open
+@@ -2394,7 +2417,7 @@ export function createDaemonApp(
+           trigger: "manual",
+           by: "person",
+           ...(kept.kept.continues ? { continues: kept.kept.continues } : {}),
+-          ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
++          ...(kept.kept.budgetChfMicro ? { budgetChfMicro: kept.kept.budgetChfMicro } : {}),
+           ...(kept.kept.note ? { note: kept.kept.note } : {}),
+           reason: "your yes in the Start dialog: your API key does the work until the stop ends",
+         } as StartRequest);
+@@ -2414,6 +2437,7 @@ export function createDaemonApp(
+         agentId: body.agentId,
+         projectId: body.projectId,
+         budgetUsdMicro: body.budgetUsdMicro,
++        budgetChfMicro: body.budgetChfMicro,
+         continues: body.continues,
+       },
+       yesForStop ? { yesForOther: true } : {},
+@@ -2496,6 +2520,9 @@ export function createDaemonApp(
+         reason: body.reason ?? "started from the app",
+         ...(body.note?.trim() ? { note: body.note.trim() } : {}),
+         ...(body.budgetUsdMicro ? { budgetUsdMicro: body.budgetUsdMicro } : {}),
++        // w8j-start-truth (W8j-chf-queuedstart): a start that waits in line runs on this CHF at
++        // the rate of the moment it starts.
++        ...(body.budgetChfMicro ? { budgetChfMicro: body.budgetChfMicro } : {}),
+       } as StartRequest);
+       let session: StartSessionView["session"] = null;
+       if (entry.result === "started") {
+diff --git a/packages/runtime/src/daemon/start-gate.ts b/packages/runtime/src/daemon/start-gate.ts
+index 5b1ecde4..0d0dfdd0 100644
+--- a/packages/runtime/src/daemon/start-gate.ts
++++ b/packages/runtime/src/daemon/start-gate.ts
+@@ -37,6 +37,7 @@ import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
+ import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
+ import { type Clock, ForerunnerError } from "@forerunner/platform";
+ import type { ProjectRow, StateStore } from "@forerunner/state";
++import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
+ import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
+ import type { StartCheck } from "../session/start-check.ts";
+ import type { StartCheckView } from "./api-types.ts";
+@@ -55,6 +56,11 @@ export interface GateRequest {
+   projectId?: string | undefined;
+   /** The session budget asked for; absent: the project's session budget. */
+   budgetUsdMicro?: number | undefined;
++  /**
++   * w8j-start-truth (W8j-chf-queuedstart): the same budget as the person typed it, in micro-CHF
++   * (`budgetUsdMicro` is what it allows at the rate of the press). A kept start keeps this figure.
++   */
++  budgetChfMicro?: number | undefined;
+   /** Continue: the earlier session this one goes on with. */
+   continues?: string | undefined;
+ }
+@@ -63,7 +69,9 @@ export interface GateRequest {
+ export interface GatePassed {
+   agentId: string;
+   projectId?: string | undefined;
+-  /** The budget asked for (or the rest of the earlier session's); absent: none given. */
++  budgetUsdMicro?: number | undefined;
++  /** w8j-start-truth (W8j-chf-queuedstart): that budget in micro-CHF, as typed (or left). */
++  budgetChfMicro?: number | undefined;
+   budgetUsdMicro?: number | undefined;
+   continues?: string | undefined;
+   /** The start check read for the refusals (null without a project). */
+@@ -105,7 +113,7 @@ export interface StartGateDeps {
+     keepStart(
+       projectId: string,
+       agentId: string,
+-      opts: { budgetUsdMicro?: number; continues?: string; note?: string; id?: string },
++      opts: { budgetChfMicro?: number; continues?: string; note?: string; id?: string },
+     ): Promise<string | null>;
+   };
+   /** The credential waits' wake: a stop that has ended lets a waiting session go on now. */
+@@ -354,6 +362,9 @@ export function createStartGate(deps: StartGateDeps): StartGate {
+         );
+       req.projectId ??= earlier.project_id ?? undefined;
+       req.budgetUsdMicro = left;
++      // w8j-start-truth (W8j-chf-queuedstart): the rest as CHF at the rate of now (the earlier
++      // session's cap is its CHF figure at this rate), kept as such if the start is kept.
++      req.budgetChfMicro = budgetChfOfUsd(left, chf());
+     }
+     // W15B-02: a removed project (its creation undone) starts nothing, before any yes is written.
+     if (req.projectId) {
+@@ -418,6 +429,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
+       agentId: req.agentId,
+       ...(req.projectId ? { projectId: req.projectId } : {}),
+       ...(req.budgetUsdMicro !== undefined ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
++      ...(req.budgetChfMicro !== undefined ? { budgetChfMicro: req.budgetChfMicro } : {}),
+       ...(req.continues ? { continues: req.continues } : {}),
+       check,
+       monthPause: pause,
+@@ -455,7 +467,13 @@ export function createStartGate(deps: StartGateDeps): StartGate {
+       if (!(passed.check.runnable.length > 0 || passed.check.oversized) || deps.frozen())
+         return null;
+       return deps.continuations.keepStart(passed.projectId, passed.agentId, {
+-        ...(passed.budgetUsdMicro ? { budgetUsdMicro: passed.budgetUsdMicro } : {}),
++        // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF typed (or left), so it runs at
++        // the reset on that CHF at the rate of then; a USD-only start keeps its CHF at now's rate.
++        ...(passed.budgetChfMicro
++          ? { budgetChfMicro: passed.budgetChfMicro }
++          : passed.budgetUsdMicro
++            ? { budgetChfMicro: budgetChfOfUsd(passed.budgetUsdMicro, chf()) }
++            : {}),
+         ...(passed.continues ? { continues: passed.continues } : {}),
+         ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
+         ...(opts.id ? { id: opts.id } : {}),
+diff --git a/packages/runtime/src/session/runner.ts b/packages/runtime/src/session/runner.ts
+index 015e06ba..4b51fecd 100644
+--- a/packages/runtime/src/session/runner.ts
++++ b/packages/runtime/src/session/runner.ts
+@@ -20,6 +20,7 @@ import {
+   type TaskStatus,
+   type WaitingTask,
+ } from "@forerunner/state";
++import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
+ import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
+ import {
+   REVIEW_RESUMED_EVENT,
+@@ -823,6 +824,13 @@ export interface SessionStartOptions {
+    */
+   handoverTest?: { seedTaskId: string };
+   budgetCapUsdMicro: number;
++  /**
++   * w8j-start-truth (W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04): the cap as the
++   * person typed it, in micro-CHF (`budgetCapUsdMicro` is what it allows at the rate of now). The
++   * session's row keeps it as the stored value; absent, the store keeps the USD's CHF at the day's
++   * rate.
++   */
++  budgetCapChfMicro?: number;
+   stepCap?: number;
+   wallClockMs?: number;
+   reserveShare?: number;
+@@ -992,7 +1000,7 @@ export interface SessionRunnerDeps {
+   continuation?: {
+     keep(
+       projectId: string,
+-      kept: { continues: string; budgetUsdMicro: number; at: string },
++      kept: { continues: string; budgetChfMicro: number; at: string },
+     ): Promise<boolean>;
+   };
+   /**
+@@ -1502,6 +1510,7 @@ export class SessionRunner {
+       // A row born with a plan says why (spec B.5): who asked for the session.
+       ...(startedBy ? { reason: "who asked for the session" } : {}),
+       budget_cap_usd_micro: opts.budgetCapUsdMicro,
++      ...(opts.budgetCapChfMicro ? { budget_cap_chf_micro: opts.budgetCapChfMicro } : {}),
+       step_cap: stepCap,
+       spent_usd_micro: 0,
+       steps: 0,
+@@ -1530,6 +1539,9 @@ export class SessionRunner {
+       ...(startedBy ? { by: startedBy.by } : {}),
+       ...(opts.continues ? { continues: opts.continues } : {}),
+       budgetCapUsdMicro: opts.budgetCapUsdMicro,
++      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the cap was set in, so its line reads the
++      // same figure at any later rate (the row's, which the store filled at the day's rate).
++      budgetCapChfMicro: session.budget_cap_chf_micro,
+       stepCap,
+       autonomy,
+     });
+@@ -4639,9 +4651,13 @@ export class SessionRunner {
+       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
+       const left =
+         opts.budgetCapUsdMicro - (row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro);
++      // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF left at the rate of now, so it goes
++      // on with that CHF whatever the rate at the reset (before: the USD left, which read another
++      // CHF figure after a restart at another rate).
++      const leftChf = budgetChfOfUsd(left, this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD);
+       if (persons && !stopping && left > 0)
+         goesOn = await this.deps.continuation
+-          .keep(project.id, { continues: session.id, budgetUsdMicro: left, at: clock.nowIso() })
++          .keep(project.id, { continues: session.id, budgetChfMicro: leftChf, at: clock.nowIso() })
+           .catch((e: unknown) => {
+             this.logger.warn("the continuation of a session was not kept", {
+               sessionId: session.id,
+@@ -4997,7 +5013,7 @@ export class SessionRunner {
+         : {}),
+       // d1109-selftasks-run: what the agent changed in its own task list.
+       ...(tasksChanged.length ? { tasksChanged } : {}),
+-      sessionCapChfMicro: usdToChfMicro(opts.budgetCapUsdMicro, rate),
++      sessionCapChfMicro: opts.budgetCapChfMicro ?? usdToChfMicro(opts.budgetCapUsdMicro, rate),
+       ...(plan?.workBudgetUsdMicro !== undefined
+         ? {
+             workBudgetChfMicro: usdToChfMicro(plan.workBudgetUsdMicro, rate),
+diff --git a/packages/runtime/src/session/triggers.ts b/packages/runtime/src/session/triggers.ts
+index b6873e99..3746822d 100644
+--- a/packages/runtime/src/session/triggers.ts
++++ b/packages/runtime/src/session/triggers.ts
+@@ -1,6 +1,7 @@
+ import { randomUUID } from "node:crypto";
+ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+ import { type Clock, errorMessage, join, log } from "@forerunner/platform";
++import { budgetAt } from "@forerunner/state/budget-chf";
+ import type { SessionTriggerKind } from "./runner.ts";
+ 
+ /**
+@@ -52,6 +53,22 @@ export function startByOf(req: Pick<StartRequest, "by" | "trigger">): StartBy |
+   return undefined;
+ }
+ 
++/**
++ * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget a start
++ * names, at `rate` CHF per USD: its CHF figure as typed and the USD that figure allows at the rate
++ * (`budgetAt`, the one helper every budget is read through). A start that names only USD (an API
++ * caller, a filing session's cap) keeps that USD, its CHF at the rate. Null when it names none.
++ */
++export function startBudgetAt(
++  req: Pick<StartRequest, "budgetUsdMicro" | "budgetChfMicro">,
++  rate: number,
++): { usdMicro: number; chfMicro: number } | null {
++  const usd = req.budgetUsdMicro ?? 0;
++  const chf = req.budgetChfMicro ?? 0;
++  if (!(usd > 0) && !(chf > 0)) return null;
++  return budgetAt({ budget_usd_micro: chf > 0 ? 0 : usd, budget_chf_micro: chf }, rate);
++}
++
+ export interface StartRequest {
+   agentId: string;
+   projectId?: string;
+@@ -87,6 +104,14 @@ export interface StartRequest {
+    * plan carries the cap of the session that filed it, so the plan is cut as the human saw it.
+    */
+   budgetUsdMicro?: number;
++  /**
++   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the session's
++   * budget as the person typed it, in micro-CHF. When set, it is the budget: the session runs on
++   * the USD it allows at the rate of the moment it starts (`startBudgetAt`), so a start that waits
++   * in line or for a reset keeps the CHF typed whatever the rate then; `budgetUsdMicro` beside it
++   * is only that figure at the rate of the press.
++   */
++  budgetChfMicro?: number;
+   /**
+    * The answered hooks approval this start acts on (ADR 0088; `late-approval.ts`): a human
+    * request a session filed for a tool call of its task and answered after that session
+@@ -239,6 +264,7 @@ function sameStart(a: StartRequest, b: StartRequest): boolean {
+     a.planApproved === b.planApproved &&
+     a.approvalRequestId === b.approvalRequestId &&
+     a.budgetUsdMicro === b.budgetUsdMicro &&
++    a.budgetChfMicro === b.budgetChfMicro &&
+     startByOf(a) === startByOf(b) &&
+     a.continues === b.continues
+   );
+diff --git a/packages/runtime/src/wiring/billing-pick.ts b/packages/runtime/src/wiring/billing-pick.ts
+index bdc46095..e0682871 100644
+--- a/packages/runtime/src/wiring/billing-pick.ts
++++ b/packages/runtime/src/wiring/billing-pick.ts
+@@ -20,6 +20,7 @@ import {
+ import type { Clock } from "@forerunner/platform";
+ import { errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
+ import type { BillingSourceRow, JsonObject, StateStore } from "@forerunner/state";
++import { BUDGET_FILL_CHF_PER_USD, budgetChfOfUsd } from "@forerunner/state/budget-chf";
+ import type { Vault } from "@forerunner/vault";
+ import { restUntil } from "../provider/usage-limit.ts";
+ import {
+@@ -1357,7 +1358,13 @@ export interface KeptStart {
+   by: "continuation" | "person";
+   /** The session it goes on with. */
+   continues?: string;
+-  budgetUsdMicro?: number;
++  /**
++   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget as the
++   * person typed it (a continuation's: the CHF its session had left), in micro-CHF. The session
++   * runs on the USD it allows at the rate of the moment it starts. A start an earlier version
++   * kept with USD only (`budgetUsdMicro`) reads as that USD at 0.80 (`BUDGET_FILL_CHF_PER_USD`).
++   */
++  budgetChfMicro?: number;
+   /** When it was kept (ISO). */
+   at: string;
+   /** A kept person start: the note the person gave the Start dialog (for every task's brief). */
+@@ -1390,12 +1397,16 @@ function keptOf(v: unknown): KeptStart | undefined {
+   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+   const k = v as Record<string, unknown>;
+   if (k.by !== "continuation" && k.by !== "person") return undefined;
++  const chf =
++    typeof k.budgetChfMicro === "number" && k.budgetChfMicro > 0
++      ? Math.round(k.budgetChfMicro)
++      : typeof k.budgetUsdMicro === "number" && k.budgetUsdMicro > 0
++        ? budgetChfOfUsd(k.budgetUsdMicro, BUDGET_FILL_CHF_PER_USD)
++        : 0;
+   return {
+     by: k.by,
+     ...(typeof k.continues === "string" ? { continues: k.continues } : {}),
+-    ...(typeof k.budgetUsdMicro === "number" && k.budgetUsdMicro > 0
+-      ? { budgetUsdMicro: k.budgetUsdMicro }
+-      : {}),
++    ...(chf > 0 ? { budgetChfMicro: chf } : {}),
+     at: typeof k.at === "string" ? k.at : "",
+     ...(typeof k.note === "string" && k.note.trim() ? { note: k.note } : {}),
+     ...(typeof k.id === "string" && k.id ? { id: k.id } : {}),
+diff --git a/packages/state/src/migrations/index.ts b/packages/state/src/migrations/index.ts
+index 743f8baa..dfaabfc2 100644
+--- a/packages/state/src/migrations/index.ts
++++ b/packages/state/src/migrations/index.ts
+@@ -14,6 +14,7 @@ import { MIGRATION_0009 } from "./0009-change-source-session.ts";
+ import { MIGRATION_0010 } from "./0010-task-spent-all.ts";
+ import { MIGRATION_0011 } from "./0011-task-claim-device.ts";
+ import { MIGRATION_0012 } from "./0012-budget-chf.ts";
++import { MIGRATION_0013 } from "./0013-session-cap-chf.ts";
+ import { createTableSql } from "./generate.ts";
+ import type { Migration } from "./types.ts";
+ 
+@@ -39,6 +40,7 @@ export {
+   MIGRATION_0010,
+   MIGRATION_0011,
+   MIGRATION_0012,
++  MIGRATION_0013,
+ };
+ 
+ const logger = log("state:migrations");
+@@ -57,6 +59,7 @@ export const MIGRATIONS: readonly Migration[] = [
+   MIGRATION_0010,
+   MIGRATION_0011,
+   MIGRATION_0012,
++  MIGRATION_0013,
+ ];
+ 
+ const MIGRATIONS_TABLE = "schema_migrations";
+diff --git a/packages/state/src/repos/index.ts b/packages/state/src/repos/index.ts
+index 4f38e24f..264a3d09 100644
+--- a/packages/state/src/repos/index.ts
++++ b/packages/state/src/repos/index.ts
+@@ -86,7 +86,7 @@ export interface Repos {
+ }
+ 
+ /**
+- * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project, task and
++ * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project, task, session and
+  * billing-source repositories read budgets and limits at: each builds the USD a budget or a
+  * limit allows from its CHF figure.
+  */
+@@ -99,7 +99,7 @@ export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = (
+     milestone: new MilestoneRepo(db, clock),
+     task: new TaskRepo(db, clock, finding, chfPerUsd),
+     run: new RunRepo(db, clock),
+-    session: new SessionRepo(db, clock),
++    session: new SessionRepo(db, clock, chfPerUsd),
+     event: new EventRepo(db, clock),
+     message: new MessageRepo(db, clock),
+     decision: new DecisionRepo(db, clock),
+diff --git a/packages/state/src/repos/session.ts b/packages/state/src/repos/session.ts
+index d78620b9..8e670e69 100644
+--- a/packages/state/src/repos/session.ts
++++ b/packages/state/src/repos/session.ts
+@@ -1,5 +1,6 @@
+ import type { Clock } from "@forerunner/platform";
+-import type { Database } from "../db/types.ts";
++import { budgetAt, budgetWrite } from "../budget-chf.ts";
++import type { Database, Row } from "../db/types.ts";
+ import { ENTITIES, type EntityDef } from "../schema.ts";
+ import type { JsonValue, RunRow, SessionRow, SessionStatus } from "../types.ts";
+ import { assertTransition, SESSION_TRANSITIONS } from "../workflow.ts";
+@@ -10,6 +11,7 @@ import {
+   Repository,
+   requireChangeReason,
+ } from "./base.ts";
++import type { StoreRate } from "./project.ts";
+ 
+ const TERMINAL: readonly SessionStatus[] = ["stopped", "completed", "failed", "killed"];
+ 
+@@ -33,13 +35,49 @@ export function isEmptyPlan(plan: unknown): boolean {
+  * not plan changes and carry none.
+  */
+ export class SessionRepo extends Repository<SessionRow> {
+-  constructor(db: Database, clock: Clock) {
++  constructor(
++    db: Database,
++    clock: Clock,
++    private readonly rate: StoreRate = () => null,
++  ) {
+     super(db, ENTITIES.session as EntityDef, clock);
+   }
+ 
++  /**
++   * w8j-start-truth (W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04): a session's cap is
++   * its CHF figure, `budget_cap_chf_micro`; every row read builds `budget_cap_usd_micro` from it at
++   * the store's rate of the day (`budgetAt`), so the session's page, its meter, Continue's figure
++   * and the budget stop all read the CHF the person typed, whatever the rate after a restart.
++   */
++  protected override decode(row: Row): SessionRow {
++    const s = super.decode(row);
++    if (!(s.budget_cap_chf_micro > 0)) return s;
++    const at = budgetAt(
++      { budget_usd_micro: s.budget_cap_usd_micro, budget_chf_micro: s.budget_cap_chf_micro },
++      this.rate(),
++    );
++    return at.usdMicro === s.budget_cap_usd_micro ? s : { ...s, budget_cap_usd_micro: at.usdMicro };
++  }
++
++  /** A write that names one cap figure stores the other (`budgetWrite`, at the day's rate). */
++  private capWrite<P extends Record<string, unknown>>(patch: P): P {
++    const usd = patch.budget_cap_usd_micro;
++    const chf = patch.budget_cap_chf_micro;
++    if ((typeof usd === "number") === (typeof chf === "number")) return patch;
++    const written = budgetWrite(
++      typeof usd === "number" ? { budget_usd_micro: usd } : { budget_chf_micro: chf as number },
++      this.rate(),
++    );
++    return {
++      ...patch,
++      budget_cap_usd_micro: written.budget_usd_micro,
++      budget_cap_chf_micro: written.budget_chf_micro,
++    };
++  }
++
+   override async insert(input: Record<string, unknown>): Promise<SessionRow> {
+     if (!isEmptyPlan(input.plan)) requireChangeReason(this.table, input);
+-    return super.insert(input);
++    return super.insert(this.capWrite(input));
+   }
+ 
+   /**
+@@ -68,7 +106,12 @@ export class SessionRepo extends Repository<SessionRow> {
+     extra: { set: string[]; params: unknown[] } = { set: [], params: [] },
+   ): Promise<SessionRow[]> {
+     if (patch.plan !== undefined) requireChangeReason(this.table, patch);
+-    return super.updateWhere(patch, whereSql, whereParams, extra);
++    return super.updateWhere(
++      this.capWrite(patch as Record<string, unknown>) as Partial<SessionRow>,
++      whereSql,
++      whereParams,
++      extra,
++    );
+   }
+ 
+   /** planned -> running with started_at. */
+diff --git a/packages/state/src/schema.ts b/packages/state/src/schema.ts
+index 26e60de6..4b2b0660 100644
+--- a/packages/state/src/schema.ts
++++ b/packages/state/src/schema.ts
+@@ -288,6 +288,11 @@ export const ENTITIES: Record<string, EntityDef> = {
+       text("reason", "Reason for the last change to the plan (versioned with author; spec B.5).", {
+         default: "",
+       }),
++      money(
++        "budget_cap_chf_micro",
++        "The session's budget as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth, ADR 0008's amendment of 2026-12-04). `budget_cap_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no cap.",
++        { default: 0 },
++      ),
+     ],
+     indexes: [{ columns: ["agent_id", "status"] }, { columns: ["project_id"] }],
+   },
+diff --git a/packages/state/src/types.ts b/packages/state/src/types.ts
+index 0fb9e85e..986111be 100644
+--- a/packages/state/src/types.ts
++++ b/packages/state/src/types.ts
+@@ -353,6 +353,11 @@ export interface SessionRow extends BaseRow {
+   headroom_saved_tokens: number;
+   /** Reason for the last change to the plan, set with the author (spec B.5). */
+   reason: string;
++  /**
++   * The cap as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth);
++   * `budget_cap_usd_micro` is rebuilt from it at the day's rate as the row is read (`budgetAt`).
++   */
++  budget_cap_chf_micro: number;
+ }
+ export type NewSession = New<SessionRow, "agent_id">;
+ 

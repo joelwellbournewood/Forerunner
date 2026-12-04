@@ -1,0 +1,44 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+/tmp/frbench/merge-w43a/home/data/projects/01a23f10-e1b8-71ac-97c8-c86f15720ebd/workspace
+Copy path
+.gitignore 165 B · just now
+AGENTS.md 1.5 KB · just now
+checks/
+check-that-index-html-styles-css-and-scr.md 244 B · just now
+CLAUDE.md 11 B · just now
+docs/
+architecture.md 297 B · just now
+data.md 245 B · just now
+decisions/
+2026-12-04-plain-static-page.md 638 B · just now
+README.md 421 B · just now
+overview.md 283 B · just now
+runbook.md 244 B · just now
+status.md 597 B · just now
+testing.md 234 B · just now
+index.html 419 B · just now
+README.md 111 B · just now
+script.js 1.2 KB · just now
+styles.css 387 B · just now
