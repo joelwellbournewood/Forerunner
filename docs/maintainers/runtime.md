@@ -13296,6 +13296,14 @@ plan cards and once more per card's start check on every poll, and GET /kill onc
 project. A write is never in such a scope, so a Redo is folded by the next GET. Test: real-daemon
 'one GET refreshes the estimates once' (two plan cards: 1, before 3; two stopped projects: 1,
 before 2; the next GET folds again).
+w8j-chf-budgets (W8i-mb-estscope): the read ends with its answer. What a GET starts inherits its
+`AsyncLocalStorage` store: an SSE stream's body (Hono's `streamSSE` answers at once and runs the
+body on) and a timer set during it. Such work reads later, and it reused the fold made when the
+GET answered: a stream left open priced every later frame from the estimates as they stood when it
+opened. `oneEstimateRead` marks its scope answered when `fn` settles, and `refreshEstimates` shares
+a fold only inside an unanswered scope. Test: test/estimate-read-scope.test.ts (a route added to
+the daemon's app, behind its token check and GET wrapper: an SSE stream open across a change
+folds again for its next frame, before 1 fold; a timer set during a GET folds for itself).
 
 **The offer names who worked on the repository and their last day (W8e-left-68 b).**
 `activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the

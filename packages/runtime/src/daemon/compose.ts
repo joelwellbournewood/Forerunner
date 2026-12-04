@@ -1288,7 +1288,9 @@ export interface RuntimeApp {
    * w8i-redo-minor-b (W8i-tc-tidy NB7): runs `fn` as one read of the store: the estimates are
    * refreshed at its first start check, plan card or reader and not again inside it (the daemon
    * wraps each GET in it). Before, GET /inbox refreshed them once for its plan cards and once per
-   * card's start check on every poll, and GET /kill once per stopped project.
+   * card's start check on every poll, and GET /kill once per stopped project. The read ends when
+   * `fn` settles (w8j-chf-budgets, W8i-mb-estscope): an SSE stream's body or a timer it started
+   * runs on after the answer and refreshes for itself.
    */
   oneEstimateRead: <T>(fn: () => Promise<T>) => Promise<T>;
   /**
@@ -2846,9 +2848,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * priced. A failure is logged; the figures then stay as they were.
    */
   // w8i-redo-minor-b (W8i-tc-tidy NB7): one refresh per read (a GET), whatever it prices.
-  const estimateReads = new AsyncLocalStorage<{ refreshed?: Promise<void> }>();
+  // w8j-chf-budgets (W8i-mb-estscope): the read ends with its answer. What the GET starts
+  // inherits the AsyncLocalStorage store (an SSE stream's body, which Hono runs on after it
+  // answers; a timer set during it): such work reads later and refreshes for itself. Before, a
+  // stream left open priced every later frame from the refresh made when it opened.
+  const estimateReads = new AsyncLocalStorage<{ refreshed?: Promise<void>; answered?: boolean }>();
   const refreshEstimates = async (): Promise<void> => {
-    const read = estimateReads.getStore();
+    const inRead = estimateReads.getStore();
+    const read = inRead && !inRead.answered ? inRead : undefined;
     if (read?.refreshed) return read.refreshed;
     const refreshed = (async () => {
       try {
@@ -2860,7 +2867,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (read) read.refreshed = refreshed;
     return refreshed;
   };
-  const oneEstimateRead = <T>(fn: () => Promise<T>): Promise<T> => estimateReads.run({}, fn);
+  const oneEstimateRead = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const read: { refreshed?: Promise<void>; answered?: boolean } = {};
+    try {
+      return await estimateReads.run(read, fn);
+    } finally {
+      read.answered = true;
+    }
+  };
 
   // Git host and the PR executor.
   const ghToken = await vault.get(SECRET_NAMES.github);
