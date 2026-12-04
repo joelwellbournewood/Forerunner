@@ -86,9 +86,10 @@ describe("the window check's job (desktop.yml)", () => {
     const job = yml.slice(yml.indexOf("\n  window:"));
     expect(job).toContain("needs: build");
     expect(job).toContain("runs-on: windows-latest");
-    // The build job uploads `desktop-${{ matrix.os }}`; the window job downloads Windows's.
-    expect(yml).toContain(["name: desktop-$", "{{ matrix.os }}"].join(""));
-    expect(job).toContain("name: desktop-windows-latest");
+    // The build job uploads `build-${{ matrix.os }}` (unchecked until every test job passed,
+    // W8i-rv8-redinstallers); the window job downloads Windows's.
+    expect(yml).toContain(["name: build-$", "{{ matrix.os }}"].join(""));
+    expect(job).toContain("name: build-windows-latest");
     expect(job).toContain("node scripts/desktop-window-check.mjs --exe");
     // A change to the script or to the stand-in it copies runs the workflow.
     expect(yml).toContain('"scripts/desktop-window-check.*"');

@@ -514,7 +514,9 @@ skipped `unavailable`, so a subscription at its cap and an API key at its limit 
 `unavailable` rather than real work booked to a stand-in). The plan allowance
 (`src/setup/plan-allowance.ts`, ADR 0044 item 8) is resolved most explicit first:
 `ComposeOptions.billing.planUsdMonthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`'s
-`subscription.planUsdMonthly` (what `fr setup` recorded), else `DEFAULT_PLAN_USD_MONTHLY`
+`subscription.planChfMonthly` at the day's rate (what Settings, the setup question or
+`fr setup --plan-chf-monthly` kept), else its `subscription.planUsdMonthly` (an operator's
+`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_USD_MONTHLY`
 (USD 50), so the caps' plan level always exists; a human-set value updates the row at the next
 compose, the default only fills a row that has none; `RuntimeApp.billing.planAllowance` and the
 compose log say which applies (`describePlanAllowance`). `RuntimeApp.billingSourceId` is the
@@ -827,10 +829,16 @@ on paste through `src/setup/validators.ts`, then stored in the vault by name; th
 order are the GitHub token, the Anthropic API key, the subscription token
 (`--subscription-token`, `FORERUNNER_SUBSCRIPTION_TOKEN`; skipped when the Anthropic step
 already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 0044) and, once a
-subscription source exists, the plan allowance (`--plan-usd-monthly`,
-`FORERUNNER_PLAN_USD_MONTHLY`; a positive number of USD per month, else the default USD 50;
-written to `config.json` as `subscription.planUsdMonthly` when given; a bad flag or
-environment value is a `validation` error before any credential is stored); the summary's
+subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
+question asks "Enter an amount of CHF" with the default in CHF at the run's rate,
+`planAllowanceQuestion(chfPerUsd)`, and takes "160", "160,50" or "CHF 160",
+`parsePlanChfMonthly`; `--plan-chf-monthly` the same; both kept as the CHF typed,
+`subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
+`chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
+`FORERUNNER_PLAN_USD_MONTHLY` are an operator's explicit USD, written as `planUsdMonthly` alone;
+else the default USD 50; a bad flag or environment value, or both flags at once, is a
+`validation` error before any credential is stored; test: `test/plan-allowance-route.test.ts`
+"w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed"); the summary's
 "Billing sources:" line names the sources the next start registers and the allowance with its
 origin; `--email <address>` and `--human-id <id>` name the human this install binds to on a
 shared store, written to `config.json` as `humanEmail` (lower case, format-checked) and
@@ -968,7 +976,8 @@ and the process exits with the requested code even if a step hangs.
 `POST /shutdown` (U-018, ADR 0094; the desktop shell's Quit) takes the same path over HTTP,
 which works on Windows where a process started without a console gets no SIGTERM: the route
 stops every run and the processes those runs started (`kill.stop("all")`, no `kill.json`
-written), answers 202, and after `SHUTDOWN_DELAY_MS` calls `onShutdown` (`DaemonServerOptions`),
+written), answers 202, waits for what Quit finishes and for each stopped session to write its
+end (`quit-ends.ts`, below), and after `SHUTDOWN_DELAY_MS` calls `onShutdown` (`DaemonServerOptions`),
 which `fr daemon` wires to the bounded shutdown above (exit 0). Without `onShutdown` the route
 answers 409. Test: `shutdown-route.test.ts`.
 
@@ -3991,7 +4000,13 @@ read 'Since then: "X" is paused by you.' under the result that said it);
 `writing-rules.test.ts`, `session-list.test.ts` and the composed `continuity-cancel.test.ts`,
 each "l4-starts-sessions, run L4"). The Overview's Last result gets "Since then: merged #2, #3
 and #4." (`mergedSinceLine` in `views.ts`) for the pull requests the session left open whose record
-says merged now.
+says merged now. The words are `mergedSinceWords(handoff, recordOf)` in `daemon/since-words.ts`, a
+module with no store import (only `loop/merge-mode.ts`), so the UI's fake daemon gives the same line
+from its own merge records (w8j-carried-rest, W8i-rv8-lastresultmerged: it gave none, so no UI case
+read the line for a pull request closed, merged, or merged through another since). Tests:
+`last-result-since.test.ts` (A closed and B merged, A's change reached main through B, both
+closed, both merged, nothing yet) and project-overview.test.tsx "the pull requests the session
+left: …" (the same three shapes through the Overview).
 
 **The tool (`mergePrTool`)** holds the rules for any caller: the PR head must be the record's
 commit (`head_moved` otherwise); **merge commits only** (`mergePullRequest(…, { sha, method:
@@ -5768,8 +5783,12 @@ moved and the card marked starts nothing) before it asks the scheduler
 (`scheduler.requestStart({ trigger: "message", planApproved: plan_id, budgetUsdMicro })`, the
 entry's id being the start's identity, ADR 0049) and then records the scheduler's answer
 (`started`, `queued`, `deferred`) and the `start_id`; `budgetUsdMicro` is the filing session's
-`budget_cap_usd_micro`, so the follow-up cuts the plan under the cap the human saw;
-`startSession` passes `req.planApproved` to the runner, which verifies it against the plan it
+`budget_cap_usd_micro`, so the follow-up cuts the plan under the cap the human saw, and
+`budgetChfMicro` its `budget_cap_chf_micro` (w8j-carried-rest, W8j-rvst-planapproval: the budget
+is the CHF set, `startBudgetAt` builds its USD at the rate the follow-up starts at, as the cloud
+runner's `inbox-trigger.ts` does; before, the USD alone went and was turned back into CHF a micro
+off; test plan-approval-daemon.test.ts "w8j-carried-rest, wave 8: the approved plan runs on the
+CHF the filing session was set to", CHF 7.500002 at 1.25); `startSession` passes `req.planApproved` to the runner, which verifies it against the plan it
 computes. Of several approved plans of one project in a sync only the newest filed is started;
 the older ones are `superseded` (`superseded_by` the started request, an audit row, no start). `reject`
 records `rejected` and starts nothing (the tasks stay `ready`; the next session proposes them
@@ -13544,6 +13563,22 @@ Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8: a store an earlier version 
 the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved reads the
 CHF typed".
 
+**A monthly job's default run cap is CHF (w8j-carried-rest, W8j-chf-jobdefaults; ADR 0008's
+amendment "a monthly job's default run cap is CHF").** With no run cap set the calibration ran on
+USD 10 and the handover test on USD 5, so Settings said CHF 12.50 and CHF 6.25 at 1.25. The
+defaults are `DEFAULT_CALIBRATION_RUN_CHF` (8, jobs/calibration.ts) and `DEFAULT_HANDOVER_RUN_CHF`
+(4, jobs/handover.ts); `jobDefaultUsdMicro(chf, rate)` builds their USD at the day's rate (at 0.80
+without one, so `DEFAULT_CALIBRATION_SETTINGS.budgetUsdMicro` is still 10_000_000).
+`calibrationSettingsOf` and `handoverSettingsOf` use it for a value with no cap (the missing-value
+path included). settings-view's `withRunChf(value, defaultChf, rate)` sends `budget_chf` (the
+default when none is set) and `budget_usd` at the rate on both rows, so the dialog
+(`runChfInitial(value, defaultChf)` in apps/ui SettingsFields.tsx) opens at the CHF and sends the
+USD of the CHF typed at the day's rate; the calibration row's description names CHF 8.00 at every
+rate. The calibration session's `budgetChfMicro` is `calibrationRunChfMicro(prefs)`, the CHF as
+set (before, the USD at the rate turned back). Test: real-daemon.test.ts "w8j-carried-rest, wave
+8: the monthly jobs' default run caps are CHF" (0.70, 0.80, 1.25: Settings' rows and description,
+and the caps `calibrationSettingsOf` and `handoverSettingsOf` give).
+
 **The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
 compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
 `sessionCapFromSettings` with the day's rate and, for a project with no session budget,
@@ -13773,12 +13808,31 @@ was never finished and its card kept "Taking the work out: the answer comes in a
 answered cards, so the reads grew with the project's history. Test: pr-answers-takeout.test.ts "w8i-redo-minor-a,
 wave 8: a take-out cut short is found however many tasks were merged through" (2001 merged-through tasks).
 
+**The sync reads only the cards written since its last read (w8j-carried-rest, W8i-ma-syncpage, 2026-12-04).**
+`answeredPrCards` still read every answered decision card the person ever had, at every approvals sync (each
+answer, the poll, a start). Now it reads `HumanRequestRepo.answeredDecisions(humanId, { since, after, limit })`:
+the cards written at or after the daemon's watermark, in write order (`updated_at`, `id`), keyset paged (a card
+written while the pages are read is read again at the end; the last read counts). The watermark
+(`PrAnswersDeps.since`, `answeredCardsWatermark()`, one per composed runtime, in memory) becomes the newest
+`updated_at` seen less `WATERMARK_MARGIN_MS` (five minutes, for a slow transaction or another computer on the
+store whose clock is a little behind), and never passes a card the sync left for the next one: an answer whose
+apply threw, a cut take-out whose re-ask failed or that this process is still asking (nothing wrote those, so
+their `updated_at` caps it). A card's answer and every mark applied to it write the row, so a card that needs the
+sync is always read. The first sync after a start (`at` null) and a one-shot read every card, so a take-out a crash
+cut short is still found. A card whose last write is older than the watermark less the margin (a clock more than
+five minutes behind) waits for the next start. The other answer syncs (`person-questions.ts`, `task-proposal.ts`,
+`repo-create.ts`) still read the person's answered cards their own way. Tests: pr-answers-page.test.ts (450 old
+applied cards: the first sync reads them, a later one only the card answered since; a cut take-out among old
+cards found by the first sync, and asked again at the next sync when GitHub did not answer; a composed daemon
+whose watermark passed a card, and the next start's first sync applying it); state suite "answeredDecisions"
+(SQLite and Postgres).
+
 ## Quit during a push or a sync (w8j-quit-wait, 2026-12-04)
 
 **A push Quit cuts short is kept, finished at the next Start and never said done (W8i-ma-quitpush,
 never cut).** `TaskExecutor.execute`'s context carries `keepResult(result | null)`: the runner
-keeps the given result on its Run row for the review-only pass (`keepForReview`; nothing without
-a critic) and drops what it kept on null (`dropKeptForReview`, the Run row it last kept). The PR
+keeps the given result on its Run row for the review-only pass (`keepForReview`, with or without
+a critic: see below) and drops what it kept on null (`dropKeptForReview`, the Run row it last kept). The PR
 executor calls it ahead of the push and again when the push ends (capabilities.md, "The work is
 kept ahead of its push"). Before, Quit's stop released the task's claim while `git push` went
 on; a push that went through was dropped by the runner (`recordMove`), and one the end of the
@@ -13792,6 +13846,38 @@ short" (the push held at a pre-receive hook, `POST /shutdown`, the hold file and
 on disk while it is held, the push cut, a restart on the same home: no task row, Last result,
 Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
 and opens its one pull request).
+
+**A push GitHub refused after a stop takes the refused-push path (w8j-carried-rest,
+W8j-rvquit-failedpush, never cut: money).** The PR executor keeps a push's work as cut short
+only when git was ended by a signal or the connection was cut (`pushCutShort`, capabilities.md);
+GitHub's refusal returns the refused-push result (`failed` with git's words, or `needs_human`
+with the work kept for an access refusal), marked `pushRefused`. Quit's stop had already given
+the task back (Ready, no claim), so the runner read the session as stopped and threw `killed`:
+the task went back to Ready ('Forerunner was closed during "X". It is ready again.') beside
+'"X" failed: Forerunner could not push ...', and the next Start ran the specialist again (paid
+twice) for a push GitHub refused again. Now `settleRefusedPush` applies the result when the task
+is still as the stop left it: `failed` with its card (Try again, Mark done anyway, Cancel task),
+or `needs_human` with its card and the kept branch; the session still ends as stopped, its stop
+line names no task, and its result lists the failed task. Test: real-daemon.test.ts "Quit during
+the push and GitHub refuses it" (nothing kept, the task failed with GitHub's words and one card,
+no "ready again", the next Start makes no specialist or critic call; it failed before with
+'expected "ready" to be "failed"').
+
+**With no critic set, a push Quit cut short is finished too (w8j-carried-rest,
+W8j-rvquit-nocritic, never cut: money).** The runner's `keepResult` returned at once with no
+critic (`if (!this.deps.critic) return;`) and `reviewOnlyResult` ran only with one, so in a
+runner composed without a critic (an engine world; the daemon always composes one) a task whose
+push Quit cut short was run again at the next Start and its specialist paid twice. Now the result
+is kept with or without a critic, and `reviewOnlyResult` takes it with none: the task goes to
+`in_review` as after any run with no critic, `openOrKeepWaiting(..., "start")` pushes the kept
+work and opens its pull request ('"X" has its pull request #N now.'; GitHub still away keeps it,
+with its line, for the next Start's opener), and what was kept is dropped (`dropKeptForReview`),
+also after an ordinary run with no critic, so nothing takes it up again. "The critic goes on with
+the review" (`REVIEW_RESUMED_EVENT`) is said only with a critic. Test:
+quit-kept-no-critic.test.ts (an executor that keeps its result ahead of the push as the PR
+executor does, Quit during the push, the push cut: the next Start makes no specialist call, opens
+the pull request once, the task is in review with its `pr_url`, nothing stays kept, one ledger
+row; it failed before with nothing kept).
 
 **Quit finishes a push or a sync first and says so (W8i-cm-quitwait).** `daemon/closing.ts`
 (`createFinishing`, `rt.finishing`) counts what Quit waits for: a push to GitHub (the PR
@@ -13847,6 +13933,56 @@ wave 8 (fixup)" (a card's Take this work out answered, the approvals sync held, 
 now, the process is asked to end only once GitHub let the push through, and the one take-out
 pull request is open with its sentence).
 
+**Quit waits for a merge, a new repository, the plan's documents and a take-out, and says what
+Quit now leaves (w8j-carried-rest, W8j-rvquit-heldwrites).** The four GitHub writes the paragraph
+above left held (at most 8 s, no word) are counted now, each under a kind of its own in
+`closing.ts` (`FinishingKind`; `FINISHING_ORDER` says which one `/health` names when several run:
+push, merge, merge_again, repo, docs, take_out, sync), with a closing line and a true Quit now
+line:
+- `merge`: a Merge pressed in the app on a task's pull request (`ProjectPullRequests.background`
+  through its `whileMerging` dep) and the Inbox's merge (`syncPrAnswers`' `mergeApproved`,
+  wrapped in compose). Its approval is on the merge record, so a cut one is finished after the
+  next start ("Quitting now stops the merge; Forerunner finishes it when it starts."). Quit's stop
+  (`kill.stop`) still ends the merge step after GitHub's call returns, so the record waits
+  (`waiting_checks`) until the next start's `resumeAtStart` or `retryWaiting` reads it merged on
+  GitHub; a merge that had not reached GitHub when Quit came is stopped by it and finished the same
+  way. A person's merge never waits for checks (`waitMs` 0 without a session), so Quit waits for one
+  GitHub call per record.
+- `merge_again`: a docs or take-out pull request merged as it is (`mergeAsIs`), which nothing
+  records: "Quitting now stops the merge: press Merge again once Forerunner has started."
+- `repo`: the `repo.create` an answer runs (`RepoProposals.sync`, `whileCreating`). The project
+  carries `REPO_CREATING_SETTING` (`repo_creating`: the full name asked for) from before the call
+  until `RepoCreator` links it. A create GitHub refuses (it answered) clears the mark; one that never
+  answered keeps it. A retry with the mark for the same name whose create GitHub refuses takes up
+  the repository GitHub has under that name (`getRepo`) instead of the "already exists" sentence,
+  and `pushWorkspace(..., adopted)` pushes the workspace only when the repository has no branch yet.
+  A repository of that name without this project's mark (the person's own) is still refused. A cut
+  answer stays unapplied and the next start's approvals sync finishes it ("Quitting now stops it;
+  Forerunner finishes the repository when it starts.").
+- `docs`: the first plan's documents (`IntakeService.sendDocs`, `whileWritingDocs`). The approval
+  writes `DOCS_SENDING_KEY` (`docs_sending_at`) on the card inside its transaction; recording the
+  outcome replaces it with `docs`. `resumeCutDocs` (called, not awaited, at a start with
+  `recoverSessions`) sends every approved card that still has the mark and no `docs` again;
+  `writeDocsAsPullRequest` reuses the open pull request on the intake branch whose hidden mark names
+  the project when GitHub refuses a second one ("Quitting now stops it; Forerunner sends the
+  documents again when it starts.").
+- `take_out`: Take this work out on a Tasks row (`POST /tasks/:id/take-out`), counted instead of
+  held: "Quitting now stops it: press Take this work out again once Forerunner has started."
+`/shutdown`'s `finishing` and `GET /health`'s `closing.finishing` carry the new kinds; the desktop
+shell shows `line` and `quitNow` as they come (no shell change). Tests: closing.test.ts "names a
+merge, a new repository, ..."; shutdown-route.test.ts "waits for a Take this work out pressed on
+a Tasks row ... and says so" (changed for the design: it said `finishing: null`); intake.test.ts
+"w8j-carried-rest: Quit and the first plan's documents" (the docs pull request held at GitHub:
+`docs` named and waited for; a write cut after GitHub opened the pull request, then a second
+daemon on the same store: the card names that one pull request, never a second);
+repo-create.test.ts "w8j-carried-rest: Quit and the repository the Inbox's answer creates" (the
+create held: `repo` named and waited for, linked and pushed; a create cut after GitHub made the
+repository, then the next start on the same store: linked, pushed, card `created`, no warning; a
+same-named repository without the mark still refused); apps/ui/test/real-daemon.test.ts
+"w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app" (a task's merge and a docs
+merge held at GitHub: `merge` and `merge_again` named, the process asked to end only once GitHub
+merged it, and the next start's `retryWaiting` records the task's merged).
+
 **What a restart says of work Quit left kept (w8j-quit-wait, bench walk).** The start's own
 recovery (`recoverInterruptedSessions`, `endDeadSession` with `keptHere`) names a task whose
 runs kept its work on this computer for its review (`reviewWaitsFor`: its latest work run keeps a
@@ -13862,3 +13998,28 @@ it: a person's Stop of a dead session and another computer's session (server.ts)
 its work kept says so" and "a task a crash left with its work kept is named once"; the real-daemon
 "Quit during 'Being reviewed'" case (now also: no specialist call at the next Start) and
 review-hard-end.test.ts read the new words.
+
+**Quit writes the end of each session it stops before the process ends (w8j-carried-rest,
+W8j-quit-interrupted).** `daemon/quit-ends.ts`. `POST /shutdown` reads the work sessions it stops
+before `kill.stop` unregisters their runs (`sessionsQuitStops`: this install's agents' running,
+paused or planned rows of this device with a run registered here, an intake excluded, each with
+the scheduler's `activeStart` id); after `settled()` it waits for each to end
+(`endQuitStoppedSessions`: its row left running and its start no longer the agent's active one,
+at most `SESSION_END_AT_MOST_MS`, 8 s) before `SHUTDOWN_DELAY_MS` and `onShutdown`. One still
+open then is ended here as stopped by Quit (`endDeadSession` with `stopReason: "quit"`,
+`taskReasonForStop("quit")`, `quitEndSummary`: "Stopped: Forerunner was closed.", design §4.9,
+plus the tasks it put back and the kept-here sentence) and its `session.ended` event is emitted,
+so the restart's recovery finds nothing running. Before, the process was asked to end 100 ms
+after the push was through while the stopped session still wrote its end; `fr daemon`'s close
+closed the store under it, the row stayed running, and the restart said "Interrupted: Forerunner
+closed while this session ran." and posted "Your last session was interrupted when Forerunner
+closed." of a Quit (the bench: the process gone 0.5 s after GitHub took the push). "Interrupted"
+stays the words of a crash, a power cut and Quit now (the shell ends the process; nothing here
+runs). Tests: session-recovery.test.ts "w8j-carried-rest, wave 8: Quit writes the end of the
+session it stops" (a clean Quit whose run writes its end 0.6 s after the stop: the row is ended
+before `onShutdown`, the restart posts no interrupted Update; a run that never writes its end:
+ended here as stopped by Quit, its task ready with "Forerunner was closed"); real-daemon.test.ts
+"w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit" (the push held
+at GitHub, the session's end slowed by 1.5 s, the runtime closed at once on `onShutdown` as `fr
+daemon` does; after the restart the Last result, the Sessions row, the Inbox and the session's
+log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull request is open).

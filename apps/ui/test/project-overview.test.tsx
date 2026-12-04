@@ -866,6 +866,68 @@ describe("the Overview's Last result is true now (C-54, design §5 rule 4)", () 
       "Indexed the docs and opened a PR for the search box.",
     );
   });
+
+  // w8j-carried-rest, wave 8 (W8i-rv8-lastresultmerged, never cut): the session left two
+  // reviewed pull requests; since then one was closed and the other merged (the first one's
+  // change reached main through it), or both were closed. The Last result keeps the session's
+  // words and says under them what is true now (the daemon's `mergedSinceWords`); before, the
+  // fake daemon gave no such line, so no UI case read it.
+  it.each([
+    {
+      shape: "#12 closed, #13 merged",
+      a: {
+        state: "left_to_you",
+        last_outcome: "closed",
+        sentence: "#12 was closed without merging.",
+      },
+      b: { state: "merged", last_outcome: null, sentence: "#13 was merged." },
+      line: "Since then: merged #13. #12 was closed without merging.",
+    },
+    {
+      shape: "#12's change reached main through #13",
+      a: {
+        state: "merged",
+        last_outcome: "merged_through",
+        sentence: "#12 was closed, but its change reached main through #13.",
+      },
+      b: { state: "merged", last_outcome: null, sentence: "#13 was merged." },
+      line: "Since then: merged #13. #12's change reached main through #13.",
+    },
+    {
+      shape: "both closed",
+      a: {
+        state: "left_to_you",
+        last_outcome: "closed",
+        sentence: "#12 was closed without merging.",
+      },
+      b: {
+        state: "left_to_you",
+        last_outcome: "closed",
+        sentence: "#13 was closed without merging.",
+      },
+      line: "Since then: #12 and #13 were closed without merging.",
+    },
+  ] as const)("the pull requests the session left: $shape", async ({ a, b, line }) => {
+    const harness = createHarness();
+    const session = harness.daemon.state.sessions.find((s) => s.id === "sess_1");
+    if (!session) throw new Error("no sess_1");
+    session.handoff = {
+      merges: [
+        { task_id: "task_1", status: "left_to_you" },
+        { task_id: "task_2", status: "left_to_you" },
+      ],
+    };
+    const merges = harness.daemon.state.taskMeta.merges;
+    merges?.set("task_1", { approval: "none", pr_number: 12, ...a });
+    merges?.set("task_2", { approval: "none", pr_number: 13, ...b });
+    renderApp("/projects/proj_atlas", harness);
+    const since = await screen.findByTestId("last-result-since");
+    expect(
+      within(since)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toContain(line);
+  });
 });
 
 /**

@@ -2769,7 +2769,7 @@ function withModeEffort(
  */
 function personsSession(plan: unknown): boolean {
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
-  const by = ((plan as { startedBy?: { by?: unknown } }).startedBy ?? {}).by;
+  const by = (plan as { startedBy?: { by?: unknown } }).startedBy?.by;
   return by === "person" || by === "continuation";
 }
 

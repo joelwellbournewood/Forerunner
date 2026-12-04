@@ -2845,6 +2845,11 @@ order, as the live model does (`testenv/test/bench-role-player.test.ts`); the fa
 `POST /__test/hold-sessions {hold}` keeps the sessions it starts running until they are stopped
 (reset clears it), so `apps/ui/e2e/session.spec.ts` "Stop now asks once" always clicks Stop now
 (before, a session that ended first sent it down an "already Done" branch under load).
+`GET /__test/streams` counts the open install-wide `/events` streams and `POST
+/__test/end-streams` ends them, as a stopped daemon's process does (w8j-carried-rest,
+W8i-rv8-connectedpill): `apps/ui/e2e/connection.spec.ts` waits for an open stream, refuses every
+request of the page with `page.route(..., abort("connectionrefused"))`, ends the streams and
+reads the header's pill ("not connected", then "connected" once the route is lifted).
 
 `scripts/bench/` starts the real daemon (`fr daemon` on an isolated `FORERUNNER_HOME`) and the
 real UI dev server, and gives Playwright scripts a recorder (`recorder.cjs`: `openApp`, `step`
@@ -3855,6 +3860,82 @@ and the run fails when either fails. scripts/desktop-workflow.test.ts reads the 
 build job's steps in order, without a unit test suite, and job `ui-unit`'s matrix, timeout and two
 steps. It failed before the change ("no job ui-unit in desktop.yml"). The window job still needs
 only `build`.
+
+## The Last result's merged and closed line in the fake daemon (w8j-carried-rest, 2026-12-04)
+
+W8i-rv8-lastresultmerged: the fake daemon's project summary built its "Since then" lines only from
+the tasks that moved on (`sinceLines`), so a session that left two pull requests, one closed and
+one merged since, read in the UI as if both still waited. It now appends the daemon's own
+`mergedSinceWords` (`@forerunner/runtime/daemon/since-words`) over `state.taskMeta.merges`: a test
+sets the session's `handoff.merges` and each task's merge record (`state`, `last_outcome`,
+`pr_number`, `sentence`) and the Overview reads the line the real daemon says. Tests:
+project-overview.test.tsx "the pull requests the session left: #12 closed, #13 merged", "…: #12's
+change reached main through #13" and "…: both closed" (they failed before: no
+`last-result-since` list), with the words pinned in packages/runtime/test/last-result-since.test.ts.
+
+## A red Desktop app run has no installers (w8j-carried-rest, 2026-12-04)
+
+W8i-rv8-redinstallers: since the change above the build job uploaded `desktop-<os>` itself, so a
+run whose UI unit tests failed (or whose window check failed) still carried installers, while the
+setup guide ("Trying a build before it is released") says "A red run has no installers". The
+build job now uploads its installers as `build-<os>` (the window job installs
+`build-windows-latest`). Job `installers` needs `build`, `ui-unit` and `window` and has no `if:`
+of its own, so it runs only when all three passed: `actions/upload-artifact/merge@v4` renames each
+`build-<os>` to `desktop-<os>` on GitHub's side (nothing is rebuilt, `delete-merged: true`). Job
+`drop-unchecked` needs the same three and runs with `always()` when any of them did not succeed
+(failed, cancelled or skipped): with `permissions: actions: write` it lists the run's artifacts
+and deletes every `build-*` one, so a red or cancelled run keeps no installer. The window check's
+screenshots (`desktop-window-check`) stay. Job time is as before: `installers` and
+`drop-unchecked` take a minute after the last test job. scripts/desktop-workflow.test.ts pins the
+names, the needs and the condition (six cases; they failed before the change), and the setup
+guide names the artifacts the run has (`desktop-ubuntu-22.04`, not `desktop-ubuntu-latest`).
+Only a run on GitHub shows the deletion; the session lead's final check pushes a scratch branch
+with a failing UI unit test and sees no `desktop-*` or `build-*` artifact on it.
+
+## A Quit that ends the process while the session writes its end (w8j-carried-rest, 2026-12-04)
+
+W8j-quit-interrupted: on the bench, Quit waited for a held push, the process was gone half a
+second after GitHub took it, and the restart said the session was "Interrupted". In a test the
+session's end is quick enough to beat the old 100 ms delay, so the real-daemon case
+(real-daemon.test.ts "w8j-carried-rest: Quit that waited for a push ends its session as stopped
+by Quit") slows the end the way a fuller store does: it wraps `rt.store.session.setStatus` to
+wait 1.5 s for that session's end (any status but `running`), and its `onShutdown` closes the
+runtime at once (`rt.close()`), as `fr daemon` does before it exits. The restart then reads the
+Last result, the Sessions row, the Inbox and the session's log through the UI client. It failed
+before the fix ("expected 'Interrupted: Forerunner closed' to be 'Stopped: Forerunner was
+closed'"). The runtime cases in session-recovery.test.ts do the same with a registered kill
+controller whose abort writes the end 0.6 s later (a clean Quit) or never (a stuck run, ended by
+`endQuitStoppedSessions` with a 300 ms bound); the first failed before the fix with the row still
+`running` when `onShutdown` ran. Use the same shape for anything else the process must write
+before it ends: slow the write in the test, end the process as the CLI does, and read the restart.
+
+## A GitHub write held, and one cut by a daemon that ends (w8j-carried-rest, 2026-12-04)
+
+W8j-rvquit-heldwrites: a case about what Quit waits for holds the real GitHub call in flight:
+`vi.spyOn` on the host instance the daemon was composed with (`createRepo`, `createPullRequest`,
+`mergePullRequest`) awaits a gate, then calls the real method. The case then answers through
+`POST /shutdown` and `GET /health` on a second `createDaemonApp(rt, { onShutdown })` and records
+whether `onShutdown` came before or after it opened the gate. `/shutdown` stops every run
+(`kill.stop`), and its stop stays on that runtime: compose a runtime per Quit, never two Quits on
+one. A cut that a process end leaves (Quit now, a crash) is a call that never returns: the spy
+calls the real method, then awaits a promise the case rejects only in `finally`. The next start
+is a second runtime composed on the same home and file store (`sqlite:<home>/state.sqlite`)
+while the first still waits; the case asserts on it, closes it, then rejects the first one's call
+and closes the first. Cases: intake.test.ts and repo-create.test.ts "w8j-carried-rest: Quit
+and ...", and real-daemon.test.ts "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the
+app".
+
+## A push cut short versus a push GitHub refused (w8j-carried-rest, 2026-12-04)
+
+W8j-rvquit-failedpush: the w8j-quit-wait cases cut the held push by making the pre-receive hook
+exit 1, which is GitHub's refusal ("pre-receive hook declined"), not a cut. Since only a cut push
+is kept (`pushCutShort`), a case about a cut push makes the push's git end by a signal: it wraps
+`GitOps.prototype.push` with `vi.spyOn` and, once the case cuts the push, throws the error
+`GitOps.must` throws for a git ended by a signal (`details: { code: null, signal: "SIGKILL" }`).
+Restore the spy in `finally`. Do not kill git's process from the hook (`kill -9 $PPID` gives the
+connection-cut words on Linux, but nothing on Windows says it does the same). A case about a
+refused push keeps the hook's `exit 1`. Both shapes are in real-daemon.test.ts "w8j-quit-wait,
+wave 8: a push Quit cuts short" and in pr-executor.test.ts.
 
 ## This computer's copy cases on a slow runner (w8i-redo-tests, 2026-12-03)
 

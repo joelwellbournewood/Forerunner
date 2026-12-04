@@ -27,7 +27,6 @@ import type {
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
 import { budgetAt } from "@forerunner/state/budget-chf";
-import { isClosedRecord, MERGED_THROUGH, throughNumberOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
   DEFAULT_LADDER,
@@ -155,6 +154,7 @@ import {
   sessionSpends,
   spentOf,
 } from "./session-list.ts";
+import { mergedSinceWords, type SinceMergeRecord } from "./since-words.ts";
 import { loadTaskDisplayContext, runOrder, taskDisplay, taskHeldWork } from "./task-display.ts";
 import { agentChangeLine, isPausedByPerson, plainPlurals, withoutIds } from "./task-words.ts";
 
@@ -481,55 +481,17 @@ export function milestoneView(m: MilestoneRow): MilestoneView {
   };
 }
 
-/**
- * "Since then: merged #2, #3 and #4." (merge-in-app, design §5 rule 4): the pull requests a
- * session left open (its handoff's merges) whose merge record says merged now, so the Overview
- * does not keep "Left 3 reviewed pull requests for you to merge" as if nothing happened since.
- */
+/** `mergedSinceWords` over the store's merge records of the session's handoff. */
 async function mergedSinceLine(store: StateStore, handoff: unknown): Promise<string[]> {
   const merges = (handoff as { merges?: unknown } | null)?.merges;
   if (!Array.isArray(merges)) return [];
-  const numbers: number[] = [];
-  // L4e-left-6 (l4-github-carried): a pull request closed on GitHub whose change reached main
-  // through another's merge is not "merged"; it is said as what happened to it.
-  const through: string[] = [];
-  // L4i-left-9: a pull request the session left that was closed without merging since (Close
-  // on the Overview, a Cancel, a close on GitHub) is said as what happened to it; before,
-  // "Left 2 reviewed pull requests for you to merge." stood with no word of the closed one.
-  const closed: number[] = [];
+  const records = new Map<string, SinceMergeRecord>();
   for (const m of merges as { task_id?: unknown; status?: unknown }[]) {
     if (typeof m?.task_id !== "string" || m.status === "merged") continue;
     const record = await store.mergeRecord.forTask(m.task_id).catch(() => undefined);
-    if (record && record.state !== "merged" && isClosedRecord(record) && record.pr_number) {
-      closed.push(record.pr_number);
-      continue;
-    }
-    if (record?.state !== "merged" || !record.pr_number) continue;
-    if (record.last_outcome === MERGED_THROUGH) {
-      const via = throughNumberOf(record);
-      through.push(
-        via
-          ? `#${record.pr_number}'s change reached main through #${via}.`
-          : `#${record.pr_number}'s change reached main.`,
-      );
-    } else numbers.push(record.pr_number);
+    if (record) records.set(m.task_id, record);
   }
-  if (!numbers.length && !through.length && !closed.length) return [];
-  const listOf = (ns: number[]) => {
-    const names = [...new Set(ns)].sort((a, b) => a - b).map((n) => `#${n}`);
-    return names.length <= 1
-      ? (names[0] ?? "")
-      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  };
-  const closedWords = closed.length
-    ? `${listOf(closed)} ${new Set(closed).size === 1 ? "was" : "were"} closed without merging.`
-    : "";
-  const said = [
-    ...(numbers.length ? [`merged ${listOf(numbers)}.`] : []),
-    ...through,
-    ...(closedWords ? [closedWords] : []),
-  ].join(" ");
-  return [`Since then: ${said}`];
+  return mergedSinceWords(handoff, (id) => records.get(id));
 }
 
 /** L4-github-125: the Last result's line of a project closed into another. */

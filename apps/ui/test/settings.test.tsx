@@ -216,6 +216,55 @@ describe("Settings", () => {
     ).toBeNull();
   });
 
+  // w8j-carried-rest, wave 8 (W8j-chf-jobdefaults): with no run cap set the daemon sends the
+  // job's default CHF (8.00, 4.00) and its USD at the day's rate; the dialog shows that CHF and
+  // sends the USD the CHF allows at that rate (at 1.25, CHF 8.00 is USD 6.40, never USD 10).
+  it("opens the monthly jobs' dialogs at the default CHF the daemon sends, at the day's rate", () => {
+    const calibration = commandForSetting({
+      key: "human.calibration",
+      scope: "human",
+      scopeId: "human_alice",
+      value: { budget_chf: 8, budget_usd: 6.4 },
+      description: "",
+      risk: "medium",
+    });
+    const initial = JSON.parse(
+      calibration?.initial({ budget_chf: 8, budget_usd: 6.4 }) ?? "{}",
+    ) as Record<string, string>;
+    expect(initial.budget_chf).toBe("8.00");
+    expect(Number(initial.usd_per_chf)).toBeCloseTo(0.8, 6);
+    expect(calibration?.params(JSON.stringify({ ...initial, enabled: "true" }))).toMatchObject({
+      value: { budget_chf: 8, budget_usd: 6.4 },
+    });
+    const handover = commandForSetting({
+      key: "project.handover",
+      scope: "project",
+      scopeId: "proj_atlas",
+      value: { enabled: true, day: 1, time: "07:00", budget_chf: 4, budget_usd: 5.71 },
+      description: "",
+      risk: "medium",
+    });
+    const opened = JSON.parse(
+      handover?.initial({ enabled: true, budget_chf: 4, budget_usd: 5.71 }) ?? "{}",
+    ) as Record<string, string>;
+    expect(opened.budget_chf).toBe("4.00");
+    expect(
+      handover?.params(JSON.stringify({ ...opened, enabled: "true", title: "" })),
+    ).toMatchObject({ value: { budget_chf: 4, budget_usd: 5.71 } });
+    // Without a figure from the daemon (an older one): CHF 8.00 and CHF 4.00, never USD 10 or 5.
+    const old = commandForSetting({
+      key: "project.handover",
+      scope: "project",
+      scopeId: "proj_atlas",
+      value: { enabled: true },
+      description: "",
+      risk: "medium",
+    });
+    expect(JSON.parse(old?.initial({ enabled: true }) ?? "{}")).toMatchObject({
+      budget_chf: "4.00",
+    });
+  });
+
   it("shows the scope on every row, the daemon status and the same-command hint", async () => {
     renderApp("/settings");
     const rows = await screen.findAllByTestId("setting-row");

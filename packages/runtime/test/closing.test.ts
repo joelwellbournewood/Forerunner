@@ -123,6 +123,74 @@ describe("Finishing: the pushes and syncs with GitHub Quit waits for (W8i-cm-qui
     await held;
   });
 
+  // w8j-carried-rest (W8j-rvquit-heldwrites): a merge, a new repository, the first plan's
+  // documents and a Tasks row's Take this work out count too, each named with what quitting at
+  // once leaves; the first in FINISHING_ORDER wins, and settled waits for all of them.
+  it("names a merge, a new repository, the plan's documents and a take-out with what quitting now leaves, in order, and waits for each", async () => {
+    const f = createFinishing();
+    const gates = {
+      take_out: gate(),
+      docs: gate(),
+      repo: gate(),
+      merge_again: gate(),
+      merge: gate(),
+    } as const;
+    const runs = (Object.keys(gates) as (keyof typeof gates)[]).map((k) =>
+      f.around(k, () => gates[k].shut),
+    );
+    let settled = false;
+    const done = f.settled({ heldAtMostMs: 0 }).then(() => {
+      settled = true;
+    });
+    const seen: unknown[] = [];
+    for (const k of ["merge", "merge_again", "repo", "docs", "take_out"] as const) {
+      seen.push(closingHealth(f));
+      gates[k].open();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(seen).toEqual([
+      {
+        finishing: "merge",
+        line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops the merge; Forerunner finishes it when it starts.",
+      },
+      {
+        finishing: "merge_again",
+        line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops the merge: press Merge again once Forerunner has started.",
+      },
+      {
+        finishing: "repo",
+        line: "Finishing a new repository on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops it; Forerunner finishes the repository when it starts.",
+      },
+      {
+        finishing: "docs",
+        line: "Finishing the project's documents on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops it; Forerunner sends the documents again when it starts.",
+      },
+      {
+        finishing: "take_out",
+        line: "Finishing taking work out on GitHub; Forerunner quits when it is done.",
+        quitNow:
+          "Quitting now stops it: press Take this work out again once Forerunner has started.",
+      },
+    ]);
+    await Promise.all(runs);
+    await done;
+    expect(settled).toBe(true);
+    expect(f.now()).toBeNull();
+    // A push still comes first.
+    const push = gate();
+    const merge = gate();
+    const m = f.around("merge", () => merge.shut);
+    const p = f.around("push", () => push.shut);
+    expect(f.now()).toBe("push");
+    push.open();
+    merge.open();
+    await Promise.all([m, p]);
+  });
+
   it("is closing only once Quit began", () => {
     const f = createFinishing();
     expect(f.closing).toBe(false);

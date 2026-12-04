@@ -152,6 +152,14 @@ import { failureWords } from "./task-context.ts";
 /** `change_card.key` of an intake request: `intake:<project id>`. */
 export const INTAKE_KEY_PREFIX = "intake:";
 export const intakeKey = (projectId: string): string => `${INTAKE_KEY_PREFIX}${projectId}`;
+
+/**
+ * w8j-carried-rest (W8j-rvquit-heldwrites): on an approved plan card while its documents are
+ * being sent (written in the approval's transaction, replaced by `docs` once their outcome is
+ * recorded). A card that still has it at a start had its write cut short (Quit now, a crash),
+ * and `resumeCutDocs` sends the documents again.
+ */
+export const DOCS_SENDING_KEY = "docs_sending_at";
 export const isIntakeKey = (key: string): boolean => key.startsWith(INTAKE_KEY_PREFIX);
 /** `tool` of the audit rows the intake writes: the proposal filed, the answer applied. */
 export const INTAKE_AUDIT_TOOL = "project.intake";
@@ -551,6 +559,13 @@ export interface IntakeDeps {
    * when planning ends instead of being refused. Returns the release. Absent: no hold.
    */
   holdAgent?: (agentId: string) => () => void;
+  /**
+   * w8j-carried-rest (W8j-rvquit-heldwrites, never cut): the first plan's documents write (its
+   * pull request on GitHub), counted for Quit (`Finishing.around("docs")`): Quit waits for it and
+   * its closing window says so. Before, the daemon's close held it at most 8 s and then cut it
+   * with no word, and nothing sent the documents again. Absent: not counted.
+   */
+  whileWritingDocs?: <T>(work: () => Promise<T>) => Promise<T>;
   /**
    * The Claude credential a planning call waits for (U-078, the review of credential-limits): a
    * background draft that met a refusal or a usage limit asks `now()` (a pick that only reads)
@@ -2916,6 +2931,11 @@ export class IntakeService {
       // mark is conditional on the version the scan read (`markAnswer`): a row another producer
       // marked meanwhile rolls this transaction back, rows and all.
       const marked = await markAnswer(tx, clock, row, "approved", {
+        // w8j-carried-rest (W8j-rvquit-heldwrites): the documents go out after this transaction;
+        // a write cut short leaves this mark, and the next start sends them again.
+        ...((row.change_card as { plan_only?: unknown } | null)?.plan_only === true
+          ? {}
+          : { [DOCS_SENDING_KEY]: clock.nowIso() }),
         milestone_ids: [
           ...plan.milestones.map((m) => m.id),
           ...(plan.reusedMilestone ? [plan.reusedMilestone.id] : []),
@@ -2953,34 +2973,91 @@ export class IntakeService {
       });
       return { ...applied, docs: "none" };
     }
-    let docs: IntakeDocsOutcome | { error: string };
-    try {
-      docs = await this.writeDocs(project, proposal.docs, row.id);
-    } catch (e) {
-      docs = { error: redact(cut(errorMessage(e))) };
-      this.logger.warn("intake docs not written", { requestId: row.id, error: errorMessage(e) });
-    }
-    // W6-25: this computer's copy of the repository, so Docs and Files read it at once (one
-    // fetch after the docs write's own clone and push; nothing is left running behind it).
-    if ("target" in docs && docs.target === "repository") {
-      try {
-        await this.deps.docs?.refreshCopy?.(project);
-      } catch (e) {
-        this.logger.warn("this computer's copy not made after the intake", {
-          projectId: project.id,
-          error: errorMessage(e),
-        });
-      }
-    }
-    await this.recordDocsOutcome(project, docs);
-    const after = await store.humanRequest.mustGet(row.id);
-    await store.humanRequest.patch(row.id, {
-      change_card: { ...(after.change_card ?? {}), docs: docs as unknown as JsonValue },
-    });
+    const docs = await this.sendDocs(project, proposal.docs, row.id);
     return {
       ...applied,
       docs: "error" in docs ? `error: ${docs.error}` : docs.target,
     };
+  }
+
+  /**
+   * The approved plan's documents written (`writeDocs`: the pull request on the repository, or
+   * the workspace), counted for Quit (`whileWritingDocs`), and their outcome recorded on the
+   * project and on the card (which drops `DOCS_SENDING_KEY`). A failure is recorded on the card
+   * and logged; the rows stand, the docs can be re-sent by hand.
+   */
+  private async sendDocs(
+    project: ProjectRow,
+    proposalDocs: Record<string, string>,
+    requestId: string,
+  ): Promise<IntakeDocsOutcome | { error: string }> {
+    const counted = this.deps.whileWritingDocs ?? (<T>(work: () => Promise<T>) => work());
+    return counted(async () => {
+      let docs: IntakeDocsOutcome | { error: string };
+      try {
+        docs = await this.writeDocs(project, proposalDocs, requestId);
+      } catch (e) {
+        docs = { error: redact(cut(errorMessage(e))) };
+        this.logger.warn("intake docs not written", { requestId, error: errorMessage(e) });
+      }
+      // W6-25: this computer's copy of the repository, so Docs and Files read it at once (one
+      // fetch after the docs write's own clone and push; nothing is left running behind it).
+      if ("target" in docs && docs.target === "repository") {
+        try {
+          await this.deps.docs?.refreshCopy?.(project);
+        } catch (e) {
+          this.logger.warn("this computer's copy not made after the intake", {
+            projectId: project.id,
+            error: errorMessage(e),
+          });
+        }
+      }
+      await this.recordDocsOutcome(project, docs);
+      const after = await this.deps.store.humanRequest.mustGet(requestId);
+      const { [DOCS_SENDING_KEY]: _sent, ...card } = (after.change_card ?? {}) as JsonObject;
+      await this.deps.store.humanRequest.patch(requestId, {
+        change_card: { ...card, docs: docs as unknown as JsonValue },
+      });
+      return docs;
+    });
+  }
+
+  /**
+   * w8j-carried-rest (W8j-rvquit-heldwrites): at a start, the approved plans whose documents
+   * write was cut short (their card still has `DOCS_SENDING_KEY` and no `docs`: Quit now, a
+   * crash) send them again, as the approval sends them: the same branch, and the pull request
+   * the cut write opened if it got that far (`writeDocsAsPullRequest`), never a second one.
+   * Returns how many were sent again. Before, such a plan's documents were never sent.
+   */
+  async resumeCutDocs(): Promise<number> {
+    const rows = await this.deps.store.humanRequest.list(
+      { kind: "approval", human_id: this.deps.human.id },
+      {
+        orderBy: [
+          { column: "created_at", direction: "desc" },
+          { column: "id", direction: "desc" },
+        ],
+        limit: 200,
+      },
+    );
+    let sent = 0;
+    for (const row of rows) {
+      const card = (row.change_card ?? {}) as JsonObject;
+      if (!row.project_id || keyOf(row) !== intakeKey(row.project_id)) continue;
+      if (card.outcome !== "approved" || typeof card.applied_at !== "string") continue;
+      if (typeof card[DOCS_SENDING_KEY] !== "string" || card.docs !== undefined) continue;
+      if ((card as { plan_only?: unknown }).plan_only === true) continue;
+      const parsed = IntakeProposalBody.safeParse(card.proposal);
+      const project = await this.deps.store.project.get(row.project_id);
+      if (!parsed.success || !project) continue;
+      this.logger.info("intake docs cut short: sent again", {
+        requestId: row.id,
+        projectId: project.id,
+      });
+      await this.sendDocs(project, parsed.data.docs, row.id);
+      sent += 1;
+    }
+    return sent;
   }
 
   /**
@@ -3154,7 +3231,7 @@ export class IntakeService {
     const name = guideNameOf(project.name);
     const isGuide = (p: string) => p === "AGENTS.md" || p === "CLAUDE.md";
     const guideFiles = [...r.written, ...r.scaffolded].filter(isGuide);
-    const pr = await host.createPullRequest(repo, {
+    const opening = host.createPullRequest(repo, {
       title: `docs: project doc set for "${name}"`,
       body: `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
         r.written.filter((p) => !isGuide(p)).join(", ") || "none"
@@ -3171,6 +3248,21 @@ export class IntakeService {
       }`,
       head: branch,
       base: info.defaultBranch,
+    });
+    // w8j-carried-rest (W8j-rvquit-heldwrites): a write cut short after GitHub opened its pull
+    // request (Quit now, a crash) is sent again at the next start (`resumeCutDocs`): the open
+    // pull request on this branch that names this project is the one, never a second one.
+    const pr = await opening.catch(async (e: unknown) => {
+      const ids = projectIdsOf(project).map((id) => id.toLowerCase());
+      const open = await host
+        .listPullRequests(repo, { state: "open", head: branch })
+        .catch(() => []);
+      const mine = open.find((p) => {
+        const named = readForerunnerMarker(p.body)?.project?.toLowerCase();
+        return !!named && ids.includes(named);
+      });
+      if (!mine) throw e;
+      return mine;
     });
     this.logger.info("intake docs pull request ready", {
       projectId: project.id,

@@ -1295,7 +1295,7 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
     // is no dependency), keeping whatever else they wait for now.
     for (const next of beforeTasksOf(after)) {
       const row = await ctx.store.task.get(next.task_id);
-      if (!row || !row.depends_on.includes(task.id)) continue;
+      if (!row?.depends_on.includes(task.id)) continue;
       await ctx.store.task.setDependencies(
         row.id,
         row.version,
@@ -1647,7 +1647,7 @@ async function dropDuplicate(
   const repointed: JsonObject[] = [];
   for (const w of waiting) {
     const row = await ctx.store.task.get(w.id);
-    if (!row || !row.depends_on.includes(task.id)) continue;
+    if (!row?.depends_on.includes(task.id)) continue;
     const next = [...new Set(row.depends_on.map((d) => (d === task.id ? same.id : d)))];
     await ctx.store.task.setDependencies(
       row.id,

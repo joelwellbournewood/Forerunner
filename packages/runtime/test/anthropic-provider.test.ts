@@ -87,7 +87,7 @@ describe("AnthropicMessagesProvider", () => {
   });
 
   it("maps the request (effort, caching, no temperature) and the streamed response", async () => {
-    let captured: { url: string; body: Record<string, unknown>; headers: Headers } | null = null;
+    let captured = null as { url: string; body: Record<string, unknown>; headers: Headers } | null;
     const fetchImpl: typeof fetch = async (input, init) => {
       captured = {
         url: String(input),
@@ -107,8 +107,8 @@ describe("AnthropicMessagesProvider", () => {
       temperature: 0.3,
       cache: { system: true, tools: true },
     });
-    expect(captured).not.toBeNull();
-    const body = captured!.body;
+    if (!captured) throw new Error("no request was sent");
+    const body = captured.body;
     expect(body.stream).toBe(true);
     expect(body.temperature).toBeUndefined();
     expect(body.output_config).toEqual({ effort: "low" });
@@ -116,7 +116,7 @@ describe("AnthropicMessagesProvider", () => {
     expect((body.tools as { cache_control?: unknown }[])[0]?.cache_control).toEqual({
       type: "ephemeral",
     });
-    expect(captured!.headers.get("x-api-key")).toBe("k");
+    expect(captured.headers.get("x-api-key")).toBe("k");
     expect(res.content).toEqual([
       { type: "text", text: "Hello there" },
       { type: "tool_use", id: "tu_1", name: "echo", input: { text: "hi" } },
@@ -512,7 +512,7 @@ describe("AnthropicMessagesProvider", () => {
   });
 
   it("uses a gateway bearer token as a bearer credential when given", async () => {
-    let headers: Headers | null = null;
+    let headers = null as Headers | null;
     const fetchImpl: typeof fetch = async (_i, init) => {
       headers = new Headers(init?.headers);
       return sse(happyEvents);
@@ -523,8 +523,8 @@ describe("AnthropicMessagesProvider", () => {
       messages: [{ role: "user", content: "hi" }],
       max_tokens: 10,
     });
-    expect(headers!.get("authorization")).toBe("Bearer oat");
-    expect(headers!.get("x-api-key")).toBeNull();
+    expect(headers?.get("authorization")).toBe("Bearer oat");
+    expect(headers?.get("x-api-key")).toBeNull();
   });
 
   it("maps HTTP errors to provider error codes", async () => {

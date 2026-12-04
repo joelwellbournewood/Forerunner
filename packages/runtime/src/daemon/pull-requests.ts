@@ -122,6 +122,13 @@ export interface ProjectPullRequestsDeps {
   hasToken?: () => Promise<boolean>;
   /** The merge step (merge-in-app): the person's Merge goes through it. Absent: no Merge. */
   merge?: InAppMergePort;
+  /**
+   * w8j-carried-rest (W8j-rvquit-heldwrites): a Merge's calls in the background, counted for Quit
+   * (`Finishing.around`): `merge` for a task's pull request (its approval is on its record: the
+   * next start finishes it), `merge_again` for one merged as it is (nothing records it). Absent:
+   * not counted.
+   */
+  whileMerging?: <T>(kind: "merge" | "merge_again", work: () => Promise<T>) => Promise<T>;
   /** The install's agent: a docs pull request merged as it is is its. */
   agentId?: string;
   /** A merge in the background ended (merged or not): the project's screens read again. */
@@ -921,7 +928,7 @@ export class ProjectPullRequests {
       );
     if (row.kind === "docs" || row.kind === "take_out") {
       this.docs.set(row.url, { state: "merging", sentence: null });
-      this.background(project.id, async () => {
+      this.background(project.id, "merge_again", async () => {
         const out = await merge.mergeAsIs({
           prUrl: row.url,
           projectId: project.id,
@@ -1027,7 +1034,7 @@ export class ProjectPullRequests {
       }
     // The person's approval is on the records before the answer: a restart finishes them.
     const records = await merge.approveInOrder(chain, humanId);
-    this.background(project.id, () => merge.mergeApproved(records, humanId));
+    this.background(project.id, "merge", () => merge.mergeApproved(records, humanId));
     const names = andList(order.map(prName));
     return {
       state: "queued",
@@ -1189,8 +1196,13 @@ export class ProjectPullRequests {
     while (this.running.size) await Promise.allSettled([...this.running]);
   }
 
-  private background(projectId: string, fn: () => Promise<unknown>): void {
-    const p: Promise<unknown> = fn()
+  private background(
+    projectId: string,
+    kind: "merge" | "merge_again",
+    fn: () => Promise<unknown>,
+  ): void {
+    const counted = this.deps.whileMerging;
+    const p: Promise<unknown> = (counted ? counted(kind, fn) : fn())
       .catch((e: unknown) => {
         this.logger.warn("merge in the app failed", { projectId, error: errorMessage(e) });
       })

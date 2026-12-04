@@ -365,7 +365,9 @@ export class GitOps {
         );
       }
       throw new ForerunnerError("provider_error", `git ${what} failed: ${detail.slice(-800)}`, {
-        details: { code: r.code },
+        // w8j-carried-rest (W8j-rvquit-failedpush): a git ended by a signal (its process killed)
+        // says so, so a push cut short is told apart from one the host answered.
+        details: { code: r.code, ...(r.signal ? { signal: r.signal } : {}) },
       });
     }
     return r;

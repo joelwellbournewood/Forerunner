@@ -81,9 +81,12 @@ jobs:
           else
             bash scripts/installed-check.sh "$(ls $b/deb/*.deb | head -n 1)" "$(ls $b/appimage/*.AppImage | head -n 1)"
           fi
+      # Unchecked until every test job of the run has passed: job installers hands them over as
+      # desktop-<os>, and job drop-unchecked deletes them from a red or cancelled run
+      # (W8i-rv8-redinstallers). The window check installs the Windows one.
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ matrix.os }}
+          name: build-${{ matrix.os }}
           path: |
             apps/desktop/src-tauri/target/release/bundle/msi/*.msi
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
@@ -96,7 +99,8 @@ jobs:
   # runner (run 47073542696) the UI unit tests took 37.5 of its 60 minutes (22 at f8e8bb6) and the
   # installed app check over 13 (7), so the job was cancelled at its timeout with nothing failed.
   # Here they have 60 minutes of their own and the build keeps its 60, so a hang in either job
-  # still ends the run; nothing needs this job, and the run fails when it fails.
+  # still ends the run; job installers needs it, so the installers are handed over only when it
+  # passed too (W8i-rv8-redinstallers).
   ui-unit:
     name: UI unit tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -141,7 +145,7 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v4
         with:
-          name: desktop-windows-latest
+          name: build-windows-latest
           path: ${{ runner.temp }}/installer
       - name: Install the MSI where a person does (Program Files)
         shell: pwsh
@@ -169,3 +173,51 @@ jobs:
           name: desktop-window-check
           path: ${{ runner.temp }}/window-check
           if-no-files-found: warn
+
+  # The installers the owner tries (docs/setup-guide.md, "Trying a build before it is released"):
+  # handed over only when the build (with its Playwright, Rust and installed-app checks), the UI and
+  # approvals-web unit tests and the window check all passed (W8i-rv8-redinstallers). Before, the
+  # build job uploaded desktop-<os> itself, so a run whose UI unit tests failed still had
+  # installers. A job with needs and no if: of its own runs only when every one succeeded. The
+  # merge renames build-<os> to desktop-<os> on GitHub's side (nothing is rebuilt) and deletes the
+  # unchecked one.
+  installers:
+    name: installers (every test job passed)
+    needs: [build, ui-unit, window]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: desktop-ubuntu-22.04
+          pattern: build-ubuntu-22.04
+          delete-merged: true
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: desktop-windows-latest
+          pattern: build-windows-latest
+          delete-merged: true
+
+  # A run that is red or was cancelled keeps no installer: the unchecked build-<os> artifacts the
+  # build job left are deleted, so nobody installs from a run that failed a test
+  # (W8i-rv8-redinstallers; the setup guide's "A red run has no installers").
+  drop-unchecked:
+    name: no installers from a red run
+    needs: [build, ui-unit, window]
+    if: ${{ always() && (needs.build.result != 'success' || needs.ui-unit.result != 'success' || needs.window.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the unchecked builds of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ARTIFACTS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100
+          ARTIFACTS: repos/${{ github.repository }}/actions/artifacts
+        run: |
+          ids=$(gh api "$RUN_ARTIFACTS" --jq '.artifacts[] | select(.name | startswith("build-")) | .id')
+          for id in $ids; do
+            gh api -X DELETE "$ARTIFACTS/$id"
+            echo "deleted artifact $id"
+          done

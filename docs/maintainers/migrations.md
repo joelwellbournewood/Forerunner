@@ -170,7 +170,15 @@ of kind `skill` named `memory-format`), tested on fixture directories for both p
   (types, checks, FKs, indexes, triggers), `migrate` applies once and records with the
   clock, contiguity check, a failing statement rolls back the whole run, doc currency.
 - `packages/state/test/migrations.integration.test.ts` (Postgres, `FORERUNNER_TEST_PG`): a v1
-  database migrated to v5, idempotent re-run, old rows readable (the v5 reason empty).
+  database migrated to v5, idempotent re-run, old rows readable (the v5 reason empty). Its
+  "migrates a v11 database's budgets to the CHF set" case (w8j-carried-rest, W8j-rvchf-pgfill)
+  runs migration 0012's data fill on Postgres rows: the CHF pair, else the row's stored rate,
+  else 0.80, the jsonb type checks (a CHF pair stored as a string falls through) and the
+  numeric ROUND half away from zero (2 micro-USD at 1.25 is 3), with version and updated_at
+  kept, a second run that changes nothing and the store reading the CHF set at 1.25. Before,
+  0012's Postgres statements ran only on a v1 database with no budget. A local run: a private
+  cluster (`initdb`, `pg_ctl ... -o "-p <port>"` as the postgres user) and
+  `FORERUNNER_TEST_PG=postgres://postgres@127.0.0.1:<port>/postgres`.
 - `packages/state/test/suite.ts` (run by `sqlite.test.ts` and `postgres.integration.test.ts`):
   migrations idempotent, every table created, full round trips for every entity, and the
   repository behaviour on top of the migrated schema, including the B.5 rules ("reasons on

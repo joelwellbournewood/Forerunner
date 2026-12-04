@@ -173,7 +173,7 @@ describe("GitHub token validation", () => {
 
 describe("Anthropic key validation", () => {
   it("accepts a key that can list the expected models and distinguishes subscription tokens", async () => {
-    let headers: Headers | null = null;
+    let headers = null as Headers | null;
     const f = (async (_i: string | URL, init?: RequestInit) => {
       headers = new Headers(init?.headers);
       return json({ data: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-5" }] });
@@ -184,7 +184,7 @@ describe("Anthropic key validation", () => {
       fetchImpl: f,
     });
     expect(r.ok).toBe(true);
-    expect(headers!.get("x-api-key")).toBe("sk-ant-api03-x");
+    expect(headers?.get("x-api-key")).toBe("sk-ant-api03-x");
     // A subscription token is told apart and never sent anywhere (U-048): it is for Claude
     // Code only, so the check is its format; the last request is still the API key's.
     const r2 = await validateAnthropicKey({
@@ -193,8 +193,8 @@ describe("Anthropic key validation", () => {
       fetchImpl: f,
     });
     expect(r2.details.kind).toBe("subscription");
-    expect(headers!.get("authorization")).toBeNull();
-    expect(headers!.get("x-api-key")).toBe("sk-ant-api03-x");
+    expect(headers?.get("authorization")).toBeNull();
+    expect(headers?.get("x-api-key")).toBe("sk-ant-api03-x");
   });
 
   it("reports 401 and missing tiers", async () => {

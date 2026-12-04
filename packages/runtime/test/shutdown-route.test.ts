@@ -183,9 +183,12 @@ describe("POST /shutdown (U-018)", () => {
     }
   });
 
-  // fixup-w8j-quit-wait, the sibling: Take this work out pressed on a Tasks row is held the same
-  // way (nothing takes a cut one up again at the next start, so it is not named "a sync").
-  it("waits for a Take this work out pressed on a Tasks row before it asks the process to end", async () => {
+  // fixup-w8j-quit-wait, the sibling: Take this work out pressed on a Tasks row is waited for
+  // (nothing takes a cut one up again at the next start, so it is not named "a sync").
+  // w8j-carried-rest (W8j-rvquit-heldwrites, never cut): it is named while it runs, with what
+  // quitting at once leaves (press it again). Before, it was held with no word (`finishing: null`)
+  // at most 8 s and then cut.
+  it("waits for a Take this work out pressed on a Tasks row before it asks the process to end, and says so in the closing window's words", async () => {
     const project = await rt.store.project.insert({ name: "Quit take-out", goal: "g" });
     const task = await rt.store.task.insert({
       project_id: project.id,
@@ -216,7 +219,14 @@ describe("POST /shutdown (U-018)", () => {
       await vi.waitFor(() => expect(pressed).toBe(true), { timeout: 10_000, interval: 10 });
       const res = await post(app, token, "/shutdown");
       expect(res.status).toBe(202);
-      expect(await res.json()).toMatchObject({ stopping: true, finishing: null });
+      expect(await res.json()).toMatchObject({ stopping: true, finishing: "take_out" });
+      const health = async () => (await (await app.request("/health")).json()) as HealthView;
+      expect((await health()).closing).toEqual({
+        finishing: "take_out",
+        line: "Finishing taking work out on GitHub; Forerunner quits when it is done.",
+        quitNow:
+          "Quitting now stops it: press Take this work out again once Forerunner has started.",
+      });
       await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
       expect(endedAfterTakeOut).toBeNull();
       release();

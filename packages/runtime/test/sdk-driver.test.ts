@@ -11,6 +11,13 @@ import {
 } from "../src/agent/sdk.ts";
 import { budget, flatPricing, harness, issue, registry, until } from "./helpers.ts";
 
+/** The first PreToolUse hook the driver gave the SDK. */
+function firstPre<T>(hooks: { PreToolUse: { hooks: T[] }[] }): T {
+  const pre = hooks.PreToolUse[0]?.hooks[0];
+  if (!pre) throw new Error("no PreToolUse hook");
+  return pre;
+}
+
 function fakeQuery(script: (opts: Record<string, unknown>) => Record<string, unknown>[]): {
   q: QueryLike;
   seen: Record<string, unknown>[];
@@ -80,7 +87,8 @@ describe("SdkAgentDriver", () => {
     expect(res.sessionId).toBe("sdk-sess");
     expect(res.costUsdMicro).toBe(220);
     expect(h.ledger.entries).toHaveLength(2);
-    const opts = seen[0]!;
+    const opts = seen[0];
+    if (!opts) throw new Error("the query was not called");
     const env = opts.env as Record<string, string>;
     expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe("oat-value");
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
@@ -101,8 +109,7 @@ describe("SdkAgentDriver", () => {
     let denied: Record<string, unknown> = {};
     let allowed: Record<string, unknown> = {};
     const q: QueryLike = ({ options }) => {
-      const pre = (options as { hooks: { PreToolUse: { hooks: Pre[] }[] } }).hooks.PreToolUse[0]!
-        .hooks[0]!;
+      const pre = firstPre((options as { hooks: { PreToolUse: { hooks: Pre[] }[] } }).hooks);
       return (async function* () {
         yield assistant("x");
         denied = await pre({ tool_name: "Bash", tool_input: { command: "ls" }, tool_use_id: "t1" });
@@ -387,8 +394,7 @@ describe("SdkAgentDriver: a budget stop really stops Claude Code (budget-stop)",
     };
     const q: QueryLike = ({ options }) => {
       const ac = (options as { abortController: AbortController }).abortController;
-      const pre = (options as { hooks: { PreToolUse: { hooks: Pre[] }[] } }).hooks.PreToolUse[0]!
-        .hooks[0]!;
+      const pre = firstPre((options as { hooks: { PreToolUse: { hooks: Pre[] }[] } }).hooks);
       const gen = (async function* () {
         yield { type: "system", subtype: "init", session_id: "cc" };
         for (let i = 0; ; i++) {
@@ -484,7 +490,7 @@ describe("SdkAgentDriver: a budget stop really stops Claude Code (budget-stop)",
     const h = harness();
     let pre: Pre | undefined;
     const { q } = fakeQuery((opts) => {
-      pre = (opts.hooks as { PreToolUse: { hooks: Pre[] }[] }).PreToolUse[0]!.hooks[0]!;
+      pre = firstPre(opts.hooks as { PreToolUse: { hooks: Pre[] }[] });
       return [
         assistant("x"),
         { type: "result", subtype: "success", is_error: false, result: "x", total_cost_usd: 0 },
@@ -492,7 +498,8 @@ describe("SdkAgentDriver: a budget stop really stops Claude Code (budget-stop)",
     });
     const res = await driverOf(h, q).run(req(h));
     expect(res.outcome).toBe("completed");
-    const late = await pre!({
+    if (!pre) throw new Error("no PreToolUse hook");
+    const late = await pre({
       tool_name: "mcp__forerunner__echo",
       tool_input: { text: "late" },
       tool_use_id: "late",

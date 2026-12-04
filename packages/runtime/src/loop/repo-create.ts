@@ -1,5 +1,12 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { type GitHost, GitOps, gitAuthFor, type RepoInfo, TRY_DIR } from "@forerunner/capabilities";
+import {
+  type GitHost,
+  GitOps,
+  gitAuthFor,
+  githubDidNotAnswer,
+  type RepoInfo,
+  TRY_DIR,
+} from "@forerunner/capabilities";
 import type { RepoCommandPort, RepoPreview } from "@forerunner/commands";
 import {
   basename,
@@ -108,6 +115,14 @@ export const REPO_PROPOSAL_OPTIONS = ["Create the repository", "Not now"] as con
 /** The project setting that remembers "Not now" (U-031's lesson: a no is not asked again). */
 export const REPO_PROPOSAL_SETTING = "repo_proposal";
 
+/**
+ * w8j-carried-rest (W8j-rvquit-heldwrites): the repository this project's `repo.create` asked
+ * GitHub for, written on the project before the call and cleared once it is linked. A create cut
+ * short (Quit now, a crash) leaves it, so the retry takes the repository GitHub made then (it
+ * exists under this name) instead of being refused as existing.
+ */
+export const REPO_CREATING_SETTING = "repo_creating";
+
 /** A repository name from a project's name: lower case, letters, digits, '.', '_' and '-'. */
 export function repoNameFor(projectName: string, projectId: string): string {
   const slug = projectName
@@ -207,7 +222,22 @@ export class RepoCreator implements RepoCommandPort {
     const project = await store.project.mustGet(req.projectId);
     // Read again for the push: the one the repository was created with (U-082).
     const token = (await this.deps.token()) as string;
+    // w8j-carried-rest (W8j-rvquit-heldwrites): an earlier create of this very repository for this
+    // project that was cut short (`REPO_CREATING_SETTING`): GitHub may have made it then.
+    const creating = project.settings?.[REPO_CREATING_SETTING] as
+      | { full_name?: unknown }
+      | undefined;
+    const madeBefore =
+      typeof creating?.full_name === "string" &&
+      creating.full_name.toLowerCase() === preview.fullName.toLowerCase();
+    await store.project.patch(project.id, {
+      settings: {
+        ...project.settings,
+        [REPO_CREATING_SETTING]: { full_name: preview.fullName, at: this.deps.clock.nowIso() },
+      },
+    });
     let info: RepoInfo;
+    let adopted = false;
     try {
       info = await this.deps.host.createRepo({
         ...(preview.accountKind === "organization" ? { owner: preview.owner } : {}),
@@ -218,18 +248,43 @@ export class RepoCreator implements RepoCommandPort {
         autoInit: false,
       });
     } catch (e) {
-      // w8-carried-tail (W8d-left-27, design section 5 rule 8): the person reads what went wrong
-      // and what to do, never GitHub's method, path or status line (before: 'GitHub did not
-      // create team/team-board: POST /orgs/team/repos -> 404: Not Found. ...').
-      this.logger.warn("GitHub did not create the repository", {
-        repository: preview.fullName,
-        error: redact(errorMessage(e)).slice(0, 300),
-      });
-      throw new ForerunnerError("provider_error", createRefusedSentence(preview, e), { cause: e });
+      const made = madeBefore
+        ? await this.deps.host
+            .getRepo({ owner: preview.owner, name: preview.name })
+            .catch(() => null)
+        : null;
+      if (made) {
+        info = made;
+        adopted = true;
+        this.logger.info("the repository a cut create made is taken up", {
+          repository: made.fullName,
+        });
+      } else {
+        // w8-carried-tail (W8d-left-27, design section 5 rule 8): the person reads what went wrong
+        // and what to do, never GitHub's method, path or status line (before: 'GitHub did not
+        // create team/team-board: POST /orgs/team/repos -> 404: Not Found. ...').
+        this.logger.warn("GitHub did not create the repository", {
+          repository: preview.fullName,
+          error: redact(errorMessage(e)).slice(0, 300),
+        });
+        // GitHub answered and made nothing: no later retry may take a repository of this name as
+        // the one this create made. One that never answered may have made it: the mark stays.
+        if (!githubDidNotAnswer(e))
+          await store.project
+            .mustGet(project.id)
+            .then((p) => {
+              const { [REPO_CREATING_SETTING]: _refused, ...settings } = p.settings ?? {};
+              return store.project.patch(project.id, { settings });
+            })
+            .catch(() => undefined);
+        throw new ForerunnerError("provider_error", createRefusedSentence(preview, e), {
+          cause: e,
+        });
+      }
     }
     let files = 0;
     try {
-      files = await this.pushWorkspace(project, info, token);
+      files = await this.pushWorkspace(project, info, token, adopted);
     } catch (e) {
       const why = redact(errorMessage(e));
       await this.audit(req, project, info, false, `first push failed: ${why}`);
@@ -245,7 +300,9 @@ export class RepoCreator implements RepoCommandPort {
         cause: e,
       });
     }
-    await store.project.patch(project.id, { repos: [info.fullName] });
+    const linked = await store.project.mustGet(project.id);
+    const { [REPO_CREATING_SETTING]: _done, ...settings } = linked.settings ?? {};
+    await store.project.patch(project.id, { repos: [info.fullName], settings });
     await this.audit(req, project, info, true, `created and linked; ${files} file(s) pushed`);
     // R-repooffer: the agent's open offer for this project, and any other card asking for a
     // repository for it (Chat's, a previewed one of the project page), need nobody any more.
@@ -275,7 +332,12 @@ export class RepoCreator implements RepoCommandPort {
    * of the folder (its own `.git`, the local history of earlier runs, left out), or a README
    * when the folder is empty, and pushes it. The workspace itself is not changed.
    */
-  private async pushWorkspace(project: ProjectRow, info: RepoInfo, token: string): Promise<number> {
+  private async pushWorkspace(
+    project: ProjectRow,
+    info: RepoInfo,
+    token: string,
+    adopted = false,
+  ): Promise<number> {
     const branch = info.defaultBranch || "main";
     const dir = join(this.deps.worktreeRoot, "repo-init", safeSegment(project.id, "project"));
     rmSync(dir, { recursive: true, force: true });
@@ -301,6 +363,12 @@ export class RepoCreator implements RepoCommandPort {
       }
       await git.commitAll(`Start ${project.name} from its Forerunner workspace`);
       await git.setRemote("origin", info.cloneUrl);
+      // w8j-carried-rest (W8j-rvquit-heldwrites): a repository a cut create made that already
+      // has its first branch got the workspace then; it is not pushed over.
+      if (adopted) {
+        await git.fetch();
+        if ((await git.remoteBranches()).includes(branch)) return Math.max(files, 1);
+      }
       await git.push(branch);
       return Math.max(files, 1);
     } finally {
@@ -379,6 +447,12 @@ export interface RepoProposalsDeps {
   agentId: string;
   /** Whether a plan item's specialist does code work (edits files and runs commands). */
   isCodeWork: (specialist: string) => boolean;
+  /**
+   * w8j-carried-rest (W8j-rvquit-heldwrites): an answer's `repo.create`, counted for Quit
+   * (`Finishing.around("repo")`). A cut one stays unapplied and the next start's sync finishes
+   * it (`REPO_CREATING_SETTING`). Absent: not counted.
+   */
+  whileCreating?: <T>(work: () => Promise<T>) => Promise<T>;
 }
 
 export type RepoProposalOutcome =
@@ -508,27 +582,30 @@ export class RepoProposals {
         continue;
       }
       const by = { kind: "human" as const, id: row.answered_by ?? this.deps.humanId };
-      const r = await this.deps.commands.execute(
-        {
-          name: "repo.create",
-          params: {
-            project: projectId,
-            ...(typeof card.name === "string" ? { name: card.name } : {}),
-            ...(card.account_kind === "organization" && typeof card.owner === "string"
-              ? { owner: card.owner }
-              : {}),
-            private: true,
+      const counted = this.deps.whileCreating ?? (<T>(work: () => Promise<T>) => work());
+      const r = await counted(() =>
+        this.deps.commands.execute(
+          {
+            name: "repo.create",
+            params: {
+              project: projectId,
+              ...(typeof card.name === "string" ? { name: card.name } : {}),
+              ...(card.account_kind === "organization" && typeof card.owner === "string"
+                ? { owner: card.owner }
+                : {}),
+              private: true,
+            },
           },
-        },
-        {
-          humanId: this.deps.humanId,
-          agentId: this.deps.agentId,
-          activeProjectId: projectId,
-          sessionId: row.session_id ?? "",
-          source: "ui",
-          wordsUsed: `${REPO_PROPOSAL_OPTIONS[0]} (Inbox)`,
-        },
-        { confirmation: { kind: "tap", by } },
+          {
+            humanId: this.deps.humanId,
+            agentId: this.deps.agentId,
+            activeProjectId: projectId,
+            sessionId: row.session_id ?? "",
+            source: "ui",
+            wordsUsed: `${REPO_PROPOSAL_OPTIONS[0]} (Inbox)`,
+          },
+          { confirmation: { kind: "tap", by } },
+        ),
       );
       if (r.status === "done") {
         await this.mark(row, { outcome: "created", sentence: r.sentence ?? "" });

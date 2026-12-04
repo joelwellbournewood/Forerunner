@@ -67,7 +67,7 @@ import {
   type Scheduler,
   type StartRequest,
 } from "../session/triggers.ts";
-import { jobBudgetUsdMicro } from "./calibration.ts";
+import { jobBudgetUsdMicro, jobDefaultUsdMicro } from "./calibration.ts";
 import { defaultHandoverSeed, type HandoverSeed, handoverSeedOf } from "./handover-seed.ts";
 
 /**
@@ -84,7 +84,12 @@ export const HANDOVER_SETTINGS_KEY = "handover";
 export const HANDOVER_AUDIT_TOOL = "handover.run";
 export const DEFAULT_HANDOVER_DAY = 1;
 export const DEFAULT_HANDOVER_TIME = "07:00";
-export const DEFAULT_HANDOVER_BUDGET_USD_MICRO = 5_000_000;
+/**
+ * w8j-carried-rest (W8j-chf-jobdefaults; ADR 0008 point 2): the handover run's cap when the
+ * person set none is CHF 4.00, its USD built at the day's rate (`jobDefaultUsdMicro`). Before, a
+ * USD 5 constant (CHF 6.25 at 1.25, CHF 3.50 at 0.70).
+ */
+export const DEFAULT_HANDOVER_RUN_CHF = 4;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const STUCK_KINDS = [
   "reread",
@@ -125,8 +130,10 @@ export function handoverSettingsOf(
       ? Math.min(31, Math.max(1, Math.trunc(s.day)))
       : DEFAULT_HANDOVER_DAY;
   const time = typeof s.time === "string" && HHMM.test(s.time) ? s.time : DEFAULT_HANDOVER_TIME;
-  // w8j-chf-budgets: the CHF typed in Settings at the day's rate, else the stored USD.
-  const budgetUsdMicro = jobBudgetUsdMicro(s, chfPerUsd) ?? DEFAULT_HANDOVER_BUDGET_USD_MICRO;
+  // w8j-chf-budgets: the CHF typed in Settings at the day's rate, else the stored USD; none set,
+  // CHF 4.00 at the day's rate (W8j-chf-jobdefaults).
+  const budgetUsdMicro =
+    jobBudgetUsdMicro(s, chfPerUsd) ?? jobDefaultUsdMicro(DEFAULT_HANDOVER_RUN_CHF, chfPerUsd);
   return { enabled: true, day, time, budgetUsdMicro, seed: handoverSeedOf(s.seed) };
 }
 

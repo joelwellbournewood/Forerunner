@@ -40,8 +40,9 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { appDirs, errorMessage, isInside, join, resolve } from "@forerunner/platform";
 import type { ComposeOptions, RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { jobDefaultUsdMicro } from "@forerunner/runtime/jobs/calibration";
 import {
-  DEFAULT_HANDOVER_BUDGET_USD_MICRO,
+  DEFAULT_HANDOVER_RUN_CHF,
   formatHandoverReport,
   type HandoverRunResult,
   handoverSettingsOf,
@@ -191,7 +192,8 @@ export function preflight(
   if (!repo) refusals.push("--repo <owner/name> is required (the repository the run works on).");
   else if (!REPO_RE.test(repo)) refusals.push("--repo must be owner/name.");
 
-  let budgetUsd = DEFAULT_HANDOVER_BUDGET_USD_MICRO / 1_000_000;
+  // The handover test's default run cap, CHF 4.00, at 0.80 (USD 5; w8j-carried-rest).
+  let budgetUsd = jobDefaultUsdMicro(DEFAULT_HANDOVER_RUN_CHF, undefined) / 1_000_000;
   if (typeof values["budget-usd"] === "string") {
     const n = Number(values["budget-usd"]);
     if (!Number.isFinite(n) || n <= 0) refusals.push("--budget-usd must be a positive number.");

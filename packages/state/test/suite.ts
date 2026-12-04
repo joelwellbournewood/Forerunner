@@ -1291,6 +1291,47 @@ export function defineStateSuite(target: SuiteTarget): void {
           "validation",
         );
       });
+
+      // w8j-carried-rest (W8i-ma-syncpage): the pull-request answers sync's read.
+      it("answeredDecisions: one human's answered decisions in write order, since a time, keyset paged", async () => {
+        const card = (humanId: string, kind = "decision", status = "answered") =>
+          store.humanRequest.insert({
+            human_id: humanId,
+            kind,
+            why: "w",
+            steps: [],
+            options: ["A", "B"],
+            blocking: false,
+            risk: "low",
+            status,
+          });
+        const first = await card(s.human.id);
+        const second = await card(s.human.id);
+        await card(s.human2.id);
+        await card(s.human.id, "approval");
+        await card(s.human.id, "decision", "open");
+        await clock.advance(60_000);
+        const third = await card(s.human.id);
+        // Written again later: it moves to the end.
+        await clock.advance(60_000);
+        const rewritten = await store.humanRequest.patch(first.id, { why: "again" });
+        const all = await store.humanRequest.answeredDecisions(s.human.id, { limit: 10 });
+        expect(all.map((r) => r.id)).toEqual([second.id, third.id, first.id]);
+        const since = await store.humanRequest.answeredDecisions(s.human.id, {
+          since: third.updated_at,
+          limit: 10,
+        });
+        expect(since.map((r) => r.id)).toEqual([third.id, first.id]);
+        const page1 = await store.humanRequest.answeredDecisions(s.human.id, { limit: 2 });
+        const last = page1.at(-1);
+        if (!last) throw new Error("empty page");
+        const page2 = await store.humanRequest.answeredDecisions(s.human.id, {
+          after: { updatedAt: last.updated_at, id: last.id },
+          limit: 2,
+        });
+        expect([...page1, ...page2].map((r) => r.id)).toEqual([second.id, third.id, first.id]);
+        expect(page2[0]?.updated_at).toBe(rewritten.updated_at);
+      });
     });
 
     describe("lessons", () => {

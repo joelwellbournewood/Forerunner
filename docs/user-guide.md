@@ -1115,8 +1115,10 @@ your phone, or "stop everything" typed in Chat) stops every session the same way
 "Stopped: Stop all", their tasks go back to Ready with that reason, and no session starts until
 you press **Allow sessions again** (or say "resume" in Chat). "stop" typed in Chat, or Stop from
 your phone, is Stop now; "stop after this task" in Chat is Stop after this task.
-Quitting Forerunner while a session runs reads "Stopped: Forerunner was closed". If Forerunner
-crashed while a session ran, the next start of Forerunner ends that session ("Interrupted:
+Quitting Forerunner while a session runs reads "Stopped: Forerunner was closed": Forerunner
+writes that end before it closes, also when it first finished a push, so the next start says you
+quit, not that the session was interrupted. If Forerunner crashed while a session ran, or you
+chose Quit now, the next start of Forerunner ends that session ("Interrupted:
 Forerunner closed"), puts its task back to Ready ("Forerunner closed while it ran") and posts one
 line in the Inbox ('Your last session was interrupted when Forerunner closed. "X" is ready
 again.') with **Continue** ("Opens Start with the rest of your last session and the CHF 4.20 left
@@ -1809,7 +1811,10 @@ default autonomy for new projects, the monthly spending cap, quiet hours (a time
 where notifications go, reading urgent notifications aloud, the monthly critic calibration, the
 model watch's evaluations; and per project the autonomy, the project budget, the budget per
 session, the highest model its runs may use, small-project mode, the monthly handover test,
-Opus fast mode, speed or quality, the web pages research may read and, for a project on GitHub, the status pull request. Every
+Opus fast mode, speed or quality, the web pages research may read and, for a project on GitHub, the status pull request. The
+monthly critic calibration may spend up to CHF 8.00 a run and the handover test up to CHF 4.00
+unless you set another amount; like every budget you set, the amount stays in francs whatever the
+day's exchange rate. Every
 change shows the same change card as in chat and is
 listed in Changes. The language is shown but cannot be changed yet: the app works in English.
 **Desktop control: allowed applications** lists the programs your agent may use when desktop
@@ -1943,10 +1948,28 @@ When Quit comes while Forerunner pushes a task's work to GitHub, it finishes tha
 window says so ("Finishing a push to GitHub; Forerunner quits when it is done.") and closes when
 it is done. Its **Quit now** stops the push at once: the work stays on this computer, and your
 next Start pushes it and opens its pull request without running the task again. Nothing says the
-work was pushed until it was. The same goes for a sync with GitHub: the Projects mirror updating
+work was pushed until it was. If GitHub refuses the push instead (no access, a conflict), the task
+reads failed with what GitHub said and its card in the Inbox, as it would without Quit, and your
+next Start does not run it again. The same goes for a sync with GitHub: the Projects mirror updating
 a project's board, and the pull request that takes work out after you answered **Take this work
 out** in the Inbox. The window says "Finishing a sync with GitHub; Forerunner quits when it is
 done.", and its **Quit now** leaves that sync for the next start.
+
+Four more things Forerunner does on GitHub are finished first the same way, each named in the
+window with what **Quit now** leaves:
+
+- A merge you pressed (**Merge** on the Overview, or in the Inbox): "Finishing a merge on GitHub".
+  For a task's pull request, **Quit now** leaves it to the next start, which finishes it; for
+  Forerunner's documents pull request or a take-out pull request, press **Merge** again once
+  Forerunner has started.
+- A repository you asked for with **Create the repository**: "Finishing a new repository on
+  GitHub". After **Quit now** the next start finishes it: it takes up the repository GitHub
+  already made for that project instead of saying a repository of that name exists.
+- The documents of a project's first plan, after you approved it: "Finishing the project's
+  documents on GitHub". After **Quit now** the next start sends them again, to the same pull
+  request if GitHub had already opened it.
+- **Take this work out** pressed on a task's row: "Finishing taking work out on GitHub". After
+  **Quit now**, press **Take this work out** again once Forerunner has started.
 
 ## Voice, phone and email
 
@@ -2699,6 +2722,12 @@ is ready)."
   the Inbox (also when you answered just before you quit). The window then says "Finishing a
   sync with GitHub; Forerunner quits when it is done."; **Quit now** stops the sync, and
   Forerunner syncs again when it starts.
+- A merge you pressed, a repository you asked for, the documents of a project's first plan and
+  **Take this work out** on a task's row are finished first too, each named in the window with
+  what **Quit now** leaves (the next start finishes the merge of a task's pull request, the
+  repository and the documents; press **Merge** or **Take this work out** again for the rest).
+  Before, Quit waited for them at most 8 seconds without a word and then stopped them, and a
+  repository asked for again was refused as existing.
 - **Quit now** in that window stops the push at once and says what that leaves: the work stays
   on this computer, and your next Start pushes it and opens its pull request without running
   the task again. The Last result, the task's row, the Inbox and Chat never say the work was
