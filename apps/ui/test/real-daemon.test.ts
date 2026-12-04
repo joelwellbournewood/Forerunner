@@ -43310,17 +43310,39 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
       // The change log keeps the spoken word for voice; the Inbox never shows it as text.
       expect(confirmed.sentence).toMatch(/ Undo\.$/);
       const capLine = (confirmed.sentence ?? "").replace(/ Undo\.$/, "");
-      expect(capLine).toMatch(/^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/);
+      expect(capLine).toBe("Raised the monthly cap from CHF 150.00 to CHF 250.00.");
       // Before: '... to CHF 250.00. Undo.'
       expect(await line(cap.pendingId ?? "")).toBe(capLine);
       const answered = (await client.inbox(me.id)).requests.filter((r) => r.status !== "open");
       for (const r of answered) expect(r.outcome ?? "").not.toMatch(/\bUndo\b/);
+      // sk-carried-nc (W8j-rvpw-appliedcap, never cut: money): the line is what was stored. The
+      // cap is the CHF set (ADR 0008 point 2), kept beside its USD at the rate of the change
+      // (0.80 here: USD 312.50), and read back as that CHF with its USD at the day's rate.
+      const stored = await rt.store.human.mustGet(me.id);
+      expect(stored.notify_prefs.monthly_cap_chf_micro).toBe(250_000_000);
+      expect(stored.monthly_cap_usd_micro).toBe(312_500_000);
+      expect((await client.me()).monthlyCap).toEqual({
+        chfMicro: 250_000_000,
+        usdMicro: 312_500_000,
+      });
 
       await settleSessions(rt);
       await rt.close();
-      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      // Started again on a day a dollar costs CHF 1.25: the CHF set stays, its USD is that CHF at
+      // the new rate (USD 200.00), stored and read back, and the lines read as before.
+      ({ rt, client } = await composeWithRolePlayer(
+        {},
+        { ...persisted, env: { ...env, FORERUNNER_CHF_PER_USD: "1.25" } },
+      ));
       expect(await line(asked.pendingId ?? "")).toBe(budgetLine);
       expect(await line(cap.pendingId ?? "")).toBe(capLine);
+      expect((await client.me()).monthlyCap).toEqual({
+        chfMicro: 250_000_000,
+        usdMicro: 200_000_000,
+      });
+      const restored = await rt.store.human.mustGet(me.id);
+      expect(restored.notify_prefs.monthly_cap_chf_micro).toBe(250_000_000);
+      expect(restored.monthly_cap_usd_micro).toBe(200_000_000);
     } finally {
       await settleSessions(rt);
       await rt.close();

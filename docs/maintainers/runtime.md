@@ -14157,6 +14157,15 @@ Test: packages/runtime/test/start-check-chf-readers.test.ts (composed at 0.70, t
 the default, the gate, POST /sessions and its "Use API key" path each read exactly 6_400_000 and
 4_000_000 micro-CHF; before, the readers other than the dialog read none and fell back to the USD).
 
+sk-carried-nc (2026-12-04, W8j-rvpw-appliedcap, never cut: money, test only): the case that
+reads the Inbox line of a confirmed monthly cap ("Raised the monthly cap from CHF 150.00 to CHF
+250.00.") now also reads what was stored, so the line and the cap cannot drift apart: the human
+row's `notify_prefs.monthly_cap_chf_micro` is the CHF set and `monthly_cap_usd_micro` its USD at
+the rate of the change (USD 312.50 at 0.80), and GET /me's `monthlyCap` says both. Started again
+at 1.25, the CHF set stays and its USD is built again at that rate (USD 200.00, stored by
+`monthlyCapAtStart` and read back), per ADR 0008 point 2. Test: real-daemon.test.ts "a change
+whose sentence ends in Undo ...".
+
 **A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
 cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event's missing
 `budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the
