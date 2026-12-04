@@ -155,6 +155,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     claim_expires: null,
     depends_on: [],
     budget_usd_micro: 0,
+    budget_chf_micro: 0,
     est_cost_usd_micro: 0,
     actual_cost_usd_micro: 1_234_567,
     owner_agent_id: null,

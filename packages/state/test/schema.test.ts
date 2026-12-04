@@ -632,7 +632,10 @@ describe("migrations", () => {
         (await db.query(`SELECT name FROM sqlite_master WHERE name = 'merge_record'`)).length,
       ).toBe(0);
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [6, 7, 8, 9, 10, 11, 12], version: 12 });
+      expect(await migrate(db, { clock })).toEqual({
+        applied: [6, 7, 8, 9, 10, 11, 12],
+        version: 12,
+      });
       expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 
       const repos = createRepos(db, clock);

@@ -217,16 +217,16 @@ function monthOf(nowMs: number): string {
   return new Date(nowMs).toISOString().slice(0, 7);
 }
 
-/**
- * The stop a source is at now and its key (CE-2): one key per stop, so an answer given for one
- * stop never covers the next. The same row gives the same key; a new rest, a new refusal, a
- * raised allowance or cap, or a new month gives another. Null when the source is not stopped.
- */
 /** A limit in a stop key: the CHF set (`chf…`) when there is one, else the stored USD. */
 function limitKey(chfMicro: number | undefined, usdMicro: number): string {
   return typeof chfMicro === "number" && chfMicro > 0 ? `chf${chfMicro}` : String(usdMicro);
 }
 
+/**
+ * The stop a source is at now and its key (CE-2): one key per stop, so an answer given for one
+ * stop never covers the next. The same row gives the same key; a new rest, a new refusal, a
+ * raised allowance or cap, or a new month gives another. Null when the source is not stopped.
+ */
 export function stopOf(
   source: { kind: BillingSourceKind; limits: BillingSourceLimits },
   status: BillingSourceStatus,

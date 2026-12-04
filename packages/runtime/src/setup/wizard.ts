@@ -71,11 +71,9 @@ export interface SetupConfig {
    * The subscription's plan allowance the human gave (`--plan-usd-monthly`,
    * `FORERUNNER_PLAN_USD_MONTHLY` or the interactive question; ADR 0044): USD of
    * API-equivalent usage per month, the base of the plan usage share. Absent: the default
-   * (`DEFAULT_PLAN_USD_MONTHLY`) applies at compose. Not a secret.
-   */
-  /**
-   * The plan allowance: `planUsdMonthly` from `fr setup`; with `planChfMonthly` (the CHF set in
-   * Settings, w8j-chf-budgets) the CHF is the value and the USD it at the day's rate.
+   * (`DEFAULT_PLAN_USD_MONTHLY`) applies at compose. Not a secret. With `planChfMonthly` (the
+   * CHF set in Settings, w8j-chf-budgets) the CHF is the value, and the USD is what it allows at
+   * the day's rate.
    */
   subscription?: { planUsdMonthly: number; planChfMonthly?: number };
   stateUrl: string;
