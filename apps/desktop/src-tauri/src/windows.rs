@@ -634,8 +634,31 @@ pub fn show_closing(app: &AppHandle, line: &str, quit_now: &str) {
     }
 }
 
-/// The person chose Quit now: the wait ends at its next look (`QuitWait::quit_now`).
-fn quit_now_chosen(app: &AppHandle) {
+/// What the shell does when a window's close button (its X, Alt+F4, Cmd+W) is pressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnClose {
+    /// The main window hides to the tray; the daemon and the shell keep running (U-018).
+    HideToTray,
+    /// w8j-plain-words (W8j-rvquit-closex): the closing window is not destroyed; closing it is
+    /// Quit now, with Quit now's words ("Quitting now.") until the shell ends. Before, its X
+    /// destroyed it and Quit kept waiting with no window and no Quit now.
+    QuitNow,
+    /// Any other window (the splash) closes as the platform closes it.
+    Close,
+}
+
+/// The close request's action for the window labelled `label` (`lib.rs`'s `on_window_event`).
+pub fn on_close(label: &str) -> OnClose {
+    match label {
+        MAIN => OnClose::HideToTray,
+        CLOSING => OnClose::QuitNow,
+        _ => OnClose::Close,
+    }
+}
+
+/// The person chose Quit now (its link, or the closing window's X): the wait ends at its next
+/// look (`QuitWait::quit_now`).
+pub fn quit_now_chosen(app: &AppHandle) {
     log::info!("Quit now chosen in the closing window");
     lock(&shared(app)).quit_now = true;
     if let Some(w) = app.get_webview_window(CLOSING) {
@@ -885,6 +908,19 @@ mod tests {
         assert!(html.contains(r#"id="s""#));
         assert!(!html.contains("<script"));
         assert!(!html.contains("http"));
+    }
+
+    /// w8j-plain-words (W8j-rvquit-closex): the closing window's X is Quit now (the window stays
+    /// and says "Quitting now."), never a destroyed window that leaves Quit waiting with no
+    /// window and no Quit now; the main window's X still hides to the tray, and the splash
+    /// closes as before.
+    #[test]
+    fn the_closing_windows_x_is_quit_now_and_the_main_windows_hides_to_the_tray() {
+        assert_eq!(on_close(CLOSING), OnClose::QuitNow);
+        assert_eq!(on_close(MAIN), OnClose::HideToTray);
+        assert_eq!(on_close(SPLASH), OnClose::Close);
+        assert_eq!(on_close("anything else"), OnClose::Close);
+        assert_eq!(QUITTING_NOW, "Quitting now.");
     }
 
     /// w8j-quit-wait (W8i-cm-quitwait): the closing window says the daemon's line and what Quit

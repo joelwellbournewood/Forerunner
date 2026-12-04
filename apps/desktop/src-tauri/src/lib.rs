@@ -224,12 +224,9 @@ pub fn run() {
             });
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if window.label() != windows::MAIN {
-                return;
-            }
-            match event {
-                WindowEvent::CloseRequested { api, .. } => {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => match windows::on_close(window.label()) {
+                windows::OnClose::HideToTray => {
                     // Close hides to the tray; the daemon and the shell keep running, and the
                     // first close says so. Quit in the tray stops both (U-018, ADR 0094).
                     api.prevent_close();
@@ -237,11 +234,18 @@ pub fn run() {
                     let _ = window.hide();
                     windows::closed_to_tray(window.app_handle());
                 }
-                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                    windows::save_main_state_throttled(window.app_handle());
+                windows::OnClose::QuitNow => {
+                    // w8j-plain-words (W8j-rvquit-closex): the closing window stays and says
+                    // "Quitting now." until Quit ends the shell (`close_closing` destroys it).
+                    api.prevent_close();
+                    windows::quit_now_chosen(window.app_handle());
                 }
-                _ => {}
+                windows::OnClose::Close => {}
+            },
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) if window.label() == windows::MAIN => {
+                windows::save_main_state_throttled(window.app_handle());
             }
+            _ => {}
         })
         .build(context);
 

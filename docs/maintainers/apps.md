@@ -4390,3 +4390,28 @@ names only push and sync.
   with the project list already read (from the Inbox), On GitHub is read once" (`countingReads`
   holds the card's read until /github was read, the real daemon's order). Live
   `project.changed` events still replace the card as before.
+
+## A run the page cannot see is not said to run (w8j-plain-words, 2026-12-04)
+
+W8j-fxcr-stalerun (never cut: a false sentence after Quit). With the app open after Forerunner was
+closed, the pill said "not connected" while the run bar and Working now still showed the last
+running entry with a pulsing dot, its minutes and a red Stop (the store had that session ended at
+Quit; the page kept the rows it was last sent). `RunIndicator.tsx` now reads whether what runs is
+known (`useRunKnown`: `connection.status` is not "disconnected"). While it is not, every form
+(bar, block, compact) shows "Not known now: Forerunner's background service does not answer."
+(`RUN_NOT_KNOWN`, `run-not-known`, the shell banner's `NOT_REACHABLE` words) above the entries,
+which stay as the last known without dot, minutes, Stop or Cancel (`data-state="not-known"`);
+Working now's heading reads "Last known" (`workingNowHeading(running, known)`) and the window's
+title is "Forerunner" (`runTitle(running, known)`). The store's `onUp` reads `/running` again as
+soon as the service answers (the stream's reopen already did; polling has no reopen), so an
+ended session leaves at once. Test: shell.test.tsx "w8j-plain-words, wave 8: a run the page cannot
+see is not said to run".
+
+W8j-rvquit-closex (desktop shell). Closing the closing window with its X destroyed it, and Quit
+kept waiting with no window and no Quit now (`on_window_event` handled only the main window).
+`windows::on_close(label)` now decides what a close request does: the main window hides to the
+tray (`HideToTray`), the closing window stays and is Quit now (`QuitNow`: `api.prevent_close()`,
+then `quit_now_chosen`, which sets `ShellState.quit_now` and writes "Quitting now."), any other
+window closes (`Close`). `close_closing` still destroys it (a destroy sends no close request).
+Test (cargo): `windows::tests::the_closing_windows_x_is_quit_now_and_the_main_windows_hides_to_the_tray`.
+The owner's install walk checks it (W8j-quit-ownerwalk).
