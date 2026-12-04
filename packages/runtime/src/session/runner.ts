@@ -5970,10 +5970,6 @@ export class SessionRunner {
   }
 
   /**
-   * W15-27 (TR-15): keeps the result of a run whose review a limit refused on its Run row, for
-   * the review-only pass. A failure to keep it only costs the rerun of today.
-   */
-  /**
    * w8j-carried-rest (W8j-rvquit-failedpush): a run whose push GitHub refused, read after the
    * session's stop gave its task back (Ready, no claim): the task takes the refused-push path as
    * with no stop (`failed` with its card; `needs_human` with its card and the kept work's
@@ -6035,6 +6031,10 @@ export class SessionRunner {
     return null;
   }
 
+  /**
+   * W15-27 (TR-15): keeps the result of a run whose review a limit refused on its Run row, for
+   * the review-only pass. A failure to keep it only costs the rerun of today.
+   */
   private async keepForReview(
     task: TaskRow,
     result: TaskExecutionResult,
