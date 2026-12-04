@@ -1119,7 +1119,7 @@ export class MobileController {
   async answerRequest(request: HumanRequestView, answer: unknown): Promise<{ queued: boolean }> {
     const high = MobileController.isHighRisk(request);
     const biometric = high
-      ? await this.assertHighRisk(`Confirm: ${request.why.slice(0, 80)}`)
+      ? await this.assertHighRisk(`Confirm: ${(request.title ?? request.why).slice(0, 80)}`)
       : null;
     try {
       await this.client.answerRequest(
@@ -1136,7 +1136,7 @@ export class MobileController {
           kind: "request.answer",
           payload: { id: request.id, version: request.version, answer },
           createdAt: new Date(this.env.now()).toISOString(),
-          label: `answer to "${request.why.slice(0, 40)}"`,
+          label: `answer to "${(request.title ?? request.why).slice(0, 40)}"`,
         });
         this.patch({ outboxPending: this.pendingCount(), syncMode: "offline" });
         this.note("Offline: your answer is queued and will be sent when the phone reconnects.");

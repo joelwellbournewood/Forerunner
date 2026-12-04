@@ -1983,7 +1983,10 @@ the card's Accept the work / Mark done anyway (or yes) button does in the Inbox,
 what its Send it back / Try again (or no) button does: the work goes back for another attempt
 with the findings to address. The phone's change cards say amounts as the PC does, with two
 decimals ("tonight's session budget for Space game: the current budget to CHF 15.00, until
-06:00."), and a project budget of 0 as "no budget".
+06:00."), and a project budget of 0 as "no budget". The phone's **Inbox** says what the PC's
+Inbox says: **Needs you (n)**, each card's title and sentence, its buttons with the line under
+each of what happens, the longer detail under **Details**, and the same question before an
+answer that cannot be taken back (Cancel task); then **Updates**.
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.

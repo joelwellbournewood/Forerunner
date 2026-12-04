@@ -26,7 +26,8 @@ test("approve a request from the phone: blocking first, the answer is signed; hi
   await expect(requests.nth(0)).toHaveAttribute("data-request-id", "req_merge");
   await requests.nth(0).getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("m-request")).toHaveCount(2);
-  await expect(page.getByTestId("m-blocking-count")).toHaveText("0 blocking");
+  // w8j-plain-words (W8i-mb-phoneraw): the desktop's heading; before, "0 blocking".
+  await expect(page.getByTestId("m-needs-you-heading")).toHaveText("Needs you (2)");
   let calls = await stateCalls(request);
   const approve = calls.find((c) => c.path === "/requests/req_merge/answer");
   expect(approve).toMatchObject({

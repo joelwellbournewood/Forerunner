@@ -4415,3 +4415,41 @@ then `quit_now_chosen`, which sets `ShellState.quit_now` and writes "Quitting no
 window closes (`Close`). `close_closing` still destroys it (a destroy sends no close request).
 Test (cargo): `windows::tests::the_closing_windows_x_is_quit_now_and_the_main_windows_hides_to_the_tray`.
 The owner's install walk checks it (W8j-quit-ownerwalk).
+
+## The phone's Inbox in the desktop's words (w8j-plain-words, 2026-12-04)
+
+W8i-mb-phoneraw. The phone's Inbox (`apps/ui/src/mobile/screens/InboxScreen.tsx`) showed the
+agent's raw `why` ("Retry ladder exhausted ... attempt(s) (ceiling opus) on task <id>"), the steps
+with their "[high]" labels, "medium risk", the kind ("approval") and a "blocking" badge on every
+card, the change card as JSON when it was not a known change card, a "N blocking" badge,
+"Approvals and requests", "Messages" and each message's stored type. Root cause: the state
+service sent the raw row (`humanRequestView` in services/state-api) and the screen rendered it;
+the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
+
+- The state service's cards are the daemon's `requestView` with the daemon's `requestContexts`
+  (services/state-api/src/views.ts `humanRequestViews`), so `title`, `body`, `choices`, `links`,
+  `reply`, `details`, `lists` and `outcome` are what the desktop shows; `/inbox` also sends
+  `needsYouCount` (every open card), as the daemon does.
+- The phone card renders them as the desktop's `RequestCard` does: title (`m-request-title`),
+  body (`m-request-body`), lists, the steps under a collapsed Details (`m-request-details`,
+  open when `openDetails`), each choice as a button (`m-option`, `data-tone`) with its line
+  (`m-option-explain`); a choice with `confirm` is asked once (`m-choice-confirm`,
+  `m-choice-confirm-yes` "Yes, <label>", Back) and one with `input: "text"` takes its words
+  (`m-choice-text`, sent as `{ choice, text }`); the text box only where the card takes words
+  (`reply` is not `none`; the questions card takes one text on the phone). A known change card
+  still renders as its sentence (`renderCard`); any other is not dumped as JSON.
+- Header "Needs you (N)" (`m-needs-you-heading`, `needsYouCount`, else the open cards), "Nothing
+  needs you.", "Updates", "No updates."; a warning Update has the desktop's amber dot ("Worth a
+  look") instead of the word "warning". The biometric prompt and the offline queue's label name
+  the card by its title, and the Reviews tab's waiting line too.
+- The fake state service (`apps/ui/test/fake-state-service.ts`) words its cards with
+  `requestWords` (`worded`), as the fake daemon does; jsdom cannot load the daemon's `views.ts`.
+- Tests: services/state-api/test/routes.test.ts "w8j-plain-words, wave 8: the state service's
+  cards carry the desktop's words" (GET /inbox, /requests and /requests/:id equal `requestView`
+  with `requestContexts`); apps/ui/test/mobile-inbox.test.tsx "w8j-plain-words, wave 8: the
+  phone's card says what the desktop's says" (375 px). Changed for the design: the "1 blocking" /
+  "0 blocking" checks (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, the Android smoke
+  `apps/mobile/e2e/run.mjs` and its cdp fixture) now read "Needs you (N)", and
+  mobile-push-token.test.ts waits for that heading instead of "Approvals and requests".
+- Not changed: the approvals web page (`apps/approvals-web`) still renders the raw fields; the
+  service now sends the words it can use.

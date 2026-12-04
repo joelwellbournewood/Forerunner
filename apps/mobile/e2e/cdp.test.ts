@@ -87,7 +87,7 @@ const FIXTURE = `<!doctype html><html><head><title>Forerunner</title></head><bod
   </ol>
   <a href="/changes" data-box="0 300 100 20">Change log</a>
   <div data-testid="m-result" data-status="done" data-box="0 330 300 20">done</div>
-  <span data-testid="m-blocking-count" data-box="0 360 100 20">0 blocking</span>
+  <h2 data-testid="m-needs-you-heading" data-box="0 360 100 20">Needs you (2)</h2>
 </main>
 <nav data-testid="m-nav" aria-label="Main" data-box="0 400 300 40">
   <a href="/inbox" data-box="0 400 100 40"><span>Inbox</span></a>
@@ -582,7 +582,9 @@ describe("Page and locators over Runtime.evaluate", () => {
       "req_cap",
     );
     expect(await page.locator('[data-testid="m-result"][data-status="done"]').count()).toBe(1);
-    expect(await page.getByTestId("m-blocking-count").getByText("0 blocking").count()).toBe(1);
+    expect(await page.getByTestId("m-needs-you-heading").getByText("Needs you (2)").count()).toBe(
+      1,
+    );
     expect(await page.getByTestId("m-request-high").innerText()).toMatch(/fingerprint/);
     expect(
       await failure(page.getByTestId("missing").getAttribute("x", { timeout: 60 })),

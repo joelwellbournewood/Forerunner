@@ -1,6 +1,8 @@
+import type { HumanRequestView } from "@forerunner/runtime/daemon/api-types";
+import { requestWords } from "@forerunner/runtime/daemon/request-words";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The real shell port (`shellBiometric`) runs over a mocked Tauri bridge in the refusal cases.
 const bridge = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -45,7 +47,9 @@ describe("Inbox screen", () => {
       "req_name",
     ]);
     expect(requests[0]).toHaveAttribute("data-blocking", "true");
-    expect(screen.getByTestId("m-blocking-count")).toHaveTextContent("1 blocking");
+    // w8j-plain-words (W8i-mb-phoneraw): the desktop's "Needs you (N)", every open card;
+    // before: a "1 blocking" badge.
+    expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (3)");
     await user.click(within(requests[0] as HTMLElement).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
     const call = postedCalls(h, "/requests/req_merge/answer")[0];
@@ -55,7 +59,7 @@ describe("Inbox screen", () => {
       body: { version: 1, answer: "Approve" },
     });
     await waitFor(() =>
-      expect(screen.getByTestId("m-blocking-count")).toHaveTextContent("0 blocking"),
+      expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (2)"),
     );
     expect(screen.queryByTestId("m-inbox-badge")).toBeNull();
   });
@@ -384,5 +388,118 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
     expect(screen.queryByTestId("m-request-error")).toBeNull();
     h.controller.close();
+  });
+});
+
+/**
+ * w8j-plain-words, wave 8 (W8i-mb-phoneraw; design §5, no raw states): the phone's Inbox showed
+ * the agent's raw `why` ("Retry ladder exhausted ... attempt(s) (ceiling opus) on task <id>"),
+ * the steps with their "[high]" labels, and "medium risk", "approval" and "blocking" badges,
+ * where the desktop's Inbox shows the card's words: a title, a body, its buttons each with a line
+ * of what happens, and the steps under Details. At 375 px, the phone card shows what the desktop
+ * card shows for the same card (`requestView`, the daemon's and now the service's words).
+ */
+describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says (W8i-mb-phoneraw)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+  });
+
+  const signoff: HumanRequestView = {
+    id: "req_signoff",
+    projectId: "proj_pharma",
+    projectName: "PharmaWatch",
+    taskId: "task_1",
+    taskTitle: "Write the feed parser",
+    sessionId: null,
+    kind: "approval",
+    why: 'Retry ladder exhausted for "Write the feed parser" after 4 failed attempt(s) (ceiling opus) on task task_1',
+    steps: ["[high] No tests for errors", "[low] Typo in the readme"],
+    options: ["Try again", "Mark done anyway", "Cancel task"],
+    blocking: true,
+    risk: "medium",
+    changeCard: {
+      key: "critic:signoff",
+      title: '"Write the feed parser" failed 4 times',
+      said: "I could not complete this task. The work needs something I do not have here.",
+      said_by: "designer",
+      reason: "failed",
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-10-20T08:00:00.000Z",
+    version: 1,
+  };
+
+  it("at 375 px: the title, body, buttons and their lines are the desktop's; no raw why, step labels, risk, kind or blocking badge", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const h = await createMobileHarness();
+    h.service.state.requests.unshift(structuredClone(signoff));
+    // The words the desktop's Inbox renders for this card (`requestView` fills them from
+    // `requestWords`; services/state-api's routes case checks the service sends the same).
+    const desktop = requestWords(
+      {
+        kind: "approval",
+        why: signoff.why,
+        steps: signoff.steps,
+        options: signoff.options,
+        change_card: signoff.changeCard as never,
+        status: "open",
+        answer: null,
+      },
+      { projectName: "PharmaWatch", taskTitle: "Write the feed parser" },
+    );
+    const user = userEvent.setup();
+    renderMobile("/inbox", h);
+    const cards = await screen.findAllByTestId("m-request");
+    const card = cards.find(
+      (c) => c.getAttribute("data-request-id") === "req_signoff",
+    ) as HTMLElement;
+    expect(within(card).getByTestId("m-request-title")).toHaveTextContent(
+      '"Write the feed parser" failed 4 times',
+    );
+    expect(within(card).getByTestId("m-request-title").textContent).toBe(desktop.title);
+    expect(within(card).getByTestId("m-request-body").textContent).toBe(desktop.body);
+    expect(
+      within(card)
+        .getAllByTestId("m-option")
+        .map((b) => b.textContent),
+    ).toEqual((desktop.choices ?? []).map((c) => c.label));
+    expect(
+      within(card)
+        .getAllByTestId("m-option-explain")
+        .map((e) => e.textContent),
+    ).toEqual((desktop.choices ?? []).flatMap((c) => (c.explain ? [c.explain] : [])));
+    // The steps are under Details, in words, as on the desktop.
+    expect(within(card).getByTestId("m-request-details")).not.toHaveAttribute("open");
+    expect(
+      within(card)
+        .getAllByTestId("m-request-detail")
+        .map((d) => d.textContent),
+    ).toEqual(desktop.details);
+    const text = card.textContent ?? "";
+    expect(text).not.toMatch(/Retry ladder|attempt\(s\)|ceiling|task_1|\[high\]|\[low\]/);
+    expect(text).not.toMatch(/medium risk|\bapproval\b|not blocking|\bblocking\b/);
+    // This card takes only its buttons (`reply: "none"`): no text box.
+    expect(desktop.reply).toBe("none");
+    expect(within(card).queryByTestId("m-free-text")).toBeNull();
+    // The header counts what needs the person, as the desktop's does.
+    expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (4)");
+    expect(screen.queryByTestId("m-blocking-count")).toBeNull();
+    // Cancel task is asked once, with the desktop's sentence, before anything is sent.
+    await user.click(within(card).getByRole("button", { name: "Cancel task" }));
+    const cancel = (desktop.choices ?? []).find((c) => c.label === "Cancel task");
+    expect(within(card).getByTestId("m-choice-confirm")).toHaveTextContent(cancel?.confirm ?? "");
+    expect(postedCalls(h, "/requests/req_signoff/answer")).toHaveLength(0);
+    await user.click(within(card).getByTestId("m-choice-confirm-yes"));
+    await waitFor(() => expect(postedCalls(h, "/requests/req_signoff/answer")).toHaveLength(1));
+    expect(postedCalls(h, "/requests/req_signoff/answer")[0]?.body).toEqual({
+      version: 1,
+      answer: "Cancel task",
+    });
+  }, 20_000);
+
+  it("the next case sees the window's own width again", () => {
+    expect(window.innerWidth).not.toBe(375);
   });
 });

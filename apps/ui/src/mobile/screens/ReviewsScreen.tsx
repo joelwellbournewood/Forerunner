@@ -202,7 +202,7 @@ function ReviewCard({ review, onDone }: { review: ReviewView; onDone: () => void
       )}
       {request ? (
         <p className="mt-2 text-xs" data-testid="m-review-waiting">
-          <Badge tone="warn">waiting on you</Badge> {request.why}
+          <Badge tone="warn">waiting on you</Badge> {request.title ?? request.why}
         </p>
       ) : null}
       {high ? (

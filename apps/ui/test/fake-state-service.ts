@@ -6,6 +6,7 @@ import type {
   ProjectCard,
   SessionView,
 } from "@forerunner/runtime/daemon/api-types";
+import { requestWords } from "@forerunner/runtime/daemon/request-words";
 import { reviewVerdictOption } from "@forerunner/runtime/wiring/request-answers";
 import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
@@ -597,6 +598,27 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
   const blockingCount = (humanId: string) =>
     state.requests.filter((r) => r.status === "open" && r.blocking && humanOf(r) === humanId)
       .length;
+  /**
+   * w8j-plain-words (W8i-mb-phoneraw): a card as the service sends it, in the words the
+   * desktop's Inbox shows. The service's `humanRequestView` is the daemon's own `requestView`,
+   * whose words are `requestWords`; the fake reads them on the card (its project and task named,
+   * nothing else read), as the fake daemon's `worded` does.
+   */
+  const worded = (r: HumanRequestView): HumanRequestView => {
+    const words = requestWords(
+      {
+        kind: r.kind as never,
+        why: r.why,
+        steps: r.steps,
+        options: r.options,
+        change_card: (r.changeCard ?? null) as never,
+        status: r.status as never,
+        answer: (r.answer ?? null) as never,
+      },
+      { projectName: r.projectName, taskTitle: r.taskTitle ?? null },
+    );
+    return { ...r, ...words, followUp: words.followUp ?? null };
+  };
   const humanOf = (_r: HumanRequestView) => HUMAN_J.id;
 
   const startPairing = (humanId: string, kind: "phone" | "web", scopes?: string[]) => {
@@ -1264,8 +1286,9 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     if (!id) return errorBody(c, 400, "validation", "humanId is required");
     return c.json({
       messages: state.messages.filter((m) => m.toHumanId === id),
-      requests: state.requests.filter((r) => r.status === "open"),
+      requests: state.requests.filter((r) => r.status === "open").map(worded),
       blockingCount: blockingCount(id),
+      needsYouCount: state.requests.filter((r) => r.status === "open").length,
     });
   });
 
@@ -1273,14 +1296,14 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     const p = principalOf(c);
     const open = state.requests.filter((r) => r.status === "open");
     return c.json({
-      requests: open,
+      requests: open.map(worded),
       blockingCount: blockingCount(p.kind === "device" ? p.device.ownerHumanId : HUMAN_J.id),
     });
   });
   app.get("/requests/:id", (c) => {
     const row = state.requests.find((r) => r.id === c.req.param("id"));
     if (!row) return errorBody(c, 404, "not_found", "request not found");
-    return c.json(row);
+    return c.json(worded(row));
   });
   app.post("/requests/:id/answer", async (c) => {
     const p = principalOf(c);
@@ -1331,7 +1354,7 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
         projectId: row.projectId,
       },
     );
-    return c.json(row);
+    return c.json(worded(row));
   });
 
   app.get("/messages/:id", (c) => {

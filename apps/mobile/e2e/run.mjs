@@ -351,8 +351,8 @@ async function smoke(page, stateUrl, adminToken, timeoutMs) {
   assert((await first.getAttribute("data-request-id")) === "req_merge", "blocking request first");
   await first.getByRole("button", { name: "Approve" }).click();
   await page
-    .getByTestId("m-blocking-count")
-    .getByText("0 blocking")
+    .getByTestId("m-needs-you-heading")
+    .getByText("Needs you (2)")
     .waitFor({ timeout: timeoutMs });
   const approve = (await calls()).find((c) => c.path === "/requests/req_merge/answer");
   assert(approve?.signed === true && approve.biometric === false, "approval signed, no biometric");

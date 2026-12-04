@@ -9,8 +9,8 @@ import type {
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
 import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
+import { requestContexts, requestView } from "@forerunner/runtime/daemon/views";
 import { priorityLevel } from "@forerunner/runtime/priority";
-import { optionLabel } from "@forerunner/runtime/wiring/request-answers";
 import type {
   CostBucket,
   CostFilter,
@@ -123,33 +123,43 @@ export function messageView(m: MessageRow, fromAgentName: string): MessageViewTy
   };
 }
 
+/**
+ * A card as the desktop's Inbox shows it: the daemon's own `requestView`, so the phone reads the
+ * same title, body, buttons with their lines, details and Done line (design §3.8 and §5; w8j-plain-
+ * words W8i-mb-phoneraw: the phone showed the agent's raw `why`, its steps and the risk and kind
+ * where the desktop shows words). `options` stay the buttons' labels (`optionLabel`, U-021,
+ * U-034); U-073: every card names its task beside its project, on the phone too.
+ */
 export function humanRequestView(
   r: HumanRequestRow,
   projectName: string | null,
   taskTitle: string | null = null,
+  ctx: RequestContext = {},
 ): HumanRequestViewType {
-  return {
-    id: r.id,
-    projectId: r.project_id,
-    projectName,
-    taskId: r.task_id,
-    // U-073: every card names its task beside its project, on the phone too.
-    taskTitle,
-    sessionId: r.session_id,
-    kind: r.kind,
-    why: r.why,
-    steps: r.steps,
-    // The buttons the desktop's Inbox shows (`optionLabel`): an old row's object option is its
-    // label, not JSON, so the click sends what the readers take (U-021, U-034).
-    options: r.options.map(optionLabel),
-    blocking: r.blocking,
-    risk: r.risk,
-    changeCard: r.change_card,
-    status: r.status,
-    answer: r.answer,
-    createdAt: r.created_at,
-    version: r.version,
-  };
+  return requestView(r, projectName, taskTitle, ctx);
+}
+
+/** What a card's words read beyond its row (`requestContexts`), less its project and task names. */
+type RequestContext = Parameters<typeof requestView>[3];
+
+/**
+ * The cards of `rows` with the words the daemon gives them, read with the daemon's own context
+ * (`requestContexts`: the task's status, what waits on it, the record's place). What only the
+ * daemon knows (whether a session runs now) is absent, so an option that prepares work is worded
+ * as with no session running.
+ */
+export async function humanRequestViews(
+  store: StateStore,
+  rows: readonly HumanRequestRow[],
+): Promise<HumanRequestViewType[]> {
+  const contexts = await requestContexts(store, rows);
+  return rows.map((r) => {
+    const { projectName, taskTitle, ...rest } = contexts.get(r.id) ?? {
+      projectName: null,
+      taskTitle: null,
+    };
+    return humanRequestView(r, projectName, taskTitle, rest);
+  });
 }
 
 export function sessionView(
