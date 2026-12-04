@@ -3856,6 +3856,25 @@ build job's steps in order, without a unit test suite, and job `ui-unit`'s matri
 steps. It failed before the change ("no job ui-unit in desktop.yml"). The window job still needs
 only `build`.
 
+## A red Desktop app run has no installers (w8j-carried-rest, 2026-12-04)
+
+W8i-rv8-redinstallers: since the change above the build job uploaded `desktop-<os>` itself, so a
+run whose UI unit tests failed (or whose window check failed) still carried installers, while the
+setup guide ("Trying a build before it is released") says "A red run has no installers". The
+build job now uploads its installers as `build-<os>` (the window job installs
+`build-windows-latest`). Job `installers` needs `build`, `ui-unit` and `window` and has no `if:`
+of its own, so it runs only when all three passed: `actions/upload-artifact/merge@v4` renames each
+`build-<os>` to `desktop-<os>` on GitHub's side (nothing is rebuilt, `delete-merged: true`). Job
+`drop-unchecked` needs the same three and runs with `always()` when any of them did not succeed
+(failed, cancelled or skipped): with `permissions: actions: write` it lists the run's artifacts
+and deletes every `build-*` one, so a red or cancelled run keeps no installer. The window check's
+screenshots (`desktop-window-check`) stay. Job time is as before: `installers` and
+`drop-unchecked` take a minute after the last test job. scripts/desktop-workflow.test.ts pins the
+names, the needs and the condition (six cases; they failed before the change), and the setup
+guide names the artifacts the run has (`desktop-ubuntu-22.04`, not `desktop-ubuntu-latest`).
+Only a run on GitHub shows the deletion; the session lead's final check pushes a scratch branch
+with a failing UI unit test and sees no `desktop-*` or `build-*` artifact on it.
+
 ## This computer's copy cases on a slow runner (w8i-redo-tests, 2026-12-03)
 
 W8i-win-docslock: packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per
