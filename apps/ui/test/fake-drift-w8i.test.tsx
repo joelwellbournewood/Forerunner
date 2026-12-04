@@ -43,7 +43,7 @@ const refusal = (p: Promise<unknown>) =>
  * 0.80 whatever the rate (real twin: 'w8i-fake-drift, wave 8: the fake's month figures at 1.25').
  */
 describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it at the daemon's rate (W8i-chf-anchor, W8h-wf6-fakerate)", () => {
-  it("CHF 100 set, then the rate moves to 1.25: GET /me says CHF 100.00 (USD 80), and a start above what is left is refused at 1.25 (CHF 53.13 left)", async () => {
+  it("CHF 100 set, then the rate moves to 1.25: GET /me says CHF 100.00 (USD 80), and a start above what is left is refused at 1.25 (CHF 70.00 left)", async () => {
     const daemon = createFakeDaemon({ token: "tok" });
     const client = clientOf(daemon);
     await setMonth(client, 100);
@@ -56,25 +56,29 @@ describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it 
     expect((await client.me()).monthlyCap).toEqual({ usdMicro: 80_000_000, chfMicro: 100_000_000 });
     const [project] = await client.projects();
     const agentId = (await client.agents())[0]?.id ?? "";
-    // USD 80 less the month's USD 37.50 spent: USD 42.50 left, CHF 53.13 at 1.25.
+    // sk-carried-nc (W8j-mg4-loglines): CHF 100 less the CHF 30.00 booked with the month's
+    // USD 37.50 (spent at 0.80): CHF 70.00 left, USD 56 at 1.25. Before: USD 80 less USD 37.50
+    // spent, CHF 53.13 at 1.25: the spend read at today's rate.
     const check = await client.startCheck(project?.id ?? "");
-    expect(check.monthLeft).toEqual({ usdMicro: 42_500_000, chfMicro: 53_125_000 });
-    expect(
-      await refusal(
+    expect(check.monthLeft).toEqual({ usdMicro: 56_000_000, chfMicro: 70_000_000 });
+    // USD 56 (CHF 70.00) is what is left: it starts; a cent more is refused in the same CHF.
+    const start = (budgetUsdMicro: number) =>
+      refusal(
         client.startSession({
           agentId,
           projectId: project?.id ?? "",
           trigger: "manual",
-          budgetUsdMicro: 50_000_000,
+          budgetUsdMicro,
         }),
-      ),
-    ).toBe(
+      );
+    expect(await start(56_010_000)).toBe(
       // Before: "(CHF 120.00)": USD 150 left at 0.80, whatever the rate.
-      "That is more than what is left of your monthly cap (CHF 53.13). Give the session less, or raise the cap in Settings.",
+      "That is more than what is left of your monthly cap (CHF 70.00). Give the session less, or raise the cap in Settings.",
     );
+    expect(await start(56_000_000)).toBeNull();
   });
 
-  it("the Start dialog at 1.25 after the cap was set at CHF 100: 'Left this month: CHF 53.13.'", async () => {
+  it("the Start dialog at 1.25 after the cap was set at CHF 100: 'Left this month: CHF 70.00.'", async () => {
     const harness = createHarness();
     await setMonth(harness.client, 100);
     harness.daemon.state.chfPerUsd = 1.25;
@@ -83,7 +87,8 @@ describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it 
     await screen.findByTestId("summary");
     await user.click(screen.getByTestId("start-session"));
     const dialog = await screen.findByTestId("start-session-dialog");
-    await waitFor(() => expect(dialog).toHaveTextContent("Left this month: CHF 53.13."));
+    // sk-carried-nc (W8j-mg4-loglines): the month's spend keeps the CHF booked at 0.80.
+    await waitFor(() => expect(dialog).toHaveTextContent("Left this month: CHF 70.00."));
     expect(within(dialog).queryByText(/CHF 120\.00/)).toBeNull();
   });
 });

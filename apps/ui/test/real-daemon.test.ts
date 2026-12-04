@@ -42317,11 +42317,14 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    // USD 40 spent on each day: CHF 50.00 at 1.25 (CHF 50.00 left of CHF 100.00); then USD 80 in
-    // all at 0.70 (CHF 56.00 at the day's rate: CHF 44.00 left).
+    // USD 40 spent on each day: CHF 50.00 at 1.25 (CHF 50.00 left of CHF 100.00); then USD 40 at
+    // 0.70, CHF 28.00 booked (CHF 22.00 left). sk-carried-nc (W8j-mg4-loglines): the first day's
+    // spend keeps the CHF 50.00 booked with it (ADR 0008 point 2), so the second day starts with
+    // CHF 50.00 left, and a budget is refused at the CHF left. Before: USD 80 in all at 0.70, CHF
+    // 56.00 at the day's rate (CHF 72.00 left before, CHF 44.00 after).
     const days = [
       { rate: 1.25, usd: 80_000_000, before: 100_000_000, left: "50.00", leftMicro: 50_000_000 },
-      { rate: 0.7, usd: 142_857_143, before: 72_000_000, left: "44.00", leftMicro: 44_000_000 },
+      { rate: 0.7, usd: 142_857_143, before: 50_000_000, left: "22.00", leftMicro: 22_000_000 },
     ];
     for (const { rate, usd, before, left, leftMicro } of days) {
       const day = await composeWithRolePlayer(
@@ -42469,8 +42472,10 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
   }, 180_000);
 
   // W8h-wf6-fakerate: the fake's twin is fake-drift-w8i.test.tsx 'CHF 100 set, then the rate
-  // moves to 1.25: ...' (the same figures and the same refusal, word for word).
-  it("the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent, started at 1.25: GET /me {USD 80, CHF 100}, CHF 53.13 left, and the same refusal the fake gives", async () => {
+  // moves to 1.25: ...' (the same figures and the same refusal, word for word). sk-carried-nc
+  // (W8j-mg4-loglines): the fake's month spend was booked at 0.80, so here too (CHF 30.00 booked,
+  // CHF 70.00 left at any rate). Before: spent at 1.25, CHF 53.13 left, as the fake said it.
+  it("the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent at 0.80, started at 1.25: GET /me {USD 80, CHF 100}, CHF 70.00 left, and the same refusal the fake gives", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-fake-"));
     homes.push(home);
     const first = await composeWithRolePlayer({}, overOf(home, {}));
@@ -42478,20 +42483,20 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
     try {
       projectId = await project(first.client);
       await setMonth(first.client, 100);
+      await spend(first.rt, 37_500_000, 0.8);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
     const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
     try {
-      await spend(day.rt, 37_500_000, 1.25);
       expect((await day.client.me()).monthlyCap).toEqual({
         usdMicro: 80_000_000,
         chfMicro: 100_000_000,
       });
       expect((await day.client.startCheck(projectId)).monthLeft).toEqual({
-        usdMicro: 42_500_000,
-        chfMicro: 53_125_000,
+        usdMicro: 56_000_000,
+        chfMicro: 70_000_000,
       });
       expect(
         await refusal(
@@ -42499,10 +42504,10 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
             agentId: day.rt.agent.id,
             projectId,
             trigger: "manual",
-            budgetUsdMicro: 50_000_000,
+            budgetUsdMicro: 56_010_000,
           }),
         ),
-      ).toBe(monthSaid("53.13"));
+      ).toBe(monthSaid("70.00"));
     } finally {
       await settleSessions(day.rt);
       await day.rt.close();

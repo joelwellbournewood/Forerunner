@@ -4507,7 +4507,9 @@ Fixup (review of w8j-plain-words, 2026-12-04):
 - **W8j-mg4-loglines (a money figure).** Every figure of what was spent the UI shows now comes
   from the daemon as booked (runtime.md, sk-carried-nc), so the UI needed no change. The fake
   daemon's start check says `monthLeft` as the real one does (`monthLeftMoneyNow`: the CHF cap
-  less the month's spend at the rate it was booked, 0.80 in the fake). Test: real-daemon.test.ts
+  less the month's spend at the rate it was booked, 0.80 in the fake), and its refusals compare
+  with the same figure (`monthLeftNow`: that CHF at the day's rate; CHF 70.00, USD 56 at 1.25,
+  was USD 42.50). Test: real-daemon.test.ts
   "sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate" (the log
   lines, the meter, the task's spent, its runs in the drawer, the project, Costs, Settings' month
   on a credential and Left this month, at 1.25 and after a restart at 0.70).

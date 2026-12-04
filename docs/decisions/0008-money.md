@@ -354,7 +354,9 @@ was intended; it was not.
    reader's rate (an earlier version's counter). The task's spent figure, the project's spend,
    Costs (the total, each bucket, by task and by credential), Settings' month on a credential
    (`PlanUsage.monthChfMicro`), "Left this month" in the start check (`monthLeftMoney`: the CHF
-   set less the CHF booked) and the month sentences of the start gate read it.
+   set less the CHF booked) and the month sentences of the start gate read it. The start gate
+   refuses a session budget above that same CHF figure (its USD at the day's rate), never above
+   the cap's USD less the USD spent.
 2. **A USD a line or a row carries reads at the rate its session booked at.** A log line's amount
    (a session's end, a review's cost, a started task's estimate), a run's cost in the task drawer
    and in a project's runs read at `bookedRate`: the session's ledger CHF over its USD. A session

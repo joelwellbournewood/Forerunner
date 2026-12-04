@@ -14219,3 +14219,12 @@ stored (`budgetCapChfMicro` over `budgetCapUsdMicro`), else today's. Stored text
 Update already sent) is never rewritten. Test: real-daemon.test.ts "sk-carried-nc, SK: what was
 spent reads the CHF booked with it at every later rate" (on the base it read CHF 0.02, 0.01,
 0.11, 8400, 19600 and 149980400 at 0.70).
+
+The start gate's refusals compare with the same figure: `monthLeftUsdMicro` is
+`monthLeftMoney().usdMicro`, the CHF left (the CHF set less the CHF booked) at today's rate, so a
+session budget is refused exactly above the "Left this month" the check shows. Before, the USD
+left was the cap's USD at today's rate less the USD spent: CHF 100 set, USD 37.50 spent at 0.80
+and read at 1.25 showed CHF 70.00 left but refused every budget above CHF 53.13. Tests:
+real-daemon.test.ts "W8i-chf-anchor" cases (USD 40 at 1.25 then USD 40 at 0.70: CHF 22.00 left,
+was CHF 44.00; the fake's month figures at 1.25: CHF 70.00 left, USD 56) and
+fake-drift-w8i.test.tsx "CHF 100 set, then the rate moves to 1.25".

@@ -33,7 +33,7 @@
  * that budget is above what is left of the cap (`monthPause`): in `GET /projects/:id/start-check`
  * asked without a budget, in `POST /sessions`' answer and on the phone's row.
  */
-import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
+import { chfToUsdMicro, formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
 import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
@@ -225,19 +225,18 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       });
     }
   };
-  const monthLeftUsdMicro = async () => {
-    const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
-    // W8i-chf-anchor: the CHF figure the person set, at the day's rate (0: none set).
-    const cap = human ? monthlyCapAt(human, chf()).usdMicro : 0;
-    if (!(cap > 0)) return null;
-    const spent = (
-      await deps.store.costLedger.sum({ humanId: deps.humanId, ...monthWindow(deps.clock.now()) })
-    ).usd_micro;
-    return Math.max(0, cap - spent);
-  };
+  /**
+   * What is left of the month's cap. W8i-chf-anchor: the cap is the CHF figure the person set.
+   * sk-carried-nc (W8j-mg4-loglines): the CHF left is that figure less the CHF booked with each
+   * ledger entry (ADR 0008 point 2: a spent amount keeps the CHF of its day), and the USD left
+   * is that CHF at today's rate, so a budget is refused exactly where "Left this month" says.
+   * Before, the USD left was the cap's USD at today's rate less the USD spent: after a move from
+   * 0.80 to 1.25 the check showed CHF 70.00 left but refused only above CHF 53.13.
+   */
   const monthLeftMoney = async () => {
     const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
-    const cap = human ? monthlyCapAt(human, chf()) : null;
+    const rate = chf();
+    const cap = human ? monthlyCapAt(human, rate) : null;
     if (!cap || !(cap.usdMicro > 0)) return null;
     const spent = await deps.store.costLedger.sum({
       humanId: deps.humanId,
@@ -246,12 +245,11 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const spentChf =
       spent.entries > 0 && (spent.chf_micro > 0 || spent.usd_micro === 0)
         ? spent.chf_micro
-        : Math.round(spent.usd_micro * chf());
-    return {
-      usdMicro: Math.max(0, cap.usdMicro - spent.usd_micro),
-      chfMicro: Math.max(0, cap.chfMicro - spentChf),
-    };
+        : Math.round(spent.usd_micro * rate);
+    const chfMicro = Math.max(0, cap.chfMicro - spentChf);
+    return { usdMicro: chfToUsdMicro(chfMicro, rate), chfMicro };
   };
+  const monthLeftUsdMicro = async () => (await monthLeftMoney())?.usdMicro ?? null;
   /**
    * sk-carried-nc (W8j-mg4-loglines): what is left of the month in the words, its CHF as
    * `monthLeftMoney` reads it (the CHF set less the CHF booked), never the USD left at today's

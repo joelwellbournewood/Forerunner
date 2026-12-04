@@ -2115,24 +2115,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     usdMicro: Math.round(me.monthlyCap.chfMicro / rateNow()),
     chfMicro: me.monthlyCap.chfMicro,
   });
-  /** What is left of the month's cap now, as the daemon's start gate: the cap less this month's spend. */
-  const monthLeftNow = () =>
-    options.monthLeftUsdMicro ?? Math.max(0, monthlyCapNow().usdMicro - FAKE_MONTH_SPENT_USD_MICRO);
   /**
    * sk-carried-nc (W8j-mg4-loglines), as the daemon's `monthLeftMoney`: the CHF set less the CHF
    * booked this month. The fixtures' month spend was booked at 0.80, so its CHF does not move
-   * with the rate; a test that names what is left (`monthLeftUsdMicro`) reads it at the rate now.
+   * with the rate.
    */
+  const monthLeftChfNow = () =>
+    Math.max(0, monthlyCapNow().chfMicro - Math.round(FAKE_MONTH_SPENT_USD_MICRO * 0.8));
+  /**
+   * What is left of the month's cap now in USD, as the daemon's start gate: the CHF left at the
+   * day's rate, so a budget is refused where "Left this month" says. A test that names what is
+   * left (`monthLeftUsdMicro`) gets that.
+   */
+  const monthLeftNow = () => options.monthLeftUsdMicro ?? Math.round(monthLeftChfNow() / rateNow());
+  /** Both halves; a test that names what is left (`monthLeftUsdMicro`) reads it at the rate now. */
   const monthLeftMoneyNow = () =>
     options.monthLeftUsdMicro !== undefined
       ? moneyAtRate(options.monthLeftUsdMicro)
-      : {
-          usdMicro: monthLeftNow(),
-          chfMicro: Math.max(
-            0,
-            monthlyCapNow().chfMicro - Math.round(FAKE_MONTH_SPENT_USD_MICRO * 0.8),
-          ),
-        };
+      : { usdMicro: monthLeftNow(), chfMicro: monthLeftChfNow() };
   let counter = 100;
   const nextId = (prefix: string) => `${prefix}_${++counter}`;
 
