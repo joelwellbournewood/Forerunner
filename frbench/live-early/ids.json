@@ -1,0 +1,43 @@
+{
+ "site": "01a24306-f390-7364-8e9e-31ad8f6bee14",
+ "notes": "01a24306-f5e3-730a-89a5-5b8b8f6a65f8",
+ "tasks": {
+  "Write the welcome page": "01a24306-f5f6-74c8-bf86-819710d1dea4",
+  "Style the pages": "01a24306-f5ff-70fb-a6f8-19dc3db671b1",
+  "Write the events page": "01a24306-f60a-72c8-980f-81471424fa24"
+ },
+ "all": [
+  {
+   "id": "01a1bf1b-4d80-765e-af86-2d0053ff57b1",
+   "name": "Bakery",
+   "repos": []
+  },
+  {
+   "id": "01a1bf1b-4d80-7661-ae17-ae78d06c7e3c",
+   "name": "Kims Garden",
+   "repos": []
+  },
+  {
+   "id": "01a24306-f5e3-730a-89a5-5b8b8f6a65f8",
+   "name": "Notes",
+   "repos": []
+  },
+  {
+   "id": "01a24304-1062-711e-b437-0168136d40fb",
+   "name": "Photo club",
+   "repos": []
+  },
+  {
+   "id": "01a1bf1b-4d80-765d-a817-b6269989d5b2",
+   "name": "Quote Page",
+   "repos": []
+  },
+  {
+   "id": "01a24306-f390-7364-8e9e-31ad8f6bee14",
+   "name": "Site",
+   "repos": [
+    "bench/seeded"
+   ]
+  }
+ ]
+}

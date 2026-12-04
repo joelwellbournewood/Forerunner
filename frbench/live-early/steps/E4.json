@@ -1,0 +1,17 @@
+{
+ "id": "E4",
+ "feature": "One repository, one project (LC-C3)",
+ "result": "not_possible_here",
+ "usd": 0,
+ "what_happened": "Not run: FORERUNNER_ANTHROPIC_API_KEY is refused by Anthropic. fr setup (bench-live) said \"Anthropic key rejected: The key is invalid or revoked.\" and two status-only checks returned 401 authentication_error (invalid x-api-key), direct and through the proxy. No live model call was made; USD 0 spent; the monthly cap was not set because no paid call came. Zero-cost stand-in walk of the app-side turns in Notes chat (labelled NOT live): project_create Shop on bench/seeded refused with \"Refused: bench/seeded is already the project \\\"Site\\\". Open it, or add this to it as new work.\" and nothing was created; \"open it\" then asked \"Which project?\" with all six projects (current Notes and Kim's Kims Garden included); \"add a task there: write the shop page\" asked which project, pressing Site added \"Write the shop page\" to Site (Site 4 ready tasks, Notes none); \"open Site\" opened Site's chat; \"add a task there\" on Site's own chat asked \"Which project\" again.",
+ "evidence": [
+  "/tmp/frbench/live-early/keycheck/setup.log",
+  "/tmp/frbench/live-early/E4-standin/turns.json",
+  "/tmp/frbench/live-early/E4-standin/after-tasks.json",
+  "/tmp/frbench/live-early/E4-standin/shots/d02.png",
+  "/tmp/frbench/live-early/E4-standin/shots/d04.png",
+  "/tmp/frbench/live-early/E4-standin/shots/d05.png",
+  "/tmp/frbench/live-early/E4-standin/shots/d06.png"
+ ],
+ "at": "2026-12-04T21:52:15.908Z"
+}

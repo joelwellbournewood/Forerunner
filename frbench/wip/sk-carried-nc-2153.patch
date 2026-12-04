@@ -1,0 +1,458 @@
+diff --git a/apps/ui/src/mobile/screens/InboxScreen.tsx b/apps/ui/src/mobile/screens/InboxScreen.tsx
+index bfbb9efc..2654fa89 100644
+--- a/apps/ui/src/mobile/screens/InboxScreen.tsx
++++ b/apps/ui/src/mobile/screens/InboxScreen.tsx
+@@ -1,4 +1,5 @@
+ import { useState } from "react";
++import { useNavigate } from "react-router";
+ import {
+   describeStateError,
+   type HumanRequestView,
+@@ -342,9 +343,21 @@ function RequestCard({ request }: { request: HumanRequestView }) {
+   );
+ }
+ 
++/**
++ * sk-carried-nc (W8j-fxpw-phoneinbox): what the Remote screen is handed by an Update's Continue:
++ * a start of the project with what is left of the interrupted session's budget, shown as its
++ * card for the person's yes (`RemoteScreen`).
++ */
++export interface ContinueStart {
++  projectId: string;
++  budgetChfMicro: number;
++}
++
+ function MessageRow({ message }: { message: MessageView }) {
+   const controller = useMobileController();
++  const navigate = useNavigate();
+   const [error, setError] = useState<string | null>(null);
++  const action = message.action;
+   return (
+     <li
+       className={`rounded border p-3 text-sm ${
+@@ -383,7 +396,30 @@ function MessageRow({ message }: { message: MessageView }) {
+           </Button>
+         )}
+       </div>
+-      <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
++      <p className="mt-1 whitespace-pre-wrap" data-testid="m-message-body">
++        {message.body}
++      </p>
++      {action?.kind === "continue" ? (
++        // sk-carried-nc (W8j-fxpw-phoneinbox): the restart's Update offers Continue, as on the
++        // desktop; the press shows the start's card on the Remote screen, sent after a yes.
++        <div className="mt-2 space-y-1">
++          <Button
++            onClick={() => {
++              const start: ContinueStart = {
++                projectId: action.projectId,
++                budgetChfMicro: action.budgetLeft.chfMicro,
++              };
++              navigate("/remote", { state: { continueStart: start } });
++            }}
++            data-testid="m-message-continue"
++          >
++            {action.label}
++          </Button>
++          <p className="text-xs text-neutral-500" data-testid="m-message-continue-explain">
++            {action.explain}
++          </p>
++        </div>
++      ) : null}
+       {error ? <ErrorBanner message={error} /> : null}
+     </li>
+   );
+diff --git a/apps/ui/src/mobile/screens/RemoteScreen.tsx b/apps/ui/src/mobile/screens/RemoteScreen.tsx
+index 38d7af58..925d7bfe 100644
+--- a/apps/ui/src/mobile/screens/RemoteScreen.tsx
++++ b/apps/ui/src/mobile/screens/RemoteScreen.tsx
+@@ -14,6 +14,7 @@ import type { ChangeEntry } from "../change-log.ts";
+ import { type IntentQuestion, IntentRefused, parseIntent } from "../intent.ts";
+ import { activeMobileProject, useMobileController, useMobileState } from "../store.tsx";
+ import { nextLocalTime, startOfTomorrow } from "../time.ts";
++import type { ContinueStart } from "./InboxScreen.tsx";
+ 
+ /**
+  * Remote control (spec R.4, Q): switch project, raise a budget (CHF amount, until a time),
+@@ -67,6 +68,25 @@ export function RemoteScreen() {
+     }
+   }, [spoken]);
+ 
++  // sk-carried-nc (W8j-fxpw-phoneinbox): an Update's Continue hands over a start of its project
++  // with what is left of the interrupted session's budget (in whole cents, never more): its card
++  // is shown for the person's yes, as any start here.
++  const handed = (location.state as { continueStart?: Partial<ContinueStart> } | null)
++    ?.continueStart;
++  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for the start handed over from the Inbox
++  useEffect(() => {
++    if (!handed || typeof handed.projectId !== "string") return;
++    const chfMicro = typeof handed.budgetChfMicro === "number" ? handed.budgetChfMicro : 0;
++    const budgetChf = Math.floor(chfMicro / 10_000) / 100;
++    const params: Record<string, unknown> = {
++      project: handed.projectId,
++      runner: "pc",
++      reason: "Continue after Forerunner closed",
++    };
++    if (budgetChf > 0) params.budgetChf = budgetChf;
++    showPlan([{ name: "session.start", params }], "continue my last session", "ui");
++  }, [handed?.projectId]);
++
+   // biome-ignore lint/correctness/useExhaustiveDependencies: the change-log version is the reload key
+   useEffect(() => {
+     let cancelled = false;
+diff --git a/apps/ui/test/mobile-inbox.test.tsx b/apps/ui/test/mobile-inbox.test.tsx
+index 24014f52..1bdd0c96 100644
+--- a/apps/ui/test/mobile-inbox.test.tsx
++++ b/apps/ui/test/mobile-inbox.test.tsx
+@@ -624,3 +624,83 @@ describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says
+     expect(window.innerWidth).not.toBe(375);
+   });
+ });
++
++/**
++ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut): the restart's Update about an interrupted
++ * session offers Continue on the phone, as on the desktop (the state service now sends the
++ * desktop's `action`; services/state-api/test/routes.test.ts reads it). The press shows the
++ * start's card on the Remote screen, with what is left of that session's budget, and sends it
++ * only after Confirm. Before, the phone showed the Update's text and Mark read only.
++ */
++/** The state service's line (`PHONE_CONTINUE_LINE`, services/state-api/src/views.ts). */
++const PHONE_CONTINUE_LINE =
++  "Shows a start on your computer with what is left of that session's budget, for your yes.";
++
++describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phoneinbox)", () => {
++  it("shows Continue with its line; the press shows the start's card with the CHF left and sends it after Confirm", async () => {
++    const h = await createMobileHarness();
++    h.service.state.messages.unshift({
++      id: "msg_crash",
++      fromAgentId: "agent_j",
++      fromAgentName: "J's agent",
++      toAgentId: null,
++      toHumanId: "human_j",
++      projectId: "proj_game",
++      taskId: null,
++      type: "info",
++      body: 'Your last session was interrupted when Forerunner closed. "Draw the ship" is ready again.',
++      requiresAck: false,
++      deliveredAt: null,
++      readAt: null,
++      actedAt: null,
++      createdAt: "2026-10-20T07:00:00.000Z",
++      action: {
++        kind: "continue",
++        label: "Continue",
++        explain: PHONE_CONTINUE_LINE,
++        projectId: "proj_game",
++        sessionId: "sess_cut",
++        budgetLeft: { usdMicro: 4_000_000, chfMicro: 3_204_999 },
++      },
++    });
++    const user = userEvent.setup();
++    renderMobile("/inbox", h);
++    const button = await screen.findByTestId("m-message-continue");
++    expect(button).toHaveTextContent("Continue");
++    expect(screen.getByTestId("m-message-continue-explain")).toHaveTextContent(PHONE_CONTINUE_LINE);
++    // Only the crash Update offers it.
++    expect(screen.getAllByTestId("m-message-continue")).toHaveLength(1);
++    await user.click(button);
++
++    const card = await screen.findByTestId("m-card");
++    const text = screen.getByTestId("m-card-text").textContent ?? "";
++    // Whole cents, never more than is left: CHF 3.20 of 3.204999.
++    expect(text).toContain("Change: a session on Space game on your PC.");
++    expect(text).toContain("From no session to running with a budget of CHF 3.20.");
++    expect(card).toHaveTextContent("Commands: session.start");
++    expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
++
++    await user.click(screen.getByTestId("m-confirm"));
++    await screen.findByTestId("m-result");
++    const calls = postedCalls(h, "/remote/commands");
++    expect(calls).toHaveLength(1);
++    const body = calls[0]?.body as {
++      target: string;
++      command: string;
++      params: { plan: { name: string; params: Record<string, unknown> }[] };
++    };
++    expect(body.target).toBe("pc");
++    expect(body.command).toBe("start");
++    expect(body.params.plan).toEqual([
++      {
++        name: "session.start",
++        params: {
++          project: "proj_game",
++          runner: "pc",
++          reason: "Continue after Forerunner closed",
++          budgetChf: 3.2,
++        },
++      },
++    ]);
++  });
++});
+diff --git a/docs/maintainers/apps.md b/docs/maintainers/apps.md
+index 45900a12..adce5480 100644
+--- a/docs/maintainers/apps.md
++++ b/docs/maintainers/apps.md
+@@ -4478,6 +4478,19 @@ the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
+   mobile-push-token.test.ts waits for that heading instead of "Approvals and requests".
+ - Not changed: the approvals web page (`apps/approvals-web`) still renders the raw fields; the
+   service now sends the words it can use.
++
++W8j-fxpw-phoneinbox (sk-carried-nc, never cut: a stale sentence on the phone). The phone's Updates
++showed each Update's stored text, so after a wait resolved the phone still said "then your session
++goes on" where the desktop says "then it runs at your next Start", and the restart's Update about
++an interrupted session offered nothing where the desktop offers Continue. The state service now
++builds the Updates with the daemon's helpers (state-service.md, `messageViews`). The phone's
++`MessageRow` shows the `action` (`m-message-continue`, its line `m-message-continue-explain`); the
++press goes to the Remote screen with `continueStart` (`ContinueStart`: the project and
++`budgetLeft.chfMicro`), which shows the card of `session.start` on the PC with `budgetChf` = what
++is left in whole cents (never more) and sends it only after Confirm, as any start there. The
++session it starts is a new session of that project with that budget (the desktop's Continue goes
++on with the interrupted one, `continues`, which the phone's remote plan cannot name). Test:
++apps/ui/test/mobile-inbox.test.tsx "sk-carried-nc: a crash Update's Continue on the phone".
+ - The fake state service's high-risk card (`req_cap`, W8i-mb-fakeceiling) is the row the commands
+   executor files for a raised monthly cap: `why` "the monthly cap", the rendered card as `steps`,
+   the options "approve on device" and "reject", `change_card.ask` "Raise the monthly cap to CHF
+diff --git a/docs/maintainers/state-service.md b/docs/maintainers/state-service.md
+index afcd0944..aa3c70d3 100644
+--- a/docs/maintainers/state-service.md
++++ b/docs/maintainers/state-service.md
+@@ -513,3 +513,5 @@ Two decimals (W8i-mb-stateapichf): the service builds no text with an amount, so
+ `sessionView` (views.ts) reads a session's `budgetCap` through `budgetAt` over `budget_cap_usd_micro` and `budget_cap_chf_micro` (migration 0013, W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04), as it reads a project's and a task's budget: the CHF the person set and the USD it allows at the service's rate. Before, the stored USD at the rate, so CHF 8.00 set at 0.80 read CHF 12.50 at 1.25. A row from before 0013 has its CHF filled by the migration (docs/maintainers/migrations.md). Test: `routes.test.ts` "w8j-start-truth, wave 8: the phone's session cap is the CHF set": at a ledger rate of 1.25 GET /sessions/:id says CHF 8.00 (USD 6.40); on the old view it read USD 10.00 (CHF 12.50).
+ 
+ Request cards in the desktop's words (w8j-plain-words W8i-mb-phoneraw, 2026-12-04): `views.ts` `humanRequestView` is the daemon's own `requestView` (`@forerunner/runtime/daemon/views`), and the routes build every request view with `humanRequestViews(store, rows)`, which reads the daemon's `requestContexts` (the project's and task's names, the task's status, the tasks not done that wait on it, the record's place, a budget card's held work). So `GET /inbox`, `GET /requests`, `GET /requests/:id` and the answer's reply carry `title`, `body`, `choices` (each with its `explain`, `tone`, `confirm`, `input`), `links`, `reply`, `details`, `lists`, `outcome` and `followUp` as the desktop's Inbox shows them; the raw `why`, `steps`, `risk` and `kind` stay for older phones and the approvals page. What only the daemon knows (whether a session runs now, `prepared`) is absent, so an option that prepares work is worded as with no session running. `GET /inbox` also says `needsYouCount` (every open card, as the daemon's), which the phone's "Needs you (N)" reads. Before, the service sent the raw row and the phone showed the agent's `why`, its "[high]" step labels and the risk and kind. Test: `routes.test.ts` "w8j-plain-words, wave 8: the state service's cards carry the desktop's words" (a failed sign-off card: the three routes' words equal `requestView` with `requestContexts`; before, every word field was absent).
++
++Updates in the desktop's words (sk-carried-nc W8j-fxpw-phoneinbox, 2026-12-04, never cut): `GET /inbox` builds its messages with `views.ts` `messageViews(store, rows, rate, nameOf)`, through the daemon's own helpers, as the daemon's `GET /inbox` does. The body is `resultAfterWait` (`@forerunner/runtime/daemon/run-indicator`): a stored "then your session goes on" that no longer holds reads "then it runs at your next Start", and a pull request kept for GitHub whose kept work is gone reads its own sentence (with no computer of its own, the service reads a kept pull request as opening at the next Start). The restart's Update about an interrupted session carries the daemon's `action` (`crashContinueOf`, the same rules: its released work still ready, budget left, no session of the Update's agent working on the project and none begun since), with `explain` = `PHONE_CONTINUE_LINE` ("Shows a start on your computer with what is left of that session's budget, for your yes."): the phone's press shows a start on the Remote screen for a yes, and the line names no amount (the service builds no text with one; the card names `budgetLeft`). `GET /messages/:id` and the receipt answer stay the stored row. Before, the phone showed each Update's stored text and no Continue. Tests: `routes.test.ts` "sk-carried-nc: the phone's Updates say what the desktop's say now" (a wait that no longer holds and a gone pull request: the phone's body equals `resultAfterWait`; the crash Update: the phone's `action` equals `crashContinueOf` with the phone's line, and is gone once a session of the project works).
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index ceb6898d..446a9306 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -1998,7 +1998,10 @@ decimals ("tonight's session budget for Space game: the current budget to CHF 15
+ 06:00."), and a project budget of 0 as "no budget". The phone's **Inbox** says what the PC's
+ Inbox says: **Needs you (n)**, each card's title and sentence, its buttons with the line under
+ each of what happens, the longer detail under **Details**, and the same question before an
+-answer that cannot be taken back (Cancel task); then **Updates**. The number on the phone's
++answer that cannot be taken back (Cancel task); then **Updates**, worded as the PC's say them
++now: an Update whose wait has ended says what happens instead, and after Forerunner closed during
++a session the Update offers **Continue**, which shows a start of that project on your PC with what
++is left of that session's budget, sent after you confirm it. The number on the phone's
+ Inbox tab is the same n. A card that changes a setting, such as a higher monthly cap, keeps
+ what it changes under **Details**. When the change is one the phone confirms with your
+ fingerprint or face, the phone's card says so before you answer.
+diff --git a/services/state-api/src/routes/inbox.ts b/services/state-api/src/routes/inbox.ts
+index 8e73e32b..cfdfdd4f 100644
+--- a/services/state-api/src/routes/inbox.ts
++++ b/services/state-api/src/routes/inbox.ts
+@@ -15,7 +15,7 @@ import {
+   principal,
+   type RouteContext,
+ } from "../http.ts";
+-import { humanRequestViews, messageView } from "../views.ts";
++import { currentChfRate, humanRequestViews, messageView, messageViews } from "../views.ts";
+ 
+ const SendMessageBody = z.object({
+   fromAgentId: z.string().min(1),
+@@ -230,9 +230,13 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
+       messages = await ctx.store.message.inbox({ humanId }, { unreadOnly, limit });
+       requests = await ctx.store.humanRequest.open({ humanId }, { limit });
+     }
+-    const views = [];
+-    for (const m of messages)
+-      views.push(messageView(m, await agentName(ctx.store, m.from_agent_id)));
++    // sk-carried-nc (W8j-fxpw-phoneinbox): each Update as the desktop's Inbox says it now.
++    const views = await messageViews(
++      ctx.store,
++      messages,
++      await currentChfRate(ctx.store, ctx.chfPerUsd),
++      (id) => agentName(ctx.store, id),
++    );
+     // w8j-plain-words (W8i-mb-phoneraw): each card in the words the desktop's Inbox shows.
+     const reqViews = await humanRequestViews(ctx.store, requests);
+     return c.json({
+diff --git a/services/state-api/src/views.ts b/services/state-api/src/views.ts
+index 244d2789..faea3d02 100644
+--- a/services/state-api/src/views.ts
++++ b/services/state-api/src/views.ts
+@@ -9,7 +9,8 @@ import type {
+   TaskView as TaskViewType,
+ } from "@forerunner/runtime/daemon/api-types";
+ import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
+-import { requestContexts, requestView } from "@forerunner/runtime/daemon/views";
++import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
++import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
+ import { priorityLevel } from "@forerunner/runtime/priority";
+ import type {
+   CostBucket,
+@@ -123,6 +124,50 @@ export function messageView(m: MessageRow, fromAgentName: string): MessageViewTy
+   };
+ }
+ 
++/**
++ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut: a stale sentence on the phone): the Updates as
++ * the desktop's Inbox shows them, through the daemon's own helpers. Before, the phone showed each
++ * Update's stored text, so after a wait resolved it still said "then your session goes on" (or
++ * promised a pull request whose kept work was gone) where the desktop says what holds now, and
++ * the restart's Update about an interrupted session offered nothing where the desktop offers
++ * Continue.
++ * - The text: `resultAfterWait`, as the daemon's `GET /inbox` reads it. With no computer of its
++ *   own, the phone reads a pull request kept for GitHub as opening at the next Start.
++ * - The Continue: `crashContinueOf` with the same rules (released work still ready, budget left,
++ *   no session of the project working now or begun since). Its line says what the phone's press
++ *   does: a session on the computer with what is left, sent after the person's yes on the
++ *   Remote screen's card, which names the amount (`budgetLeft`); the desktop's opens its Start
++ *   dialog. The line names no amount: this service builds no text with one (see above).
++ */
++export async function messageViews(
++  store: StateStore,
++  rows: readonly MessageRow[],
++  rate: number,
++  nameOf: (agentId: string) => Promise<string>,
++): Promise<MessageViewType[]> {
++  const views: MessageViewType[] = [];
++  for (const m of rows) {
++    const body = await resultAfterWait(store, m.project_id, m.created_at, m.body).catch(
++      () => m.body,
++    );
++    const action = await crashContinueOf(store, m, {
++      chfPerUsd: rate,
++      // As the daemon asks it of its own agent: a session of the Update's agent works on it now.
++      projectWorks: async (projectId) =>
++        (await store.session.active(m.from_agent_id)).some((s) => s.project_id === projectId),
++    }).catch(() => undefined);
++    views.push({
++      ...messageView({ ...m, body }, await nameOf(m.from_agent_id)),
++      ...(action ? { action: { ...action, explain: PHONE_CONTINUE_LINE } } : {}),
++    });
++  }
++  return views;
++}
++
++/** What the phone's Continue does (W8j-fxpw-phoneinbox), in one sentence. */
++export const PHONE_CONTINUE_LINE =
++  "Shows a start on your computer with what is left of that session's budget, for your yes.";
++
+ /**
+  * A card as the desktop's Inbox shows it: the daemon's own `requestView`, so the phone reads the
+  * same title, body, buttons with their lines, details and Done line (design §3.8 and §5; w8j-plain-
+diff --git a/services/state-api/test/routes.test.ts b/services/state-api/test/routes.test.ts
+index 6f329163..bdaf0945 100644
+--- a/services/state-api/test/routes.test.ts
++++ b/services/state-api/test/routes.test.ts
+@@ -1,9 +1,15 @@
+ import { readdir } from "node:fs/promises";
+ import { join } from "@forerunner/platform";
+-import { requestContexts, requestView } from "@forerunner/runtime/daemon/views";
++import type { MessageView } from "@forerunner/runtime/daemon/api-types";
++import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
++import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
++import { PR_KEPT_GONE_REASON, prWaitsNext } from "@forerunner/runtime/session/github-wait";
++import { INTERRUPTED_STOP_REASON } from "@forerunner/runtime/session/recovery";
++import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
+ import { DecisionLog, isYes } from "@forerunner/runtime/wiring/state-ports";
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import { AGENT_NAME_TTL_MS } from "../src/http.ts";
++import { PHONE_CONTINUE_LINE } from "../src/views.ts";
+ import { ADMIN_TOKEN, type DeviceClient, type Harness, harness, json } from "./helpers.ts";
+ 
+ describe("state service routes", () => {
+@@ -1088,3 +1094,101 @@ describe("w8j-plain-words, wave 8: the state service's cards carry the desktop's
+     expect(JSON.stringify(words(one))).not.toMatch(/\[high\]|\[low\]|\breq_|"medium"/);
+   });
+ });
++
++/**
++ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut: a stale sentence on the phone). The phone's
++ * Inbox read each Update's stored text from the state service, where the desktop's Inbox reads it
++ * as it holds now (`resultAfterWait`) and offers Continue on the restart's Update about an
++ * interrupted session (`crashContinueOf`). So after a wait resolved the phone still said "then
++ * your session goes on" (or promised a pull request whose kept work was gone), and after a crash
++ * it offered no way on. One case per rewrite, each reading the sentence the desktop's helper reads.
++ */
++describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j-fxpw-phoneinbox)", () => {
++  let h: Harness;
++  let phone: DeviceClient;
++  beforeEach(async () => {
++    h = await harness();
++    phone = await h.pairDevice(h.seed.ada.id);
++  });
++  afterEach(() => h.close());
++
++  const update = async (body: string) => {
++    // After the seed's session began: a later session would be one that went on.
++    h.clock.advance(60_000);
++    return h.store.message.send({
++      from_agent_id: h.seed.alice.id,
++      to_human_id: h.seed.ada.id,
++      project_id: h.seed.project.id,
++      type: "info",
++      body,
++      requires_ack: false,
++      author_agent: h.seed.alice.id,
++    } as never);
++  };
++  const phoneUpdate = async (id: string) =>
++    (await json<{ messages: MessageView[] }>(await phone.get("/inbox"))).messages.find(
++      (m) => m.id === id,
++    );
++
++  it("a wait that no longer holds: the phone reads 'then it runs at your next Start' and a gone pull request's own sentence, as the desktop does", async () => {
++    const promise = "Waits until 15:40 (your subscription's limit); then your session goes on.";
++    const waited = await update(promise);
++    const desktop = await resultAfterWait(h.store, h.seed.project.id, waited.created_at, promise);
++    expect(desktop).toBe(
++      "Waits until 15:40 (your subscription's limit); then it runs at your next Start.",
++    );
++    expect((await phoneUpdate(waited.id))?.body).toBe(desktop);
++
++    // The pull request kept for GitHub whose kept work is gone from the computer.
++    await h.store.task.patch(h.seed.task2.id, { status: "done", reason: PR_KEPT_GONE_REASON });
++    const kept = `Did 1 task: "Write the docs". ${prWaitsNext("Write the docs")}`;
++    const prUpdate = await update(kept);
++    const desktopPr = await resultAfterWait(h.store, h.seed.project.id, prUpdate.created_at, kept);
++    expect(desktopPr).not.toBe(kept);
++    expect(desktopPr).not.toContain("once GitHub answers");
++    expect((await phoneUpdate(prUpdate.id))?.body).toBe(desktopPr);
++    // GET /messages/:id is the stored row (its receipts), unchanged.
++  });
++
++  it("the restart's Update about an interrupted session offers Continue with what is left of its budget, as the desktop's; gone once a session of the project works", async () => {
++    await h.store.costLedger.record({
++      human_id: h.seed.ada.id,
++      project_id: h.seed.project.id,
++      session_id: h.seed.session.id,
++      kind: "api",
++      usd_micro: 1_000_000,
++      chf_micro: 800_000,
++      rate_chf_per_usd: 0.8,
++      model: "fake-haiku",
++    } as never);
++    await h.store.session.patch(h.seed.session.id, {
++      status: "stopped",
++      ended_at: h.clock.nowIso(),
++      budget_cap_usd_micro: 5_000_000,
++      spent_usd_micro: 1_000_000,
++      handoff: { stop_reason: INTERRUPTED_STOP_REASON, released: [h.seed.task1.id] },
++    } as never);
++    const crash = await update(`${INTERRUPTED_UPDATE_LEAD} "Write the parser" is ready again.`);
++    const desktop = await crashContinueOf(h.store, crash, {
++      chfPerUsd: 0.8,
++      projectWorks: async () => false,
++    });
++    expect(desktop).toMatchObject({ kind: "continue", label: "Continue" });
++    const onPhone = await phoneUpdate(crash.id);
++    expect(onPhone?.body).toBe(crash.body);
++    expect(onPhone?.action).toEqual({ ...desktop, explain: PHONE_CONTINUE_LINE });
++    expect(onPhone?.action?.budgetLeft.chfMicro).toBeGreaterThan(0);
++    // Design §5: one sentence, no raw ids or states.
++    expect(PHONE_CONTINUE_LINE).toMatch(/^[A-Z][^.]*\.$/);
++
++    // A session of the project works now (the Continue's own, or a Start): nothing to continue.
++    await h.store.session.insert({
++      agent_id: h.seed.alice.id,
++      project_id: h.seed.project.id,
++      trigger: "manual",
++      status: "running",
++      started_at: h.clock.nowIso(),
++    });
++    expect((await phoneUpdate(crash.id))?.action).toBeUndefined();
++  });
++});

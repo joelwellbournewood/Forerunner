@@ -1,0 +1,26 @@
+{
+  "head_checked": "d639a9e5",
+  "stopped_at_utc": "2026-12-04T21:50Z",
+  "spend_usd": 0,
+  "ledger": "/tmp/frbench/live-early/ledger.jsonl (0 entries)",
+  "calls": 0,
+  "outcome": "not_possible_here",
+  "why": "Anthropic answered 401 authentication_error (invalid x-api-key) for the key in FORERUNNER_ANTHROPIC_API_KEY, both direct and through the session proxy (21:46 UTC). fr setup --provider bench-live refused the key the same way (evidence: /tmp/frbench/live-early/keycheck/setup.log). The key string was checked against all git history (233 refs) and /tmp/frbench: not found anywhere, so no leak through this repository.",
+  "steps": [
+    {"id": "E1", "feature": "Remembers past work", "result": "not_possible_here"},
+    {"id": "E2", "feature": "Thinks longer, or hands over to a stronger model", "result": "not_possible_here"},
+    {"id": "E3", "feature": "Chat changes tasks; first text under 1.5 s", "result": "not_possible_here"},
+    {"id": "E4", "feature": "One repository, one project", "result": "not_possible_here"},
+    {"id": "E5", "feature": "Failures", "result": "skipped"}
+  ],
+  "feature_verdicts": [
+    {"feature": "Remembers past work", "verdict": "not_checked"},
+    {"feature": "Thinks longer, or hands over to a stronger model", "verdict": "not_checked"},
+    {"feature": "Chat changing tasks (dynamic interaction)", "verdict": "not_checked"},
+    {"feature": "One repository, one project", "verdict": "not_checked"}
+  ],
+  "findings": [],
+  "kept_for_rerun": ["/tmp/frbench/live-early/scripts/chat.cjs", "/tmp/frbench/live-early/scripts/seed-recall.mts", "/tmp/frbench/live-early/scripts/photo.cjs"],
+  "cleanup": "workflow stopped (TaskStop wq6fq1chm); worktree /tmp/frbench/live-early-wt and its bench processes gone; bench home /tmp/frbench/le-chat removed after a check that it holds no copy of the key",
+  "rerun_when": "the owner puts a working key in the environment variable FORERUNNER_ANTHROPIC_API_KEY and the session restarts; check with a status-only call to /v1/models first"
+}

@@ -1,0 +1,29 @@
+{
+ "site": [
+  {
+   "title": "Write the welcome page",
+   "status": "ready"
+  },
+  {
+   "title": "Style the pages",
+   "status": "ready"
+  },
+  {
+   "title": "Write the events page",
+   "status": "ready"
+  },
+  {
+   "title": "Write the shop page",
+   "status": "ready"
+  }
+ ],
+ "notes": [],
+ "projects": [
+  "Bakery",
+  "Kims Garden",
+  "Notes",
+  "Photo club",
+  "Quote Page",
+  "Site"
+ ]
+}

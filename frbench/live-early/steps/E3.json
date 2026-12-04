@@ -1,0 +1,11 @@
+{
+ "id": "E3",
+ "feature": "Chat changes tasks and answers in seconds (LC-C12)",
+ "result": "not_possible_here",
+ "usd": 0,
+ "what_happened": "Not run: FORERUNNER_ANTHROPIC_API_KEY is refused by Anthropic. fr setup (bench-live) said \"Anthropic key rejected: The key is invalid or revoked.\" and two status-only checks returned 401 authentication_error (invalid x-api-key), direct and through the proxy. No live model call was made; USD 0 spent; the monthly cap was not set because no paid call came.",
+ "evidence": [
+  "/tmp/frbench/live-early/keycheck/setup.log"
+ ],
+ "at": "2026-12-04T21:52:15.908Z"
+}

@@ -1,0 +1,33 @@
+[
+ {
+  "id": "t0",
+  "say": "tools?",
+  "press": null,
+  "startedAt": "2026-12-04T21:49:18.572Z",
+  "endedAt": "2026-12-04T21:49:20.613Z",
+  "settled": true,
+  "firstMs": 392,
+  "endMs": 2017,
+  "waits": [
+   "Thinking…"
+  ],
+  "firstText": "[stand-in model] The command tools offered on this turn: answer_thoroughly, autonomy_set,",
+  "human": "tools?\nMake this a task",
+  "agent": [
+   "[stand-in model] The command tools offered on this turn: a closer look, the records, the change, the records, the records, the records, the files, the task check, the change, the change, the records, the change, the change, the change, recall, the record, the records, the records, the records, the last session, the change, the change, the change, the change, the change, the records, the records, the change, the change, the task's record, the change, the change, the change, the change, the change, the change, the task list.\nThink it throughThinks longer on this model: about 30 seconds, at most CHF 0.13."
+  ],
+  "from": [],
+  "footer": [],
+  "offer": [],
+  "goAhead": [],
+  "think": [
+   "Think it through"
+  ],
+  "actions": [],
+  "readback": [],
+  "confirmYes": 0,
+  "replyLink": [],
+  "noAnswer": [],
+  "shot": null
+ }
+]

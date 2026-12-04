@@ -1,0 +1,3 @@
+[{"id":"d01","say":"tool: project_create {\"name\":\"Shop\",\"repos\":[\"bench/seeded\"]}","shot":true},
+ {"id":"d02","say":"open it","shot":true},
+ {"id":"d03","say":"add a task there: write the shop page","shot":true}]
