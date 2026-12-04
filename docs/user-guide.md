@@ -164,13 +164,17 @@ shared database or server. You meet on GitHub:
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. The project's header counts only opened pull requests as waiting for your
-   Merge and says the others in the same line ('Done: all 2 tasks. 2 pull requests open at your
-   next Start once GitHub answers.'). It names Forerunner's docs pull request apart from your
-   tasks' ('1 pull request and the docs one wait for you to merge.'), so its count is the one the
-   Last result gives for the session (2026-12-02). When all of that would make the line longer
-   than one short sentence, it gives one count ('Done: all 2 tasks. 3 pull requests and 1 task
-   wait for you on the Overview.'), and the Overview names each; a pull request that takes work
-   out and waits for your Merge is counted there too (2026-12-03). The Last result's count is
+   Merge and says the others apart in the same line: when only those wait, 'Done: all 2 tasks.
+   2 pull requests open at your next Start once GitHub answers.'; beside ones that wait for
+   you, 'Done: all 4 tasks. 3 pull requests wait for you; 1 pull request opens later.', and the
+   Overview lists those 3 under "Waiting for you to merge" while its Next says when the fourth
+   opens (2026-12-04). It names Forerunner's docs pull request apart from your tasks' ('1 pull
+   request and the docs one wait for you to merge.'), so its count is the one the Last result
+   gives for the session (2026-12-02). When all of that would make the line longer than one
+   short sentence, it gives one count of what waits for you ('Done: all 3 tasks. 2 pull
+   requests and 1 task wait for you on the Overview.'), and the Overview names each; a pull
+   request that takes work out and waits for your Merge is counted there too (2026-12-03). The
+   Last result's count is
    the session's own ('This session left 1 reviewed pull request for you to merge.'), so when
    earlier sessions left more, the header's larger count is the project's (2026-12-03).
    Your session's one Update in the Inbox names a task it left for another pull request or for
@@ -951,7 +955,11 @@ so its start would only end at once.
 **Start** opens a dialog that says what the session will do: "This session runs "Create
 index.html" (about CHF 0.12) and continues with up to 6 more as they become ready", or, with
 tasks that are ready now, "... and 2 more (about CHF 0.40)". The budget
-is filled in with the project's default; 0, a negative amount or more than is left of your
+is filled in with the project's default; until the dialog has read it (a few seconds while
+GitHub is slow to answer), the field is empty and its hint says "Filling in the project's
+default…". Emptied, the session runs with the default, and the hint says so; with another
+figure typed, the hint names the default beside it ("The project's default is CHF 5.00.";
+2026-12-04). 0, a negative amount or more than is left of your
 monthly cap is refused in words. "Note for this session" goes into the brief of every task the
 session runs. When nothing can run, Start is greyed out and the dialog says why in one sentence
 with the button that fixes it (Allow sessions again, Open it, Open Tasks, Set up Docker,
@@ -2065,7 +2073,7 @@ for your Start, or for the session that new work starts, and its yes says so.
   stopped on an error before its first task says so, what to do and what is ready to continue
   ('The session stopped on an error before its first task: press Start to try again. "Write the
   about page" is ready to continue.'); one that stopped on an error later says "The session
-  stopped on an error: press Start to try again." with the rest of its result. On its session page the log's last line reads "Session
+  stopped on an error: press Start to try again." with the rest of its result. A Start that waited for a session that did the last task reads "Nothing was left to run." (2026-12-04). On its session page the log's last line reads "Session
   over: 1 needs you." and a task it spent nothing on shows no amount. (2026-12-03) Its row on
   the Sessions tab names no amount either, the session page's meter reads "Nothing spent of this
   session's budget of CHF 5.00", and when you ask chat about it, it says "It spent nothing."
@@ -2563,7 +2571,10 @@ is ready)."
 - A task whose work was accepted while GitHub did not answer reads "Accepted · pull request opens
   once GitHub answers". Press Start even when nothing else is ready: the Start dialog says
   'This session opens the waiting pull request of "Write the offline note" if GitHub answers; it
-  costs nothing.' If GitHub answers, the pull request opens with no model call; if it still does
+  costs nothing.' When other work runs too, the dialog says it after what the session runs:
+  'This session runs "Write the about page" (about CHF 0.02). It also opens the waiting pull
+  request of "Write the offline note" if GitHub answers; that costs nothing.' (2026-12-04; before,
+  only the work was said). If GitHub answers, the pull request opens with no model call; if it still does
   not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
   note" opens at your next Start once it does.', and that session reads "Ended" (the line says
   why; 2026-12-02). With several such tasks, the session's result
@@ -2626,7 +2637,11 @@ is ready)."
   a cap you put back yourself and for one put back with Undo. A project's session budget works
   the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate. A project
   with no session budget of its own gives each session CHF 5.00 at the day's rate, as Settings
-  says; before, such a session could spend CHF 7.81 at a rate of 1.25.
+  says; before, such a session could spend CHF 7.81 at a rate of 1.25. The budget you type in
+  the Start dialog is kept in CHF too: a Start that waits for your credential's reset, or behind
+  another session, runs on the CHF you typed at the rate of the day it starts, and the session's
+  page, its meter and Continue say that CHF after any restart. CHF 8.00 typed at 0.80 and
+  started at 1.25 is CHF 8.00 (USD 6.40), not CHF 12.50 as before (2026-12-04).
 - Money is in CHF everywhere, hovering included: the session page's meter and the figures on
   the Tasks and Costs tabs no longer show a US dollar amount when you point at them.
 - When a session leaves several tasks to another Forerunner's pull requests, its result says

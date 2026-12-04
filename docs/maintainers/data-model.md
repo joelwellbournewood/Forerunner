@@ -901,6 +901,7 @@ Carries the common columns (see Invariants).
 | `device_id` | text | yes |  | `device.id` | Device that ran it. |
 | `headroom_saved_tokens` | int | no | `0` |  | Tokens the Headroom proxy saved during the session. |
 | `reason` | text | no | `""` |  | Reason for the last change to the plan (versioned with author; spec B.5). |
+| `budget_cap_chf_micro` | money | no | `0` |  | The session's budget as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth, ADR 0008's amendment of 2026-12-04). `budget_cap_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no cap. |
 
 Indexes:
 

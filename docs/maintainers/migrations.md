@@ -230,6 +230,19 @@ area's migration is 0013. Tests: packages/state/test/budget-chf.test.ts (the v11
 stores reopened at three rates), schema.test.ts and migrations.integration.test.ts (SQLite).
 The Postgres statements are written to the same rule and not yet run against a Postgres server.
 
+## 0013 session-cap-chf (2026-12-04, w8j-start-truth, ADR 0008's amendment of 2026-12-04)
+
+Adds `session.budget_cap_chf_micro` (integer micro-CHF, default 0) on SQLite and Postgres: the
+CHF the person set for the session, the stored value. `SessionRepo` rebuilds
+`budget_cap_usd_micro` from it at the store's rate as each row is read (`budgetAt`), and a write
+that names only the USD figure gets its CHF at the day's rate (`budgetWrite`). The fill, for each
+row with a cap and no CHF figure: the USD at 0.80 (`BUDGET_FILL_CHF_PER_USD`), rounded half away
+from zero; a row without a cap keeps 0. Neither `version` nor `updated_at` moves. It takes the
+number 0012's note gave the skills area: that area's migration is now 0014. Tests:
+packages/state/test/budget-chf.test.ts "w8j-start-truth, wave 8" (the v12 to v13 fill, a session
+reopened at 1.25, 0.70 and 0.80), schema.test.ts and migrations.integration.test.ts (SQLite).
+The Postgres statements are written to the same rule and not yet run against a Postgres server.
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

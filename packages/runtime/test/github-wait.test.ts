@@ -264,3 +264,26 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
     }
   });
 });
+
+/**
+ * w8j-start-truth, wave 8 (W8i-ma-dialogopens): the Start dialog's sentence after what the
+ * session runs, for the kept pull requests its start opens too (exact text, at most three named).
+ */
+describe("w8j-start-truth, wave 8: the sentence for the kept pull requests a Start opens beside its work (W8i-ma-dialogopens)", () => {
+  it("one, two and five kept, and a long title shortened as every waiting line shortens it", async () => {
+    const { opensAlsoSentence } = await import("../src/session/github-wait.ts");
+    expect(opensAlsoSentence(["Write the offline note in offline.md"])).toBe(
+      'It also opens the waiting pull request of "Write the offline note in offline.md" if GitHub answers; that costs nothing.',
+    );
+    expect(opensAlsoSentence(["A", "B"])).toBe(
+      'It also opens the waiting pull requests of "A" and "B" if GitHub answers; that costs nothing.',
+    );
+    expect(opensAlsoSentence(["A", "B", "C", "D", "E"])).toBe(
+      'It also opens the waiting pull requests of "A", "B", "C" and 2 more if GitHub answers; that costs nothing.',
+    );
+    const long =
+      "Write the long offline note in offline.md that explains every step of the team's day in full";
+    expect(opensAlsoSentence([long])).toContain(`"${oneLine(long, 60)}"`);
+    expect(opensAlsoSentence([long])).not.toContain(long);
+  });
+});

@@ -86,7 +86,7 @@ export interface Repos {
 }
 
 /**
- * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project, task and
+ * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project, task, session and
  * billing-source repositories read budgets and limits at: each builds the USD a budget or a
  * limit allows from its CHF figure.
  */
@@ -99,7 +99,7 @@ export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = (
     milestone: new MilestoneRepo(db, clock),
     task: new TaskRepo(db, clock, finding, chfPerUsd),
     run: new RunRepo(db, clock),
-    session: new SessionRepo(db, clock),
+    session: new SessionRepo(db, clock, chfPerUsd),
     event: new EventRepo(db, clock),
     message: new MessageRepo(db, clock),
     decision: new DecisionRepo(db, clock),

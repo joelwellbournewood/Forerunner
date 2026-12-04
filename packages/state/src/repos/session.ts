@@ -1,5 +1,6 @@
 import type { Clock } from "@forerunner/platform";
-import type { Database } from "../db/types.ts";
+import { budgetAt, budgetWrite } from "../budget-chf.ts";
+import type { Database, Row } from "../db/types.ts";
 import { ENTITIES, type EntityDef } from "../schema.ts";
 import type { JsonValue, RunRow, SessionRow, SessionStatus } from "../types.ts";
 import { assertTransition, SESSION_TRANSITIONS } from "../workflow.ts";
@@ -10,6 +11,7 @@ import {
   Repository,
   requireChangeReason,
 } from "./base.ts";
+import type { StoreRate } from "./project.ts";
 
 const TERMINAL: readonly SessionStatus[] = ["stopped", "completed", "failed", "killed"];
 
@@ -33,13 +35,49 @@ export function isEmptyPlan(plan: unknown): boolean {
  * not plan changes and carry none.
  */
 export class SessionRepo extends Repository<SessionRow> {
-  constructor(db: Database, clock: Clock) {
+  constructor(
+    db: Database,
+    clock: Clock,
+    private readonly rate: StoreRate = () => null,
+  ) {
     super(db, ENTITIES.session as EntityDef, clock);
+  }
+
+  /**
+   * w8j-start-truth (W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04): a session's cap is
+   * its CHF figure, `budget_cap_chf_micro`; every row read builds `budget_cap_usd_micro` from it at
+   * the store's rate of the day (`budgetAt`), so the session's page, its meter, Continue's figure
+   * and the budget stop all read the CHF the person typed, whatever the rate after a restart.
+   */
+  protected override decode(row: Row): SessionRow {
+    const s = super.decode(row);
+    if (!(s.budget_cap_chf_micro > 0)) return s;
+    const at = budgetAt(
+      { budget_usd_micro: s.budget_cap_usd_micro, budget_chf_micro: s.budget_cap_chf_micro },
+      this.rate(),
+    );
+    return at.usdMicro === s.budget_cap_usd_micro ? s : { ...s, budget_cap_usd_micro: at.usdMicro };
+  }
+
+  /** A write that names one cap figure stores the other (`budgetWrite`, at the day's rate). */
+  private capWrite<P extends Record<string, unknown>>(patch: P): P {
+    const usd = patch.budget_cap_usd_micro;
+    const chf = patch.budget_cap_chf_micro;
+    if ((typeof usd === "number") === (typeof chf === "number")) return patch;
+    const written = budgetWrite(
+      typeof usd === "number" ? { budget_usd_micro: usd } : { budget_chf_micro: chf as number },
+      this.rate(),
+    );
+    return {
+      ...patch,
+      budget_cap_usd_micro: written.budget_usd_micro,
+      budget_cap_chf_micro: written.budget_chf_micro,
+    };
   }
 
   override async insert(input: Record<string, unknown>): Promise<SessionRow> {
     if (!isEmptyPlan(input.plan)) requireChangeReason(this.table, input);
-    return super.insert(input);
+    return super.insert(this.capWrite(input));
   }
 
   /**
@@ -68,7 +106,12 @@ export class SessionRepo extends Repository<SessionRow> {
     extra: { set: string[]; params: unknown[] } = { set: [], params: [] },
   ): Promise<SessionRow[]> {
     if (patch.plan !== undefined) requireChangeReason(this.table, patch);
-    return super.updateWhere(patch, whereSql, whereParams, extra);
+    return super.updateWhere(
+      this.capWrite(patch as Record<string, unknown>) as Partial<SessionRow>,
+      whereSql,
+      whereParams,
+      extra,
+    );
   }
 
   /** planned -> running with started_at. */

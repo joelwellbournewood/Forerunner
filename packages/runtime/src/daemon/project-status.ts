@@ -54,7 +54,9 @@ import {
  *    requests wait for you to merge." [Open Overview]; with the docs pull request, "6 pull
  *    requests and the docs one wait for you to merge."; "; 2 taken out" when some were taken out
  *    and the line has room (later #53/#54, C-58: the folder's path, with the project's id in it,
- *    was in the sentence; the Overview and Files show it)
+ *    was in the sentence; the Overview and Files show it); a mix too long for one line counts
+ *    only what waits for the person and says what has not opened apart ("3 pull requests wait
+ *    for you; 1 pull request opens later.", W8i-ma-donecount)
  *
  * The pure part (`projectStatusLine`) takes what was read; `projectFacts` reads it.
  */
@@ -772,25 +774,45 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // person; the Overview names each. Before: up to about 140 characters ("Done: all 2 tasks. 1
     // pull request and the docs one wait for you to merge, and 1 opens at your next Start once
     // GitHub answers.").
-    const prsAll = taskPrs + docsPrs + opensHere + opensThere;
+    // w8j-start-truth (W8i-ma-donecount, never cut: a count that is not true): the count
+    // sentence counts only what waits for the person, the pull requests the Overview lists under
+    // "Waiting for you to merge" and the tasks that need them there; a pull request that has not
+    // opened yet waits for no one and is said apart ("1 pull request opens later") while the line
+    // has room, else left to the Overview's Next, which says when it opens. Before: "Done: all 4
+    // tasks. 4 pull requests wait for you on the Overview." beside a group that listed 3.
+    const waitPrs = taskPrs + docsPrs;
+    const unopenedAll = opensHere + opensThere;
     const counts = [
-      prsAll ? plural(prsAll, "pull request") : "",
+      waitPrs ? plural(waitPrs, "pull request") : "",
       needYou ? plural(needYou, "task") : "",
     ].filter(Boolean);
-    const one = counts.length === 1 && prsAll + needYou === 1;
-    const short = sentence(
-      counts.length
-        ? `${counts.join(" and ")} ${one ? "waits" : "wait"} for you on the Overview`
-        : "",
-    );
+    const one = counts.length === 1 && waitPrs + needYou === 1;
+    const waitFor = (where: string) =>
+      counts.length ? `${counts.join(" and ")} ${one ? "waits" : "wait"} for you${where}` : "";
+    const later = unopenedAll
+      ? `${plural(unopenedAll, "pull request opens", "pull requests open")} later`
+      : "";
+    const shorts = (
+      later
+        ? counts.length
+          ? [
+              `${waitFor(" on the Overview")}; ${later}`,
+              `${waitFor("")}; ${later}`,
+              waitFor(" on the Overview"),
+            ]
+          : [`${later}; the Overview says when`, later]
+        : [waitFor(" on the Overview")]
+    ).map(sentence);
     const head = `Done: all ${plural(total, "task")}`;
     const taken = takenOut ? `; ${takenOut} taken out` : "";
     // fixup-w8h-words-redo: the taken-out count (the person's own Take this work out, said on
     // each such task's row) is said while the line has room; what waits for the person stays.
     const text =
-      [`${head}${taken}.${merges}`, `${head}.${merges}`, `${head}${taken}.${short}`].find(
-        (t) => t.length <= STATUS_MAX,
-      ) ?? `${head}.${short}`;
+      [
+        `${head}${taken}.${merges}`,
+        `${head}.${merges}`,
+        ...shorts.flatMap((short) => [`${head}${taken}.${short}`, `${head}.${short}`]),
+      ].find((t) => t.length <= STATUS_MAX) ?? `${head}.${shorts.at(-1) ?? ""}`;
     return {
       kind: "done",
       text,

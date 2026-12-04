@@ -134,7 +134,7 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
  * as USD 6.25, which the daemon reads as CHF 7.81: more than the person gave the session.
  */
 describe("w8g-start-tail, wave 8: the Start dialog sends the typed budget at the daemon's rate (W8g-sm2-rate's sibling)", () => {
-  it("a project with no budget of its own, the daemon at 1.25: the default reads CHF 5.00, and a typed CHF 5 is sent as USD 4.00 (CHF 5.00 there), never USD 6.25", async () => {
+  it("a project with no budget of its own, the daemon at 1.25: the default reads CHF 5.00, and a typed CHF 5 is sent as CHF 5.00 and runs on USD 4.00 there, never USD 6.25", async () => {
     const harness = createHarness();
     harness.daemon.state.chfPerUsd = 1.25;
     const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
@@ -153,9 +153,16 @@ describe("w8g-start-tail, wave 8: the Start dialog sends the typed budget at the
     await user.type(budget, "5");
     await user.click(within(dialog).getByTestId("confirm-start-session"));
     await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
+    // w8j-start-truth (W8j-chf-queuedstart): the CHF as typed; the daemon builds the USD at its
+    // rate (before, the dialog sent USD 4.00 at the rate of the press).
     expect(postedCalls(harness, "/sessions")[0]?.body).toMatchObject({
       projectId: "proj_atlas",
-      budgetUsdMicro: 4_000_000,
+      budgetChfMicro: 5_000_000,
     });
+    expect(postedCalls(harness, "/sessions")[0]?.body).not.toHaveProperty("budgetUsdMicro");
+    const started = harness.daemon.state.sessions.find(
+      (s) => s.projectId === "proj_atlas" && s.status === "running",
+    );
+    expect(started?.budgetCap).toEqual({ usdMicro: 4_000_000, chfMicro: 5_000_000 });
   });
 });

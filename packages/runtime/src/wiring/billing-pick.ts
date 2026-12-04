@@ -20,6 +20,7 @@ import {
 import type { Clock } from "@forerunner/platform";
 import { errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
 import type { BillingSourceRow, JsonObject, StateStore } from "@forerunner/state";
+import { BUDGET_FILL_CHF_PER_USD, budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { Vault } from "@forerunner/vault";
 import { restUntil } from "../provider/usage-limit.ts";
 import {
@@ -1357,7 +1358,13 @@ export interface KeptStart {
   by: "continuation" | "person";
   /** The session it goes on with. */
   continues?: string;
-  budgetUsdMicro?: number;
+  /**
+   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget as the
+   * person typed it (a continuation's: the CHF its session had left), in micro-CHF. The session
+   * runs on the USD it allows at the rate of the moment it starts. A start an earlier version
+   * kept with USD only (`budgetUsdMicro`) reads as that USD at 0.80 (`BUDGET_FILL_CHF_PER_USD`).
+   */
+  budgetChfMicro?: number;
   /** When it was kept (ISO). */
   at: string;
   /** A kept person start: the note the person gave the Start dialog (for every task's brief). */
@@ -1390,12 +1397,16 @@ function keptOf(v: unknown): KeptStart | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
   const k = v as Record<string, unknown>;
   if (k.by !== "continuation" && k.by !== "person") return undefined;
+  const chf =
+    typeof k.budgetChfMicro === "number" && k.budgetChfMicro > 0
+      ? Math.round(k.budgetChfMicro)
+      : typeof k.budgetUsdMicro === "number" && k.budgetUsdMicro > 0
+        ? budgetChfOfUsd(k.budgetUsdMicro, BUDGET_FILL_CHF_PER_USD)
+        : 0;
   return {
     by: k.by,
     ...(typeof k.continues === "string" ? { continues: k.continues } : {}),
-    ...(typeof k.budgetUsdMicro === "number" && k.budgetUsdMicro > 0
-      ? { budgetUsdMicro: k.budgetUsdMicro }
-      : {}),
+    ...(chf > 0 ? { budgetChfMicro: chf } : {}),
     at: typeof k.at === "string" ? k.at : "",
     ...(typeof k.note === "string" && k.note.trim() ? { note: k.note } : {}),
     ...(typeof k.id === "string" && k.id ? { id: k.id } : {}),

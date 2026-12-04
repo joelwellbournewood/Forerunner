@@ -70,3 +70,21 @@ export function useAsync<T>(loader: (signal: AbortSignal) => Promise<T>, deps: D
   };
   return state;
 }
+
+/**
+ * Read again when `key` changes (w8j-start-truth, W8i-f3-doubleread). Never for the key a view
+ * opens with, nor for the first key it gets once the thing it follows is known (an empty key
+ * means not known yet): `useAsync` has just read then. Before, the Overview's effects called
+ * `reload()` as they mounted, so its summary, pull request list and 'On GitHub' read were each
+ * sent twice when the Overview opened. Under StrictMode's second effect run the key is the same,
+ * so nothing is read again.
+ */
+export function useReloadOnChange(key: unknown, reload: () => void): void {
+  const last = useRef(key);
+  useEffect(() => {
+    const before = last.current;
+    last.current = key;
+    if (!before || !key || Object.is(before, key)) return;
+    reload();
+  }, [key, reload]);
+}

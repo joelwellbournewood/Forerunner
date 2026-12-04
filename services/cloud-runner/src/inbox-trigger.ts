@@ -228,8 +228,16 @@ export class InboxTrigger {
     let req = planned.req;
     if (req && planRow?.session_id) {
       const filing = await this.deps.store.session.get(planRow.session_id);
+      // w8j-start-truth (W8j-chf-queuedstart): the CHF the filing session was set to goes with
+      // it, so the start builds its USD at the rate of the moment it starts (`startBudgetAt`).
       if (filing && filing.budget_cap_usd_micro > 0)
-        req = { ...req, budgetUsdMicro: filing.budget_cap_usd_micro };
+        req = {
+          ...req,
+          budgetUsdMicro: filing.budget_cap_usd_micro,
+          ...((filing.budget_cap_chf_micro ?? 0) > 0
+            ? { budgetChfMicro: filing.budget_cap_chf_micro }
+            : {}),
+        };
     }
     // A start that fails after the scheduler took it is reported on the late approval it
     // acts on (`reportingPlanStartFailures` in runner.ts); a plan start is reported on the

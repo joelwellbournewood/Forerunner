@@ -404,6 +404,21 @@ export function opensWaitingSentence(titles: readonly string[]): string {
     : `This session opens the waiting pull requests of ${list} if GitHub answers; it costs nothing.`;
 }
 
+/**
+ * w8j-start-truth (W8i-ma-dialogopens, never cut): the Start dialog's sentence after what the
+ * session runs, when the session also opens the pull requests of accepted work kept on this
+ * computer while GitHub did not answer (`StartCheck.pullRequestsWaiting`, which the session's
+ * start opens before its plan). Before, the dialog named them only when nothing else ran, so
+ * 'This session runs "X" (about CHF 0.02).' stood alone while the Start also opened another
+ * task's kept pull request, which the header and Next said. At most three named.
+ */
+export function opensAlsoSentence(titles: readonly string[]): string {
+  const list = quotedList(titles);
+  return titles.length === 1
+    ? `It also opens the waiting pull request of ${list} if GitHub answers; that costs nothing.`
+    : `It also opens the waiting pull requests of ${list} if GitHub answers; that costs nothing.`;
+}
+
 /** The pull request number of a GitHub pull request URL, or null. */
 export function prNumberOfUrl(url: string | null | undefined): number | null {
   const m = /\/pull\/(\d+)/.exec(url ?? "");

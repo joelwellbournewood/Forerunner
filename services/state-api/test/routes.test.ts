@@ -973,3 +973,34 @@ describe("w8j-chf-budgets, wave 8: the phone's budgets are the CHF set", () => {
     });
   });
 });
+
+describe("w8j-start-truth, wave 8: the phone's session cap is the CHF set (W8j-rvchf-sessioncap)", () => {
+  let h: Harness;
+  let phone: DeviceClient;
+  beforeEach(async () => {
+    h = await harness();
+    phone = await h.pairDevice(h.seed.ada.id);
+  });
+  afterEach(() => h.close());
+
+  it("a session set to CHF 8.00 at 0.80, read at a ledger rate of 1.25: GET /sessions/:id says CHF 8.00 and USD 6.40", async () => {
+    await h.store.session.patch(h.seed.session.id, {
+      budget_cap_chf_micro: 8_000_000,
+      budget_cap_usd_micro: 10_000_000,
+    });
+    await h.store.costLedger.record({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "api",
+      usd_micro: 100_000,
+      chf_micro: 125_000,
+      rate_chf_per_usd: 1.25,
+      model: "fake-haiku",
+    });
+    const view = await json<{ budgetCap: { usdMicro: number; chfMicro: number } }>(
+      await phone.get(`/sessions/${h.seed.session.id}`),
+    );
+    // Before: the stored USD 10.00 at 1.25, CHF 12.50.
+    expect(view.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: 8_000_000 });
+  });
+});
