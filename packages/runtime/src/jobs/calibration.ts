@@ -66,7 +66,6 @@ export const DEFAULT_CALIBRATION_SETTINGS: Readonly<CalibrationSettings> = Objec
   specialists: null,
 });
 
-/** `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. */
 /**
  * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a monthly job's run cap in usd_micro. The
  * CHF typed in Settings (`budget_chf`) is the cap kept: its USD at `chfPerUsd`, the day's rate.
@@ -92,6 +91,7 @@ export function jobBudgetUsdMicro(
     : null;
 }
 
+/** `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. */
 export function calibrationSettingsOf(
   prefs: JsonObject | null | undefined,
   chfPerUsd?: number,
