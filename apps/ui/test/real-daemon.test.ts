@@ -45754,14 +45754,20 @@ describe("w8j-start-truth, wave 8: the header's count is what the Overview lists
       ]);
       // The header counts those, and says the kept one apart (before: "5 pull requests wait for
       // you on the Overview.", the kept one counted with them).
+      // w8j-plain-words (W8j-st-docsform): the docs pull request is said apart, as the full form
+      // after the Start says it ("4 pull requests and the docs one wait for you to merge.");
+      // before: "4 pull requests wait for you; 1 pull request opens later.", the docs one folded
+      // into the 4. The kept one has no room left in the line; the Overview's Next names it.
       const header = (await client.project(site.id)).statusLine;
       expect(header).toMatchObject({
         kind: "done",
-        text: "Done: all 4 tasks. 4 pull requests wait for you; 1 pull request opens later.",
+        text: "Done: all 4 tasks. 3 pull requests and the docs one wait for you.",
         action: { kind: "link", label: "Open Overview", to: `/projects/${site.id}` },
       });
-      const count = /(\d+) pull requests? waits? for you/.exec(header?.text ?? "")?.[1];
-      expect(Number(count)).toBe(listed.length);
+      const count = /(\d+) pull requests? and the docs one wait for you/.exec(
+        header?.text ?? "",
+      )?.[1];
+      expect(Number(count) + 1).toBe(listed.length);
       // Home says the same.
       expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(
         header?.text,

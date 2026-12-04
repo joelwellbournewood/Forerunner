@@ -12970,6 +12970,24 @@ one kept while GitHub is cut: GET /projects/:id, GET /projects and the rows of G
 /projects/:id/pull-requests the Overview lists with Merge; fails on the old line with "5 pull
 requests wait for you on the Overview.").
 
+w8j-plain-words (2026-12-04, W8j-st-docsform): the count sentence above folded the docs pull
+requests into its count ("2 pull requests wait for you; 1 pull request opens later.") while the
+full form named them apart ("1 pull request and the docs one wait for you to merge."), so one fact
+had two forms depending on whether something waited to open. The count sentence now says them in
+the full form's words (`counts`: "1 pull request and the docs one", "The docs pull request", "2
+docs pull requests", and "1 pull request, the docs one and 1 task"), and its tiers end with the
+plain count ("... wait for you.") when "on the Overview" does not fit. Naming the docs one costs
+room: the bench's mix now reads "Done: all 4 tasks. 3 pull requests and the docs one wait for you."
+and the one that opens later is left to the Overview's Next. W8j-rvst-opensvague was decided
+here too: the short form keeps "opens later", since Next's words ("opens at your next Start once
+GitHub answers") never fit beside a count within 80 characters (the shortest such line is 101);
+the full form says them whenever it fits. Tests: project-status.test.ts "w8h-words-redo, wave 8:
+the Done line says the docs pull request apart" (each mix with the docs one, word for word),
+"w8i-redo-minor-a ... the long mixes" and the property case "in every mix up to 99 tasks, the pull
+requests said to wait for you are the ones the Overview lists to merge" (now reads the docs ones
+said apart and checks their count); real-daemon.test.ts "GET /projects/:id, GET /projects and GET
+/projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later".
+
 w8j-start-truth (2026-12-04, W8i-ma-dialogopens, never cut): `opensAlsoSentence` in
 session/github-wait.ts is the Start dialog's sentence after what the session runs when its start
 also opens kept pull requests (`StartCheck.pullRequestsWaiting`): 'It also opens the waiting pull
