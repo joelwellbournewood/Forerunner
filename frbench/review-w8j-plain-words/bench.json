@@ -1,0 +1,40 @@
+{
+  "name": "review-w8j-plain-words",
+  "daemonUrl": "http://127.0.0.1:49634",
+  "uiUrl": "http://127.0.0.1:3234",
+  "home": "/tmp/frbench/review-w8j-plain-words/home",
+  "token": "DS_nbvKt9nvJPIsIj0ON5RXR_vAZOje-",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.7",
+    "FORERUNNER_BENCH_ASK": "skeleton",
+    "FORERUNNER_BENCH_DELAY_MS": "1200"
+  },
+  "daemonPort": 49634,
+  "uiPort": 3234,
+  "pids": {
+    "daemon": 29606,
+    "ui": 29765,
+    "githost": 29331,
+    "githubProxy": 29389
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49637",
+    "via": "http://127.0.0.1:45979",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 29618,
+  "projectsRoot": "/tmp/frbench/review-w8j-plain-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8j-plain-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8j-plain-words/daemon.log",
+    "ui": "/tmp/frbench/review-w8j-plain-words/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8j-plain-words/steps",
+  "startedAt": "2026-12-04T16:30:47.328Z"
+}

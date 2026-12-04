@@ -1,0 +1,35 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.
+Notes site
+Task: Create the page skeleton in index.html
+3 min ago
+
+"Create the page skeleton in index.html": the specialist asks you
+
+The specialist said: "[stand-in model] planted question (FORERUNNER_BENCH_ASK=skeleton)" 2 tasks wait on it: "Add the page behaviour in script.js", "Style the page in styles.css".
+
+For "Create the page skeleton in index.html": which option do you prefer, A (simple) or B (complete)?
+Is there anything this must not change?
+Send answers
+The task goes on with your answers; it runs at your next Start.
+Go ahead without
+The specialist decides and says what it assumed; it runs at your next Start.
+Cancel task
+Drops it; the 2 tasks after it will be stuck.
+Updates
+
+No updates.
+
+Answered (2)

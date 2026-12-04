@@ -1,0 +1,85 @@
+[
+  {
+    "at": "2026-12-04T16:37:07.333Z",
+    "what": "questions card text desktop",
+    "data": null
+  },
+  {
+    "at": "2026-12-04T16:37:07.356Z",
+    "what": "budget.set month 250",
+    "data": {
+      "status": 200,
+      "body": {
+        "status": "refused",
+        "commands": [
+          "budget.set"
+        ],
+        "card": {
+          "command": "budget.set",
+          "what": "the monthly cap",
+          "oldValue": "CHF 150.00",
+          "newValue": "CHF 250.00",
+          "scope": "global",
+          "scopeLabel": "everything",
+          "duration": "until reverted",
+          "impact": {
+            "risk": "high",
+            "costUsdMicro": 142857143,
+            "costChfMicro": 100000000
+          },
+          "undoHint": "Say undo or tap Undo in the change log.",
+          "sentence": "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
+          "projectId": null,
+          "projectName": null,
+          "usesActiveProject": false,
+          "expiresAt": null,
+          "reversible": true,
+          "ask": "Raise the monthly cap to CHF 250.00?"
+        },
+        "reason": "a chat or email yes alone is not enough for a high-risk change; confirm in the app on a paired device",
+        "code": "approval_required",
+        "details": {
+          "answer": "tap"
+        },
+        "cost": {
+          "usdMicro": 142857143,
+          "chfMicro": 100000000
+        }
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T16:37:09.364Z",
+    "what": "inbox counts",
+    "data": {
+      "blockingCount": 1,
+      "needsYouCount": 1,
+      "open": [
+        {
+          "kind": "decision",
+          "blocking": true,
+          "title": "\"Create the page skeleton in index.html\": the specialist asks you",
+          "body": "The specialist said: \"[stand-in model] planted question (FORERUNNER_BENCH_ASK=skeleton)\" 2 tasks wait on it: \"Add the page behaviour in script.js\", \"Style the page in styles.css\".",
+          "choices": [
+            {
+              "label": "Go ahead without",
+              "explain": "The specialist decides and says what it assumed; it runs at your next Start.",
+              "tone": "secondary",
+              "confirm": null,
+              "input": null
+            },
+            {
+              "label": "Cancel task",
+              "explain": "Drops it; the 2 tasks after it will be stuck.",
+              "tone": "danger",
+              "confirm": "Cancel \"Create the page skeleton in index.html\"? The 2 tasks after it will be stuck.",
+              "input": null
+            }
+          ],
+          "details": [],
+          "reply": "form"
+        }
+      ]
+    }
+  }
+]

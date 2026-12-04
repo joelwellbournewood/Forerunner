@@ -4463,7 +4463,8 @@
         "Session lead, 2026-12-04 09:00 UTC (w8j-start-truth review rest): from the w8j-start-truth review: W8j-rvst-nothingran, W8j-rvst-opensvague, W8j-rvst-adrread. Never-cut items first (W8j-rvst-nothingran), then the rest in the listed order.",
         "Session lead, 2026-12-04 09:38 UTC (w8j-start-truth fixup rest): from the w8j-start-truth fixup: W8j-fxst-floorfirst (money, never cut). Placed in this area because w8j-carried-rest had already read its list (it started at 09:32); do it first with the area's other never-cut item. The fixup fixed review B1 only; the review's other items stay as routed (W8j-rvst-*).",
         "Session lead, 2026-12-04 10:40 UTC (w8j-start-truth merge rest): from merge-3's problems_left: W8j-mg3-startedline (money and a false sentence, never cut), with the area's other never-cut items first. The 0.70 round trip merge-3 saw is W8j-fxst-floorfirst (evidence added). The review items merge-3 listed are already in this area or in w8j-carried-rest.",
-        "Session lead, 2026-12-04 13:08 UTC (w8j-carried-rest rest): from w8j-carried-rest's fix report: W8j-fxcr-stalerun (never cut: a false sentence) after this area's never-cut items; W8j-rvquit-closex (major, carried) next; then this area's own items; then the 20 carried items w8j-carried-rest did not reach and W8j-fxcr-othersyncs, as room allows. Say which were reached; the session lead routes what is left to SK or F."
+        "Session lead, 2026-12-04 13:08 UTC (w8j-carried-rest rest): from w8j-carried-rest's fix report: W8j-fxcr-stalerun (never cut: a false sentence) after this area's never-cut items; W8j-rvquit-closex (major, carried) next; then this area's own items; then the 20 carried items w8j-carried-rest did not reach and W8j-fxcr-othersyncs, as room allows. Say which were reached; the session lead routes what is left to SK or F.",
+        "Session lead, 2026-12-04 16:45 UTC (w8j-plain-words rest): the fix (b78c31eb) fixed 21 items in 14 groups, all 4 never cut and the major W8j-rvquit-closex. Moved to skills-area-plan.json area sk-w8j-carried: W8j-st-unreachcount, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-rt-uitsc, W8i-rv8-phoneclient, W8j-chf-keycapscreen, W8j-chf-fakeoldstore, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook, W8j-rvst-queuedstart, W8j-fxcr-othersyncs; its new problems became W8j-fxpw-phoneinbox, W8j-fxpw-docslag, W8j-fxpw-approvalsraw, W8j-fxpw-prepctx, W8j-fxpw-blockinglabel, W8j-fxpw-interruptlead, W8j-fxpw-interruptstale, W8j-fxpw-nothingrefused, W8j-fxpw-answersmarker, W8j-fxpw-sdkecho, W8j-fxpw-gatesdoc, W8j-fxpw-cdpconfirm. W8j-rvst-opensvague (kept on purpose) and new problem 9 went to F (W8j-fxpw-opensvague)."
       ],
       "u_entries": [],
       "root_causes": [
@@ -5266,6 +5267,18 @@
         "run": "F-W8-1",
         "never_cut": false,
         "text": "Merge-4 (9f0d2587, W8j area 4): check 6918 / 7 skipped (lint 0 warnings), UI 2171, integration with Postgres 16 117 (+4 skipped: no Docker for the container sandbox cases), migrations on Postgres 5/5 incl. the 0012 CHF fill, e2e 28, injection 114/114, approvals-web 59, Playwright 48, desktop-workflow test 8/8; no migration and no apps/desktop change. Money at 0.80/1.25/0.70: job defaults CHF 8/4, session cap, an approved plan's CHF 7.30 and the fr setup allowance CHF 160 kept; no USD on screen. Quit walk: waits 16 s for a held push and quits by itself; 'Stopped: Forerunner was closed.'; no second specialist run; pill 'not connected'. F re-checks: the sandbox integration cases on a machine with Docker; pnpm audit (2 low, 7 moderate) at hand-over. (w8j-carried-rest merge rest)"
+      },
+      {
+        "id": "W8j-fxpw-opensvague",
+        "run": "F-W8-1",
+        "never_cut": false,
+        "text": "W8j-rvst-opensvague was kept on purpose by the w8j-plain-words fix: the header's short Done form says '1 pull request opens later'; Next's words never fit beside a count within 80 characters (shortest 101), the full form uses Next's words when they fit, and Next names the pull request. With the docs pull request named on its own, the Done line drops the 'opens later' clause and Next names it (new problem 9). F reads the header, Next and the long form on the real-model run and says whether the person can tell when the pull request opens. (w8j-plain-words rest)"
+      },
+      {
+        "id": "W8j-fxpw-notes",
+        "run": "F-W8-1",
+        "never_cut": false,
+        "text": "w8j-plain-words notes: check 6925 passed / 7 skipped (lint clean), UI 2181, integration 30 (no Postgres: no packages/state change), e2e 28, Playwright 48, cargo fmt/clippy/test 165 passed (apps/desktop/src-tauri/src/windows.rs: on_close, quit_now_chosen). F re-checks on the real-model run: a Start queued behind the last task's session ends 'Ended: nothing was left to run'; after Quit with the app open no session is said to run (RUN_NOT_KNOWN 'Not known now'); the phone's Inbox words and buttons match the desktop's; no request id in a commit, a model result or the Updates screen; on the owner's desktop install, the closing window's X quits at once (U-entry 'Check in the app'). Whatever w8j-plain-words left is routed with (w8j-plain-words rest) to sk-w8j-carried (code) or here (checks), never dropped. (w8j-plain-words rest)"
       }
     ]
   },

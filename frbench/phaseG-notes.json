@@ -529,6 +529,10 @@
     {
       "id": "W8j-fxcr-changelog",
       "note": "UPDATE-LOG and CHANGELOG lines for w8j-carried-rest: /tmp/frbench/runW8-W8j-fix-w8j-carried-rest.json fixed (14 items, all 11 never cut) and notes_for_other_areas (12). CHANGELOG lines: a red Desktop app run hands over no installers; the connection pill says 'not connected' as soon as the service stops; the monthly jobs' default run caps (CHF 8.00, CHF 4.00) and the allowance typed at fr setup are CHF, their USD at the day's rate; an approved plan runs on its filing session's CHF; Quit writes the end of the session it stops ('Stopped: Forerunner was closed.'), finishes a cut push even with no critic, never keeps a push GitHub refused as cut short, and waits for a merge, a new repository, the plan's documents and a take-out. No new migration (0012's Postgres fill case only). (w8j-carried-rest rest)"
+    },
+    {
+      "id": "W8j-fxpw-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines for w8j-plain-words: /tmp/frbench/runW8-W8j-fix-w8j-plain-words.json fixed (14 groups, 21 items, all 4 never cut and the major closex) and notes_for_other_areas (14). Suggested UPDATE-LOG line: '2026-12-04 w8j-plain-words: no request id or raw code reaches the person (commits, model results, Updates, phone Inbox); the phone Inbox says what the desktop says; the closing window's X is Quit now; the CHF shown is the CHF set; a hard end keeps saying where kept work is.' CHANGELOG lines: 'The phone's Inbox shows the same words and buttons as the desktop.' 'Closing the \"Forerunner is closing\" window now quits at once.' 'After a restart, the Inbox has one Update per task and it names the pull request that keeps the work.' 'While the background service does not answer, the run bar says it does not know what runs.' Also: a Start that waits behind the last task's session ends 'Ended: nothing was left to run'; an old session's start line keeps the CHF it was started with. Do not carry the user guide's spent-amount sentence (0e82d33d) into the CHANGELOG as a feature: W8j-mg4-loglines (sk-w8j-carried) changes it. (w8j-plain-words rest)"
     }
   ]
 }

@@ -1147,3 +1147,9 @@
 - Journal copied. Usage: no rate_limit_event in latest 200 events; last reading 55% at 12:20.
 - 15:56 dashboard v244; merge-5 drafted at /tmp/frbench/merge-5-draft.js; check-in 109 scheduled 16:37 (trig_01DvTFpB6JCEqDJZxBpPnxUT).
 - Note: backup script path is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/backup-plan-files.sh (not /tmp/frbench). Started 15:57.
+
+## Check-in 109 (16:38 UTC, 4 Dec)
+- Origin head unchanged 9f0d2587. W8j journal: 13 started / 11 results; fix:w8j-plain-words reported (b78c31eb, 20 commits, 14 groups = 21 items fixed incl. 4 NC + closex; not_done 23; 13 new problems). review:w8j-plain-words running.
+- Saved runW8-W8j-fix-w8j-plain-words.json. Validation in report: check 6925/7 skip, UI 2181, integration 30, e2e 28, Playwright 48, cargo 165.
+- route-w8j-plain-rest.cjs main section (tag "(w8j-plain-words rest)"): sk-w8j-carried now 41 items, 6 never cut (new NC: W8j-fxpw-phoneinbox (phone shows stale Update bodies), W8j-fxpw-docslag (Done line undercounts docs PR ~1 min)); major W8j-fxpw-approvalsraw; 22 carried; 9 new minor. F: W8j-fxpw-opensvague, W8j-fxpw-notes. G: W8j-fxpw-changelog. Never-cut list 100, phaseG 49. Backups *.bak-plainrest; ran twice; md5 identical.
+- merge-5 draft updated: nothingran reachable only via a queued Start (POST /sessions 400 otherwise); stalerun expects RUN_NOT_KNOWN.

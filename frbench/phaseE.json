@@ -10375,7 +10375,8 @@
         "Session lead, 2026-12-04 09:00 UTC (w8j-start-truth review rest): from the w8j-start-truth review: W8j-rvst-nothingran, W8j-rvst-opensvague, W8j-rvst-adrread. Never-cut items first (W8j-rvst-nothingran), then the rest in the listed order.",
         "Session lead, 2026-12-04 09:38 UTC (w8j-start-truth fixup rest): from the w8j-start-truth fixup: W8j-fxst-floorfirst (money, never cut). Placed in this area because w8j-carried-rest had already read its list (it started at 09:32); do it first with the area's other never-cut item. The fixup fixed review B1 only; the review's other items stay as routed (W8j-rvst-*).",
         "Session lead, 2026-12-04 10:40 UTC (w8j-start-truth merge rest): from merge-3's problems_left: W8j-mg3-startedline (money and a false sentence, never cut), with the area's other never-cut items first. The 0.70 round trip merge-3 saw is W8j-fxst-floorfirst (evidence added). The review items merge-3 listed are already in this area or in w8j-carried-rest.",
-        "Session lead, 2026-12-04 13:08 UTC (w8j-carried-rest rest): from w8j-carried-rest's fix report: W8j-fxcr-stalerun (never cut: a false sentence) after this area's never-cut items; W8j-rvquit-closex (major, carried) next; then this area's own items; then the 20 carried items w8j-carried-rest did not reach and W8j-fxcr-othersyncs, as room allows. Say which were reached; the session lead routes what is left to SK or F."
+        "Session lead, 2026-12-04 13:08 UTC (w8j-carried-rest rest): from w8j-carried-rest's fix report: W8j-fxcr-stalerun (never cut: a false sentence) after this area's never-cut items; W8j-rvquit-closex (major, carried) next; then this area's own items; then the 20 carried items w8j-carried-rest did not reach and W8j-fxcr-othersyncs, as room allows. Say which were reached; the session lead routes what is left to SK or F.",
+        "Session lead, 2026-12-04 16:45 UTC (w8j-plain-words rest): the fix (b78c31eb) fixed 21 items in 14 groups, all 4 never cut and the major W8j-rvquit-closex. Moved to skills-area-plan.json area sk-w8j-carried: W8j-st-unreachcount, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-rt-uitsc, W8i-rv8-phoneclient, W8j-chf-keycapscreen, W8j-chf-fakeoldstore, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook, W8j-rvst-queuedstart, W8j-fxcr-othersyncs; its new problems became W8j-fxpw-phoneinbox, W8j-fxpw-docslag, W8j-fxpw-approvalsraw, W8j-fxpw-prepctx, W8j-fxpw-blockinglabel, W8j-fxpw-interruptlead, W8j-fxpw-interruptstale, W8j-fxpw-nothingrefused, W8j-fxpw-answersmarker, W8j-fxpw-sdkecho, W8j-fxpw-gatesdoc, W8j-fxpw-cdpconfirm. W8j-rvst-opensvague (kept on purpose) and new problem 9 went to F (W8j-fxpw-opensvague)."
       ],
       "u_entries": [],
       "root_causes": [
@@ -22302,6 +22303,286 @@
       "area": "sk-w8j-carried (skills-area-plan.json)",
       "evidence": "Source: runW8-W8j-merge-4.json (9f0d2587) problems_left and money.",
       "note": "(w8j-carried-rest merge rest) never cut"
+    },
+    {
+      "n": "W8j-fxpw-phoneinbox",
+      "item": "W8j-fxpw-phoneinbox: A stale sentence on the phone (never cut; seen by the w8j-plain-words fix, new problem 8): the state-api /inbox (services/state-api/src/routes/inbox.ts, views.ts) shows each Update's raw stored message body. The desktop rewrites an Update whose wait has since resolved (resultAfterWait) and offers Continue after a crash; the phone does neither, so after a GitHub wait resolves the phone still says the task waits, and after a crash it offers no way on. Build the phone's Update lines from the same helpers as the desktop (humanRequestViews already shares requestView words for cards: extend it to Updates), so the phone never says what the desktop has already corrected; a state-api case per rewrite (wait resolved, crash Continue) that reads the same sentence the desktop's case reads.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest) never cut"
+    },
+    {
+      "n": "W8j-fxpw-docslag",
+      "item": "W8j-fxpw-docslag: A wrong count for about a minute (never cut; seen on the w8j-plain-words fix bench after hard restarts, new problem 10): right after a session ended, the header Done line read '5 pull requests wait for you to merge.' and about a minute later '5 pull requests and the docs one wait for you to merge.'. docsWaiting lags until the docs read refreshes, so the count the person reads leaves out the docs pull request. Re-read the docs pull request on session.ended (as the pull-requests view is re-read), or build the count from the store's record of the docs pull request until GitHub's answer comes; a real-daemon case that reads the Done line right after the session ends (shots /tmp/frbench/fix-w8j-plain-words-shots/after-2/03-after2-e3-overview-done-line.png then 05-after2-e3b-overview-done-line.png).",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest) never cut"
+    },
+    {
+      "n": "W8j-fxpw-approvalsraw",
+      "item": "W8j-fxpw-approvalsraw: The approvals web app still shows the agent's raw why, steps with risk labels and the risk (new problem 0): apps/approvals-web does not use requestWords, unlike the desktop and, since W8i-mb-phoneraw, the phone's Inbox. Word its cards with the same requestWords / requestView helpers (the reason in words, no '[high]' labels, no 'medium risk', no JSON change cards, Approve and Reject); an approvals-web case per card kind that reads the desktop's words.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-prepctx",
+      "item": "W8j-fxpw-prepctx: The phone's card words lack the daemon-only 'prepared' context, so a card the desktop words with it reads more generally on the phone (new problem 1). Pass the prepared context through humanRequestViews, or say in docs/maintainers why the phone cannot have it; a case.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-blockinglabel",
+      "item": "W8j-fxpw-blockinglabel: The mobile nav badge's aria-label still says 'N blocking' (new problem 5); the visible count says 'need you'. Use the same words for the screen reader; a case.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-interruptlead",
+      "item": "W8j-fxpw-interruptlead: The interrupted Update's lead stays a separate sentence ahead of the kept sentence (new problem 7); one fact, one sentence (keptHereSentence).",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-interruptstale",
+      "item": "W8j-fxpw-interruptstale: An interrupted Update stays in the Inbox after its task is done (new problem 11). It was true when written and Updates are history, but it can read as stale: mark it done (as replaceOlderUpdates does for a newer Update) or add the task's later outcome under it; a case.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-nothingrefused",
+      "item": "W8j-fxpw-nothingrefused: A Start with nothing left is refused at POST /sessions (400) (new problem 12); the 'Ended: nothing was left to run' end is reachable only through a Start queued behind the last task's session. Check the Start dialog and the palette say the refusal in words that match ('Nothing is left to run'), not a raw 400; a real-daemon case through the UI client.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-answersmarker",
+      "item": "W8j-fxpw-answersmarker: The <!-- forerunner:answers <id> --> marker remains in the decision record committed to the person's repository (new problem 3). It is an HTML comment, not shown on GitHub, but it is a request id in a committed file, which W8i-mb-commitid set out to end. Find the record by the task instead, or keep the marker and say in docs/maintainers why it is needed; a case that reads the committed file.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-sdkecho",
+      "item": "W8j-fxpw-sdkecho: The SDK path's model echo of ask_person's result is not simulated; only the Claude Code driver path has an exact-text test that the result names the task and no request id (new problem 4). Add the SDK-path case.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-gatesdoc",
+      "item": "W8j-fxpw-gatesdoc: docs/status/gates.md still quotes the old '(request <id>)' text (new problem 2); quote what the commit and the model result now say.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-cdpconfirm",
+      "item": "W8j-fxpw-cdpconfirm: apps/ui cdp.test.ts's fixture still says 'Confirm' in one place (new problem 6); the cap card says Approve and Reject since W8i-mb-capbuttons.",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-st-unreachcount",
+      "item": "W8j-st-unreachcount: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-tc-watchheld",
+      "item": "W8i-tc-watchheld: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-ma-zonesetting",
+      "item": "W8i-ma-zonesetting: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-f3-inboxrace",
+      "item": "W8i-f3-inboxrace: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-f3-stopallrace",
+      "item": "W8i-f3-stopallrace: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-mb-holdthinui",
+      "item": "W8i-mb-holdthinui: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-wnc-tests",
+      "item": "W8i-wnc-tests: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-rw-repeatcases",
+      "item": "W8i-rw-repeatcases: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-fd-fakearchived",
+      "item": "W8i-fd-fakearchived: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-fd-left36twin",
+      "item": "W8i-fd-left36twin: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8h-ct8-tests",
+      "item": "W8h-ct8-tests: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-mb-e2eguard",
+      "item": "W8i-mb-e2eguard: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-rt-uitsc",
+      "item": "W8i-rt-uitsc: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8i-rv8-phoneclient",
+      "item": "W8i-rv8-phoneclient: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-chf-keycapscreen",
+      "item": "W8j-chf-keycapscreen: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-chf-fakeoldstore",
+      "item": "W8j-chf-fakeoldstore: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-rvquit-keepahead",
+      "item": "W8j-rvquit-keepahead: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-rvquit-eventtext",
+      "item": "W8j-rvquit-eventtext: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-rvquit-mirrorcase",
+      "item": "W8j-rvquit-mirrorcase: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-rvquit-winhook",
+      "item": "W8j-rvquit-winhook: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-rvst-queuedstart",
+      "item": "W8j-rvst-queuedstart: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxcr-othersyncs",
+      "item": "W8j-fxcr-othersyncs: moved from w8j-plain-words (not reached)",
+      "decision": "fix",
+      "area": "sk-w8j-carried (skills-area-plan.json)",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "n": "W8j-fxpw-opensvague",
+      "item": "W8j-fxpw-opensvague: W8j-rvst-opensvague was kept on purpose by the w8j-plain-words fix: the header's short Done form says '1 pull request opens later'; Next's words never fit beside a count within 80 characters (shortest 101), the full form uses Next's words when they fit, and Next names the pull request. With the docs pull request named on its own, the Done line drops the 'opens later' clause and Next names it (new problem 9). F reads the header, Next and the long form on the real-model run and says whether the person can tell when the pull request opens. (w8j-plain-words rest)",
+      "decision": "final check",
+      "area": "F",
+      "evidence": "Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+      "note": "(w8j-plain-words rest)"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

@@ -762,6 +762,22 @@
       "text": "Money (never cut; seen by merge-4's money check): a session page's log lines convert the USD recorded with each line at today's rate (packages/runtime/src/daemon/event-lines.ts: 'Money is CHF at the day's rate'), while ADR 0008 point 2 says CHF totals never change retroactively because the rate used is stored with the entry. After a move from 1.25 to 0.70 the same page shows the header 'CHF 0.03 of CHF 7.30' and summary 'CHF 0.03' beside 'The critic accepted ... CHF 0.01' (was CHF 0.02) and 'Session over: 1 done. CHF 0.02.' (was CHF 0.03); the started line's estimate moved from 'about CHF 0.20' to 'about CHF 0.11'. Each money line reads the CHF stored with its entry (or the entry's stored rate), never today's rate; the started-line estimate likewise. W8j-mg3-startedline (in w8j-plain-words) changes the same file for the started line's budget: build on what it merged. Cases: a session whose lines were written at 1.25, read at 0.70, every CHF figure on the page unchanged (shots /tmp/frbench/merge-w47-shots/money/money-r125plan-plan-session.png and money-r070-plan-session.png). The same holds for every spent figure, not only the log lines: ADR 0008 point 2 says each ledger entry stores usd_micro, chf_micro and rate_chf_per_usd and that CHF totals never change retroactively, yet a paused task reads 'CHF 0.11 of CHF 0.12' at 1.25 and 'CHF 0.06 of CHF 0.12' at 0.70 (w8j-chf-budgets review walk). W8j-rvchf-spentrate (w8j-plain-words, 0e82d33d) wrongly took that as following ADR 0008 and wrote in docs/user-guide.md's money section that what you spent 'is shown in CHF at today's rate, so it can change a little from day to day': once spent figures read the stored CHF, that sentence must say the opposite (what you spent is shown in CHF at the rate of the day it was spent and does not change; your budgets stay as you set them), and the ADR 0008 amendments must not say spent amounts move. Sum chf_micro of the entries (or each entry's usd at its stored rate) for every spent figure the person reads: session meter and tooltip, task budget line, project and month totals, Last result, summaries, log lines; one case per reader at a rate change.",
       "area": "sk-w8j-carried",
       "note": "(w8j-carried-rest merge rest)"
+    },
+    {
+      "id": "W8j-fxpw-phoneinbox",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A stale sentence on the phone (never cut; seen by the w8j-plain-words fix, new problem 8): the state-api /inbox (services/state-api/src/routes/inbox.ts, views.ts) shows each Update's raw stored message body. The desktop rewrites an Update whose wait has since resolved (resultAfterWait) and offers Continue after a crash; the phone does neither, so after a GitHub wait resolves the phone still says the task waits, and after a crash it offers no way on. Build the phone's Update lines from the same helpers as the desktop (humanRequestViews already shares requestView words for cards: extend it to Updates), so the phone never says what the desktop has already corrected; a state-api case per rewrite (wait resolved, crash Continue) that reads the same sentence the desktop's case reads.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words rest)"
+    },
+    {
+      "id": "W8j-fxpw-docslag",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A wrong count for about a minute (never cut; seen on the w8j-plain-words fix bench after hard restarts, new problem 10): right after a session ended, the header Done line read '5 pull requests wait for you to merge.' and about a minute later '5 pull requests and the docs one wait for you to merge.'. docsWaiting lags until the docs read refreshes, so the count the person reads leaves out the docs pull request. Re-read the docs pull request on session.ended (as the pull-requests view is re-read), or build the count from the store's record of the docs pull request until GitHub's answer comes; a real-daemon case that reads the Done line right after the session ends (shots /tmp/frbench/fix-w8j-plain-words-shots/after-2/03-after2-e3-overview-done-line.png then 05-after2-e3b-overview-done-line.png).",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words rest)"
     }
   ]
 }

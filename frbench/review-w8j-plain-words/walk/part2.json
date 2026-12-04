@@ -1,0 +1,18 @@
+[
+  {
+    "at": "2026-12-04T16:38:46.895Z",
+    "what": "S2",
+    "data": {
+      "id": "01a241ec-23aa-7085-92ab-13a143bdcf78",
+      "status": "running"
+    }
+  },
+  {
+    "at": "2026-12-04T16:38:48.867Z",
+    "what": "S2 first lines",
+    "data": [
+      "You started the session with a budget of CHF 8.00.",
+      "The coder started \"Create the page skeleton in index.html\" (about CHF 0.11)."
+    ]
+  }
+]

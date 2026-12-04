@@ -1,0 +1,144 @@
+[
+  {
+    "at": "2026-12-04T16:37:35.519Z",
+    "what": "budget.set month 250 from ui",
+    "data": {
+      "status": 200,
+      "body": {
+        "status": "pending",
+        "commands": [
+          "budget.set"
+        ],
+        "card": {
+          "command": "budget.set",
+          "what": "the monthly cap",
+          "oldValue": "CHF 150.00",
+          "newValue": "CHF 250.00",
+          "scope": "global",
+          "scopeLabel": "everything",
+          "duration": "until reverted",
+          "impact": {
+            "risk": "high",
+            "costUsdMicro": 142857143,
+            "costChfMicro": 100000000
+          },
+          "undoHint": "Say undo or tap Undo in the change log.",
+          "sentence": "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
+          "projectId": null,
+          "projectName": null,
+          "usesActiveProject": false,
+          "expiresAt": null,
+          "reversible": true,
+          "ask": "Raise the monthly cap to CHF 250.00?"
+        },
+        "readback": "Raise the monthly cap to CHF 250.00? Confirm in the app on a paired device.",
+        "pendingId": "01a241eb-1698-70de-931a-22adafa49fd2",
+        "decision": "needs_device",
+        "expiresAt": "2026-12-04T16:47:35.512Z",
+        "cost": {
+          "usdMicro": 142857143,
+          "chfMicro": 100000000
+        }
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T16:37:37.028Z",
+    "what": "inbox counts",
+    "data": {
+      "blockingCount": 1,
+      "needsYouCount": 2,
+      "open": [
+        {
+          "kind": "decision",
+          "blocking": true,
+          "title": "\"Create the page skeleton in index.html\": the specialist asks you",
+          "body": "The specialist said: \"[stand-in model] planted question (FORERUNNER_BENCH_ASK=skeleton)\" 2 tasks wait on it: \"Add the page behaviour in script.js\", \"Style the page in styles.css\".",
+          "choices": [
+            {
+              "label": "Go ahead without",
+              "explain": "The specialist decides and says what it assumed; it runs at your next Start.",
+              "tone": "secondary",
+              "confirm": null,
+              "input": null
+            },
+            {
+              "label": "Cancel task",
+              "explain": "Drops it; the 2 tasks after it will be stuck.",
+              "tone": "danger",
+              "confirm": "Cancel \"Create the page skeleton in index.html\"? The 2 tasks after it will be stuck.",
+              "input": null
+            }
+          ],
+          "details": [],
+          "reply": "form"
+        },
+        {
+          "kind": "approval",
+          "blocking": false,
+          "title": "Raise the monthly cap to CHF 250.00?",
+          "body": null,
+          "choices": [
+            {
+              "label": "Approve",
+              "explain": "Makes the change now.",
+              "tone": "primary",
+              "confirm": null,
+              "input": null
+            },
+            {
+              "label": "Reject",
+              "explain": "Nothing changes.",
+              "tone": "secondary",
+              "confirm": null,
+              "input": null
+            }
+          ],
+          "details": [
+            "Change: the monthly cap.",
+            "From CHF 150.00 to CHF 250.00.",
+            "Scope: everything.",
+            "How long: until reverted.",
+            "Risk: high. Spend impact: +CHF 100.00.",
+            "Undo: Say undo or tap Undo in the change log."
+          ],
+          "reply": "none"
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-04T16:37:38.988Z",
+    "what": "desktop card 0",
+    "data": "Notes site\nTask: Create the page skeleton in index.html\n3 min ago\n\n\"Create the page skeleton in index.html\": the specialist asks you\n\nThe specialist said: \"[stand-in model] planted question (FORERUNNER_BENCH_ASK=skeleton)\" 2 tasks wait on it: \"Add the page behaviour in script.js\", \"Style the page in styles.css\".\n\nFor \"Create the page skeleton in index.html\": which option do you prefer, A (simple) or B (complete)?\nIs there anything this must not change?\nSend answers\nThe task goes on with your answers; it runs at your next Start.\nGo ahead without\nThe specialist decides and says what it assumed; it runs at your next Start.\nCancel task\nDrops it; the 2 tasks after it will be stuck."
+  },
+  {
+    "at": "2026-12-04T16:37:38.990Z",
+    "what": "desktop card 1",
+    "data": "just now\n\nRaise the monthly cap to CHF 250.00?\n\nDetails\nApprove\nMakes the change now.\nReject\nNothing changes."
+  },
+  {
+    "at": "2026-12-04T16:37:40.769Z",
+    "what": "cap card with details",
+    "data": "just now\n\nRaise the monthly cap to CHF 250.00?\n\nDetails\nChange: the monthly cap.\nFrom CHF 150.00 to CHF 250.00.\nScope: everything.\nHow long: until reverted.\nRisk: high. Spend impact: +CHF 100.00.\nUndo: Say undo or tap Undo in the change log.\nApprove\nMakes the change now.\nReject\nNothing changes."
+  },
+  {
+    "at": "2026-12-04T16:37:49.912Z",
+    "what": "answered lines",
+    "data": [
+      {
+        "title": "Raise the monthly cap to CHF 250.00?",
+        "outcome": "Raised the monthly cap from CHF 150.00 to CHF 250.00."
+      },
+      {
+        "title": "Plan for \"Notes site\": 5 tasks",
+        "outcome": "Plan approved: 5 tasks written; working on them."
+      }
+    ]
+  },
+  {
+    "at": "2026-12-04T16:37:57.431Z",
+    "what": "workspace",
+    "data": "/tmp/frbench/review-w8j-plain-words/home/data/projects/01a241e8-83db-7633-82e6-71a5b410d305/workspace"
+  }
+]

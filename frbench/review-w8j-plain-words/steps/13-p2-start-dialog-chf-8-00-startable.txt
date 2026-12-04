@@ -1,0 +1,84 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site
+Ready: 1 task waits for your Start
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+"Create the page skeleton in index.html" needs your decision (Inbox). "Add the page behaviour in script.js" and "Style the page in styles.css" wait on it.
+2 tasks wait on other tasks. Less than CHF 0.01.
+
+Since then: "Create the page skeleton in index.html" is ready.
+
+4 min ago · Open the session · All 2 sessions
+
+Next
+"Create the page skeleton in index.html": Ready
+"Add the page behaviour in script.js": Waiting for "Create the page skeleton in index.html"
+"Style the page in styles.css": Waiting for "Create the page skeleton in index.html"
+and 2 more
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's docs from the plan" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+For "Create the page skeleton in index.html"? B (complete). (you, 4 Dec)
+Is there anything this must not change? Leave the README as it is. (you, 4 Dec)
+The plan for Notes site: Approved. (you, 4 Dec)
+
+Decision record: Project decisions
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small notes site with a home page and a notes page.
+4 min ago
+Dismiss
+Start a session
+×
+
+This session runs "Create the page skeleton in index.html" (about CHF 0.11) and continues with up to 4 more as they become ready (about CHF 0.41).
+
+Session budget (CHF)
+The project's default is CHF 5.00. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 249.99.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start
