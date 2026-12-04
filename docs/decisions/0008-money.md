@@ -292,3 +292,22 @@ the person set.
 The tests are "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set" in
 `apps/ui/test/real-daemon.test.ts`: the start check at 0.70 and 1.25 with CHF 5.00 and CHF 8.00,
 and a session an earlier version started read at 1.25 and 0.70 after a restart.
+
+## Amendment of 2026-12-04: which figure each reader of a running session's cap uses (w8j-plain-words)
+
+The amendment "a session's budget is the CHF typed" says a running session "keeps the USD it started
+with until it ends". That is true of what may be spent, not of every figure read from the store, and
+this says which reader uses which figure (W8j-rvst-adrread):
+
+1. **What may be spent is the runner's cap, fixed at the start.** The runner builds the session's
+   `SessionBudget` once, from the USD `startBudgetAt` gave at the start (`runner.ts`), and the hooks
+   enforce that figure until the session ends. A rate that moves while it runs changes nothing it
+   may spend.
+2. **The store's USD is rebuilt at the reader's rate, for display only.** The session repository
+   rebuilds `budget_cap_usd_micro` from `budget_cap_chf_micro` at the day's rate on every read
+   (`SessionRepo.decode`). The screens say the CHF figure, which does not move; the hooks never
+   read the rebuilt USD (`enforcement/` reads only the runner's `SessionBudget`).
+3. **A continuation starts from the CHF.** It keeps what is left in CHF (point 3 of that
+   amendment), and its own USD is built at the rate of its own start (point 2).
+
+No code changed; the tests are those of the amendment above.

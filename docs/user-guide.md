@@ -1254,7 +1254,9 @@ from the phone; one text then answers all the questions.
 
 Money is shown in CHF everywhere you read it: cards, the session log, summaries, notifications
 and the Inbox. Every budget you set is the CHF amount you set; what it allows in US dollars
-follows the day's exchange rate. The **review level** of a task says how carefully the critic
+follows the day's exchange rate. What you spent is charged in US dollars and shown in CHF at
+today's rate, so it can change a little from day to day; your budgets stay as you set them (a
+paused task can read "CHF 0.11 of CHF 0.12" one day and "CHF 0.06 of CHF 0.12" another). The **review level** of a task says how carefully the critic
 checks the work: a **Light review**, a **Full review** (the work runs in the Docker sandbox), or a
 **Full review and your sign-off**. Every task gets at least the light review, and the project's
 own build and tests run for every code task whatever its level. Settings use the same words:
@@ -1263,7 +1265,8 @@ critic calibration and the handover test (Settings → Advanced) choose a review
 When the calibration's reviews had to wait for your Claude credential (its usage limit, or your
 rule to wait for a credential that cannot serve now), its notice says so: "The monthly
 calibration did not finish: 2 of 2 reviews were held (...). The calibration runs again next
-month."
+month." When the reviews stopped for another reason, it says that reason in words, for example
+"2 of 2 reviews stopped before their verdict (the calibration's budget ran out)."
 
 Each project has an autonomy level from 0 (advisor: plans only) to 4 (autopilot: everything
 except destructive, financial and credential actions). The default is 2: routine reversible
