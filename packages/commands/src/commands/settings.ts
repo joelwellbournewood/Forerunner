@@ -922,19 +922,33 @@ function show(v: unknown): string {
   return String(v);
 }
 
-/** The monthly critic calibration in words (later #30): "off", "on, day 1 at 06:00". */
-export function calibrationWords(value: unknown): string {
-  if (value === undefined || value === null) return "on, day 1 at 06:00 (the default)";
-  const v = value as { enabled?: unknown; day?: unknown; time?: unknown };
-  if (v.enabled === false) return "off";
-  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "06:00"}`;
+/**
+ * A monthly job's run cap as its Settings row says it: ", up to CHF 8.00" when the CHF is set
+ * (w8j-plain-words, W8j-chf-handoverwords). Before, a change to the cap alone read "from on, day
+ * 1 at 07:00 to on, day 1 at 07:00".
+ */
+function runCapWords(chf: unknown): string {
+  return typeof chf === "number" && chf > 0 ? `, up to CHF ${chf.toFixed(2)}` : "";
 }
 
-/** The monthly handover test in words: "off" (unset is off), "on, day 2 at 08:00". */
+/** The monthly critic calibration in words (later #30): "off", "on, day 1 at 06:00, up to CHF 8.00". */
+export function calibrationWords(value: unknown): string {
+  if (value === undefined || value === null) return "on, day 1 at 06:00 (the default)";
+  const v = value as { enabled?: unknown; day?: unknown; time?: unknown; budget_chf?: unknown };
+  if (v.enabled === false) return "off";
+  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "06:00"}${runCapWords(v.budget_chf)}`;
+}
+
+/** The monthly handover test in words: "off" (unset is off), "on, day 2 at 08:00, up to CHF 5.00". */
 export function handoverWords(value: unknown): string {
-  const v = (value ?? {}) as { enabled?: unknown; day?: unknown; time?: unknown };
+  const v = (value ?? {}) as {
+    enabled?: unknown;
+    day?: unknown;
+    time?: unknown;
+    budget_chf?: unknown;
+  };
   if (v.enabled !== true) return "off";
-  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "07:00"}`;
+  return `on, day ${typeof v.day === "number" ? v.day : 1} at ${typeof v.time === "string" ? v.time : "07:00"}${runCapWords(v.budget_chf)}`;
 }
 
 /** The model watch's two switches in words (later #99). */

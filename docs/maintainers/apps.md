@@ -271,7 +271,10 @@ defaulted).
 Every setting has a plain label and a control of its own (U-060): the table shows the daemon's
 `label` (`settingLabel`, with `SETTING_LABELS` for an older daemon) and the value in words
 (`describeSetting`: "from 22:00 to 07:00", "on", "asks before any paid evaluation"), never the
-key or JSON; the dialog's title is "Change <label> for <project>". `structuredCommand`
+key or JSON; the monthly calibration's and the handover test's rows say the run's cap the same way,
+"on, day 1 at 07:00, up to CHF 5.00, change: Rename the docs page" (w8j-plain-words,
+W8j-chf-handoverwords: before, the handover row said no cap and the CHF set showed only under
+Change); the dialog's title is "Change <label> for <project>". `structuredCommand`
 (`pages/SettingsFields.tsx`) gives each structured setting its control: quiet hours (a check box
 and two time fields; off sends `null`), the notification channel, voice alerts, small-project
 mode and fast mode (lists), the highest model (the ladder's four rungs), the default autonomy

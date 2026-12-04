@@ -185,6 +185,26 @@ describe("Settings", () => {
         value: { tier: 1, budget_usd: 10, budget_chf: 8 },
       }),
     ).toBe("on, day 1 at 06:00, up to CHF 8.00, grades the light review");
+    // w8j-plain-words (W8j-chf-handoverwords): the handover test's row says its cap the same
+    // way; before, "on, day 1 at 07:00, change: Rename the docs page" with the CHF set only
+    // under Change.
+    expect(
+      describeSetting({
+        key: "project.handover",
+        value: {
+          enabled: true,
+          day: 1,
+          time: "07:00",
+          budget_usd: 6.25,
+          budget_chf: 5,
+          seed: { title: "Rename the docs page" },
+        },
+      }),
+    ).toBe("on, day 1 at 07:00, up to CHF 5.00, change: Rename the docs page");
+    expect(describeSetting({ key: "project.handover", value: { enabled: true } })).toBe(
+      "on, day 1 at 07:00",
+    );
+    expect(describeSetting({ key: "project.handover", value: { budget_chf: 5 } })).toBe("off");
     expect(
       JSON.stringify(
         [...(calibration?.fields ?? []), ...(handover?.fields ?? [])].map((f) => [

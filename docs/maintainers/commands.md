@@ -195,7 +195,10 @@ the change log sentence ("Set X from a to b: <effect>.") and the read-back's sec
 (`askOf`: "Set X to b? <Effect>."), which the Inbox shows as the card's body. A value without
 words of its own is never JSON (`show`: an object as "field: value" pairs); the calibration, the
 handover test and the model watch have their own (`calibrationWords`, `handoverWords`,
-`modelWatchWords`, later #30/#99). `web_access`'s display is `webAccessWords` ("only example.com",
+`modelWatchWords`, later #30/#99); the calibration's and the handover test's add the run's cap
+as their Settings rows do, "on, day 1 at 07:00, up to CHF 5.00" (`runCapWords`, w8j-plain-words,
+W8j-chf-handoverwords: before, a change to the cap alone read "from on, day 1 at 07:00 to on, day 1
+at 07:00"). `web_access`'s display is `webAccessWords` ("only example.com",
 one colon in the sentence, P7-31). Its effect (`webAccessEffect`) says "research reads any public
 website, on the API key and on the subscription" and adds "except the ones listed" only when the
 rule has a never list (l3-chat-claims, live check 3's L3-run-9: the read-back said "except the
