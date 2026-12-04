@@ -1651,18 +1651,26 @@ describe("w8i-carried-minor, wave 8", () => {
 
 /**
  * w8j-start-truth (W8i-f3-doubleread): a client that counts the GET reads of each path, so a
- * case can say how often the Overview read a list.
+ * case can say how often the Overview read a list. With `holdCardUntil`, the page's own read of
+ * the project's card is answered only once a read of that path went out (the real daemon's
+ * order on the bench: the Overview's reads first, the card after).
  */
-function countingReads(): Harness & { reads: (path: string) => number } {
+function countingReads(holdCardUntil?: string): Harness & { reads: (path: string) => number } {
   const harness = createHarness();
   const { app } = harness.daemon;
   const counts = new Map<string, number>();
-  const client = createClient(testConfig(), (input, init) => {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const client = createClient(testConfig(), async (input, init) => {
     if ((init?.method ?? "GET") === "GET") {
       const path = new URL(String(input)).pathname;
       counts.set(path, (counts.get(path) ?? 0) + 1);
+      if (path === holdCardUntil) release();
+      if (holdCardUntil && path === "/projects/proj_atlas") await held;
     }
-    return Promise.resolve(app.fetch(new Request(input, init)));
+    return app.fetch(new Request(input, init));
   });
   return { ...harness, client, reads: (path) => counts.get(path) ?? 0 };
 }
@@ -1698,5 +1706,31 @@ describe("w8j-start-truth, wave 8: the Overview reads each list once as it opens
       expect(harness.reads("/projects/proj_atlas/pull-requests")).toBe(2);
       expect(harness.reads("/projects/proj_atlas/github")).toBe(2);
     }, ANSWER);
+  });
+
+  it("opened with the project list already read (from the Inbox), On GitHub is read once", async () => {
+    // The app read its project list before the person opened the project, and the page's own
+    // read of the card came back, the same as the list's, after the Overview's reads went out
+    // (bench, 2026-12-04: from the Inbox, On GitHub was read again for that same card).
+    const harness = countingReads("/projects/proj_atlas/github");
+    harness.store.dispatch({ type: "projects", projects: await harness.client.projects() });
+    renderApp("/projects/proj_atlas", harness, liveEvents(harness));
+    const files = await screen.findByTestId("your-files");
+    await within(files).findAllByTestId("pr-waiting", {}, ANSWER);
+    await screen.findByTestId("last-result", {}, ANSWER);
+    const listed = harness.store.getState().projects.find((p) => p.id === "proj_atlas");
+    await waitFor(() => {
+      expect(harness.reads("/projects/proj_atlas/github")).toBeGreaterThan(0);
+      expect(harness.reads("/projects/proj_atlas")).toBeGreaterThan(0);
+    }, ANSWER);
+    // The page's own read of the card has come back (it was held until On GitHub was read).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(harness.store.getState().projects.find((p) => p.id === "proj_atlas")).toEqual(listed);
+    expect(harness.reads("/projects/proj_atlas/summary")).toBe(1);
+    expect(harness.reads("/projects/proj_atlas/pull-requests")).toBe(1);
+    // Before: two (the read as it opened, then again for the page's same card).
+    expect(harness.reads("/projects/proj_atlas/github")).toBe(1);
   });
 });

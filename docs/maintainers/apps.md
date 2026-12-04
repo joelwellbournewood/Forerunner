@@ -4314,3 +4314,12 @@ boundary:
   `project.changed` read them again). Changed for this design: the W8i-win-flake3 case there,
   whose second read of the list came from the opening; it now sends it with `ON_GITHUB_CHANGED`
   (the 'On GitHub' block read something new) before it waits for the held read.
+  apps/ui/src/pages/ProjectPage.tsx: the page's own read of the card is put in the store only
+  when it differs from the card the store holds (`project.upsert` always gives a new object).
+  Opened from the Inbox with the list already read, the same card came back after the Overview's
+  reads went out and the 'On GitHub' block (keyed on the card) read GitHub again (bench,
+  2026-12-04: 3, 4 and 3 GETs of /summary, /github and /pull-requests per open in the dev build,
+  now 2 each, one of them StrictMode's aborted first mount). Test: the same describe, "opened
+  with the project list already read (from the Inbox), On GitHub is read once" (`countingReads`
+  holds the card's read until /github was read, the real daemon's order). Live
+  `project.changed` events still replace the card as before.

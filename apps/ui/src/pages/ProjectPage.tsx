@@ -89,7 +89,15 @@ export function ProjectPage() {
   const [repoOpen, setRepoOpen] = useState(false);
 
   useEffect(() => {
-    if (project.data) store.dispatch({ type: "project.upsert", project: project.data });
+    const card = project.data;
+    if (!card) return;
+    // w8j-start-truth (W8i-f3-doubleread): the page's own read that says what the list already
+    // said keeps the card's object, so the Overview's 'On GitHub' block (which reads again when
+    // its card changes) is read once as the page opens. Before, opened from the Inbox, the same
+    // card came back as a new object after the Overview's reads and GitHub was read again.
+    const held = store.getState().projects.find((p) => p.id === card.id);
+    if (held && JSON.stringify(held) === JSON.stringify(card)) return;
+    store.dispatch({ type: "project.upsert", project: card });
   }, [project.data, store]);
 
   if (tab === "overview")
