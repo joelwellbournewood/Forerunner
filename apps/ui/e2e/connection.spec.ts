@@ -24,9 +24,11 @@ test("the connection pill says 'not connected' when the service stops, and 'conn
   await expect
     .poll(
       async () =>
-        ((await (await request.get(`${daemonUrl()}/__test/streams`, { headers })).json()) as {
-          open: number;
-        }).open,
+        (
+          (await (await request.get(`${daemonUrl()}/__test/streams`, { headers })).json()) as {
+            open: number;
+          }
+        ).open,
       { timeout: 10_000 },
     )
     .toBeGreaterThan(0);
