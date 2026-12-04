@@ -3833,8 +3833,14 @@ export class SessionRunner {
           // the kill switch still ends as killed; when the person's move of the task stopped
           // the run first (a cancel, then Stop now), the move is recorded before, so a
           // cancel's work is set aside as its line said.
-          const sessionStopped = controller.signal.aborted && result.outcome === "killed";
           const movedByPerson = task.status !== "in_progress" && stoppedByMove(taskController);
+          // w8j-quit-wait (W8i-cm-quitwait): Quit (or Stop all) waited for the run's push, which
+          // went through after the stop gave the task back: the session was stopped all the
+          // same, never "moved while it ran". Its result is kept for the review the stop cut
+          // (`keepResult`), which the next Start runs with no specialist call.
+          const sessionStopped =
+            controller.signal.aborted &&
+            (result.outcome === "killed" || (task.status !== "in_progress" && !movedByPerson));
           if (sessionStopped && !movedByPerson)
             throw new ForerunnerError("killed", "session stopped during task");
           runningTask = null;

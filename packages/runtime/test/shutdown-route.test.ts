@@ -2,8 +2,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DAEMON_ROUTES } from "../src/daemon/api-types.ts";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { DAEMON_ROUTES, type HealthView } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp, SHUTDOWN_DELAY_MS } from "../src/daemon/server.ts";
 import { readKillRequest } from "../src/enforcement/killfile.ts";
@@ -86,5 +86,48 @@ describe("POST /shutdown (U-018)", () => {
     expect(called).toBe(1);
     // Quit is not the kill switch: the next start is not stopped.
     expect(readKillRequest(runtimeDir)).toBeNull();
+  });
+
+  // w8j-quit-wait (W8i-cm-quitwait): a sync with GitHub under way (a mirror run) is finished
+  // first; the answer and `/health` say so in the desktop shell's closing window's words. (The
+  // push case, through a real run, is in apps/ui/test/real-daemon.test.ts.) The case above
+  // already began closing this daemon; this one is last in the file.
+  it("finishes a sync with GitHub under way first: says so on its answer and on /health, and asks the process to end only once the sync is done", async () => {
+    let endedAfterSync: boolean | null = null;
+    let syncDone = false;
+    let release: () => void = () => undefined;
+    const sync = rt.finishing.around(
+      "sync",
+      () =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            syncDone = true;
+            resolve();
+          };
+        }),
+    );
+    const { app, token } = createDaemonApp(rt, {
+      onShutdown: () => {
+        endedAfterSync ??= syncDone;
+      },
+    });
+    const res = await post(app, token, "/shutdown");
+    expect(res.status).toBe(202);
+    expect(await res.json()).toMatchObject({ stopping: true, finishing: "sync" });
+    const health = async () => (await (await app.request("/health")).json()) as HealthView;
+    expect((await health()).closing).toEqual({
+      finishing: "sync",
+      line: "Finishing a sync with GitHub; Forerunner quits when it is done.",
+      quitNow: "Quitting now stops the sync; Forerunner syncs again when it starts.",
+    });
+    expect(endedAfterSync).toBeNull();
+    release();
+    await sync;
+    await vi.waitFor(() => expect(endedAfterSync).not.toBeNull(), {
+      timeout: 10_000,
+      interval: 20,
+    });
+    expect(endedAfterSync).toBe(true);
+    expect((await health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
   });
 });

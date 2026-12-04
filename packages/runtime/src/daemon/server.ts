@@ -199,6 +199,7 @@ import {
 import { createAuditRoutes } from "./audit-export.ts";
 import { createBillingOrderRoutes } from "./billing-order-routes.ts";
 import { changeRowViews } from "./change-rows.ts";
+import { closingHealth } from "./closing.ts";
 import type { RuntimeApp } from "./compose.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord } from "./create-project.ts";
@@ -730,6 +731,8 @@ export function createDaemonApp(
       },
       sync: syncHealth(rt.schemaSync.status()),
       running: runningHealth(running),
+      // w8j-quit-wait (W8i-cm-quitwait): Quit began; what it finishes before the daemon ends.
+      ...(rt.finishing.closing ? { closing: closingHealth(rt.finishing) } : {}),
     };
     return c.json(view);
   });
@@ -2969,13 +2972,25 @@ export function createDaemonApp(
   // (as the kill switch does, but nothing is written to kill.json, so the next start is not
   // stopped), answer, then end the process the way a SIGTERM does. Exit code 0 means "stopped
   // on purpose" to every shell, so nothing restarts it.
+  //
+  // w8j-quit-wait (W8i-cm-quitwait): a push to GitHub or a sync with GitHub under way is finished
+  // first (`rt.finishing`): the answer says which (`finishing`), `/health` says it in the
+  // closing window's words (`closing`), and the process is asked to end once it is done. The
+  // desktop shell waits for it, with Quit now in its closing window. Before, the shell ended
+  // the daemon 15 s after this answer whatever was in flight, and said nothing.
   app.post("/shutdown", async (c) => {
-    if (!opts.onShutdown)
+    const onShutdown = opts.onShutdown;
+    if (!onShutdown)
       return c.json({ code: "conflict", message: "this daemon cannot be stopped over HTTP" }, 409);
+    rt.finishing.beginClosing();
     const report = await rt.kill.stop("all", QUIT_REASON, { by: "quit" });
-    logger.info("shutdown requested", { ...report });
-    setTimeout(opts.onShutdown, SHUTDOWN_DELAY_MS);
-    return c.json({ stopping: true, ...report }, 202);
+    const finishing = rt.finishing.now();
+    logger.info("shutdown requested", { ...report, finishing });
+    void rt.finishing.settled().then(() => {
+      if (finishing) logger.info("shutdown: what Quit waited for is done", { finishing });
+      setTimeout(onShutdown, SHUTDOWN_DELAY_MS);
+    });
+    return c.json({ stopping: true, finishing, ...report }, 202);
   });
   /**
    * What the stop ended: the projects whose sessions Stop all stopped, in this process or (from

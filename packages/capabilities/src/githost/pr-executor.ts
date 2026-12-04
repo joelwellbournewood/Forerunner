@@ -195,6 +195,12 @@ export interface PrTaskExecutorDeps {
    * this computer (a push starts the repository's automatic checks and co-workers see it).
    */
   pushUnfinishedFor?: (task: TaskRow) => Promise<boolean>;
+  /**
+   * w8j-quit-wait (W8i-cm-quitwait): counts a push to GitHub while it runs (a run's push and its
+   * pull request, kept work pushed at a Start), so Quit waits for it and says so ("Finishing a
+   * push to GitHub"); the daemon's `Finishing`. Absent, nothing is counted.
+   */
+  whilePushing?: <T>(work: () => Promise<T>) => Promise<T>;
 }
 
 type ExecuteCtx = Parameters<TaskExecutor["execute"]>[0];
@@ -1282,7 +1288,9 @@ export class PrTaskExecutor implements TaskExecutor {
       return null;
     }
     try {
-      return await this.pushKept(ctx, target, git, dir, kept, { conflictCard: true });
+      return await this.whilePushing(() =>
+        this.pushKept(ctx, target, git, dir, kept, { conflictCard: true }),
+      );
     } catch (e) {
       // W8f-left-1: GitHub did not answer: the work stays kept (the hold file is still there)
       // and the task waits; the next try once GitHub answers pushes it with no model call.
@@ -1562,7 +1570,9 @@ export class PrTaskExecutor implements TaskExecutor {
         const kept = await this.readHeld(git, dir, task.id);
         if (!kept?.waitsForGitHub) return { status: "none" };
         await git.fetch();
-        const done = await this.pushKept(ctx, target, git, dir, kept, { conflictCard: false });
+        const done = await this.whilePushing(() =>
+          this.pushKept(ctx, target, git, dir, kept, { conflictCard: false }),
+        );
         if (done?.outcome === "in_review" && done.prUrl)
           return {
             status: "opened",
@@ -2057,52 +2067,61 @@ export class PrTaskExecutor implements TaskExecutor {
     // power cut, a crash) leaves it: the next Start reviews it with no specialist call and opens
     // its pull request. Before, such an end left nothing kept, and the next session ran the
     // specialist again (paid twice). The push's own end settles it (`settleAhead`).
-    await this.keepAhead(ctx, {
-      git,
-      dir,
-      branch,
-      result,
-      changedFiles: await this.ownChangedFiles(git, target),
-      force: forceKnown,
-      hostSha: leased,
-    });
-    let pushed: TaskExecutionResult;
-    try {
-      pushed = await this.pushAndOpen(ctx, {
-        git,
-        dir,
-        target,
-        result,
-        excluded,
-        dropped,
-        wip,
-        answered,
-        branch,
-        existingPr,
-        prUnknown,
-        unmerged,
-        leased,
-        onBranch: (b) => {
-          branch = b;
-        },
-      });
-    } catch (e) {
-      if (!githubDidNotAnswer(e)) {
-        await this.settleAhead(ctx, dir, null);
-        throw e;
-      }
-      return this.keepUntilGitHubAnswers(ctx, {
+    // w8j-quit-wait (W8i-cm-quitwait): from here to its pull request the push counts for Quit,
+    // which waits for it (`whilePushing`).
+    return this.whilePushing(async () => {
+      await this.keepAhead(ctx, {
         git,
         dir,
         branch,
-        target,
         result,
+        changedFiles: await this.ownChangedFiles(git, target),
         force: forceKnown,
-        hostSha: branch === leasedBranch ? leased : null,
+        hostSha: leased,
       });
-    }
-    await this.settleAhead(ctx, dir, pushed);
-    return pushed;
+      let pushed: TaskExecutionResult;
+      try {
+        pushed = await this.pushAndOpen(ctx, {
+          git,
+          dir,
+          target,
+          result,
+          excluded,
+          dropped,
+          wip,
+          answered,
+          branch,
+          existingPr,
+          prUnknown,
+          unmerged,
+          leased,
+          onBranch: (b) => {
+            branch = b;
+          },
+        });
+      } catch (e) {
+        if (!githubDidNotAnswer(e)) {
+          await this.settleAhead(ctx, dir, null);
+          throw e;
+        }
+        return this.keepUntilGitHubAnswers(ctx, {
+          git,
+          dir,
+          branch,
+          target,
+          result,
+          force: forceKnown,
+          hostSha: branch === leasedBranch ? leased : null,
+        });
+      }
+      await this.settleAhead(ctx, dir, pushed);
+      return pushed;
+    });
+  }
+
+  /** w8j-quit-wait (W8i-cm-quitwait): `work` counted as a push for Quit (`deps.whilePushing`). */
+  private whilePushing<T>(work: () => Promise<T>): Promise<T> {
+    return this.deps.whilePushing ? this.deps.whilePushing(work) : work();
   }
 
   /**

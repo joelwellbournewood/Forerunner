@@ -96,6 +96,7 @@ import {
   jsonlLine,
 } from "@forerunner/runtime/daemon/audit-export";
 import { cancelWorkLine } from "@forerunner/runtime/daemon/cancel-words";
+import { closingHealth, type FinishingKind } from "@forerunner/runtime/daemon/closing";
 import { duplicateProjectSentence } from "@forerunner/runtime/daemon/create-project";
 import {
   includesWorkSentence,
@@ -653,6 +654,14 @@ export interface FakeDaemonState {
    * `/health` carries `refused` with this sentence and every other route answers 409 with it.
    */
   identityRefused?: string;
+  /**
+   * w8j-quit-wait (W8i-cm-quitwait): what the daemon finishes before it ends when Quit comes (a
+   * push to GitHub, a sync with GitHub); `POST /shutdown` answers it and sets `closing`, and
+   * `/health` then carries `closing` in the daemon's words (`closingHealth`). Default: nothing.
+   */
+  finishing?: FinishingKind | null;
+  /** Set by `POST /shutdown`: `/health` says `closing` from then on, as the daemon's does. */
+  closing?: boolean;
   /**
    * w8f-own-devices (W8e-left-25): as the daemon on the person's other device (an install that
    * did not make the human): `POST /setup/profile` refuses a new name in
@@ -2720,8 +2729,27 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       ...(state.identityRefused
         ? { refused: { code: "identity_foreign", sentence: state.identityRefused } }
         : {}),
+      // w8j-quit-wait (W8i-cm-quitwait), as the daemon: Quit began; what it finishes first.
+      ...(state.closing ? { closing: closingHealth({ now: () => state.finishing ?? null }) } : {}),
     }),
   );
+  // The desktop shell's Quit (U-018), as the daemon: nothing runs in the fake, so it stops no run;
+  // it says what it finishes first (`finishing`) and `/health` says `closing` from then on.
+  app.post("/shutdown", (c) => {
+    state.closing = true;
+    return c.json(
+      {
+        stopping: true,
+        finishing: state.finishing ?? null,
+        stoppedRuns: 0,
+        killedProcesses: 0,
+        revokedTokens: 0,
+        durationMs: 0,
+        scope: "all",
+      },
+      202,
+    );
+  });
   // w8-own-devices (W8-own-1): the refused daemon answers every other route with its sentence.
   app.use("*", async (c, next) => {
     if (!state.identityRefused || c.req.path.startsWith("/__test")) return next();

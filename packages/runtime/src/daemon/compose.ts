@@ -479,6 +479,7 @@ import {
   NEUTRAL_AGENT_NAME,
 } from "./agent-name.ts";
 import type { RunningView, SpeakStartedView, StartCheckView } from "./api-types.ts";
+import { createFinishing, type Finishing } from "./closing.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
 import { GitHubFeed } from "./github-feed.ts";
@@ -1268,6 +1269,12 @@ export interface RuntimeApp {
    * The model watch and the memory consolidation are local jobs and are not held.
    */
   schemaSync: SchemaSync;
+  /**
+   * w8j-quit-wait (W8i-cm-quitwait): the pushes to GitHub (the PR executor's) and the syncs with
+   * GitHub (mirror runs) under way. `POST /shutdown` asks the process to end once they are done,
+   * and `GET /health` says what it finishes (`closing`) meanwhile.
+   */
+  finishing: Finishing;
   /** Weekly model watch (spec D) on the registered providers. */
   modelWatch: ModelWatch;
   /**
@@ -3143,11 +3150,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     ready: () => commitEmail.refresh(),
   };
+  // w8j-quit-wait (W8i-cm-quitwait): the pushes and syncs with GitHub Quit waits for.
+  const finishing = createFinishing();
   const prExecutor = (withMemory: boolean) =>
     new PrTaskExecutor({
       store,
       clock,
       host: gitHost,
+      whilePushing: (work) => finishing.around("push", work),
       inner: {
         execute: (ctx) => makeLoop(undefined, withMemory).execute(ctx),
         // Who runs the next attempt, before the log says who started (U-044, later #75).
@@ -3800,11 +3810,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await schemaSync.assertCanSync("mirror.sync");
     let running = mirrorRuns.get(projectId);
     if (!running) {
-      running = mirror.sync(projectId, {
-        full: o.full === true,
-        trigger: "manual",
-        agentId: agent.id,
-      });
+      // w8j-quit-wait (W8i-cm-quitwait): a sync with GitHub Quit waits for.
+      running = finishing.around("sync", () =>
+        mirror.sync(projectId, {
+          full: o.full === true,
+          trigger: "manual",
+          agentId: agent.id,
+        }),
+      );
       mirrorRuns.set(projectId, running);
       running.then(
         (r) => {
@@ -4712,7 +4725,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const gatedMirror: Pick<ProjectsMirror, "sync"> = {
     sync: async (projectId, o) => {
       await schemaSync.assertCanSync("mirror.sync");
-      return mirror.sync(projectId, o);
+      return finishing.around("sync", () => mirror.sync(projectId, o));
     },
   };
   /**
@@ -7601,6 +7614,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     toolsForRun,
     syncApprovals,
+    finishing,
     refreshMirrorSchedules,
     jobs: {
       calibration: calibrationJob,

@@ -24,6 +24,7 @@ import {
 import { WRAP_UP_MARK } from "@forerunner/runtime/agent/loop";
 import {
   DAEMON_ROUTES,
+  type HealthView,
   KILL_ACTIVE_START_MESSAGE,
   NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
@@ -44914,22 +44915,30 @@ describe("w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CH
   }, 120_000);
 });
 
-// w8j-quit-wait, wave 8 (W8i-ma-quitpush, never cut): Quit (`POST /shutdown`) while a run's push
-// is under way. The push is held at GitHub (the bare repository's pre-receive hook waits) and then
-// cut short (the hook refuses), as when the desktop shell ends the daemon before the push is
-// through. While it is held, the state on this computer is what an end of the process would
-// leave; after the cut, the daemon closes and starts again on the same home. The work must stay
-// kept on this computer, the next Start must finish it with no specialist call, and no sentence
-// (the task row, the Last result, the Inbox, the session log) may say it was pushed or opened.
-describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush)", () => {
+// w8j-quit-wait, wave 8 (W8i-ma-quitpush, never cut; W8i-cm-quitwait): Quit (`POST /shutdown`)
+// while a run's push is under way. The push is held at GitHub (the bare repository's pre-receive
+// hook waits), then let through or cut short (the hook refuses). Cut short, as when the desktop
+// shell ends the daemon before the push is through (Quit now): the work must stay kept on this
+// computer, the next Start must finish it with no specialist call, and no sentence (the task
+// row, the Last result, the Inbox, the session log) may say it was pushed or opened. Let
+// through: Quit says what it waits for (`/shutdown`'s answer and `/health`'s `closing`, the
+// shell's closing window reads them) and asks the process to end only once the push is done.
+describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait)", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
   /** Words that say the work reached GitHub: pushed, opened, a pull request's number. */
   const SAYS_PUSHED = /\bpushed\b|\bopened\b|has its pull request|pull request #\d|\/pull\/\d/i;
+  const TITLE = "Write the notes page in notes.md";
 
-  it("Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before", async () => {
-    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-quitpush-"));
+  /**
+   * A project on `o/site` with one task, a session started on it, and its push held at GitHub:
+   * GitHub holds the push of the task's branch (`fr/<id>-write-the-notes-page...`) while
+   * `gate/hold` is there; it says so (`gate/held`) and waits until the case lets it through
+   * (`gate/release`) or cuts it short (`gate/cut`). Other pushes (the docs scaffold) go through.
+   */
+  async function heldPush(label: string) {
+    const home = mkdtempSync(join(tmpdir(), `fr-ui-real-w8j-${label}-`));
     homes.push(home);
     const bare = join(home, "site.git");
     await run(["git", "init", "--bare", "-b", "main", bare]);
@@ -44941,9 +44950,6 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
     writeFileSync(join(home, "seed", "README.md"), "# site\n");
     await seed.commitAll("seed");
     await seed.push("main");
-    // GitHub holds the push of the task's branch (`fr/<id>-write-the-notes-page...`) while
-    // `gate/hold` is there: it says so (`gate/held`) and waits until the case lets it through
-    // (`gate/release`) or cuts it short (`gate/cut`). Other pushes (the docs scaffold) go through.
     const gate = join(home, "gate");
     mkdirSync(gate);
     const g = gate.replace(/\\/g, "/");
@@ -44970,132 +44976,222 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       gitHost: memory,
     };
-    const TITLE = "Write the notes page in notes.md";
     // The task's pull requests on GitHub (the docs scaffold's own is not one of them).
     const taskPullRequests = async () =>
       (await memory.listPullRequests({ owner: "o", name: "site" }, { state: "all" })).filter((p) =>
         p.head.ref.includes("write-the-notes-page"),
       );
     const first = await composeWithRolePlayer({}, over);
-    let projectId = "";
-    let taskId = "";
-    let firstSession = "";
+    const ids = { projectId: "", taskId: "", sessionId: "" };
     const said = async (c: DaemonClient, sessionIds: string[]) => {
-      const rows = await c.tasks(projectId);
-      const summary = await c.projectSummary(projectId);
+      const rows = await c.tasks(ids.projectId);
+      const summary = await c.projectSummary(ids.projectId);
       const me = await c.me();
-      const inbox = (await c.inbox(me.id)).messages.map((m) => `${m.title ?? ""} ${m.body}`);
+      const box = await c.inbox(me.id);
+      const inbox = [
+        ...box.messages.map((m) => m.body),
+        ...box.requests.map((r) => JSON.stringify(r)),
+      ];
       const log: string[] = [];
       for (const id of sessionIds)
         log.push(
           ...(await c.sessionEvents(id)).filter((e) => e.audience === "person").map((e) => e.text),
         );
       return {
-        row: rows.find((t) => t.id === taskId),
+        row: rows.find((t) => t.id === ids.taskId),
         texts: [
-          JSON.stringify(rows.find((t) => t.id === taskId)?.display ?? null),
+          JSON.stringify(rows.find((t) => t.id === ids.taskId)?.display ?? null),
           summary.lastSession?.summary ?? "",
-          ...summary.next,
+          ...(summary.next ?? []),
           ...inbox,
           ...log,
         ],
       };
     };
-    try {
+    // What the end of the process leaves now: the work kept in the task's folder for its pull
+    // request, and the run's result kept for its review.
+    const keptNow = async (rt: RuntimeApp) => {
+      const holdFile = join(rt.dirs.worktrees, ids.taskId, ".git", PUSH_HELD_FILE);
+      const kept = await latestWorkRun(rt.store, ids.taskId);
+      return {
+        hold: existsSync(holdFile)
+          ? (JSON.parse(readFileSync(holdFile, "utf8")) as { waitsForGitHub?: boolean })
+              .waitsForGitHub === true
+          : false,
+        result: !!kept && !!pendingOfRun(kept),
+      };
+    };
+    const startHeld = async () => {
       const site = await first.client.createProject({
         name: "Notes site",
         goal: "A site",
         repos: ["o/site"],
       });
-      projectId = site.id;
+      ids.projectId = site.id;
       const task = await first.client.createTask(site.id, {
         title: TITLE,
         outcome: "notes.md holds the notes",
         riskTier: 1,
         specialist: "coder",
       });
-      taskId = task.id;
+      ids.taskId = task.id;
       writeFileSync(join(gate, "hold"), "");
-      const started = await first.client.startSession({ agentId: first.rt.agent.id, projectId });
-      firstSession = started.session?.id ?? "";
+      const started = await first.client.startSession({
+        agentId: first.rt.agent.id,
+        projectId: ids.projectId,
+      });
+      ids.sessionId = started.session?.id ?? "";
       await eventually(
         async () => existsSync(join(gate, "held")),
         "the run's push to reach GitHub",
-        async () => (await first.client.tasks(projectId)).map((t) => t.status).join(", "),
+        async () => (await first.client.tasks(ids.projectId)).map((t) => t.status).join(", "),
         30_000,
       );
       expect(first.specialistCalls.length).toBeGreaterThan(0);
+    };
+    /** Never left held: a failed expectation still lets the session end. */
+    const closeFirst = async () => {
+      writeFileSync(join(gate, "cut"), "");
+      await settleSessions(first.rt);
+      await first.rt.close();
+    };
+    return {
+      gate,
+      over,
+      first,
+      ids,
+      said,
+      keptNow,
+      startHeld,
+      closeFirst,
+      taskPullRequests,
+    };
+  }
+
+  /** The next Start on the same home: a review with no specialist call; one pull request. */
+  async function nextStartFinishes(w: Awaited<ReturnType<typeof heldPush>>) {
+    const second = await composeWithRolePlayer({}, w.over);
+    try {
+      const reopened = await w.said(second.client, [w.ids.sessionId]);
+      const started = await second.client.startSession({
+        agentId: second.rt.agent.id,
+        projectId: w.ids.projectId,
+      });
+      expect(started.result).toBe("started");
+      await settleSessions(second.rt);
+      expect(second.specialistCalls).toHaveLength(0);
+      expect(second.criticCalls.length).toBeGreaterThan(0);
+      const done = await second.client.task(w.ids.taskId);
+      expect(done.task.status).toBe("done");
+      const prs = await w.taskPullRequests();
+      expect(prs).toHaveLength(1);
+      expect(done.task.prUrl).toBe(prs[0]?.htmlUrl);
+      const log = (await second.client.sessionEvents(started.session?.id ?? ""))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(existsSync(join(second.rt.dirs.worktrees, w.ids.taskId, ".git", PUSH_HELD_FILE))).toBe(
+        false,
+      );
+      return { reopened, log, prs };
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+  }
+
+  it("Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before", async () => {
+    const w = await heldPush("quitpush");
+    try {
+      await w.startHeld();
       // Quit, as the desktop shell asks it.
-      const { app, token } = createDaemonApp(first.rt, { onShutdown: () => undefined });
+      const { app, token } = createDaemonApp(w.first.rt, { onShutdown: () => undefined });
       const quit = await app.request("/shutdown", {
         method: "POST",
         headers: { authorization: `Bearer ${token}` },
       });
       expect(quit.status).toBe(202);
-      // What the end of the process leaves now: the work kept in the task's folder for its pull
-      // request, and the run's result kept for its review.
-      const holdFile = join(first.rt.dirs.worktrees, taskId, ".git", PUSH_HELD_FILE);
-      const keptNow = async (rt: RuntimeApp) => {
-        const kept = await latestWorkRun(rt.store, taskId);
-        return {
-          hold: existsSync(holdFile)
-            ? (JSON.parse(readFileSync(holdFile, "utf8")) as { waitsForGitHub?: boolean })
-                .waitsForGitHub === true
-            : false,
-          result: !!kept && !!pendingOfRun(kept),
-        };
-      };
-      expect(await keptNow(first.rt)).toEqual({ hold: true, result: true });
-      // GitHub cuts the push short.
-      writeFileSync(join(gate, "cut"), "");
-      await settleSessions(first.rt);
-      expect(await keptNow(first.rt)).toEqual({ hold: true, result: true });
-      const before = await said(first.client, [firstSession]);
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
+      // GitHub cuts the push short (as Quit now in the closing window does).
+      writeFileSync(join(w.gate, "cut"), "");
+      await settleSessions(w.first.rt);
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
+      const before = await w.said(w.first.client, [w.ids.sessionId]);
       expect(before.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
       expect(before.row?.prUrl ?? null).toBeNull();
-      expect(await taskPullRequests()).toEqual([]);
+      expect(await w.taskPullRequests()).toEqual([]);
     } finally {
-      // Never left held: a failed expectation above still lets the session end.
-      writeFileSync(join(gate, "cut"), "");
-      await settleSessions(first.rt);
-      await first.rt.close();
+      await w.closeFirst();
     }
 
     // Forerunner opens again on the same home; GitHub takes pushes again.
-    rmSync(join(gate, "hold"));
-    const second = await composeWithRolePlayer({}, over);
+    rmSync(join(w.gate, "hold"));
+    const { reopened, log, prs } = await nextStartFinishes(w);
+    expect(reopened.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
+    expect(reopened.row?.status).toBe("ready");
+    expect(reopened.row?.display?.label).toBe("Ready");
+    // The log says the pull request opened, as a fact of this session; never "GitHub
+    // answered" (GitHub was not what it waited for).
+    expect(log).toContain(`"${TITLE}" has its pull request #${prs[0]?.number} now.`);
+    expect(log.filter((t) => /GitHub answered/.test(t))).toEqual([]);
+  }, 120_000);
+
+  it("Quit while the push is under way waits for it: /shutdown and /health say it finishes a push in the closing window's words, the process is asked to end only once the push is through, and the next Start reviews it with no specialist call", async () => {
+    const w = await heldPush("quitwait");
+    let endedAfterRelease: boolean | null = null;
     try {
-      const reopened = await said(second.client, [firstSession]);
-      expect(reopened.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
-      expect(reopened.row?.status).toBe("ready");
-      expect(reopened.row?.display?.label).toBe("Ready");
-      const started = await second.client.startSession({
-        agentId: second.rt.agent.id,
-        projectId,
+      await w.startHeld();
+      const { app, token } = createDaemonApp(w.first.rt, {
+        // Whether GitHub had let the push through when the process was asked to end.
+        onShutdown: () => {
+          endedAfterRelease ??= existsSync(join(w.gate, "release"));
+        },
       });
-      expect(started.result).toBe("started");
-      await settleSessions(second.rt);
-      // Reviewed with no specialist call; its pull request opened.
-      expect(second.specialistCalls).toHaveLength(0);
-      expect(second.criticCalls.length).toBeGreaterThan(0);
-      const done = await second.client.task(taskId);
-      expect(done.task.status).toBe("done");
-      const prs = await taskPullRequests();
-      expect(prs).toHaveLength(1);
-      expect(done.task.prUrl).toBe(prs[0]?.htmlUrl);
-      // The log says the pull request opened, as a fact of this session; never "GitHub
-      // answered" (GitHub was not what it waited for).
-      const log = (await second.client.sessionEvents(started.session?.id ?? ""))
-        .filter((e) => e.audience === "person")
-        .map((e) => e.text);
-      expect(log).toContain(`"${TITLE}" has its pull request #${prs[0]?.number} now.`);
-      expect(log.filter((t) => /GitHub answered/.test(t))).toEqual([]);
-      expect(existsSync(join(second.rt.dirs.worktrees, taskId, ".git", PUSH_HELD_FILE))).toBe(
-        false,
+      const health = async () => (await (await app.request("/health")).json()) as HealthView;
+      // Nothing of closing before Quit.
+      expect((await health()).closing).toBeUndefined();
+      const quit = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(quit.status).toBe(202);
+      expect(await quit.json()).toMatchObject({ stopping: true, finishing: "push" });
+      // What the desktop shell's closing window says while it waits.
+      expect((await health()).closing).toEqual({
+        finishing: "push",
+        line: "Finishing a push to GitHub; Forerunner quits when it is done.",
+        quitNow:
+          "Quitting now stops the push: your work stays on this computer, and your next Start pushes it.",
+      });
+      // The work is kept all the same, in case the person quits now.
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
+      expect(endedAfterRelease).toBeNull();
+      // GitHub takes the push.
+      writeFileSync(join(w.gate, "release"), "");
+      await eventually(
+        async () => endedAfterRelease !== null,
+        "Quit to ask the process to end once the push is through",
+        async () => JSON.stringify((await health()).closing ?? null),
+        30_000,
       );
+      expect(endedAfterRelease).toBe(true);
+      expect((await health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
+      await settleSessions(w.first.rt);
+      // Pushed and opened: the pull request is there, and the task names it.
+      const prs = await w.taskPullRequests();
+      expect(prs).toHaveLength(1);
+      const after = await w.said(w.first.client, [w.ids.sessionId]);
+      expect(after.row?.prUrl).toBe(prs[0]?.htmlUrl);
+      // The session was stopped by Quit; nothing says the task was moved while it ran, or that
+      // it failed.
+      const events = await w.first.client.sessionEvents(w.ids.sessionId);
+      expect(events.filter((e) => e.type === "task.moved_while_running")).toEqual([]);
+      expect(after.texts.filter((t) => /\bfailed\b/i.test(t))).toEqual([]);
     } finally {
-      await settleSessions(second.rt);
-      await second.rt.close();
+      await w.closeFirst();
     }
+    // The next Start: the review the Quit stopped, with no specialist call; still one pull
+    // request.
+    rmSync(join(w.gate, "hold"));
+    await nextStartFinishes(w);
   }, 120_000);
 });
