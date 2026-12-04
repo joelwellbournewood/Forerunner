@@ -918,9 +918,9 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       ["recommendation", "fake-sonnet"], // the lower effort on the rung's model
       ["recommendation", CANDIDATE_MODEL], // the switch
     ]);
-    expect(view.models[2]?.recommendedAction).toContain(
-      `Decide in the inbox (request ${decision?.id})`,
-    );
+    // w8j-plain-words (W8i-mb-watchid): where to decide, without the request's id.
+    expect(view.models[2]?.recommendedAction).toBe("Decide in the Inbox.");
+    expect(JSON.stringify(view.models)).not.toContain(String(decision?.id));
     expect(view.models[2]?.evidence).toEqual(switchRec?.evidence);
     expect(view.models[1]?.summary).toBe(lowerRec?.text);
 
@@ -942,6 +942,16 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       ],
     });
     expect(after.release.status).toBe("installed");
+    // w8j-plain-words (W8i-mb-watchid): the decision in words, not "Decision: adopted".
+    const decided = await updates.composeUpdatesView({
+      manager: alice.manager,
+      clock: w.clock,
+      checkFeed: false,
+      modelWatch: new ModelWatchUpdates(mw.watch),
+    });
+    expect(
+      decided.models.filter((m) => m.kind === "recommendation").map((m) => m.recommendedAction),
+    ).toEqual(["You adopted it.", "You adopted it."]);
     // The files the daemon reads, under this install's config directory.
     const models = modelSettings.parseModelSettings(readFileSync(mw.settings.modelsPath, "utf8"));
     expect(models.ladder.sonnet?.fake).toBe(CANDIDATE_MODEL);

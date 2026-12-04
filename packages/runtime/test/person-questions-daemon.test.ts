@@ -17,9 +17,12 @@ import { createDaemonApp } from "../src/daemon/server.ts";
 import type { ModelProvider } from "../src/provider/types.ts";
 import {
   ASK_PERSON_TOOL,
+  askPersonResult,
+  askPersonTool,
   DECISION_DOC_DIR,
   DECISION_RECORD_MARK,
   DEFAULT_DECISION_DOC,
+  pendingPersonQuestions,
   recordPlaceOf,
   recordWords,
 } from "../src/session/person-questions.ts";
@@ -978,4 +981,96 @@ describe("w8-l4-leftovers-chat, wave 8: the card says which file its answers go 
     expect(recordPlaceOf({ repos: ["https://github.com/ada/club-site"] })).toBe("repository");
     expect(recordPlaceOf({ repos: [tmpdir()] })).toBe("folder");
   });
+});
+
+/**
+ * w8j-plain-words (W8i-mb-modelid): `ask_person` told the model "N question(s) are in the
+ * person's Inbox (request <id>)". On the Claude Code driver the model writes its last message
+ * after the tool's result, and that message is the run's report the person reads; a model that
+ * repeats what the tool said put the id there. The result names no id now, as exact text (the
+ * text the model receives is code).
+ */
+describe("w8j-plain-words, wave 8: ask_person tells the model in words, with no id (W8i-mb-modelid)", () => {
+  it("one question, two questions, and a card already open: the exact text the model receives, never the card's id", async () => {
+    const clock = new SimulatedClock("2026-12-04T09:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-ask-person-words-"));
+    const { rt } = await compose(home, clock, new ScriptedProvider([{ text: "ok" }], clock));
+    try {
+      const project = await rt.store.project.insert({
+        name: "Site",
+        goal: "A site for the club",
+        autonomy_level: 2,
+        settings: { members: [rt.agent.id] },
+      });
+      const add = (title: string) =>
+        rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: "live",
+          acceptance_criteria: ["The site answers"],
+          risk_tier: 1,
+          status: "in_progress",
+          priority: 5,
+          specialist: "coder",
+          reason: "planned",
+          author_agent: rt.agent.id,
+        } as never);
+      const one = await add("Deploy the site");
+      const two = await add("Set up the mail");
+      const session = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        plan: {},
+        status: "running",
+        started_at: clock.nowIso(),
+        summary: "ask_person words",
+        author_agent: rt.agent.id,
+      } as never);
+      const tool = askPersonTool({ store: rt.store });
+      const ctx = (taskId: string) => ({
+        runId: `run-${taskId}`,
+        sessionId: session.id,
+        agentId: rt.agent.id,
+        humanId: rt.human.id,
+        projectId: project.id,
+        taskId,
+        allowedPaths: [],
+        signal: new AbortController().signal,
+      });
+      const first = await tool.execute({ questions: [ANSWER_ME] }, ctx(one.id));
+      expect(first).toEqual({
+        content:
+          "1 question is in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.",
+        endRun: true,
+      });
+      const again = await tool.execute({ questions: [ANSWER_ME] }, ctx(one.id));
+      expect(again).toEqual({
+        content:
+          "The person already has open questions for this task in their Inbox. Stop here: the task waits for their answers.",
+        endRun: true,
+      });
+      const pair = await tool.execute(
+        { questions: ["Which address gets the mail?", "Who reads it?"] },
+        ctx(two.id),
+      );
+      expect(pair.content).toBe(
+        "2 questions are in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.",
+      );
+      const cards = [
+        ...(await pendingPersonQuestions(rt.store, one.id)),
+        ...(await pendingPersonQuestions(rt.store, two.id)),
+      ];
+      expect(cards).toHaveLength(2);
+      for (const said of [first, again, pair])
+        for (const card of cards) expect(said.content).not.toContain(card.id);
+      expect(askPersonResult(3, false)).toBe(
+        "3 questions are in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.",
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 60_000);
 });

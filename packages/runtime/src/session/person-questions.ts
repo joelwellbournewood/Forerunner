@@ -702,7 +702,7 @@ export function askPersonTool(
       if (!ctx.taskId)
         return { content: "ask_person works only inside a task's run.", isError: true };
       const task = await deps.store.task.get(ctx.taskId);
-      if (!task) return { content: `task ${ctx.taskId} not found`, isError: true };
+      if (!task) return { content: "This task is no longer in the project.", isError: true };
       // Go ahead without (design §3.8: "the specialist decides and says what it assumed"): the
       // person said not to be asked on this task. Live (L-3) the next run asked the same
       // question again and the Inbox showed a second card, at a run's cost each time.
@@ -718,15 +718,22 @@ export function askPersonTool(
         questions: input.questions,
         context: input.why ?? null,
       });
-      const n = request.steps.length;
-      return {
-        content: reused
-          ? `The person already has open questions for this task (request ${request.id}). Stop here: the task waits for their answers.`
-          : `${n} question(s) are in the person's Inbox (request ${request.id}). Stop here: this run ends, the task waits for the answers, and the next run gets them.`,
-        endRun: true,
-      };
+      return { content: askPersonResult(request.steps.length, reused), endRun: true };
     },
   };
+}
+
+/**
+ * What `ask_person` tells the model once the questions are filed. w8j-plain-words
+ * (W8i-mb-modelid): no request id. A model repeats what a tool told it in its report and its
+ * chat replies, and an id there is a code the person cannot use; the Inbox card is found by its
+ * task, which the model knows.
+ */
+export function askPersonResult(questions: number, reused: boolean): string {
+  if (reused)
+    return "The person already has open questions for this task in their Inbox. Stop here: the task waits for their answers.";
+  const filed = questions === 1 ? "1 question is" : `${questions} questions are`;
+  return `${filed} in the person's Inbox. Stop here: this run ends, the task waits for the answers, and the next run gets them.`;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1012,8 +1019,9 @@ export async function writeAnswersToDecisionDoc(input: {
       : input.card.source === "specialist"
         ? "Asked by the specialist working on the task."
         : "Asked when the work stopped for your answers.";
+  const about = answersAbout(input.card);
   const section = [
-    `## Answers for "${input.card.task_title || input.request.task_id}" (${input.date.slice(0, 10)})`,
+    `## Answers for ${about} (${input.date.slice(0, 10)})`,
     "",
     marker(input.request.id),
     `${asked} Answered by ${input.answeredBy} in the Inbox.`,
@@ -1025,8 +1033,24 @@ export async function writeAnswersToDecisionDoc(input: {
   ].join("\n");
   await mkdir(join(input.workspace, ...DECISION_DOC_DIR.split("/")), { recursive: true });
   await writeFile(path, withSection(current, section), "utf8");
-  await answersIntoBaseline(input.workspace, path, input.request.id, section);
+  await answersIntoBaseline(input.workspace, path, input.request.id, section, about);
   return path;
+}
+
+/**
+ * What a card's answers are about, in the words the person read on the card: its task's title
+ * in quotes, else "the questions in the Inbox". w8j-plain-words (W8i-mb-commitid): the decision
+ * record's heading and the commit that records the answers in the workspace name this, never
+ * the request's or the task's id (the commit can reach GitHub with the pull request).
+ */
+function answersAbout(card: PersonQuestionsCard): string {
+  const title = card.task_title.replace(/\s+/g, " ").trim();
+  return title ? `"${title}"` : "the questions in the Inbox";
+}
+
+/** The commit message of the answers recorded in the workspace (no id: W8i-mb-commitid). */
+export function answersCommitMessage(about: string, rel: string): string {
+  return `Answers for ${about} recorded in ${rel}`;
 }
 
 /**
@@ -1060,6 +1084,7 @@ async function answersIntoBaseline(
   path: string,
   requestId: string,
   section: string,
+  about: string,
 ): Promise<void> {
   if (!existsSync(join(workspace, ".git"))) return;
   try {
@@ -1068,11 +1093,7 @@ async function answersIntoBaseline(
     const rel = toPosix(relative(workspace, path));
     const before = (await git.fileAt("HEAD", rel)) ?? "";
     if (before.includes(marker(requestId))) return;
-    await git.commitFile(
-      rel,
-      withSection(before, section),
-      `Answers recorded in ${rel} (request ${requestId})`,
-    );
+    await git.commitFile(rel, withSection(before, section), answersCommitMessage(about, rel));
   } catch (e) {
     log("person-questions").warn("the answers were not committed into the workspace", {
       requestId,

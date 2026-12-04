@@ -14059,3 +14059,24 @@ into CHF at the day's rate: a CHF 7.00 session started at 0.80 read "CHF 10.94" 
 meter that read CHF 7.00. Test: real-daemon.test.ts "a session an earlier version started (its
 started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
 amendment of 2026-12-04 (w8j-plain-words) records both.
+
+**No request id in a commit, a model's tool result or the Updates screen (W8i-mb-commitid,
+W8i-mb-modelid, W8i-mb-watchid).** The commit that records the Inbox answers in a project's
+workspace (`answersIntoBaseline`, person-questions.ts; it reaches GitHub with the pull request)
+read "Answers recorded in <file> (request <id>)"; it is now `answersCommitMessage`: 'Answers for
+"<task title>" recorded in <file>' (`answersAbout`: the task's title in quotes, else "the
+questions in the Inbox"; the decision record's heading uses the same words and no longer falls
+back to the task's id). `ask_person`'s result to the model (`askPersonResult`) says "1 question
+is in the person's Inbox." / "N questions are ..." / "The person already has open questions for
+this task in their Inbox." with no id: on the Claude Code driver the model writes its last
+message after the tool's result, and a model that repeated it put the id in the run's report.
+The sign-off revision note to the owner agent (`tellOwner`, findings.ts) names the task only.
+The Updates screen's model recommendation (`modelWatchActionText`, daemon/adapters.ts) says
+"Decide in the Inbox." while it waits and the decision in words after ("You adopted it.", "You
+chose to ignore it.", "You asked to be reminded in a week.", "You asked for its evaluations.",
+"Nothing to decide."); before, "Decide in the inbox (request <id>)" and "Decision: <raw state>".
+Tests: continuity-cancel.test.ts "the answers written while the run went on stay in the decision
+record" (the commit subject), person-questions-daemon.test.ts "w8j-plain-words, wave 8:
+ask_person tells the model in words" (the exact text), signoff-answer.test.ts "revise: ...",
+redo-minor-b-w8i.test.ts (no `(request ${` line left in the card modules) and
+tests/e2e/scenarios/phase7-gate.integration.test.ts (the Updates view before and after adopt).

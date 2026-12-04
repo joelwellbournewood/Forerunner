@@ -754,7 +754,8 @@ async function tellOwner(tx: StateStore, row: HumanRequestRow, task: TaskRow): P
   const to = task.owner_agent_id;
   if (!from || !to) return;
   const body = [
-    `Revision requested at sign-off for task "${task.title}" (request ${row.id}).`,
+    // w8j-plain-words (W8i-mb-modelid): no request id; the owner agent's model reads this.
+    `Revision requested at sign-off for task "${task.title}".`,
     row.why,
     row.steps.length ? "Required actions:" : "No specific finding was recorded.",
     ...row.steps.map((s) => `- ${s}`),
