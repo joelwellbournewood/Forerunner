@@ -68,8 +68,9 @@ describe("w8i-redo-tests, wave 8: the Desktop app workflow's unit tests run besi
 /** A job's `needs:` as a sorted list (`needs: build` or `needs: [a, b]`). */
 function needsOf(job: string): string[] {
   const m = job.match(/^ {4}needs: (.+)$/m);
-  if (!m) return [];
-  return m[1]
+  const list = m?.[1];
+  if (!list) return [];
+  return list
     .replace(/[[\]]/g, "")
     .split(",")
     .map((s) => s.trim())
