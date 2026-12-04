@@ -37,6 +37,14 @@ import { budgetAt } from "@forerunner/state/budget-chf";
  * plus CHF micro-units; the ledger carries exact CHF per entry, and figures that only exist
  * in USD (budgets, estimates) are converted at the rate `chfPerUsd` the caller supplies
  * (the latest ledger rate when nothing better is configured).
+ *
+ * w8j-chf-budgets (W8i-mb-stateapichf): this service builds no text with an amount, so it has
+ * no CHF to round to two decimals (design section 5). Money leaves as these whole micro-unit
+ * pairs, which the phone words ("CHF 0.99", apps/ui/src/mobile/change-card.ts), and the push
+ * notices (push/fanout.ts) say a share or a limit's name, never a figure: what goes to Google
+ * is data-minimal. A card text with an amount built here would round as `chfText` does
+ * (packages/runtime/src/money-words.ts).
+ * Test: test/push.test.ts "the state service builds no text with an amount".
  */
 export type Money = MoneyType;
 
