@@ -4,6 +4,7 @@ import type { SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { holdsTask } from "../daemon/task-words.ts";
 import { clockTime } from "./credential-wait.ts";
 import type { LastSessionOutcome } from "./result.ts";
+import { reviewWaitsFor } from "./review-pending.ts";
 
 /**
  * Crash recovery (core-experience design §4.10, ADR 0102). A daemon that died while a session
@@ -164,6 +165,19 @@ export function interruptedSummary(titles: readonly string[]): string {
   } ready again.`;
 }
 
+/**
+ * w8j-quit-wait: what a restart says of a task whose run kept its work on this computer for the
+ * review the end cut (the runner keeps it ahead of its push, W8i-ma-quitpush): Quit, Quit now or
+ * a power cut while the push was under way or after it. The next Start reviews that work with no
+ * specialist call, and pushes it and opens its pull request when GitHub does not have it yet.
+ * '"X" keeps its work on this computer; your next Start reviews it without running it again.'
+ */
+export function keptHereSentence(titles: readonly string[]): string {
+  const one = titles.length === 1;
+  const it = one ? "it" : "them";
+  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work on this computer; your next Start reviews ${it} without running ${it} again.`;
+}
+
 /** "X", "X" and "Y", "X", "Y" and 2 more (writing rules §5.5). */
 export function namesOf(titles: readonly string[], max = 3): string {
   const quoted = titles.map((t) => `"${t}"`);
@@ -199,6 +213,8 @@ export interface RecoveryDeps {
 export interface RecoveredSession {
   session: SessionRow;
   tasks: TaskRow[];
+  /** w8j-quit-wait: the tasks whose work its runs kept on this computer (`keptHere`). */
+  kept: TaskRow[];
 }
 
 /** Whether a session row is the intake's planning call (ADR 0055), which has its own close. */
@@ -221,8 +237,14 @@ export async function endDeadSession(
     summary?: (titles: string[]) => string;
     /** W8-own-4: release only the claims this runtime holds (see RecoveryDeps.claimDeviceId). */
     claimDeviceId?: string | null;
+    /**
+     * w8j-quit-wait: the session ran on this computer (the start's own recovery), so a task whose
+     * run kept its work for its review is named as kept here (`keptHereSentence`), not as ready
+     * again or not at all.
+     */
+    keptHere?: boolean;
   },
-): Promise<{ session: SessionRow; tasks: TaskRow[] } | null> {
+): Promise<RecoveredSession | null> {
   const { store, clock } = deps;
   const logger = log("session-recovery");
   const fresh = await store.session.get(row.id);
@@ -277,8 +299,23 @@ export async function endDeadSession(
       logger.warn("interrupted task not released", { taskId: t.id, error: errorMessage(e) });
     }
   }
-  const titles = tasks.map((t) => t.title);
-  const summary = (opts.summary ?? interruptedSummary)(titles);
+  // w8j-quit-wait: the tasks its runs worked on whose work is kept on this computer for the
+  // review the end cut (kept ahead of the push, W8i-ma-quitpush). Quit's stop gave them back
+  // before the process ended, so nothing above names them, and the Update said "Nothing was left
+  // half done." though the next Start finishes their work: it reviews it with no specialist call
+  // (and pushes it and opens its pull request when the push was cut). A task put back above that
+  // keeps its work is named once, as kept.
+  const kept: TaskRow[] = [];
+  if (opts.keptHere) {
+    for (const id of runTaskIds) {
+      const t = tasks.find((x) => x.id === id) ?? (await store.task.get(id).catch(() => undefined));
+      if (!t || t.status === "done" || t.status === "cancelled") continue;
+      if (await reviewWaitsFor(store, t).catch(() => false)) kept.push(t);
+    }
+  }
+  const titles = tasks.filter((t) => !kept.some((k) => k.id === t.id)).map((t) => t.title);
+  const said = (opts.summary ?? interruptedSummary)(titles);
+  const summary = kept.length ? `${said} ${keptHereSentence(kept.map((t) => t.title))}` : said;
   // What the session did before it died (the leftovers of wave 7): the tasks its runs worked on
   // that are done now, and what it spent (the cost ledger's rows for it, else the row's own
   // count). Before, its end said "nothing done. CHF 0.00." whatever it had finished.
@@ -358,7 +395,7 @@ export async function endDeadSession(
         error: errorMessage(e),
       }),
   );
-  return { session: ended, tasks };
+  return { session: ended, tasks, kept };
 }
 
 /** What a session a dead process left did: the tasks it finished, those it put back, its spend. */
@@ -488,6 +525,7 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
           stopReason: INTERRUPTED_STOP_REASON,
           taskReason: INTERRUPTED_TASK_REASON,
           claimDeviceId: deps.claimDeviceId,
+          keptHere: true,
         });
         if (ended) out.push(ended);
       } catch (e) {
@@ -500,14 +538,21 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
   // read "Your last session was interrupted" for a session the person never started.
   const theirs = out.filter((r) => r.session.project_id !== null);
   if (theirs.length) {
-    const titles = theirs.flatMap((r) => r.tasks.map((t) => t.title));
+    // w8j-quit-wait: a task whose work is kept on this computer is named as kept, once.
+    const kept = theirs.flatMap((r) => r.kept.map((t) => t.title));
+    const titles = theirs.flatMap((r) =>
+      r.tasks.filter((t) => !r.kept.some((k) => k.id === t.id)).map((t) => t.title),
+    );
     const projectIds = [...new Set(theirs.map((r) => r.session.project_id))];
-    const body =
-      titles.length > 0
-        ? `${INTERRUPTED_UPDATE_LEAD} ${namesOf(titles)} ${
-            titles.length === 1 ? "is" : "are"
-          } ready again.`
-        : `${INTERRUPTED_UPDATE_LEAD} Nothing was left half done.`;
+    const said = [
+      ...(titles.length > 0
+        ? [`${namesOf(titles)} ${titles.length === 1 ? "is" : "are"} ready again.`]
+        : []),
+      ...(kept.length > 0 ? [keptHereSentence(kept)] : []),
+    ];
+    const body = `${INTERRUPTED_UPDATE_LEAD} ${
+      said.length > 0 ? said.join(" ") : "Nothing was left half done."
+    }`;
     await store.message.send({
       from_agent_id: deps.principalId,
       to_human_id: deps.humanId,

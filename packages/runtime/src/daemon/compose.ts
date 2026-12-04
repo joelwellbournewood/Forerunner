@@ -479,6 +479,7 @@ import {
   NEUTRAL_AGENT_NAME,
 } from "./agent-name.ts";
 import type { RunningView, SpeakStartedView, StartCheckView } from "./api-types.ts";
+import { createFinishing, type Finishing } from "./closing.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
 import { GitHubFeed } from "./github-feed.ts";
@@ -1268,6 +1269,12 @@ export interface RuntimeApp {
    * The model watch and the memory consolidation are local jobs and are not held.
    */
   schemaSync: SchemaSync;
+  /**
+   * w8j-quit-wait (W8i-cm-quitwait): the pushes to GitHub (the PR executor's) and the syncs with
+   * GitHub (mirror runs) under way. `POST /shutdown` asks the process to end once they are done,
+   * and `GET /health` says what it finishes (`closing`) meanwhile.
+   */
+  finishing: Finishing;
   /** Weekly model watch (spec D) on the registered providers. */
   modelWatch: ModelWatch;
   /**
@@ -3143,11 +3150,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     ready: () => commitEmail.refresh(),
   };
+  // w8j-quit-wait (W8i-cm-quitwait): the pushes and syncs with GitHub Quit waits for.
+  const finishing = createFinishing();
   const prExecutor = (withMemory: boolean) =>
     new PrTaskExecutor({
       store,
       clock,
       host: gitHost,
+      whilePushing: (work) => finishing.around("push", work),
       inner: {
         execute: (ctx) => makeLoop(undefined, withMemory).execute(ctx),
         // Who runs the next attempt, before the log says who started (U-044, later #75).
@@ -3800,11 +3810,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await schemaSync.assertCanSync("mirror.sync");
     let running = mirrorRuns.get(projectId);
     if (!running) {
-      running = mirror.sync(projectId, {
-        full: o.full === true,
-        trigger: "manual",
-        agentId: agent.id,
-      });
+      // w8j-quit-wait (W8i-cm-quitwait): a sync with GitHub Quit waits for.
+      running = finishing.around("sync", () =>
+        mirror.sync(projectId, {
+          full: o.full === true,
+          trigger: "manual",
+          agentId: agent.id,
+        }),
+      );
       mirrorRuns.set(projectId, running);
       running.then(
         (r) => {
@@ -4712,7 +4725,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const gatedMirror: Pick<ProjectsMirror, "sync"> = {
     sync: async (projectId, o) => {
       await schemaSync.assertCanSync("mirror.sync");
-      return mirror.sync(projectId, o);
+      return finishing.around("sync", () => mirror.sync(projectId, o));
     },
   };
   /**
@@ -6371,10 +6384,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // would both find the same answer unapplied (the plan mark is conditional as well).
   let syncChain: Promise<unknown> = Promise.resolve();
   const syncApprovals = () => {
-    const run = syncChain.then(() => syncApprovalsOnce());
+    // fixup-w8j-quit-wait (W8i-cm-quitwait, the review's blocking finding): Quit lets a sync
+    // under way, or one waiting its turn, finish before the daemon ends (`finishing.holding`:
+    // from the call, so no gap between two syncs ends it); what it does with GitHub counts as a
+    // sync while it runs (`syncingWithGitHub` below), so `/health` says so. Before, `/shutdown`
+    // asked the process to end 100 ms after its answer while this still ran, and its take-out
+    // was cut.
+    const run = finishing.holding(() => syncChain.then(() => syncApprovalsOnce()));
     syncChain = run.catch(() => undefined);
     return run;
   };
+  /**
+   * fixup-w8j-quit-wait: the approvals sync's own GitHub work that Quit waits for and names "a
+   * sync with GitHub" (`FINISHING_LINE.sync`): a Take this work out answered in the Inbox, and
+   * one a crash or Quit now cut short (`finishTakeOuts`, at the next start's sync, which is what
+   * `QUIT_NOW_LINE.sync` says).
+   */
+  const syncingWithGitHub = <T>(work: () => Promise<T>): Promise<T> =>
+    finishing.around("sync", work);
   /** Resolves once no sync runs or waits its turn (close waits for it; never rejects). */
   const syncSettled = async () => {
     let seen: Promise<unknown>;
@@ -6555,7 +6582,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         agentId: agent.id,
         merge,
         // L4-github-112: a merged-through card's Take this work out, as the Tasks row's button.
-        takeOut,
+        // fixup-w8j-quit-wait: its push and pull request are a sync with GitHub Quit waits for.
+        takeOut: { takeOut: (taskId) => syncingWithGitHub(() => takeOut.takeOut(taskId)) },
         // w8i-redo-minor-a: a rebuild card's Redo is recorded as the Tasks row's Redo is.
         redone: (task) => statusBoard.markRedone(task.project_id, task.id),
         ...resumeStart,
@@ -7601,6 +7629,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     toolsForRun,
     syncApprovals,
+    finishing,
     refreshMirrorSchedules,
     jobs: {
       calibration: calibrationJob,

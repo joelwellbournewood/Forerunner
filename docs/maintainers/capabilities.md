@@ -1342,3 +1342,35 @@ computer with the worktree, one without it, and a project without a repository).
 pricing uses it (runtime.md, W8h-od3-estimate) so a review kept on the person's other computer is
 priced with the specialist's rerun.
 
+
+## The work is kept ahead of its push (w8j-quit-wait, 2026-12-04)
+
+W8i-ma-quitpush (never cut: money). Before, a run's paid work was kept on this computer only
+when GitHub refused or did not answer its push. An end of the process during the push (the
+desktop shell ends the daemon some seconds after Quit, a power cut, a crash) left nothing
+kept: the next session reset the branch and ran the specialist again (paid twice). Now
+`executeIn` keeps the work before it leaves for GitHub (`keepAhead`): the folder's hold file
+with `waitsForGitHub` and `cutShort`, the branch's head, the force and GitHub's branch as known
+(`hostSha`); and the run's result through the runner's `keepResult` (the Run row's
+`reviewPending`, with `prWaitsForGitHub`). It is kept before the fetch ahead of the push, and
+again right before `git push` with the head after the rebase.
+
+The push's end settles it (`settleAhead`):
+- Its pull request opened: the hold goes, and the kept result is written again with the pull
+  request. A stop that comes before the runner's own keep still finds it.
+- The session was stopped (`ctx.signal` aborted: Quit, Stop all) and the push did not go
+  through: the run returns `killed` (the log says '"X" was stopped.', never "failed"), and both
+  stay kept.
+- GitHub did not answer: `keepUntilGitHubAnswers` rewrites the hold as before.
+- Anything else (a conflict card, an access hold, a failure, nothing to push): the hold
+  `keepAhead` wrote goes, and the kept result is dropped (`keepResult(null)`). An access hold
+  keeps its own file.
+
+The next Start reviews the kept result with no specialist call (`reviewOnlyResult`). On accept,
+`openWaitingPullRequest` pushes the kept head and opens its pull request, answering `opened` with
+`cutShort`; the runner's line then says '"X" has its pull request #N now.', with no "GitHub
+answered". Tests: pr-executor.test.ts "w8j-quit-wait, wave 8: the work is kept ahead of its
+push" (a stop with the push not through: `killed`, the hold with `cutShort`, the result kept
+twice and never dropped, then `openWaitingPullRequest` opens it; a failure with no stop: no hold,
+the result dropped; a push that goes through: no hold, the last kept result names the pull
+request); real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short".

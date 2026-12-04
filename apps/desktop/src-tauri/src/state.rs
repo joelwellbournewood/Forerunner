@@ -132,6 +132,12 @@ pub struct ShellState {
     /// Forerunner was opened again while Quit ran: once the daemon has stopped, the app starts
     /// again instead of only exiting (U-062).
     pub relaunch_after_quit: bool,
+    /// w8j-quit-wait (W8i-cm-quitwait): what the closing window says while Quit waits for the
+    /// daemon to finish a push or a sync (its line, then what quitting now leaves); None while
+    /// it shows nothing. The `frshell` protocol serves the window's page from it.
+    pub closing_words: Option<(String, String)>,
+    /// The person chose Quit now in the closing window: the wait ends and the daemon is ended.
+    pub quit_now: bool,
 }
 
 /// Every `desktop.indicator` frame (or fresh answer) and every `GET /desktop/status` read
@@ -191,6 +197,8 @@ impl ShellState {
             halted: false,
             quitting: false,
             relaunch_after_quit: false,
+            closing_words: None,
+            quit_now: false,
         }
     }
 }

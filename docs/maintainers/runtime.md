@@ -13697,3 +13697,93 @@ Before, every merged-through merge record was read at each sync (at most 2000, n
 was never finished and its card kept "Taking the work out: the answer comes in a moment.") and then each such task's
 answered cards, so the reads grew with the project's history. Test: pr-answers-takeout.test.ts "w8i-redo-minor-a,
 wave 8: a take-out cut short is found however many tasks were merged through" (2001 merged-through tasks).
+
+## Quit during a push or a sync (w8j-quit-wait, 2026-12-04)
+
+**A push Quit cuts short is kept, finished at the next Start and never said done (W8i-ma-quitpush,
+never cut).** `TaskExecutor.execute`'s context carries `keepResult(result | null)`: the runner
+keeps the given result on its Run row for the review-only pass (`keepForReview`; nothing without
+a critic) and drops what it kept on null (`dropKeptForReview`, the Run row it last kept). The PR
+executor calls it ahead of the push and again when the push ends (capabilities.md, "The work is
+kept ahead of its push"). Before, Quit's stop released the task's claim while `git push` went
+on; a push that went through was dropped by the runner (`recordMove`), and one the end of the
+process cut short left nothing kept, so the next session ran the specialist again (paid twice).
+Now the next Start reviews the kept result with no specialist call, and on accept
+`openOrKeepWaiting` opens its pull request; a `WaitingPullRequest` with `cutShort` writes
+`prOpenedAfterCutLine` ('"X" has its pull request #N now.'), never "GitHub answered". A push
+that the stop cut short returns `killed` (the session ends as stopped; '"X" was stopped.' is a
+detail line). Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts
+short" (the push held at a pre-receive hook, `POST /shutdown`, the hold file and the kept result
+on disk while it is held, the push cut, a restart on the same home: no task row, Last result,
+Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
+and opens its one pull request).
+
+**Quit finishes a push or a sync first and says so (W8i-cm-quitwait).** `daemon/closing.ts`
+(`createFinishing`, `rt.finishing`) counts what Quit waits for: a push to GitHub (the PR
+executor's `whilePushing` dep wraps a run's push through its pull request, kept work pushed at a
+Start and `openWaitingPullRequest`) and a sync with GitHub (`mirrorSync` and the scheduler's
+mirror runs). `POST /shutdown` calls `beginClosing`, stops every run as before, answers 202 with
+`finishing` (`push`, `sync` or null) and asks the process to end (`onShutdown`, after
+`SHUTDOWN_DELAY_MS`) only once `settled()` resolves (work that begins meanwhile is waited for
+too). While it closes, `GET /health` carries `closing: { finishing, line, quitNow }`:
+`FINISHING_LINE` ("Finishing a push to GitHub; Forerunner quits when it is done.", "Finishing a
+sync with GitHub; ...") and `QUIT_NOW_LINE` ("Quitting now stops the push: your work stays on
+this computer, and your next Start pushes it.", "Quitting now stops the sync; Forerunner syncs
+again when it starts."); all three null once nothing is left. A push wins over a sync. The
+desktop shell's closing window shows them (apps.md, "Quit waits for a push or a sync"). A run
+that comes back after the session's stop with its push through (the stop gave the task back
+while Quit waited) ends the session as stopped (`sessionStopped` in the runner), never "moved
+while it ran"; its pushed result stays kept for the review the stop cut, which the next Start
+runs with no specialist call. The fake daemon answers `POST /shutdown` and carries `closing` the
+same way (`FakeDaemonState.finishing`). Tests: closing.test.ts; shutdown-route.test.ts
+"finishes a sync with GitHub under way first"; apps/ui/test/real-daemon.test.ts "Quit while the
+push is under way waits for it" (the push held at GitHub: `/shutdown`'s answer and `/health`
+say it, the process is asked to end only once GitHub let the push through, the pull request is
+open, nothing says the task moved or failed, and the next Start reviews it with no specialist
+call).
+
+**Quit waits for the approvals sync under way (fixup-w8j-quit-wait, the review's blocking
+finding).** `Finishing.holding(work)` holds work Quit lets finish with no word of its own:
+`settled` waits for it, `now()` never names it. `syncApprovals` is held from its call (a sync
+waiting its turn on `syncChain` too, so no gap between two syncs ends the process), and inside
+it the Take this work out that `syncPrAnswers` runs (an answer in the Inbox, and
+`finishTakeOuts`' finishing of one a crash or Quit now cut short at the next start's sync) is
+counted as `sync` (`syncingWithGitHub`), so `/shutdown`'s answer or `/health` says "Finishing a
+sync with GitHub" while that push and pull request run, and the desktop shell waits with Quit
+now. `POST /shutdown` waits `settled({ heldAtMostMs: HELD_AT_MOST_MS })` (8 s, the bound `fr
+daemon`'s own stop already gave a sync in `close()`): counted work however long, held work at
+most 8 s once nothing counted runs; then `SHUTDOWN_DELAY_MS`, and again while counted work began
+meanwhile; then `onShutdown`. The Tasks row's Take this work out (`POST /tasks/:id/take-out`) is
+held the same way but not counted: nothing takes a cut one up again at the next start (the row
+offers it again), so "Forerunner syncs again when it starts" would not be true of it. Before,
+`/shutdown` answered `finishing: null` and asked the process to end 100 ms later while the
+approvals sync still ran: `/health` went quiet, the shell read the daemon as gone, and the
+take-out was cut by `close()`'s bound with no word. Not counted, and why: a merge
+(`mergeApproved`) waits for checks up to `DEFAULT_CHECKS_WAIT_MS` (10 min) and the watcher
+retries an approved record; `repo.create` cut short is refused as existing when it
+is retried, so the sync's Quit now sentence would not be true; the intake docs pull request is
+not written again at the start. They stay held (at most 8 s), as before in `close()`. Tests:
+closing.test.ts "holds work with no word" and "with heldAtMostMs"; shutdown-route.test.ts
+"waits for an approvals sync under way" (a real `rt.syncApprovals()` held at its schema check:
+`finishing: null`, nothing said, the process asked to end only once it is done) and "waits for a
+Take this work out pressed on a Tasks row"; apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
+wave 8 (fixup)" (a card's Take this work out answered, the approvals sync held, `POST
+/shutdown`, then the take-out push held at a pre-receive hook: `/health` says the sync and Quit
+now, the process is asked to end only once GitHub let the push through, and the one take-out
+pull request is open with its sentence).
+
+**What a restart says of work Quit left kept (w8j-quit-wait, bench walk).** The start's own
+recovery (`recoverInterruptedSessions`, `endDeadSession` with `keptHere`) names a task whose
+runs kept its work on this computer for its review (`reviewWaitsFor`: its latest work run keeps a
+review-pending entry of its current attempt, kept ahead of the push by W8i-ma-quitpush or while
+the critic reviewed by W8h-ghwd-recovery): `keptHereSentence`, '"X" keeps its work on this
+computer; your next Start reviews it without running it again.', in the session's summary and
+in the one Update, once (a task the restart put back that keeps its work is not also "ready
+again"). Before, Quit's stop had given such a task back, the restart released nothing, and the
+Update said "Nothing was left half done." though the next Start finished its work (the bench walk
+of w8j-quit-wait: Quit while a push was held, then Quit now). Only this computer's recovery says
+it: a person's Stop of a dead session and another computer's session (server.ts) do not pass
+`keptHere`. Tests: session-recovery.test.ts "w8j-quit-wait: a task whose run Quit stopped with
+its work kept says so" and "a task a crash left with its work kept is named once"; the real-daemon
+"Quit during 'Being reviewed'" case (now also: no specialist call at the next Start) and
+review-hard-end.test.ts read the new words.

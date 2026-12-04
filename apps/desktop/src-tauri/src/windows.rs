@@ -22,6 +22,12 @@ pub const MAIN: &str = "main";
 /// Marker under `<config>`: the "still running in the tray" notice was shown once.
 pub const TRAY_HINT_FILE: &str = "tray-hint-shown";
 pub const SPLASH: &str = "splash";
+/// w8j-quit-wait (W8i-cm-quitwait): the small window Quit keeps while the daemon finishes a push
+/// or a sync, served by the shell's `frshell` protocol at `CLOSING_PATH`.
+pub const CLOSING: &str = "closing";
+pub const CLOSING_PATH: &str = "/closing";
+/// The closing window's Quit now link (relative, so it stays on the shell's protocol).
+pub const QUIT_NOW_PATH: &str = "/quit-now";
 const SAVE_THROTTLE: Duration = Duration::from_secs(2);
 /// `destroy()` is asynchronous: the label is free once the event loop has handled the
 /// window's `Destroyed` event. A rebuild waits at most this long for it.
@@ -525,6 +531,129 @@ pub fn close_splash(app: &AppHandle) {
     }
 }
 
+/// Text for an HTML page: `&`, `<`, `>` and quotes escaped (the daemon's words are data).
+pub fn html_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// w8j-quit-wait (W8i-cm-quitwait): the closing window's page, like the splash: inline, no
+/// external resources, no scripts. The daemon's line ("Finishing a push to GitHub; Forerunner
+/// quits when it is done."), what quitting now leaves, and the Quit now link, which the window
+/// catches (`quit_now_link`) and never loads.
+pub fn closing_html(line: &str, quit_now: &str) -> String {
+    format!(
+        r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Forerunner</title>
+<style>
+  :root {{ color-scheme: light dark; }}
+  body {{ margin: 0; font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: Canvas; color: CanvasText; }}
+  main {{ text-align: center; max-width: 32rem; padding: 1.5rem; }}
+  h1 {{ font-size: 1.25rem; font-weight: 600; margin: 0 0 .75rem; }}
+  p {{ margin: 0 0 .75rem; }}
+  #q {{ opacity: .75; font-size: .9rem; }}
+  a {{ color: LinkText; }}
+</style></head>
+<body><main><h1>Forerunner</h1><p id="s">{line}</p><p id="q">{quit_now}</p><p><a id="n" href="{href}">Quit now</a></p></main></body></html>
+"#,
+        line = html_text(line),
+        quit_now = html_text(quit_now),
+        href = QUIT_NOW_PATH.trim_start_matches('/'),
+    )
+}
+
+/// Whether `url` is the closing window's Quit now link: the shell's own protocol
+/// (`frshell://localhost/quit-now`, `http://frshell.localhost/quit-now` on Windows) only.
+pub fn quit_now_link(url: &url::Url) -> bool {
+    let ours = url.scheme() == SPLASH_SCHEME
+        || (url.scheme() == "http"
+            && url.host_str() == Some(&format!("{SPLASH_SCHEME}.localhost")));
+    ours && url.path() == QUIT_NOW_PATH
+}
+
+/// Whether the closing window may load `url`: its own page only.
+pub fn closing_page(url: &url::Url) -> bool {
+    let ours = url.scheme() == SPLASH_SCHEME
+        || (url.scheme() == "http"
+            && url.host_str() == Some(&format!("{SPLASH_SCHEME}.localhost")));
+    ours && url.path() == CLOSING_PATH
+}
+
+/// What Quit now says once chosen, in the closing window, until the shell ends.
+pub const QUITTING_NOW: &str = "Quitting now.";
+
+/// w8j-quit-wait (W8i-cm-quitwait): show the closing window with the daemon's words while Quit
+/// waits for a push or a sync, or update it. The words are kept in the shell's state, so the
+/// page the protocol serves has them even when it loads after this call.
+pub fn show_closing(app: &AppHandle, line: &str, quit_now: &str) {
+    lock(&shared(app)).closing_words = Some((line.to_string(), quit_now.to_string()));
+    if let Some(w) = app.get_webview_window(CLOSING) {
+        let (s, q) = (
+            serde_json::to_string(line).unwrap_or_else(|_| "\"\"".into()),
+            serde_json::to_string(quit_now).unwrap_or_else(|_| "\"\"".into()),
+        );
+        let _ = w.eval(format!(
+            "(function(){{var s=document.getElementById('s'),q=document.getElementById('q');if(s){{s.textContent={s};}}if(q){{q.textContent={q};}}}})();"
+        ));
+        let _ = w.show();
+        return;
+    }
+    let url = match url::Url::parse(&format!("{SPLASH_SCHEME}://localhost{CLOSING_PATH}")) {
+        Ok(u) => u,
+        Err(e) => {
+            log::warn!("closing window url: {e}");
+            return;
+        }
+    };
+    let nav_app = app.clone();
+    let built = new_window(app, CLOSING, WebviewUrl::CustomProtocol(url))
+        .title("Forerunner")
+        .inner_size(480.0, 240.0)
+        .resizable(false)
+        .center()
+        .on_navigation(move |url| {
+            if quit_now_link(url) {
+                quit_now_chosen(&nav_app);
+                return false;
+            }
+            closing_page(url)
+        })
+        .build();
+    if let Err(e) = built {
+        log::warn!("could not show the closing window: {e}");
+    }
+}
+
+/// The person chose Quit now: the wait ends at its next look (`QuitWait::quit_now`).
+fn quit_now_chosen(app: &AppHandle) {
+    log::info!("Quit now chosen in the closing window");
+    lock(&shared(app)).quit_now = true;
+    if let Some(w) = app.get_webview_window(CLOSING) {
+        let text = serde_json::to_string(QUITTING_NOW).unwrap_or_else(|_| "\"\"".into());
+        let _ = w.eval(format!(
+            "(function(){{var s=document.getElementById('s'),q=document.getElementById('q'),n=document.getElementById('n');if(s){{s.textContent={text};}}if(q){{q.textContent='';}}if(n){{n.remove();}}}})();"
+        ));
+    }
+}
+
+/// The daemon finishes nothing more (or Quit is done): the closing window goes.
+pub fn close_closing(app: &AppHandle) {
+    lock(&shared(app)).closing_words = None;
+    if let Some(w) = app.get_webview_window(CLOSING) {
+        let _ = w.destroy();
+    }
+}
+
 /// Bring the window up on a UI route the shell knows (the tray's "Updates…").
 pub fn show_route(app: &AppHandle, route: &str) {
     show_main(app);
@@ -756,5 +885,46 @@ mod tests {
         assert!(html.contains(r#"id="s""#));
         assert!(!html.contains("<script"));
         assert!(!html.contains("http"));
+    }
+
+    /// w8j-quit-wait (W8i-cm-quitwait): the closing window says the daemon's line and what Quit
+    /// now leaves, as text (the daemon's words are data, never markup), with a Quit now link
+    /// on the shell's own protocol; no script, nothing from outside.
+    #[test]
+    fn the_closing_window_says_what_quit_waits_for_and_offers_quit_now() {
+        let html = closing_html(
+            "Finishing a push to GitHub; Forerunner quits when it is done.",
+            "Quitting now stops the push: your work stays on this computer, and your next Start pushes it.",
+        );
+        assert!(html.contains("<!doctype html>"));
+        assert!(html.contains(
+            r#"<p id="s">Finishing a push to GitHub; Forerunner quits when it is done.</p>"#
+        ));
+        assert!(html.contains(r#"<p id="q">Quitting now stops the push: your work stays on this computer, and your next Start pushes it.</p>"#));
+        assert!(html.contains(r#"<a id="n" href="quit-now">Quit now</a>"#));
+        assert!(!html.contains("<script"));
+        assert!(!html.contains("http"));
+        let hostile = closing_html("<img src=x onerror=alert(1)> & \"q\"", "it's");
+        assert!(hostile.contains("&lt;img src=x onerror=alert(1)&gt; &amp; &quot;q&quot;"));
+        assert!(hostile.contains("it&#39;s"));
+        assert!(!hostile.contains("<img"));
+    }
+
+    /// The Quit now link is caught on the shell's protocol only (both spellings, Windows uses
+    /// `http://frshell.localhost`); the window loads its own page and nothing else.
+    #[test]
+    fn quit_now_is_the_closing_windows_own_link() {
+        let u = |s: &str| url::Url::parse(s).expect("url");
+        assert!(quit_now_link(&u("frshell://localhost/quit-now")));
+        assert!(quit_now_link(&u("http://frshell.localhost/quit-now")));
+        assert!(!quit_now_link(&u("https://example.com/quit-now")));
+        assert!(!quit_now_link(&u(
+            "http://frshell.localhost.evil.example/quit-now"
+        )));
+        assert!(!quit_now_link(&u("frshell://localhost/closing")));
+        assert!(closing_page(&u("frshell://localhost/closing")));
+        assert!(closing_page(&u("http://frshell.localhost/closing")));
+        assert!(!closing_page(&u("https://example.com/closing")));
+        assert!(!closing_page(&u("frshell://localhost/splash")));
     }
 }

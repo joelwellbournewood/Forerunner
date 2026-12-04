@@ -165,6 +165,36 @@ pub struct Health {
     /// d1109-run-visible (V-7): what runs now in the daemon's words (`/health.running`); None
     /// when nothing runs or waits, and from an older daemon.
     pub running: Option<RunningHealth>,
+    /// w8j-quit-wait (W8i-cm-quitwait): Quit began (`POST /shutdown`) and the daemon closes;
+    /// None while it does not, and from an older daemon.
+    pub closing: Option<Closing>,
+}
+
+/// `/health.closing` (w8j-quit-wait, W8i-cm-quitwait; `HealthView.closing` in api-types.ts):
+/// what the daemon finishes before it ends (`finishing`: "push" or "sync"; None once nothing is
+/// left) and, in its words, the closing window's line and what quitting now leaves.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Closing {
+    pub finishing: Option<String>,
+    pub line: String,
+    pub quit_now: String,
+}
+
+impl Closing {
+    /// Whether the daemon still finishes something Quit waits for (with words to show).
+    pub fn waits(&self) -> bool {
+        self.finishing.is_some() && !self.line.is_empty()
+    }
+}
+
+fn closing_of(v: &Value) -> Option<Closing> {
+    let c = v.get("closing")?.as_object()?;
+    let s = |k: &str| c.get(k).and_then(Value::as_str).map(str::to_string);
+    Some(Closing {
+        finishing: s("finishing").filter(|f| !f.is_empty()),
+        line: s("line").unwrap_or_default(),
+        quit_now: s("quitNow").unwrap_or_default(),
+    })
 }
 
 /// `/health.running` (d1109-run-visible, `RunningHealth` in api-types.ts): the run indicator's
@@ -221,6 +251,7 @@ pub fn parse_health(text: &str) -> Result<Health, String> {
             .unwrap_or(false),
         active_sessions: v.get("activeSessions").and_then(Value::as_u64).unwrap_or(0),
         running: running_of(&v),
+        closing: closing_of(&v),
     })
 }
 
@@ -657,6 +688,36 @@ mod tests {
         assert_eq!(old.running, None);
         let none = parse_health(r#"{"ok":true,"version":"0.1.0","running":null}"#).unwrap();
         assert_eq!(none.running, None);
+    }
+
+    /// w8j-quit-wait (W8i-cm-quitwait): `/health.closing` while the daemon closes after Quit:
+    /// what it finishes and the closing window's words; all null once nothing is left; absent
+    /// from a daemon that is not closing and from an older one.
+    #[test]
+    fn health_reads_what_a_closing_daemon_finishes() {
+        let push = parse_health(
+            r#"{"ok":true,"version":"1.1.0","closing":{"finishing":"push","line":"Finishing a push to GitHub; Forerunner quits when it is done.","quitNow":"Quitting now stops the push: your work stays on this computer, and your next Start pushes it."}}"#,
+        )
+        .unwrap();
+        let closing = push.closing.expect("closing");
+        assert_eq!(closing.finishing.as_deref(), Some("push"));
+        assert_eq!(
+            closing.line,
+            "Finishing a push to GitHub; Forerunner quits when it is done."
+        );
+        assert_eq!(
+            closing.quit_now,
+            "Quitting now stops the push: your work stays on this computer, and your next Start pushes it."
+        );
+        assert!(closing.waits());
+        let done = parse_health(
+            r#"{"ok":true,"version":"1.1.0","closing":{"finishing":null,"line":null,"quitNow":null}}"#,
+        )
+        .unwrap();
+        assert_eq!(done.closing, Some(Closing::default()));
+        assert!(!done.closing.unwrap().waits());
+        let open = parse_health(r#"{"ok":true,"version":"1.1.0"}"#).unwrap();
+        assert_eq!(open.closing, None);
     }
 
     #[test]

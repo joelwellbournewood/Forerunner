@@ -454,8 +454,9 @@ them as you left them; an open file or task stays on its own tab.
   its dialog says only "Drops it." and the line only "Cancelled". A Cancel from the first moment
   a task reads **Being reviewed** stops the review at once: the critic makes no further call).
   If you quit Forerunner while a task is **Being reviewed**, it reads **Ready** when you open it
-  again, the Inbox's Update names it ("… is ready again"), and the next **Start** runs and
-  reviews it. Every action asks for an optional **note for the agent**, which goes into the task's
+  again, the Inbox's Update names it ("… keeps its work on this computer; your next Start
+  reviews it without running it again."; "… is ready again" when nothing of its work was kept),
+  and the next **Start** reviews it. Every action asks for an optional **note for the agent**, which goes into the task's
   next brief once (for a cancelled task, once you reopen it); with the field left empty the
   agent is told nothing (the button you pressed is not passed on as your words). Two tasks with
   the same title are named apart in Chat by what tells them apart: "Write the guide #17", "Write
@@ -1930,6 +1931,15 @@ After Quit nothing of Forerunner runs, so you can delete the install folder or i
 version. If you open Forerunner again while it is quitting, it waits until everything has
 stopped and then starts afresh.
 
+When Quit comes while Forerunner pushes a task's work to GitHub, it finishes that first. A small
+window says so ("Finishing a push to GitHub; Forerunner quits when it is done.") and closes when
+it is done. Its **Quit now** stops the push at once: the work stays on this computer, and your
+next Start pushes it and opens its pull request without running the task again. Nothing says the
+work was pushed until it was. The same goes for a sync with GitHub: the Projects mirror updating
+a project's board, and the pull request that takes work out after you answered **Take this work
+out** in the Inbox. The window says "Finishing a sync with GitHub; Forerunner quits when it is
+done.", and its **Quit now** leaves that sync for the next start.
+
 ## Voice, phone and email
 
 Push-to-talk voice chat with read-back confirmation, the Android app for approvals and remote
@@ -2663,3 +2673,22 @@ is ready)."
 - On the **Docs** tab, the Status row says where your project's status is written before the
   first session, without a "missing" mark, and once it is on GitHub it has **Open on GitHub**,
   which opens the status issue.
+
+### Quit finishes a push first (2026-12-04)
+
+- When you quit while Forerunner pushes a task's work to GitHub, it finishes that first. A small
+  window says what it waits for ("Finishing a push to GitHub; Forerunner quits when it is
+  done.") and closes when it is done; Forerunner then quits.
+- A sync with GitHub is finished first the same way: the Projects mirror updating a project's
+  board, and the pull request that takes work out after you answered **Take this work out** in
+  the Inbox (also when you answered just before you quit). The window then says "Finishing a
+  sync with GitHub; Forerunner quits when it is done."; **Quit now** stops the sync, and
+  Forerunner syncs again when it starts.
+- **Quit now** in that window stops the push at once and says what that leaves: the work stays
+  on this computer, and your next Start pushes it and opens its pull request without running
+  the task again. The Last result, the task's row, the Inbox and Chat never say the work was
+  pushed or its pull request opened until it was.
+- When you open Forerunner again after such a Quit (or after it closed while a task's work was
+  being pushed or reviewed), the Inbox's Update says so: 'Your last session was interrupted when
+  Forerunner closed. "Style the page" keeps its work on this computer; your next Start reviews it
+  without running it again.' Before, it said "Nothing was left half done."

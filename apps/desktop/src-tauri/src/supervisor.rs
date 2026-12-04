@@ -17,7 +17,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::daemon::{
-    DaemonClient, DaemonFile, Health, HealthError, daemon_file_path, is_fresh, read_daemon_file,
+    Closing, DaemonClient, DaemonFile, Health, HealthError, daemon_file_path, is_fresh,
+    read_daemon_file,
 };
 use crate::env::Env;
 use crate::install::FrCommand;
@@ -303,7 +304,9 @@ pub async fn stop_process(pid: u32, client: &DaemonClient) -> Result<(), String>
     }
 }
 
-/// How long Quit waits for the daemon to go after `POST /shutdown` before it ends the tree.
+/// How long Quit waits for the daemon to go after `POST /shutdown` before it ends the tree,
+/// counted from when the daemon no longer finishes a push or a sync (w8j-quit-wait: while
+/// `/health.closing` says it does, Quit waits as long as it takes, with Quit now).
 pub const QUIT_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long Quit waits after ending the tree for `/health` to stop answering, and how long the
 /// process the shell started gets after a TERM before it is killed.
@@ -416,6 +419,82 @@ fn run_stop(program: &str, args: &[String]) -> Result<(), String> {
     }
 }
 
+/// w8j-quit-wait (W8i-cm-quitwait): what Quit shows while the daemon finishes a push to GitHub
+/// or a sync with GitHub before it ends (`/health.closing`, in the daemon's words), and the
+/// person's Quit now. The tray's Quit passes the closing window (`actions.rs`).
+pub trait QuitWait: Send + Sync {
+    /// The daemon finishes this now (`Some`), or nothing any more (`None`).
+    fn finishing(&self, closing: Option<&Closing>);
+    /// The person chose Quit now: the wait ends and the daemon is ended.
+    fn quit_now(&self) -> bool;
+}
+
+/// Nothing to show and no Quit now (the cases that wait for no closing window).
+#[cfg(test)]
+pub struct NothingShown;
+
+#[cfg(test)]
+impl QuitWait for NothingShown {
+    fn finishing(&self, _closing: Option<&Closing>) {}
+    fn quit_now(&self) -> bool {
+        false
+    }
+}
+
+/// How the wait after `POST /shutdown` ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum QuitWaitEnd {
+    /// `/health` stopped answering: the daemon ended by itself.
+    Gone,
+    /// It still answered `timeout` after it last finished something (or after the request).
+    TimedOut,
+    /// The person chose Quit now while it finished a push or a sync.
+    QuitNow,
+}
+
+/// Wait for the daemon to go after `POST /shutdown`. While `/health.closing` says it finishes
+/// a push or a sync, `wait` shows it and the wait has no end but the person's Quit now; once it
+/// says nothing more (or never did: an older daemon), the daemon has `timeout` to go.
+async fn wait_while_closing(
+    client: &DaemonClient,
+    wait: &dyn QuitWait,
+    timeout: Duration,
+) -> QuitWaitEnd {
+    let mut idle_since = Instant::now();
+    let mut shown: Option<Closing> = None;
+    let end = loop {
+        if wait.quit_now() {
+            break QuitWaitEnd::QuitNow;
+        }
+        let Ok(health) = client.health().await else {
+            break QuitWaitEnd::Gone;
+        };
+        let now = health.closing.filter(Closing::waits);
+        if now != shown {
+            if let Some(c) = &now {
+                log::info!(
+                    "Quit waits: the daemon finishes a {}",
+                    c.finishing.as_deref().unwrap_or("task")
+                );
+            }
+            wait.finishing(now.as_ref());
+            shown = now;
+            // The time to go counts from here: it finished, or it began to finish something.
+            idle_since = Instant::now();
+        }
+        if shown.is_some() {
+            idle_since = Instant::now();
+        } else if idle_since.elapsed() > timeout {
+            break QuitWaitEnd::TimedOut;
+        }
+        tokio::time::sleep(POLL).await;
+    };
+    if shown.is_some() {
+        wait.finishing(None);
+    }
+    end
+}
+
 async fn wait_until_gone(client: &DaemonClient, budget: Duration) -> bool {
     let started = Instant::now();
     while client.health().await.is_ok() {
@@ -433,10 +512,27 @@ async fn wait_until_gone(client: &DaemonClient, budget: Duration) -> bool {
 /// unrelated process that reused its pid. The process the shell started (`child_pid`) is its
 /// own child, so it is ended whatever its state (U-062): when nothing answers because there is
 /// no `daemon.json` yet (the splash) or because the daemon hangs.
+///
+/// w8j-quit-wait (W8i-cm-quitwait): while the daemon finishes a push to GitHub or a sync with
+/// GitHub (`/health.closing`), `wait` shows it and Quit waits for it, however long, until the
+/// person chooses Quit now; `QUIT_TIMEOUT` counts from when it finishes nothing more. Before,
+/// the tree was ended 15 s after `POST /shutdown` whatever was in flight.
 pub async fn stop_for_quit(
     client: Option<&DaemonClient>,
     file_pid: Option<u32>,
     child_pid: Option<u32>,
+    wait: &dyn QuitWait,
+) -> QuitOutcome {
+    stop_for_quit_within(client, file_pid, child_pid, wait, QUIT_TIMEOUT).await
+}
+
+/// `stop_for_quit` with the time the daemon has to go once it finishes nothing more.
+async fn stop_for_quit_within(
+    client: Option<&DaemonClient>,
+    file_pid: Option<u32>,
+    child_pid: Option<u32>,
+    wait: &dyn QuitWait,
+    timeout: Duration,
 ) -> QuitOutcome {
     let answering = match client {
         Some(c) => c.health().await.is_ok(),
@@ -458,13 +554,16 @@ pub async fn stop_for_quit(
     };
     match client.post_json("/shutdown", &serde_json::json!({})).await {
         Ok((status, _)) if (200..300).contains(&status) => {
-            if wait_until_gone(client, QUIT_TIMEOUT).await {
-                return QuitOutcome::Stopped;
+            match wait_while_closing(client, wait, timeout).await {
+                QuitWaitEnd::Gone => return QuitOutcome::Stopped,
+                QuitWaitEnd::TimedOut => log::warn!(
+                    "the daemon still answers {} ms after POST /shutdown (or after it finished what Quit waited for); ending it",
+                    timeout.as_millis()
+                ),
+                QuitWaitEnd::QuitNow => log::warn!(
+                    "Quit now: ending the daemon while it finishes; a push it kept is pushed at the next Start"
+                ),
             }
-            log::warn!(
-                "the daemon still answers {} s after POST /shutdown; ending it",
-                QUIT_TIMEOUT.as_secs()
-            );
         }
         Ok((status, _)) => log::warn!("POST /shutdown answered {status}; ending the daemon"),
         Err(e) => log::warn!("POST /shutdown failed ({e}); ending the daemon"),
@@ -644,7 +743,7 @@ mod tests {
         let (mut child, grandchild) = spawn_tree(&dir);
         let pid = child.id();
         assert_eq!(
-            stop_for_quit(None, None, Some(pid)).await,
+            stop_for_quit(None, None, Some(pid), &NothingShown).await,
             QuitOutcome::Forced(vec![pid])
         );
         assert_tree_gone(&mut child, grandchild);
@@ -663,7 +762,8 @@ mod tests {
         let dir = temp_dir("quit-hung");
         let (mut child, grandchild) = spawn_tree(&dir);
         let pid = child.id();
-        let outcome = stop_for_quit(Some(&client), Some(u32::MAX - 7), Some(pid)).await;
+        let outcome =
+            stop_for_quit(Some(&client), Some(u32::MAX - 7), Some(pid), &NothingShown).await;
         assert_eq!(outcome, QuitOutcome::Forced(vec![pid]));
         assert_tree_gone(&mut child, grandchild);
         assert_eq!(
@@ -673,7 +773,7 @@ mod tests {
         );
         // Nothing the shell started and nothing answering: nothing to do.
         assert_eq!(
-            stop_for_quit(Some(&client), Some(u32::MAX - 7), None).await,
+            stop_for_quit(Some(&client), Some(u32::MAX - 7), None, &NothingShown).await,
             QuitOutcome::NotRunning
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -690,11 +790,177 @@ mod tests {
         let client =
             DaemonClient::new(&server.url, crate::secret::Secret::new("t")).expect("client");
         assert_eq!(
-            stop_for_quit(Some(&client), Some(u32::MAX - 7), None).await,
+            stop_for_quit(Some(&client), Some(u32::MAX - 7), None, &NothingShown).await,
             QuitOutcome::Stopped
         );
         let seen = server.seen();
         assert_eq!(seen[..2], ["GET /health", "POST /shutdown"]);
+    }
+
+    /// w8j-quit-wait (W8i-cm-quitwait): what a test's closing window saw, and its Quit now.
+    #[derive(Default)]
+    struct SeenWait {
+        shown: std::sync::Mutex<Vec<Option<String>>>,
+        quit_now: std::sync::atomic::AtomicBool,
+    }
+
+    impl QuitWait for SeenWait {
+        fn finishing(&self, closing: Option<&Closing>) {
+            if let Ok(mut s) = self.shown.lock() {
+                s.push(closing.map(|c| format!("{} | {}", c.line, c.quit_now)));
+            }
+        }
+        fn quit_now(&self) -> bool {
+            self.quit_now.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    impl SeenWait {
+        fn shown(&self) -> Vec<Option<String>> {
+            self.shown.lock().map(|s| s.clone()).unwrap_or_default()
+        }
+    }
+
+    const PUSH_LINE: &str = "Finishing a push to GitHub; Forerunner quits when it is done.";
+    const PUSH_QUIT_NOW: &str = "Quitting now stops the push: your work stays on this computer, and your next Start pushes it.";
+
+    /// `/health` of a daemon that closes: finishing a push, or nothing any more.
+    fn closing_health(push: bool) -> String {
+        let closing = if push {
+            format!(r#"{{"finishing":"push","line":"{PUSH_LINE}","quitNow":"{PUSH_QUIT_NOW}"}}"#)
+        } else {
+            r#"{"finishing":null,"line":null,"quitNow":null}"#.to_string()
+        };
+        format!(
+            r#"{{"ok":true,"version":"1.1.0","platform":"linux","killActive":false,"activeSessions":0,"closing":{closing}}}"#
+        )
+    }
+
+    /// Poll `done` every 10 ms; a case's own event, bounded at 20 s with what it waited for.
+    async fn until(what: &str, done: impl Fn() -> bool) {
+        let started = Instant::now();
+        while !done() {
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "waited 20 s for {what}"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
+    /// w8j-quit-wait (W8i-cm-quitwait): while the daemon says it finishes a push, Quit waits
+    /// past the time a daemon has to go (here 300 ms, `QUIT_TIMEOUT` in the app), shows the
+    /// daemon's line and what Quit now leaves, then lets it end by itself once the push is
+    /// done: nothing is ended. Before, Quit ended the tree `QUIT_TIMEOUT` after `/shutdown`
+    /// whatever was in flight.
+    #[tokio::test]
+    async fn quit_waits_while_the_daemon_finishes_a_push_and_shows_what_it_waits_for() {
+        use crate::test_http::{Route, TestServer};
+        use std::sync::{Arc, Mutex};
+        let health = Arc::new(Mutex::new(closing_health(true)));
+        let server = TestServer::start(vec![
+            Route::live("GET", "/health", 200, health.clone()),
+            Route::json(
+                "POST",
+                "/shutdown",
+                202,
+                r#"{"stopping":true,"finishing":"push"}"#,
+            ),
+        ]);
+        let client =
+            DaemonClient::new(&server.url, crate::secret::Secret::new("t")).expect("client");
+        let wait = SeenWait::default();
+        let drive = async {
+            until("the closing window to show the push", || {
+                !wait.shown().is_empty()
+            })
+            .await;
+            // Four more polls, each POLL (250 ms) apart: well past the 300 ms a daemon has to go.
+            let polled = server.count("GET /health");
+            until("four more polls of /health", || {
+                server.count("GET /health") >= polled + 4
+            })
+            .await;
+            // The push is done; the daemon ends.
+            if let Ok(mut h) = health.lock() {
+                *h = closing_health(false);
+            }
+            until("the closing window to close", || wait.shown().len() >= 2).await;
+            server.close();
+        };
+        let (outcome, ()) = tokio::join!(
+            stop_for_quit_within(Some(&client), None, None, &wait, Duration::from_millis(300)),
+            drive
+        );
+        assert_eq!(outcome, QuitOutcome::Stopped);
+        assert_eq!(
+            wait.shown(),
+            vec![Some(format!("{PUSH_LINE} | {PUSH_QUIT_NOW}")), None]
+        );
+        assert_eq!(server.count("POST /shutdown"), 1);
+    }
+
+    /// w8j-quit-wait (W8i-cm-quitwait): Quit now in the closing window ends the wait while the
+    /// daemon still finishes its push; the daemon is then ended as one that does not go (here
+    /// no pid is known, so nothing is: the case never ends a process).
+    #[tokio::test]
+    async fn quit_now_ends_the_wait_for_a_push() {
+        use crate::test_http::{Route, TestServer};
+        use std::sync::{Arc, Mutex};
+        let health = Arc::new(Mutex::new(closing_health(true)));
+        let server = TestServer::start(vec![
+            Route::live("GET", "/health", 200, health),
+            Route::json(
+                "POST",
+                "/shutdown",
+                202,
+                r#"{"stopping":true,"finishing":"push"}"#,
+            ),
+        ]);
+        let client =
+            DaemonClient::new(&server.url, crate::secret::Secret::new("t")).expect("client");
+        let wait = SeenWait::default();
+        let drive = async {
+            until("the closing window to show the push", || {
+                !wait.shown().is_empty()
+            })
+            .await;
+            wait.quit_now
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        };
+        let (outcome, ()) = tokio::join!(
+            stop_for_quit_within(Some(&client), None, None, &wait, QUIT_TIMEOUT),
+            drive
+        );
+        assert_eq!(
+            outcome,
+            QuitOutcome::StillRunning("daemon.json names no pid".into())
+        );
+        assert_eq!(
+            wait.shown(),
+            vec![Some(format!("{PUSH_LINE} | {PUSH_QUIT_NOW}")), None]
+        );
+    }
+
+    /// An older daemon (no `/health.closing`) still answers after `POST /shutdown`: it has the
+    /// time a daemon has to go (here 50 ms), then is ended as before; nothing is shown.
+    #[tokio::test]
+    async fn an_older_daemon_that_does_not_go_is_ended_after_the_quit_timeout() {
+        use crate::test_http::{Route, TestServer, health_body};
+        let server = TestServer::start(vec![
+            Route::json("GET", "/health", 200, &health_body(0)),
+            Route::json("POST", "/shutdown", 202, r#"{"stopping":true}"#),
+        ]);
+        let client =
+            DaemonClient::new(&server.url, crate::secret::Secret::new("t")).expect("client");
+        let wait = SeenWait::default();
+        let outcome =
+            stop_for_quit_within(Some(&client), None, None, &wait, Duration::from_millis(50)).await;
+        assert_eq!(
+            outcome,
+            QuitOutcome::StillRunning("daemon.json names no pid".into())
+        );
+        assert!(wait.shown().is_empty());
     }
 
     /// U-065: a slow daemon is waited for. Its answer attaches; a refused connection means it

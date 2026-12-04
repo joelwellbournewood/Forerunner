@@ -154,6 +154,7 @@ import {
   PR_WAITS_REASON,
   prKeptGoneLine,
   prNumberOfUrl,
+  prOpenedAfterCutLine,
   prOpenedLine,
   prStillWaitsLine,
   prWaitsLine,
@@ -559,7 +560,17 @@ export interface TaskExecutionResult {
  * task keeps no such work.
  */
 export type WaitingPullRequest =
-  | { status: "opened"; prUrl: string; branch: string }
+  | {
+      status: "opened";
+      prUrl: string;
+      branch: string;
+      /**
+       * w8j-quit-wait (W8i-ma-quitpush): the work was kept ahead of a push that Quit or an end
+       * of the process cut short, not because GitHub did not answer: its line never says
+       * "GitHub answered" (`prOpenedAfterCutLine`).
+       */
+      cutShort?: boolean;
+    }
   | { status: "waits" }
   | { status: "none" };
 
@@ -664,6 +675,15 @@ export interface TaskExecutor {
       /** The run goes on with work its credential stopped (`lastRunCredentialStopped`). */
       continues?: boolean;
     }) => void;
+    /**
+     * w8j-quit-wait (W8i-ma-quitpush, never cut: money): keeps a finished run's result on its Run
+     * row for the review-only pass (`keepForReview`) before its work leaves for GitHub, so an end
+     * nothing here can catch during the push (Quit that does not wait for it, a power cut) leaves
+     * it: the next session reviews it with no specialist call. Called again with the result the
+     * push ended on (its pull request opened), or with null to drop what was kept (the push
+     * ended in a state of its own). Absent, or with no critic: nothing is kept.
+     */
+    keepResult?: (result: TaskExecutionResult | null) => Promise<void>;
   }): Promise<TaskExecutionResult>;
   /**
    * A task the person cancelled while it ran or was reviewed (phase C, live walk 2 C1): what
@@ -3541,6 +3561,9 @@ export class SessionRunner {
           };
           // W8c-left-1: the GitHub sections this brief carries, kept on its work run below.
           const githubBrief = kept ? {} : githubBriefFor();
+          // w8j-quit-wait (W8i-ma-quitpush): the Run row whose result the executor kept ahead
+          // of its push (`keepResult`).
+          let keptAheadRun: string | null = null;
           try {
             result =
               kept ??
@@ -3555,6 +3578,17 @@ export class SessionRunner {
                 ...(notes.length ? { notes } : {}),
                 ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
                 ...githubBrief,
+                // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
+                // its push (`keepForReview`) and drops it when the push ends in a state of its
+                // own; with no critic there is no review-only pass and nothing is kept.
+                keepResult: async (kept) => {
+                  if (!this.deps.critic) return;
+                  if (kept) {
+                    keptAheadRun = kept.runId ?? keptAheadRun;
+                    await this.keepForReview(task, kept, runItem.specialist);
+                  } else if (keptAheadRun)
+                    await this.dropKeptForReview(task.id, { runId: keptAheadRun });
+                },
                 onStarted: ({ specialist, switched, continues, sourceKind }) => {
                   const startedAt = clock.nowIso();
                   steps = steps
@@ -3799,8 +3833,14 @@ export class SessionRunner {
           // the kill switch still ends as killed; when the person's move of the task stopped
           // the run first (a cancel, then Stop now), the move is recorded before, so a
           // cancel's work is set aside as its line said.
-          const sessionStopped = controller.signal.aborted && result.outcome === "killed";
           const movedByPerson = task.status !== "in_progress" && stoppedByMove(taskController);
+          // w8j-quit-wait (W8i-cm-quitwait): Quit (or Stop all) waited for the run's push, which
+          // went through after the stop gave the task back: the session was stopped all the
+          // same, never "moved while it ran". Its result is kept for the review the stop cut
+          // (`keepResult`), which the next Start runs with no specialist call.
+          const sessionStopped =
+            controller.signal.aborted &&
+            (result.outcome === "killed" || (task.status !== "in_progress" && !movedByPerson));
           if (sessionStopped && !movedByPerson)
             throw new ForerunnerError("killed", "session stopped during task");
           runningTask = null;
@@ -5893,7 +5933,10 @@ export class SessionRunner {
    * review ran. A failure only leaves it there: the next pass still checks the attempt and the
    * work before it takes it (`reviewOnlyResult`).
    */
-  private async dropKeptForReview(taskId: string, result: TaskExecutionResult): Promise<void> {
+  private async dropKeptForReview(
+    taskId: string,
+    result: Pick<TaskExecutionResult, "runId">,
+  ): Promise<void> {
     if (!result.runId) return;
     try {
       const run = await this.deps.store.run.get(result.runId);
@@ -6330,7 +6373,10 @@ export class SessionRunner {
         title: task.title,
         kind: "pull_request_opened",
         prUrl: r.prUrl,
-        line: prOpenedLine(task.title, prNumberOfUrl(r.prUrl)),
+        line: (r.cutShort ? prOpenedAfterCutLine : prOpenedLine)(
+          task.title,
+          prNumberOfUrl(r.prUrl),
+        ),
       });
       return "opened";
     }

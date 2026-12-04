@@ -280,8 +280,10 @@ describe("w8h-own-devices-rest, wave 8: a hard end during the critic's review ne
     const b = await w.compose(second.provider, { recoverSessions: true });
     const back = await b.rt.store.task.mustGet(task.id);
     expect([back.status, back.attempt]).toEqual(["ready", 0]);
+    // w8j-quit-wait: the task's work is kept on this computer for its review, and the result says
+    // what the next Start does with it (before: '"X" is ready again.', which said nothing of it).
     expect((await b.req(`/sessions/${sessionId}`)).body.summary).toBe(
-      `Interrupted: Forerunner closed while this session ran. "${TITLE}" is ready again.`,
+      `Interrupted: Forerunner closed while this session ran. "${TITLE}" keeps its work on this computer; your next Start reviews it without running it again.`,
     );
 
     const lines = await startAndWait(b, project.id);

@@ -1891,8 +1891,19 @@ ADR 0094: `actions::quit` reads `/health` right then (`sessions_running_now`; th
 can be 10 s old, U-077) and asks first while sessions run (`quit_confirm_text`), sets
 `ShellState.quitting` so the daemon's exit triggers no restart or
 dialog, hides the windows, then `supervisor::stop_for_quit`: `POST /shutdown`, wait up to 15 s
-for `/health` to stop answering, else end `quit_targets` (the `daemon.json` pid and the spawned
-pid, each once; `taskkill /T /F` on Windows, `kill -TERM` elsewhere) while it still answers.
+(`QUIT_TIMEOUT`) for `/health` to stop answering, else end `quit_targets` (the `daemon.json` pid
+and the spawned pid, each once; `taskkill /T /F` on Windows, `kill -TERM` elsewhere) while it
+still answers. Quit waits for a push or a sync (w8j-quit-wait, W8i-cm-quitwait): while
+`/health.closing` says the daemon finishes a push to GitHub or a sync with GitHub
+(`daemon::Closing`, `waits()`), `wait_while_closing` has no time limit and shows the daemon's
+words through a `QuitWait`: in the app the closing window (`actions::ClosingWindow`,
+`windows::show_closing`, served by the `frshell` protocol at `/closing` from
+`ShellState.closing_words`: the line, what quitting now leaves, and a Quit now link), gone once
+it finishes nothing more (`close_closing`); `QUIT_TIMEOUT` counts from then. Quit now
+(`windows::quit_now_link`, caught by the window's navigation handler and never loaded) sets
+`ShellState.quit_now`, and the wait ends: the daemon is ended as one that does not go (its push
+is cut; the work stays kept on this computer and the next Start pushes it, runtime.md). An older
+daemon (no `closing`) keeps the 15 s.
 When nothing answers (no `daemon.json` yet during the splash, or a daemon that hangs) the
 process the shell started is still ended with everything under it (U-062,
 `supervisor::end_own_tree`: `taskkill /T /F`; on Unix `kill -s TERM -- -<pid>` to its process
@@ -4266,3 +4277,33 @@ boundary:
   Club site · on your other computer, last seen at 08:00", never "works on" or "It is working".
   With the agent's recall built without this computer's device (`RecallDeps.deviceId`) the case
   fails with "the coder works on" and "It is working now.", while "# Working now" stays right.
+
+## Quit waits for a push or a sync (w8j-quit-wait, 2026-12-04)
+
+W8i-cm-quitwait: Quit (`supervisor::stop_for_quit`) reads `/health.closing` after `POST /shutdown`
+(`daemon::Closing`: `finishing`, `line`, `quit_now`). While the daemon finishes a push to GitHub
+or a sync with GitHub, the wait has no time limit and the closing window (`windows::CLOSING`, a
+480x240 window like the splash, no script, the daemon's words escaped as text by `html_text`)
+says "Finishing a push to GitHub; Forerunner quits when it is done." with "Quitting now stops the
+push: your work stays on this computer, and your next Start pushes it." and a Quit now link. The
+link (`quit-now`, relative, so `frshell://localhost/quit-now` or `http://frshell.localhost/
+quit-now` on Windows) is caught by the window's `on_navigation` (`quit_now_link`), which sets
+`ShellState.quit_now` and writes "Quitting now." in the window; the window loads nothing but its
+own page (`closing_page`). Once the daemon finishes nothing more the window goes and the daemon
+has `QUIT_TIMEOUT` (15 s) to end by itself, as before. Before, the shell ended the daemon 15 s
+after `POST /shutdown` whatever was in flight and said nothing. Tests (cargo):
+`supervisor::tests::quit_waits_while_the_daemon_finishes_a_push_and_shows_what_it_waits_for`
+(a `/health` the case changes, `test_http::Route::live`, past the time a daemon has to go; the
+daemon ends by itself, nothing is ended), `quit_now_ends_the_wait_for_a_push`,
+`an_older_daemon_that_does_not_go_is_ended_after_the_quit_timeout`,
+`daemon::tests::health_reads_what_a_closing_daemon_finishes`,
+`windows::tests::the_closing_window_says_what_quit_waits_for_and_offers_quit_now` and
+`quit_now_is_the_closing_windows_own_link`.
+
+fixup-w8j-quit-wait (no shell change): an approvals sync under way when Quit comes (an answer in
+the Inbox) keeps the daemon answering with `finishing: null` until it is done, at most 8 s
+(`HELD_AT_MOST_MS`, runtime.md "Quit waits for the approvals sync under way"), well inside
+`QUIT_TIMEOUT`; while its Take this work out pushes and opens its pull request, `/health` says
+`sync`, so the closing window shows "Finishing a sync with GitHub; ..." and Quit now. The fake
+daemon's `finishing` stands for the same. Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
+wave 8 (fixup)".

@@ -1,8 +1,9 @@
 //! A small HTTP/1.1 server on 127.0.0.1 for the shell's unit tests (tests only): canned answers
 //! per route, an answer after a delay, a connection that is accepted and never answered (a hung
-//! daemon), and a server that stops listening once it answered a route (a daemon that exits
-//! after `POST /shutdown`). Only std; one thread per connection; every answer closes the
-//! connection so the client never reuses one.
+//! daemon), a server that stops listening once it answered a route (a daemon that exits
+//! after `POST /shutdown`), an answer the test changes while it runs (a closing daemon's
+//! `/health`, `Route::live`) and a server the test stops (`TestServer::close`). Only std; one
+//! thread per connection; every answer closes the connection so the client never reuses one.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -25,6 +26,8 @@ pub struct Route {
     pub hang: bool,
     /// Stop listening once this route was answered: later connections are refused.
     pub then_close: bool,
+    /// The body is read from here at each answer, so the test can change it meanwhile.
+    pub live: Option<Arc<Mutex<String>>>,
 }
 
 impl Route {
@@ -37,6 +40,21 @@ impl Route {
             delay: Duration::ZERO,
             hang: false,
             then_close: false,
+            live: None,
+        }
+    }
+
+    /// An answer whose body the test changes while the server runs (w8j-quit-wait: `/health`
+    /// of a daemon that finishes a push, then nothing).
+    pub fn live(
+        method: &'static str,
+        path: &'static str,
+        status: u16,
+        body: Arc<Mutex<String>>,
+    ) -> Self {
+        Self {
+            live: Some(body),
+            ..Self::json(method, path, status, "")
         }
     }
 
@@ -101,6 +119,16 @@ impl TestServer {
     pub fn seen(&self) -> Vec<String> {
         self.requests.lock().map(|r| r.clone()).unwrap_or_default()
     }
+
+    /// How many requests "METHOD /path" were read so far.
+    pub fn count(&self, request: &str) -> usize {
+        self.seen().iter().filter(|r| r.as_str() == request).count()
+    }
+
+    /// Stop listening now (the daemon exits): later connections are refused.
+    pub fn close(&self) {
+        self.stop.store(true, Ordering::SeqCst);
+    }
 }
 
 impl Drop for TestServer {
@@ -147,11 +175,15 @@ fn serve(mut stream: TcpStream, routes: &[Route], reqs: &Mutex<Vec<String>>, sto
     }
     std::thread::sleep(route.delay);
     let reason = if route.status < 300 { "OK" } else { "Error" };
+    let body = match &route.live {
+        Some(live) => live.lock().map(|b| b.clone()).unwrap_or_default(),
+        None => route.body.clone(),
+    };
     let answer = format!(
         "HTTP/1.1 {} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         route.status,
-        route.body.len(),
-        route.body
+        body.len(),
+        body
     );
     let _ = stream.write_all(answer.as_bytes());
     let _ = stream.flush();

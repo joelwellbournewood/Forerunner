@@ -112,11 +112,21 @@ pub fn opener_plugin<R: tauri::Runtime>() -> impl tauri::plugin::Plugin<R> {
         .build::<R>()
 }
 
+/// The shell's own pages (`frshell`): the splash, and the closing window while Quit waits for
+/// the daemon to finish a push or a sync (w8j-quit-wait), with the words the shell holds now.
 fn splash_response(
-    _ctx: tauri::UriSchemeContext<'_, tauri::Wry>,
-    _req: tauri::http::Request<Vec<u8>>,
+    ctx: tauri::UriSchemeContext<'_, tauri::Wry>,
+    req: tauri::http::Request<Vec<u8>>,
 ) -> tauri::http::Response<Vec<u8>> {
-    let html = windows::splash_html().into_bytes();
+    let html = if req.uri().path() == windows::CLOSING_PATH {
+        let state = actions::shared(ctx.app_handle());
+        let words = state::lock(&state).closing_words.clone();
+        let (line, quit_now) = words.unwrap_or_default();
+        windows::closing_html(&line, &quit_now)
+    } else {
+        windows::splash_html()
+    }
+    .into_bytes();
     tauri::http::Response::builder()
         .status(200)
         .header("Content-Type", "text/html; charset=utf-8")

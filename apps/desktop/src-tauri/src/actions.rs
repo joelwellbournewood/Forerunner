@@ -10,8 +10,8 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::daemon::{
-    self, AttachDecision, DaemonClient, DaemonFile, Health, daemon_file_path, error_message,
-    read_daemon_file,
+    self, AttachDecision, Closing, DaemonClient, DaemonFile, Health, daemon_file_path,
+    error_message, read_daemon_file,
 };
 use crate::dirs::Platform;
 use crate::env::ProcessEnv;
@@ -25,9 +25,9 @@ use crate::state::{
     Busy, EmailAction, SharedState, StreamMode, begin_bootstrap, lock, record_child,
 };
 use crate::supervisor::{
-    EXTERNAL_GRACE, POLL, QUIT_CHILD_WAIT, QuitOutcome, SlowWait, daemon_log_path, end_own_tree,
-    spawn_daemon, stop_for_quit, stop_process, wait_for_answer, wait_for_daemon, wait_for_external,
-    watch_exit,
+    EXTERNAL_GRACE, POLL, QUIT_CHILD_WAIT, QuitOutcome, QuitWait, SlowWait, daemon_log_path,
+    end_own_tree, spawn_daemon, stop_for_quit, stop_process, wait_for_answer, wait_for_daemon,
+    wait_for_external, watch_exit,
 };
 use crate::{events, tray, windows};
 
@@ -589,10 +589,14 @@ async fn finish_quit(app: AppHandle) {
     // Read after `quitting` was set: a start racing Quit either recorded its child before (it
     // is ended here) or sees `quitting` and ends its own (`state::record_child`).
     let child_pid = lock(&state).child_pid;
-    match stop_for_quit(client.as_ref(), file_pid, child_pid).await {
+    // w8j-quit-wait (W8i-cm-quitwait): while the daemon finishes a push or a sync, one small
+    // window says so in its words, with Quit now; Quit waits for it.
+    let waiting = ClosingWindow { app: app.clone() };
+    match stop_for_quit(client.as_ref(), file_pid, child_pid, &waiting).await {
         QuitOutcome::StillRunning(why) => log::error!("Quit could not stop the daemon: {why}"),
         outcome => log::info!("Quit: daemon {outcome:?}"),
     }
+    windows::close_closing(&app);
     // Whatever the daemon said, the process the shell started must be gone too (U-062).
     end_child_if_left(&state).await;
     if lock(&state).relaunch_after_quit {
@@ -601,6 +605,25 @@ async fn finish_quit(app: AppHandle) {
     } else {
         log::info!("quit from the tray; the shell ends");
         app.exit(0);
+    }
+}
+
+/// w8j-quit-wait (W8i-cm-quitwait): Quit's closing window: shown with the daemon's words while
+/// it finishes a push to GitHub or a sync with GitHub, gone once it finishes nothing more; its
+/// Quit now link ends the wait (`windows::show_closing`).
+struct ClosingWindow {
+    app: AppHandle,
+}
+
+impl QuitWait for ClosingWindow {
+    fn finishing(&self, closing: Option<&Closing>) {
+        match closing {
+            Some(c) => windows::show_closing(&self.app, &c.line, &c.quit_now),
+            None => windows::close_closing(&self.app),
+        }
+    }
+    fn quit_now(&self) -> bool {
+        lock(&shared(&self.app)).quit_now
     }
 }
 
