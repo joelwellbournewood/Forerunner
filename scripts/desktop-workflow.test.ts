@@ -108,6 +108,14 @@ describe("w8j-carried-rest, wave 8: a red Desktop app run has no installers (W8i
     expect(windowJob).toContain("name: build-windows-latest");
   });
 
+  // sk-carried-nc (W8j-rvcr-testingdoc): testing.md's steps of the window job name the artifact
+  // the job downloads; before, they named `desktop-windows-latest`, which exists only after it.
+  it("testing.md says the window check downloads build-windows-latest, the artifact it reads", () => {
+    const testing = readFileSync(join(REPO, "docs", "maintainers", "testing.md"), "utf8");
+    const step = testing.match(/1\. downloads the MSI the build job uploaded \(`([^`]+)`/);
+    expect(step?.[1]).toBe("build-windows-latest");
+  });
+
   it("job installers needs build, ui-unit and window, runs only when all passed, and hands over desktop-<os>", () => {
     expect(installers, "no job installers in desktop.yml").not.toBe("");
     expect(needsOf(installers)).toEqual(["build", "ui-unit", "window"]);

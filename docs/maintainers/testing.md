@@ -3103,8 +3103,9 @@ shell opens links, files and windows its own way, and the owner's "Clicking PR d
 was a bug only the shell had (tauri-plugin-opener's page script cancelled the `target="_blank"`
 click and the ACL refused its `open_url`; `apps.md`, "How a link leaves the app"). The job:
 
-1. downloads the MSI the build job uploaded (`desktop-windows-latest`) and installs it into
-   Program Files;
+1. downloads the MSI the build job uploaded (`build-windows-latest`; the `installers` job renames
+   it `desktop-windows-latest` only once this job and the others passed, W8i-rv8-redinstallers)
+   and installs it into Program Files;
 2. copies the stand-in model (`testenv/package.json`, `testenv/src/bench`, `testenv/src/provider`)
    into `<install>\runtime\testenv\` (`installStandIn`): `fr daemon --provider bench` loads it
    from there (`BENCH_ENTRY` in `packages/runtime/src/cli/main.ts`) and refuses to start without
