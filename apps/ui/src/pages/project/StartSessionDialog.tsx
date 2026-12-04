@@ -1,6 +1,6 @@
 import { monthRefusalSentence } from "@forerunner/runtime/daemon/month-words";
 import { oversizedPlanClause } from "@forerunner/runtime/daemon/oversize-words";
-import { opensWaitingSentence } from "@forerunner/runtime/session/github-wait";
+import { opensAlsoSentence, opensWaitingSentence } from "@forerunner/runtime/session/github-wait";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { describeError, type StartCheckView, type StartSessionView } from "../../api/client.ts";
@@ -169,12 +169,16 @@ export function planSentence(check: StartCheckView): string | null {
   const [first, ...rest] = check.runnable;
   // w8g-start-money (W8g-ghw-B3): with nothing else to run, a Start still opens the pull
   // requests of accepted work kept on this computer while GitHub did not answer, at no cost.
-  const opens = check.pullRequestsWaiting ?? [];
-  if (!first && !big && opens.length > 0) return opensWaitingSentence(opens.map((p) => p.title));
-  if (!first) return big ? oversizedPlanClause(big.title, true, big.comesAfter ?? []) : null;
+  const opens = (check.pullRequestsWaiting ?? []).map((p) => p.title);
+  if (!first && !big && opens.length > 0) return opensWaitingSentence(opens);
+  // w8j-start-truth (W8i-ma-dialogopens): beside the work it runs, the session's start opens
+  // them too; the dialog names them as the header and Next do (before, only the work was said).
+  const also = opens.length > 0 ? ` ${opensAlsoSentence(opens)}` : "";
+  if (!first)
+    return big ? `${oversizedPlanClause(big.title, true, big.comesAfter ?? [])}${also}` : null;
   const head = `This session runs "${first.title}" (${about([first])})`;
   const now = rest.length > 0 ? ` and ${rest.length} more (${about(rest)})` : "";
-  if (big) return `${head}${now}, ${oversizedPlanClause(big.title, false)}.`;
+  if (big) return `${head}${now}, ${oversizedPlanClause(big.title, false)}.${also}`;
   const runs =
     check.later.length === 0
       ? `${head}${now}`
@@ -183,7 +187,7 @@ export function planSentence(check: StartCheckView): string | null {
   const beyond = check.laterBeyond?.length ?? 0;
   const wait =
     beyond === 0 ? "" : `; ${beyond} more ${beyond === 1 ? "waits" : "wait"} for a later Start`;
-  return `${runs}${wait}.`;
+  return `${runs}${wait}.${also}`;
 }
 
 /**
@@ -316,6 +320,31 @@ export function budgetProblem(text: string, monthLeft: MoneyLike | null): string
 }
 
 /**
+ * w8j-start-truth (W8i-ma-prefillwait): the budget field's first hint sentence (with its space),
+ * true of what the field holds: the default while it is being filled in ("Filling in the
+ * project's default…"), filled in, emptied by the person (the session then runs with it) or
+ * beside another figure typed. Continue's figure is filled in at once and is all it goes on with.
+ */
+export function budgetHint(o: {
+  continues: boolean;
+  budget: string;
+  touched: boolean;
+  filledChf: number | null;
+}): string {
+  const empty = !o.budget.trim();
+  if (o.continues)
+    return empty
+      ? "Left empty, it goes on with what is left of that session's budget, never more. "
+      : o.touched
+        ? "It goes on with what is left of that session's budget, never more. "
+        : "What is left of that session's budget is filled in: it goes on with that, never more. ";
+  if (!o.touched)
+    return empty ? "Filling in the project's default… " : "The project's default is filled in. ";
+  if (empty) return "Left empty, the session runs with the project's default. ";
+  return o.filledChf !== null ? `The project's default is ${chfWords(o.filledChf)}. ` : "";
+}
+
+/**
  * Start a session for the project -> POST /sessions. Says first what the session will do, with
  * the real default budget filled in; refuses a start that would do nothing with the reason and
  * the button that unblocks it; after Start the person stays where they were (design §3.6).
@@ -385,14 +414,18 @@ export function StartSessionDialog({
     if (!open && rateRef) setRateRef(null);
   }, [open, data, rateRef]);
   // The real default, filled in once it is known (design §3.6: "CHF 5.00", never a hidden one).
+  // w8j-start-truth (W8i-ma-prefillwait, never cut): Continue's figure is the dialog's own (what
+  // is left of that session's budget), filled in at once; the project's default comes with the
+  // daemon's first start check, which can wait up to 5 s for GitHub, and the hint says it is
+  // being filled in until it is (before, "The project's default is filled in." stood beside an
+  // empty field). The default filled in is kept to name it beside another figure typed.
+  const [filledChf, setFilledChf] = useState<number | null>(null);
   useEffect(() => {
-    if (open && data && !budgetTouched && !budget)
-      setBudget(
-        formatAmount(continues ? continues.budget.chfMicro : data.sessionBudget.chfMicro).replace(
-          /'/g,
-          "",
-        ),
-      );
+    if (!open || budgetTouched || budget) return;
+    const chf = continues ? continues.budget.chfMicro : (data?.sessionBudget.chfMicro ?? null);
+    if (chf === null) return;
+    setBudget(formatAmount(chf).replace(/'/g, ""));
+    setFilledChf(chf);
   }, [open, data, budgetTouched, budget, continues]);
   // w8f-words-fake (W8h-st5-refusedstarted, never cut): while the dialog stays open after a
   // Start, it follows that session; once it stopped (a refused key: it stops to wait for a new
@@ -422,6 +455,7 @@ export function StartSessionDialog({
       setStartedId(null);
       setBudget("");
       setBudgetTouched(false);
+      setFilledChf(null);
       setNote("");
       setError(null);
       setCancelled(null);
@@ -650,11 +684,12 @@ export function StartSessionDialog({
             ) : null}
             <Field
               label="Session budget (CHF)"
-              hint={`${
-                continues
-                  ? "What is left of that session's budget is filled in: it goes on with that, never more."
-                  : "The project's default is filled in."
-              } The session stops when it is used; a fifth is kept for reviews.${
+              hint={`${budgetHint({
+                continues: !!continues,
+                budget,
+                touched: budgetTouched,
+                filledChf,
+              })}The session stops when it is used; a fifth is kept for reviews.${
                 data?.monthLeft ? ` Left this month: ${chfWords(data.monthLeft.chfMicro)}.` : ""
               }`}
             >

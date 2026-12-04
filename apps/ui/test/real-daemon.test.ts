@@ -156,6 +156,7 @@ import {
 } from "../src/pages/InboxPage.tsx";
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { planningFailedLine } from "../src/pages/project/IntakeBanner.tsx";
+import { planSentence } from "../src/pages/project/StartSessionDialog.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
 import { refreshIdentity } from "../src/store/context.tsx";
 import { createStore } from "../src/store/store.ts";
@@ -45035,6 +45036,125 @@ describe("w8j-start-truth, wave 8: the header's count is what the Overview lists
       expect((await client.project(site.id)).statusLine?.text).toBe(
         "Done: all 4 tasks. 4 pull requests and the docs one wait for you to merge.",
       );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8j-start-truth, wave 8 (W8i-ma-dialogopens, never cut: a Start that does more than its dialog
+// says). On the bench, after a Redo with GitHub back, the dialog said only 'This session runs
+// "Write the about page in about.md" (about CHF 0.02).' while the session also opened the kept
+// pull request of another task (the header said "1 pull request opens later" and Next said it
+// opens at the next Start). The dialog named kept pull requests only when nothing else ran.
+describe("w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id/start-check with a ready task and a kept one: the plan names both, and the Start opens both", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-opens-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const site = await client.createProject({
+        name: "Club pages",
+        goal: "The club's pages",
+        repos: ["o/site"],
+      });
+      // A first task runs with GitHub answering: the project's place on GitHub is set up and its
+      // pull request opens.
+      const notes = await client.createTask(site.id, {
+        title: "Write the notes page in notes.md",
+        outcome: "notes.md holds the page",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      expect((await client.startSession({ agentId: rt.agent.id, projectId: site.id })).result).toBe(
+        "started",
+      );
+      await settleSessions(rt);
+      // Accepted while GitHub does not answer: its work is kept here, its pull request waits.
+      const kept = await client.createTask(site.id, {
+        title: "Write the offline note in offline.md",
+        outcome: "offline.md holds the note",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      github.off = true;
+      expect((await client.startSession({ agentId: rt.agent.id, projectId: site.id })).result).toBe(
+        "started",
+      );
+      await settleSessions(rt);
+      github.off = false;
+      expect((await client.tasks(site.id)).find((t) => t.id === kept.id)?.display?.label).toBe(
+        "Accepted · pull request opens once GitHub answers",
+      );
+      // GitHub is back and the person makes other work ready.
+      const about = await client.createTask(site.id, {
+        title: "Write the about page in about.md",
+        outcome: "about.md holds the page",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const check = await client.startCheck(site.id);
+      expect(check.runnable.map((t) => t.title)).toEqual([about.title]);
+      expect(check.pullRequestsWaiting).toEqual([{ taskId: kept.id, title: kept.title }]);
+      // The dialog's plan names both (before: only "This session runs ... (about CHF ...).").
+      const said = planSentence(check);
+      expect(said).toMatch(
+        /^This session runs "Write the about page in about\.md" \(about CHF \d+\.\d\d\)\. /,
+      );
+      expect(said).toContain(
+        'It also opens the waiting pull request of "Write the offline note in offline.md" if GitHub answers; that costs nothing.',
+      );
+      // And the Start does what it says: both pull requests open and wait for the person's Merge.
+      expect((await client.startSession({ agentId: rt.agent.id, projectId: site.id })).result).toBe(
+        "started",
+      );
+      await settleSessions(rt);
+      const waiting = (await client.projectPullRequests(site.id)).waiting
+        .filter((pr) => pr.kind === "task")
+        .map((pr) => pr.title)
+        .sort();
+      expect(waiting).toEqual([about.title, kept.title, notes.title].sort());
     } finally {
       await settleSessions(rt);
       await rt.close();

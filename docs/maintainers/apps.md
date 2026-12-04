@@ -4266,3 +4266,28 @@ boundary:
   Club site · on your other computer, last seen at 08:00", never "works on" or "It is working".
   With the agent's recall built without this computer's device (`RecallDeps.deviceId`) the case
   fails with "the coder works on" and "It is working now.", while "# Working now" stays right.
+
+## The Start dialog says only what is true (w8j-start-truth, 2026-12-04)
+
+- apps/ui/src/pages/project/StartSessionDialog.tsx `budgetHint` (W8i-ma-prefillwait, never cut):
+  the budget field's first hint sentence says what the field holds. The project's default comes
+  with the daemon's first start check, which reads GitHub first (W8h-ghw3-dialogstale) and can wait
+  up to 5 s for it; until it answers the field is empty and the hint reads "Filling in the
+  project's default…". Filled in: "The project's default is filled in."; emptied by the person:
+  "Left empty, the session runs with the project's default."; another figure typed: "The project's
+  default is CHF 5.00." (the figure filled in, kept as `filledChf`). Continue's figure (what is
+  left of that session's budget) is the dialog's own prop and is filled in at once, with no start
+  check. Before, "The project's default is filled in." stood beside an empty field while GitHub
+  hung, and beside a figure the person typed. Tests: start-truth-w8j.test.tsx (the start check
+  held as GitHub holds it, `holdStartChecks`; Continue's figure with the check held).
+- StartSessionDialog.tsx `planSentence` and runtime session/github-wait.ts `opensAlsoSentence`
+  (W8i-ma-dialogopens, never cut): beside the work a session runs, the plan names the pull
+  requests of accepted work kept on this computer while GitHub did not answer
+  (`StartCheck.pullRequestsWaiting`), which the session's start opens before its plan: 'This
+  session runs "X" (about CHF 0.02). It also opens the waiting pull request of "Y" if GitHub
+  answers; that costs nothing.' (at most three named, then "and N more"). Before, they were named
+  only when nothing else ran, so the dialog said less than the Start did while the header ("1 pull
+  request opens later") and Next said it. Tests: start-truth-w8j.test.tsx (one and two kept beside
+  a ready task); real-daemon.test.ts 'w8j-start-truth, wave 8: the Start dialog names the kept
+  pull request the Start opens beside its work' (the real start check's answer through
+  `planSentence`, then the Start opens both pull requests).

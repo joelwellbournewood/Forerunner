@@ -954,7 +954,11 @@ so its start would only end at once.
 **Start** opens a dialog that says what the session will do: "This session runs "Create
 index.html" (about CHF 0.12) and continues with up to 6 more as they become ready", or, with
 tasks that are ready now, "... and 2 more (about CHF 0.40)". The budget
-is filled in with the project's default; 0, a negative amount or more than is left of your
+is filled in with the project's default; until the dialog has read it (a few seconds while
+GitHub is slow to answer), the field is empty and its hint says "Filling in the project's
+default…". Emptied, the session runs with the default, and the hint says so; with another
+figure typed, the hint names the default beside it ("The project's default is CHF 5.00.";
+2026-12-04). 0, a negative amount or more than is left of your
 monthly cap is refused in words. "Note for this session" goes into the brief of every task the
 session runs. When nothing can run, Start is greyed out and the dialog says why in one sentence
 with the button that fixes it (Allow sessions again, Open it, Open Tasks, Set up Docker,
@@ -2557,7 +2561,10 @@ is ready)."
 - A task whose work was accepted while GitHub did not answer reads "Accepted · pull request opens
   once GitHub answers". Press Start even when nothing else is ready: the Start dialog says
   'This session opens the waiting pull request of "Write the offline note" if GitHub answers; it
-  costs nothing.' If GitHub answers, the pull request opens with no model call; if it still does
+  costs nothing.' When other work runs too, the dialog says it after what the session runs:
+  'This session runs "Write the about page" (about CHF 0.02). It also opens the waiting pull
+  request of "Write the offline note" if GitHub answers; that costs nothing.' (2026-12-04; before,
+  only the work was said). If GitHub answers, the pull request opens with no model call; if it still does
   not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
   note" opens at your next Start once it does.', and that session reads "Ended" (the line says
   why; 2026-12-02). With several such tasks, the session's result

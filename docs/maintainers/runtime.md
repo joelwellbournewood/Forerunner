@@ -12931,6 +12931,15 @@ one kept while GitHub is cut: GET /projects/:id, GET /projects and the rows of G
 /projects/:id/pull-requests the Overview lists with Merge; fails on the old line with "5 pull
 requests wait for you on the Overview.").
 
+w8j-start-truth (2026-12-04, W8i-ma-dialogopens, never cut): `opensAlsoSentence` in
+session/github-wait.ts is the Start dialog's sentence after what the session runs when its start
+also opens kept pull requests (`StartCheck.pullRequestsWaiting`): 'It also opens the waiting pull
+request of "X" if GitHub answers; that costs nothing.' (several: "pull requests of "A" and "B"",
+at most three named, titles shortened as every waiting line shortens them). Before, the dialog's
+`planSentence` said them only when nothing else ran (`opensWaitingSentence`). Tests:
+github-wait.test.ts "w8j-start-truth, wave 8: the sentence for the kept pull requests a Start
+opens beside its work"; the dialog's cases are in apps.md.
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with
