@@ -13,7 +13,6 @@ import {
   envPairs,
   fail,
   isAlive,
-  killTree,
   parseArgs,
   readBench,
   startDaemon,
@@ -24,9 +23,7 @@ import {
 const args = parseArgs(process.argv.slice(2));
 if (!args.name || args.name === true) fail("--name <n> is required");
 const bench = readBench(args.name);
-const stopped = args.hard
-  ? `daemon: group ended without asking (${(await killTree(bench.pids.daemon, { hard: true })) ? "gone" : "STILL ALIVE"})`
-  : await stopDaemon(bench);
+const stopped = await stopDaemon(bench, { hard: args.hard === true });
 if (isAlive(bench.pids.daemon))
   fail(`the old daemon (pid ${bench.pids.daemon}) is still alive: ${stopped}`);
 const env = { ...(bench.env ?? {}), ...envPairs(args.env) };

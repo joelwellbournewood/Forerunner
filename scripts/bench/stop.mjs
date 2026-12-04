@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 // Stop a test bench: exactly the processes start.mjs recorded (and their children).
-//   node scripts/bench/stop.mjs --name <n> [--keep-ui] [--clean]
+//   node scripts/bench/stop.mjs --name <n> [--keep-ui] [--clean] [--hard] [--max-wait <s>]
 // The daemon is asked to quit first (POST /shutdown, what the app's Quit does), then its
-// process group is ended; the UI dev server's group, the proxy to GitHub and the stand-in for
+// process group is ended. While its GET /health says it is finishing a write on GitHub
+// (`closing.finishing`: a push, a merge, a new repository, the plan's documents, a take-out, a
+// sync), the stop waits for it, at most --max-wait seconds (default 180), as the app's closing
+// window does; otherwise 10 s. --hard ends the group at once without asking (a crash).
+// The UI dev server's group, the proxy to GitHub and the stand-in for
 // GitHub this bench started are ended. A stand-in another bench started (--githost-shared) is
 // that bench's to stop. Nothing is killed by name.
 // `--clean` (w8-two-homes): after every recorded process is gone (checked by PID; the exit code
@@ -29,7 +33,13 @@ if (!args.name || args.name === true) {
 const bench = readBench(args.name);
 const report = [];
 
-report.push(await stopDaemon(bench));
+const maxWait = Number(args["max-wait"]);
+report.push(
+  await stopDaemon(bench, {
+    hard: args.hard === true,
+    ...(Number.isFinite(maxWait) && maxWait > 0 ? { maxMs: maxWait * 1000 } : {}),
+  }),
+);
 if (!args["keep-ui"]) {
   const ui = bench.pids?.ui;
   report.push(
