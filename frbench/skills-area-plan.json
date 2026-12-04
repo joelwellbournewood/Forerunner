@@ -352,6 +352,7 @@
         "[minor, never cut] W8j-rvpw-floorpaths: Money (never cut; review non-blocking 2): W8j-fxst-floorfirst floors the CHF budget before conversion in start-check, but the chat startWarning (packages/runtime compose.ts, about line 6224), the start gate and POST /sessions' useOtherCredential path still convert through their own floored-USD path. The text is the same after rounding today, but the paths are not one helper, so a later change can make them disagree. Route every Start reader through the one CHF-first helper; a case per reader at 0.70 that reads exactly 6400000 for CHF 8 and 4000000 for CHF 5. (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.",
         "[tests, never cut] W8j-rvpw-appliedcap: Money test (never cut; review non-blocking 3): W8i-mb-applied160's test asserts the outcome line ('Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.') but not the stored cap. Add the stored value (CHF set, its USD at the day's rate per ADR 0008 point 2) to the case, at a rate other than 1. (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.",
         "[major] W8j-fxpw-approvalsraw: The approvals web app still shows the agent's raw why, steps with risk labels and the risk (new problem 0): apps/approvals-web does not use requestWords, unlike the desktop and, since W8i-mb-phoneraw, the phone's Inbox. Word its cards with the same requestWords / requestView helpers (the reason in words, no '[high]' labels, no 'medium risk', no JSON change cards, Approve and Reject); an approvals-web case per card kind that reads the desktop's words. (w8j-plain-words rest) Source: runW8-W8j-fix-w8j-plain-words.json (b78c31eb) not_done and new_problems.",
+        "[minor] W8j-fxfu-approvalscount: The approvals web app counts and labels only blocking cards (apps/approvals-web AppContext blockingCount, Inbox.tsx reportBlockingCount; fix-up new problem 0), while the desktop and, since the w8j-plain-words fix-up, the phone count every card that needs the person ('N need you'). Do it with W8j-fxpw-approvalsraw: the same needs-you count and words (needsYouOf / needsYouCount; never 'N blocking'); an approvals-web case that reads the count beside the heading. (w8j-plain-words fixup rest) Source: runW8-W8j-fixup-w8j-plain-words.json (96ad2411), not_done and new_problems.",
         "[docs] W8j-rvcr-testingdoc: docs/maintainers/testing.md:3106 still says the window job downloads `desktop-windows-latest`; since W8i-rv8-redinstallers it downloads build-windows-latest (review NB3). (w8j-carried-rest review rest) Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
         "[words] W8j-rvcr-allowformat: The setup summary 'Plan allowance CHF 160/month accepted.' uses '/month' and no decimals; design §5 money reads 'CHF 160.00 a month' (review NB6). One formatter for the setup summary and Settings; a case. (w8j-carried-rest review rest) Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
         "[words] W8j-rvcr-readyopenpr: After a Quit that waited for a push, the task reads Ready while its pull request (#4) is already open on GitHub and not reviewed; the next Start reviews it without a second specialist run (correct), but the Overview does not mention that pull request until then (review NB8). Say it on the task row or Next: 'its pull request is open; your next Start reviews it (no new work)'; a real-daemon case. (w8j-carried-rest review rest) Source: runW8-W8j-review-w8j-carried-rest.json (review of 5b6051e5, pass) non_blocking.",
@@ -389,13 +390,15 @@
         "[tests] W8j-rvpw-stateapiself: services/state-api's routes test compares requestView with itself, so it cannot catch a wrong view (review non-blocking 4). Compare with the exact words the desktop's case reads (fixed strings). (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.",
         "[words] W8j-rvpw-takeoutopens: takeoutdone: the header's short Done form drops 'opens later' (review non-blocking 7), so the person cannot tell from it that a pull request still opens. Say it within 80 characters, or say in the long form and Next only (decide with W8j-fxpw-opensvague, which F reads). (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.",
         "[minor] W8j-rvpw-nullproject: replaceOlderUpdates skips Updates whose project is null (review non-blocking 8), so an older project-less Update can stay beside the newer one that replaces it. Replace by task when the project is null; a case. (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.",
-        "[words] W8j-rvpw-questionsperiod: The questions card body has no period between the quoted text and '2 tasks wait on it' (review non-blocking 16; also on the base). One sentence each; a case. (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking."
+        "[words] W8j-rvpw-questionsperiod: The questions card body has no period between the quoted text and '2 tasks wait on it' (review non-blocking 16; also on the base). One sentence each; a case. (w8j-plain-words review rest) Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.",
+        "[tests] W8j-fxfu-fakemerge: The fake state service's generic approval card (req_merge: Approve, Reject, Ask later) has no line under its buttons, because requestWords words that test row that way (fix-up new problem 1; /tmp/frbench/fixup-w8j-plain-words/steps/after-p1-phone-inbox-375-cap-card.png). Give the fake row the fields a real merge card has, so the phone tests read a real card's lines. (w8j-plain-words fixup rest) Source: runW8-W8j-fixup-w8j-plain-words.json (96ad2411), not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
         "Session lead, 2026-12-04 14:30 UTC (w8j-carried-rest merge rest): from merge-4's problems_left: W8j-mg4-loglines (money, never cut), after the never-cut items already here.",
         "Session lead, 2026-12-04 16:45 UTC (w8j-plain-words rest): from w8j-plain-words's fix report (b78c31eb): W8j-fxpw-phoneinbox, W8j-fxpw-docslag (never cut: a stale sentence on the phone, a wrong count) after the never-cut items already here; W8j-fxpw-approvalsraw (major) next; then the 22 items it did not reach (W8j-st-unreachcount, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-rt-uitsc, W8i-rv8-phoneclient, W8j-chf-keycapscreen, W8j-chf-fakeoldstore, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook, W8j-rvst-queuedstart, W8j-fxcr-othersyncs) and the new minor items (W8j-fxpw-prepctx, W8j-fxpw-blockinglabel, W8j-fxpw-interruptlead, W8j-fxpw-interruptstale, W8j-fxpw-nothingrefused, W8j-fxpw-answersmarker, W8j-fxpw-sdkecho, W8j-fxpw-gatesdoc, W8j-fxpw-cdpconfirm). W8j-rvst-opensvague (kept on purpose) went to F.",
-        "Session lead, 2026-12-04 18:20 UTC (w8j-plain-words review rest): from w8j-plain-words's review (fix-needed; B1 and B2 went to its fix-up): W8j-rvpw-crashrunning, W8j-rvpw-stalerealcase, W8j-rvpw-floorpaths, W8j-rvpw-appliedcap (never cut) after the never-cut items already here; W8j-rvpw-stateapiself, W8j-rvpw-takeoutopens, W8j-rvpw-nullproject, W8j-rvpw-questionsperiod at the end. Its notes 9-12 were already here (W8j-fxpw-answersmarker, W8j-fxpw-gatesdoc, W8j-fxpw-blockinglabel, W8j-fxpw-approvalsraw); note 14 is covered by W8j-fxpw-sdkecho; F checks: W8j-rvpw-phonereal, W8j-rvpw-closexwalk, W8j-rvpw-prwordwalk, W8j-rvpw-handoverrow."
+        "Session lead, 2026-12-04 18:15 UTC (w8j-plain-words review rest): from w8j-plain-words's review (fix-needed; B1 and B2 went to its fix-up): W8j-rvpw-crashrunning, W8j-rvpw-stalerealcase, W8j-rvpw-floorpaths, W8j-rvpw-appliedcap (never cut) after the never-cut items already here; W8j-rvpw-stateapiself, W8j-rvpw-takeoutopens, W8j-rvpw-nullproject, W8j-rvpw-questionsperiod at the end. Its notes 9-12 were already here (W8j-fxpw-answersmarker, W8j-fxpw-gatesdoc, W8j-fxpw-blockinglabel, W8j-fxpw-approvalsraw); note 14 is covered by W8j-fxpw-sdkecho; F checks: W8j-rvpw-phonereal, W8j-rvpw-closexwalk, W8j-rvpw-prwordwalk, W8j-rvpw-handoverrow.",
+        "Session lead, 2026-12-04 19:00 UTC (w8j-plain-words fixup rest): from w8j-plain-words's fix-up (96ad2411, B1 and B2 fixed): W8j-fxfu-approvalscount right after W8j-fxpw-approvalsraw (the same approvals-web files), W8j-fxfu-fakemerge at the end; F: W8j-fxfu-phonereal."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -407,7 +410,7 @@
       "depends_on": [],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, 49 items, 10 never cut, 1 major. Never-cut items first, then the major item, then as many as room allows in the listed order; say which were reached. Large: split into two SK sub-runs (never-cut + major + money/Quit items first, then tests and words) if the plan needs it.",
+      "size": "One area, 51 items, 10 never cut, 1 major. Never-cut items first, then the major item, then as many as room allows in the listed order; say which were reached. Large: split into two SK sub-runs (never-cut + major + money/Quit items first, then tests and words) if the plan needs it.",
       "cut_line": "Never-cut items are never cut; the rest in listed order.",
       "sub_run": "SK-carried",
       "wave": "SK",
@@ -423,6 +426,7 @@
         "W8j-rvpw-floorpaths",
         "W8j-rvpw-appliedcap",
         "W8j-fxpw-approvalsraw",
+        "W8j-fxfu-approvalscount",
         "W8j-rvcr-testingdoc",
         "W8j-rvcr-allowformat",
         "W8j-rvcr-readyopenpr",
@@ -460,10 +464,11 @@
         "W8j-rvpw-stateapiself",
         "W8j-rvpw-takeoutopens",
         "W8j-rvpw-nullproject",
-        "W8j-rvpw-questionsperiod"
+        "W8j-rvpw-questionsperiod",
+        "W8j-fxfu-fakemerge"
       ],
       "counts": {
-        "items": 49,
+        "items": 51,
         "never_cut": 10
       }
     }

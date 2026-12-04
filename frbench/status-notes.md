@@ -1176,7 +1176,7 @@
 - Generator: node /tmp/frbench/build-sk-args.cjs <base sha> "<base note>" -> .claude/worktrees/_wf-scripts/forerunner-phase-e6-SK.js (currently generated with TESTBASE: regenerate before launch).
 - Launch after merge:wave43 and postmerge-5. Merge each SK area myself as soon as its review/fixup is done (with Postgres for skills-agents' migration 0014; injection skill/helper channels; no Docker here).
 
-## 18:25 UTC, check-in 111
+## 18:16 UTC, check-in 111
 - review:w8j-plain-words: fix-needed (B1 phone nav badge count; B2 phone change card raw block). Saved runW8-W8j-review-w8j-plain-words.json. 18 claims checked (phoneraw false; the rest hold).
 - fixup:w8j-plain-words running: B1 and B2 committed at 96ad2411 (backed up to claude/nifty-knuth-f9udt0-backup/w8j-plain-words-fixup-wip); validation running. WIP patch empty.
 - REVIEW SECTION added to route-w8j-plain-rest.cjs (tag "(w8j-plain-words review rest)"; backups *.bak-plainreview; run twice, md5 identical): never cut into sk-w8j-carried: W8j-rvpw-crashrunning (after a hard crash, header/Last result/task line/'Open running session' still say running), -stalerealcase, -floorpaths (money: three Start readers not on the CHF-first helper), -appliedcap (money test). Minor: -stateapiself, -takeoutopens, -nullproject, -questionsperiod. F: -phonereal, -closexwalk, -prwordwalk, -handoverrow. sk-w8j-carried now 49 items, 10 never cut; never-cut list 104.
@@ -1184,3 +1184,12 @@
 - postmerge-5-draft.js: added the fix-up's B1/B2 phone checks through the real state-api, and a record-only look at the hard-crash case.
 - Usage: no newer reading (rate_limit_event page empty).
 - Next: fixup result -> FIXUP SECTION; merge:wave43 -> MERGE SECTION, CI/Desktop, launch postmerge-5; then generate SK with build-sk-args.cjs <head> and launch.
+- 18:17 backup-plan-files.sh: pushed 3c802bd1 (exit 0; secret guard passed).
+
+## 18:59 UTC, check-in 112
+- fixup:w8j-plain-words done (96ad2411, 1 commit): B1 (phone Inbox tab counts Needs you; palette hint 'need you') and B2 (phone change card lines under Details) fixed; check 6925/7, UI 2184, Playwright 48, integration 30, e2e 28. Saved runW8-W8j-fixup-w8j-plain-words.json. Backed up to claude/nifty-knuth-f9udt0-backup/w8j-plain-words-fixup.
+- merge:wave43 RUNNING in the main checkout (do not touch it).
+- FIXUP SECTION in route-w8j-plain-rest.cjs (tag "(w8j-plain-words fixup rest)", backups *.bak-plainfixup): W8j-fxfu-approvalscount (beside approvalsraw, first SK part), W8j-fxfu-fakemerge (rest), F W8j-fxfu-phonereal, G W8j-fxfu-changelog. place-sk-areas.cjs: approvalscount added to the first-part set. Both scripts run twice: md5 identical. SK: sk-carried-nc 21 (10 never cut), sk-carried-rest 30.
+- postmerge-5-draft.js: the phone check through the real state-api now says how (throwaway Postgres as merge-4 did) and what to do if it cannot.
+- New: /tmp/frbench/build-sk-merge.cjs <key> <base> <prev fix branch> writes /tmp/frbench/merge-sk-<key>.js (per-area merge with that area's checks; tested for all 7 keys, test outputs removed).
+- Usage: no newer reading.

@@ -1,0 +1,125 @@
+{
+  "area": "w8j-plain-words",
+  "branch": "fix/w8j-plain-words",
+  "head_sha": "96ad241146044c4c08f3f60e4663b1fc63ae148f",
+  "commits": [
+    {
+      "sha": "96ad241146044c4c08f3f60e4663b1fc63ae148f",
+      "subject": "mobile: the phone's Inbox badge and change card say what the desktop's say (W8i-mb-phoneraw)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review B1. The phone showed two numbers for one Inbox. Its heading counted every open card (\"Needs you (3)\"), but the nav badge beside it counted only the blocking cards (\"Inbox 1\", read aloud as \"1 blocking\"). The desktop badge counts what its heading counts. Root cause: the mobile store kept only inbox.blockingCount, and MobileApp.tsx:243 read it. The desktop has a sibling: the command palette's Go to Inbox hint (apps/ui/src/shell/commands.ts:54) called the needs-you count \"N blocking\".",
+      "u_ids": [
+        "W8i-mb-phoneraw"
+      ],
+      "failing_test_before": "apps/ui/test/mobile-inbox.test.tsx \"w8j-plain-words, wave 8: the phone's card says what the desktop's says (W8i-mb-phoneraw)\" / \"the nav badge counts what the Needs you heading counts, with blocking and other cards open at once\" (the badge read 1 next to \"Needs you (3)\"). Sibling: apps/ui/test/shell.test.tsx \"w8j-plain-words, wave 8: the palette's Inbox hint says the badge's count in words (fixup B1)\" (it read \"3 blocking · g i\").",
+      "how": "The mobile store now keeps needsYouCount next to blockingCount, and /inbox sets both. One helper, needsYouOf(inbox) in apps/ui/src/mobile/store.tsx, feeds both the Inbox heading and the nav badge. It uses the service's needsYouCount, or for an older service the open cards it lists. The badge's aria-label reads \"N need you\", or \"1 needs you\" for one card. blockingCount stays for the Home banner, which says how many requests block work. The desktop palette hint now reads \"N need you · g i\" (\"needs\" for one), as the header badge does.",
+      "check_in_the_app": "On the phone (/m, 375 px wide), have one card that blocks work and at least one that does not open. The number on the Inbox tab equals the N in \"Needs you (N)\". Answer one card: both numbers go down together. On the desktop, press Ctrl+K and type inbox: Go to Inbox reads \"N need you · g i\" with the header badge's number, never \"blocking\". Live check with the session lead: raise the monthly cap in Settings while a plan card waits. The phone's Inbox tab and its heading both say 2, and so does the desktop badge."
+    },
+    {
+      "problem": "Review B2. On the phone, a change card such as the monthly cap's showed its renderCard lines in a monospace block that was always open, above Details. Details then said the same change again. The desktop shows the title, a closed Details holding the change lines, and the buttons, each with its line. The phone also put the label \"High risk:\" before its fingerprint line, although Details already says the risk.",
+      "u_ids": [
+        "W8i-mb-phoneraw"
+      ],
+      "failing_test_before": "apps/ui/test/mobile-inbox.test.tsx \"w8j-plain-words, wave 8: the phone's card says what the desktop's says (W8i-mb-phoneraw)\" / \"at 375 px: a change card reads as the desktop's card for the same request, with no raw block\" (the m-request-card pre block was there). The case renders the desktop Inbox on the fake daemon and the phone on the fake state service with the same req_cap row, then compares the card text word for word.",
+      "how": "The pre block (m-request-card) and the isCardLike/renderCard use are gone from apps/ui/src/mobile/screens/InboxScreen.tsx. The change lines are the card's Details: the service's details, or for an older service its steps, which the commands executor files as the rendered card. The only line the phone adds is about what the phone itself does: \"This phone asks for your fingerprint or face before it sends your answer.\" The \"High risk:\" label is gone because the risk is a Details line. docs/maintainers/apps.md has a dated fixup section, and docs/user-guide.md has two sentences on the phone's Inbox.",
+      "check_in_the_app": "Raise the monthly cap in Settings. On the desktop Inbox, the card reads \"Raise the monthly cap to CHF 250.00?\", with a closed Details and Approve (\"Makes the change now.\") and Reject (\"Nothing changes.\"). Open /m on a phone at 375 px. The same card has the same title, a closed Details holding the same change lines (open it to see \"From CHF 150.00 to CHF 250.00.\" once) and the same buttons. Its one extra line says \"This phone asks for your fingerprint or face before it sends your answer.\" No monospace block appears. Live check: the session lead does this with the real state service and the real model on the installed build and compares the two cards' text."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "The phone walk used the UI's fake state service (apps/ui/test/fake-state-service.ts, which words cards with the daemon's requestWords), not the real services/state-api.",
+      "why": "The real state service needs Postgres (FORERUNNER_STATE_URL), and none runs on this machine. To make the phone show what the real daemon shows, the walk copied the real daemon's cap row (why, steps, options, change card, risk, blocking) into the fake. That card's phone text, without the time and the fingerprint line, equals the desktop card's text from the real daemon on the bench, word for word. The real-service check goes to the session lead's live check (see check_in_the_app)."
+    }
+  ],
+  "validation": [
+    {
+      "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/mobile-inbox.test.tsx -t \"w8j-plain-words\" (before the fix)",
+      "result": "2 failed as expected. The badge read 1 next to \"Needs you (3)\", and the m-request-card pre block was present. After the fix: passes."
+    },
+    {
+      "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/shell.test.tsx -t \"palette's Inbox hint\" (before the fix)",
+      "result": "1 failed as expected: \"3 blocking · g i\". After the fix: passes."
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint clean, check-paths ok (1766), typecheck ok, 627 files with 6925 passed and 7 skipped, docs-check ok (71), link-check ok (216), secret-scan clean (2447)"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 136 files, 2184 passed (2181 before, plus 3 new cases)"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 48 passed. e2e/mobile-inbox.spec.ts now also checks that the badge shows 2 with aria-label \"2 need you\", that the cap card has no pre block, and that its change line is hidden until Details opens. e2e/mobile-pairing.spec.ts reads the badge as 3."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 91 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files; 28 passed, 1 skipped"
+    },
+    {
+      "command": "Bench walk: node scripts/bench/start.mjs --name fixup-w8j-plain-words --daemon-port 49644 --ui-port 3244 --fresh --provider bench, plus the fake state service on 49645 for /m; walk script in the scratchpad (walk-fixup.cjs)",
+      "result": "On the desktop with the real daemon: the plan card blocks work, and the monthly cap card (filed through POST /commands/execute with budget.set, source ui) does not. GET /inbox returned blockingCount 1 and needsYouCount 2. The header badge read 2 with aria-label \"2 need you\", the heading read \"Needs you (2)\", and the palette read \"Go to Inbox 2 need you · g i\". The cap card's Details were closed. On the phone at 375 px, with the daemon's cap row copied into the state service: heading \"Needs you (4)\", badge 4 with aria-label \"4 need you\". The cap card had no pre block and closed Details. Its text, without the fingerprint line, was identical to the desktop card's (sameAsDesktop: true). After one card was answered, the heading said (3), the badge 3 and the aria-label \"3 need you\". Result: /tmp/frbench/fixup-w8j-plain-words/steps/after-walk.json."
+    },
+    {
+      "command": "node scripts/bench/stop.mjs --name fixup-w8j-plain-words --clean; the fake state service stopped by its PIDs",
+      "result": "Nothing is left running. The home was removed; only steps/ and bench.json are kept."
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "nothing found"
+    }
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "apps/ui/test/mobile-inbox.test.tsx \"lists approvals first (blocking, then newest) and posts a signed option answer\"",
+      "why": "After the blocking card was answered, the old assertion required the nav badge to be absent beside \"Needs you (2)\", which fixed the mismatch in place. The badge now says 2, as the heading does."
+    },
+    {
+      "test": "apps/ui/test/mobile-inbox.test.tsx \"asks for biometrics on a high-risk request; confirm sends the flag, cancel sends nothing\"",
+      "why": "It read the change lines from the raw m-request-card block. It now reads them under Details and asserts that the block is gone."
+    },
+    {
+      "test": "apps/ui/test/mobile-home.test.tsx \"lists every project with its waiting-on-you count ...\"",
+      "why": "The nav badge now counts every open card (3) instead of the blocking ones (1). The Home banner still says the 1 that blocks work."
+    },
+    {
+      "test": "apps/ui/e2e/mobile-pairing.spec.ts \"the Android shell lands on pairing ...\"",
+      "why": "The nav badge reads 3, every open card, as the Inbox heading does."
+    },
+    {
+      "test": "apps/mobile/e2e/cdp.test.ts fixture",
+      "why": "The fixture's high-risk line uses the new sentence. The test matches only /fingerprint/, so its intent is kept."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8j-plain-words-shots/after-2/08-phone-inbox-375.png",
+      "/tmp/frbench/review-w8j-plain-words/steps/06-p1-inbox-questions-and-cap-card-desktop.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8j-plain-words/steps/01-after-d1-desktop-inbox-badge-and-cap-card.png",
+      "/tmp/frbench/fixup-w8j-plain-words/steps/02-after-d2-desktop-palette-go-to-inbox.png",
+      "/tmp/frbench/fixup-w8j-plain-words/steps/after-p1-phone-inbox-375-cap-card.png",
+      "/tmp/frbench/fixup-w8j-plain-words/steps/after-p2-phone-cap-card-details-open.png",
+      "/tmp/frbench/fixup-w8j-plain-words/steps/after-p3-phone-after-one-answer.png"
+    ]
+  },
+  "new_problems": [
+    "apps/approvals-web still counts and labels only blocking cards (AppContext blockingCount, Inbox.tsx reportBlockingCount) and shows raw fields. This was already routed as W8j-fxpw-approvalsraw; it is not changed here.",
+    "On the phone, the fake state service's generic approval card (req_merge: Approve, Reject, Ask later) has no line under its buttons, because requestWords words that test row that way. It is the fake's data, not a real card; seen at /tmp/frbench/fixup-w8j-plain-words/steps/after-p1-phone-inbox-375-cap-card.png."
+  ],
+  "notes_for_other_areas": [
+    "needsYouOf(inbox) and MobileState.needsYouCount (apps/ui/src/mobile/store.tsx): use these for any phone count of what needs the person. blockingCount is now only for 'blocks work' sentences, such as the Home banner.",
+    "The desktop store's blockingCount holds the needs-you count (needsYouCount ?? blockingCount). Say it as 'N need you' ('1 needs you'), never 'N blocking': the header badge and now the palette hint do this.",
+    "The phone Inbox card never renders a change card as a raw block. Its lines come from the service's details, or from steps on an older service. The only line the phone adds is the fingerprint sentence (data-testid m-request-high): 'This phone asks for your fingerprint or face before it sends your answer.'",
+    "Suggested UPDATE-LOG addition for w8j-plain-words: 'the phone's Inbox tab counts what Needs you counts, and a change card on the phone keeps its lines under Details as on the desktop.'",
+    "Suggested CHANGELOG line: 'On the phone, the number on the Inbox tab matches Needs you, and a change card shows its details the way the desktop does.'"
+  ]
+}

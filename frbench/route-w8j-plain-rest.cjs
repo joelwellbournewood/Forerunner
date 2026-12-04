@@ -104,7 +104,7 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   fs.writeFileSync(GF, JSON.stringify(g, null, 2)); console.log("phaseG notes", g.items.length);
 }
 // ---------------------------------------------------------------------------------------------------------------
-// REVIEW SECTION (session lead, 2026-12-04 18:20 UTC): review:w8j-plain-words, verdict fix-needed (2 blocking: the phone
+// REVIEW SECTION (session lead, 2026-12-04 18:15 UTC): review:w8j-plain-words, verdict fix-needed (2 blocking: the phone
 // nav badge count, B1; the phone change card's raw block, B2; both go to the fix-up). Its 18 non-blocking notes:
 // 0 crashrunning (never cut, a false sentence), 1 stale real-daemon case (never cut, a missing test of it), 2 floor paths
 // (never cut, money), 3 applied cap stored value (never cut, a missing money test) go first into sk-w8j-carried; 4, 7, 8, 16
@@ -150,14 +150,14 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   for (const i of RMINOR) { sa.problems.push(line2(i)); sa.items.push(i.id); }
   sa.counts = { items: sa.items.length, never_cut: sa.problems.filter(isNc).length };
   sa.size = `One area, ${sa.items.length} items, ${sa.counts.never_cut} never cut, 1 major. Never-cut items first, then the major item, then as many as room allows in the listed order; say which were reached. Large: split into two SK sub-runs (never-cut + major + money/Quit items first, then tests and words) if the plan needs it.`;
-  sa.decisions.push(`Session lead, 2026-12-04 18:20 UTC ${TAG2}: from w8j-plain-words's review (fix-needed; B1 and B2 went to its fix-up): ${RNC.map((i) => i.id).join(", ")} (never cut) after the never-cut items already here; ${RMINOR.map((i) => i.id).join(", ")} at the end. Its notes 9-12 were already here (W8j-fxpw-answersmarker, W8j-fxpw-gatesdoc, W8j-fxpw-blockinglabel, W8j-fxpw-approvalsraw); note 14 is covered by W8j-fxpw-sdkecho; F checks: ${RF.map((i) => i.id).join(", ")}.`);
+  sa.decisions.push(`Session lead, 2026-12-04 18:15 UTC ${TAG2}: from w8j-plain-words's review (fix-needed; B1 and B2 went to its fix-up): ${RNC.map((i) => i.id).join(", ")} (never cut) after the never-cut items already here; ${RMINOR.map((i) => i.id).join(", ")} at the end. Its notes 9-12 were already here (W8j-fxpw-answersmarker, W8j-fxpw-gatesdoc, W8j-fxpw-blockinglabel, W8j-fxpw-approvalsraw); note 14 is covered by W8j-fxpw-sdkecho; F checks: ${RF.map((i) => i.id).join(", ")}.`);
   if (sa.problems.length !== sa.items.length) throw new Error(`sk-w8j-carried problems ${sa.problems.length} != items ${sa.items.length}`);
   fs.writeFileSync(SF, JSON.stringify(s, null, 2)); console.log("REVIEW: sk-w8j-carried", JSON.stringify(sa.counts), "first:", sa.items.slice(0, 12).join(","));
   for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
     const d = JSON.parse(fs.readFileSync(P, "utf8"));
     const a = d.areas.find((x) => x.key === "w8j-plain-words"); if (!a) throw new Error(`w8j-plain-words missing in ${P}`);
     a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG2));
-    a.decisions.push(`Session lead, 2026-12-04 18:20 UTC ${TAG2}: the review (fix-needed) sent B1 (phone nav badge count) and B2 (phone change card raw block) to the fix-up; of its 18 non-blocking notes, ${[...RNC, ...RMINOR].map((i) => i.id).join(", ")} went to sk-w8j-carried (the first four never cut) and ${RF.map((i) => i.id).join(", ")} to F; notes 9-12 and 14 were already routed.`);
+    a.decisions.push(`Session lead, 2026-12-04 18:15 UTC ${TAG2}: the review (fix-needed) sent B1 (phone nav badge count) and B2 (phone change card raw block) to the fix-up; of its 18 non-blocking notes, ${[...RNC, ...RMINOR].map((i) => i.id).join(", ")} went to sk-w8j-carried (the first four never cut) and ${RF.map((i) => i.id).join(", ")} to F; notes 9-12 and 14 were already routed.`);
     if (Array.isArray(d.triage)) {
       d.triage = d.triage.filter((t) => !String(t.note || "").includes(TAG2));
       d.triage.push(...[...RNC, ...RMINOR].map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "fix", area: "sk-w8j-carried (skills-area-plan.json)", evidence: SRC2, note: `${TAG2}${i.never_cut ? " never cut" : ""}` })));
@@ -176,4 +176,62 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   const n = JSON.parse(fs.readFileSync(NCF, "utf8")); const arr = Array.isArray(n) ? n : n.items;
   const keep = arr.filter((x) => !String(JSON.stringify(x)).includes(TAG2)); keep.push(...RNC.map((i) => ({ ...i, area: "sk-w8j-carried", note: TAG2 })));
   fs.writeFileSync(NCF, JSON.stringify(Array.isArray(n) ? keep : { ...n, items: keep }, null, 2)); console.log("REVIEW: never-cut list", keep.length);
+}
+// ---------------------------------------------------------------------------------------------------------------
+// FIXUP SECTION (session lead, 2026-12-04 19:00 UTC): fixup:w8j-plain-words fixed the review's B1 (the phone's Inbox tab
+// counts what Needs you counts; the palette hint says 'need you') and B2 (a phone change card keeps its lines under Details)
+// at 96ad2411; every suite green. Its not_done (the phone walk used the fake state service: no Postgres here) is an F check
+// and a post-merge check; new problem 0 (approvals-web counts only blocking cards) goes beside W8j-fxpw-approvalsraw in the
+// first SK part; new problem 1 (the fake's generic approval card has no line under its buttons) is a fake-drift item; its
+// UPDATE-LOG and CHANGELOG lines go to G. Tag "(w8j-plain-words fixup rest)". Idempotent.
+{
+  const TAG3 = "(w8j-plain-words fixup rest)";
+  const SRC3 = "Source: runW8-W8j-fixup-w8j-plain-words.json (96ad2411), not_done and new_problems.";
+  const FX = [
+    { id: "W8j-fxfu-approvalscount", severity: "minor", text: "The approvals web app counts and labels only blocking cards (apps/approvals-web AppContext blockingCount, Inbox.tsx reportBlockingCount; fix-up new problem 0), while the desktop and, since the w8j-plain-words fix-up, the phone count every card that needs the person ('N need you'). Do it with W8j-fxpw-approvalsraw: the same needs-you count and words (needsYouOf / needsYouCount; never 'N blocking'); an approvals-web case that reads the count beside the heading." },
+    { id: "W8j-fxfu-fakemerge", severity: "tests", text: "The fake state service's generic approval card (req_merge: Approve, Reject, Ask later) has no line under its buttons, because requestWords words that test row that way (fix-up new problem 1; /tmp/frbench/fixup-w8j-plain-words/steps/after-p1-phone-inbox-375-cap-card.png). Give the fake row the fields a real merge card has, so the phone tests read a real card's lines." },
+  ];
+  const FXF = [
+    { id: "W8j-fxfu-phonereal", run: "F-W8-1", never_cut: false, text: "The w8j-plain-words fix-up walked the phone against the UI's fake state service (with the real daemon's cap row copied in), because the real services/state-api needs Postgres (FORERUNNER_STATE_URL) and none runs on the session machine (fix-up not_done). F (and the post-merge check, with a throwaway cluster) reads the phone Inbox through the real state-api: the Inbox tab's number equals 'Needs you (N)' and the desktop's count; a change card keeps its lines under Details; no raw block. With W8j-rvpw-phonereal. " + TAG3 },
+  ];
+  const GX = [{ id: "W8j-fxfu-changelog", note: "w8j-plain-words fix-up (96ad2411), add to its UPDATE-LOG line: 'the phone's Inbox tab counts what Needs you counts, and a change card on the phone keeps its lines under Details as on the desktop.' CHANGELOG: 'On the phone, the number on the Inbox tab matches Needs you, and a change card shows its details the way the desktop does.' " + TAG3 }];
+  const line3 = (i) => `[${i.severity}${i.never_cut ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG3} ${SRC3}`;
+  const SF = "/tmp/frbench/skills-area-plan.json";
+  const s = JSON.parse(fs.readFileSync(SF, "utf8"));
+  const sa = s.areas.find((x) => x.key === "sk-w8j-carried"); if (!sa) throw new Error("sk-w8j-carried missing");
+  const IDS3 = FX.map((i) => i.id);
+  sa.problems = sa.problems.filter((p) => !String(p).includes(TAG3)); sa.items = sa.items.filter((x) => !IDS3.includes(x));
+  sa.decisions = sa.decisions.filter((x) => !String(x).includes(TAG3));
+  // W8j-fxfu-approvalscount right after W8j-fxpw-approvalsraw (same files); the fake item at the end.
+  const pi = sa.problems.findIndex((p) => String(p).includes("] W8j-fxpw-approvalsraw:")); const ii = sa.items.indexOf("W8j-fxpw-approvalsraw");
+  if (pi < 0 || ii < 0) throw new Error("W8j-fxpw-approvalsraw not in sk-w8j-carried");
+  sa.problems.splice(pi + 1, 0, line3(FX[0])); sa.items.splice(ii + 1, 0, FX[0].id);
+  sa.problems.push(line3(FX[1])); sa.items.push(FX[1].id);
+  sa.counts = { items: sa.items.length, never_cut: sa.problems.filter(isNc).length };
+  sa.size = `One area, ${sa.items.length} items, ${sa.counts.never_cut} never cut, 1 major. Never-cut items first, then the major item, then as many as room allows in the listed order; say which were reached. Large: split into two SK sub-runs (never-cut + major + money/Quit items first, then tests and words) if the plan needs it.`;
+  sa.decisions.push(`Session lead, 2026-12-04 19:00 UTC ${TAG3}: from w8j-plain-words's fix-up (96ad2411, B1 and B2 fixed): W8j-fxfu-approvalscount right after W8j-fxpw-approvalsraw (the same approvals-web files), W8j-fxfu-fakemerge at the end; F: W8j-fxfu-phonereal.`);
+  if (sa.problems.length !== sa.items.length) throw new Error(`sk-w8j-carried problems ${sa.problems.length} != items ${sa.items.length}`);
+  fs.writeFileSync(SF, JSON.stringify(s, null, 2)); console.log("FIXUP: sk-w8j-carried", JSON.stringify(sa.counts));
+  for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
+    const d = JSON.parse(fs.readFileSync(P, "utf8"));
+    const a = d.areas.find((x) => x.key === "w8j-plain-words"); if (!a) throw new Error(`w8j-plain-words missing in ${P}`);
+    a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG3));
+    a.decisions.push(`Session lead, 2026-12-04 19:00 UTC ${TAG3}: the fix-up (96ad2411) fixed B1 and B2 with every suite green; ${FX.map((i) => i.id).join(", ")} went to sk-w8j-carried and ${FXF.map((i) => i.id).join(", ")} to F.`);
+    if (Array.isArray(d.triage)) {
+      d.triage = d.triage.filter((t) => !String(t.note || "").includes(TAG3));
+      d.triage.push(...FX.map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "fix", area: "sk-w8j-carried (skills-area-plan.json)", evidence: SRC3, note: TAG3 })));
+      d.triage.push(...FXF.map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "final check", area: "F", evidence: SRC3, note: TAG3 })));
+    }
+    if (d.final_check_additions) {
+      if (!Array.isArray(d.final_check_additions.w8j_leftovers)) d.final_check_additions.w8j_leftovers = [];
+      const ids = FXF.map((i) => i.id);
+      d.final_check_additions.w8j_leftovers = d.final_check_additions.w8j_leftovers.filter((x) => !ids.includes(x.id));
+      d.final_check_additions.w8j_leftovers.push(...FXF);
+    }
+    fs.writeFileSync(P, JSON.stringify(d, null, 2));
+  }
+  const GF = "/tmp/frbench/phaseG-notes.json";
+  const g = JSON.parse(fs.readFileSync(GF, "utf8"));
+  g.items = g.items.filter((x) => !String(x.note || "").includes(TAG3)); g.items.push(...GX);
+  fs.writeFileSync(GF, JSON.stringify(g, null, 2)); console.log("FIXUP: phaseG notes", g.items.length);
 }

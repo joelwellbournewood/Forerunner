@@ -40,7 +40,7 @@ for (const key of ["helpers-core", "helpers-visible"]) {
 // 2) sk-w8j-carried split in two.
 const c = s.areas.find((x) => x.key === "sk-w8j-carried");
 if (!c) throw new Error("sk-w8j-carried missing");
-const MONEY_QUIT = new Set(["W8j-rvcr-testingdoc", "W8j-rvcr-allowformat", "W8j-rvcr-readyopenpr", "W8j-chf-keycapscreen", "W8j-chf-fakeoldstore", "W8j-rvquit-keepahead", "W8j-rvquit-eventtext", "W8j-rvquit-mirrorcase", "W8j-rvquit-winhook"]);
+const MONEY_QUIT = new Set(["W8j-fxfu-approvalscount", "W8j-rvcr-testingdoc", "W8j-rvcr-allowformat", "W8j-rvcr-readyopenpr", "W8j-chf-keycapscreen", "W8j-chf-fakeoldstore", "W8j-rvquit-keepahead", "W8j-rvquit-eventtext", "W8j-rvquit-mirrorcase", "W8j-rvquit-winhook"]);
 const idOf = (p) => { const m = String(p).match(/^\[[^\]]+\]\s*([^:\s]+):/); return m ? m[1] : null; };
 const tagOf = (p) => { const m = String(p).match(/^\[([^\]]+)\]/); return m ? m[1] : ""; };
 const isFirst = (p) => /never cut/i.test(tagOf(p)) || /^major/i.test(tagOf(p)) || MONEY_QUIT.has(idOf(p));
