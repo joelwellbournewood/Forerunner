@@ -1219,3 +1219,8 @@
 - F (final real-model check) is blocked the same way until the owner puts a working key in the environment variable and the session restarts. Each check-in: test -n plus a status-only /v1/models call.
 - SK (wwfg39fqx): fix:sk-carried-nc still running in wf_85fd8159-b8d-1, head edd7f91c (7 commits on d639a9e5); WIP 9 files saved /tmp/frbench/wip/sk-carried-nc-2153.patch; backup branch sk-carried-nc-wip fast-forwarded 7c12e7a8..edd7f91c (secret scan clean).
 - Usage 64% at 21:47 (62% at 20:21).
+
+## Check-in 117, 2026-12-04 22:34 UTC
+- Key: variable set; Anthropic still answers 401 authentication_error. Early live check stays stopped; F still blocked.
+- SK (wwfg39fqx): fix:sk-carried-nc still running, head 73404546 (12 commits on d639a9e5; never-cut items done so far: mergequit, allowdefault, macosstep, mg4-loglines, crashrunning, stalerealcase, phoneinbox, docslag, floorpaths, appliedcap, phonebiometric). WIP 13 files /tmp/frbench/wip/sk-carried-nc-2234.patch. Backup sk-carried-nc-wip edd7f91c..73404546 (scan clean).
+- Usage 65% at 22:30.

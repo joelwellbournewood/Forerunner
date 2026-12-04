@@ -1,0 +1,964 @@
+diff --git a/apps/ui/src/mobile/screens/InboxScreen.tsx b/apps/ui/src/mobile/screens/InboxScreen.tsx
+index 2654fa89..c40d2e66 100644
+--- a/apps/ui/src/mobile/screens/InboxScreen.tsx
++++ b/apps/ui/src/mobile/screens/InboxScreen.tsx
+@@ -14,8 +14,15 @@ import {
+   INPUT_CLASS,
+   Loading,
+ } from "../../components/ui.tsx";
++import {
++  intakeCardOf,
++  intakeCardTotal,
++  intakeDecisionLine,
++  intakeTotalLine,
++} from "../../lib/intake-card.ts";
+ import { inAppText } from "../../lib/plain-words.ts";
+ import { unlockChallengeOf } from "../../lib/runner-unlock.ts";
++import { specialistName } from "../../lib/task-actions.ts";
+ import { relativeTime } from "../../lib/time.ts";
+ import { sortMessages, sortRequests } from "../inbox-sort.ts";
+ import { MobileController, needsYouOf, useMobileController, useMobileState } from "../store.tsx";
+@@ -100,6 +107,45 @@ function takesText(request: HumanRequestView): boolean {
+   return request.reply ? request.reply !== "none" : true;
+ }
+ 
++/**
++ * sk-carried-nc (W8j-pm5-phoneplan): a plan card's plan, as the desktop's Inbox card reads it
++ * (`lib/intake-card.ts`, one helper for both): each task with who does it and what it costs, the
++ * total line and the decision line. The figures are the state service's `planTasks`, the ones the
++ * daemon priced the card at (`storedPlanTaskViews`). Before, the phone showed "Plan for ...: 2
++ * tasks" and the button, with no task, no figure and no decision.
++ */
++function PlanOfCard({ request }: { request: HumanRequestView }) {
++  const card = intakeCardOf(request.changeCard);
++  if (!card) return null;
++  const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
++  const { rowWords, totalWords } = intakeCardTotal(card, request.planTasks);
++  const decided = intakeDecisionLine(card);
++  return (
++    <section className="mt-2 space-y-1 text-sm" data-testid="m-plan" aria-label="The plan">
++      <ol className="list-decimal space-y-0.5 pl-5">
++        {tasks.map((t) => {
++          const person = t.specialist === "person";
++          const cost = rowWords(t);
++          return (
++            <li key={t.key ?? t.title} data-testid="m-plan-task">
++              {t.title}
++              <span className="text-neutral-600 dark:text-neutral-400">
++                {" · "}
++                {person
++                  ? "you: answer its questions"
++                  : (specialistName(t.specialist) ?? "the agent chooses who")}
++                {person ? "" : cost !== null ? ` · ${cost}` : " · cost not known"}
++              </span>
++            </li>
++          );
++        })}
++      </ol>
++      {totalWords ? <p data-testid="m-plan-total">{intakeTotalLine(card, totalWords)}</p> : null}
++      {decided ? <p data-testid="m-plan-decision">{decided}</p> : null}
++    </section>
++  );
++}
++
+ function RequestCard({ request }: { request: HumanRequestView }) {
+   const controller = useMobileController();
+   const [text, setText] = useState("");
+@@ -190,6 +236,7 @@ function RequestCard({ request }: { request: HumanRequestView }) {
+           ))}
+         </div>
+       ) : null}
++      <PlanOfCard request={request} />
+       {challenge ? (
+         <UnlockCard
+           request={request}
+diff --git a/apps/ui/src/pages/InboxPage.tsx b/apps/ui/src/pages/InboxPage.tsx
+index 52007553..5b7ebf16 100644
+--- a/apps/ui/src/pages/InboxPage.tsx
++++ b/apps/ui/src/pages/InboxPage.tsx
+@@ -1,8 +1,3 @@
+-import {
+-  DEFAULT_TASK_PRIORITY,
+-  readPriority,
+-  type TaskPriority,
+-} from "@forerunner/runtime/priority";
+ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import { Link } from "react-router";
+ import {
+@@ -21,9 +16,17 @@ import {
+   INPUT_CLASS,
+   Loading,
+ } from "../components/ui.tsx";
+-import { aboutChf, chfWords, usdMicroToChfMicro } from "../lib/money.ts";
++import {
++  type IntakeCardTask,
++  type IntakeCardView,
++  intakeCardOf,
++  intakeCardTotal,
++  intakeDecisionLine,
++  intakeTotalLine,
++  isDecisionDoc,
++  planTaskOf,
++} from "../lib/intake-card.ts";
+ import { inAppText, withoutMarks, withoutUndoWord } from "../lib/plain-words.ts";
+-import { decisionLine, planTotalWords } from "../lib/plan-card.ts";
+ import {
+   daemonRunnerKeys,
+   desktopUnlockWindowStore,
+@@ -39,6 +42,11 @@ import { useScrollToHash } from "../lib/use-hash-scroll.ts";
+ import { useClient, useUiState, useUiStore } from "../store/context.tsx";
+ import { StartSessionDialog } from "./project/StartSessionDialog.tsx";
+ 
++// The plan card's reading moved to `lib/intake-card.ts` (shared with the phone); the names stay
++// importable from here for the cases that read the daemon's card through them.
++export type { IntakeCardTask, IntakeCardView };
++export { intakeCardOf, intakeCardTotal, intakeDecisionLine, intakeTotalLine };
++
+ /** Blocking first, then newest first. */
+ export function sortRequests(requests: HumanRequestView[]): HumanRequestView[] {
+   return [...requests].sort((a, b) => {
+@@ -56,135 +64,12 @@ export function sortMessages(messages: MessageView[]): MessageView[] {
+   });
+ }
+ 
+-/** A plan task as the intake card shows it. */
+-export interface IntakeCardTask {
+-  key: string | null;
+-  title: string;
+-  riskTier: number | null;
+-  /** Low, medium or high (U-041); a card filed before holds the model's number, read as its level. */
+-  priority: TaskPriority;
+-  dependsOn: string[];
+-  specialist: string | null;
+-}
+-
+-/**
+- * The intake proposal (spec A.2, ADR 0055) read off a request's change card: the daemon's
+- * `change_card.key` is `intake:<project>` and `proposal` carries the plan, the docs and the
+- * first-session plan in the shape the runtime validated. Read defensively: a card that does
+- * not fit is shown as the raw JSON instead.
+- */
+-export interface IntakeCardView {
+-  milestones: { name: string; targetDate: string | null; tasks: IntakeCardTask[] }[];
+-  looseTasks: IntakeCardTask[];
+-  /** The drafted docs, the first decision (`docs/decisions/0001-…`) first (U-073). */
+-  docs: { path: string; text: string }[];
+-  firstSession: {
+-    summary: string;
+-    /** `key` is the plan task's key (unique in a proposal the runtime accepted). */
+-    items: { key: string; title: string; estimateUsdMicro: number }[];
+-  };
+-  docsTarget: "repository" | "workspace" | null;
+-  /**
+-   * d1109-onerepo-link (OR-08): the plan-only form (a new brief for a project with work, every
+-   * plan of a project worked on together): its approval writes tasks and no document, so the
+-   * card says nothing about where documents go (design section 5 rule 9).
+-   */
+-  planOnly: boolean;
+-  costUsdMicro: number | null;
+-}
+-
+ const isRecord = (v: unknown): v is Record<string, unknown> =>
+   typeof v === "object" && v !== null && !Array.isArray(v);
+ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+-const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+ const strings = (v: unknown): string[] =>
+   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+ 
+-function taskOf(v: unknown): IntakeCardTask | null {
+-  if (!isRecord(v)) return null;
+-  const title = str(v.title);
+-  if (title === null) return null;
+-  return {
+-    key: str(v.key),
+-    title,
+-    riskTier: num(v.riskTier),
+-    priority: readPriority(v.priority) ?? DEFAULT_TASK_PRIORITY,
+-    dependsOn: strings(v.dependsOn),
+-    specialist: str(v.specialist),
+-  };
+-}
+-
+-/** A decision doc the intake drafts (`docs/decisions/0001-<slug>.md`). */
+-const isDecisionDoc = (path: string): boolean => /^docs\/decisions\/\d{4}-.+\.md$/.test(path);
+-
+-export function intakeCardOf(card: unknown): IntakeCardView | null {
+-  if (!isRecord(card) || !str(card.key)?.startsWith("intake:")) return null;
+-  const proposal = card.proposal;
+-  if (!isRecord(proposal) || !isRecord(proposal.plan) || !isRecord(proposal.firstSession))
+-    return null;
+-  const plan = proposal.plan;
+-  const milestones = (Array.isArray(plan.milestones) ? plan.milestones : [])
+-    .filter(isRecord)
+-    .map((m) => ({
+-      name: str(m.name) ?? "(unnamed)",
+-      targetDate: str(m.targetDate),
+-      tasks: (Array.isArray(m.tasks) ? m.tasks : [])
+-        .map(taskOf)
+-        .filter((t): t is IntakeCardTask => t !== null),
+-    }));
+-  const looseTasks = (Array.isArray(plan.tasks) ? plan.tasks : [])
+-    .map(taskOf)
+-    .filter((t): t is IntakeCardTask => t !== null);
+-  const titles = new Map<string, string>();
+-  for (const t of [...milestones.flatMap((m) => m.tasks), ...looseTasks])
+-    if (t.key !== null) titles.set(t.key, t.title);
+-  const first = proposal.firstSession;
+-  const items = (Array.isArray(first.items) ? first.items : []).filter(isRecord).map((i) => {
+-    const key = str(i.key) ?? "";
+-    return { key, title: titles.get(key) ?? key, estimateUsdMicro: num(i.estimateUsdMicro) ?? 0 };
+-  });
+-  const target = str(card.docs_target);
+-  return {
+-    milestones,
+-    looseTasks,
+-    docs: isRecord(proposal.docs)
+-      ? Object.entries(proposal.docs)
+-          .map(([path, text]) => ({ path, text: str(text) ?? "" }))
+-          .sort((a, b) => Number(isDecisionDoc(b.path)) - Number(isDecisionDoc(a.path)))
+-      : [],
+-    firstSession: { summary: str(first.summary) ?? "", items },
+-    docsTarget: target === "repository" || target === "workspace" ? target : null,
+-    planOnly: card.plan_only === true,
+-    costUsdMicro: num(card.cost_usd_micro),
+-  };
+-}
+-
+-/**
+- * The plan card's total line (design §3.3): what the plan costs, and, for a first plan to a
+- * repository, that its docs go there as a pull request. A plan-only card (d1109-onerepo-link,
+- * OR-08) writes no document, so it says nothing about documents (design section 5 rule 9; the
+- * review of the fix saw "the docs go to the project's repository as a pull request" on Add to
+- * it's card and on every plan of a project worked on together). The real-daemon test reads the
+- * daemon's own card through this.
+- */
+-export function intakeTotalLine(card: IntakeCardView, totalWords: string): string {
+-  return card.docsTarget === "repository" && !card.planOnly
+-    ? `${totalWords.replace(/\.$/, "")}; the docs go to the project's repository as a pull request.`
+-    : totalWords;
+-}
+-
+-/**
+- * The plan card's decision line (design §3.3): "Decision: " and the decision the drafted record
+- * makes in one or two sentences, or null when the card has no decision record (a plan-only card)
+- * or the record says no decision. The real-daemon test reads the daemon's own card through this
+- * (L4-github-104: a first plan whose reply left the record out is asked for it once).
+- */
+-export function intakeDecisionLine(card: IntakeCardView): string | null {
+-  const decision = card.docs.find((d) => isDecisionDoc(d.path));
+-  const decided = decision ? decisionLine(decision.text) : null;
+-  return decided ? `Decision: ${decided}` : null;
+-}
+-
+ /**
+  * l4-starts-sessions (L4-money-207, design §5's crash example): a restart's Update about an
+  * interrupted session offers Continue, the daemon's words: the Start dialog opens, and its Start
+@@ -386,84 +271,6 @@ export function cannotRunHere(
+   return specialists.get(name) ?? null;
+ }
+ 
+-/** The daemon's view of one plan task (U-078, C-68), by key, else by title. */
+-function planTaskOf(planTasks: HumanRequestView["planTasks"], t: IntakeCardTask) {
+-  return planTasks?.find((p) => (t.key !== null ? p.key === t.key : p.title === t.title)) ?? null;
+-}
+-
+-/**
+- * The plan card's money as the person reads it: each task's figure (the daemon's, as the Start
+- * dialog will price the task once written: the learned estimate; else the plan's own) and the
+- * total line ("About CHF 1.04 for the 3 tasks."). W15-72: the total is the sum of the figures
+- * the rows show (each rounded to the centime), so they add up as read; under a centime in all it
+- * reads "less than CHF 0.01". Exported so the real-daemon case reads the card's figure as shown
+- * (w8g-start-money, W8f-left-24: Approve and start's start line says the same figure).
+- *
+- * w8g-start-tail (W8g-sm2-rate): each figure is in CHF at the daemon's rate, the one the start
+- * line says the plan's figure at: the daemon's Money per plan task (`planTasks[].estimate`), and
+- * a figure the daemon sent in USD only (the plan's own, from an older service) at the rate those
+- * Money pairs carry. Before, the card converted at the UI's default (0.80) whatever the daemon's
+- * rate was (FORERUNNER_CHF_PER_USD), so the card and the start line said two figures.
+- */
+-export function intakeCardTotal(
+-  card: IntakeCardView,
+-  planTasks: HumanRequestView["planTasks"],
+-): {
+-  costOf: (t: IntakeCardTask) => number | undefined;
+-  /** The task's figure in CHF micro-units at the daemon's rate; undefined when not known. */
+-  chfOf: (t: IntakeCardTask) => number | undefined;
+-  /** The row's figure as the card shows it ("about CHF 0.20"); null when not known. */
+-  rowWords: (t: IntakeCardTask) => string | null;
+-  /** The tasks a specialist does (the person's left out). */
+-  agentTasks: number;
+-  /** The total as the card shows it, in CHF micro-units (the rows' rounded figures). */
+-  shownChfMicro: number;
+-  totalWords: string;
+-} {
+-  const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
+-  const isPerson = (t: IntakeCardTask) => t.specialist === "person";
+-  const estimate = new Map(card.firstSession.items.map((i) => [i.key, i.estimateUsdMicro]));
+-  // The daemon's rate, as its Money pairs carry it (the largest figure, so rounding is least).
+-  const rate =
+-    (planTasks ?? [])
+-      .map((p) => p.estimate)
+-      .filter((m): m is NonNullable<typeof m> => !!m && m.usdMicro > 0 && m.chfMicro > 0)
+-      .sort((a, b) => b.usdMicro - a.usdMicro)[0] ?? undefined;
+-  const costOf = (t: IntakeCardTask) => {
+-    const now = planTaskOf(planTasks, t)?.estimateUsdMicro;
+-    if (typeof now === "number") return now;
+-    return t.key !== null ? estimate.get(t.key) : undefined;
+-  };
+-  const chfOf = (t: IntakeCardTask) => {
+-    const money = planTaskOf(planTasks, t)?.estimate;
+-    if (money) return money.chfMicro;
+-    const usd = costOf(t);
+-    return usd === undefined ? undefined : usdMicroToChfMicro(usd, rate);
+-  };
+-  const agentTasks = tasks.filter((t) => !isPerson(t));
+-  const estimated = agentTasks.filter((t) => chfOf(t) !== undefined);
+-  const shownChf = (chf: number) => Math.round(chf / 10_000) * 10_000;
+-  const exactChf = estimated.reduce((s, t) => s + (chfOf(t) ?? 0), 0);
+-  const shownTotal = estimated.reduce((s, t) => s + shownChf(chfOf(t) ?? 0), 0);
+-  const shownChfMicro = shownTotal > 0 ? shownTotal : exactChf;
+-  return {
+-    costOf,
+-    chfOf,
+-    rowWords: (t) => {
+-      const chf = chfOf(t);
+-      return chf === undefined ? null : aboutChf(chf);
+-    },
+-    agentTasks: agentTasks.length,
+-    shownChfMicro,
+-    totalWords: planTotalWords({
+-      agentTasks: agentTasks.length,
+-      estimated: estimated.length,
+-      total: chfWords(shownChfMicro),
+-      personTasks: agentTasks.length < tasks.length,
+-    }),
+-  };
+-}
+-
+ /**
+  * The plan from the brief, shown once (design §3.3): the tasks in order with who does each and
+  * what it costs ("cost not known" where the plan has no estimate), "Needs Docker" beside a
+diff --git a/apps/ui/test/fake-state-service.ts b/apps/ui/test/fake-state-service.ts
+index b53e8102..2cfaa796 100644
+--- a/apps/ui/test/fake-state-service.ts
++++ b/apps/ui/test/fake-state-service.ts
+@@ -6,6 +6,7 @@ import type {
+   ProjectCard,
+   SessionView,
+ } from "@forerunner/runtime/daemon/api-types";
++import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
+ import { requestWords } from "@forerunner/runtime/daemon/request-words";
+ import { reviewVerdictOption } from "@forerunner/runtime/wiring/request-answers";
+ import { serve } from "@hono/node-server";
+@@ -632,7 +633,18 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
+       },
+       { projectName: r.projectName, taskTitle: r.taskTitle ?? null },
+     );
+-    return { ...r, ...words, followUp: words.followUp ?? null };
++    // sk-carried-nc (W8j-pm5-phoneplan): an open plan card's tasks with the figures the daemon
++    // kept on it, as the real service's view (`humanRequestViews`, `storedPlanTaskViews`).
++    const planTasks = storedPlanTaskViews(
++      { change_card: (r.changeCard ?? null) as never, status: r.status as never },
++      options.chfPerUsd ?? 0.8,
++    );
++    return {
++      ...r,
++      ...words,
++      followUp: words.followUp ?? null,
++      ...(planTasks ? { planTasks } : {}),
++    };
+   };
+   const humanOf = (_r: HumanRequestView) => HUMAN_J.id;
+ 
+diff --git a/apps/ui/test/mobile-inbox.test.tsx b/apps/ui/test/mobile-inbox.test.tsx
+index 443b7472..fc71e9bb 100644
+--- a/apps/ui/test/mobile-inbox.test.tsx
++++ b/apps/ui/test/mobile-inbox.test.tsx
+@@ -15,11 +15,13 @@ import {
+   BiometricRefusedError,
+   WebCryptoSigner,
+ } from "../src/api/state-signing.ts";
++import { intakeCardOf, intakeCardTotal } from "../src/lib/intake-card.ts";
+ import { shellBiometric } from "../src/mobile/shell-bridge.ts";
+ import { answerPromptText } from "../src/mobile/store.tsx";
+ import { FAKE_REQUESTS } from "./fake-state-service.ts";
+ import { createHarness, renderApp } from "./helpers.tsx";
+ import {
++  ADMIN_TOKEN,
+   createMobileHarness,
+   type MobileHarness,
+   postedCalls,
+@@ -831,3 +833,130 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
+     expect(answerPromptText(long, "x".repeat(300)).length).toBeLessThanOrEqual(200);
+   });
+ });
++
++/**
++ * sk-carried-nc (W8j-pm5-phoneplan, never cut: the phone's plan card no longer said what it writes
++ * or what it costs). At d639a9e5 the phone showed 'Plan for "Phone check": 2 tasks', "Nothing is
++ * written until you approve it." and the button, with no task, no figure and no decision, while
++ * the desktop's card lists each task with its figure, the total and the decision. The phone's card
++ * drew only the view's details, and the state service's view of a plan card has none: the desktop
++ * draws the plan from the change card. The phone now reads the plan with the desktop's helper
++ * (`lib/intake-card.ts`), and the service's view carries each task's figure as the daemon priced
++ * the card when it filed it (`plan_figures`, `storedPlanTaskViews`), never the plan's own guess.
++ */
++describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, the total and the decision (W8j-pm5-phoneplan)", () => {
++  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
++  afterEach(() => {
++    if (width) Object.defineProperty(window, "innerWidth", width);
++  });
++
++  const plan: HumanRequestView = {
++    id: "req_plan",
++    projectId: "proj_pharma",
++    projectName: "Phone check",
++    taskId: null,
++    taskTitle: null,
++    sessionId: "sess_plan",
++    kind: "approval",
++    why: 'Intake for "Phone check": 0 milestones, 2 tasks, 2 docs and a first-session plan of 2 tasks.',
++    steps: ["Docs: README.md, docs/decisions/0001-phone-check.md"],
++    options: ["Approve and start", "Change the plan", "Reject"],
++    blocking: true,
++    risk: "medium",
++    changeCard: {
++      key: "intake:proj_pharma",
++      project_id: "proj_pharma",
++      docs_target: "workspace",
++      cost_usd_micro: 12_000,
++      applied_at: null,
++      // What the daemon priced each task at when it filed the card (the desktop's figures then).
++      plan_figures: { check: 137_500, readme: 150_000 },
++      proposal: {
++        plan: {
++          reason: "planned from the brief",
++          milestones: [],
++          tasks: [
++            {
++              key: "check",
++              title: "Check the page loads",
++              outcome: "it loads",
++              acceptanceCriteria: [],
++              priority: "medium",
++              dependsOn: [],
++              specialist: "tester",
++            },
++            {
++              key: "readme",
++              title: "Write the README",
++              outcome: "a README",
++              acceptanceCriteria: [],
++              priority: "low",
++              dependsOn: [],
++              specialist: "writer",
++            },
++          ],
++        },
++        docs: {
++          "README.md": "# Phone check\n",
++          "docs/decisions/0001-phone-check.md":
++            "# 1. Phone check\n\nDecision: Keep the page plain HTML with no build step.\n",
++        },
++        firstSession: {
++          summary: "Check first.",
++          // The plan's own bounded guess: never a figure the card shows (BA-6).
++          items: [
++            { key: "check", estimateUsdMicro: 400_000 },
++            { key: "readme", estimateUsdMicro: 300_000 },
++          ],
++        },
++      },
++    },
++    status: "open",
++    answer: null,
++    createdAt: "2026-10-20T08:00:00.000Z",
++    version: 1,
++  };
++
++  it("at 375 px: each task's title, who does it and its CHF, the total and the decision, as the desktop's card says them", async () => {
++    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
++    const h = await createMobileHarness();
++    h.service.state.requests.unshift(structuredClone(plan));
++    renderMobile("/inbox", h);
++    const cards = await screen.findAllByTestId("m-request");
++    const card = cards.find((c) => c.getAttribute("data-request-id") === "req_plan") as HTMLElement;
++    expect(within(card).getByTestId("m-request-title")).toHaveTextContent(
++      'Plan for "Phone check": 2 tasks',
++    );
++    // The desktop's card at the service's rate (0.80): about CHF 0.11 and 0.12, CHF 0.23 in all.
++    expect(
++      within(card)
++        .getAllByTestId("m-plan-task")
++        .map((t) => t.textContent),
++    ).toEqual([
++      "Check the page loads · tester · about CHF 0.11",
++      "Write the README · writer · about CHF 0.12",
++    ]);
++    expect(within(card).getByTestId("m-plan-total")).toHaveTextContent(
++      "About CHF 0.23 for the 2 tasks.",
++    );
++    expect(within(card).getByTestId("m-plan-decision")).toHaveTextContent(
++      "Decision: Keep the page plain HTML with no build step.",
++    );
++    // The plan's own guess (CHF 0.32 and 0.24) is not a figure the card shows.
++    expect(card.textContent ?? "").not.toMatch(/0\.32|0\.24|0\.56/);
++    // The same tasks and figures the desktop's helper reads from the same view.
++    const view = intakeCardOf(plan.changeCard);
++    const body = (await (
++      await h.service.app.request("/requests/req_plan", {
++        headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
++      })
++    ).json()) as HumanRequestView;
++    expect(body.planTasks?.map((t) => [t.title, t.estimate?.chfMicro])).toEqual([
++      ["Check the page loads", 110_000],
++      ["Write the README", 120_000],
++    ]);
++    expect(view && intakeCardTotal(view, body.planTasks).totalWords).toBe(
++      "About CHF 0.23 for the 2 tasks.",
++    );
++  }, 20_000);
++});
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 3d845596..bd220faa 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -104,6 +104,7 @@ import {
+   settleSessions,
+ } from "../../../packages/runtime/test/helpers.ts";
+ import { openSqlite } from "../../../packages/state/src/db/sqlite.ts";
++import { humanRequestViews } from "../../../services/state-api/src/views.ts";
+ import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
+ import {
+   type BenchOptions,
+@@ -7130,6 +7131,41 @@ describe("the UI client against the real daemon: what the bench walks (phase E,
+   const shownTasks = (card: { changeCard?: unknown } | undefined) =>
+     (intakeCardOf(card?.changeCard)?.milestones ?? []).flatMap((m) => m.tasks.map((t) => t.title));
+ 
++  /**
++   * sk-carried-nc (W8j-pm5-phoneplan): the phone reads the plan card from the state service, which
++   * has no learned estimates. The daemon keeps on the card the figure each task had when it filed
++   * it (`plan_figures`), the one GET /inbox prices it at, and the service's view
++   * (`humanRequestViews`) carries those figures as the desktop's `planTasks` do, so the phone's card
++   * (`intakeCardTotal`, the desktop's own reading) says each task's CHF and the total the desktop's
++   * card says. Before, the service's view had no `planTasks` and the phone listed no task.
++   */
++  it("sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's figure and the total the desktop's card says", async () => {
++    const { card } = await planCard("Phone check");
++    const desk = intakeCardOf(card.changeCard);
++    if (!desk) throw new Error("not a plan card");
++    const deskTasks = card.planTasks ?? [];
++    expect(deskTasks.length).toBeGreaterThan(0);
++    const row = await rt.store.humanRequest.get(card.id);
++    if (!row) throw new Error("no card row");
++    const [phone] = await humanRequestViews(rt.store, [row], rt.chfPerUsd());
++    const tasks = [...desk.milestones.flatMap((m) => m.tasks), ...desk.looseTasks];
++    // Each task's figure, in CHF at the rate, is the desktop's.
++    expect(phone?.planTasks?.map((t) => [t.title, t.estimate])).toEqual(
++      deskTasks.map((t) => [t.title, t.estimate]),
++    );
++    const phoneShown = intakeCardTotal(
++      intakeCardOf(phone?.changeCard) as NonNullable<typeof desk>,
++      phone?.planTasks,
++    );
++    const deskShown = intakeCardTotal(desk, card.planTasks);
++    expect(tasks.map((t) => phoneShown.rowWords(t))).toEqual(
++      tasks.map((t) => deskShown.rowWords(t)),
++    );
++    expect(tasks.some((t) => phoneShown.rowWords(t) !== null)).toBe(true);
++    expect(phoneShown.totalWords).toBe(deskShown.totalWords);
++    expect(phoneShown.totalWords).toMatch(/^About CHF \d+\.\d\d for the \d+ tasks?\.$/);
++  });
++
+   it("Change the plan with the stand-in: the new plan card shows the change the person typed", async () => {
+     const { project, card, me } = await planCard("Changed by words");
+     const before = shownTasks(card);
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index e71be99c..c15a44cd 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -84,6 +84,7 @@ import {
+   REVIEW_VERDICTS,
+   type ReviewVerdict,
+   type StateStore,
++  type TaskRow,
+ } from "@forerunner/state";
+ import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
+ import {
+@@ -119,7 +120,7 @@ import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcem
+ import { KillSwitch } from "../enforcement/killswitch.ts";
+ import type { CapDecision, CapScope, CapsBilling, CapsPort } from "../enforcement/ports.ts";
+ import { TokenIssuer } from "../enforcement/token.ts";
+-import { EstimateModel, githubSectionsTokens } from "../estimates/model.ts";
++import { EstimateModel, githubSectionsTokens, planEstimateUsdMicro } from "../estimates/model.ts";
+ import { HumanRequestExtensionApprovals } from "../extensions/approvals.ts";
+ import { catalogUrlFromEnv, ExtensionCatalog, loadBuiltinCatalog } from "../extensions/catalog.ts";
+ import { ExtensionGate, GatedEnforcementHooks } from "../extensions/gate.ts";
+@@ -507,6 +508,7 @@ import {
+ } from "./identity.ts";
+ import { type JoinDeps, joinRefusal, togetherJoinRefusal } from "./join-preview.ts";
+ import { oversizedWarning } from "./oversize-view.ts";
++import { planFiguresOf, planTaskViews } from "./plan-tasks.ts";
+ import { isIntakeSession } from "./project-status.ts";
+ import { ProjectPullRequests } from "./pull-requests.ts";
+ import { changeNotAppliedWords } from "./request-words.ts";
+@@ -3797,6 +3799,26 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+     projectCeiling: (settings) => criticSettingsOf(settings).ceiling,
+     billingSourceId,
+     modelConfig: () => modelConfig.get(),
++    // sk-carried-nc (W8j-pm5-phoneplan): each task's figure as GET /inbox prices the card (the
++    // learned estimate with the brief's GitHub sections), kept on the card for the phone, whose
++    // state service has no learned estimates.
++    planFigures: async (card, project) => {
++      await refreshEstimates();
++      return planFiguresOf(
++        await planTaskViews(
++          { change_card: card, project_id: project.id, status: "open" },
++          {
++            has: () => true,
++            forTask: async () => null,
++            estimate: {
++              project,
++              of: (t) =>
++                planEstimateUsdMicro(estimates, t as TaskRow, null, githubTokensNow(project.id)),
++            },
++          },
++        ),
++      );
++    },
+     prompt: registry.principals.get("project-manager")?.prompt,
+     maxEffort: registry.principals.get("project-manager")?.max_effort,
+     promptVersion: registry.principals.get("project-manager")?.promptVersion,
+diff --git a/packages/runtime/src/daemon/plan-tasks.ts b/packages/runtime/src/daemon/plan-tasks.ts
+index 807dfa9f..ec368073 100644
+--- a/packages/runtime/src/daemon/plan-tasks.ts
++++ b/packages/runtime/src/daemon/plan-tasks.ts
+@@ -248,6 +248,77 @@ export async function planTaskViews(
+   return onceForThePlan(out);
+ }
+ 
++/**
++ * sk-carried-nc (W8j-pm5-phoneplan): the figure of each plan task as the daemon priced it when
++ * it filed the card (`change_card.plan_figures`, task key to micro-USD: `planTaskViews` over the
++ * learned estimates, what the desktop's card showed then). A reader with no registry and no
++ * learned estimates (the state service, for the phone) shows these, never the plan's own bounded
++ * guess (d1116-budget-all BA-6: a third figure beside the card's and the Start dialog's). Null
++ * when the card holds none (filed before, or the pricing failed).
++ */
++export function storedPlanFigures(card: unknown): Map<string, number> | null {
++  if (!isRecord(card) || !isRecord(card.plan_figures)) return null;
++  const out = new Map<string, number>();
++  for (const [key, n] of Object.entries(card.plan_figures))
++    if (typeof n === "number" && Number.isFinite(n)) out.set(key, Math.max(0, Math.round(n)));
++  return out.size > 0 ? out : null;
++}
++
++/**
++ * The figures `planTaskViews` gives an open plan card, by task key, to keep on the card
++ * (`plan_figures`, read back by `storedPlanFigures`); the person's own tasks cost nothing and are
++ * left out, as is a task with no figure.
++ */
++export function planFiguresOf(views: readonly PlanTaskView[] | null): Record<string, number> {
++  const out: Record<string, number> = {};
++  for (const v of views ?? [])
++    if (v.key !== null && typeof v.estimateUsdMicro === "number") out[v.key] = v.estimateUsdMicro;
++  return out;
++}
++
++/**
++ * sk-carried-nc (W8j-pm5-phoneplan): `planTasks` of an open plan card for a reader with no
++ * registry, credentials or learned estimates (the state service, so the phone's plan card lists
++ * each task with its figure and the total as the desktop's does): each task's figure kept on the
++ * card (`storedPlanFigures`; 0 for the person's questions) with its CHF at `chfPerUsd`, who the
++ * plan names (its registry spelling; null for the person and for "the agent chooses"), and
++ * nothing of where it runs or of its notes (the credential chooser and the project's limits are
++ * the daemon's, true when it shows them). Null for any other card, an answered one, or one that
++ * holds no figures (the phone then shows the plan's own, as the desktop does from an older
++ * service).
++ */
++export function storedPlanTaskViews(
++  row: Pick<HumanRequestRow, "change_card" | "status">,
++  chfPerUsd: number,
++): PlanTaskView[] | null {
++  if (row.status !== "open") return null;
++  const tasks = planTasksOfCard(row.change_card);
++  const figures = storedPlanFigures(row.change_card);
++  if (!tasks || !figures) return null;
++  const out: PlanTaskView[] = [];
++  for (const t of tasks) {
++    const title = str(t.title);
++    if (!title) continue;
++    const key = str(t.key);
++    const named = str(t.specialist);
++    const canonical = named ? canonicalSpecialistName(named) : null;
++    const person = canonical === PERSON_SPECIALIST;
++    const figure = person ? 0 : key !== null ? (figures.get(key) ?? null) : null;
++    out.push({
++      key,
++      title,
++      specialist: person ? null : canonical,
++      unknown: null,
++      runsOn: null,
++      estimateUsdMicro: figure,
++      estimate:
++        figure === null ? null : { usdMicro: figure, chfMicro: usdToChfMicro(figure, chfPerUsd) },
++      note: null,
++    });
++  }
++  return out;
++}
++
+ /** '"A", "B" and "C"', or '"A", "B", "C" and 2 more' (design §5 rule 5), titles cut at a word. */
+ function namedTasks(titles: readonly string[]): string {
+   const q = (t: string) => {
+diff --git a/packages/runtime/src/session/intake.ts b/packages/runtime/src/session/intake.ts
+index 05c76e76..7555b552 100644
+--- a/packages/runtime/src/session/intake.ts
++++ b/packages/runtime/src/session/intake.ts
+@@ -640,6 +640,13 @@ export interface IntakeDeps {
+   githubStatus?: (
+     project: ProjectRow,
+   ) => Promise<{ announced: AnnouncedWork[]; merged: MergedWork[] } | null>;
++  /**
++   * sk-carried-nc (W8j-pm5-phoneplan): each plan task's figure as the Inbox prices the card
++   * (`planTaskViews` over the learned estimates; `planFiguresOf`), kept on the card as
++   * `plan_figures` so the phone (the state service, which has no learned estimates) shows the
++   * figures the desktop shows. Absent, or a failure: none kept.
++   */
++  planFigures?: (card: JsonObject, project: ProjectRow) => Promise<Record<string, number>>;
+   /**
+    * "Approve and start" (design §3.3): the approved plan's first session starts (or queues)
+    * through the daemon's scheduler. Absent in a one-shot: the plan is written, nothing starts.
+@@ -1999,6 +2006,15 @@ export class IntakeService {
+     // W15B-02: the creation's Undo may have come while the model drafted (the call made is not
+     // given back): read again right before the card is filed, so a removed project gets none.
+     refuseRemoved(await store.project.mustGet(project.id));
++    // sk-carried-nc (W8j-pm5-phoneplan): the figures the desktop's card shows, kept for the phone.
++    const planFigures = this.deps.planFigures
++      ? await this.deps
++          .planFigures(
++            { key: intakeKey(project.id), proposal: proposal as unknown as JsonValue },
++            project,
++          )
++          .catch(() => null)
++      : null;
+     const row = await store.humanRequest.insert({
+       human_id: this.deps.human.id,
+       project_id: project.id,
+@@ -2055,6 +2071,7 @@ export class IntakeService {
+         // card names no place documents go (the review of the fix: the Inbox said "the docs go to
+         // the project's repository as a pull request" for a plan that writes none).
+         ...(planOnly ? { plan_only: true } : { docs_target: repo ? "repository" : "workspace" }),
++        ...(planFigures && Object.keys(planFigures).length ? { plan_figures: planFigures } : {}),
+         applied_at: null,
+       },
+       author_agent: this.deps.agent.id,
+diff --git a/services/state-api/src/routes/inbox.ts b/services/state-api/src/routes/inbox.ts
+index cfdfdd4f..268a3864 100644
+--- a/services/state-api/src/routes/inbox.ts
++++ b/services/state-api/src/routes/inbox.ts
+@@ -230,15 +230,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
+       messages = await ctx.store.message.inbox({ humanId }, { unreadOnly, limit });
+       requests = await ctx.store.humanRequest.open({ humanId }, { limit });
+     }
++    const rate = await currentChfRate(ctx.store, ctx.chfPerUsd);
+     // sk-carried-nc (W8j-fxpw-phoneinbox): each Update as the desktop's Inbox says it now.
+-    const views = await messageViews(
+-      ctx.store,
+-      messages,
+-      await currentChfRate(ctx.store, ctx.chfPerUsd),
+-      (id) => agentName(ctx.store, id),
+-    );
++    const views = await messageViews(ctx.store, messages, rate, (id) => agentName(ctx.store, id));
+     // w8j-plain-words (W8i-mb-phoneraw): each card in the words the desktop's Inbox shows.
+-    const reqViews = await humanRequestViews(ctx.store, requests);
++    const reqViews = await humanRequestViews(ctx.store, requests, rate);
+     return c.json({
+       messages: views,
+       requests: reqViews,
+@@ -284,7 +280,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
+       { ...(humanId ? { humanId } : {}), ...(projectId ? { projectId } : {}) },
+       { limit: intParam(c.req.query("limit"), 100) },
+     );
+-    const views = await humanRequestViews(ctx.store, rows);
++    const views = await humanRequestViews(
++      ctx.store,
++      rows,
++      await currentChfRate(ctx.store, ctx.chfPerUsd),
++    );
+     return c.json({ requests: views, blockingCount: rows.filter((r) => r.blocking).length });
+   });
+ 
+@@ -294,7 +294,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
+     const r = await ctx.store.humanRequest.get(c.req.param("id"));
+     if (!r) throw notFound("request", c.req.param("id"));
+     assertRequestOwner(p, r);
+-    const [view] = await humanRequestViews(ctx.store, [r]);
++    const [view] = await humanRequestViews(
++      ctx.store,
++      [r],
++      await currentChfRate(ctx.store, ctx.chfPerUsd),
++    );
+     return c.json(view);
+   });
+ 
+@@ -304,7 +308,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
+     requireScope(p, "write:approvals");
+     const body = await parseBody(c, AnswerBody);
+     const row = await answerRequestAs(ctx, p, c.req.param("id"), body.version, body.answer);
+-    const [view] = await humanRequestViews(ctx.store, [row]);
++    const [view] = await humanRequestViews(
++      ctx.store,
++      [row],
++      await currentChfRate(ctx.store, ctx.chfPerUsd),
++    );
+     return c.json(view);
+   });
+ }
+diff --git a/services/state-api/src/views.ts b/services/state-api/src/views.ts
+index faea3d02..6906b44b 100644
+--- a/services/state-api/src/views.ts
++++ b/services/state-api/src/views.ts
+@@ -9,6 +9,7 @@ import type {
+   TaskView as TaskViewType,
+ } from "@forerunner/runtime/daemon/api-types";
+ import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
++import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
+ import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
+ import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
+ import { priorityLevel } from "@forerunner/runtime/priority";
+@@ -192,10 +193,17 @@ type RequestContext = Parameters<typeof requestView>[3];
+  * (`requestContexts`: the task's status, what waits on it, the record's place). What only the
+  * daemon knows (whether a session runs now) is absent, so an option that prepares work is worded
+  * as with no session running.
++ *
++ * sk-carried-nc (W8j-pm5-phoneplan): an open plan card carries `planTasks` as the desktop's does,
++ * so the phone lists each task with its figure and the total: the figures the daemon priced the
++ * card at when it filed it (`storedPlanTaskViews`), in CHF at `rate`. Before, the view's details
++ * were empty (the desktop draws the plan from the change card), and the phone showed a count of
++ * tasks with no task, no figure and no decision.
+  */
+ export async function humanRequestViews(
+   store: StateStore,
+   rows: readonly HumanRequestRow[],
++  rate: number,
+ ): Promise<HumanRequestViewType[]> {
+   const contexts = await requestContexts(store, rows);
+   return rows.map((r) => {
+@@ -203,7 +211,9 @@ export async function humanRequestViews(
+       projectName: null,
+       taskTitle: null,
+     };
+-    return humanRequestView(r, projectName, taskTitle, rest);
++    const view = humanRequestView(r, projectName, taskTitle, rest);
++    const planTasks = storedPlanTaskViews(r, rate);
++    return planTasks ? { ...view, planTasks } : view;
+   });
+ }
+ 
+diff --git a/services/state-api/test/routes.test.ts b/services/state-api/test/routes.test.ts
+index bdaf0945..a1fde178 100644
+--- a/services/state-api/test/routes.test.ts
++++ b/services/state-api/test/routes.test.ts
+@@ -1192,3 +1192,101 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
+     expect((await phoneUpdate(crash.id))?.action).toBeUndefined();
+   });
+ });
++
++/**
++ * sk-carried-nc (W8j-pm5-phoneplan, never cut): the phone's plan card showed a count of tasks and
++ * the button, with no task, no figure and no decision, because the service's view of a plan card
++ * had empty details and no `planTasks` (the desktop draws the plan from the change card, with the
++ * daemon's `planTasks`). The view now carries each task with the figure the daemon priced the card
++ * at when it filed it (`change_card.plan_figures`), in CHF at the service's rate; never the plan's
++ * own bounded guess (BA-6).
++ */
++describe("sk-carried-nc: the state service's plan card carries each task's figure (W8j-pm5-phoneplan)", () => {
++  let h: Harness;
++  let phone: DeviceClient;
++  beforeEach(async () => {
++    h = await harness();
++    phone = await h.pairDevice(h.seed.ada.id);
++  });
++  afterEach(() => h.close());
++
++  const planCard = (figures: Record<string, number> | null) => ({
++    key: `intake:${h.seed.project.id}`,
++    project_id: h.seed.project.id,
++    docs_target: "workspace",
++    applied_at: null,
++    ...(figures ? { plan_figures: figures } : {}),
++    proposal: {
++      plan: {
++        reason: "planned from the brief",
++        milestones: [],
++        tasks: [
++          { key: "check", title: "Check the page loads", specialist: "tester", dependsOn: [] },
++          { key: "readme", title: "Write the README", specialist: "writer", dependsOn: [] },
++          { key: "ask", title: "Answer the questions", specialist: "person", dependsOn: [] },
++        ],
++      },
++      docs: { "docs/decisions/0001-phone-check.md": "Decision: Keep it plain HTML.\n" },
++      firstSession: {
++        summary: "Check first.",
++        items: [
++          { key: "check", estimateUsdMicro: 400_000 },
++          { key: "readme", estimateUsdMicro: 300_000 },
++        ],
++      },
++    },
++  });
++
++  it("GET /requests/:id and GET /inbox at a ledger rate of 1.25: each task's title and its figure in CHF at the rate; the person's costs nothing", async () => {
++    await h.store.costLedger.record({
++      human_id: h.seed.ada.id,
++      project_id: h.seed.project.id,
++      kind: "api",
++      usd_micro: 100_000,
++      chf_micro: 125_000,
++      rate_chf_per_usd: 1.25,
++      model: "fake-haiku",
++    });
++    const row = await h.store.humanRequest.insert({
++      human_id: h.seed.ada.id,
++      project_id: h.seed.project.id,
++      kind: "approval",
++      why: 'Intake for "Phone check": 0 milestones, 3 tasks, 1 doc and a first-session plan of 2 tasks.',
++      steps: [],
++      options: ["Approve and start", "Change the plan", "Reject"],
++      blocking: true,
++      risk: "medium",
++      change_card: planCard({ check: 137_500, readme: 150_000 }) as never,
++    });
++    const expected = [
++      ["Check the page loads", { usdMicro: 137_500, chfMicro: 171_875 }],
++      ["Write the README", { usdMicro: 150_000, chfMicro: 187_500 }],
++      ["Answer the questions", { usdMicro: 0, chfMicro: 0 }],
++    ];
++    const one = await json<{ planTasks?: { title: string; estimate: unknown }[] }>(
++      await phone.get(`/requests/${row.id}`),
++    );
++    expect(one.planTasks?.map((t) => [t.title, t.estimate])).toEqual(expected);
++    const inbox = await json<{
++      requests: { id: string; planTasks?: { title: string; estimate: unknown }[] }[];
++    }>(await phone.get("/inbox"));
++    const fromInbox = inbox.requests.find((r) => r.id === row.id);
++    expect(fromInbox?.planTasks?.map((t) => [t.title, t.estimate])).toEqual(expected);
++  });
++
++  it("a plan card filed with no figures (before they were kept) carries no planTasks", async () => {
++    const old = await h.store.humanRequest.insert({
++      human_id: h.seed.ada.id,
++      project_id: h.seed.project.id,
++      kind: "approval",
++      why: "Intake",
++      steps: [],
++      options: ["Approve and start", "Change the plan", "Reject"],
++      blocking: true,
++      risk: "medium",
++      change_card: planCard(null) as never,
++    });
++    const one = await json<{ planTasks?: unknown }>(await phone.get(`/requests/${old.id}`));
++    expect(one.planTasks).toBeUndefined();
++  });
++});
