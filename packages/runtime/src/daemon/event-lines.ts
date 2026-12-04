@@ -412,7 +412,6 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
   }
 }
 
-/** A USD micro amount as the person reads it: "CHF 1.20". */
 /**
  * The budget a `session.started` event names, in CHF words. w8j-start-truth
  * (W8j-rvchf-sessioncap): `budgetCapChfMicro` is the CHF the person set (migration 0013); an
@@ -423,6 +422,7 @@ export function startedCapChf(p: Payload, chfPerUsd: number): string {
   return chf > 0 ? formatChf(Math.round(chf)) : chfOf(num(p, "budgetCapUsdMicro"), chfPerUsd);
 }
 
+/** A USD micro amount as the person reads it: "CHF 1.20". */
 export function chfOf(usdMicro: number, chfPerUsd: number): string {
   const usd = Math.max(0, Math.round(Number.isFinite(usdMicro) ? usdMicro : 0));
   return formatChf(usdToChfMicro(usd, chfPerUsd));
