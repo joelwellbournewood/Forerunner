@@ -5774,7 +5774,11 @@ summary said 2 done and a cost of USD 0.00'. The session review's card (`critic:
 `SESSION_REVIEW_CARD_KEY` in request-words.ts, spelled there because the UI bundles that module)
 lists its findings under Details as a person reads them: no severity mark, plurals as the number
 says, no ids; a card stored before ('[high] Summary claims 2 task(s) done ...') reads in words
-too. The critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
+too, its done count with the verb as the number says (`reviewFindingWords` in task-words.ts,
+also the Reviews tab's findings: '1 of the 2 tasks the session planned or ran is done', 'the one
+task the session planned or ran is not done', as the critic's `recordsDone` says them now;
+w8j-plain-words, W8i-mb-oldplural: before, an old card read '1 of the 2 tasks ... are done'). The
+critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
 session-review-inbox.test.ts "w8i-redo-minor-b, wave 8" (the card's Details, an old card, the
 correction at a rate of 0.90, exact text, through `GET /inbox` and `GET /sessions/:id`).
 

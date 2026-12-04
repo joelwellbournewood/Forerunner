@@ -255,6 +255,26 @@ export function plainPlurals(text: string): string {
 }
 
 /**
+ * A session review's finding in plain words: plurals as the number says, and a done count stored
+ * before the critic said it with its verb ('1 of the 2 task(s) the session planned or ran are
+ * done') as the critic says it now (`recordsDone` in packages/critic/src/session-review.ts).
+ * w8j-plain-words (W8i-mb-oldplural): before, an old card read '1 of the 2 tasks ... are done'.
+ */
+export function reviewFindingWords(text: string): string {
+  return plainPlurals(text).replace(
+    /\b(\d+) of the (\d+) tasks? the session planned or ran are done\b/g,
+    (_m, d: string, n: string) => {
+      const done = Number(d);
+      const of = Number(n);
+      if (of === 0) return "the session planned or ran none";
+      if (of === 1)
+        return `the one task the session planned or ran ${done === 1 ? "is" : "is not"} done`;
+      return `${done} of the ${of} tasks the session planned or ran ${done === 1 ? "is" : "are"} done`;
+    },
+  );
+}
+
+/**
  * A stored reason as one plain line (design §5): no ids, no ladder words, at most `max`
  * characters, cut at a word. The runner's own texts are rewritten where they are known.
  */

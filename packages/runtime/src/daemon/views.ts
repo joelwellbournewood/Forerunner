@@ -156,7 +156,13 @@ import {
 } from "./session-list.ts";
 import { mergedSinceWords, type SinceMergeRecord } from "./since-words.ts";
 import { loadTaskDisplayContext, runOrder, taskDisplay, taskHeldWork } from "./task-display.ts";
-import { agentChangeLine, isPausedByPerson, plainPlurals, withoutIds } from "./task-words.ts";
+import {
+  agentChangeLine,
+  isPausedByPerson,
+  plainPlurals,
+  reviewFindingWords,
+  withoutIds,
+} from "./task-words.ts";
 
 /** An agent as `GET /agents` lists it and `POST /agents/:id/rename` answers it. */
 export function agentView(a: AgentRow): AgentView {
@@ -2014,7 +2020,9 @@ export function findingView(f: FindingRow): FindingView {
     // Read as the review's summary is: plurals as the number says, no ids (design §5 rule 6;
     // phase E #80: the session check's findings read "1 of the 2 task(s)"). The row keeps the
     // critic's own text, which the fingerprints are computed from.
-    description: plainPlurals(withoutIds(f.description)),
+    // w8j-plain-words (W8i-mb-oldplural): a session check stored before reads its done count as
+    // the critic says it now ("1 of the 2 tasks ... is done").
+    description: reviewFindingWords(withoutIds(f.description)),
     // L-13e: a finding the critic gave no fix for (filled with NO_ACTION_GIVEN for the retry
     // brief) shows no "To fix" line under it, whatever its severity (l3-small, run L3; live
     // check 3, L3-research-3: a critical finding read "To fix: Resolve it and show the

@@ -32,7 +32,7 @@ import {
   TASK_PROPOSAL_KEY,
   TASK_PROPOSAL_OPTIONS,
 } from "./task-proposal-words.ts";
-import { plainPlurals, withoutIds, withoutNoActionGiven } from "./task-words.ts";
+import { reviewFindingWords, withoutIds, withoutNoActionGiven } from "./task-words.ts";
 
 /*
  * What an Inbox card says and offers (design §3.8, core-experience.md), with no store and
@@ -2156,7 +2156,9 @@ export function requestWords(
     // Details as a person reads them: no severity mark, plurals as the number says (a card
     // stored before read '[high] Summary claims 2 task(s) done ...'), no ids.
     words = genericCard(r);
-    words.details = r.steps.map((s) => plainPlurals(withoutIds(plainFinding(s)))).filter(Boolean);
+    words.details = r.steps
+      .map((s) => reviewFindingWords(withoutIds(plainFinding(s))))
+      .filter(Boolean);
     outcome = changeCardOutcome(card, r.answer) ?? lateApprovalOutcome(card);
   } else {
     words = genericCard(r);
