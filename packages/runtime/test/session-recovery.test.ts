@@ -421,6 +421,115 @@ describe("a session a dead daemon left running is ended at the next start (desig
     );
   }, 120_000);
 
+  it("w8j-plain-words (W8j-rvquit-staleupdate): a second Quit's Update replaces the first one's for the same task; an Update about another task stays", async () => {
+    // Review NB7 of w8j-quit-wait: after a second Quit the Inbox kept two kept-work Updates for
+    // the same task, and the older one ('... keeps its work on this computer') was stale.
+    const home = mkdtempSync(join(tmpdir(), "fr-recovery-quit-twice-"));
+    const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+    const quitNow = async (rt: RuntimeApp) => {
+      const quit = createDaemonApp(rt, { onShutdown: () => undefined });
+      const shutdown = await quit.app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${quit.token}` },
+      });
+      expect(shutdown.status).toBe(202);
+    };
+    const keepWork = async (rt: RuntimeApp, runId: string, attempt: number) =>
+      keepPending(rt.store, runId, {
+        attempt,
+        specialist: "coder",
+        summary: "Wrote index.html.",
+        finalReport: "Wrote index.html.",
+        changedFiles: ["index.html"],
+        workHash: "kept",
+      });
+    const first = await compose(home, clock, false);
+    const ghost = await leaveAGhost(first);
+    const run = (await first.store.run.forSession(ghost.session.id))[0];
+    if (!run) throw new Error("no run");
+    await keepWork(first, run.id, (await first.store.task.mustGet(ghost.task.id)).attempt);
+    await quitNow(first);
+    opened.splice(0);
+
+    // The restart writes the first Update. The person starts again; the run keeps its work for
+    // the review again, its pull request opens, and the person quits a second time.
+    clock.advance(60_000);
+    const second = await compose(home, clock, true);
+    const human = (await second.store.human.list({}, { limit: 1 }))[0];
+    const humanId = human?.id ?? "";
+    const interrupted = async (rt: RuntimeApp) =>
+      (await rt.store.message.inbox({ humanId }))
+        .filter((m) => m.body.startsWith(INTERRUPTED_UPDATE_LEAD))
+        .map((m) => m.body);
+    expect(await interrupted(second)).toEqual([
+      `${INTERRUPTED_UPDATE_LEAD} "Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.`,
+    ]);
+    // An earlier Update about another task of the project: not about the same task, so it stays.
+    const readme = `${INTERRUPTED_UPDATE_LEAD} "Write the README" is ready again.`;
+    await second.store.message.send({
+      from_agent_id: second.agent.id,
+      to_human_id: humanId,
+      project_id: ghost.project.id,
+      type: "info",
+      body: readme,
+      requires_ack: false,
+      author_agent: second.agent.id,
+    });
+    clock.advance(60_000);
+    let session = await second.store.session.insert({
+      agent_id: second.agent.id,
+      project_id: ghost.project.id,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 5_000_000,
+      step_cap: 200,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "planned",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+      author_agent: second.agent.id,
+    });
+    session = await second.store.session.start(session.id, session.version);
+    const claim = await second.store.task.claim(ghost.task.id, second.agent.id, HOUR);
+    if (!claim.ok) throw new Error("claim failed");
+    const working = await second.store.task.transition(
+      ghost.task.id,
+      claim.task.version,
+      "in_progress",
+      "started work",
+      { agentId: second.agent.id },
+    );
+    const again = await second.store.run.insert({
+      task_id: ghost.task.id,
+      session_id: session.id,
+      specialist: "coder",
+      model: "fake",
+      provider: "fake",
+      effort: "low",
+      prompt_version: "v1",
+      billing_source_id: null,
+      outcome: "running",
+      author_agent: second.agent.id,
+    });
+    await keepWork(second, again.id, working.attempt);
+    await second.store.task.patch(ghost.task.id, {
+      pr_url: "https://github.com/ada/site/pull/7",
+      version: working.version,
+    } as never);
+    await quitNow(second);
+    opened.splice(0);
+
+    clock.advance(60_000);
+    const third = await compose(home, clock, true);
+    // One Update for the task, the newer one; the one about the README is still there.
+    expect(await interrupted(third)).toEqual([
+      readme,
+      `${INTERRUPTED_UPDATE_LEAD} "Create the page skeleton" keeps its work in pull request #7; your next Start reviews it without running it again.`,
+    ]);
+  }, 120_000);
+
   it("w8j-quit-wait: a task a crash left with its work kept is named once, as kept, not as ready again", async () => {
     // A power cut during the push: the task is still claimed, and its work was kept ahead of the
     // push. The restart releases it; the Update says what the next Start does with it.

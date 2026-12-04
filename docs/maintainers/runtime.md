@@ -14031,6 +14031,20 @@ the person could already open. Tests: session-recovery.test.ts "w8j-plain-words
 request, in one sentence" (failed before), and review-hard-end.test.ts (the hard end during the
 critic's review now reads "keeps its work in pull request #2").
 
+**A restart's Update replaces the older ones about the same tasks (w8j-plain-words,
+W8j-rvquit-staleupdate).** After a second Quit the Inbox kept two kept-work Updates for one task,
+and the older one ('... keeps its work on this computer; ...') was stale under the newer one
+('... keeps its work in pull request #7; ...'). `recoverInterruptedSessions` now removes, once it
+has sent its Update, the earlier interrupted Updates (`INTERRUPTED_UPDATE_LEAD`) of the same
+project and human whose named tasks are all named in the new one (`replaceOlderUpdates`, by the
+quoted titles `namesOf` writes). An Update about another task stays, and so does one whose names
+are cut ("and 2 more") or that names no task ("Nothing was left half done."). It is done when the
+Update is written, not when the Inbox is read, so the desktop's `GET /inbox` and the state
+service's `GET /inbox` (the phone) show the same one. Test: session-recovery.test.ts
+"w8j-plain-words (W8j-rvquit-staleupdate): a second Quit's Update replaces the first one's for the
+same task; an Update about another task stays" (failed before: three Updates, the stale one
+first).
+
 **Quit writes the end of each session it stops before the process ends (w8j-carried-rest,
 W8j-quit-interrupted).** `daemon/quit-ends.ts`. `POST /shutdown` reads the work sessions it stops
 before `kill.stop` unregisters their runs (`sessionsQuitStops`: this install's agents' running,

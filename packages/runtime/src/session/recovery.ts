@@ -1,6 +1,6 @@
 import { DEFAULT_CHF_PER_USD, usdToChfMicro } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
-import type { SessionRow, StateStore, TaskRow } from "@forerunner/state";
+import type { MessageRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { holdsTask } from "../daemon/task-words.ts";
 import { clockTime } from "./credential-wait.ts";
 import type { LastSessionOutcome } from "./result.ts";
@@ -197,6 +197,46 @@ export function keptHereSentence(
         ? `in ${prList}`
         : `on this computer, with ${prList} open`;
   return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work ${where}; your next Start reviews ${it} without running ${it} again.`;
+}
+
+/**
+ * w8j-plain-words (W8j-rvquit-staleupdate, review NB7 of w8j-quit-wait): a restart's Update
+ * replaces the earlier restarts' Updates of the same project that are about the same tasks. After
+ * a second Quit the Inbox kept both, and the older one was stale ('"X" keeps its work on this
+ * computer; ...' above '"X" keeps its work in pull request #7; ...'). An older Update is removed
+ * only when every task of the project it names is named in the new one: one about another task
+ * stays, and so does one whose names are cut ("and 2 more") or that names no task ("Nothing was
+ * left half done."). The names are the titles as `namesOf` quotes them.
+ */
+async function replaceOlderUpdates(
+  store: StateStore,
+  humanId: string,
+  projectIds: readonly (string | null)[],
+  sent: Pick<MessageRow, "id" | "body">,
+): Promise<void> {
+  for (const projectId of projectIds) {
+    if (!projectId) continue;
+    const older = (
+      await store.message.list(
+        { to_human_id: humanId, project_id: projectId, type: "info" },
+        {
+          limit: 500,
+        },
+      )
+    ).filter((m) => m.id !== sent.id && m.body.startsWith(INTERRUPTED_UPDATE_LEAD));
+    if (!older.length) continue;
+    const quotedTitles = [
+      ...new Set(
+        (await store.task.forProject(projectId, {}, { limit: 10_000 })).map((t) => `"${t.title}"`),
+      ),
+    ];
+    for (const m of older) {
+      if (/ and \d+ more\b/.test(m.body)) continue;
+      const named = quotedTitles.filter((q) => m.body.includes(q));
+      if (named.length && named.every((q) => sent.body.includes(q)))
+        await store.message.delete(m.id);
+    }
+  }
 }
 
 /** "X", "X" and "Y", "X", "Y" and 2 more (writing rules §5.5). */
@@ -574,7 +614,7 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
     const body = `${INTERRUPTED_UPDATE_LEAD} ${
       said.length > 0 ? said.join(" ") : "Nothing was left half done."
     }`;
-    await store.message.send({
+    const sent = await store.message.send({
       from_agent_id: deps.principalId,
       to_human_id: deps.humanId,
       project_id: projectIds.length === 1 ? (projectIds[0] ?? null) : null,
@@ -583,6 +623,9 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
       requires_ack: false,
       author_agent: deps.principalId,
     });
+    await replaceOlderUpdates(store, deps.humanId, projectIds, sent).catch((e: unknown) =>
+      logger.warn("older interrupted Updates not replaced", { error: errorMessage(e) }),
+    );
   }
   if (out.length)
     logger.warn("interrupted sessions ended at start", {
