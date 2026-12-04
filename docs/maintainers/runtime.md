@@ -3941,8 +3941,11 @@ answered card and no Update, also after a restart) and the reworded W15-75 case;
 `apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px). w8i-redo-minor-b (W8i-wnc-answered, design
 §3.8: a Done line says what happened or what happens next): a Yes the executor applies is recorded
 on its card too (`recordApplied`: `change_card.applied`, the result's past-tense sentence or the
-card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence, cut at 160
-characters); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
+card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence when it fits
+in 160 characters, else `appliedLine`'s what changed, from and to, from the card's `what`,
+`oldValue` and `newValue`: "Set who merges accepted work for Shop from You press Merge to Merge
+automatically after review."; w8j-plain-words, W8i-mb-applied160: before, merge mode's sentence
+with its effect was cut at 160, "... once the critic…"); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
 answered "yes".' / 'You answered "no".' (the Inbox put "Done: " before them). The fake daemon
 records `applied` from its card's `sentence`. Both sentences, the applied one and a confirm's
 (`verdict: confirmed`, the card's `sentence`), lose the spoken "Undo." they end in for voice

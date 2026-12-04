@@ -392,17 +392,40 @@ function changeCardOutcome(card: JsonObject, answer: unknown): string | null {
     return changeNotAppliedWords(card, (isRecord(answer) ? str(answer.reason) : null) ?? "");
   if (verdict === "confirmed") {
     const sentence = withoutSpokenUndo(str(card.sentence) ?? "");
-    return sentence ? cutWords(sentence, 160) : "Changed as you confirmed.";
+    return sentence ? appliedLine(card, sentence) : "Changed as you confirmed.";
   }
   // w8i-redo-minor-b (W8i-wnc-answered, design section 3.8: the Done line says what happened): a
   // Yes given in the Inbox, applied by the answer's sync, which records the change's sentence on
   // the card (`change_card.applied`, answered-cards.ts); a No there changes nothing. Before, both
   // read 'You answered "yes".' / 'You answered "no".'.
   const applied = withoutSpokenUndo(str(card.applied) ?? "");
-  if (applied) return cutWords(applied, 160);
+  if (applied) return appliedLine(card, applied);
   if (typeof answer === "string" && /^(no|reject)$/i.test(answer.trim()))
     return "You said no; nothing changed.";
   return null;
+}
+
+/** The longest Done line an answered change card shows uncut. */
+const APPLIED_LINE_MAX = 160;
+
+/**
+ * An applied change's Done line: its sentence when it fits, else what changed, from and to, from
+ * the card's own fields ("Set who merges accepted work for Shop from You press Merge to Merge
+ * automatically after review."). w8j-plain-words (W8i-mb-applied160): a sentence with a long
+ * effect after it (merge mode's) was cut at 160 characters, "... once the critic…".
+ */
+function appliedLine(card: JsonObject, sentence: string): string {
+  if (sentence.replace(/\s+/g, " ").trim().length <= APPLIED_LINE_MAX)
+    return cutWords(sentence, APPLIED_LINE_MAX);
+  const what = str(card.what);
+  const to = str(card.newValue);
+  const from = str(card.oldValue);
+  if (what && to) {
+    const verb = card.command === "settings.set" ? "Set" : "Changed";
+    const short = `${verb} ${what}${from && from !== to ? ` from ${from}` : ""} to ${to}.`;
+    if (short.length <= APPLIED_LINE_MAX) return short;
+  }
+  return cutWords(sentence, APPLIED_LINE_MAX);
 }
 
 /**

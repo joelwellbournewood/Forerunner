@@ -43199,12 +43199,22 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
         (await client.inbox(me.id)).requests.find((r) => r.id === id)?.outcome;
       const yes = await ask(project);
       await client.answerRequest(yes.id, { version: yes.version, answer: "yes" });
-      // The change's sentence, as a Yes in Chat reads (cut at 160 characters).
+      // w8j-plain-words (W8i-mb-applied160): what changed, from and to, never cut. Before, the
+      // change's sentence with its effect, cut at 160 characters: "... after review: Forerunner
+      // merges each task's pull request once the critic…".
       const sentence =
-        "Set who merges accepted work for Merging from You press Merge to Merge automatically after review: Forerunner merges each task's pull request once the critic…";
+        "Set who merges accepted work for Merging from You press Merge to Merge automatically after review.";
       // Before: 'You answered "yes".'
       expect(await line(yes.id)).toBe(sentence);
       expect((await rt.store.project.mustGet(project.id)).settings.merge_mode).toBe("after_review");
+
+      // The same change confirmed on this PC (the executor's `verdict: confirmed`) reads the same.
+      const third = await client.createProject({ name: "Confirming", goal: "Confirm words" });
+      const viaConfirm = await ask(third);
+      expect((await client.confirmCommand(viaConfirm.id, { answer: "yes" })).status).toBe("done");
+      expect(await line(viaConfirm.id)).toBe(
+        "Set who merges accepted work for Confirming from You press Merge to Merge automatically after review.",
+      );
 
       const no = await ask(other);
       await client.answerRequest(no.id, { version: no.version, answer: "no" });
