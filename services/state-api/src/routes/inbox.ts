@@ -15,7 +15,7 @@ import {
   principal,
   type RouteContext,
 } from "../http.ts";
-import { humanRequestViews, messageView } from "../views.ts";
+import { currentChfRate, humanRequestViews, messageView, messageViews } from "../views.ts";
 
 const SendMessageBody = z.object({
   fromAgentId: z.string().min(1),
@@ -230,9 +230,13 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
       messages = await ctx.store.message.inbox({ humanId }, { unreadOnly, limit });
       requests = await ctx.store.humanRequest.open({ humanId }, { limit });
     }
-    const views = [];
-    for (const m of messages)
-      views.push(messageView(m, await agentName(ctx.store, m.from_agent_id)));
+    // sk-carried-nc (W8j-fxpw-phoneinbox): each Update as the desktop's Inbox says it now.
+    const views = await messageViews(
+      ctx.store,
+      messages,
+      await currentChfRate(ctx.store, ctx.chfPerUsd),
+      (id) => agentName(ctx.store, id),
+    );
     // w8j-plain-words (W8i-mb-phoneraw): each card in the words the desktop's Inbox shows.
     const reqViews = await humanRequestViews(ctx.store, requests);
     return c.json({

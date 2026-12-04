@@ -1998,7 +1998,10 @@ decimals ("tonight's session budget for Space game: the current budget to CHF 15
 06:00."), and a project budget of 0 as "no budget". The phone's **Inbox** says what the PC's
 Inbox says: **Needs you (n)**, each card's title and sentence, its buttons with the line under
 each of what happens, the longer detail under **Details**, and the same question before an
-answer that cannot be taken back (Cancel task); then **Updates**. The number on the phone's
+answer that cannot be taken back (Cancel task); then **Updates**, worded as the PC's say them
+now: an Update whose wait has ended says what happens instead, and after Forerunner closed during
+a session the Update offers **Continue**, which shows a start of that project on your PC with what
+is left of that session's budget, sent after you confirm it. The number on the phone's
 Inbox tab is the same n. A card that changes a setting, such as a higher monthly cap, keeps
 what it changes under **Details**. When the change is one the phone confirms with your
 fingerprint or face, the phone's card says so before you answer.

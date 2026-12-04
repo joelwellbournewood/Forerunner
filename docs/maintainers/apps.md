@@ -4478,6 +4478,19 @@ the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
   mobile-push-token.test.ts waits for that heading instead of "Approvals and requests".
 - Not changed: the approvals web page (`apps/approvals-web`) still renders the raw fields; the
   service now sends the words it can use.
+
+W8j-fxpw-phoneinbox (sk-carried-nc, never cut: a stale sentence on the phone). The phone's Updates
+showed each Update's stored text, so after a wait resolved the phone still said "then your session
+goes on" where the desktop says "then it runs at your next Start", and the restart's Update about
+an interrupted session offered nothing where the desktop offers Continue. The state service now
+builds the Updates with the daemon's helpers (state-service.md, `messageViews`). The phone's
+`MessageRow` shows the `action` (`m-message-continue`, its line `m-message-continue-explain`); the
+press goes to the Remote screen with `continueStart` (`ContinueStart`: the project and
+`budgetLeft.chfMicro`), which shows the card of `session.start` on the PC with `budgetChf` = what
+is left in whole cents (never more) and sends it only after Confirm, as any start there. The
+session it starts is a new session of that project with that budget (the desktop's Continue goes
+on with the interrupted one, `continues`, which the phone's remote plan cannot name). Test:
+apps/ui/test/mobile-inbox.test.tsx "sk-carried-nc: a crash Update's Continue on the phone".
 - The fake state service's high-risk card (`req_cap`, W8i-mb-fakeceiling) is the row the commands
   executor files for a raised monthly cap: `why` "the monthly cap", the rendered card as `steps`,
   the options "approve on device" and "reject", `change_card.ask` "Raise the monthly cap to CHF

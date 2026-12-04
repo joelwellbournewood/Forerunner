@@ -1,9 +1,15 @@
 import { readdir } from "node:fs/promises";
 import { join } from "@forerunner/platform";
-import { requestContexts, requestView } from "@forerunner/runtime/daemon/views";
+import type { MessageView } from "@forerunner/runtime/daemon/api-types";
+import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
+import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
+import { PR_KEPT_GONE_REASON, prWaitsNext } from "@forerunner/runtime/session/github-wait";
+import { INTERRUPTED_STOP_REASON } from "@forerunner/runtime/session/recovery";
+import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import { DecisionLog, isYes } from "@forerunner/runtime/wiring/state-ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_NAME_TTL_MS } from "../src/http.ts";
+import { PHONE_CONTINUE_LINE } from "../src/views.ts";
 import { ADMIN_TOKEN, type DeviceClient, type Harness, harness, json } from "./helpers.ts";
 
 describe("state service routes", () => {
@@ -1086,5 +1092,103 @@ describe("w8j-plain-words, wave 8: the state service's cards carry the desktop's
     const labels = (one.choices as { label: string }[]).map((c) => c.label);
     expect(labels).toEqual((desktop.choices ?? []).map((c) => c.label));
     expect(JSON.stringify(words(one))).not.toMatch(/\[high\]|\[low\]|\breq_|"medium"/);
+  });
+});
+
+/**
+ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut: a stale sentence on the phone). The phone's
+ * Inbox read each Update's stored text from the state service, where the desktop's Inbox reads it
+ * as it holds now (`resultAfterWait`) and offers Continue on the restart's Update about an
+ * interrupted session (`crashContinueOf`). So after a wait resolved the phone still said "then
+ * your session goes on" (or promised a pull request whose kept work was gone), and after a crash
+ * it offered no way on. One case per rewrite, each reading the sentence the desktop's helper reads.
+ */
+describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j-fxpw-phoneinbox)", () => {
+  let h: Harness;
+  let phone: DeviceClient;
+  beforeEach(async () => {
+    h = await harness();
+    phone = await h.pairDevice(h.seed.ada.id);
+  });
+  afterEach(() => h.close());
+
+  const update = async (body: string) => {
+    // After the seed's session began: a later session would be one that went on.
+    h.clock.advance(60_000);
+    return h.store.message.send({
+      from_agent_id: h.seed.alice.id,
+      to_human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      type: "info",
+      body,
+      requires_ack: false,
+      author_agent: h.seed.alice.id,
+    } as never);
+  };
+  const phoneUpdate = async (id: string) =>
+    (await json<{ messages: MessageView[] }>(await phone.get("/inbox"))).messages.find(
+      (m) => m.id === id,
+    );
+
+  it("a wait that no longer holds: the phone reads 'then it runs at your next Start' and a gone pull request's own sentence, as the desktop does", async () => {
+    const promise = "Waits until 15:40 (your subscription's limit); then your session goes on.";
+    const waited = await update(promise);
+    const desktop = await resultAfterWait(h.store, h.seed.project.id, waited.created_at, promise);
+    expect(desktop).toBe(
+      "Waits until 15:40 (your subscription's limit); then it runs at your next Start.",
+    );
+    expect((await phoneUpdate(waited.id))?.body).toBe(desktop);
+
+    // The pull request kept for GitHub whose kept work is gone from the computer.
+    await h.store.task.patch(h.seed.task2.id, { status: "done", reason: PR_KEPT_GONE_REASON });
+    const kept = `Did 1 task: "Write the docs". ${prWaitsNext("Write the docs")}`;
+    const prUpdate = await update(kept);
+    const desktopPr = await resultAfterWait(h.store, h.seed.project.id, prUpdate.created_at, kept);
+    expect(desktopPr).not.toBe(kept);
+    expect(desktopPr).not.toContain("once GitHub answers");
+    expect((await phoneUpdate(prUpdate.id))?.body).toBe(desktopPr);
+    // GET /messages/:id is the stored row (its receipts), unchanged.
+  });
+
+  it("the restart's Update about an interrupted session offers Continue with what is left of its budget, as the desktop's; gone once a session of the project works", async () => {
+    await h.store.costLedger.record({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      session_id: h.seed.session.id,
+      kind: "api",
+      usd_micro: 1_000_000,
+      chf_micro: 800_000,
+      rate_chf_per_usd: 0.8,
+      model: "fake-haiku",
+    } as never);
+    await h.store.session.patch(h.seed.session.id, {
+      status: "stopped",
+      ended_at: h.clock.nowIso(),
+      budget_cap_usd_micro: 5_000_000,
+      spent_usd_micro: 1_000_000,
+      handoff: { stop_reason: INTERRUPTED_STOP_REASON, released: [h.seed.task1.id] },
+    } as never);
+    const crash = await update(`${INTERRUPTED_UPDATE_LEAD} "Write the parser" is ready again.`);
+    const desktop = await crashContinueOf(h.store, crash, {
+      chfPerUsd: 0.8,
+      projectWorks: async () => false,
+    });
+    expect(desktop).toMatchObject({ kind: "continue", label: "Continue" });
+    const onPhone = await phoneUpdate(crash.id);
+    expect(onPhone?.body).toBe(crash.body);
+    expect(onPhone?.action).toEqual({ ...desktop, explain: PHONE_CONTINUE_LINE });
+    expect(onPhone?.action?.budgetLeft.chfMicro).toBeGreaterThan(0);
+    // Design §5: one sentence, no raw ids or states.
+    expect(PHONE_CONTINUE_LINE).toMatch(/^[A-Z][^.]*\.$/);
+
+    // A session of the project works now (the Continue's own, or a Start): nothing to continue.
+    await h.store.session.insert({
+      agent_id: h.seed.alice.id,
+      project_id: h.seed.project.id,
+      trigger: "manual",
+      status: "running",
+      started_at: h.clock.nowIso(),
+    });
+    expect((await phoneUpdate(crash.id))?.action).toBeUndefined();
   });
 });

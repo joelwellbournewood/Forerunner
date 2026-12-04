@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import {
   describeStateError,
   type HumanRequestView,
@@ -342,9 +343,21 @@ function RequestCard({ request }: { request: HumanRequestView }) {
   );
 }
 
+/**
+ * sk-carried-nc (W8j-fxpw-phoneinbox): what the Remote screen is handed by an Update's Continue:
+ * a start of the project with what is left of the interrupted session's budget, shown as its
+ * card for the person's yes (`RemoteScreen`).
+ */
+export interface ContinueStart {
+  projectId: string;
+  budgetChfMicro: number;
+}
+
 function MessageRow({ message }: { message: MessageView }) {
   const controller = useMobileController();
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const action = message.action;
   return (
     <li
       className={`rounded border p-3 text-sm ${
@@ -383,7 +396,30 @@ function MessageRow({ message }: { message: MessageView }) {
           </Button>
         )}
       </div>
-      <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
+      <p className="mt-1 whitespace-pre-wrap" data-testid="m-message-body">
+        {message.body}
+      </p>
+      {action?.kind === "continue" ? (
+        // sk-carried-nc (W8j-fxpw-phoneinbox): the restart's Update offers Continue, as on the
+        // desktop; the press shows the start's card on the Remote screen, sent after a yes.
+        <div className="mt-2 space-y-1">
+          <Button
+            onClick={() => {
+              const start: ContinueStart = {
+                projectId: action.projectId,
+                budgetChfMicro: action.budgetLeft.chfMicro,
+              };
+              navigate("/remote", { state: { continueStart: start } });
+            }}
+            data-testid="m-message-continue"
+          >
+            {action.label}
+          </Button>
+          <p className="text-xs text-neutral-500" data-testid="m-message-continue-explain">
+            {action.explain}
+          </p>
+        </div>
+      ) : null}
       {error ? <ErrorBanner message={error} /> : null}
     </li>
   );

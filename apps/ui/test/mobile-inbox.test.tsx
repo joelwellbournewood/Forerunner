@@ -624,3 +624,83 @@ describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says
     expect(window.innerWidth).not.toBe(375);
   });
 });
+
+/**
+ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut): the restart's Update about an interrupted
+ * session offers Continue on the phone, as on the desktop (the state service now sends the
+ * desktop's `action`; services/state-api/test/routes.test.ts reads it). The press shows the
+ * start's card on the Remote screen, with what is left of that session's budget, and sends it
+ * only after Confirm. Before, the phone showed the Update's text and Mark read only.
+ */
+/** The state service's line (`PHONE_CONTINUE_LINE`, services/state-api/src/views.ts). */
+const PHONE_CONTINUE_LINE =
+  "Shows a start on your computer with what is left of that session's budget, for your yes.";
+
+describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phoneinbox)", () => {
+  it("shows Continue with its line; the press shows the start's card with the CHF left and sends it after Confirm", async () => {
+    const h = await createMobileHarness();
+    h.service.state.messages.unshift({
+      id: "msg_crash",
+      fromAgentId: "agent_j",
+      fromAgentName: "J's agent",
+      toAgentId: null,
+      toHumanId: "human_j",
+      projectId: "proj_game",
+      taskId: null,
+      type: "info",
+      body: 'Your last session was interrupted when Forerunner closed. "Draw the ship" is ready again.',
+      requiresAck: false,
+      deliveredAt: null,
+      readAt: null,
+      actedAt: null,
+      createdAt: "2026-10-20T07:00:00.000Z",
+      action: {
+        kind: "continue",
+        label: "Continue",
+        explain: PHONE_CONTINUE_LINE,
+        projectId: "proj_game",
+        sessionId: "sess_cut",
+        budgetLeft: { usdMicro: 4_000_000, chfMicro: 3_204_999 },
+      },
+    });
+    const user = userEvent.setup();
+    renderMobile("/inbox", h);
+    const button = await screen.findByTestId("m-message-continue");
+    expect(button).toHaveTextContent("Continue");
+    expect(screen.getByTestId("m-message-continue-explain")).toHaveTextContent(PHONE_CONTINUE_LINE);
+    // Only the crash Update offers it.
+    expect(screen.getAllByTestId("m-message-continue")).toHaveLength(1);
+    await user.click(button);
+
+    const card = await screen.findByTestId("m-card");
+    const text = screen.getByTestId("m-card-text").textContent ?? "";
+    // Whole cents, never more than is left: CHF 3.20 of 3.204999.
+    expect(text).toContain("Change: a session on Space game on your PC.");
+    expect(text).toContain("From no session to running with a budget of CHF 3.20.");
+    expect(card).toHaveTextContent("Commands: session.start");
+    expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
+
+    await user.click(screen.getByTestId("m-confirm"));
+    await screen.findByTestId("m-result");
+    const calls = postedCalls(h, "/remote/commands");
+    expect(calls).toHaveLength(1);
+    const body = calls[0]?.body as {
+      target: string;
+      command: string;
+      params: { plan: { name: string; params: Record<string, unknown> }[] };
+    };
+    expect(body.target).toBe("pc");
+    expect(body.command).toBe("start");
+    expect(body.params.plan).toEqual([
+      {
+        name: "session.start",
+        params: {
+          project: "proj_game",
+          runner: "pc",
+          reason: "Continue after Forerunner closed",
+          budgetChf: 3.2,
+        },
+      },
+    ]);
+  });
+});
