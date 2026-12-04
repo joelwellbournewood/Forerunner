@@ -3892,6 +3892,15 @@ guide names the artifacts the run has (`desktop-ubuntu-22.04`, not `desktop-ubun
 Only a run on GitHub shows the deletion; the session lead's final check pushes a scratch branch
 with a failing UI unit test and sees no `desktop-*` or `build-*` artifact on it.
 
+sk-carried-nc (W8j-rvcr-macosstep, 2026-12-04): the redinstallers U-entry's "Check in the app"
+step named `desktop-macos-latest`, but the matrix builds only `ubuntu-22.04` and
+`windows-latest`, so a green run has two installer artifacts. scripts/desktop-workflow.test.ts
+"sk-carried-nc, SK: the owner's pages name only the installer artifacts the run makes" reads the
+artifact names the workflow makes and fails when the setup guide, the user guide, the
+requirements, release.md or the update log names another `desktop-<os>` (a case pins that the
+check catches the macOS step). The step reads: "A green run lists two desktop-* artifacts
+(desktop-ubuntu-22.04, desktop-windows-latest)."
+
 ## A Quit that ends the process while the session writes its end (w8j-carried-rest, 2026-12-04)
 
 W8j-quit-interrupted: on the bench, Quit waited for a held push, the process was gone half a
