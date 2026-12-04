@@ -14019,6 +14019,18 @@ its work kept says so" and "a task a crash left with its work kept is named once
 "Quit during 'Being reviewed'" case (now also: no specialist call at the next Start) and
 review-hard-end.test.ts read the new words.
 
+**The kept-work sentence names an open pull request (w8j-plain-words, W8j-rvquit-prword).**
+`keptHereSentence` takes the kept task rows (title and `pr_url`). A task whose pull request
+opened while Quit waited (or before the critic's review was cut) keeps its work there, so the
+sentence says where: '"X" keeps its work in pull request #7; your next Start reviews it without
+running it again.' ("pull requests #4 and #5" for two, "and N more" past three), "on this
+computer, with pull request #7 open" when only some of the kept tasks have one, and "on this
+computer" when none has. Before, it always said "on this computer", which hid the pull request
+the person could already open. Tests: session-recovery.test.ts "w8j-plain-words
+(W8j-rvquit-prword): a kept task whose pull request opened while Quit waited says the pull
+request, in one sentence" (failed before), and review-hard-end.test.ts (the hard end during the
+critic's review now reads "keeps its work in pull request #2").
+
 **Quit writes the end of each session it stops before the process ends (w8j-carried-rest,
 W8j-quit-interrupted).** `daemon/quit-ends.ts`. `POST /shutdown` reads the work sessions it stops
 before `kill.stop` unregisters their runs (`sessionsQuitStops`: this install's agents' running,

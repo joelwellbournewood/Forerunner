@@ -459,7 +459,9 @@ them as you left them; an open file or task stays on its own tab.
   a task reads **Being reviewed** stops the review at once: the critic makes no further call).
   If you quit Forerunner while a task is **Being reviewed**, it reads **Ready** when you open it
   again, the Inbox's Update names it ("… keeps its work on this computer; your next Start
-  reviews it without running it again."; "… is ready again" when nothing of its work was kept),
+  reviews it without running it again.", or "… keeps its work in pull request #7; …" when its
+  pull request opened before Forerunner closed; "… is ready again" when nothing of its work was
+  kept),
   and the next **Start** reviews it. Every action asks for an optional **note for the agent**, which goes into the task's
   next brief once (for a cancelled task, once you reopen it); with the field left empty the
   agent is told nothing (the button you pressed is not passed on as your words). Two tasks with

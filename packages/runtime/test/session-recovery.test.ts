@@ -376,6 +376,51 @@ describe("a session a dead daemon left running is ended at the next start (desig
     expect((await rt.store.task.mustGet(ghost.task.id)).status).toBe("ready");
   }, 120_000);
 
+  it("w8j-plain-words (W8j-rvquit-prword): a kept task whose pull request opened while Quit waited says the pull request, in one sentence", async () => {
+    // Review NB5 of w8j-quit-wait: the push finished while Quit waited and #N opened, but the
+    // restart's Update said only '"X" keeps its work on this computer; your next Start reviews
+    // it without running it again.', leaving out that its pull request is already open.
+    const home = mkdtempSync(join(tmpdir(), "fr-recovery-quit-kept-pr-"));
+    const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+    const first = await compose(home, clock, false);
+    const ghost = await leaveAGhost(first);
+    const run = (await first.store.run.forSession(ghost.session.id))[0];
+    if (!run) throw new Error("no run");
+    const task = await first.store.task.mustGet(ghost.task.id);
+    await keepPending(first.store, run.id, {
+      attempt: task.attempt,
+      specialist: "coder",
+      summary: "Wrote index.html.",
+      finalReport: "Wrote index.html.",
+      changedFiles: ["index.html"],
+      workHash: "kept",
+    });
+    // The push Quit waited for finished and opened the task's pull request.
+    await first.store.task.patch(task.id, {
+      pr_url: "https://github.com/ada/site/pull/7",
+      version: task.version,
+    } as never);
+    const quit = createDaemonApp(first, { onShutdown: () => undefined });
+    const shutdown = await quit.app.request("/shutdown", {
+      method: "POST",
+      headers: { authorization: `Bearer ${quit.token}` },
+    });
+    expect(shutdown.status).toBe(202);
+    opened.splice(0);
+
+    const rt = await compose(home, clock, true);
+    const kept =
+      '"Create the page skeleton" keeps its work in pull request #7; your next Start reviews it without running it again.';
+    const human = (await rt.store.human.list({}, { limit: 1 }))[0];
+    const updates = (await rt.store.message.inbox({ humanId: human?.id ?? "" }))
+      .filter((m) => /interrupted/.test(m.body))
+      .map((m) => m.body);
+    expect(updates).toEqual([`Your last session was interrupted when Forerunner closed. ${kept}`]);
+    expect((await rt.store.session.mustGet(ghost.session.id)).summary).toBe(
+      `Interrupted: Forerunner closed while this session ran. ${kept}`,
+    );
+  }, 120_000);
+
   it("w8j-quit-wait: a task a crash left with its work kept is named once, as kept, not as ready again", async () => {
     // A power cut during the push: the task is still claimed, and its work was kept ahead of the
     // push. The restart releases it; the Update says what the next Start does with it.

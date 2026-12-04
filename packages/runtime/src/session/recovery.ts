@@ -171,11 +171,32 @@ export function interruptedSummary(titles: readonly string[]): string {
  * a power cut while the push was under way or after it. The next Start reviews that work with no
  * specialist call, and pushes it and opens its pull request when GitHub does not have it yet.
  * '"X" keeps its work on this computer; your next Start reviews it without running it again.'
+ * w8j-plain-words (W8j-rvquit-prword): when the push finished while Quit waited and
+ * the pull request opened, the same sentence names it: '"X" keeps its work in pull request #7;
+ * ...'; before, it said only "on this computer" though #7 was open.
  */
-export function keptHereSentence(titles: readonly string[]): string {
+export function keptHereSentence(
+  kept: readonly (string | Pick<TaskRow, "title" | "pr_url">)[],
+): string {
+  const rows = kept.map((k) => (typeof k === "string" ? { title: k, pr_url: null } : k));
+  const titles = rows.map((r) => r.title);
+  const prs = rows
+    .map((r) => /\/pull\/(\d+)(?:[/?#]|$)/.exec(r.pr_url ?? "")?.[1])
+    .filter((n): n is string => n !== undefined)
+    .map((n) => `#${n}`);
   const one = titles.length === 1;
   const it = one ? "it" : "them";
-  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work on this computer; your next Start reviews ${it} without running ${it} again.`;
+  const shown = prs.length > 3 ? [...prs.slice(0, 3), `${prs.length - 3} more`] : prs;
+  const prList = `pull request${prs.length > 1 ? "s" : ""} ${
+    shown.length <= 1 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`
+  }`;
+  const where =
+    prs.length === 0
+      ? "on this computer"
+      : prs.length === rows.length
+        ? `in ${prList}`
+        : `on this computer, with ${prList} open`;
+  return `${namesOf(titles)} ${one ? "keeps its" : "keep their"} work ${where}; your next Start reviews ${it} without running ${it} again.`;
 }
 
 /** "X", "X" and "Y", "X", "Y" and 2 more (writing rules §5.5). */
@@ -315,7 +336,7 @@ export async function endDeadSession(
   }
   const titles = tasks.filter((t) => !kept.some((k) => k.id === t.id)).map((t) => t.title);
   const said = (opts.summary ?? interruptedSummary)(titles);
-  const summary = kept.length ? `${said} ${keptHereSentence(kept.map((t) => t.title))}` : said;
+  const summary = kept.length ? `${said} ${keptHereSentence(kept)}` : said;
   // What the session did before it died (the leftovers of wave 7): the tasks its runs worked on
   // that are done now, and what it spent (the cost ledger's rows for it, else the row's own
   // count). Before, its end said "nothing done. CHF 0.00." whatever it had finished.
@@ -539,7 +560,7 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
   const theirs = out.filter((r) => r.session.project_id !== null);
   if (theirs.length) {
     // w8j-quit-wait: a task whose work is kept on this computer is named as kept, once.
-    const kept = theirs.flatMap((r) => r.kept.map((t) => t.title));
+    const kept = theirs.flatMap((r) => r.kept);
     const titles = theirs.flatMap((r) =>
       r.tasks.filter((t) => !r.kept.some((k) => k.id === t.id)).map((t) => t.title),
     );
