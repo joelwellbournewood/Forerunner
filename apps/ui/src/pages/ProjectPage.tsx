@@ -320,7 +320,6 @@ export function ProjectPage() {
         open={startOpen && !closed}
         onClose={() => setStartOpen(false)}
         projectId={id}
-        reference={reference}
       />
     </section>
   );

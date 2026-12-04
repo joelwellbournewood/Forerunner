@@ -553,7 +553,6 @@ export function Shell() {
             open={startOpen}
             onClose={() => setStartOpen(false)}
             projectId={active.id}
-            reference={active.budget}
           />
         ) : null}
       </div>

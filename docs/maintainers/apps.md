@@ -4291,3 +4291,14 @@ boundary:
   a ready task); real-daemon.test.ts 'w8j-start-truth, wave 8: the Start dialog names the kept
   pull request the Start opens beside its work' (the real start check's answer through
   `planSentence`, then the Start opens both pull requests).
+- StartSessionDialog.tsx (W8j-chf-queuedstart, never cut; ADR 0008's amendment of 2026-12-04):
+  the dialog sends the CHF typed as `budgetChfMicro` on POST /sessions and asks the start check
+  with it (`client.startCheck(projectId, { budgetChfMicro })`); the daemon builds the USD at the
+  rate of the moment the session starts. The dialog no longer converts, so its `reference` prop
+  (a Money pair that carried a rate) and the rate it kept from the first start check are gone, and
+  the six callers no longer pass one. The fake daemon takes `budgetChfMicro` on both routes the
+  same way and keeps the CHF on the session it starts. Tests changed for this design:
+  project.test.tsx "starts a session from the dialog ..." (body `budgetChfMicro: 4_000_000`),
+  d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
+  start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session
+  runs on USD 4.00 / CHF 5.00).

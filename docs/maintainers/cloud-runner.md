@@ -535,3 +535,15 @@ pass `saw: sessionsSeen` (the agent's sessions with their statuses and the runne
 number as the second argument is still the limit: runner.integration.test.ts's kill case keeps its
 2 s, a requirement rather than a wait on real work. Test: test/wait-for.test.ts (vitest's fake
 clock), which failed before.
+
+## A start's budget is the CHF set (w8j-start-truth, 2026-12-04)
+
+A start that names a budget runs on the CHF it carries (`StartRequest.budgetChfMicro`; ADR 0008's
+amendment of 2026-12-04): `runner.ts` builds the session's cap with `startBudgetAt` (from
+`@forerunner/runtime/session/triggers`, the daemon's one helper) at `rt.chfPerUsd()` of the
+moment the session starts, and passes the CHF to the session runner (`budgetCapChfMicro`, stored as
+`session.budget_cap_chf_micro`, migration 0013). A start that names only USD runs on that USD as
+before. `inbox-trigger.ts` passes the filing session's CHF figure with its USD when an approved
+plan starts, so the plan's session runs on the CHF the filing session was set to. The daemon's
+cases (real-daemon.test.ts "w8j-start-truth, wave 8") cover the helper; the runner's existing
+start cases cover a start without a budget.

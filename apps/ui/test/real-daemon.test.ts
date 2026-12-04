@@ -45161,3 +45161,314 @@ describe("w8j-start-truth, wave 8: the Start dialog names the kept pull request 
     }
   }, 120_000);
 });
+
+// w8j-start-truth, wave 8 (W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut: money; ADR
+// 0008 point 2 and its amendment of 2026-12-04). A session's budget is the CHF the person typed;
+// what it allows in US dollars follows the rate of the moment the session starts. Before, the
+// Start dialog sent USD built at the day's rate, a Start kept for a credential's reset kept that
+// USD, and the session kept its cap as USD: CHF 8.00 typed at 0.80 (USD 10.00) ran on CHF 12.50
+// at 1.25 and on CHF 7.00 at 0.70, and the session's page read those figures after a restart.
+describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)", () => {
+  const oauth = ["sk-ant-oat01-", "starttruth", "8".repeat(40)].join(""); // not-a-secret
+  const apiKey = ["sk-ant-api03-", "starttruth", "9".repeat(40)].join(""); // not-a-secret
+  // 11:40 in Zurich.
+  const resetAt = "2026-03-05T10:40:00.000Z";
+  const CHF_8 = 8_000_000;
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** Claude Code on the subscription: at its limit on the first turn when `limitFirst`. */
+  const claudeCode =
+    (calls: string[], limitFirst: boolean): NonNullable<ComposeOptions["sdkQuery"]> =>
+    ({ prompt }) => {
+      calls.push(prompt);
+      const atLimit = limitFirst && calls.length <= 1;
+      return (async function* () {
+        yield { type: "system", subtype: "init", session_id: "sdk" };
+        if (atLimit) {
+          yield {
+            type: "rate_limit_event",
+            rate_limit_info: { status: "rejected", resetsAt: Date.parse(resetAt) / 1000 },
+          };
+          yield {
+            type: "assistant",
+            error: "rate_limit",
+            message: { content: [{ type: "text", text: "You've hit your limit" }] },
+          };
+          yield { type: "result", subtype: "success", is_error: true, result: "limit" };
+          return;
+        }
+        yield {
+          type: "assistant",
+          message: {
+            id: `m${calls.length}`,
+            content: [{ type: "text", text: "Wrote it. Lesson: none." }],
+            usage: { input_tokens: 10, output_tokens: 5 },
+          },
+        };
+        yield { type: "result", subtype: "success", is_error: false, result: "Wrote it." };
+      })();
+    };
+
+  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
+  async function compose(
+    home: string,
+    clock: SimulatedClock,
+    rate: number,
+    calls: string[],
+    limitFirst = false,
+  ) {
+    if (!homes.includes(home)) homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      chfPerUsd: rate,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault({ anthropic_subscription_token: oauth, anthropic_api_key: apiKey }),
+      provider: new AcceptingCriticProvider(
+        new ScriptedProvider([{ text: "Done on the API key. Lesson: none." }], clock),
+      ),
+      sdkQuery: claudeCode(calls, limitFirst),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+
+  const addReady = (client: DaemonClient, projectId: string, title: string) =>
+    client.createTask(projectId, {
+      title,
+      outcome: `${title} is done`,
+      acceptanceCriteria: ["it is done"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 0,
+      specialist: "coder",
+      riskTier: 0,
+    });
+
+  /** The subscription's row rests until `until` (its usage limit), as the router writes it. */
+  async function restSubscription(rt: RuntimeApp, until: string) {
+    const row = (await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })).find(
+      (r) => r.kind === "subscription",
+    );
+    if (!row) throw new Error("no subscription row");
+    await rt.store.billingSource.update(row.id, row.version, {
+      limits: { ...(row.limits as Record<string, unknown>), restingUntil: until } as never,
+    });
+  }
+
+  /** The project's sessions started at the reset (the kept start's, or the continuation's). */
+  const atReset = async (rt: RuntimeApp, projectId: string) =>
+    (await rt.store.session.list({ project_id: projectId } as never, { limit: 10 })).filter(
+      (s) => s.trigger === "budget_reset",
+    );
+
+  /** At the reset, the kept start starts; its session's row once it has ended. */
+  async function startAtReset(rt: RuntimeApp, clock: SimulatedClock, projectId: string) {
+    clock.set(Date.parse("2026-03-05T10:41:00Z"));
+    expect(await rt.billing.waits.wake()).toBe(1);
+    await eventually(
+      async () => (await atReset(rt, projectId)).some((s) => s.ended_at),
+      "the session started at the reset to end",
+      async () => JSON.stringify((await atReset(rt, projectId)).map((s) => s.status)),
+      20_000,
+    );
+    await settleSessions(rt);
+    const [row] = await atReset(rt, projectId);
+    if (!row) throw new Error("no session at the reset");
+    return row;
+  }
+
+  it.each([
+    [1.25, 6_400_000, 0.7, 11_428_571],
+    [0.7, 11_428_571, 1.25, 6_400_000],
+  ])(
+    "POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at %s: the session runs on CHF 8.00 (USD %i); its page and its meter say CHF 8.00, also after a restart at %s",
+    async (rate, usd, laterRate, laterUsd) => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-kept-"));
+      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+      const calls: string[] = [];
+      let projectId = "";
+      let sessionId = "";
+      const first = await compose(home, clock, 0.8, calls);
+      try {
+        const { client, rt } = first;
+        const project = await client.createProject({ name: "Quote page", goal: "A note" });
+        projectId = project.id;
+        await addReady(client, project.id, "Write note A");
+        await restSubscription(rt, resetAt);
+        const agentId = (await client.agents())[0]?.id ?? "";
+        // The Start dialog sends the CHF typed (before: the USD at the day's rate, USD 10.00).
+        const kept = await client.startSession({
+          agentId,
+          projectId: project.id,
+          budgetChfMicro: CHF_8,
+        });
+        expect(kept.result).toBe("kept");
+        expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
+      } finally {
+        await settleSessions(first.rt);
+        await first.rt.close();
+      }
+      // The app starts again on a day at another rate; at the reset the kept Start starts.
+      const second = await compose(home, clock, rate, calls);
+      try {
+        const row = await startAtReset(second.rt, clock, projectId);
+        sessionId = row.id;
+        // Where it stops: the cap it ran with is CHF 8.00 at today's rate (before: USD 10.00,
+        // CHF 12.50 at 1.25 and CHF 7.00 at 0.70).
+        expect(row.budget_cap_usd_micro).toBe(usd);
+        expect(row.budget_cap_chf_micro).toBe(CHF_8);
+        // The session's page and its meter (SpendBar reads `budgetCap`).
+        expect((await second.client.session(sessionId)).budgetCap).toEqual({
+          usdMicro: usd,
+          chfMicro: CHF_8,
+        });
+        // Its log's first line says the same figure.
+        const started = (await second.client.sessionEvents(sessionId)).find(
+          (e) => e.type === "session.started",
+        );
+        expect(started?.text ?? "").toContain("CHF 8.00");
+      } finally {
+        await settleSessions(second.rt);
+        await second.rt.close();
+      }
+      // W8j-rvchf-sessioncap: read again after a restart at a third rate, the cap is still the
+      // CHF it ran with (before: USD kept, so CHF 8.00 read CHF 4.48 or CHF 14.63).
+      const third = await compose(home, clock, laterRate, calls);
+      try {
+        expect((await third.client.session(sessionId)).budgetCap).toEqual({
+          usdMicro: laterUsd,
+          chfMicro: CHF_8,
+        });
+        const started = (await third.client.sessionEvents(sessionId)).find(
+          (e) => e.type === "session.started",
+        );
+        expect(started?.text ?? "").toContain("CHF 8.00");
+      } finally {
+        await settleSessions(third.rt);
+        await third.rt.close();
+      }
+    },
+    120_000,
+  );
+
+  it("a Start an earlier version kept with USD 10.00 only is read at 0.80 (CHF 8.00) and runs on CHF 8.00 at 1.25 (USD 6.40)", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-old-"));
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const calls: string[] = [];
+    let projectId = "";
+    const first = await compose(home, clock, 0.8, calls);
+    try {
+      const { client, rt } = first;
+      const project = await client.createProject({ name: "Quote page", goal: "A note" });
+      projectId = project.id;
+      await addReady(client, project.id, "Write note A");
+      await restSubscription(rt, resetAt);
+      const agentId = (await client.agents())[0]?.id ?? "";
+      expect((await client.startSession({ agentId, projectId: project.id })).result).toBe("kept");
+      // As an earlier version stored it: the USD at the day's rate, no CHF figure.
+      const row = (
+        await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })
+      ).find((r) => r.kind === "subscription");
+      if (!row) throw new Error("no subscription row");
+      const limits = row.limits as { waiting?: Array<Record<string, unknown>> };
+      const waiting = (limits.waiting ?? []).map((w) =>
+        w.projectId === project.id
+          ? { ...w, kept: { by: "person", budgetUsdMicro: 10_000_000, at: clock.nowIso() } }
+          : w,
+      );
+      expect(waiting.some((w) => w.projectId === project.id)).toBe(true);
+      await rt.store.billingSource.update(row.id, row.version, {
+        limits: { ...limits, waiting } as never,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const second = await compose(home, clock, 1.25, calls);
+    try {
+      const row = await startAtReset(second.rt, clock, projectId);
+      expect(row.budget_cap_chf_micro).toBe(CHF_8);
+      expect(row.budget_cap_usd_micro).toBe(6_400_000);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+  }, 120_000);
+
+  it("a session started at 0.80 with CHF 8.00 that ended to wait: after a restart at 1.25 its page, Continue's figure and the session that goes on at the reset all hold CHF 8.00", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-wait-"));
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const calls: string[] = [];
+    let projectId = "";
+    let sessionId = "";
+    const first = await compose(home, clock, 0.8, calls, true);
+    try {
+      const { client, rt } = first;
+      const project = await client.createProject({ name: "Quote page", goal: "A note" });
+      projectId = project.id;
+      await addReady(client, project.id, "Write note A");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({
+        agentId,
+        projectId: project.id,
+        budgetChfMicro: CHF_8,
+      });
+      expect(started.result).toBe("started");
+      sessionId = started.session?.id ?? "";
+      await eventually(
+        async () =>
+          !["running", "paused", "planned"].includes((await client.session(sessionId)).status),
+        "the session to end at the limit",
+        async () => (await client.session(sessionId)).status,
+        20_000,
+      );
+      await settleSessions(rt);
+      const ended = await client.session(sessionId);
+      expect(ended.budgetCap).toEqual({ usdMicro: 10_000_000, chfMicro: CHF_8 });
+      // The subscription's turn at its limit costs nothing.
+      expect(ended.spent.usdMicro).toBe(0);
+      expect(ended.waitBlock?.budgetLeft.chfMicro).toBe(CHF_8);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const second = await compose(home, clock, 1.25, calls, true);
+    try {
+      const { client, rt } = second;
+      // While it waits, after the restart: the page, the meter and Continue's figure.
+      const waiting = await client.session(sessionId);
+      expect(waiting.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: CHF_8 });
+      expect(waiting.waitBlock?.budgetLeft).toEqual({ usdMicro: 6_400_000, chfMicro: CHF_8 });
+      // At the reset it goes on with the rest of its budget: CHF 8.00, USD 6.40 today.
+      const row = await startAtReset(rt, clock, projectId);
+      expect((row.plan as { startedBy?: { by?: string } }).startedBy?.by).toBe("continuation");
+      expect(row.budget_cap_chf_micro).toBe(CHF_8);
+      expect(row.budget_cap_usd_micro).toBe(6_400_000);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+  }, 120_000);
+});

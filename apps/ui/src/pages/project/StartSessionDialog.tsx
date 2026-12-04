@@ -13,14 +13,7 @@ import {
   INPUT_CLASS,
   Money,
 } from "../../components/ui.tsx";
-import {
-  aboutChf,
-  chfMicroToUsdMicro,
-  chfToMicro,
-  chfWords,
-  formatAmount,
-  type MoneyLike,
-} from "../../lib/money.ts";
+import { aboutChf, chfToMicro, chfWords, formatAmount, type MoneyLike } from "../../lib/money.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient, useIdentity, useUiState } from "../../store/context.tsx";
 import { useIntakeStatus } from "./IntakeBanner.tsx";
@@ -353,14 +346,11 @@ export function StartSessionDialog({
   open,
   onClose,
   projectId,
-  reference,
   continues,
 }: {
   open: boolean;
   onClose: () => void;
   projectId: string;
-  /** A Money pair that carries the day's rate for the CHF budget input. */
-  reference: MoneyLike;
   /**
    * C3-left-7 (d1109-run-visible): Continue on a session that ended to wait: the Start goes on
    * with that session (POST /sessions with `continues`), its budget what is left of the session's.
@@ -386,33 +376,19 @@ export function StartSessionDialog({
   const [startedId, setStartedId] = useState<string | null>(null);
   const [checkTick, setCheckTick] = useState(0);
   const [cancelled, setCancelled] = useState<string | null>(null);
-  // w8g-start-tail (W8g-sm2-rate's sibling): the typed CHF goes to the daemon in USD at the
-  // daemon's own rate: the rate of the first Money pair that carries one, the start check's session
-  // budget first (the daemon's figure at its rate, FORERUNNER_CHF_PER_USD or the day's). Before,
-  // a project with no budget of its own (the default, Money 0/0) sent the typed CHF at the UI's
-  // 0.80, so with another rate on the daemon a typed CHF 5.00 became CHF 7.81 there.
-  const [rateRef, setRateRef] = useState<MoneyLike | null>(null);
-  const rateOf = (...pairs: (MoneyLike | null | undefined)[]) =>
-    pairs.find((m) => !!m && m.usdMicro > 0 && m.chfMicro > 0) ?? reference;
+  // w8j-start-truth (W8j-chf-queuedstart, ADR 0008's amendment of 2026-12-04): the CHF typed
+  // goes to the daemon as typed (`budgetChfMicro`); the daemon builds its USD at the rate of the
+  // moment the session starts, and a start kept or queued keeps the CHF. Before, the dialog sent
+  // USD at the daemon's rate of the press, so a start kept for a reset ran on that day's USD.
   // What a session would do, with the budget typed so far (the project's default while empty).
   const typedChf = budgetTouched && budget.trim() ? chfToMicro(budget.replace(",", ".")) : null;
-  const budgetUsdMicro =
-    typedChf !== null && typedChf > 0
-      ? chfMicroToUsdMicro(typedChf, rateOf(rateRef, continues?.budget, reference))
-      : undefined;
+  const budgetChfMicro = typedChf !== null && typedChf > 0 ? typedChf : undefined;
   const check = useAsync(
     (signal) =>
-      open ? client.startCheck(projectId, { budgetUsdMicro }, signal) : Promise.resolve(null),
-    [client, projectId, open, budgetUsdMicro, checkTick],
+      open ? client.startCheck(projectId, { budgetChfMicro }, signal) : Promise.resolve(null),
+    [client, projectId, open, budgetChfMicro, checkTick],
   );
   const data = check.data;
-  // The first start check's session budget carries the daemon's rate; kept while the dialog is
-  // open (a later check is asked with the typed budget, so it carries the same rate).
-  useEffect(() => {
-    const pair = data?.sessionBudget;
-    if (open && !rateRef && pair && pair.usdMicro > 0 && pair.chfMicro > 0) setRateRef(pair);
-    if (!open && rateRef) setRateRef(null);
-  }, [open, data, rateRef]);
   // The real default, filled in once it is known (design §3.6: "CHF 5.00", never a hidden one).
   // w8j-start-truth (W8i-ma-prefillwait, never cut): Continue's figure is the dialog's own (what
   // is left of that session's budget), filled in at once; the project's default comes with the
@@ -522,10 +498,8 @@ export function StartSessionDialog({
         projectId,
         trigger: "manual",
         // The default as filled in is the project's own: sent only when the person changed it.
-        budgetUsdMicro:
-          budgetTouched && chf !== null && chf > 0
-            ? chfMicroToUsdMicro(chf, rateOf(rateRef, data?.sessionBudget, continues?.budget))
-            : undefined,
+        // w8j-start-truth (W8j-chf-queuedstart): the CHF as typed, never USD at today's rate.
+        budgetChfMicro: budgetTouched && chf !== null && chf > 0 ? chf : undefined,
         note: note.trim() || undefined,
         // C3-left-7: Continue goes on with the session that waited (its promise and its budget).
         ...(continues ? { continues: continues.sessionId } : {}),

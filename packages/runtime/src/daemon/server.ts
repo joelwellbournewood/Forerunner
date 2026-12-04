@@ -87,7 +87,7 @@ import {
   taskReasonForStop,
 } from "../session/stop-words.ts";
 import type { StartRequest } from "../session/triggers.ts";
-import { startByOf } from "../session/triggers.ts";
+import { startBudgetAt, startByOf } from "../session/triggers.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
 import { createSetupRoutes } from "../setup/routes.ts";
@@ -272,6 +272,7 @@ import {
   requestViews,
   reviewsView,
   runView,
+  sessionLeftMoney,
   sessionView,
   stillBlocked,
   taskView,
@@ -2080,7 +2081,16 @@ export function createDaemonApp(
     });
 
   app.get("/projects/:id/start-check", async (c) => {
-    const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER);
+    // w8j-start-truth (W8j-chf-queuedstart): the dialog asks with the CHF typed; its USD is
+    // built at the day's rate here, as POST /sessions builds it (`startBudgetAt`).
+    const budget =
+      startBudgetAt(
+        {
+          budgetUsdMicro: intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER),
+          budgetChfMicro: intQuery(c, "budgetChfMicro", 0, Number.MAX_SAFE_INTEGER),
+        },
+        chf(),
+      )?.usdMicro ?? 0;
     // L4-money-204: a task paused at a limit the person raised is ready before the check reads
     // it (before, its card was read as "needs your answer" until the scheduler's next tick).
     await rt.wakeLimitWaits();
@@ -2332,6 +2342,18 @@ export function createDaemonApp(
       return c.json({ ...NOT_YOURS, message: NOT_YOUR_AGENT_START }, 403);
     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
     await rt.wakeLimitWaits();
+    // w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the budget is
+    // the CHF typed (`budgetChfMicro`, the Start dialog's); the checks below measure the USD it
+    // allows at the rate of now, and every kept or queued start carries the CHF, so the session
+    // runs on that CHF at the rate of the moment it starts. An API caller's USD is read as its
+    // CHF at the rate of the press.
+    {
+      const named = startBudgetAt(body, chf());
+      if (named) {
+        body.budgetUsdMicro = named.usdMicro;
+        body.budgetChfMicro = named.chfMicro;
+      }
+    }
     // w8-start-money (L4i-left-1): the one start check's first steps (`start-gate.ts`): Continue
     // goes on with the rest of the earlier session's budget (refused when none is left), and a
     // removed project starts nothing, before any yes for "Use API key" is written.
@@ -2340,10 +2362,12 @@ export function createDaemonApp(
         agentId: body.agentId,
         projectId: body.projectId,
         budgetUsdMicro: body.budgetUsdMicro,
+        budgetChfMicro: body.budgetChfMicro,
         continues: body.continues,
       });
       if (pre.projectId) body.projectId = pre.projectId;
       if (pre.budgetUsdMicro !== undefined) body.budgetUsdMicro = pre.budgetUsdMicro;
+      if (pre.budgetChfMicro !== undefined) body.budgetChfMicro = pre.budgetChfMicro;
     }
     // d1109-cred-screens (CS-3): the Start dialog's "Use API key" under "ask" or "wait" with the
     // first choice out: the person's yes for this stop (the ask card's grant, by "start"; an open
@@ -2394,7 +2418,7 @@ export function createDaemonApp(
           trigger: "manual",
           by: "person",
           ...(kept.kept.continues ? { continues: kept.kept.continues } : {}),
-          ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
+          ...(kept.kept.budgetChfMicro ? { budgetChfMicro: kept.kept.budgetChfMicro } : {}),
           ...(kept.kept.note ? { note: kept.kept.note } : {}),
           reason: "your yes in the Start dialog: your API key does the work until the stop ends",
         } as StartRequest);
@@ -2414,6 +2438,7 @@ export function createDaemonApp(
         agentId: body.agentId,
         projectId: body.projectId,
         budgetUsdMicro: body.budgetUsdMicro,
+        budgetChfMicro: body.budgetChfMicro,
         continues: body.continues,
       },
       yesForStop ? { yesForOther: true } : {},
@@ -2496,6 +2521,9 @@ export function createDaemonApp(
         reason: body.reason ?? "started from the app",
         ...(body.note?.trim() ? { note: body.note.trim() } : {}),
         ...(body.budgetUsdMicro ? { budgetUsdMicro: body.budgetUsdMicro } : {}),
+        // w8j-start-truth (W8j-chf-queuedstart): a start that waits in line runs on this CHF at
+        // the rate of the moment it starts.
+        ...(body.budgetChfMicro ? { budgetChfMicro: body.budgetChfMicro } : {}),
       } as StartRequest);
       let session: StartSessionView["session"] = null;
       if (entry.result === "started") {
@@ -2558,7 +2586,7 @@ export function createDaemonApp(
     const names = left.length
       ? `"${shortTitle(left[0]?.title ?? "", 40)}"${left.length > 1 ? ` and ${left.length - 1} more` : ""}`
       : null;
-    const budgetLeft = money(Math.max(0, s.budget_cap_usd_micro - s.spent_usd_micro), chf());
+    const budgetLeft = sessionLeftMoney(s, chf());
     const wait = await rt.billing.waits.now(projectId).catch(() => null);
     // l4-cred-screens (L4-creds-18, C6L-5): the share's wait offers Change the allowance beside
     // the block's own button, as the bar does (the ask card's Answer comes first while it is open).

@@ -1574,7 +1574,15 @@ export const NOT_YOUR_AGENT_START = "That agent is not one of yours, so no sessi
 export const StartSessionBody = z.object({
   agentId: z.string(),
   projectId: z.string().optional(),
+  /** The session budget in micro-USD (an API caller's); read as its CHF at the rate of the press. */
   budgetUsdMicro: z.number().int().positive().optional(),
+  /**
+   * w8j-start-truth (W8j-chf-queuedstart; ADR 0008's amendment of 2026-12-04): the session budget
+   * as the person typed it, in micro-CHF (the Start dialog sends this). It is the budget: the
+   * session runs on the USD it allows at the rate of the moment it starts, also when the start
+   * waits in line or is kept for a credential's reset. Wins over `budgetUsdMicro` when both come.
+   */
+  budgetChfMicro: z.number().int().positive().optional(),
   trigger: z.enum(["manual", "remote"]).default("manual"),
   reason: z.string().optional(),
   /**

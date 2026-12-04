@@ -2627,7 +2627,11 @@ is ready)."
   a cap you put back yourself and for one put back with Undo. A project's session budget works
   the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate. A project
   with no session budget of its own gives each session CHF 5.00 at the day's rate, as Settings
-  says; before, such a session could spend CHF 7.81 at a rate of 1.25.
+  says; before, such a session could spend CHF 7.81 at a rate of 1.25. The budget you type in
+  the Start dialog is kept in CHF too: a Start that waits for your credential's reset, or behind
+  another session, runs on the CHF you typed at the rate of the day it starts, and the session's
+  page, its meter and Continue say that CHF after any restart. CHF 8.00 typed at 0.80 and
+  started at 1.25 is CHF 8.00 (USD 6.40), not CHF 12.50 as before (2026-12-04).
 - Money is in CHF everywhere, hovering included: the session page's meter and the figures on
   the Tasks and Costs tabs no longer show a US dollar amount when you point at them.
 - When a session leaves several tasks to another Forerunner's pull requests, its result says

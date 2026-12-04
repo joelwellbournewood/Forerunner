@@ -12940,6 +12940,39 @@ at most three named, titles shortened as every waiting line shortens them). Befo
 github-wait.test.ts "w8j-start-truth, wave 8: the sentence for the kept pull requests a Start
 opens beside its work"; the dialog's cases are in apps.md.
 
+w8j-start-truth (2026-12-04, W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut; ADR 0008's
+amendment of 2026-12-04): a session's budget is the CHF the person typed, and its USD is built at
+the rate of the moment the session starts. Root cause: the Start dialog sent USD at the rate of the
+press, the daemon kept that USD on a kept start (`KeptStart.budgetUsdMicro`) and on a queued
+`StartRequest`, and the session row stored USD only, so CHF 8.00 typed at 0.80 and started after a
+restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
+- `startBudgetAt(req, rate)` (session/triggers.ts) is the one helper: `budgetChfMicro` wins, else
+  `budgetUsdMicro`; it returns the CHF and the USD at that rate through `budgetAt`. POST /sessions
+  calls it as the body arrives (so the gate, the month check and the refusals read the USD of
+  now); `runSession`, `personStart` and `missKeptStart` (compose.ts) call it again when the start
+  starts; the cloud runner's start calls it too. `StartRequest.budgetChfMicro` rides the queue
+  and `sameStart` compares it.
+- `KeptStart.budgetChfMicro` (wiring/billing-pick.ts) is what a kept start stores; `keptOf` reads
+  one an earlier version stored with `budgetUsdMicro` only at `BUDGET_FILL_CHF_PER_USD` (0.80).
+  The start gate's `prelude` keeps a continuation's left as CHF (`budgetChfOfUsd` of the USD left),
+  and the runner keeps a credential wait's continuation as the CHF set less the spend
+  (`budget_cap_chf_micro`).
+- The runner writes `session.budget_cap_chf_micro` (migration 0013, runner option
+  `budgetCapChfMicro`) and puts `budgetCapChfMicro` on the `session.started` payload;
+  `startedCapChf` (daemon/event-lines.ts) says that CHF in the started line, else the USD at the
+  day's rate for an event an earlier version wrote. `sessionCapMoney` and `sessionLeftMoney`
+  (daemon/views.ts) give the session view's `budgetCap`, the run bar's `waitBlock.budgetLeft` and
+  Continue's `budgetLeft` from the CHF column (the CHF set less the spend at the day's rate).
+- GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
+  the same way. `StartSessionBody.budgetChfMicro` (daemon/api-types.ts) is the new field.
+Tests (all fail on the base): real-daemon.test.ts "w8j-start-truth, wave 8: a session's budget is
+the CHF typed, at the rate of the day it runs": kept at 0.80 with CHF 8.00, started after a restart
+at 1.25 (row USD 6.40 / CHF 8.00, session view `budgetCap`, started line "CHF 8.00") and then read at
+0.70 (USD 11.43), and the reverse; a kept start an earlier version stored as USD 10.00 runs on CHF
+8.00 at 1.25; a session that ended to wait at its limit reads CHF 8.00 and its left after a restart
+at 1.25, and its continuation runs on CHF 8.00 (USD 6.40). The fake daemon (apps/ui/test/
+fake-daemon.ts) takes `budgetChfMicro` on POST /sessions and on the start check the same way.
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with

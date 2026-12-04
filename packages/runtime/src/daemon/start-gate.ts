@@ -37,6 +37,7 @@ import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
 import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
+import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
@@ -55,6 +56,11 @@ export interface GateRequest {
   projectId?: string | undefined;
   /** The session budget asked for; absent: the project's session budget. */
   budgetUsdMicro?: number | undefined;
+  /**
+   * w8j-start-truth (W8j-chf-queuedstart): the same budget as the person typed it, in micro-CHF
+   * (`budgetUsdMicro` is what it allows at the rate of the press). A kept start keeps this figure.
+   */
+  budgetChfMicro?: number | undefined;
   /** Continue: the earlier session this one goes on with. */
   continues?: string | undefined;
 }
@@ -63,8 +69,9 @@ export interface GateRequest {
 export interface GatePassed {
   agentId: string;
   projectId?: string | undefined;
-  /** The budget asked for (or the rest of the earlier session's); absent: none given. */
   budgetUsdMicro?: number | undefined;
+  /** w8j-start-truth (W8j-chf-queuedstart): that budget in micro-CHF, as typed (or left). */
+  budgetChfMicro?: number | undefined;
   continues?: string | undefined;
   /** The start check read for the refusals (null without a project). */
   check: StartCheck | null;
@@ -105,7 +112,7 @@ export interface StartGateDeps {
     keepStart(
       projectId: string,
       agentId: string,
-      opts: { budgetUsdMicro?: number; continues?: string; note?: string; id?: string },
+      opts: { budgetChfMicro?: number; continues?: string; note?: string; id?: string },
     ): Promise<string | null>;
   };
   /** The credential waits' wake: a stop that has ended lets a waiting session go on now. */
@@ -354,6 +361,9 @@ export function createStartGate(deps: StartGateDeps): StartGate {
         );
       req.projectId ??= earlier.project_id ?? undefined;
       req.budgetUsdMicro = left;
+      // w8j-start-truth (W8j-chf-queuedstart): the rest as CHF at the rate of now (the earlier
+      // session's cap is its CHF figure at this rate), kept as such if the start is kept.
+      req.budgetChfMicro = budgetChfOfUsd(left, chf());
     }
     // W15B-02: a removed project (its creation undone) starts nothing, before any yes is written.
     if (req.projectId) {
@@ -418,6 +428,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       agentId: req.agentId,
       ...(req.projectId ? { projectId: req.projectId } : {}),
       ...(req.budgetUsdMicro !== undefined ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
+      ...(req.budgetChfMicro !== undefined ? { budgetChfMicro: req.budgetChfMicro } : {}),
       ...(req.continues ? { continues: req.continues } : {}),
       check,
       monthPause: pause,
@@ -455,7 +466,13 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       if (!(passed.check.runnable.length > 0 || passed.check.oversized) || deps.frozen())
         return null;
       return deps.continuations.keepStart(passed.projectId, passed.agentId, {
-        ...(passed.budgetUsdMicro ? { budgetUsdMicro: passed.budgetUsdMicro } : {}),
+        // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF typed (or left), so it runs at
+        // the reset on that CHF at the rate of then; a USD-only start keeps its CHF at now's rate.
+        ...(passed.budgetChfMicro
+          ? { budgetChfMicro: passed.budgetChfMicro }
+          : passed.budgetUsdMicro
+            ? { budgetChfMicro: budgetChfOfUsd(passed.budgetUsdMicro, chf()) }
+            : {}),
         ...(passed.continues ? { continues: passed.continues } : {}),
         ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
         ...(opts.id ? { id: opts.id } : {}),

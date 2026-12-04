@@ -940,7 +940,6 @@ function WaitBlock({
         open={starting}
         onClose={() => setStarting(false)}
         projectId={block.projectId}
-        reference={block.budgetLeft}
         continues={{ sessionId: session.id, budget: block.budgetLeft }}
       />
     </div>

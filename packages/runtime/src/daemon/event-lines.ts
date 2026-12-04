@@ -226,7 +226,9 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
   switch (type) {
     case "session.started":
       // L4-money-206: who started it, from the event's `by` (one map with the Sessions row).
-      return startedLine(startedByOfValue(p.by), s("trigger") || null, chf("budgetCapUsdMicro"));
+      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the person set, when the event carries
+      // it, never the USD turned back at a later day's rate.
+      return startedLine(startedByOfValue(p.by), s("trigger") || null, startedCapChf(p, chfPerUsd));
     // W15B-14: the review-only pass (W15-27) says it goes on before its verdict.
     case REVIEW_RESUMED_EVENT:
       return reviewResumedLine(p);
@@ -411,6 +413,16 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
 }
 
 /** A USD micro amount as the person reads it: "CHF 1.20". */
+/**
+ * The budget a `session.started` event names, in CHF words. w8j-start-truth
+ * (W8j-rvchf-sessioncap): `budgetCapChfMicro` is the CHF the person set (migration 0013); an
+ * event an earlier version wrote carries only the USD, read at the day's rate as before.
+ */
+export function startedCapChf(p: Payload, chfPerUsd: number): string {
+  const chf = num(p, "budgetCapChfMicro");
+  return chf > 0 ? formatChf(Math.round(chf)) : chfOf(num(p, "budgetCapUsdMicro"), chfPerUsd);
+}
+
 export function chfOf(usdMicro: number, chfPerUsd: number): string {
   const usd = Math.max(0, Math.round(Number.isFinite(usdMicro) ? usdMicro : 0));
   return formatChf(usdToChfMicro(usd, chfPerUsd));

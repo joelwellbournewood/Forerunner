@@ -223,7 +223,6 @@ function CrashContinue({
         open={open}
         onClose={() => setOpen(false)}
         projectId={action.projectId}
-        reference={action.budgetLeft}
         continues={{ sessionId: action.sessionId, budget: action.budgetLeft }}
       />
     </span>
@@ -1000,12 +999,7 @@ function DoneStart({ request }: { request: HumanRequestView }) {
         </span>
       )}
       {open ? (
-        <StartSessionDialog
-          open
-          onClose={() => setOpen(false)}
-          projectId={project.id}
-          reference={project.budget}
-        />
+        <StartSessionDialog open onClose={() => setOpen(false)} projectId={project.id} />
       ) : null}
     </>
   );

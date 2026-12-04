@@ -20,6 +20,7 @@ import {
   type TaskStatus,
   type WaitingTask,
 } from "@forerunner/state";
+import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
   REVIEW_RESUMED_EVENT,
@@ -823,6 +824,13 @@ export interface SessionStartOptions {
    */
   handoverTest?: { seedTaskId: string };
   budgetCapUsdMicro: number;
+  /**
+   * w8j-start-truth (W8j-rvchf-sessioncap; ADR 0008's amendment of 2026-12-04): the cap as the
+   * person typed it, in micro-CHF (`budgetCapUsdMicro` is what it allows at the rate of now). The
+   * session's row keeps it as the stored value; absent, the store keeps the USD's CHF at the day's
+   * rate.
+   */
+  budgetCapChfMicro?: number;
   stepCap?: number;
   wallClockMs?: number;
   reserveShare?: number;
@@ -992,7 +1000,7 @@ export interface SessionRunnerDeps {
   continuation?: {
     keep(
       projectId: string,
-      kept: { continues: string; budgetUsdMicro: number; at: string },
+      kept: { continues: string; budgetChfMicro: number; at: string },
     ): Promise<boolean>;
   };
   /**
@@ -1502,6 +1510,7 @@ export class SessionRunner {
       // A row born with a plan says why (spec B.5): who asked for the session.
       ...(startedBy ? { reason: "who asked for the session" } : {}),
       budget_cap_usd_micro: opts.budgetCapUsdMicro,
+      ...(opts.budgetCapChfMicro ? { budget_cap_chf_micro: opts.budgetCapChfMicro } : {}),
       step_cap: stepCap,
       spent_usd_micro: 0,
       steps: 0,
@@ -1530,6 +1539,9 @@ export class SessionRunner {
       ...(startedBy ? { by: startedBy.by } : {}),
       ...(opts.continues ? { continues: opts.continues } : {}),
       budgetCapUsdMicro: opts.budgetCapUsdMicro,
+      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the cap was set in, so its line reads the
+      // same figure at any later rate (the row's, which the store filled at the day's rate).
+      budgetCapChfMicro: session.budget_cap_chf_micro,
       stepCap,
       autonomy,
     });
@@ -4639,9 +4651,20 @@ export class SessionRunner {
       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
       const left =
         opts.budgetCapUsdMicro - (row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro);
+      // w8j-start-truth (W8j-chf-queuedstart): kept as the CHF left, so it goes on with that CHF
+      // whatever the rate at the reset (before: the USD left, which read another CHF figure after
+      // a restart at another rate). The CHF set less the spend at the rate of now; a row without
+      // a CHF figure: the USD left at that rate.
+      const rateNow = this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
+      const capChf = row?.budget_cap_chf_micro ?? 0;
+      const spentUsd = row?.spent_usd_micro ?? budget.snapshot().sessionSpentUsdMicro;
+      const leftChf =
+        capChf > 0
+          ? Math.max(0, capChf - budgetChfOfUsd(spentUsd, rateNow))
+          : budgetChfOfUsd(left, rateNow);
       if (persons && !stopping && left > 0)
         goesOn = await this.deps.continuation
-          .keep(project.id, { continues: session.id, budgetUsdMicro: left, at: clock.nowIso() })
+          .keep(project.id, { continues: session.id, budgetChfMicro: leftChf, at: clock.nowIso() })
           .catch((e: unknown) => {
             this.logger.warn("the continuation of a session was not kept", {
               sessionId: session.id,
@@ -4997,7 +5020,7 @@ export class SessionRunner {
         : {}),
       // d1109-selftasks-run: what the agent changed in its own task list.
       ...(tasksChanged.length ? { tasksChanged } : {}),
-      sessionCapChfMicro: usdToChfMicro(opts.budgetCapUsdMicro, rate),
+      sessionCapChfMicro: opts.budgetCapChfMicro ?? usdToChfMicro(opts.budgetCapUsdMicro, rate),
       ...(plan?.workBudgetUsdMicro !== undefined
         ? {
             workBudgetChfMicro: usdToChfMicro(plan.workBudgetUsdMicro, rate),

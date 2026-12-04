@@ -47,6 +47,7 @@ import {
   StaticPlanner,
 } from "@forerunner/runtime";
 import { sessionCapFromSettings } from "@forerunner/runtime/loop/commands";
+import { startBudgetAt } from "@forerunner/runtime/session/triggers";
 import {
   type AgentRow,
   type DeviceRow,
@@ -570,7 +571,10 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
       );
     }
     if (unlock) await unlock.ensureUnlocked(`session (${req.trigger})`);
-    const cap = req.budgetUsdMicro ?? (await sessionCapFor(req.projectId));
+    // w8j-start-truth (W8j-chf-queuedstart): a start that carries the CHF the person set runs
+    // on it, its USD built at the rate of now (`startBudgetAt`, one helper with the daemon).
+    const named = startBudgetAt(req, rt.chfPerUsd());
+    const cap = named?.usdMicro ?? (await sessionCapFor(req.projectId));
     sessionsStarted++;
     lastActivity = clock.now();
     try {
@@ -579,6 +583,7 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
         projectId: req.projectId,
         trigger: req.trigger,
         budgetCapUsdMicro: cap,
+        ...(named ? { budgetCapChfMicro: named.chfMicro } : {}),
         ...(req.autonomy !== undefined ? { autonomy: req.autonomy } : {}),
         // The approved plan's id (`StartRequest.planApproved`, from the inbox trigger): the
         // runner runs the plan only while it is still that plan (ADR 0053).

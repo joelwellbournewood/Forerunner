@@ -673,7 +673,11 @@ export interface DaemonClient {
   /** What a session started now would plan: runnable, left out for budget, waiting (U-040). */
   startCheck(
     projectId: string,
-    filter?: { budgetUsdMicro?: number },
+    /**
+     * w8j-start-truth (W8j-chf-queuedstart): `budgetChfMicro` is the CHF the person typed; the
+     * daemon builds its USD at the day's rate. `budgetUsdMicro` stays for callers that hold USD.
+     */
+    filter?: { budgetUsdMicro?: number; budgetChfMicro?: number },
     signal?: AbortSignal,
   ): Promise<StartCheckView>;
   runs(projectId: string, filter?: { limit?: number }, signal?: AbortSignal): Promise<RunView[]>;
@@ -1198,7 +1202,7 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
       get(
         routePath("startCheck", { id: projectId }),
         StartCheckViewSchema,
-        { budgetUsdMicro: filter?.budgetUsdMicro },
+        { budgetUsdMicro: filter?.budgetUsdMicro, budgetChfMicro: filter?.budgetChfMicro },
         signal,
       ),
     runs: (projectId, filter, signal) =>

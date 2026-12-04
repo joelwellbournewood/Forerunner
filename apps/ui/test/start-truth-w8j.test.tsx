@@ -90,7 +90,6 @@ describe("w8j-start-truth, wave 8: the Start dialog never says the default is fi
         open
         onClose={() => {}}
         projectId="proj_atlas"
-        reference={{ usdMicro: 1_500_000, chfMicro: 1_200_000 }}
         continues={{
           sessionId: "sess_1",
           budget: { usdMicro: 1_500_000, chfMicro: 1_200_000 },

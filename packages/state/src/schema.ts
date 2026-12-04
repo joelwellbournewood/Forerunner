@@ -288,6 +288,11 @@ export const ENTITIES: Record<string, EntityDef> = {
       text("reason", "Reason for the last change to the plan (versioned with author; spec B.5).", {
         default: "",
       }),
+      money(
+        "budget_cap_chf_micro",
+        "The session's budget as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth, ADR 0008's amendment of 2026-12-04). `budget_cap_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no cap.",
+        { default: 0 },
+      ),
     ],
     indexes: [{ columns: ["agent_id", "status"] }, { columns: ["project_id"] }],
   },
