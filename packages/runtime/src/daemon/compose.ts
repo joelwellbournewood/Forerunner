@@ -5955,8 +5955,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     agentId: agent.id,
     chfPerUsd,
     wakeLimitWaits,
-    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
-      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
+    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
