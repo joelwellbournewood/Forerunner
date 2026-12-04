@@ -163,7 +163,7 @@ describe("w8j-carried-rest, wave 8: a red Desktop app run has no installers (W8i
  */
 describe("sk-carried-nc, SK: the owner's pages name only the installer artifacts the run makes (W8j-rvcr-macosstep)", () => {
   const yml = readFileSync(join(REPO, ".github", "workflows", "desktop.yml"), "utf8");
-  const made = new Set([...yml.matchAll(/^ {10}name: (desktop-[^\n]+)$/gm)].map((m) => m[1]));
+  const made = new Set([...yml.matchAll(/^ {10}name: (desktop-[^\n]+)$/gm)].map((m) => m[1] ?? ""));
   const matrix = (jobOf(yml, "build").match(/os: \[([^\]]+)\]/)?.[1] ?? "")
     .split(",")
     .map((s) => s.trim());
