@@ -870,14 +870,30 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
     // count sentence (before: up to 125 characters). w8j-start-truth (W8i-ma-donecount): the
     // pull request that has not opened is not counted as waiting for you (before: "3 pull
     // requests wait for you on the Overview." and "2 pull requests ...").
+    // w8j-plain-words (W8j-st-docsform): the short form says the docs pull request apart too,
+    // in the full form's words (before: "2 pull requests wait for you; 1 pull request opens
+    // later.", the docs one folded into the count, beside "1 pull request and the docs one wait
+    // for you to merge." when nothing waited to open). With no room for the clause of the one
+    // that has not opened, the Overview's Next names it (W8i-ma-donecount).
     expect(line([MERGE, HERE], 1)).toBe(
-      "Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.",
+      "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.",
     );
     expect(line([HERE], 1)).toBe(
-      "Done: all 1 task. 1 pull request waits for you; 1 pull request opens later.",
+      "Done: all 1 task. The docs pull request waits for you on the Overview.",
+    );
+    expect(line([HERE, HERE], 2)).toBe(
+      "Done: all 2 tasks. 2 docs pull requests wait for you on the Overview.",
     );
     expect(line(["Accepted · conflicts with main"], 1)).toBe(
-      "Done: all 1 task. 1 pull request and 1 task wait for you on the Overview.",
+      "Done: all 1 task. The docs pull request and 1 task wait for you on the Overview.",
+    );
+    // Before: "2 pull requests and 1 task wait for you on the Overview." (the docs one in the 2).
+    expect(line([MERGE, "Accepted · conflicts with main"], 1)).toBe(
+      "Done: all 2 tasks. 1 pull request, the docs one and 1 task wait for you.",
+    );
+    // Without a docs pull request: as before.
+    expect(line([MERGE, HERE], 0)).toBe(
+      "Done: all 2 tasks. 1 pull request waits for you; 1 pull request opens later.",
     );
   });
 });
@@ -1021,8 +1037,10 @@ describe("w8i-redo-minor-a, wave 8: the Done line within 80 characters, a noun o
     // Before: 'Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1
     // opens at your next Start once GitHub answers.' (125). w8j-start-truth (W8i-ma-donecount):
     // only what waits for you is counted as waiting (before: "3 pull requests wait ...").
+    // w8j-plain-words (W8j-st-docsform): the docs one said apart, as the full form says it
+    // (before: "2 pull requests wait for you; 1 pull request opens later.").
     expect(line([MERGE, HERE], 1)).toBe(
-      "Done: all 2 tasks. 2 pull requests wait for you; 1 pull request opens later.",
+      "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.",
     );
     // Before: '..., and 2 need you on the Overview.' (88, a count without its noun).
     expect(line([MERGE, NEED, NEED])).toBe(
@@ -1138,9 +1156,22 @@ describe("w8j-start-truth, wave 8: the Done line counts only what waits for you 
           const toMerge = labels.filter((l) => l === MERGE || l === TAKING).length + docs;
           const unopened = labels.filter((l) => l === HERE || l === THERE).length;
           // The count sentence ("N pull requests [and M tasks] wait for you ..."): N is what the
-          // Overview lists under "Waiting for you to merge".
-          const said = /\. (\d+) pull requests? (?:and \d+ tasks? )?waits? for you\b/.exec(text);
-          if (said) expect(Number(said[1]), text).toBe(toMerge);
+          // Overview lists under "Waiting for you to merge". w8j-plain-words (W8j-st-docsform):
+          // the docs ones are said apart ("1 pull request and the docs one", "The docs pull
+          // request", "2 docs pull requests"), and with them N is still what it lists.
+          const said =
+            /\. (?:(\d+) pull requests?(?:,? and the (?:(\d+) )?docs ones?)?|(?:The|(\d+)) docs pull requests?)(?:,? and \d+ tasks?)? waits? for you\b/.exec(
+              text,
+            );
+          if (said) {
+            const taskPrs = Number(said[1] ?? 0);
+            const docsSaid = said[0].includes("docs") ? Number(said[2] ?? said[3] ?? 1) : 0;
+            expect(taskPrs + docsSaid, text).toBe(toMerge);
+            expect(docsSaid, text).toBe(docs);
+          }
+          // Every line with something to merge says how much (or, with no room, the Overview
+          // names it): never a count that folds the docs ones into the tasks'.
+          if (docs && !text.includes("docs")) expect(text).not.toMatch(/pull requests? wait/);
           // With nothing to merge, no pull request is said to wait for you.
           if (!toMerge)
             expect(text).not.toMatch(/pull requests? (?:and \d+ tasks? )?waits? for you/);

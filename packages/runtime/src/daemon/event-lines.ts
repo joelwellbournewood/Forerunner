@@ -15,6 +15,7 @@ import { aboutWords, moneyWords, moneyWordsFirst } from "../session/money-words.
 import {
   endWordsReason,
   KEPT_PR_STILL_WAITS_END,
+  NOTHING_LEFT_END,
   reviewWaitsWords,
   sessionStatusText,
 } from "../session/stop-words.ts";
@@ -389,10 +390,16 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
         return counts ? `Session over: ${counts}.${money}` : `Session over.${money}`;
       // w8h-words-redo (W8g-sm2-badge): a Start that only tried to open kept work's pull
       // requests while GitHub still did not answer: the line just before says so once.
-      const reason = endWordsReason(s("stopReason"), n("pullRequestsWaiting"));
+      const reason = endWordsReason(
+        s("stopReason"),
+        n("pullRequestsWaiting"),
+        p.nothingLeft === true,
+      );
       if (reason === KEPT_PR_STILL_WAITS_END) return `Session over.${money}`;
       // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when it spent all of the limit.
       const status = sessionStatusText(s("status"), reason, p.limitPassed === true);
+      // w8j-plain-words (W8j-rvst-nothingran): every task was done; nothing else to count.
+      if (reason === NOTHING_LEFT_END) return `${status}.${money}`;
       const head = status === "Done" ? "Session over" : status;
       // U-078: the tasks that wait for a credential are said by the wait's line, not again as
       // "not started" (the handover test's stop too: its seed's line says what comes of it).

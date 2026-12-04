@@ -1,6 +1,6 @@
 import type { ExtensionCatalog } from "../extensions/catalog.ts";
 import { panelKind } from "../extensions/registry.ts";
-import type { ModelWatch } from "../models/watch.ts";
+import type { ModelWatch, ModelWatchHealth } from "../models/watch.ts";
 import type {
   ExtensionRef,
   ModelWatchEntry,
@@ -32,6 +32,29 @@ export class RegistryConnectorCatalog implements UpdateCatalogPort {
       });
     }
     return out;
+  }
+}
+
+/**
+ * A model recommendation's next step on the Updates screen, in words. w8j-plain-words
+ * (W8i-mb-watchid): before, "Decide in the inbox (request <id>)" while it waited, and the raw
+ * state after ("Decision: nothing_to_decide"); the Inbox card is the one place to decide, and it
+ * is found by its title, never by an id.
+ */
+export function modelWatchActionText(decision: ModelWatchHealth["decision"]): string {
+  switch (decision) {
+    case "pending":
+      return "Decide in the Inbox.";
+    case "adopted":
+      return "You adopted it.";
+    case "evaluate":
+      return "You asked for its evaluations.";
+    case "ignored":
+      return "You chose to ignore it.";
+    case "remind":
+      return "You asked to be reminded in a week.";
+    case "nothing_to_decide":
+      return "Nothing to decide.";
   }
 }
 
@@ -83,10 +106,7 @@ export class ModelWatchUpdates implements ModelWatchReportPort {
         provider: rec.kind === "reprice" ? "" : rec.provider,
         kind: "recommendation",
         summary: rec.text,
-        recommendedAction:
-          health.decision === "pending"
-            ? `Decide in the inbox${health.request_id ? ` (request ${health.request_id})` : ""}`
-            : `Decision: ${health.decision}`,
+        recommendedAction: modelWatchActionText(health.decision),
         evidence: rec.kind === "reprice" ? [] : rec.evidence,
         reportedAt: at,
       });

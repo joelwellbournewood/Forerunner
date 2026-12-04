@@ -1,7 +1,7 @@
 import { CANCEL_WAIT_EXPLAIN } from "@forerunner/runtime/daemon/run-wait-words";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { describeError, type RunningView } from "../api/client.ts";
+import { describeError, NOT_REACHABLE, type RunningView } from "../api/client.ts";
 import { Button } from "../components/ui.tsx";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../store/context.tsx";
 import { elapsedWords, useNow } from "./ShellBars.tsx";
@@ -64,11 +64,28 @@ export function useRunning(projectId?: string | null): RunningView[] {
 }
 
 /**
+ * w8j-plain-words (W8j-fxcr-stalerun, never cut): the line the run indicator shows while
+ * Forerunner's background service does not answer (the pill says "not connected"). Its entries are
+ * what it said last, which nothing here knows to be true now: after Quit the page kept "Notes site
+ * two · picks the next task, just started" with a pulsing dot and a red Stop while the store had
+ * that session ended. The entries stay, without dot, minutes or Stop, under this line; the run is
+ * read again as soon as the service answers (the store's `onUp`).
+ */
+export const RUN_NOT_KNOWN = `Not known now: ${NOT_REACHABLE}`;
+
+/** Whether what runs is known now: false while the background service does not answer. */
+export function useRunKnown(): boolean {
+  return useUiState((s) => s.connection.status !== "disconnected");
+}
+
+/**
  * The window's title while a session runs ('● Quote page · Forerunner'), a project's session
  * before the critic's monthly check ('● The critic's monthly check · Forerunner'), 'Forerunner'
  * else (a session that only waits to go on leaves it).
  */
-export function runTitle(running: readonly RunningView[]): string {
+export function runTitle(running: readonly RunningView[], known = true): string {
+  // w8j-plain-words (W8j-fxcr-stalerun): nothing is said to run while the service does not answer.
+  if (!known) return "Forerunner";
   // w8g-own-devices (W8f-left-8): a session whose computer was not seen lately is not said to run.
   const first =
     running.find(
@@ -84,8 +101,10 @@ export function runTitle(running: readonly RunningView[]): string {
  * w8h-own-devices-rest (W8g-od2-pulse's sibling): the heading of Home's and the Overview's block
  * (design §3.2, §3.4): "Working now", unless every entry is a session whose computer was not seen
  * lately (`elsewhere: "gone"`), which nothing here knows to work: then "Not seen lately".
+ * w8j-plain-words (W8j-fxcr-stalerun): "Last known" while the background service does not answer.
  */
-export function workingNowHeading(running: readonly RunningView[]): string {
+export function workingNowHeading(running: readonly RunningView[], known = true): string {
+  if (!known) return "Last known";
   return running.length > 0 && running.every((r) => r.elsewhere === "gone")
     ? "Not seen lately"
     : "Working now";
@@ -105,6 +124,7 @@ export function RunIndicator({
   onAskStopAllDone?: () => void;
 }) {
   const running = useRunning(form === "block" ? projectId : null);
+  const known = useRunKnown();
   const now = useNow();
   if (running.length === 0) return null;
   const wrap =
@@ -120,13 +140,19 @@ export function RunIndicator({
       className={wrap}
       data-testid={`run-indicator-${form}`}
     >
+      {known ? null : (
+        <p className="text-xs text-blue-800 dark:text-blue-200" data-testid="run-not-known">
+          {RUN_NOT_KNOWN}
+        </p>
+      )}
       {running.map((r, i) => (
         <RunEntry
           key={r.key}
           run={r}
           form={form}
           now={now}
-          askStopAll={askStopAll && i === 0 && r.stop.includes("all")}
+          known={known}
+          askStopAll={known && askStopAll && i === 0 && r.stop.includes("all")}
           onAskStopAllDone={onAskStopAllDone}
         />
       ))}
@@ -138,12 +164,15 @@ function RunEntry({
   run,
   form,
   now,
+  known,
   askStopAll,
   onAskStopAllDone,
 }: {
   run: RunningView;
   form: RunIndicatorForm;
   now: number;
+  /** w8j-plain-words (W8j-fxcr-stalerun): false while the background service does not answer. */
+  known: boolean;
   askStopAll: boolean;
   onAskStopAllDone?: () => void;
 }) {
@@ -151,10 +180,13 @@ function RunEntry({
   // w8g-own-devices (W8f-left-8): a session whose computer was not seen lately says when it was
   // last seen; nothing pulses and no minutes count for it.
   const gone = run.elsewhere === "gone";
-  const elapsed = waiting || gone ? null : elapsedWords(run.since, now);
+  // w8j-plain-words (W8j-fxcr-stalerun): nor for an entry not known now (the service does not
+  // answer): no dot, no minutes, and no Stop or Cancel, which could not reach it.
+  const still = waiting || gone || !known;
+  const elapsed = still ? null : elapsedWords(run.since, now);
   const words = (
     <>
-      {waiting || gone ? null : (
+      {still ? null : (
         <span
           aria-hidden
           className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-300"
@@ -169,7 +201,7 @@ function RunEntry({
     <div
       className="flex flex-wrap items-center gap-x-2 gap-y-1"
       data-testid="run-entry"
-      data-state={run.state}
+      data-state={known ? run.state : "not-known"}
     >
       {run.sessionId ? (
         <Link
@@ -179,7 +211,7 @@ function RunEntry({
           title={
             waiting
               ? "Open the session that waits"
-              : gone
+              : gone || !known
                 ? // w8h-own-devices-rest: nothing here knows that it still runs.
                   "Open the session"
                 : "Open the running session"
@@ -220,7 +252,7 @@ function RunEntry({
         </span>
       ) : null}
       <span className="ml-auto flex items-center gap-2">
-        {run.cancel && run.projectId ? (
+        {!known ? null : run.cancel && run.projectId ? (
           <CancelWait projectId={run.projectId} />
         ) : run.stop.length > 0 ? (
           <StopMenu

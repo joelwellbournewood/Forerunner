@@ -22,6 +22,18 @@ export function chfAmountOf(usdMicro: number, chfPerUsd: number): ChfAmount {
   return { chfMicro, text: formatChf(chfMicro) };
 }
 
+/**
+ * w8j-plain-words (W8j-fxst-floorfirst): the check's work budget as the sentences take it: its
+ * CHF when the check was asked with the CHF set (the budget's CHF less the reserve's), else the
+ * USD at the rate. The dialog's figure and its sentences read one CHF.
+ */
+export function workBudgetChfOf(check: StartCheck, chfPerUsd: number): ChfAmount {
+  const chf = check.workBudgetChfMicro;
+  return chf !== undefined
+    ? { chfMicro: chf, text: formatChf(chf) }
+    : chfAmountOf(check.workBudgetUsdMicro, chfPerUsd);
+}
+
 /** `StartCheckView.oversized`: the larger task the session takes, with its warning; or null. */
 export function oversizedView(check: StartCheck, chfPerUsd: number): StartCheckView["oversized"] {
   const o = check.oversized;
@@ -37,7 +49,7 @@ export function oversizedView(check: StartCheck, chfPerUsd: number): StartCheckV
     sentence: oversizedSentence({
       title: o.title,
       estimate: at(o.estimateUsdMicro),
-      workBudget: at(check.workBudgetUsdMicro),
+      workBudget: workBudgetChfOf(check, chfPerUsd),
       room: o.after ? at(o.roomUsdMicro) : null,
       before: o.before,
       spent: o.spentUsdMicro ? at(o.spentUsdMicro) : null,
@@ -67,7 +79,7 @@ export function overBudgetView(check: StartCheck, chfPerUsd: number): StartCheck
           : leftOutSentence(why === "oversized" ? "no_room" : why, {
               title: t.title,
               estimate: at(t.estimateUsdMicro),
-              workBudget: at(check.workBudgetUsdMicro),
+              workBudget: workBudgetChfOf(check, chfPerUsd),
               ahead: at(t.aheadUsdMicro ?? 0),
               after: big?.title ?? null,
             }),
@@ -85,6 +97,6 @@ export function overBudgetView(check: StartCheck, chfPerUsd: number): StartCheck
 export function oversizedWarning(check: StartCheck, chfPerUsd: number): string | null {
   if (!check.oversized) return null;
   const after = comesAfterSentence(check.oversized.comesAfter, check.oversized.title);
-  const ask = oversizedAsk(check.oversized.title, chfAmountOf(check.workBudgetUsdMicro, chfPerUsd));
+  const ask = oversizedAsk(check.oversized.title, workBudgetChfOf(check, chfPerUsd));
   return after ? `${ask} ${after}` : ask;
 }

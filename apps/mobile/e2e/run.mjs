@@ -351,8 +351,8 @@ async function smoke(page, stateUrl, adminToken, timeoutMs) {
   assert((await first.getAttribute("data-request-id")) === "req_merge", "blocking request first");
   await first.getByRole("button", { name: "Approve" }).click();
   await page
-    .getByTestId("m-blocking-count")
-    .getByText("0 blocking")
+    .getByTestId("m-needs-you-heading")
+    .getByText("Needs you (2)")
     .waitFor({ timeout: timeoutMs });
   const approve = (await calls()).find((c) => c.path === "/requests/req_merge/answer");
   assert(approve?.signed === true && approve.biometric === false, "approval signed, no biometric");
@@ -360,7 +360,7 @@ async function smoke(page, stateUrl, adminToken, timeoutMs) {
 
   // 3. High risk without a biometric assertion is refused on the phone, nothing is sent.
   const high = page.getByTestId("m-request").filter({ has: page.getByTestId("m-request-high") });
-  await high.getByRole("button", { name: "Confirm" }).click();
+  await high.getByRole("button", { name: "Approve" }).click();
   await high.getByTestId("m-request-error").waitFor({ timeout: timeoutMs });
   const errorText = await high.getByTestId("m-request-error").innerText();
   assert(/biometric/i.test(errorText), `high-risk refusal names the biometric step: ${errorText}`);

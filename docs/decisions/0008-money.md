@@ -267,3 +267,47 @@ The tests are "w8j-carried-rest, wave 8: an allowance typed at setup is the CHF 
 Settings, the billing row and the composed allowance at 1.25, 0.70 and 0.80; the USD flag kept as
 USD; both flags refused) and its UI case in `apps/ui/test/real-daemon.test.ts` (Settings read at
 the three rates through the app's client).
+
+## Amendment of 2026-12-04: the start check's CHF and an old start line read the CHF set (w8j-plain-words)
+
+Two figures still turned a USD back into CHF at the day's rate, so they could differ from the CHF
+the person set.
+
+1. **The start check's work budget is the CHF set less the reserve's CHF.** The check built the
+   work budget as the session's USD less the review reserve, floored, then turned it back into
+   CHF: CHF 8.00 at 0.70 gave CHF 6_399_999 micro, one micro short of the CHF 6.40 the CHF 8.00
+   leaves. The check now carries the CHF the session is set to (the CHF typed; else the
+   project's CHF, or the default CHF 5.00) and builds its CHF figures from it:
+   `workBudgetChfMicro = chf - round(chf × reserve share)`. Its sentences, the chat's oversize
+   warning and the session result's work budget read the same CHF. The USD the work may use is
+   unchanged (the session's USD less the reserve, floored), so nothing may spend more.
+2. **A `session.started` event an earlier version wrote reads its session's CHF.** Point 4 of
+   the amendment above said such a line, USD only, "is said at the day's rate": a CHF 7.00
+   session started at 0.80 read "CHF 10.94" at 1.25 and "CHF 6.13" at 0.70 while the meter
+   beside it read CHF 7.00. Its session's row holds the CHF set (migration 0013 fills it, and a
+   session's cap does not change after its start), so `GET /sessions/:id/events` and its stream
+   fill the event's `budgetCapChfMicro` from the row (`withStartedChf`). This replaces the last
+   sentence of point 4. A row without a CHF figure reads as before.
+
+The tests are "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set" in
+`apps/ui/test/real-daemon.test.ts`: the start check at 0.70 and 1.25 with CHF 5.00 and CHF 8.00,
+and a session an earlier version started read at 1.25 and 0.70 after a restart.
+
+## Amendment of 2026-12-04: which figure each reader of a running session's cap uses (w8j-plain-words)
+
+The amendment "a session's budget is the CHF typed" says a running session "keeps the USD it started
+with until it ends". That is true of what may be spent, not of every figure read from the store, and
+this says which reader uses which figure (W8j-rvst-adrread):
+
+1. **What may be spent is the runner's cap, fixed at the start.** The runner builds the session's
+   `SessionBudget` once, from the USD `startBudgetAt` gave at the start (`runner.ts`), and the hooks
+   enforce that figure until the session ends. A rate that moves while it runs changes nothing it
+   may spend.
+2. **The store's USD is rebuilt at the reader's rate, for display only.** The session repository
+   rebuilds `budget_cap_usd_micro` from `budget_cap_chf_micro` at the day's rate on every read
+   (`SessionRepo.decode`). The screens say the CHF figure, which does not move; the hooks never
+   read the rebuilt USD (`enforcement/` reads only the runner's `SessionBudget`).
+3. **A continuation starts from the CHF.** It keeps what is left in CHF (point 3 of that
+   amendment), and its own USD is built at the rate of its own start (point 2).
+
+No code changed; the tests are those of the amendment above.

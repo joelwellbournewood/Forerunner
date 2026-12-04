@@ -170,7 +170,9 @@ shared database or server. You meet on GitHub:
    Overview lists those 3 under "Waiting for you to merge" while its Next says when the fourth
    opens (2026-12-04). It names Forerunner's docs pull request apart from your tasks' ('1 pull
    request and the docs one wait for you to merge.'), so its count is the one the Last result
-   gives for the session (2026-12-02). When all of that would make the line longer than one
+   gives for the session (2026-12-02); it does so in the short form too ('Done: all 4 tasks. 3
+   pull requests and the docs one wait for you.', with Next naming the one that opens later)
+   (2026-12-04). When all of that would make the line longer than one
    short sentence, it gives one count of what waits for you ('Done: all 3 tasks. 2 pull
    requests and 1 task wait for you on the Overview.'), and the Overview names each; a pull
    request that takes work out and waits for your Merge is counted there too (2026-12-03). The
@@ -459,7 +461,9 @@ them as you left them; an open file or task stays on its own tab.
   a task reads **Being reviewed** stops the review at once: the critic makes no further call).
   If you quit Forerunner while a task is **Being reviewed**, it reads **Ready** when you open it
   again, the Inbox's Update names it ("… keeps its work on this computer; your next Start
-  reviews it without running it again."; "… is ready again" when nothing of its work was kept),
+  reviews it without running it again.", or "… keeps its work in pull request #7; …" when its
+  pull request opened before Forerunner closed; "… is ready again" when nothing of its work was
+  kept; when you quit again before it is done, the newer Update takes the older one's place),
   and the next **Start** reviews it. Every action asks for an optional **note for the agent**, which goes into the task's
   next brief once (for a cancelled task, once you reopen it); with the field left empty the
   agent is told nothing (the button you pressed is not passed on as your words). Two tasks with
@@ -829,8 +833,9 @@ pull request is merged or closed.
 in the task's drawer) opens a pull request "Take out: <task>" that takes that task's changes out
 of main: on a branch of its own, so nothing changes in main until you merge it. It undoes the
 merge the way it was made: a merge commit, a squash or a rebase you did on GitHub. The dialog,
-the answer and the pull request name the finished tasks that built on it ("Add the receipt"
-built on it: check it still works once #9 is merged). The task's row then says "Taken out in #9
+the answer and the pull request name the finished tasks that built on it, in one sentence:
+"Opened #9 to take "Add the basket" out: merge it to remove the work and check "Add the receipt",
+which built on it, or close it to keep the work." The task's row then says "Taken out in #9
 (waiting for you to merge)", and the pull request waits on the Overview under **Taking work
 out**, where **Merge** merges it; the row then says "Taken out in #9". While #9 is open the row
 offers no **Redo**, and asking for one in Chat says to merge or close #9 first; once #9 is merged
@@ -1254,7 +1259,9 @@ from the phone; one text then answers all the questions.
 
 Money is shown in CHF everywhere you read it: cards, the session log, summaries, notifications
 and the Inbox. Every budget you set is the CHF amount you set; what it allows in US dollars
-follows the day's exchange rate. The **review level** of a task says how carefully the critic
+follows the day's exchange rate. What you spent is charged in US dollars and shown in CHF at
+today's rate, so it can change a little from day to day; your budgets stay as you set them (a
+paused task can read "CHF 0.11 of CHF 0.12" one day and "CHF 0.06 of CHF 0.12" another). The **review level** of a task says how carefully the critic
 checks the work: a **Light review**, a **Full review** (the work runs in the Docker sandbox), or a
 **Full review and your sign-off**. Every task gets at least the light review, and the project's
 own build and tests run for every code task whatever its level. Settings use the same words:
@@ -1263,7 +1270,8 @@ critic calibration and the handover test (Settings → Advanced) choose a review
 When the calibration's reviews had to wait for your Claude credential (its usage limit, or your
 rule to wait for a credential that cannot serve now), its notice says so: "The monthly
 calibration did not finish: 2 of 2 reviews were held (...). The calibration runs again next
-month."
+month." When the reviews stopped for another reason, it says that reason in words, for example
+"2 of 2 reviews stopped before their verdict (the calibration's budget ran out)."
 
 Each project has an autonomy level from 0 (advisor: plans only) to 4 (autopilot: everything
 except destructive, financial and credential actions). The default is 2: routine reversible
@@ -1983,7 +1991,13 @@ the card's Accept the work / Mark done anyway (or yes) button does in the Inbox,
 what its Send it back / Try again (or no) button does: the work goes back for another attempt
 with the findings to address. The phone's change cards say amounts as the PC does, with two
 decimals ("tonight's session budget for Space game: the current budget to CHF 15.00, until
-06:00."), and a project budget of 0 as "no budget".
+06:00."), and a project budget of 0 as "no budget". The phone's **Inbox** says what the PC's
+Inbox says: **Needs you (n)**, each card's title and sentence, its buttons with the line under
+each of what happens, the longer detail under **Details**, and the same question before an
+answer that cannot be taken back (Cancel task); then **Updates**. The number on the phone's
+Inbox tab is the same n. A card that changes a setting, such as a higher monthly cap, keeps
+what it changes under **Details**. When the change is one the phone confirms with your
+fingerprint or face, the phone's card says so before you answer.
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.

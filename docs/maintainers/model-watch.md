@@ -703,3 +703,14 @@ that passes, measured on the eval set), M.5 (model updates in the updates screen
 `packages/runtime/test/wiring.test.ts`, `packages/runtime/test/model-config-wiring.test.ts`
 (an adopted `models.json` changes the rung and effort of the next session and the chat rung
 of the next turn without a restart; a malformed file is ignored with an audit row).
+
+## The recommendation's next step in words (w8j-plain-words, 2026-12-04)
+
+W8i-mb-watchid. The updates screen's line under a recommendation (`recommendedAction`, built by
+`ModelWatchUpdates` in `daemon/adapters.ts`) read "Decide in the inbox (request <id>)" while the
+report waited and "Decision: <state>" after it (`Decision: nothing_to_decide`). It is now
+`modelWatchActionText(health.decision)`: "Decide in the Inbox." while pending, then "You adopted
+it.", "You asked for its evaluations.", "You chose to ignore it.", "You asked to be reminded in a
+week." or "Nothing to decide.". The Inbox card is found by its title; the request id stays in
+the report's health row only. Test: tests/e2e/scenarios/phase7-gate.integration.test.ts (the
+view before the answer, with no id anywhere in it, and after adopt).

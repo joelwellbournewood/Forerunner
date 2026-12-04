@@ -500,6 +500,59 @@ describe("capability.grant, settings.set, note.add, task.*, request.answer, emai
     });
     done(await w.executor.undo(handover.changeLogId, w.ctx()));
     expect((await w.store.project.mustGet(w.game.id)).settings.handover).toBeUndefined();
+    // w8j-plain-words (W8j-chf-handoverwords): a change to the run's cap says the cap, as the
+    // Settings row does; before, "from on, day 1 at 07:00 to on, day 1 at 07:00" for a cap
+    // raised from CHF 5.00 to CHF 8.00.
+    const capFive = done(
+      await w.executor.execute({
+        name: "settings.set",
+        params: {
+          key: "handover",
+          value: { enabled: true, day: 1, time: "07:00", budget_chf: 5 },
+          project: "game",
+        },
+        ctx: w.ctx(),
+        confirmation: tap(w.human.id),
+      }),
+    );
+    expect(capFive.sentence).toBe(
+      "Set the monthly handover test for Game from off to on, day 1 at 07:00, up to CHF 5.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
+    );
+    const capEight = done(
+      await w.executor.execute({
+        name: "settings.set",
+        params: {
+          key: "handover",
+          value: { enabled: true, day: 1, time: "07:00", budget_chf: 8 },
+          project: "game",
+        },
+        ctx: w.ctx(),
+        confirmation: tap(w.human.id),
+      }),
+    );
+    expect(capEight.sentence).toBe(
+      "Set the monthly handover test for Game from on, day 1 at 07:00, up to CHF 5.00 to on, day 1 at 07:00, up to CHF 8.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
+    );
+    done(await w.executor.undo(capEight.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }));
+    done(await w.executor.undo(capFive.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }));
+    expect((await w.store.project.mustGet(w.game.id)).settings.handover).toBeUndefined();
+    const calibrationCap = done(
+      await w.executor.execute({
+        name: "settings.set",
+        params: {
+          key: "calibration",
+          value: { enabled: true, day: 1, time: "06:00", budget_chf: 8 },
+        },
+        ctx: w.ctx(),
+        confirmation: tap(w.human.id),
+      }),
+    );
+    expect(calibrationCap.sentence).toBe(
+      "Set the monthly critic calibration from on, day 1 at 06:00 (the default) to on, day 1 at 06:00, up to CHF 8.00: each month the critic grades the eval sets. Undo.",
+    );
+    done(
+      await w.executor.undo(calibrationCap.changeLogId, w.ctx(), { confirmation: tap(w.human.id) }),
+    );
     const calibration = done(
       await w.executor.execute({
         name: "settings.set",

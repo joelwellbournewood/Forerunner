@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import { createClient } from "../src/api/client.ts";
+import { createClient, type SessionView } from "../src/api/client.ts";
 import type { EventSourceLike } from "../src/api/sse.ts";
 import { storageKey } from "../src/lib/storage.ts";
 import { AppRoutes } from "../src/routes.tsx";
@@ -386,5 +386,140 @@ describe("w8j-carried-rest, wave 8: the connection pill follows the live stream 
       expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected$/),
     );
     expect(live.made).toHaveLength(1);
+  });
+});
+
+/**
+ * w8j-plain-words, wave 8 (W8j-fxcr-stalerun, never cut: a false sentence after Quit). On the
+ * bench, with the app still open after Forerunner was closed, the pill said "not connected" while
+ * Working now and the run bar still showed "Notes site two · picks the next task, just started"
+ * with a pulsing dot, its minutes and a red Stop: the store had that session ended at Quit, and the
+ * page kept the last rows it was sent. While the service does not answer, what runs is not known:
+ * the entries stay as the last known, without dot, minutes or Stop, under one line that says so;
+ * Working now's heading reads "Last known" and the window's title names no run. As soon as the
+ * service answers, what runs is read again.
+ */
+describe("w8j-plain-words, wave 8: a run the page cannot see is not said to run (W8j-fxcr-stalerun)", () => {
+  type Source = EventSourceLike & { lose: () => void };
+  function liveSources() {
+    const made: Source[] = [];
+    const factory = (_url: string) => {
+      const es: Source = {
+        readyState: 0,
+        onerror: null,
+        onopen: null,
+        addEventListener() {},
+        close() {
+          (es as { readyState: number }).readyState = 2;
+        },
+        // The socket dropped: the browser's EventSource says error and tries again by itself.
+        lose() {
+          (es as { readyState: number }).readyState = 0;
+          es.onerror?.(new Event("error"));
+        },
+      };
+      made.push(es);
+      queueMicrotask(() => {
+        (es as { readyState: number }).readyState = 1;
+        es.onopen?.(new Event("open"));
+      });
+      return es;
+    };
+    return { factory, made };
+  }
+
+  it("after Quit the run bar and Working now say the run is not known, with no Stop; when Forerunner answers again the ended session is gone", async () => {
+    const h = switchableHarness();
+    const base = h.fake.state.sessions[0] as SessionView;
+    const live: SessionView = {
+      ...base,
+      id: "sess_live",
+      agentName: "Alice",
+      projectId: "proj_atlas",
+      status: "running",
+      endedAt: null,
+      startedAt: new Date(Date.now() - 3.5 * 60_000).toISOString(),
+      currentTask: { id: "task_2", title: "Add the search box", specialist: "coder" },
+    };
+    h.fake.state.sessions.push(live);
+    const streams = liveSources();
+    // A slow poll and SSE retry: what the page shows follows the dropped stream and the next
+    // answer, not a poll's /running.
+    render(
+      <AppProvider
+        client={h.client}
+        store={h.store}
+        streamOptions={{ pollIntervalMs: 2000, retrySseMs: 60_000, eventSource: streams.factory }}
+      >
+        <MemoryRouter initialEntries={["/"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProvider>,
+    );
+    const bar = await screen.findByTestId("run-indicator-bar");
+    await waitFor(() => expect(within(bar).getByTestId("run-stop")).toBeInTheDocument());
+    expect(within(bar).getByTestId("run-elapsed")).toBeInTheDocument();
+    expect(screen.getByTestId("working-now-heading")).toHaveTextContent("Working now");
+    expect(document.title).toBe("● Atlas · Forerunner");
+
+    // Quit: the session ends (Stopped: Forerunner was closed) and the service stops answering;
+    // the open stream drops.
+    live.status = "stopped";
+    live.endedAt = new Date().toISOString();
+    h.daemon.mode = "gone";
+    (streams.made[streams.made.length - 1] as Source).lose();
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent("not connected"),
+    );
+    const stale = screen.getByTestId("run-indicator-bar");
+    expect(within(stale).getByTestId("run-not-known")).toHaveTextContent(
+      "Not known now: Forerunner's background service does not answer.",
+    );
+    // Before: the dot, "3 min" and a red Stop beside "Atlas · ..." as if it still ran.
+    expect(within(stale).queryByTestId("run-stop")).not.toBeInTheDocument();
+    expect(within(stale).queryByTestId("run-elapsed")).not.toBeInTheDocument();
+    expect(within(stale).getByTestId("run-entry")).toHaveAttribute("data-state", "not-known");
+    expect(stale.querySelector(".animate-pulse")).toBeNull();
+    expect(screen.getByTestId("working-now-heading")).toHaveTextContent("Last known");
+    expect(within(screen.getByTestId("working-now")).queryByTestId("run-stop")).toBeNull();
+    expect(document.title).toBe("Forerunner");
+
+    // Forerunner is open again: the next answer reads what runs, and the ended session is gone
+    // from the bar and Working now (the stream has not reopened yet).
+    h.daemon.mode = "up";
+    await waitFor(() => expect(screen.queryByTestId("run-indicator-bar")).not.toBeInTheDocument(), {
+      timeout: 10_000,
+    });
+    expect(screen.queryByTestId("working-now")).not.toBeInTheDocument();
+    expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/);
+    expect(document.title).toBe("Forerunner");
+  }, 20_000);
+});
+
+/**
+ * w8j-plain-words fixup (review B1, its desktop sibling): the store's `blockingCount` holds what
+ * the Inbox's "Needs you (N)" counts (every open card, `needsYouCount`), and the header badge
+ * says it as "N need(s) you"; the command palette's Go to Inbox hint called the same number
+ * "N blocking", a word for a count it is not.
+ */
+describe("w8j-plain-words, wave 8: the palette's Inbox hint says the badge's count in words (fixup B1)", () => {
+  const hintFor = (count: number) => {
+    const harness = createHarness();
+    harness.store.dispatch({ type: "blockingCount", count });
+    const commands = buildCommands({
+      state: harness.store.getState(),
+      navigate: () => {},
+      setActiveProject: () => {},
+      setTheme: () => {},
+      openNewProject: () => {},
+      openShortcuts: () => {},
+    });
+    return commands.find((c) => c.id === "nav.inbox")?.hint;
+  };
+
+  it("names how many need you, never 'blocking'", () => {
+    expect(hintFor(3)).toBe("3 need you · g i");
+    expect(hintFor(1)).toBe("1 needs you · g i");
+    expect(hintFor(0)).toBe("g i");
   });
 });

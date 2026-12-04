@@ -14,6 +14,7 @@ import {
 } from "@forerunner/platform";
 import type {
   AgentRow,
+  EventRow,
   LessonStatus,
   MilestoneRow,
   ProjectRow,
@@ -160,6 +161,7 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
+  type Money,
   NO_SUCH_PROJECT,
   NOT_YOUR_AGENT_START,
   type OnGitHubView,
@@ -278,6 +280,7 @@ import {
   sessionView,
   stillBlocked,
   taskView,
+  withStartedChf,
 } from "./views.ts";
 
 /**
@@ -2095,14 +2098,14 @@ export function createDaemonApp(
   app.get("/projects/:id/start-check", async (c) => {
     // w8j-start-truth (W8j-chf-queuedstart): the dialog asks with the CHF typed; its USD is
     // built at the day's rate here, as POST /sessions builds it (`startBudgetAt`).
-    const budget =
-      startBudgetAt(
-        {
-          budgetUsdMicro: intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER),
-          budgetChfMicro: intQuery(c, "budgetChfMicro", 0, Number.MAX_SAFE_INTEGER),
-        },
-        chf(),
-      )?.usdMicro ?? 0;
+    const asked = startBudgetAt(
+      {
+        budgetUsdMicro: intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER),
+        budgetChfMicro: intQuery(c, "budgetChfMicro", 0, Number.MAX_SAFE_INTEGER),
+      },
+      chf(),
+    );
+    const budget = asked?.usdMicro ?? 0;
     // L4-money-204: a task paused at a limit the person raised is ready before the check reads
     // it (before, its card was read as "needs your answer" until the scheduler's next tick).
     await rt.wakeLimitWaits();
@@ -2118,8 +2121,16 @@ export function createDaemonApp(
     // then holds.
     const checked = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
     if (checked) await rt.githubFeed.fresh(checked).catch(() => undefined);
-    const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
+    // w8j-plain-words (W8j-fxst-floorfirst): the CHF typed goes with its USD, so the check's
+    // CHF figures are that CHF (and its work's CHF that CHF less the reserve's).
+    const r = await rt.startCheck(
+      c.req.param("id"),
+      budget > 0 ? budget : undefined,
+      budget > 0 ? (asked?.chfMicro ?? undefined) : undefined,
+    );
     const rate = chf();
+    const asMoney = (usdMicro: number, chfMicro: number | undefined): Money =>
+      chfMicro !== undefined ? { usdMicro, chfMicro } : money(usdMicro, rate);
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({
       taskId: t.taskId,
       title: t.title,
@@ -2160,8 +2171,8 @@ export function createDaemonApp(
           : found;
     const view: StartCheckView = {
       projectId: r.projectId,
-      sessionBudget: money(r.sessionBudgetUsdMicro, rate),
-      workBudget: money(r.workBudgetUsdMicro, rate),
+      sessionBudget: asMoney(r.sessionBudgetUsdMicro, r.sessionBudgetChfMicro),
+      workBudget: asMoney(r.workBudgetUsdMicro, r.workBudgetChfMicro),
       ready: r.ready,
       runnable: r.runnable.map(named),
       // C-45 (polish-screens): what the tasks before each left-out one take; D4: why each is
@@ -2798,10 +2809,16 @@ export function createDaemonApp(
   };
   app.get("/sessions/:id/events", async (c) => {
     const id = c.req.param("id");
+    // w8j-plain-words (W8j-mg3-startedline): a start line an earlier version wrote (USD only)
+    // reads the CHF its session's row holds, as the meter beside it does, at every rate.
+    const startedChf = async (rows: EventRow[]) =>
+      rows.some((e) => e.type === "session.started")
+        ? withStartedChf(rows, (await rt.store.session.get(id))?.budget_cap_chf_micro)
+        : rows;
     const afterSeq = intQuery(c, "afterSeq", 0, Number.MAX_SAFE_INTEGER);
     const accept = c.req.header("accept") ?? "";
     if (!accept.includes("text/event-stream")) {
-      const rows = await rt.store.event.list(id, afterSeq, 2000);
+      const rows = await startedChf(await rt.store.event.list(id, afterSeq, 2000));
       // Lines name their task (design §5): an older line takes it from its task's start line.
       return c.json(await withUndo(eventViews(rows, chf())));
     }
@@ -2813,7 +2830,7 @@ export function createDaemonApp(
       /** Where the session runs as last read ("" here, "seen" or "gone" elsewhere). */
       let shownWhere: string | null = null;
       const flush = async () => {
-        const rows = await rt.store.event.list(id, seq, 500);
+        const rows = await startedChf(await rt.store.event.list(id, seq, 500));
         for (const e of rows) {
           seq = e.seq;
           await stream.writeSSE({

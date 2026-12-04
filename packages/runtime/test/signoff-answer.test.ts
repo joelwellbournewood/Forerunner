@@ -180,6 +180,12 @@ describe("critic sign-off answers", () => {
     const note = inbox.find((m) => m.task_id === s.task.id && m.body.includes("sign-off"));
     expect(note).toMatchObject({ type: "request", requires_ack: true });
     expect(note?.body).toContain("Add a retry");
+    // w8j-plain-words (W8i-mb-modelid): the owner agent's model reads this note and can repeat
+    // it; it names the task, never the request's id.
+    expect(note?.body.split("\n")[0]).toBe(
+      `Revision requested at sign-off for task "${s.task.title}".`,
+    );
+    expect(note?.body).not.toContain(s.request.id);
     expect(card(await s.w.store.humanRequest.mustGet(s.request.id)).outcome).toBe("revise");
     const audit = (await s.w.store.auditLog.list()).filter((r) => r.tool === SIGNOFF_AUDIT_TOOL);
     expect(JSON.parse(audit[0]?.result_summary ?? "{}")).toMatchObject({

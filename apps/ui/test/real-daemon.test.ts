@@ -10389,7 +10389,7 @@ describe("the UI client against the real daemon: Open this version and Take this
     const answer = await client.takeOutTask(a.task.id);
     expect(answer).toEqual({
       state: "opened",
-      sentence: `Opened #${answer.number} to take "Add the basket" out: merge it to remove the work, or close it to keep the work. "Add the receipt" built on it: check it still works once #${answer.number} is merged.`,
+      sentence: `Opened #${answer.number} to take "Add the basket" out: merge it to remove the work and check "Add the receipt", which built on it, or close it to keep the work.`,
       number: expect.any(Number),
       url: expect.stringContaining(`/pull/${answer.number}`),
       builtOn: ["Add the receipt"],
@@ -43199,12 +43199,22 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
         (await client.inbox(me.id)).requests.find((r) => r.id === id)?.outcome;
       const yes = await ask(project);
       await client.answerRequest(yes.id, { version: yes.version, answer: "yes" });
-      // The change's sentence, as a Yes in Chat reads (cut at 160 characters).
+      // w8j-plain-words (W8i-mb-applied160): what changed, from and to, never cut. Before, the
+      // change's sentence with its effect, cut at 160 characters: "... after review: Forerunner
+      // merges each task's pull request once the critic…".
       const sentence =
-        "Set who merges accepted work for Merging from You press Merge to Merge automatically after review: Forerunner merges each task's pull request once the critic…";
+        "Set who merges accepted work for Merging from You press Merge to Merge automatically after review.";
       // Before: 'You answered "yes".'
       expect(await line(yes.id)).toBe(sentence);
       expect((await rt.store.project.mustGet(project.id)).settings.merge_mode).toBe("after_review");
+
+      // The same change confirmed on this PC (the executor's `verdict: confirmed`) reads the same.
+      const third = await client.createProject({ name: "Confirming", goal: "Confirm words" });
+      const viaConfirm = await ask(third);
+      expect((await client.confirmCommand(viaConfirm.id, { answer: "yes" })).status).toBe("done");
+      expect(await line(viaConfirm.id)).toBe(
+        "Set who merges accepted work for Confirming from You press Merge to Merge automatically after review.",
+      );
 
       const no = await ask(other);
       await client.answerRequest(no.id, { version: no.version, answer: "no" });
@@ -43794,7 +43804,7 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
       );
       expect(outs.map((p) => p.title)).toEqual(["Take out: Write kite/club.txt with one line"]);
       const n = outs[0]?.number ?? 0;
-      const opened = `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`;
+      const opened = `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work and check "Write kite/club-day.txt after the club file", which built on it, or close it to keep the work.`;
       // The card the answer route gives back says what came of it (design §3.8).
       expect(answered.outcome).toBe(opened);
       // The take-out removes A's change only: B's file stays.
@@ -45628,7 +45638,7 @@ describe("w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under
       const n = outs[0]?.number ?? 0;
       // The answer the Inbox gets back says what came of it.
       expect((await answering).outcome).toBe(
-        `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`,
+        `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work and check "Write kite/club-day.txt after the club file", which built on it, or close it to keep the work.`,
       );
     } finally {
       letSyncGo();
@@ -45744,14 +45754,20 @@ describe("w8j-start-truth, wave 8: the header's count is what the Overview lists
       ]);
       // The header counts those, and says the kept one apart (before: "5 pull requests wait for
       // you on the Overview.", the kept one counted with them).
+      // w8j-plain-words (W8j-st-docsform): the docs pull request is said apart, as the full form
+      // after the Start says it ("4 pull requests and the docs one wait for you to merge.");
+      // before: "4 pull requests wait for you; 1 pull request opens later.", the docs one folded
+      // into the 4. The kept one has no room left in the line; the Overview's Next names it.
       const header = (await client.project(site.id)).statusLine;
       expect(header).toMatchObject({
         kind: "done",
-        text: "Done: all 4 tasks. 4 pull requests wait for you; 1 pull request opens later.",
+        text: "Done: all 4 tasks. 3 pull requests and the docs one wait for you.",
         action: { kind: "link", label: "Open Overview", to: `/projects/${site.id}` },
       });
-      const count = /(\d+) pull requests? waits? for you/.exec(header?.text ?? "")?.[1];
-      expect(Number(count)).toBe(listed.length);
+      const count = /(\d+) pull requests? and the docs one wait for you/.exec(
+        header?.text ?? "",
+      )?.[1];
+      expect(Number(count) + 1).toBe(listed.length);
       // Home says the same.
       expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(
         header?.text,
@@ -46666,6 +46682,299 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       held.restore();
       await rt.close();
       await w.host.stop();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8j-plain-words, wave 8: what the person reads says what is true, in CHF as set, with no ids
+ * or raw codes. Never-cut items first: the session page's status of a Start that found every
+ * task done (W8j-rvst-nothingran), the start check's CHF built from the CHF (W8j-fxst-floorfirst)
+ * and the first log line of a session an earlier version started (W8j-mg3-startedline).
+ */
+describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
+  async function composeAt(
+    home: string,
+    clock: SimulatedClock,
+    rate: number,
+    script: ConstructorParameters<typeof ScriptedProvider>[0] = [
+      { text: "Wrote it. Lesson: none." },
+    ],
+  ) {
+    if (!homes.includes(home)) homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const provider = new ScriptedProvider(script, clock);
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      chfPerUsd: rate,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new AcceptingCriticProvider(provider),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client, provider };
+  }
+
+  // W8j-rvst-nothingran (never cut; review of w8j-start-truth NB4): a Start that waited for the
+  // session that did the project's last task ran nothing. Its result says "Nothing was left to
+  // run." (W8i-mb-alldone); its session page's status said "Ended: nothing could run", the words
+  // for a project with open tasks that cannot run, so it read as a problem. Before: the badge
+  // "Ended: nothing could run" and the log's end line "Ended: nothing could run: nothing done.".
+  it("a Start that found every task done: the session page, its Sessions row and its log's end line say nothing was left to run", async () => {
+    const run = await composeWithWaitingRun([
+      { ttftMs: 60_000, text: "Wrote it. Lesson: none." },
+      { text: "Wrote it. Lesson: none." },
+    ]);
+    try {
+      const { rt, client, provider } = run;
+      const clock = rt.clock as SimulatedClock;
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({ name: "Last page", goal: "One page" });
+      await client.createTask(project.id, {
+        title: "Write the last page",
+        outcome: "the last page exists",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+      });
+      const first = await client.startSession({ agentId, projectId: project.id });
+      expect(first.result).toBe("started");
+      await eventually(
+        async () => provider.calls.length >= 1,
+        "the running task's model call (at least 10 s of real time)",
+        async () => `${provider.calls.length} model call(s)`,
+        10_000,
+      );
+      const waiting = await client.startSession({ agentId, projectId: project.id });
+      expect(waiting).toMatchObject({ result: "queued", ahead: 0, session: null });
+      await clock.advance(60_000);
+      const sessionsOf = async () => client.sessions({ projectId: project.id });
+      await eventually(
+        async () =>
+          (await sessionsOf()).length === 2 &&
+          (await sessionsOf()).every((s) => !!s.endedAt) &&
+          !rt.scheduler.isActive(agentId),
+        "both sessions to end (at least 20 s of real time)",
+        async () =>
+          `${(await sessionsOf()).map((s) => s.status).join(", ")}; active ${rt.scheduler.isActive(agentId)}`,
+        20_000,
+      );
+      await settleSessions(rt);
+      const second = (await sessionsOf()).find((s) => s.id !== first.session?.id);
+      if (!second) throw new Error("no second session");
+      const page = await client.session(second.id);
+      expect(page.summary).toBe("Nothing was left to run.");
+      expect(page.statusText).toBe("Ended: nothing was left to run");
+      const listed = await client.projectSessions(project.id);
+      const row = listed.rows.find((r) => r.id === second.id);
+      expect(row).toBeDefined();
+      expect(JSON.stringify(row)).not.toMatch(/nothing could run/i);
+      const log = (await client.sessionEvents(second.id))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(log.at(-1)).toBe("Ended: nothing was left to run.");
+      expect(log.join("\n")).not.toMatch(/nothing could run/i);
+      // The session that did the task still reads as it did.
+      expect((await client.session(first.session?.id ?? "")).statusText).toBe("Done");
+    } finally {
+      await closeWaitingRun(run);
+    }
+  }, 120_000);
+
+  // W8j-fxst-floorfirst (never cut: money; the w8j-start-truth fixup on the bench at 0.70 and
+  // merge-3's old-store check). The start check's work budget was the session's USD less the
+  // review reserve, floored, then turned back into CHF: CHF 8.00 at 0.70 gave USD 9_142_856 and
+  // CHF 6_399_999, one micro short of the CHF 6.40 the person's CHF 8.00 leaves. The CHF figures
+  // are now built from the CHF: the budget's CHF less the reserve's CHF.
+  it.each([
+    [0.7, 5_000_000, 4_000_000],
+    [0.7, 8_000_000, 6_400_000],
+    [1.25, 5_000_000, 4_000_000],
+    [1.25, 8_000_000, 6_400_000],
+  ])(
+    "GET start-check at %s with CHF %i: the work budget is exactly CHF %i",
+    async (rate, chfAsked, workChf) => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-pw-floor-"));
+      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+      const { rt, client } = await composeAt(home, clock, rate);
+      try {
+        const project = await client.createProject({ name: "Quote page", goal: "A note" });
+        await client.createTask(project.id, {
+          title: "Write the page",
+          outcome: "the page exists",
+          acceptanceCriteria: [],
+          riskTier: 0,
+          priority: "medium",
+          status: "ready",
+          dependsOn: [],
+          budgetUsdMicro: 0,
+        });
+        // CHF 5.00 is the project's default: asked without a figure, as the dialog opens.
+        const check =
+          chfAsked === 5_000_000
+            ? await client.startCheck(project.id)
+            : await client.startCheck(project.id, { budgetChfMicro: chfAsked });
+        expect(check.sessionBudget.chfMicro).toBe(chfAsked);
+        expect(check.workBudget.chfMicro).toBe(workChf);
+        // The USD the work may use is still the session's USD less the reserve, never more.
+        expect(check.workBudget.usdMicro).toBe(
+          Math.floor(check.sessionBudget.usdMicro * (1 - 0.2)),
+        );
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    },
+    60_000,
+  );
+
+  // W8j-mg3-startedline (never cut: money and a false sentence; merge-3's old-store check). A
+  // session started before migration 0013 has a `session.started` event with only the USD, so
+  // its first log line turned that USD into CHF at the day's rate: a CHF 7.00 session started at
+  // 0.80 (USD 8.75) read "CHF 10.94" at 1.25 and "CHF 6.13" at 0.70, while its meter beside it
+  // read CHF 7.00 (the row's CHF, filled by 0013). The line reads the row's CHF first.
+  it("a session an earlier version started (its started line USD only) says the CHF it was set to at every rate, after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-pw-started-"));
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    let sessionId = "";
+    for (const rate of [1.25, 0.7]) {
+      const { rt, client } = await composeAt(home, clock, rate);
+      try {
+        if (!sessionId) {
+          const project = await client.createProject({ name: "Notes", goal: "Notes" });
+          // As an earlier version wrote it at 0.80, then migration 0013 filled the row's CHF.
+          const row = await rt.store.session.insert({
+            agent_id: rt.agent.id,
+            project_id: project.id,
+            trigger: "manual",
+            plan: { startedBy: { by: "person" } },
+            reason: "who asked for the session",
+            author_agent: rt.agent.id,
+            budget_cap_usd_micro: 8_750_000,
+            budget_cap_chf_micro: 7_000_000,
+            step_cap: 10,
+            spent_usd_micro: 0,
+            steps: 0,
+          } as never);
+          sessionId = row.id;
+          await rt.store.event.append(row.id, "session.started", {
+            trigger: "manual",
+            by: "person",
+            budgetCapUsdMicro: 8_750_000,
+            stepCap: 10,
+            autonomy: 1,
+          });
+        }
+        const page = await client.session(sessionId);
+        expect(page.budgetCap?.chfMicro).toBe(7_000_000);
+        const started = (await client.sessionEvents(sessionId)).find(
+          (e) => e.type === "session.started",
+        );
+        // Before: "You started the session with a budget of CHF 10.94." at 1.25, "CHF 6.13" at 0.70.
+        expect(started?.text, `at ${rate}`).toBe(
+          "You started the session with a budget of CHF 7.00.",
+        );
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }
+  }, 60_000);
+});
+
+/**
+ * w8j-plain-words, wave 8 (W8i-mb-capbuttons; design section 5: plain button words, sentence
+ * case, each saying what it does): the monthly cap raised from Settings waits for an approval in
+ * the app, and its Inbox card showed the stored options as buttons, "approve on device" and
+ * "reject", in lower case with no line. It says "Approve" ("Makes the change now.") and "Reject"
+ * ("Nothing changes."); a click on Approve in the Inbox raises the cap, and Reject on a second
+ * one changes nothing.
+ */
+describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Reject (W8i-mb-capbuttons)", () => {
+  it("POST /commands/execute budget.set month: the Inbox card's buttons are Approve and Reject with their lines; Approve raises the cap, Reject changes nothing", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-capbuttons-"));
+    const env = { FORERUNNER_HOME: home };
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { env, dirs: appDirs({ env }), stateUrl: `sqlite:${join(home, "state.sqlite")}` },
+    );
+    try {
+      const me = await client.me();
+      const card = async (id: string) =>
+        (await client.inbox(me.id)).requests.find((r) => r.id === id);
+      const cap = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 250 } }],
+        wordsUsed: "Settings: Monthly spending cap to 250",
+        source: "ui",
+      });
+      expect(cap).toMatchObject({ status: "pending", decision: "needs_device" });
+      const open = await card(cap.pendingId ?? "");
+      // Before: [{ label: "approve on device", explain: null }, { label: "reject", ... }].
+      expect(
+        (open?.choices ?? []).map((c) => ({ label: c.label, explain: c.explain, tone: c.tone })),
+      ).toEqual([
+        { label: "Approve", explain: "Makes the change now.", tone: "primary" },
+        { label: "Reject", explain: "Nothing changes.", tone: "secondary" },
+      ]);
+      await client.answerRequest(open?.id ?? "", {
+        version: open?.version ?? 0,
+        answer: "Approve",
+      });
+      await eventually(
+        async () =>
+          /^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/.test(
+            (await card(open?.id ?? ""))?.outcome ?? "",
+          ),
+        "the Approve in the Inbox raised the monthly cap",
+        async () => (await card(open?.id ?? ""))?.outcome ?? "(no line)",
+        15_000,
+      );
+
+      const again = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 400 } }],
+        wordsUsed: "Settings: Monthly spending cap to 400",
+        source: "ui",
+      });
+      const second = await card(again.pendingId ?? "");
+      await client.answerRequest(second?.id ?? "", {
+        version: second?.version ?? 0,
+        answer: "Reject",
+      });
+      await eventually(
+        async () => (await card(second?.id ?? ""))?.outcome === "You said no; nothing changed.",
+        "the Reject in the Inbox changed nothing",
+        async () => (await card(second?.id ?? ""))?.outcome ?? "(no line)",
+        15_000,
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
     }
   }, 120_000);
 });

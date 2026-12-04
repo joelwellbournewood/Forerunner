@@ -240,14 +240,16 @@ function MobileShell() {
             >
               <span>
                 {item.label}
-                {item.to === "/inbox" && state.blockingCount > 0 ? (
+                {/* w8j-plain-words fixup (review B1): what the Inbox's "Needs you (N)" counts,
+                    every open card, as the desktop's badge; named in words. */}
+                {item.to === "/inbox" && state.needsYouCount > 0 ? (
                   <span
                     className="ml-1 rounded-full bg-red-600 px-1.5 text-[10px] font-semibold text-white"
                     data-testid="m-inbox-badge"
                     role="status"
-                    aria-label={`${state.blockingCount} blocking`}
+                    aria-label={`${state.needsYouCount} need${state.needsYouCount === 1 ? "s" : ""} you`}
                   >
-                    {state.blockingCount}
+                    {state.needsYouCount}
                   </span>
                 ) : null}
               </span>

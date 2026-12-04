@@ -394,12 +394,10 @@ describe("w8i-redo-minor-b, wave 8: card modules store reasons without request i
     it(`${mod}: no "(request <id>)" in a reason it stores`, () => {
       const lines = readFileSync(join(SRC, mod), "utf8").split("\n");
       // A reason, a transition's or a start's words: every template with the id in parentheses
-      // is one (the questions' tool result to the model and the commit message are not reasons).
-      const stored = lines.filter(
-        (l) =>
-          /\(request \$\{/.test(l) &&
-          !/Stop here|Answers recorded in|Revision requested at sign-off/.test(l),
-      );
+      // is one. w8j-plain-words (W8i-mb-commitid, W8i-mb-modelid): the questions' tool result to
+      // the model, the answers' commit message and the sign-off note to the owner agent were
+      // let through here; none of them carries the id now, so no line is.
+      const stored = lines.filter((l) => /\(request \$\{/.test(l));
       expect(stored, mod).toEqual([]);
     });
 });

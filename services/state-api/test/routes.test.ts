@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join } from "@forerunner/platform";
+import { requestContexts, requestView } from "@forerunner/runtime/daemon/views";
 import { DecisionLog, isYes } from "@forerunner/runtime/wiring/state-ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_NAME_TTL_MS } from "../src/http.ts";
@@ -1002,5 +1003,88 @@ describe("w8j-start-truth, wave 8: the phone's session cap is the CHF set (W8j-r
     );
     // Before: the stored USD 10.00 at 1.25, CHF 12.50.
     expect(view.budgetCap).toEqual({ usdMicro: 6_400_000, chfMicro: 8_000_000 });
+  });
+});
+
+/**
+ * w8j-plain-words, wave 8 (W8i-mb-phoneraw; design §5, no raw states): the phone's Inbox reads
+ * its cards from the state service, and the service sent the raw row (the agent's `why`, its
+ * steps, the risk and the kind) where the daemon sends the card's words (`requestWords`): the
+ * phone showed "medium risk", "approval" and the steps where the desktop shows a title, a body
+ * and buttons each with its line. The service's view now carries the daemon's words, read with
+ * the daemon's own context (`requestContexts`, without what only the daemon knows: whether a
+ * session runs now).
+ */
+describe("w8j-plain-words, wave 8: the state service's cards carry the desktop's words (W8i-mb-phoneraw)", () => {
+  let h: Harness;
+  let phone: DeviceClient;
+  beforeEach(async () => {
+    h = await harness();
+    phone = await h.pairDevice(h.seed.ada.id);
+  });
+  afterEach(() => h.close());
+
+  it("GET /inbox, /requests and /requests/:id: a sign-off card's title, body, buttons and details are the daemon's requestView words", async () => {
+    const task = await h.store.task.insert({
+      project_id: h.seed.project.id,
+      title: "Pick the database",
+      outcome: "chosen",
+      status: "needs_human",
+      reason: "seed",
+    });
+    await h.store.task.insert({
+      project_id: h.seed.project.id,
+      title: "Write the migrations",
+      outcome: "written",
+      status: "ready",
+      reason: "seed",
+      depends_on: [task.id],
+    });
+    const row = await h.store.humanRequest.insert({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      task_id: task.id,
+      kind: "approval",
+      why: `Retry ladder exhausted for "Pick the database" after 4 failed attempt(s) (ceiling opus) on task ${task.id}`,
+      steps: ["[high] No tests for errors", "[low] Typo in the readme"],
+      options: ["Try again", "Mark done anyway", "Cancel task"],
+      blocking: true,
+      risk: "medium",
+      change_card: {
+        key: "critic:signoff",
+        title: '"Pick the database" failed 4 times',
+        said: "I could not complete this task. The work needs something I do not have here.",
+        said_by: "designer",
+        reason: "failed",
+      },
+    });
+    const contexts = await requestContexts(h.store, [row]);
+    const { projectName, taskTitle, ...rest } = contexts.get(row.id) ?? {
+      projectName: null,
+      taskTitle: null,
+    };
+    const desktop = requestView(row, projectName, taskTitle, rest);
+    expect(desktop.title).toBeTruthy();
+    const words = (v: Record<string, unknown>) => ({
+      title: v.title,
+      body: v.body,
+      choices: v.choices,
+      links: v.links,
+      reply: v.reply,
+      details: v.details,
+      outcome: v.outcome,
+    });
+    const inbox = await json<{ requests: Record<string, unknown>[] }>(await phone.get("/inbox"));
+    const fromInbox = inbox.requests.find((x) => x.id === row.id);
+    expect(fromInbox && words(fromInbox)).toEqual(words(desktop as never));
+    const list = await json<{ requests: Record<string, unknown>[] }>(await phone.get("/requests"));
+    const fromList = list.requests.find((x) => x.id === row.id);
+    expect(fromList && words(fromList)).toEqual(words(desktop as never));
+    const one = await json<Record<string, unknown>>(await phone.get(`/requests/${row.id}`));
+    expect(words(one)).toEqual(words(desktop as never));
+    // No raw state in what the phone shows: the buttons are the daemon's labels, not "accept".
+    const labels = (one.choices as { label: string }[]).map((c) => c.label);
+    expect(labels).toEqual((desktop.choices ?? []).map((c) => c.label));
+    expect(JSON.stringify(words(one))).not.toMatch(/\[high\]|\[low\]|\breq_|"medium"/);
   });
 });

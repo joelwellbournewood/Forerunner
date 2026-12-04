@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import type { HumanRequestView } from "@forerunner/runtime/daemon/api-types";
+import { requestWords } from "@forerunner/runtime/daemon/request-words";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The real shell port (`shellBiometric`) runs over a mocked Tauri bridge in the refusal cases.
 const bridge = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -14,6 +16,8 @@ import {
   WebCryptoSigner,
 } from "../src/api/state-signing.ts";
 import { shellBiometric } from "../src/mobile/shell-bridge.ts";
+import { FAKE_REQUESTS } from "./fake-state-service.ts";
+import { createHarness, renderApp } from "./helpers.tsx";
 import {
   createMobileHarness,
   type MobileHarness,
@@ -45,7 +49,9 @@ describe("Inbox screen", () => {
       "req_name",
     ]);
     expect(requests[0]).toHaveAttribute("data-blocking", "true");
-    expect(screen.getByTestId("m-blocking-count")).toHaveTextContent("1 blocking");
+    // w8j-plain-words (W8i-mb-phoneraw): the desktop's "Needs you (N)", every open card;
+    // before: a "1 blocking" badge.
+    expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (3)");
     await user.click(within(requests[0] as HTMLElement).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
     const call = postedCalls(h, "/requests/req_merge/answer")[0];
@@ -55,9 +61,11 @@ describe("Inbox screen", () => {
       body: { version: 1, answer: "Approve" },
     });
     await waitFor(() =>
-      expect(screen.getByTestId("m-blocking-count")).toHaveTextContent("0 blocking"),
+      expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (2)"),
     );
-    expect(screen.queryByTestId("m-inbox-badge")).toBeNull();
+    // w8j-plain-words fixup (review B1): the nav badge counts what the heading counts; before,
+    // it counted only the blocking cards and was gone here beside "Needs you (2)".
+    expect(screen.getByTestId("m-inbox-badge")).toHaveTextContent("2");
   });
 
   it("asks for biometrics on a high-risk request; confirm sends the flag, cancel sends nothing", async () => {
@@ -68,10 +76,31 @@ describe("Inbox screen", () => {
     const high = requests[1] as HTMLElement;
     expect(high).toHaveAttribute("data-risk", "high");
     expect(within(high).getByTestId("m-request-high")).toHaveTextContent(/fingerprint or face/);
-    expect(within(high).getByTestId("m-request-card")).toHaveTextContent(
+    // w8j-plain-words fixup (review B2): the change lines are the card's Details, as on the
+    // desktop; before, a raw block of them (`m-request-card`) above Details said them again.
+    expect(within(high).getByTestId("m-request-details")).toHaveTextContent(
       "From CHF 150.00 to CHF 250.00",
     );
-    await user.click(within(high).getByRole("button", { name: "Confirm" }));
+    expect(within(high).queryByTestId("m-request-card")).toBeNull();
+    // w8j-plain-words (W8i-mb-fakeceiling): the fake files the row the executor files for a
+    // raised monthly cap, so the card reads as the real one: its question and the buttons the
+    // daemon words (W8i-mb-capbuttons). Before: "Raise the monthly hard ceiling from ...", with
+    // "Confirm" and "Decline", words the service never sends ("ceiling", design section 5).
+    expect(within(high).getByTestId("m-request-title")).toHaveTextContent(
+      "Raise the monthly cap to CHF 250.00?",
+    );
+    expect(
+      within(high)
+        .getAllByTestId("m-option")
+        .map((b) => b.textContent),
+    ).toEqual(["Approve", "Reject"]);
+    expect(
+      within(high)
+        .getAllByTestId("m-option-explain")
+        .map((b) => b.textContent),
+    ).toEqual(["Makes the change now.", "Nothing changes."]);
+    expect(high.textContent ?? "").not.toMatch(/ceiling|approve on device/i);
+    await user.click(within(high).getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByTestId("m-biometric-dialog");
     expect(dialog).toHaveTextContent(/Simulated biometric prompt/);
     await user.click(screen.getByTestId("m-biometric-cancel"));
@@ -81,7 +110,7 @@ describe("Inbox screen", () => {
       ),
     );
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
-    await user.click(within(high).getByRole("button", { name: "Confirm" }));
+    await user.click(within(high).getByRole("button", { name: "Approve" }));
     await screen.findByTestId("m-biometric-dialog");
     await user.click(screen.getByTestId("m-biometric-confirm"));
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
@@ -89,7 +118,7 @@ describe("Inbox screen", () => {
     expect(call).toMatchObject({
       signed: true,
       biometric: true,
-      body: { version: 1, answer: "Confirm" },
+      body: { version: 1, answer: "Approve" },
     });
     expect(h.service.state.requests.find((r) => r.id === "req_cap")?.status).toBe("answered");
   });
@@ -181,7 +210,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     await screen.findAllByTestId("m-request");
     const card = highCard();
     expect(card).toHaveAttribute("data-request-id", "req_cap");
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     const error = await within(card).findByTestId("m-request-error", {}, { timeout: 4_000 });
     expect(error).toHaveTextContent(/biometric/i);
     if (options.text) expect(error).toHaveTextContent(options.text);
@@ -190,7 +219,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     expect(highCard()).toBe(card);
     expect(within(card).getAllByTestId("m-request-error")).toHaveLength(1);
     await waitFor(() =>
-      expect(within(card).getByRole("button", { name: "Confirm" })).toBeEnabled(),
+      expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled(),
     );
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
     expect(h.service.state.requests.find((r) => r.id === "req_cap")?.status).toBe("open");
@@ -203,7 +232,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /needs a biometric confirmation/,
     });
     expect(assert).toHaveBeenCalledTimes(1);
-    expect(assert.mock.calls[0]?.[0]).toMatch(/^Confirm: Raise the monthly hard ceiling/);
+    expect(assert.mock.calls[0]?.[0]).toBe("Confirm: Raise the monthly cap to CHF 250.00?");
     h.controller.close();
   });
 
@@ -264,15 +293,15 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
     const card = highCard();
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     // While the prompt is open: busy, no refusal yet, nothing sent.
-    expect(within(card).getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeDisabled();
     expect(within(card).queryByTestId("m-request-error")).toBeNull();
     const error = await within(card).findByTestId("m-request-error", {}, { timeout: 3_000 });
     expect(error).toHaveTextContent(
       /needs a biometric confirmation \(the prompt did not answer within 300 ms\)/,
     );
-    expect(within(card).getByRole("button", { name: "Confirm" })).toBeEnabled();
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
     h.controller.close();
   });
@@ -285,7 +314,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
     const card = highCard();
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     expect(await screen.findByTestId("m-biometric-dialog")).toHaveTextContent(
       /Simulated biometric prompt/,
     );
@@ -295,7 +324,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     expect(h.controller.state.biometricPrompt).toBeNull();
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
     // The card's buttons work again: a second Confirm opens a fresh dialog that can pass.
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     await user.click(await screen.findByTestId("m-biometric-confirm"));
     await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
     expect(postedCalls(h, "/requests/req_cap/answer")[0]).toMatchObject({ biometric: true });
@@ -322,7 +351,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
     const card = highCard();
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     await within(card).findByTestId("m-request-error", {}, { timeout: 3_000 });
     late({
       asserted: true,
@@ -374,15 +403,224 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     const user = userEvent.setup();
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
-    await user.click(within(highCard()).getByRole("button", { name: "Confirm" }));
+    await user.click(within(highCard()).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
     expect(postedCalls(h, "/requests/req_cap/answer")[0]).toMatchObject({
       signed: true,
       biometric: true,
-      body: { version: 1, answer: "Confirm" },
+      body: { version: 1, answer: "Approve" },
     });
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
     expect(screen.queryByTestId("m-request-error")).toBeNull();
     h.controller.close();
+  });
+});
+
+/**
+ * w8j-plain-words, wave 8 (W8i-mb-phoneraw; design §5, no raw states): the phone's Inbox showed
+ * the agent's raw `why` ("Retry ladder exhausted ... attempt(s) (ceiling opus) on task <id>"),
+ * the steps with their "[high]" labels, and "medium risk", "approval" and "blocking" badges,
+ * where the desktop's Inbox shows the card's words: a title, a body, its buttons each with a line
+ * of what happens, and the steps under Details. At 375 px, the phone card shows what the desktop
+ * card shows for the same card (`requestView`, the daemon's and now the service's words).
+ */
+describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says (W8i-mb-phoneraw)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+  });
+
+  const signoff: HumanRequestView = {
+    id: "req_signoff",
+    projectId: "proj_pharma",
+    projectName: "PharmaWatch",
+    taskId: "task_1",
+    taskTitle: "Write the feed parser",
+    sessionId: null,
+    kind: "approval",
+    why: 'Retry ladder exhausted for "Write the feed parser" after 4 failed attempt(s) (ceiling opus) on task task_1',
+    steps: ["[high] No tests for errors", "[low] Typo in the readme"],
+    options: ["Try again", "Mark done anyway", "Cancel task"],
+    blocking: true,
+    risk: "medium",
+    changeCard: {
+      key: "critic:signoff",
+      title: '"Write the feed parser" failed 4 times',
+      said: "I could not complete this task. The work needs something I do not have here.",
+      said_by: "designer",
+      reason: "failed",
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-10-20T08:00:00.000Z",
+    version: 1,
+  };
+
+  it("at 375 px: the title, body, buttons and their lines are the desktop's; no raw why, step labels, risk, kind or blocking badge", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const h = await createMobileHarness();
+    h.service.state.requests.unshift(structuredClone(signoff));
+    // The words the desktop's Inbox renders for this card (`requestView` fills them from
+    // `requestWords`; services/state-api's routes case checks the service sends the same).
+    const desktop = requestWords(
+      {
+        kind: "approval",
+        why: signoff.why,
+        steps: signoff.steps,
+        options: signoff.options,
+        change_card: signoff.changeCard as never,
+        status: "open",
+        answer: null,
+      },
+      { projectName: "PharmaWatch", taskTitle: "Write the feed parser" },
+    );
+    const user = userEvent.setup();
+    renderMobile("/inbox", h);
+    const cards = await screen.findAllByTestId("m-request");
+    const card = cards.find(
+      (c) => c.getAttribute("data-request-id") === "req_signoff",
+    ) as HTMLElement;
+    expect(within(card).getByTestId("m-request-title")).toHaveTextContent(
+      '"Write the feed parser" failed 4 times',
+    );
+    expect(within(card).getByTestId("m-request-title").textContent).toBe(desktop.title);
+    expect(within(card).getByTestId("m-request-body").textContent).toBe(desktop.body);
+    expect(
+      within(card)
+        .getAllByTestId("m-option")
+        .map((b) => b.textContent),
+    ).toEqual((desktop.choices ?? []).map((c) => c.label));
+    expect(
+      within(card)
+        .getAllByTestId("m-option-explain")
+        .map((e) => e.textContent),
+    ).toEqual((desktop.choices ?? []).flatMap((c) => (c.explain ? [c.explain] : [])));
+    // The steps are under Details, in words, as on the desktop.
+    expect(within(card).getByTestId("m-request-details")).not.toHaveAttribute("open");
+    expect(
+      within(card)
+        .getAllByTestId("m-request-detail")
+        .map((d) => d.textContent),
+    ).toEqual(desktop.details);
+    const text = card.textContent ?? "";
+    expect(text).not.toMatch(/Retry ladder|attempt\(s\)|ceiling|task_1|\[high\]|\[low\]/);
+    expect(text).not.toMatch(/medium risk|\bapproval\b|not blocking|\bblocking\b/);
+    // This card takes only its buttons (`reply: "none"`): no text box.
+    expect(desktop.reply).toBe("none");
+    expect(within(card).queryByTestId("m-free-text")).toBeNull();
+    // The header counts what needs the person, as the desktop's does.
+    expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (4)");
+    expect(screen.queryByTestId("m-blocking-count")).toBeNull();
+    // Cancel task is asked once, with the desktop's sentence, before anything is sent.
+    await user.click(within(card).getByRole("button", { name: "Cancel task" }));
+    const cancel = (desktop.choices ?? []).find((c) => c.label === "Cancel task");
+    expect(within(card).getByTestId("m-choice-confirm")).toHaveTextContent(cancel?.confirm ?? "");
+    expect(postedCalls(h, "/requests/req_signoff/answer")).toHaveLength(0);
+    await user.click(within(card).getByTestId("m-choice-confirm-yes"));
+    await waitFor(() => expect(postedCalls(h, "/requests/req_signoff/answer")).toHaveLength(1));
+    expect(postedCalls(h, "/requests/req_signoff/answer")[0]?.body).toEqual({
+      version: 1,
+      answer: "Cancel task",
+    });
+  }, 20_000);
+
+  /**
+   * w8j-plain-words fixup (review B1): the heading counted every open card ("Needs you (3)")
+   * while the nav badge beside it still counted only the blocking ones ("Inbox 1", read as
+   * "1 blocking"). The desktop's badge counts what its heading counts. With a blocking card and
+   * two that do not block open at once, the phone's badge says the heading's number, in words.
+   */
+  it("the nav badge counts what the Needs you heading counts, with blocking and other cards open at once", async () => {
+    const h = await createMobileHarness();
+    const user = userEvent.setup();
+    renderMobile("/inbox", h);
+    const cards = await screen.findAllByTestId("m-request");
+    expect(cards.map((c) => c.getAttribute("data-blocking"))).toEqual(["true", "false", "false"]);
+    const heading = () => screen.getByTestId("m-needs-you-heading").textContent ?? "";
+    const badge = () => screen.getByTestId("m-inbox-badge");
+    expect(heading()).toBe("Needs you (3)");
+    await waitFor(() => expect(badge()).toHaveTextContent("3"));
+    expect(badge()).toHaveAttribute("aria-label", "3 need you");
+    // A card that does not block, answered: both say 2.
+    const name = cards.find((c) => c.getAttribute("data-request-id") === "req_name") as HTMLElement;
+    await user.type(within(name).getByTestId("m-free-text"), "Harbour");
+    await user.click(within(name).getByTestId("m-send-free-text"));
+    await waitFor(() => expect(heading()).toBe("Needs you (2)"));
+    expect(badge()).toHaveTextContent("2");
+    expect(badge()).toHaveAttribute("aria-label", "2 need you");
+    // The blocking card, answered: one card is left, and the badge still says it.
+    const merge = screen
+      .getAllByTestId("m-request")
+      .find((c) => c.getAttribute("data-request-id") === "req_merge") as HTMLElement;
+    await user.click(within(merge).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(heading()).toBe("Needs you (1)"));
+    expect(badge()).toHaveTextContent("1");
+    expect(badge()).toHaveAttribute("aria-label", "1 needs you");
+    expect(screen.getByTestId("m-nav").textContent ?? "").not.toMatch(/blocking/);
+    h.controller.close();
+  }, 20_000);
+
+  /**
+   * w8j-plain-words fixup (review B2): a change card (the monthly cap's) showed its raw
+   * `renderCard` lines in an always-open monospace block above Details, which then said the
+   * same change again; the desktop shows the title, Details (closed) with the change lines and
+   * the buttons with their lines. At 375 px the phone card reads as the desktop's card for the
+   * same request, word for word; the one line it adds says what the phone itself does before
+   * it sends the answer (the fingerprint), with no risk label (the risk is in Details).
+   */
+  it("at 375 px: a change card reads as the desktop's card for the same request, with no raw block", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const cap = structuredClone(FAKE_REQUESTS.find((r) => r.id === "req_cap") as HumanRequestView);
+    // Text a person sees on a card: the time beside it is left out (each screen reads its own
+    // clock), so is a phone-only line the case names.
+    const seen = (card: HTMLElement, leave: string[] = []): string => {
+      const copy = card.cloneNode(true) as HTMLElement;
+      for (const n of copy.querySelectorAll("span.ml-auto")) n.remove();
+      for (const id of leave)
+        for (const n of copy.querySelectorAll(`[data-testid="${id}"]`)) n.remove();
+      return copy.textContent ?? "";
+    };
+
+    // The desktop's Inbox for this request.
+    const desk = createHarness();
+    desk.daemon.state.requests.splice(0, desk.daemon.state.requests.length, structuredClone(cap));
+    renderApp("/inbox", desk);
+    const deskCard = (await screen.findAllByTestId("request")).find(
+      (c) => c.getAttribute("data-request-id") === "req_cap",
+    ) as HTMLElement;
+    const deskText = seen(deskCard);
+    const deskDetails = within(deskCard).getByTestId("request-details");
+    expect(deskDetails).not.toHaveAttribute("open");
+    expect(within(deskCard).getByTestId("request-title")).toHaveTextContent(
+      "Raise the monthly cap to CHF 250.00?",
+    );
+    expect(deskText).toContain("From CHF 150.00 to CHF 250.00.");
+    cleanup();
+
+    // The phone's Inbox for the same request.
+    const h = await createMobileHarness();
+    h.service.state.requests.splice(0, h.service.state.requests.length, structuredClone(cap));
+    renderMobile("/inbox", h);
+    const card = (await screen.findAllByTestId("m-request")).find(
+      (c) => c.getAttribute("data-request-id") === "req_cap",
+    ) as HTMLElement;
+    // No raw block: no monospace text, and each change line is said once, under Details.
+    expect(within(card).queryByTestId("m-request-card")).toBeNull();
+    expect(card.querySelector("pre")).toBeNull();
+    const details = within(card).getByTestId("m-request-details");
+    expect(details).not.toHaveAttribute("open");
+    expect((card.textContent ?? "").split("From CHF 150.00 to CHF 250.00.").length - 1).toBe(1);
+    expect(details).toHaveTextContent("From CHF 150.00 to CHF 250.00.");
+    // Word for word the desktop's card, but for the phone's own fingerprint line.
+    expect(seen(card, ["m-request-high"])).toBe(deskText);
+    expect(within(card).getByTestId("m-request-high").textContent).toBe(
+      "This phone asks for your fingerprint or face before it sends your answer.",
+    );
+    expect(card.textContent ?? "").not.toMatch(/High risk:/);
+    h.controller.close();
+  }, 20_000);
+
+  it("the next case sees the window's own width again", () => {
+    expect(window.innerWidth).not.toBe(375);
   });
 });

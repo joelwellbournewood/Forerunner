@@ -521,8 +521,11 @@ export class CalibrationJob {
         signal: opts.signal,
       });
     } catch (e) {
+      // w8j-plain-words (W8i-mb-calibcode): the code and an internal message go to the log; the
+      // notice and the session's summary say it in words. Before: "internal: <message>".
       const code = e instanceof ForerunnerError ? e.code : "internal";
-      return failed(`${code}: ${errorMessage(e)}`);
+      this.logger.warn("calibration stopped with an error", { code, error: errorMessage(e) });
+      return failed(thrownCalibrationReason(e));
     }
     // A review that did not complete (the budget or the provider refused, a timeout) got a
     // conservative verdict, which would count as a catch or a miss: the month is reported as
@@ -536,10 +539,10 @@ export class CalibrationJob {
       // when the check runs again; before, "(error)", as if the check had failed.
       const held = heldReviewsReason(report, outcomes.length);
       if (held) return failed(held);
-      const kinds = [...new Set(outcomes)].sort().join(", ");
-      return failed(
-        `review_errors: ${outcomes.length} of ${report.cost.reviews} reviews did not complete (${kinds})`,
-      );
+      // w8j-plain-words (W8i-mb-calibcode, design section 5: no raw codes): the other stops
+      // say why in words and when the check runs again, as the held reviews do; before,
+      // "review_errors: 2 of 2 reviews did not complete (budget_exceeded)".
+      return failed(stoppedReviewsReason(outcomes, report.cost.reviews));
     }
     report.file = this.write(report);
     const drift: CalibrationDrift = previous
@@ -708,6 +711,47 @@ export function heldReviewsReason(report: CalibrationReport, notDone: number): s
     if (!words.includes(said)) words.push(said);
   }
   return `${notDone} of ${report.cost.reviews} reviews were held (${words.join("; ")}). The calibration runs again next month.`;
+}
+
+/**
+ * w8j-plain-words (W8i-mb-calibcode): a calibration run that threw, as the reason the notice
+ * and the session's summary say. A `ForerunnerError` other than `internal` carries a message
+ * written for the person; anything else is said in words, its message left to the log. Before:
+ * "<code>: <message>" ("internal: Cannot read ...").
+ */
+export function thrownCalibrationReason(e: unknown): string {
+  const next = "The calibration runs again next month.";
+  if (e instanceof ForerunnerError && e.code !== "internal") {
+    const said = e.message.trim().replace(/[.\s]+$/, "");
+    if (said) return `${said}. ${next}`;
+  }
+  return `It stopped with an error; the log has the details. ${next}`;
+}
+
+/** Why a review stopped before its verdict, in words (the critic's `ReviewOutcome`). */
+const STOPPED_REVIEW_WORDS: Readonly<Record<string, string>> = {
+  budget_exceeded: "the calibration's budget ran out",
+  timeout: "a review ran out of time",
+  step_cap_exceeded: "a review reached its step limit",
+  no_verdict: "the critic gave no verdict",
+  killed: "a review was stopped",
+  error: "the critic's call failed",
+};
+
+/**
+ * w8j-plain-words (W8i-mb-calibcode, design section 5: no raw codes): reviews that stopped
+ * before a verdict, not held by the credential router, as the reason the notice and the
+ * session's summary say: how many, why in words, and when the check runs again (a failed
+ * month leaves no report, so the next monthly run is not skipped). Before: "review_errors: 2 of
+ * 2 reviews did not complete (budget_exceeded)".
+ */
+export function stoppedReviewsReason(outcomes: readonly string[], reviews: number): string {
+  const words: string[] = [];
+  for (const o of [...new Set(outcomes)].sort()) {
+    const said = STOPPED_REVIEW_WORDS[o] ?? "a review stopped early";
+    if (!words.includes(said)) words.push(said);
+  }
+  return `${outcomes.length} of ${reviews} reviews stopped before their verdict (${words.join("; ")}). The calibration runs again next month.`;
 }
 
 /** The evals port through the critic package's dynamic import (it has the dev dependency). */

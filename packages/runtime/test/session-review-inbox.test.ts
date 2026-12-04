@@ -265,8 +265,21 @@ describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plu
       version: row.version,
     } as never);
     const card = (await shown(d, requestId)) as HumanRequestView;
+    // w8j-plain-words (W8i-mb-oldplural): the done count as the critic says it now, the verb as
+    // the number says; before, '... but 1 of the 2 tasks the session planned or ran are done'.
     expect(card.details).toEqual([
-      `Summary claims 2 tasks done but 1 of the 2 tasks the session planned or ran are done: ${FIX}`,
+      `Summary claims 2 tasks done but 1 of the 2 tasks the session planned or ran is done: ${FIX}`,
+    ]);
+    // One task in all, and none of it done, read as the critic says them now.
+    const again = await d.rt.store.humanRequest.mustGet(requestId);
+    await d.rt.store.humanRequest.patch(requestId, {
+      steps: [
+        "[high] Summary claims 1 task(s) done but 0 of the 1 task(s) the session planned or ran are done: Report counts from the task states; every claim in the summary needs a record behind it",
+      ],
+      version: again.version,
+    } as never);
+    expect(((await shown(d, requestId)) as HumanRequestView).details).toEqual([
+      `Summary claims 1 task done but the one task the session planned or ran is not done: ${FIX}`,
     ]);
   });
 

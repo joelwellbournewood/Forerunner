@@ -156,7 +156,13 @@ import {
 } from "./session-list.ts";
 import { mergedSinceWords, type SinceMergeRecord } from "./since-words.ts";
 import { loadTaskDisplayContext, runOrder, taskDisplay, taskHeldWork } from "./task-display.ts";
-import { agentChangeLine, isPausedByPerson, plainPlurals, withoutIds } from "./task-words.ts";
+import {
+  agentChangeLine,
+  isPausedByPerson,
+  plainPlurals,
+  reviewFindingWords,
+  withoutIds,
+} from "./task-words.ts";
 
 /** An agent as `GET /agents` lists it and `POST /agents/:id/rename` answers it. */
 export function agentView(a: AgentRow): AgentView {
@@ -907,6 +913,27 @@ export function eventViews(rows: readonly EventRow[], chfPerUsd: number): EventV
         : {}),
     };
     return { ...eventView(e, chfPerUsd), text: describeEvent(e.type, filled, chfPerUsd) };
+  });
+}
+
+/**
+ * w8j-plain-words (W8j-mg3-startedline): a `session.started` event an earlier version wrote
+ * carries only the USD of the session's budget, so its line turned that USD into CHF at the day's
+ * rate ("CHF 10.94" at 1.25 for a CHF 7.00 session started at 0.80) while the meter beside it read
+ * the row's CHF. Its session's row holds the CHF set (migration 0013 fills it, and a session's cap
+ * never changes after its start), so such an event reads that CHF. An event that names its CHF,
+ * and a row without one, read as before.
+ */
+export function withStartedChf(
+  rows: readonly EventRow[],
+  capChfMicro: number | null | undefined,
+): EventRow[] {
+  if (!(typeof capChfMicro === "number" && capChfMicro > 0)) return [...rows];
+  return rows.map((e) => {
+    if (e.type !== "session.started") return e;
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.budgetCapChfMicro === "number" && p.budgetCapChfMicro > 0) return e;
+    return { ...e, payload: { ...p, budgetCapChfMicro: capChfMicro } as EventRow["payload"] };
   });
 }
 
@@ -1993,7 +2020,9 @@ export function findingView(f: FindingRow): FindingView {
     // Read as the review's summary is: plurals as the number says, no ids (design §5 rule 6;
     // phase E #80: the session check's findings read "1 of the 2 task(s)"). The row keeps the
     // critic's own text, which the fingerprints are computed from.
-    description: plainPlurals(withoutIds(f.description)),
+    // w8j-plain-words (W8i-mb-oldplural): a session check stored before reads its done count as
+    // the critic says it now ("1 of the 2 tasks ... is done").
+    description: reviewFindingWords(withoutIds(f.description)),
     // L-13e: a finding the critic gave no fix for (filled with NO_ACTION_GIVEN for the retry
     // brief) shows no "To fix" line under it, whatever its severity (l3-small, run L3; live
     // check 3, L3-research-3: a critical finding read "To fix: Resolve it and show the

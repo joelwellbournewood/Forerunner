@@ -160,6 +160,12 @@ export function sessionStatusText(
       return "Ended with a plan for you to approve";
     case "nothing_runnable":
       return "Ended: nothing could run";
+    // w8j-plain-words (W8j-rvst-nothingran): a Start that found every task done (it waited for
+    // the session that did the last one). Its result says "Nothing was left to run."; before,
+    // the badge beside it said "Ended: nothing could run", the words kept for open tasks that
+    // cannot run, as if something were wrong.
+    case NOTHING_LEFT_END:
+      return "Ended: nothing was left to run";
     // w8h-words-redo (W8g-sm2-badge): the result line says why (GitHub still did not answer).
     case KEPT_PR_STILL_WAITS_END:
       return "Ended";
@@ -344,16 +350,38 @@ export function stopReasonOfHandoff(handoff: unknown): string | null {
  */
 export const KEPT_PR_STILL_WAITS_END = "kept_pr_still_waits";
 
-/** The stop reason as an ended session's words read it (`KEPT_PR_STILL_WAITS_END` for that end). */
-export function endWordsReason(stopReason: string | null, keptPrWaits: number): string | null {
-  return stopReason === "nothing_runnable" && keptPrWaits > 0
-    ? KEPT_PR_STILL_WAITS_END
-    : stopReason;
+/**
+ * w8j-plain-words (W8j-rvst-nothingran): the end, for its words only, of a Start that found
+ * every task of its project done (the runner's `nothing_runnable` with no open task left; its
+ * outcome's `nothingLeft`). Its badge and the log's end line say "Ended: nothing was left to
+ * run", as its result says "Nothing was left to run."; "nothing could run" stays for a project
+ * with open tasks that cannot run. Never stored: the stop reason stays `nothing_runnable`.
+ */
+export const NOTHING_LEFT_END = "nothing_left";
+
+/**
+ * The stop reason as an ended session's words read it (`KEPT_PR_STILL_WAITS_END` for that end,
+ * `NOTHING_LEFT_END` for a Start that found every task done).
+ */
+export function endWordsReason(
+  stopReason: string | null,
+  keptPrWaits: number,
+  nothingLeft = false,
+): string | null {
+  if (stopReason !== "nothing_runnable") return stopReason;
+  if (keptPrWaits > 0) return KEPT_PR_STILL_WAITS_END;
+  return nothingLeft ? NOTHING_LEFT_END : stopReason;
 }
 
 /** `endWordsReason` of a stored session (its handoff's outcome lists the kept work that waits). */
 export function endWordsReasonOfHandoff(handoff: unknown): string | null {
-  const waits = (handoff as { outcome?: { pullRequestsWaiting?: unknown } } | null)?.outcome
-    ?.pullRequestsWaiting;
-  return endWordsReason(stopReasonOfHandoff(handoff), Array.isArray(waits) ? waits.length : 0);
+  const outcome = (
+    handoff as { outcome?: { pullRequestsWaiting?: unknown; nothingLeft?: unknown } } | null
+  )?.outcome;
+  const waits = outcome?.pullRequestsWaiting;
+  return endWordsReason(
+    stopReasonOfHandoff(handoff),
+    Array.isArray(waits) ? waits.length : 0,
+    outcome?.nothingLeft === true,
+  );
 }

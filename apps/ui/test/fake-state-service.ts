@@ -6,6 +6,7 @@ import type {
   ProjectCard,
   SessionView,
 } from "@forerunner/runtime/daemon/api-types";
+import { requestWords } from "@forerunner/runtime/daemon/request-words";
 import { reviewVerdictOption } from "@forerunner/runtime/wiring/request-answers";
 import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
@@ -333,9 +334,22 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
     kind: "approval",
     // w8i-redo-minor-b (W8h-wr7-mobilechf): CHF with two decimals, as the daemon's budget.set
     // card says it (before: "CHF 150", "CHF 250").
-    why: "Raise the monthly hard ceiling from CHF 150.00 to CHF 250.00?",
-    steps: [],
-    options: ["Confirm", "Decline"],
+    // w8j-plain-words (W8i-mb-fakeceiling, design section 5 rule 6): the row the commands
+    // executor files for a raised monthly cap (`why` is the change's `what`, the steps its
+    // rendered card, the options "approve on device" and "reject", the question in
+    // `change_card.ask`), so the phone shows the words the person sees: "Raise the monthly cap
+    // to CHF 250.00?" with Approve and Reject. Before: "Raise the monthly hard ceiling from ...",
+    // with "Confirm" and "Decline", which the real service never sends.
+    why: "the monthly cap",
+    steps: [
+      "Change: the monthly cap.",
+      "From CHF 150.00 to CHF 250.00.",
+      "Scope: everything.",
+      "How long: until reverted.",
+      "Risk: high. Spend impact: +CHF 100.00.",
+      "Undo: Say undo or tap Undo in the change log.",
+    ],
+    options: ["approve on device", "reject"],
     blocking: false,
     risk: "high",
     changeCard: {
@@ -345,7 +359,7 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
       newValue: "CHF 250.00",
       scope: "global",
       scopeLabel: "everything",
-      duration: "permanent",
+      duration: "until reverted",
       impact: { risk: "high", costChfMicro: 100_000_000 },
       undoHint: "Say undo or tap Undo in the change log.",
       sentence: "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
@@ -354,6 +368,8 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
       usesActiveProject: false,
       expiresAt: null,
       reversible: true,
+      ask: "Raise the monthly cap to CHF 250.00?",
+      decision: "needs_device",
     },
     status: "open",
     answer: null,
@@ -597,6 +613,27 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
   const blockingCount = (humanId: string) =>
     state.requests.filter((r) => r.status === "open" && r.blocking && humanOf(r) === humanId)
       .length;
+  /**
+   * w8j-plain-words (W8i-mb-phoneraw): a card as the service sends it, in the words the
+   * desktop's Inbox shows. The service's `humanRequestView` is the daemon's own `requestView`,
+   * whose words are `requestWords`; the fake reads them on the card (its project and task named,
+   * nothing else read), as the fake daemon's `worded` does.
+   */
+  const worded = (r: HumanRequestView): HumanRequestView => {
+    const words = requestWords(
+      {
+        kind: r.kind as never,
+        why: r.why,
+        steps: r.steps,
+        options: r.options,
+        change_card: (r.changeCard ?? null) as never,
+        status: r.status as never,
+        answer: (r.answer ?? null) as never,
+      },
+      { projectName: r.projectName, taskTitle: r.taskTitle ?? null },
+    );
+    return { ...r, ...words, followUp: words.followUp ?? null };
+  };
   const humanOf = (_r: HumanRequestView) => HUMAN_J.id;
 
   const startPairing = (humanId: string, kind: "phone" | "web", scopes?: string[]) => {
@@ -1264,8 +1301,9 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     if (!id) return errorBody(c, 400, "validation", "humanId is required");
     return c.json({
       messages: state.messages.filter((m) => m.toHumanId === id),
-      requests: state.requests.filter((r) => r.status === "open"),
+      requests: state.requests.filter((r) => r.status === "open").map(worded),
       blockingCount: blockingCount(id),
+      needsYouCount: state.requests.filter((r) => r.status === "open").length,
     });
   });
 
@@ -1273,14 +1311,14 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
     const p = principalOf(c);
     const open = state.requests.filter((r) => r.status === "open");
     return c.json({
-      requests: open,
+      requests: open.map(worded),
       blockingCount: blockingCount(p.kind === "device" ? p.device.ownerHumanId : HUMAN_J.id),
     });
   });
   app.get("/requests/:id", (c) => {
     const row = state.requests.find((r) => r.id === c.req.param("id"));
     if (!row) return errorBody(c, 404, "not_found", "request not found");
-    return c.json(row);
+    return c.json(worded(row));
   });
   app.post("/requests/:id/answer", async (c) => {
     const p = principalOf(c);
@@ -1331,7 +1369,7 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
         projectId: row.projectId,
       },
     );
-    return c.json(row);
+    return c.json(worded(row));
   });
 
   app.get("/messages/:id", (c) => {

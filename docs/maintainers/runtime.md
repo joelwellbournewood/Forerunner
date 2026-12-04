@@ -3849,8 +3849,10 @@ undo safely; undo it on GitHub."), `not_in_main` or `no_repository`. On `pushed`
 it, and the task's merge record keeps it (`take_out_pr_number`, `take_out_pr_url`,
 `take_out_state: "open"`; a merge with no record gets one, `merged`, `reviewed_head_sha` empty).
 The answer (`TaskTakeOutAnswer`) is `opened` with `takeOutOpenedSentence` ("Opened #9 to take "X"
-out: merge it to remove the work, or close it to keep the work. "Y" built on it: check it still
-works once #9 is merged." P7-25: at most two sentences, naming the way back),
+out: merge it to remove the work and check "Y", which built on it, or close it to keep the
+work." P7-25: naming the way back; one sentence since w8j-plain-words, W8i-rv8-takeoutdone, so the
+Inbox's Done line reads at a glance: before, a task built on it added a second sentence, '"Y"
+built on it: check it still works once #9 is merged.'),
 `conflict` with `takeOutConflictSentence` and one Inbox notice per task (`kind: "info"`, key
 `TAKE_OUT_NOTICE_PREFIX` + task, no task id: `holdsTask` leaves it out with `isTakeOutNotice`, so
 the project's line does not wait on it), or `refused`. The notice's card keeps `task_title` and
@@ -3939,8 +3941,11 @@ answered card and no Update, also after a restart) and the reworded W15-75 case;
 `apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px). w8i-redo-minor-b (W8i-wnc-answered, design
 §3.8: a Done line says what happened or what happens next): a Yes the executor applies is recorded
 on its card too (`recordApplied`: `change_card.applied`, the result's past-tense sentence or the
-card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence, cut at 160
-characters); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
+card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence when it fits
+in 160 characters, else `appliedLine`'s what changed, from and to, from the card's `what`,
+`oldValue` and `newValue`: "Set who merges accepted work for Shop from You press Merge to Merge
+automatically after review."; w8j-plain-words, W8i-mb-applied160: before, merge mode's sentence
+with its effect was cut at 160, "... once the critic…"); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
 answered "yes".' / 'You answered "no".' (the Inbox put "Done: " before them). The fake daemon
 records `applied` from its card's `sentence`. Both sentences, the applied one and a confirm's
 (`verdict: confirmed`, the card's `sentence`), lose the spoken "Undo." they end in for voice
@@ -5769,7 +5774,11 @@ summary said 2 done and a cost of USD 0.00'. The session review's card (`critic:
 `SESSION_REVIEW_CARD_KEY` in request-words.ts, spelled there because the UI bundles that module)
 lists its findings under Details as a person reads them: no severity mark, plurals as the number
 says, no ids; a card stored before ('[high] Summary claims 2 task(s) done ...') reads in words
-too. The critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
+too, its done count with the verb as the number says (`reviewFindingWords` in task-words.ts,
+also the Reviews tab's findings: '1 of the 2 tasks the session planned or ran is done', 'the one
+task the session planned or ran is not done', as the critic's `recordsDone` says them now;
+w8j-plain-words, W8i-mb-oldplural: before, an old card read '1 of the 2 tasks ... are done'). The
+critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
 session-review-inbox.test.ts "w8i-redo-minor-b, wave 8" (the card's Details, an old card, the
 correction at a rate of 0.90, exact text, through `GET /inbox` and `GET /sessions/:id`).
 
@@ -9770,8 +9779,19 @@ or as the credential's usage limit (`provider_usage_limit`), and when it runs ag
 do this batch work cannot serve now; waiting for it). The calibration runs again next month.",
 the notice "The monthly calibration did not finish: ..."); before, "review_errors: 2 of 2
 reviews did not complete (error)". It reads the review's `runError` (the critic's
-`ReviewOutput.runError`, kept on each `CalibrationVariantResult`); a month with any other
-unfinished review keeps the "review_errors" reason. The stand-in passes `provider_usage_limit`
+`ReviewOutput.runError`, kept on each `CalibrationVariantResult`). w8j-plain-words
+(W8i-mb-calibcode, 2026-12-04): a month with any other unfinished review says why in words and
+when it runs again (`stoppedReviewsReason`: "2 of 2 reviews stopped before their verdict (the
+calibration's budget ran out). The calibration runs again next month.", one phrase per
+`ReviewOutcome`: budget, time, step limit, no verdict, stopped, failed call), and a run that
+threw says the message of a `ForerunnerError` written for the person, else "It stopped with an
+error; the log has the details." (`thrownCalibrationReason`; the code and the message go to the
+log line "calibration stopped with an error"); the notice, the session's summary and the audit
+row carry those words. Before: "review_errors: 2 of 2 reviews did not complete
+(budget_exceeded)" and "<code>: <message>". Tests: calibration-job.test.ts "a run the budget
+refuses is reported as failed, with the reason and no report" (changed for the design: the exact
+words instead of the code) and "w8j-plain-words, wave 8: a calibration that stopped with an error
+says it in words". The stand-in passes `provider_usage_limit`
 and `unavailable` through (`testenv` `mapErrorCode`; before, both became "model call
 failed", so the held-call case tested a plain failure). `handover-job.test.ts` (P.15): the empty-memory
 check consults the `lessons` store it is given (a row there for the new agent stops the run
@@ -12950,6 +12970,24 @@ one kept while GitHub is cut: GET /projects/:id, GET /projects and the rows of G
 /projects/:id/pull-requests the Overview lists with Merge; fails on the old line with "5 pull
 requests wait for you on the Overview.").
 
+w8j-plain-words (2026-12-04, W8j-st-docsform): the count sentence above folded the docs pull
+requests into its count ("2 pull requests wait for you; 1 pull request opens later.") while the
+full form named them apart ("1 pull request and the docs one wait for you to merge."), so one fact
+had two forms depending on whether something waited to open. The count sentence now says them in
+the full form's words (`counts`: "1 pull request and the docs one", "The docs pull request", "2
+docs pull requests", and "1 pull request, the docs one and 1 task"), and its tiers end with the
+plain count ("... wait for you.") when "on the Overview" does not fit. Naming the docs one costs
+room: the bench's mix now reads "Done: all 4 tasks. 3 pull requests and the docs one wait for you."
+and the one that opens later is left to the Overview's Next. W8j-rvst-opensvague was decided
+here too: the short form keeps "opens later", since Next's words ("opens at your next Start once
+GitHub answers") never fit beside a count within 80 characters (the shortest such line is 101);
+the full form says them whenever it fits. Tests: project-status.test.ts "w8h-words-redo, wave 8:
+the Done line says the docs pull request apart" (each mix with the docs one, word for word),
+"w8i-redo-minor-a ... the long mixes" and the property case "in every mix up to 99 tasks, the pull
+requests said to wait for you are the ones the Overview lists to merge" (now reads the docs ones
+said apart and checks their count); real-daemon.test.ts "GET /projects/:id, GET /projects and GET
+/projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later".
+
 w8j-start-truth (2026-12-04, W8i-ma-dialogopens, never cut): `opensAlsoSentence` in
 session/github-wait.ts is the Start dialog's sentence after what the session runs when its start
 also opens kept pull requests (`StartCheck.pullRequestsWaiting`): 'It also opens the waiting pull
@@ -13999,6 +14037,43 @@ its work kept says so" and "a task a crash left with its work kept is named once
 "Quit during 'Being reviewed'" case (now also: no specialist call at the next Start) and
 review-hard-end.test.ts read the new words.
 
+**The kept-work sentence names an open pull request (w8j-plain-words, W8j-rvquit-prword).**
+`keptHereSentence` takes the kept task rows (title and `pr_url`). A task whose pull request
+opened while Quit waited (or before the critic's review was cut) keeps its work there, so the
+sentence says where: '"X" keeps its work in pull request #7; your next Start reviews it without
+running it again.' ("pull requests #4 and #5" for two, "and N more" past three), "on this
+computer, with pull request #7 open" when only some of the kept tasks have one, and "on this
+computer" when none has. Before, it always said "on this computer", which hid the pull request
+the person could already open. Tests: session-recovery.test.ts "w8j-plain-words
+(W8j-rvquit-prword): a kept task whose pull request opened while Quit waited says the pull
+request, in one sentence" (failed before), and review-hard-end.test.ts (the hard end during the
+critic's review now reads "keeps its work in pull request #2").
+
+**A restart's Update replaces the older ones about the same tasks (w8j-plain-words,
+W8j-rvquit-staleupdate).** After a second Quit the Inbox kept two kept-work Updates for one task,
+and the older one ('... keeps its work on this computer; ...') was stale under the newer one
+('... keeps its work in pull request #7; ...'). `recoverInterruptedSessions` now removes, once it
+has sent its Update, the earlier interrupted Updates (`INTERRUPTED_UPDATE_LEAD`) of the same
+project and human whose named tasks are all named in the new one (`replaceOlderUpdates`, by the
+quoted titles `namesOf` writes). An Update about another task stays, and so does one whose names
+are cut ("and 2 more") or that names no task ("Nothing was left half done."). It is done when the
+Update is written, not when the Inbox is read, so the desktop's `GET /inbox` and the state
+service's `GET /inbox` (the phone) show the same one. Test: session-recovery.test.ts
+"w8j-plain-words (W8j-rvquit-staleupdate): a second Quit's Update replaces the first one's for the
+same task; an Update about another task stays" (failed before: three Updates, the stale one
+first).
+
+The bench walk of the area found the newer Update less true than the one it replaced: a hard end
+while the next Start's critic read the kept work (its review-only pass claims the task and runs
+no work run of its own) said '"X" is ready again.', so the Update that took the place of "keeps
+its work in pull request #2" lost that fact, though the next Start reviewed the work again
+without running it. `endDeadSession` now looks for kept work on every task it puts back as well
+as on the tasks its own runs worked on (`reviewWaitsFor`), so both the session's summary and the
+one Update say "keeps its work in pull request #2". Same for Quit's own end (`quit-ends.ts`).
+Test: session-recovery.test.ts "w8j-plain-words (W8j-rvquit-staleupdate): a hard end while the
+next Start reviews the kept work still says the work is kept, in the one Update" (failed before:
+"is ready again").
+
 **Quit writes the end of each session it stops before the process ends (w8j-carried-rest,
 W8j-quit-interrupted).** `daemon/quit-ends.ts`. `POST /shutdown` reads the work sessions it stops
 before `kill.stop` unregisters their runs (`sessionsQuitStops`: this install's agents' running,
@@ -14023,3 +14098,72 @@ ended here as stopped by Quit, its task ready with "Forerunner was closed"); rea
 at GitHub, the session's end slowed by 1.5 s, the runtime closed at once on `onShutdown` as `fr
 daemon` does; after the restart the Last result, the Sessions row, the Inbox and the session's
 log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull request is open).
+
+## One sentence for one fact, the CHF as set (w8j-plain-words, 2026-12-04)
+
+**A Start that found every task done says "Ended: nothing was left to run" (W8j-rvst-nothingran,
+never cut).** A Start that waited behind the session doing the project's last task ran nothing.
+Its result line said "Nothing was left to run." (W8i-mb-alldone, `NOTHING_LEFT_TO_RUN`), but its
+status, Sessions row and log's end line said "Ended: nothing could run", the words for open tasks
+that cannot run, so it read as a problem. The runner marks such an end `outcome.nothingLeft`
+(stop reason `nothing_runnable`, no open task left, nothing done, no kept pull request opened or
+waiting) and the `session.ended` event carries `nothingLeft: true`. `endWordsReason` (stop-words.ts)
+turns it into the words-only reason `NOTHING_LEFT_END` ("nothing_left", never stored, like
+`KEPT_PR_STILL_WAITS_END`), whose `sessionStatusText` is "Ended: nothing was left to run"; the
+log's end line (`event-lines.ts`) is that status with no money clause. `endWordsReasonOfHandoff`
+reads it from the handoff, so the session page, its Sessions row and the end line say one thing.
+Test: real-daemon.test.ts "w8j-plain-words, wave 8: ... a Start that found every task done".
+
+**The start check's CHF is built from the CHF (W8j-fxst-floorfirst, never cut: money).**
+`startCheck` takes the session budget's CHF (`sessionBudgetChfMicro`) beside its USD and returns
+`sessionBudgetChfMicro` and `workBudgetChfMicro` (the CHF less `round(CHF × reserve share)`).
+`startCheckNow` (compose.ts) passes the CHF asked, else the project's CHF from its settings
+(`sessionCapFromSettings(...).chfMicro`, new), else the default CHF 5.00; `GET
+/projects/:id/start-check` passes the typed CHF (`startBudgetAt(...).chfMicro`) and builds
+`sessionBudget` and `workBudget` from those CHF figures. The oversize and left-out sentences and
+the chat's oversize warning read the same CHF (`workBudgetChfOf`, oversize-view.ts), and so does
+the session result's `workBudgetChfMicro` (runner.ts) when the session has a CHF cap. Before, CHF
+8.00 at 0.70 gave a work budget of CHF 6_399_999 micro (the floored USD turned back). The USD the
+work may use is unchanged. Test: real-daemon.test.ts "GET start-check at %s with CHF %i".
+
+**A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
+cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event's missing
+`budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the
+row's CHF, and a session's cap never changes after its start). Before, the line turned the USD
+into CHF at the day's rate: a CHF 7.00 session started at 0.80 read "CHF 10.94" at 1.25 beside a
+meter that read CHF 7.00. Test: real-daemon.test.ts "a session an earlier version started (its
+started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
+amendment of 2026-12-04 (w8j-plain-words) records both.
+
+**No request id in a commit, a model's tool result or the Updates screen (W8i-mb-commitid,
+W8i-mb-modelid, W8i-mb-watchid).** The commit that records the Inbox answers in a project's
+workspace (`answersIntoBaseline`, person-questions.ts; it reaches GitHub with the pull request)
+read "Answers recorded in <file> (request <id>)"; it is now `answersCommitMessage`: 'Answers for
+"<task title>" recorded in <file>' (`answersAbout`: the task's title in quotes, else "the
+questions in the Inbox"; the decision record's heading uses the same words and no longer falls
+back to the task's id). `ask_person`'s result to the model (`askPersonResult`) says "1 question
+is in the person's Inbox." / "N questions are ..." / "The person already has open questions for
+this task in their Inbox." with no id: on the Claude Code driver the model writes its last
+message after the tool's result, and a model that repeated it put the id in the run's report.
+The sign-off revision note to the owner agent (`tellOwner`, findings.ts) names the task only.
+The Updates screen's model recommendation (`modelWatchActionText`, daemon/adapters.ts) says
+"Decide in the Inbox." while it waits and the decision in words after ("You adopted it.", "You
+chose to ignore it.", "You asked to be reminded in a week.", "You asked for its evaluations.",
+"Nothing to decide."); before, "Decide in the inbox (request <id>)" and "Decision: <raw state>".
+Tests: continuity-cancel.test.ts "the answers written while the run went on stay in the decision
+record" (the commit subject), person-questions-daemon.test.ts "w8j-plain-words, wave 8:
+ask_person tells the model in words" (the exact text), signoff-answer.test.ts "revise: ...",
+redo-minor-b-w8i.test.ts (no `(request ${` line left in the card modules) and
+tests/e2e/scenarios/phase7-gate.integration.test.ts (the Updates view before and after adopt).
+
+**The monthly cap's Inbox card says Approve and Reject (W8i-mb-capbuttons).** A high-risk change
+from Settings, Chat or the phone (the monthly cap raised, a capability) waits for an approval in
+the app (`needs_device`), and the executor stores its options as "approve on device" and
+"reject". The card's words (`genericCard`, request-words.ts) showed them as the buttons, in lower
+case with no line. They now read "Approve" ("Makes the change now.", primary) and "Reject"
+("Nothing changes."), as a `needs_yes` card's Yes and No do; the stored options are unchanged, and
+the answer "Approve" or "Reject" is read by `approvalOf` (`YES_RE` takes "approve") and by the
+two-option words of `acceptsAnswer`. The phone, which now reads the daemon's `requestView`, shows
+the same buttons. Test: real-daemon.test.ts "w8j-plain-words, wave 8: the monthly cap's card says
+Approve and Reject" (`budget.set` month 250 from Settings: the buttons and lines; Approve raises
+the cap; a second at 400 answered Reject says "You said no; nothing changed.").

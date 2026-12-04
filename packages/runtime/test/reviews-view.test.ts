@@ -86,8 +86,10 @@ describe("reviews view", () => {
       expect(one?.evidence).toEqual(["[unmet] styles.css exists", "ran: node --check script.js"]);
       expect(one?.summary).toBe("Sent back for rework: 2 findings.");
       const words = view.reviews.flatMap((r) => r.findings.map((f) => f.description));
+      // w8j-plain-words (W8i-mb-oldplural): the verb as the number says, as the critic writes
+      // it now; before, '1 of the 2 tasks ... are done'.
       expect(words).toContain(
-        "Summary claims 2 tasks done but 1 of the 2 tasks the session planned or ran are done",
+        "Summary claims 2 tasks done but 1 of the 2 tasks the session planned or ran is done",
       );
       for (const d of words) expect(d).not.toMatch(/\(s\)/);
     } finally {

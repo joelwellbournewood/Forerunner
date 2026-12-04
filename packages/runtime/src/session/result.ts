@@ -100,6 +100,12 @@ export interface LastSessionOutcome {
    */
   pullRequestsWaiting?: NamedTask[];
   /**
+   * w8j-plain-words (W8j-rvst-nothingran): a Start that ran nothing because every task of its
+   * project was done (`nothing_runnable` with no open task): its badge and end line say "Ended:
+   * nothing was left to run" (`NOTHING_LEFT_END`, stop-words.ts), as its result says it.
+   */
+  nothingLeft?: boolean;
+  /**
    * w8h-github-words (W8g-ghw2-lastresult): done tasks of this session whose work is kept on this
    * computer until GitHub takes its pull request (`PR_WAITS_REASON`), said in Next's words
    * (`prWaitsNext`; several in one sentence, `prWaitsResultLine`); absent when none.

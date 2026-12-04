@@ -84,6 +84,14 @@ export interface StartCheck {
   sessionBudgetUsdMicro: number;
   /** What the plan may use: the cap less the review reserve (the runner's cut). */
   workBudgetUsdMicro: number;
+  /**
+   * w8j-plain-words (W8j-fxst-floorfirst): the CHF the session's budget is set to, when the check
+   * was asked with it (the CHF typed, or the project's CHF), and the CHF its work may use: that
+   * CHF less the reserve's CHF. Before, the CHF was the floored USD turned back at the day's rate,
+   * one micro short of what the person set at some rates (CHF 8.00 at 0.70 gave CHF 6_399_999).
+   */
+  sessionBudgetChfMicro?: number;
+  workBudgetChfMicro?: number;
   /** Tasks in status `ready`, whatever they wait on. */
   ready: number;
   runnable: StartCheckTask[];
@@ -304,6 +312,12 @@ export async function startCheck(
   projectId: string,
   sessionBudgetUsdMicro: number,
   reserveShare = DEFAULT_RESERVE_SHARE,
+  /**
+   * w8j-plain-words (W8j-fxst-floorfirst): the CHF the session's budget is set to (the CHF typed,
+   * or the project's), when known. The CHF figures the check returns are built from it, never
+   * from the floored USD turned back.
+   */
+  sessionBudgetChfMicro?: number,
 ): Promise<StartCheck> {
   const { store, estimates } = deps;
   const githubTokens = deps.githubTokens?.(projectId) ?? 0;
@@ -504,6 +518,14 @@ export async function startCheck(
     projectId,
     sessionBudgetUsdMicro,
     workBudgetUsdMicro,
+    // w8j-plain-words (W8j-fxst-floorfirst): the budget's CHF less the reserve's CHF.
+    ...(sessionBudgetChfMicro !== undefined && sessionBudgetChfMicro > 0
+      ? {
+          sessionBudgetChfMicro,
+          workBudgetChfMicro:
+            sessionBudgetChfMicro - Math.round(sessionBudgetChfMicro * reserveShare),
+        }
+      : {}),
     ready: ready.length,
     pullRequestsWaiting,
     reviewMayWait,

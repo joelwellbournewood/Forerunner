@@ -51,7 +51,12 @@ export function buildCommands(ctx: CommandContext): Command[] {
     {
       id: "nav.inbox",
       title: "Go to Inbox",
-      hint: state.blockingCount > 0 ? `${state.blockingCount} blocking · g i` : "g i",
+      // w8j-plain-words fixup (review B1 sibling): `blockingCount` holds what "Needs you (N)"
+      // counts, every open card; said as the header badge says it, never "blocking".
+      hint:
+        state.blockingCount > 0
+          ? `${state.blockingCount} need${state.blockingCount === 1 ? "s" : ""} you · g i`
+          : "g i",
       group: "Navigate",
       run: () => navigate("/inbox"),
     },

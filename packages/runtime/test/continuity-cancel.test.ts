@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -644,6 +645,17 @@ describe("cancelling a run keeps the person's answers in the decision record (ph
       return name ? readFileSync(join(dir, name), "utf8") : "";
     };
     expect(record()).toContain(A);
+    // w8j-plain-words (W8i-mb-commitid): the commit that records the answers in the workspace
+    // (it reaches GitHub with the pull request) names the task the questions were for; before,
+    // it ended "(request <id>)".
+    const subjects = execFileSync("git", ["log", "--format=%s", "-n", "5"], {
+      cwd: workspace,
+      encoding: "utf8",
+    });
+    expect(subjects).toMatch(
+      /^Answers for "Decide where the page is published" recorded in docs\/decisions\/\d{4}-\d\d-\d\d-project-decisions\.md$/m,
+    );
+    expect(subjects).not.toContain(String(card?.id));
     // Then they cancel the run.
     const loaded = await rt.store.task.mustGet(build.id);
     const res = await req(`/tasks/${build.id}/action`, {

@@ -56,7 +56,8 @@ import {
  *    and the line has room (later #53/#54, C-58: the folder's path, with the project's id in it,
  *    was in the sentence; the Overview and Files show it); a mix too long for one line counts
  *    only what waits for the person and says what has not opened apart ("3 pull requests wait
- *    for you; 1 pull request opens later.", W8i-ma-donecount)
+ *    for you; 1 pull request opens later.", W8i-ma-donecount), the docs ones said apart there
+ *    too ("3 pull requests and the docs one wait for you.", W8j-st-docsform)
  *
  * The pure part (`projectStatusLine`) takes what was read; `projectFacts` reads it.
  */
@@ -780,15 +781,25 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // opened yet waits for no one and is said apart ("1 pull request opens later") while the line
     // has room, else left to the Overview's Next, which says when it opens. Before: "Done: all 4
     // tasks. 4 pull requests wait for you on the Overview." beside a group that listed 3.
+    // w8j-plain-words (W8j-st-docsform): the docs pull requests are said apart here too, in the
+    // full form's words ("1 pull request and the docs one wait for you; ..."). Before, this short
+    // form folded them into the count ("2 pull requests wait for you; 1 pull request opens
+    // later.") while the full form beside a GitHub that had opened everything said "1 pull
+    // request and the docs one wait for you to merge.": one fact, two forms.
     const waitPrs = taskPrs + docsPrs;
     const unopenedAll = opensHere + opensThere;
     const counts = [
-      waitPrs ? plural(waitPrs, "pull request") : "",
+      taskPrs ? plural(taskPrs, "pull request") : "",
+      docsPrs ? (taskPrs ? docsWith : docsAlone) : "",
       needYou ? plural(needYou, "task") : "",
     ].filter(Boolean);
     const one = counts.length === 1 && waitPrs + needYou === 1;
+    const countsSaid =
+      counts.length > 1
+        ? `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`
+        : counts.join("");
     const waitFor = (where: string) =>
-      counts.length ? `${counts.join(" and ")} ${one ? "waits" : "wait"} for you${where}` : "";
+      counts.length ? `${countsSaid} ${one ? "waits" : "wait"} for you${where}` : "";
     const later = unopenedAll
       ? `${plural(unopenedAll, "pull request opens", "pull requests open")} later`
       : "";
@@ -799,9 +810,10 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
               `${waitFor(" on the Overview")}; ${later}`,
               `${waitFor("")}; ${later}`,
               waitFor(" on the Overview"),
+              waitFor(""),
             ]
           : [`${later}; the Overview says when`, later]
-        : [waitFor(" on the Overview")]
+        : [waitFor(" on the Overview"), waitFor("")]
     ).map(sentence);
     const head = `Done: all ${plural(total, "task")}`;
     const taken = takenOut ? `; ${takenOut} taken out` : "";

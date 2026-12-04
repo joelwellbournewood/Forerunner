@@ -427,7 +427,8 @@ describe("notification links", () => {
       },
     });
     renderMobile("/", h);
-    await screen.findByRole("heading", { name: "Approvals and requests" }, { timeout: 5000 });
+    // w8j-plain-words (W8i-mb-phoneraw): the Inbox's heading is the desktop's "Needs you (N)".
+    await screen.findByRole("heading", { name: /^Needs you/ }, { timeout: 5000 });
     expect(h.controller.state.pendingLink).toBeNull();
     h.controller.close();
   });

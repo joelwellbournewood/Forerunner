@@ -1,7 +1,7 @@
 /**
  * The words of "Take this work out" (merged-actions, `loop/take-out.ts`), in a module of their
- * own so the UI's fake daemon says exactly what the daemon says (design §5: ≤ 2 sentences, task
- * titles in quotes, "and N more" beyond three).
+ * own so the UI's fake daemon says exactly what the daemon says (design §5: the opened answer
+ * in one sentence, task titles in quotes, "and N more" beyond three).
  */
 
 /** "A", "A and B", "A, B and C". */
@@ -43,18 +43,22 @@ export function noMergeCommitSentence(number: number): string {
   return `#${number}'s change reached main without a merge commit, so Forerunner cannot take it out by itself: undo it by hand, or ask in Chat for a task that does it.`;
 }
 
-/** The answer of a take-out that waits for the person, with the done tasks that built on it. */
+/**
+ * The answer of a take-out that waits for the person, with the done tasks that built on it: one
+ * sentence (the Inbox's Done line, the Tasks drawer), with the pull request's number, what
+ * merging it does and the way back (P7-25: close it). w8j-plain-words (W8i-rv8-takeoutdone):
+ * before, a task built on it added a second sentence, '"Style it" built on it: check it still
+ * works once #9 is merged.', three with the Inbox's "Done:".
+ */
 export function takeOutOpenedSentence(
   title: string,
   number: number,
   builtOn: readonly string[],
 ): string {
-  // P7-25 (polish-words): one sentence that names the way back (close it), at most two in all.
-  const opened = `Opened #${number} to take ${quoted(title)} out: merge it to remove the work, or close it to keep the work.`;
-  if (!builtOn.length) return opened;
-  const they = builtOn.length === 1 ? "it still works" : "they still work";
-  const names = namesList(builtOn.map(quoted));
-  return `${opened} ${names} built on it: check ${they} once #${number} is merged.`;
+  const check = builtOn.length
+    ? ` and check ${namesList(builtOn.map(quoted))}, which built on it,`
+    : ",";
+  return `Opened #${number} to take ${quoted(title)} out: merge it to remove the work${check} or close it to keep the work.`;
 }
 
 /**

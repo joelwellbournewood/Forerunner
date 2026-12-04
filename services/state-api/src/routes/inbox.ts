@@ -15,15 +15,7 @@ import {
   principal,
   type RouteContext,
 } from "../http.ts";
-import { humanRequestView, messageView } from "../views.ts";
-
-/** The title of the task a request is about, for its card (U-073); null without one. */
-async function taskTitle(
-  store: RouteContext["store"],
-  taskId: string | null,
-): Promise<string | null> {
-  return taskId ? ((await store.task.get(taskId))?.title ?? null) : null;
-}
+import { humanRequestViews, messageView } from "../views.ts";
 
 const SendMessageBody = z.object({
   fromAgentId: z.string().min(1),
@@ -241,17 +233,14 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
     const views = [];
     for (const m of messages)
       views.push(messageView(m, await agentName(ctx.store, m.from_agent_id)));
-    const reqViews = [];
-    for (const r of requests) {
-      const project = r.project_id ? await ctx.store.project.get(r.project_id) : undefined;
-      reqViews.push(
-        humanRequestView(r, project?.name ?? null, await taskTitle(ctx.store, r.task_id)),
-      );
-    }
+    // w8j-plain-words (W8i-mb-phoneraw): each card in the words the desktop's Inbox shows.
+    const reqViews = await humanRequestViews(ctx.store, requests);
     return c.json({
       messages: views,
       requests: reqViews,
       blockingCount: requests.filter((r) => r.blocking).length,
+      // Design §3.8, as the daemon: every open card counts ("Needs you (N)").
+      needsYouCount: requests.length,
     });
   });
 
@@ -291,11 +280,7 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
       { ...(humanId ? { humanId } : {}), ...(projectId ? { projectId } : {}) },
       { limit: intParam(c.req.query("limit"), 100) },
     );
-    const views = [];
-    for (const r of rows) {
-      const project = r.project_id ? await ctx.store.project.get(r.project_id) : undefined;
-      views.push(humanRequestView(r, project?.name ?? null, await taskTitle(ctx.store, r.task_id)));
-    }
+    const views = await humanRequestViews(ctx.store, rows);
     return c.json({ requests: views, blockingCount: rows.filter((r) => r.blocking).length });
   });
 
@@ -305,10 +290,8 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
     const r = await ctx.store.humanRequest.get(c.req.param("id"));
     if (!r) throw notFound("request", c.req.param("id"));
     assertRequestOwner(p, r);
-    const project = r.project_id ? await ctx.store.project.get(r.project_id) : undefined;
-    return c.json(
-      humanRequestView(r, project?.name ?? null, await taskTitle(ctx.store, r.task_id)),
-    );
+    const [view] = await humanRequestViews(ctx.store, [r]);
+    return c.json(view);
   });
 
   app.post("/requests/:id/answer", async (c) => {
@@ -317,9 +300,7 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
     requireScope(p, "write:approvals");
     const body = await parseBody(c, AnswerBody);
     const row = await answerRequestAs(ctx, p, c.req.param("id"), body.version, body.answer);
-    const project = row.project_id ? await ctx.store.project.get(row.project_id) : undefined;
-    return c.json(
-      humanRequestView(row, project?.name ?? null, await taskTitle(ctx.store, row.task_id)),
-    );
+    const [view] = await humanRequestViews(ctx.store, [row]);
+    return c.json(view);
   });
 }

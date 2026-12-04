@@ -234,11 +234,14 @@ export function describeSetting(s: Pick<SettingView, "key" | "value">): string |
       const cap = typeof c.budget_chf === "number" ? `, up to CHF ${c.budget_chf.toFixed(2)}` : "";
       return `on, day ${str(c.day, "1")} at ${str(c.time, "06:00")}${cap}, grades the ${reviewLevelName(Number(str(c.tier, "1"))).toLowerCase()}`;
     }
+    // w8j-plain-words (W8j-chf-handoverwords): the run's cap, as the calibration's row says it;
+    // before, the CHF set showed only under Change.
     case "handover": {
       const h = obj(v);
       if (h.enabled !== true) return "off";
       const seed = obj(h.seed);
-      return `on, day ${str(h.day, "1")} at ${str(h.time, "07:00")}${
+      const cap = typeof h.budget_chf === "number" ? `, up to CHF ${h.budget_chf.toFixed(2)}` : "";
+      return `on, day ${str(h.day, "1")} at ${str(h.time, "07:00")}${cap}${
         typeof seed.title === "string" ? `, change: ${seed.title}` : ""
       }`;
     }

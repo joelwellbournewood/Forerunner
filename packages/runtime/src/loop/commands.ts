@@ -1098,11 +1098,23 @@ export function sessionCapFromSettings(
    * caller with no rate), the USD amount stored beside it.
    */
   chfPerUsd?: number,
-): { usdMicro: number; origin: "override" | "setting" | "default"; expiresAt: string | null } {
-  const atRate = (usd: number, chf: unknown): number =>
-    chfPerUsd && typeof chf === "number" && Number.isInteger(chf) && chf > 0
-      ? chfToUsdMicro(chf, chfPerUsd)
-      : usd;
+): {
+  usdMicro: number;
+  /**
+   * w8j-plain-words (W8j-fxst-floorfirst): the CHF the person set, when the settings hold one
+   * (an override's or the setting's `*_chf_micro`); null for the default and for a store an
+   * earlier version wrote with USD only (the caller knows its default's CHF).
+   */
+  chfMicro: number | null;
+  origin: "override" | "setting" | "default";
+  expiresAt: string | null;
+} {
+  const chfOf = (chf: unknown): number | null =>
+    typeof chf === "number" && Number.isInteger(chf) && chf > 0 ? chf : null;
+  const atRate = (usd: number, chf: unknown): number => {
+    const set = chfOf(chf);
+    return chfPerUsd && set !== null ? chfToUsdMicro(set, chfPerUsd) : usd;
+  };
   const override = settings?.[SESSION_OVERRIDE_KEY];
   if (override && typeof override === "object" && !Array.isArray(override)) {
     const o = override as JsonObject;
@@ -1115,14 +1127,20 @@ export function sessionCapFromSettings(
       typeof expires === "string" &&
       Date.parse(expires) > nowMs
     )
-      return { usdMicro: atRate(cap, o.cap_chf_micro), origin: "override", expiresAt: expires };
+      return {
+        usdMicro: atRate(cap, o.cap_chf_micro),
+        chfMicro: chfOf(o.cap_chf_micro),
+        origin: "override",
+        expiresAt: expires,
+      };
   }
   const cap = settings?.[SESSION_CAP_KEY];
   if (typeof cap === "number" && Number.isInteger(cap) && cap > 0)
     return {
       usdMicro: atRate(cap, settings?.[SESSION_CAP_CHF_KEY]),
+      chfMicro: chfOf(settings?.[SESSION_CAP_CHF_KEY]),
       origin: "setting",
       expiresAt: null,
     };
-  return { usdMicro: fallback, origin: "default", expiresAt: null };
+  return { usdMicro: fallback, chfMicro: null, origin: "default", expiresAt: null };
 }

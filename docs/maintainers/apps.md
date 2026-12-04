@@ -271,7 +271,10 @@ defaulted).
 Every setting has a plain label and a control of its own (U-060): the table shows the daemon's
 `label` (`settingLabel`, with `SETTING_LABELS` for an older daemon) and the value in words
 (`describeSetting`: "from 22:00 to 07:00", "on", "asks before any paid evaluation"), never the
-key or JSON; the dialog's title is "Change <label> for <project>". `structuredCommand`
+key or JSON; the monthly calibration's and the handover test's rows say the run's cap the same way,
+"on, day 1 at 07:00, up to CHF 5.00, change: Rename the docs page" (w8j-plain-words,
+W8j-chf-handoverwords: before, the handover row said no cap and the CHF set showed only under
+Change); the dialog's title is "Change <label> for <project>". `structuredCommand`
 (`pages/SettingsFields.tsx`) gives each structured setting its control: quiet hours (a check box
 and two time fields; off sends `null`), the notification channel, voice alerts, small-project
 mode and fast mode (lists), the highest model (the ladder's four rungs), the default autonomy
@@ -4390,3 +4393,102 @@ names only push and sync.
   with the project list already read (from the Inbox), On GitHub is read once" (`countingReads`
   holds the card's read until /github was read, the real daemon's order). Live
   `project.changed` events still replace the card as before.
+
+## A run the page cannot see is not said to run (w8j-plain-words, 2026-12-04)
+
+W8j-fxcr-stalerun (never cut: a false sentence after Quit). With the app open after Forerunner was
+closed, the pill said "not connected" while the run bar and Working now still showed the last
+running entry with a pulsing dot, its minutes and a red Stop (the store had that session ended at
+Quit; the page kept the rows it was last sent). `RunIndicator.tsx` now reads whether what runs is
+known (`useRunKnown`: `connection.status` is not "disconnected"). While it is not, every form
+(bar, block, compact) shows "Not known now: Forerunner's background service does not answer."
+(`RUN_NOT_KNOWN`, `run-not-known`, the shell banner's `NOT_REACHABLE` words) above the entries,
+which stay as the last known without dot, minutes, Stop or Cancel (`data-state="not-known"`);
+Working now's heading reads "Last known" (`workingNowHeading(running, known)`) and the window's
+title is "Forerunner" (`runTitle(running, known)`). The store's `onUp` reads `/running` again as
+soon as the service answers (the stream's reopen already did; polling has no reopen), so an
+ended session leaves at once. Test: shell.test.tsx "w8j-plain-words, wave 8: a run the page cannot
+see is not said to run".
+
+W8j-rvquit-closex (desktop shell). Closing the closing window with its X destroyed it, and Quit
+kept waiting with no window and no Quit now (`on_window_event` handled only the main window).
+`windows::on_close(label)` now decides what a close request does: the main window hides to the
+tray (`HideToTray`), the closing window stays and is Quit now (`QuitNow`: `api.prevent_close()`,
+then `quit_now_chosen`, which sets `ShellState.quit_now` and writes "Quitting now."), any other
+window closes (`Close`). `close_closing` still destroys it (a destroy sends no close request).
+Test (cargo): `windows::tests::the_closing_windows_x_is_quit_now_and_the_main_windows_hides_to_the_tray`.
+The owner's install walk checks it (W8j-quit-ownerwalk).
+
+## The phone's Inbox in the desktop's words (w8j-plain-words, 2026-12-04)
+
+W8i-mb-phoneraw. The phone's Inbox (`apps/ui/src/mobile/screens/InboxScreen.tsx`) showed the
+agent's raw `why` ("Retry ladder exhausted ... attempt(s) (ceiling opus) on task <id>"), the steps
+with their "[high]" labels, "medium risk", the kind ("approval") and a "blocking" badge on every
+card, the change card as JSON when it was not a known change card, a "N blocking" badge,
+"Approvals and requests", "Messages" and each message's stored type. Root cause: the state
+service sent the raw row (`humanRequestView` in services/state-api) and the screen rendered it;
+the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
+
+- The state service's cards are the daemon's `requestView` with the daemon's `requestContexts`
+  (services/state-api/src/views.ts `humanRequestViews`), so `title`, `body`, `choices`, `links`,
+  `reply`, `details`, `lists` and `outcome` are what the desktop shows; `/inbox` also sends
+  `needsYouCount` (every open card), as the daemon does.
+- The phone card renders them as the desktop's `RequestCard` does: title (`m-request-title`),
+  body (`m-request-body`), lists, the steps under a collapsed Details (`m-request-details`,
+  open when `openDetails`), each choice as a button (`m-option`, `data-tone`) with its line
+  (`m-option-explain`); a choice with `confirm` is asked once (`m-choice-confirm`,
+  `m-choice-confirm-yes` "Yes, <label>", Back) and one with `input: "text"` takes its words
+  (`m-choice-text`, sent as `{ choice, text }`); the text box only where the card takes words
+  (`reply` is not `none`; the questions card takes one text on the phone). A change card is
+  never dumped as JSON, nor shown as a raw block: its lines are the card's Details, as on the
+  desktop (see the fixup below).
+- Header "Needs you (N)" (`m-needs-you-heading`, `needsYouCount`, else the open cards), "Nothing
+  needs you.", "Updates", "No updates."; a warning Update has the desktop's amber dot ("Worth a
+  look") instead of the word "warning". The biometric prompt and the offline queue's label name
+  the card by its title, and the Reviews tab's waiting line too.
+- The fake state service (`apps/ui/test/fake-state-service.ts`) words its cards with
+  `requestWords` (`worded`), as the fake daemon does; jsdom cannot load the daemon's `views.ts`.
+- Tests: services/state-api/test/routes.test.ts "w8j-plain-words, wave 8: the state service's
+  cards carry the desktop's words" (GET /inbox, /requests and /requests/:id equal `requestView`
+  with `requestContexts`); apps/ui/test/mobile-inbox.test.tsx "w8j-plain-words, wave 8: the
+  phone's card says what the desktop's says" (375 px). Changed for the design: the "1 blocking" /
+  "0 blocking" checks (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, the Android smoke
+  `apps/mobile/e2e/run.mjs` and its cdp fixture) now read "Needs you (N)", and
+  mobile-push-token.test.ts waits for that heading instead of "Approvals and requests".
+- Not changed: the approvals web page (`apps/approvals-web`) still renders the raw fields; the
+  service now sends the words it can use.
+- The fake state service's high-risk card (`req_cap`, W8i-mb-fakeceiling) is the row the commands
+  executor files for a raised monthly cap: `why` "the monthly cap", the rendered card as `steps`,
+  the options "approve on device" and "reject", `change_card.ask` "Raise the monthly cap to CHF
+  250.00?" and `decision: "needs_device"`; so the phone shows "Raise the monthly cap to CHF 250.00?"
+  with Approve and Reject, as the daemon words them (W8i-mb-capbuttons). Before: "Raise the monthly
+  hard ceiling from ...", with "Confirm" and "Decline", words the service never sends. The approvals
+  page's fake says "monthly cap" too. Changed for the design: the clicks on the cap card's
+  "Confirm" read "Approve" (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, `apps/mobile/e2e/run.mjs`),
+  and the biometric prompt reads "Confirm: Raise the monthly cap to CHF 250.00?".
+
+Fixup (review of w8j-plain-words, 2026-12-04):
+
+- B1. The heading counted every open card ("Needs you (3)") while the nav badge beside it counted
+  only the blocking ones ("Inbox 1", aria-label "1 blocking"): two numbers for one Inbox, and not
+  the desktop's. The mobile store now keeps `needsYouCount` beside `blockingCount`, both set from
+  `/inbox`; `needsYouOf(inbox)` (`apps/ui/src/mobile/store.tsx`: the service's `needsYouCount`,
+  else the open cards it listed) feeds both the heading and the badge (`m-inbox-badge`, aria-label
+  "N need(s) you"). `blockingCount` is left for the Home banner, which says the cards that block
+  work. The desktop's palette hint for Go to Inbox (`apps/ui/src/shell/commands.ts`) called the
+  same count "N blocking"; it now reads "N need(s) you · g i", as the header badge.
+- B2. A card-like change card (the monthly cap's) rendered its `renderCard` lines in an always-open
+  monospace block (`m-request-card`) above Details, which said the change again. The block is
+  gone: the change lines are the card's Details (the service's `details`, else its `steps`, which
+  the commands executor files as the rendered card). The high-risk line is the one line the phone
+  adds, about what the phone does: "This phone asks for your fingerprint or face before it sends
+  your answer." (before: "High risk: answering asks ...", a risk label that Details already says).
+- Tests: apps/ui/test/mobile-inbox.test.tsx, in "w8j-plain-words, wave 8: the phone's card says
+  what the desktop's says": "the nav badge counts what the Needs you heading counts, with blocking
+  and other cards open at once" and "at 375 px: a change card reads as the desktop's card for the
+  same request, with no raw block" (renders the desktop Inbox on the fake daemon and the phone on
+  the fake state service with the same `req_cap` row and compares the text word for word);
+  apps/ui/test/shell.test.tsx "w8j-plain-words, wave 8: the palette's Inbox hint says the badge's
+  count in words (fixup B1)". Changed for the design: mobile-home.test.tsx and
+  e2e/mobile-pairing.spec.ts read the badge as 3 (every open card), and mobile-inbox.test.tsx reads
+  the cap card's change lines under Details.

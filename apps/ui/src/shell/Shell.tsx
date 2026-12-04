@@ -94,7 +94,8 @@ export function Shell() {
   useSetupGate();
   // d1109-run-visible (V-2): the browser tab and the window say a session runs ('● Quote page ·
   // Forerunner'); a session that only waits to go on does not change it.
-  const title = runTitle(state.running);
+  // w8j-plain-words (W8j-fxcr-stalerun): nothing is said to run while the service does not answer.
+  const title = runTitle(state.running, state.connection.status !== "disconnected");
   useEffect(() => {
     document.title = title;
   }, [title]);
