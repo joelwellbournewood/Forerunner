@@ -13812,8 +13812,8 @@ wave 8: a take-out cut short is found however many tasks were merged through" (2
 
 **A push Quit cuts short is kept, finished at the next Start and never said done (W8i-ma-quitpush,
 never cut).** `TaskExecutor.execute`'s context carries `keepResult(result | null)`: the runner
-keeps the given result on its Run row for the review-only pass (`keepForReview`; nothing without
-a critic) and drops what it kept on null (`dropKeptForReview`, the Run row it last kept). The PR
+keeps the given result on its Run row for the review-only pass (`keepForReview`, with or without
+a critic: see below) and drops what it kept on null (`dropKeptForReview`, the Run row it last kept). The PR
 executor calls it ahead of the push and again when the push ends (capabilities.md, "The work is
 kept ahead of its push"). Before, Quit's stop released the task's claim while `git push` went
 on; a push that went through was dropped by the runner (`recordMove`), and one the end of the
@@ -13827,6 +13827,22 @@ short" (the push held at a pre-receive hook, `POST /shutdown`, the hold file and
 on disk while it is held, the push cut, a restart on the same home: no task row, Last result,
 Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
 and opens its one pull request).
+
+**With no critic set, a push Quit cut short is finished too (w8j-carried-rest,
+W8j-rvquit-nocritic, never cut: money).** The runner's `keepResult` returned at once with no
+critic (`if (!this.deps.critic) return;`) and `reviewOnlyResult` ran only with one, so in a
+runner composed without a critic (an engine world; the daemon always composes one) a task whose
+push Quit cut short was run again at the next Start and its specialist paid twice. Now the result
+is kept with or without a critic, and `reviewOnlyResult` takes it with none: the task goes to
+`in_review` as after any run with no critic, `openOrKeepWaiting(..., "start")` pushes the kept
+work and opens its pull request ('"X" has its pull request #N now.'; GitHub still away keeps it,
+with its line, for the next Start's opener), and what was kept is dropped (`dropKeptForReview`),
+also after an ordinary run with no critic, so nothing takes it up again. "The critic goes on with
+the review" (`REVIEW_RESUMED_EVENT`) is said only with a critic. Test:
+quit-kept-no-critic.test.ts (an executor that keeps its result ahead of the push as the PR
+executor does, Quit during the push, the push cut: the next Start makes no specialist call, opens
+the pull request once, the task is in review with its `pr_url`, nothing stays kept, one ledger
+row; it failed before with nothing kept).
 
 **Quit finishes a push or a sync first and says so (W8i-cm-quitwait).** `daemon/closing.ts`
 (`createFinishing`, `rt.finishing`) counts what Quit waits for: a push to GitHub (the PR

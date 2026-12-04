@@ -3441,7 +3441,7 @@ export class SessionRunner {
           // `task.started`: no `task.finished` follows a pass without a run, and the session
           // page, the drawer, the project's header and the chat read the last `task.started` as
           // the task in flight, so they said the reviewed task still ran after its verdict.
-          if (kept)
+          if (kept && this.deps.critic)
             await emit(REVIEW_RESUMED_EVENT, {
               taskId: task.id,
               title: task.title,
@@ -3592,9 +3592,11 @@ export class SessionRunner {
                 ...githubBrief,
                 // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
                 // its push (`keepForReview`) and drops it when the push ends in a state of its
-                // own; with no critic there is no review-only pass and nothing is kept.
+                // own. w8j-carried-rest (W8j-rvquit-nocritic, money): with or without a critic;
+                // before, with none nothing was kept and a push Quit cut short was run again
+                // (the specialist paid twice). With no critic the next Start's pass pushes it
+                // and opens its pull request (`reviewOnlyResult`, then `openOrKeepWaiting`).
                 keepResult: async (kept) => {
-                  if (!this.deps.critic) return;
                   if (kept) {
                     keptAheadRun = kept.runId ?? keptAheadRun;
                     await this.keepForReview(task, kept, runItem.specialist);
@@ -4079,6 +4081,19 @@ export class SessionRunner {
             // below (`keepForReview`), so a verdict never leaves a kept result behind for a Redo.
             if (reviewed) await this.dropKeptForReview(task.id, result);
             if (!reviewed) {
+              // w8j-carried-rest (W8j-rvquit-nocritic): no critic reviews it. Work kept ahead of
+              // a push that Quit cut short is pushed and its pull request opened now, with no
+              // specialist call (GitHub not answering keeps it, as at a Start); what was kept for
+              // it is dropped, so nothing takes it up again later.
+              if (!this.deps.critic) {
+                if (result.reviewOnly && result.prWaitsForGitHub)
+                  await this.openOrKeepWaiting(
+                    await store.task.mustGet(task.id),
+                    { session, token, emit },
+                    "start",
+                  );
+                await this.dropKeptForReview(task.id, result);
+              }
               inReview.push(task.id);
             } else if ("refused" in reviewed) {
               // A limit or a credential refused the review before its verdict (the leftovers of
@@ -6120,7 +6135,10 @@ export class SessionRunner {
    */
   private async reviewOnlyResult(task: TaskRow): Promise<TaskExecutionResult | null> {
     const { store, executor } = this.deps;
-    if (!this.deps.critic || !executor.prepareReview) return null;
+    // w8j-carried-rest (W8j-rvquit-nocritic): also with no critic. Then only the work kept ahead
+    // of its push is kept (`keepResult`): the pass pushes it and opens its pull request, with no
+    // review, as a run with no critic ends (in review, its pull request open).
+    if (!executor.prepareReview) return null;
     try {
       const run = await latestWorkRun(store, task.id);
       const pending = run ? pendingOfRun(run) : null;
