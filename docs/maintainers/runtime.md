@@ -14167,3 +14167,21 @@ two-option words of `acceptsAnswer`. The phone, which now reads the daemon's `re
 the same buttons. Test: real-daemon.test.ts "w8j-plain-words, wave 8: the monthly cap's card says
 Approve and Reject" (`budget.set` month 250 from Settings: the buttons and lines; Approve raises
 the cap; a second at 400 answered Reject says "You said no; nothing changed.").
+
+## sk-carried-nc (SK, 2026-12-04): W8j leftovers, never-cut items first
+
+**A merge GitHub made while Quit or Stop all ran is recorded merged (W8j-rvcr-mergequit).** Quit
+(`POST /shutdown`) runs `kill.stop("all")`, which revokes every token, then waits for the merge
+it counts (`finishing: "merge"`). The merge's own token (`ReviewedPrMerge.ownToken`) was revoked
+while GitHub merged, so `hooks.afterToolCall` threw "capability token revoked" after GitHub had
+answered, `mergeApproved` moved the record to `waiting_checks` ("#N merges when its checks
+pass.") and the task's reason stayed "PR left open for you" until the next start's first watcher
+poll. `afterToolCall(ctx, tool, input, result, { answered: true })` now books the audit row of a
+call whose effect is already outside whatever the token's state (the signature is still checked,
+as `afterModelCall`'s `afterStop` does for a late model call, R-lateusage), and the merge's
+`call` passes it, so the record and the task's reason say what GitHub answered before the
+process ends. Without `answered` a stopped token throws as before. `DaemonHooks.afterToolCall`
+(compose.ts) passes the option through. Tests: real-daemon.test.ts "w8j-carried-rest, wave 8:
+Quit waits for a Merge pressed in the app" (the record and `client.task` reason read merged before
+the process ends and after the restart, with no `retryWaiting` by hand) and hooks.test.ts
+"sk-carried-nc, SK: afterToolCall books an answered call".

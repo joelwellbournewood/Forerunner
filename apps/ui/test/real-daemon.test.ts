@@ -46547,7 +46547,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     return { answer: (await res.json()) as { finishing: unknown }, health, ended };
   }
 
-  it("Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the next start records it merged", async () => {
+  it("Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the app's own record says merged before it ends and after the restart", async () => {
     const w = await world("quitmerge");
     let { rt, client } = await w.start();
     const held = holdMerges(w.gitHost);
@@ -46624,11 +46624,20 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       expect(q.ended).toEqual([{ afterRelease: true }]);
       expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
       expect((await q.health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
-      // The record Quit's stop left waiting is settled by the next start from what GitHub says.
-      expect((await rt.store.mergeRecord.forTask(task.id))?.state).not.toBe("merging");
+      // sk-carried-nc (W8j-rvcr-mergequit, never cut): the app's own record says what GitHub
+      // answered before the process ends: merged, and the task's reason says so. Before, Quit's
+      // stop revoked the merge's token while GitHub merged, the merge's audit step threw
+      // "capability token revoked", and the record read "#N merges when its checks pass." with
+      // the task's reason "PR left open for you" until the next start's first watcher poll.
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
+      expect((await client.task(task.id)).task.reason).toContain(`merged ${pr.htmlUrl} as `);
       await rt.close();
       ({ rt, client } = await w.start());
-      await rt.merge.retryWaiting();
+      // No retry by hand after the restart: what the person reads is the merge.
+      expect((await client.task(task.id)).task.reason).toContain(`merged ${pr.htmlUrl} as `);
+      expect((await client.projectPullRequests(project.id)).waiting.map((r) => r.number)).not.toContain(
+        pr.number,
+      );
       expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
     } finally {
       held.restore();

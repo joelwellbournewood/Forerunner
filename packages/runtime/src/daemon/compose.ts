@@ -7911,8 +7911,9 @@ class DaemonHooks extends GatedEnforcementHooks {
     tool: ToolSpec,
     input: unknown,
     result: Parameters<EnforcementHooks["afterToolCall"]>[3],
+    opts?: Parameters<EnforcementHooks["afterToolCall"]>[4],
   ): ReturnType<EnforcementHooks["afterToolCall"]> {
-    const out = await super.afterToolCall(ctx, tool, input, result);
+    const out = await super.afterToolCall(ctx, tool, input, result, opts);
     if (isBridgedTool(tool)) {
       await this.extensions.recordCost(tool.extensionId, result.costUsdMicro ?? 0);
     }
