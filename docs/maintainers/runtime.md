@@ -13697,3 +13697,23 @@ Before, every merged-through merge record was read at each sync (at most 2000, n
 was never finished and its card kept "Taking the work out: the answer comes in a moment.") and then each such task's
 answered cards, so the reads grew with the project's history. Test: pr-answers-takeout.test.ts "w8i-redo-minor-a,
 wave 8: a take-out cut short is found however many tasks were merged through" (2001 merged-through tasks).
+
+## Quit during a push or a sync (w8j-quit-wait, 2026-12-04)
+
+**A push Quit cuts short is kept, finished at the next Start and never said done (W8i-ma-quitpush,
+never cut).** `TaskExecutor.execute`'s context carries `keepResult(result | null)`: the runner
+keeps the given result on its Run row for the review-only pass (`keepForReview`; nothing without
+a critic) and drops what it kept on null (`dropKeptForReview`, the Run row it last kept). The PR
+executor calls it ahead of the push and again when the push ends (capabilities.md, "The work is
+kept ahead of its push"). Before, Quit's stop released the task's claim while `git push` went
+on; a push that went through was dropped by the runner (`recordMove`), and one the end of the
+process cut short left nothing kept, so the next session ran the specialist again (paid twice).
+Now the next Start reviews the kept result with no specialist call, and on accept
+`openOrKeepWaiting` opens its pull request; a `WaitingPullRequest` with `cutShort` writes
+`prOpenedAfterCutLine` ('"X" has its pull request #N now.'), never "GitHub answered". A push
+that the stop cut short returns `killed` (the session ends as stopped; '"X" was stopped.' is a
+detail line). Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts
+short" (the push held at a pre-receive hook, `POST /shutdown`, the hold file and the kept result
+on disk while it is held, the push cut, a restart on the same home: no task row, Last result,
+Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
+and opens its one pull request).

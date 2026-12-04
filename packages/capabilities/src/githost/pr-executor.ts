@@ -396,6 +396,14 @@ interface PushHeld {
    * never forced over (`bringInPushedMeanwhile`). Absent from a record kept before it.
    */
   hostSha?: string | null;
+  /**
+   * w8j-quit-wait (W8i-ma-quitpush): kept ahead of the run's own push (`keepAhead`), from the
+   * fetch before it to its pull request, and still here: that push did not finish (Quit or an end
+   * of the process cut it short), although GitHub may well have answered. Kept and opened as work
+   * that waits for GitHub is (`waitsForGitHub` is set with it); the line that says its pull
+   * request opened never says "GitHub answered" (`WaitingPullRequest.cutShort`).
+   */
+  cutShort?: boolean;
 }
 
 /**
@@ -1556,7 +1564,12 @@ export class PrTaskExecutor implements TaskExecutor {
         await git.fetch();
         const done = await this.pushKept(ctx, target, git, dir, kept, { conflictCard: false });
         if (done?.outcome === "in_review" && done.prUrl)
-          return { status: "opened", prUrl: done.prUrl, branch: done.branch ?? kept.branch };
+          return {
+            status: "opened",
+            prUrl: done.prUrl,
+            branch: done.branch ?? kept.branch,
+            ...(kept.cutShort ? { cutShort: true } : {}),
+          };
         this.logger.warn("kept work's pull request not opened", {
           taskId: task.id,
           outcome: done?.outcome ?? null,
@@ -1596,17 +1609,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // A step the drop cut short (a rebase, a merge) is ended: the commit stays.
     await git.abortUnfinished().catch(() => [] as string[]);
     if ((await git.currentBranch().catch(() => branch)) !== branch) await git.checkout(branch);
-    let changedFiles: string[] = [];
-    try {
-      const excluded = await this.excludedFolders(git, target);
-      changedFiles = (
-        (await git.hasRef(DEPS_BASE_REF))
-          ? await git.filesBetween(DEPS_BASE_REF)
-          : await git.changedFiles(`origin/${target.base}`)
-      ).filter((f) => underNeverPushed([f], excluded).length === 0);
-    } catch {
-      // informational (the review reads the folder itself)
-    }
+    const changedFiles = await this.ownChangedFiles(git, target);
     const sha = await git.headSha();
     await this.keepPushHeld(git, dir, {
       taskId: ctx.task.id,
@@ -1632,6 +1635,24 @@ export class PrTaskExecutor implements TaskExecutor {
       prWaitsForGitHub: true,
       worktree: result.worktree ?? dir,
     };
+  }
+
+  /**
+   * The task's own changed files, from where its work starts (the default branch with the work
+   * it builds on), never Local only's or a review's try folder. Informational (the review reads
+   * the folder itself): none when git cannot say.
+   */
+  private async ownChangedFiles(git: GitOps, target: Target): Promise<string[]> {
+    try {
+      const excluded = await this.excludedFolders(git, target);
+      return (
+        (await git.hasRef(DEPS_BASE_REF))
+          ? await git.filesBetween(DEPS_BASE_REF)
+          : await git.changedFiles(`origin/${target.base}`)
+      ).filter((f) => underNeverPushed([f], excluded).length === 0);
+    } catch {
+      return [];
+    }
   }
 
   /** The access sentence of the task's repository, or null (`accessHold`; never throws). */
@@ -2030,8 +2051,24 @@ export class PrTaskExecutor implements TaskExecutor {
     // someone else's, brought in before the push, never forced over.
     const leasedBranch = branch;
     const leased = await git.resolveRef(`refs/remotes/origin/${branch}`).catch(() => null);
+    // w8j-quit-wait (W8i-ma-quitpush, never cut: money): before the work leaves for GitHub it is
+    // kept on this computer (`keepAhead`: its hold, and the run's result for the review-only
+    // pass), so an end nothing here can catch during the push (Quit that does not wait for it, a
+    // power cut, a crash) leaves it: the next Start reviews it with no specialist call and opens
+    // its pull request. Before, such an end left nothing kept, and the next session ran the
+    // specialist again (paid twice). The push's own end settles it (`settleAhead`).
+    await this.keepAhead(ctx, {
+      git,
+      dir,
+      branch,
+      result,
+      changedFiles: await this.ownChangedFiles(git, target),
+      force: forceKnown,
+      hostSha: leased,
+    });
+    let pushed: TaskExecutionResult;
     try {
-      return await this.pushAndOpen(ctx, {
+      pushed = await this.pushAndOpen(ctx, {
         git,
         dir,
         target,
@@ -2050,7 +2087,10 @@ export class PrTaskExecutor implements TaskExecutor {
         },
       });
     } catch (e) {
-      if (!githubDidNotAnswer(e)) throw e;
+      if (!githubDidNotAnswer(e)) {
+        await this.settleAhead(ctx, dir, null);
+        throw e;
+      }
       return this.keepUntilGitHubAnswers(ctx, {
         git,
         dir,
@@ -2059,6 +2099,90 @@ export class PrTaskExecutor implements TaskExecutor {
         result,
         force: forceKnown,
         hostSha: branch === leasedBranch ? leased : null,
+      });
+    }
+    await this.settleAhead(ctx, dir, pushed);
+    return pushed;
+  }
+
+  /**
+   * w8j-quit-wait (W8i-ma-quitpush): keeps a paid run's work ahead of its push, as GitHub's
+   * no-answer keeps it (`keepUntilGitHubAnswers`): its branch's head in the folder's hold
+   * (`waitsForGitHub`, `cutShort`) and the run's result on its Run row for the review-only pass
+   * (`keepResult`, with `prWaitsForGitHub`). Called before the fetch and again right before the
+   * push (its head after the rebase). A failure to keep it only costs what it cost before.
+   */
+  private async keepAhead(
+    ctx: ExecuteCtx,
+    c: {
+      git: GitOps;
+      dir: string;
+      branch: string;
+      result: TaskExecutionResult;
+      changedFiles: string[];
+      force: boolean | undefined;
+      hostSha: string | null;
+    },
+  ): Promise<void> {
+    const { git, dir, branch, result } = c;
+    try {
+      await this.keepPushHeld(git, dir, {
+        taskId: ctx.task.id,
+        branch,
+        sha: await git.headSha(),
+        summary: result.summary,
+        changedFiles: c.changedFiles,
+        ...(c.force !== undefined ? { force: c.force } : {}),
+        hostSha: c.hostSha,
+        waitsForGitHub: true,
+        cutShort: true,
+        sessionId: ctx.session.id,
+        startedAt: ctx.session.started_at ?? ctx.session.created_at ?? null,
+      });
+      await ctx.keepResult?.({
+        ...result,
+        outcome: "in_review",
+        branch,
+        changedFiles: c.changedFiles,
+        prWaitsForGitHub: true,
+        worktree: result.worktree ?? dir,
+      });
+    } catch (e) {
+      this.logger.warn("the run's work not kept ahead of its push", {
+        taskId: ctx.task.id,
+        error: errorMessage(e),
+      });
+    }
+  }
+
+  /**
+   * w8j-quit-wait (W8i-ma-quitpush): what `keepAhead` kept, once the push has ended. Its pull
+   * request opened: the hold goes and the kept result names the pull request (a stop that comes
+   * before the runner's own keep still finds it). A stop cut the push short (`killed`): both
+   * stay, for the next Start. Anything else ends in a state of its own (a conflict card, an
+   * access hold that keeps the work its own way, a failure, nothing to push): what was kept ahead
+   * goes, so nothing reviews or opens it later.
+   */
+  private async settleAhead(
+    ctx: ExecuteCtx,
+    dir: string,
+    pushed: TaskExecutionResult | null,
+  ): Promise<void> {
+    if (pushed?.outcome === "killed") return;
+    const opened = !!pushed?.prUrl && (pushed.outcome === "done" || pushed.outcome === "in_review");
+    try {
+      if (!pushed?.workKept) {
+        const file = this.pushHeldPath(dir);
+        const held = existsSync(file)
+          ? (JSON.parse(readFileSync(file, "utf8")) as Partial<PushHeld>)
+          : null;
+        if (held?.cutShort && held.taskId === ctx.task.id) rmSync(file, { force: true });
+      }
+      await ctx.keepResult?.(opened && pushed ? pushed : null);
+    } catch (e) {
+      this.logger.warn("the work kept ahead of its push not settled", {
+        taskId: ctx.task.id,
+        error: errorMessage(e),
       });
     }
   }
@@ -2194,6 +2318,17 @@ export class PrTaskExecutor implements TaskExecutor {
     // Forerunner's own branch with no pull request yet: a rebase onto the base replaces it.
     const pushedWip = !!wip && !existingPr && (await git.hasRef(`origin/${branch}`));
     const forced = !!existingPr || replace || pushedWip;
+    // w8j-quit-wait (W8i-ma-quitpush): kept again as it is pushed (its head after the rebase, the
+    // force and GitHub's branch as this fetch read them).
+    await this.keepAhead(ctx, {
+      git,
+      dir,
+      branch,
+      result,
+      changedFiles,
+      force: forced,
+      hostSha: await git.resolveRef(`refs/remotes/origin/${branch}`).catch(() => null),
+    });
     try {
       // W15B-01: brought up to date (a rebase gives new commits), still Forerunner's own.
       await this.markOwnUnpushed(git);
@@ -2204,6 +2339,24 @@ export class PrTaskExecutor implements TaskExecutor {
     } catch (e) {
       // W8f-left-1: the push never reached GitHub: the work is kept (`executeIn`).
       if (githubDidNotAnswer(e)) throw e;
+      // w8j-quit-wait (W8i-ma-quitpush): the session was stopped (Quit, Stop all) while its push
+      // was under way, and the push did not go through: the run was stopped, never failed. Its
+      // work stays kept (`keepAhead`), and the next Start reviews it with no specialist call and
+      // opens its pull request. Before, it read '"X" failed: Forerunner could not push ...' and
+      // nothing was kept, so the next session ran the specialist again.
+      if (ctx.signal.aborted && !isNeverPushed(e)) {
+        this.logger.info("push cut short by a stop: the work is kept on this computer", {
+          taskId: task.id,
+          branch,
+        });
+        return {
+          ...result,
+          outcome: "killed",
+          branch,
+          changedFiles,
+          worktree: result.worktree ?? dir,
+        };
+      }
       // w8-shared-repo (W8-repo-1, D-W8-10): GitHub refused the push because this account may
       // not push there (any more): the task waits on the one sentence of what to ask for, its
       // work kept in its folder, instead of failing with git's words.

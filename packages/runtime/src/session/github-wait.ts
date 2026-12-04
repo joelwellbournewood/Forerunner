@@ -91,6 +91,17 @@ export function prOpenedLine(title: string, number: number | null): string {
     : `GitHub answered: ${quoted(title)} has its pull request #${number} now.`;
 }
 
+/**
+ * w8j-quit-wait (W8i-ma-quitpush): the session log's line once the pull request of work kept ahead
+ * of a push that Quit or an end of the process cut short opened. GitHub was not what it waited
+ * for, so no "GitHub answered" (`prOpenedLine`).
+ */
+export function prOpenedAfterCutLine(title: string, number: number | null): string {
+  return number === null
+    ? `${quoted(title)} has its pull request now.`
+    : `${quoted(title)} has its pull request #${number} now.`;
+}
+
 /** Next's line for a task that could not begin. */
 export function githubWaitNext(title: string): string {
   return `${quoted(title)} runs at your next Start once GitHub answers.`;

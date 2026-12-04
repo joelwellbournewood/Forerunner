@@ -11,7 +11,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, run, SimulatedClock } from "@forerunner/platform";
-import { KillSwitch, SessionBudget, type TaskExecutor, TokenIssuer } from "@forerunner/runtime";
+import {
+  KillSwitch,
+  SessionBudget,
+  type TaskExecutionResult,
+  type TaskExecutor,
+  TokenIssuer,
+} from "@forerunner/runtime";
 import { requestViews } from "@forerunner/runtime/daemon/views";
 import { syncPrAnswers } from "@forerunner/runtime/session/pr-answers";
 import { openStore } from "@forerunner/state";
@@ -27,6 +33,7 @@ import {
   KNOWN_REPOSITORIES_FILE,
   openedForAnotherTask,
   PrTaskExecutor,
+  PUSH_HELD_FILE,
   personsCommitAtRisk,
   REBUILD_PENDING_REF,
   RUN_UNPUSHED_REF,
@@ -3097,5 +3104,139 @@ describe("w8i-redo-minor-b, wave 8: reviewWorktreeHere makes no GitHub read (W8h
     expect(await home.reviewWorktreeHere(note)).toBe(folder);
     expect(reads).toBe(0);
     expect(existsSync(join(w.root, "home-wt", KNOWN_REPOSITORIES_FILE))).toBe(false);
+  });
+});
+
+// w8j-quit-wait, wave 8 (W8i-ma-quitpush, never cut: money): a paid run's work is kept ahead of
+// its push (`keepAhead`: the folder's hold and the run's result through `keepResult`), so an end
+// of the process during the push leaves it for the next Start; the push's own end settles it.
+describe("w8j-quit-wait, wave 8: the work is kept ahead of its push (W8i-ma-quitpush)", {
+  timeout: 120_000,
+}, () => {
+  async function pushing(w: Awaited<ReturnType<typeof world>>, refuse: boolean) {
+    if (refuse) {
+      // GitHub does not take the push (as a cut connection leaves it: not through).
+      const hook = join(w.bare, "hooks", "pre-receive");
+      writeFileSync(hook, "#!/bin/sh\nexit 1\n");
+      chmodSync(hook, 0o755);
+    }
+    const task = await w.store.task.insert({
+      project_id: w.project,
+      title: "Add health endpoint",
+      outcome: "GET /health works",
+      acceptance_criteria: ["returns 200"],
+      risk_tier: 1,
+      status: "in_progress",
+      priority: 5,
+      depends_on: [],
+      budget_usd_micro: 1,
+      est_cost_usd_micro: 1,
+      actual_cost_usd_micro: 0,
+      attempt: 0,
+      reason: "seed",
+    });
+    const exec = new PrTaskExecutor({
+      store: w.store,
+      clock: w.clock,
+      host: w.host,
+      inner: innerWriting({ "health.ts": "export const ok = true;\n" }),
+      repoFor: async () => ({ clone: w.bare, repo: { owner: "o", name: "sample" }, base: "main" }),
+      worktreeRoot: join(w.root, "wt"),
+      identity,
+    });
+    const hold = join(w.root, "wt", task.id, ".git", PUSH_HELD_FILE);
+    const held = () =>
+      existsSync(hold) ? (JSON.parse(readFileSync(hold, "utf8")) as Record<string, unknown>) : null;
+    return { task, exec, hold, held };
+  }
+  const ctxOf = (
+    w: Awaited<ReturnType<typeof world>>,
+    task: Parameters<TaskExecutor["execute"]>[0]["task"],
+    signal: AbortSignal,
+    kept: (TaskExecutionResult | null)[],
+    onKeep?: () => void,
+  ) => ({
+    task,
+    session: w.session,
+    token: w.token,
+    budget: w.budget,
+    item: { taskId: task.id, title: task.title, specialist: "coder", estimateUsdMicro: 1 },
+    signal,
+    keepResult: async (r: TaskExecutionResult | null) => {
+      kept.push(r);
+      onKeep?.();
+    },
+  });
+
+  it("a stop while the push is under way and the push not through: the run reads stopped (never failed), its work stays kept, and the next Start's openWaitingPullRequest opens its pull request with cutShort", async () => {
+    const w = await world();
+    const { task, exec, hold, held } = await pushing(w, true);
+    const stop = new AbortController();
+    const kept: (TaskExecutionResult | null)[] = [];
+    // Quit comes once the work is kept ahead of the push.
+    const res = await exec.execute(ctxOf(w, task, stop.signal, kept, () => stop.abort()));
+    expect(res.outcome).toBe("killed");
+    expect(res.summary).not.toMatch(/refused|could not push/i);
+    expect(res.changedFiles).toEqual(["health.ts"]);
+    // The hold names the branch's head, as GitHub's no-answer keeps it, and says the push was cut.
+    const git = new GitOps({ cwd: join(w.root, "wt", task.id), identity });
+    expect(held()).toMatchObject({
+      taskId: task.id,
+      branch: res.branch,
+      sha: await git.headSha(),
+      waitsForGitHub: true,
+      cutShort: true,
+      sessionId: w.session.id,
+      changedFiles: ["health.ts"],
+    });
+    // The result was kept before the fetch and again right before the push; never dropped.
+    const ahead = expect.objectContaining({
+      outcome: "in_review",
+      prWaitsForGitHub: true,
+      branch: res.branch,
+      changedFiles: ["health.ts"],
+    });
+    expect(kept).toEqual([ahead, ahead]);
+    expect(await w.host.listPullRequests({ owner: "o", name: "sample" }, { state: "all" })).toEqual(
+      [],
+    );
+    // The next Start, GitHub taking pushes: pushed and opened with no model call.
+    rmSync(join(w.bare, "hooks", "pre-receive"));
+    const opened = await exec.openWaitingPullRequest({
+      task: { ...task, branch: res.branch ?? null },
+      session: w.session,
+      token: w.token,
+    });
+    expect(opened).toMatchObject({ status: "opened", branch: res.branch, cutShort: true });
+    expect(existsSync(hold)).toBe(false);
+    const prs = await w.host.listPullRequests({ owner: "o", name: "sample" }, { state: "open" });
+    expect(prs.map((p) => p.head.ref)).toEqual([res.branch]);
+    await w.store.close();
+  });
+
+  it("a push that is not through with no stop: it fails as before, and what was kept ahead goes (no hold, the kept result dropped)", async () => {
+    const w = await world();
+    const { task, exec, hold } = await pushing(w, true);
+    const kept: (TaskExecutionResult | null)[] = [];
+    const res = await exec.execute(ctxOf(w, task, new AbortController().signal, kept));
+    expect(res.outcome).toBe("failed");
+    expect(existsSync(hold)).toBe(false);
+    expect(kept.length).toBe(3);
+    expect(kept.at(-1)).toBeNull();
+    await w.store.close();
+  });
+
+  it("a push that goes through: the hold goes and the kept result names the pull request (a stop after it still finds it)", async () => {
+    const w = await world();
+    const { task, exec, hold } = await pushing(w, false);
+    const kept: (TaskExecutionResult | null)[] = [];
+    const res = await exec.execute(ctxOf(w, task, new AbortController().signal, kept));
+    expect(res.outcome).toBe("in_review");
+    expect(res.prUrl).toBeTruthy();
+    expect(existsSync(hold)).toBe(false);
+    expect(kept.length).toBe(3);
+    expect(kept.at(-1)).toMatchObject({ outcome: "in_review", prUrl: res.prUrl });
+    expect(kept.at(-1)?.prWaitsForGitHub).toBeUndefined();
+    await w.store.close();
   });
 });
