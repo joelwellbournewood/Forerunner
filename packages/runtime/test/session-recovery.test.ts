@@ -3,10 +3,13 @@ import { tmpdir } from "node:os";
 import { formatChf } from "@forerunner/billing";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
+import { endQuitStoppedSessions, quitEndDeps, sessionsQuitStops } from "../src/daemon/quit-ends.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import { INTERRUPTED_UPDATE_LEAD } from "../src/session/recovery-words.ts";
 import { keepPending } from "../src/session/review-pending.ts";
+import { QUIT_REASON, sessionStatusText } from "../src/session/stop-words.ts";
 import { ScriptedProvider } from "./helpers.ts";
 
 /**
@@ -603,4 +606,109 @@ describe("a session a dead daemon left running is ended at the next start (desig
     ).last_session;
     expect(last?.outcome?.spentChfMicro).toBe(page.spent.chfMicro);
   }, 120_000);
+
+  // w8j-carried-rest, wave 8 (W8j-quit-interrupted, never cut): Quit (`POST /shutdown`) stops a
+  // session, and that session writes its end before the process ends; a hard end (the process
+  // killed, a crash: the first case of this file) is what the restart says was interrupted.
+  // Before, `/shutdown` asked the process to end 100 ms after what it waited for was done,
+  // while the stopped session still wrote its end: the row stayed running and the restart said
+  // "Interrupted: Forerunner closed while this session ran." of a Quit.
+  describe("w8j-carried-rest, wave 8: Quit writes the end of the session it stops before the process ends; a hard end stays 'Interrupted' (W8j-quit-interrupted)", () => {
+    it("clean Quit: the process is asked to end only once the stopped session wrote its end; the restart reads it as stopped by Quit, with no 'interrupted' Update", async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-quit-clean-"));
+      const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+      const first = await compose(home, clock, false);
+      const ghost = await leaveAGhost(first);
+      // The session's run, as the runner holds it: stopped by Quit, it writes its end 0.6 s
+      // later (a store with more in it, the end's reads and writes).
+      const controller = new AbortController();
+      first.kill.register({
+        agentId: first.agent.id,
+        sessionId: ghost.session.id,
+        label: "the session's run",
+        controller,
+      });
+      controller.signal.addEventListener("abort", () => {
+        setTimeout(() => {
+          void (async () => {
+            const row = await first.store.session.mustGet(ghost.session.id);
+            await first.store.session.setStatus(row.id, row.version, "killed", {
+              summary: "Stopped: Forerunner was closed.",
+              handoff: { stop_reason: "quit" },
+            });
+          })();
+        }, 600);
+      });
+      const asked: { status?: string } = {};
+      const { app, token } = createDaemonApp(first, {
+        onShutdown: () => {
+          void first.store.session.get(ghost.session.id).then((r) => {
+            asked.status ??= r?.status ?? "gone";
+          });
+        },
+      });
+      const res = await app.request("/shutdown", {
+        method: "POST",
+        body: "{}",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      });
+      expect(res.status).toBe(202);
+      expect(controller.signal.aborted).toBe(true);
+      await vi.waitFor(() => expect(asked.status).toBeDefined(), { timeout: 15_000, interval: 25 });
+      // The session's end was written before the process was asked to end.
+      expect(asked.status).toBe("killed");
+      opened.splice(0);
+      await first.close();
+
+      const rt = await compose(home, clock, true);
+      const session = await rt.store.session.mustGet(ghost.session.id);
+      expect(session.summary).toBe("Stopped: Forerunner was closed.");
+      const updates = await rt.store.message.inbox({ humanId: rt.human.id });
+      expect(
+        updates.map((m) => m.body).filter((b) => b.startsWith(INTERRUPTED_UPDATE_LEAD)),
+      ).toEqual([]);
+    }, 60_000);
+
+    it("a session Quit stopped that does not end in time is ended as stopped by Quit before the process ends: its row, its result and its task say so, and the restart leaves it as it is", async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-quit-stuck-"));
+      const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+      const first = await compose(home, clock, false);
+      const ghost = await leaveAGhost(first);
+      // A run that never writes its end (stuck in a call that does not hear the stop).
+      first.kill.register({
+        agentId: first.agent.id,
+        sessionId: ghost.session.id,
+        label: "a stuck run",
+        controller: new AbortController(),
+      });
+      const deps = quitEndDeps(first);
+      const stops = await sessionsQuitStops(deps);
+      expect(stops.map((s) => s.row.id)).toEqual([ghost.session.id]);
+      await first.kill.stop("all", QUIT_REASON, { by: "quit" });
+      expect(await endQuitStoppedSessions(deps, stops, { atMostMs: 300 })).toEqual([
+        ghost.session.id,
+      ]);
+      const ended = await first.store.session.mustGet(ghost.session.id);
+      expect(ended.status).toBe("stopped");
+      // Quit's stop gave the task back already (its claim released with Quit's words), as the
+      // runner's own end of a Quit says it: the result line is the runner's for a Quit.
+      expect(ended.summary).toBe("Stopped: Forerunner was closed.");
+      const stopReason = (ended.handoff as { stop_reason?: string }).stop_reason;
+      expect(stopReason).toBe("quit");
+      expect(sessionStatusText(ended.status, stopReason)).toBe("Stopped: Forerunner was closed");
+      const task = await first.store.task.mustGet(ghost.task.id);
+      expect(task.status).toBe("ready");
+      expect(task.reason).toBe("Forerunner was closed");
+      opened.splice(0);
+      await first.close();
+
+      // The restart finds nothing left running: no "Interrupted", no Update.
+      const rt = await compose(home, clock, true);
+      expect((await rt.store.session.mustGet(ghost.session.id)).summary).toBe(ended.summary);
+      const updates = await rt.store.message.inbox({ humanId: rt.human.id });
+      expect(
+        updates.map((m) => m.body).filter((b) => b.startsWith(INTERRUPTED_UPDATE_LEAD)),
+      ).toEqual([]);
+    }, 60_000);
+  });
 });

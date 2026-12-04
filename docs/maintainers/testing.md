@@ -3892,6 +3892,23 @@ guide names the artifacts the run has (`desktop-ubuntu-22.04`, not `desktop-ubun
 Only a run on GitHub shows the deletion; the session lead's final check pushes a scratch branch
 with a failing UI unit test and sees no `desktop-*` or `build-*` artifact on it.
 
+## A Quit that ends the process while the session writes its end (w8j-carried-rest, 2026-12-04)
+
+W8j-quit-interrupted: on the bench, Quit waited for a held push, the process was gone half a
+second after GitHub took it, and the restart said the session was "Interrupted". In a test the
+session's end is quick enough to beat the old 100 ms delay, so the real-daemon case
+(real-daemon.test.ts "w8j-carried-rest: Quit that waited for a push ends its session as stopped
+by Quit") slows the end the way a fuller store does: it wraps `rt.store.session.setStatus` to
+wait 1.5 s for that session's end (any status but `running`), and its `onShutdown` closes the
+runtime at once (`rt.close()`), as `fr daemon` does before it exits. The restart then reads the
+Last result, the Sessions row, the Inbox and the session's log through the UI client. It failed
+before the fix ("expected 'Interrupted: Forerunner closed' to be 'Stopped: Forerunner was
+closed'"). The runtime cases in session-recovery.test.ts do the same with a registered kill
+controller whose abort writes the end 0.6 s later (a clean Quit) or never (a stuck run, ended by
+`endQuitStoppedSessions` with a 300 ms bound); the first failed before the fix with the row still
+`running` when `onShutdown` ran. Use the same shape for anything else the process must write
+before it ends: slow the write in the test, end the process as the CLI does, and read the restart.
+
 ## This computer's copy cases on a slow runner (w8i-redo-tests, 2026-12-03)
 
 W8i-win-docslock: packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per

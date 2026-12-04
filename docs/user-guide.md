@@ -1115,8 +1115,10 @@ your phone, or "stop everything" typed in Chat) stops every session the same way
 "Stopped: Stop all", their tasks go back to Ready with that reason, and no session starts until
 you press **Allow sessions again** (or say "resume" in Chat). "stop" typed in Chat, or Stop from
 your phone, is Stop now; "stop after this task" in Chat is Stop after this task.
-Quitting Forerunner while a session runs reads "Stopped: Forerunner was closed". If Forerunner
-crashed while a session ran, the next start of Forerunner ends that session ("Interrupted:
+Quitting Forerunner while a session runs reads "Stopped: Forerunner was closed": Forerunner
+writes that end before it closes, also when it first finished a push, so the next start says you
+quit, not that the session was interrupted. If Forerunner crashed while a session ran, or you
+chose Quit now, the next start of Forerunner ends that session ("Interrupted:
 Forerunner closed"), puts its task back to Ready ("Forerunner closed while it ran") and posts one
 line in the Inbox ('Your last session was interrupted when Forerunner closed. "X" is ready
 again.') with **Continue** ("Opens Start with the rest of your last session and the CHF 4.20 left

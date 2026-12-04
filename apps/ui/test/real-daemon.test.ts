@@ -45261,6 +45261,88 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
     rmSync(join(w.gate, "hold"));
     await nextStartFinishes(w);
   }, 120_000);
+
+  // w8j-carried-rest, wave 8 (W8j-quit-interrupted, never cut): Quit waited for the push, then
+  // the process ended as `fr daemon` ends it (cli/main.ts `shutdown`: the runtime closes at once,
+  // then the process exits). The session Quit stopped must have written its end first, so the
+  // restart reads it as stopped by Quit ("Stopped: Forerunner was closed", design §4.9) on the
+  // Sessions row, in the Last result and in the Inbox, never as interrupted. Before, `/shutdown`
+  // asked the process to end 100 ms after the push was through while the session still wrote
+  // its end; the store closed under it, the row stayed running and the restart's recovery ended
+  // it "Interrupted: Forerunner closed while this session ran." with the Update "Your last
+  // session was interrupted when Forerunner closed."
+  it("w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit before the process ends; the restart says the person quit, never 'Interrupted'", async () => {
+    const w = await heldPush("quitclean");
+    const end: { closed?: Promise<void> } = {};
+    try {
+      await w.startHeld();
+      // The session's own end takes a while to write, as on the bench (a store with more in
+      // it, the end's reads and writes): its end status is written 1.5 s after it is asked.
+      const sessions = w.first.rt.store.session;
+      const setStatus = sessions.setStatus.bind(sessions);
+      sessions.setStatus = (async (...args: Parameters<typeof setStatus>) => {
+        if (args[0] === w.ids.sessionId && args[2] !== "running")
+          await new Promise((r) => setTimeout(r, 1_500));
+        return setStatus(...args);
+      }) as typeof sessions.setStatus;
+      const { app, token } = createDaemonApp(w.first.rt, {
+        // As `fr daemon` ends the process once Quit asks it to: the runtime closes at once.
+        onShutdown: () => {
+          end.closed ??= w.first.rt.close();
+        },
+      });
+      const quit = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(quit.status).toBe(202);
+      expect(await quit.json()).toMatchObject({ stopping: true, finishing: "push" });
+      // GitHub takes the push; Quit then ends the process.
+      writeFileSync(join(w.gate, "release"), "");
+      await eventually(
+        async () => end.closed !== undefined,
+        "Quit to end the process once the push is through",
+        async () => (await w.first.rt.store.session.get(w.ids.sessionId))?.status ?? "no row",
+        30_000,
+      );
+      await end.closed;
+    } finally {
+      if (end.closed) {
+        writeFileSync(join(w.gate, "cut"), "");
+        await end.closed;
+      } else await w.closeFirst();
+    }
+
+    // Forerunner opens again on the same home.
+    rmSync(join(w.gate, "hold"));
+    const second = await composeWithRolePlayer({}, w.over);
+    try {
+      const summary = await second.client.projectSummary(w.ids.projectId);
+      const last = summary.lastSession?.summary ?? "";
+      expect(last).toContain("Stopped: Forerunner was closed.");
+      expect(last).not.toMatch(/Interrupted/);
+      const row = (await second.client.projectSessions(w.ids.projectId)).rows.find(
+        (r) => r.id === w.ids.sessionId,
+      );
+      expect(row?.endedWords).toBe("Stopped: Forerunner was closed");
+      const me = await second.client.me();
+      const box = await second.client.inbox(me.id);
+      // No Update says it was interrupted (your own Quit leaves no Inbox line, as your own Stop).
+      const bodies = box.messages.map((m) => m.body);
+      expect(bodies.filter((b) => /interrupted/i.test(b))).toEqual([]);
+      const lines = (await second.client.sessionEvents(w.ids.sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.filter((t) => /Interrupted/.test(t))).toEqual([]);
+      // The push went through before the process ended: its pull request is there, once.
+      const prs = await w.taskPullRequests();
+      expect(prs).toHaveLength(1);
+      expect((await second.client.task(w.ids.taskId)).task.prUrl).toBe(prs[0]?.htmlUrl);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+  }, 120_000);
 });
 
 // fixup-w8j-quit-wait (the review's blocking finding on W8i-cm-quitwait, area 3 review NB5): the

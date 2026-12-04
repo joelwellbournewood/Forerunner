@@ -976,7 +976,8 @@ and the process exits with the requested code even if a step hangs.
 `POST /shutdown` (U-018, ADR 0094; the desktop shell's Quit) takes the same path over HTTP,
 which works on Windows where a process started without a console gets no SIGTERM: the route
 stops every run and the processes those runs started (`kill.stop("all")`, no `kill.json`
-written), answers 202, and after `SHUTDOWN_DELAY_MS` calls `onShutdown` (`DaemonServerOptions`),
+written), answers 202, waits for what Quit finishes and for each stopped session to write its
+end (`quit-ends.ts`, below), and after `SHUTDOWN_DELAY_MS` calls `onShutdown` (`DaemonServerOptions`),
 which `fr daemon` wires to the bounded shutdown above (exit 0). Without `onShutdown` the route
 answers 409. Test: `shutdown-route.test.ts`.
 
@@ -13896,3 +13897,28 @@ it: a person's Stop of a dead session and another computer's session (server.ts)
 its work kept says so" and "a task a crash left with its work kept is named once"; the real-daemon
 "Quit during 'Being reviewed'" case (now also: no specialist call at the next Start) and
 review-hard-end.test.ts read the new words.
+
+**Quit writes the end of each session it stops before the process ends (w8j-carried-rest,
+W8j-quit-interrupted).** `daemon/quit-ends.ts`. `POST /shutdown` reads the work sessions it stops
+before `kill.stop` unregisters their runs (`sessionsQuitStops`: this install's agents' running,
+paused or planned rows of this device with a run registered here, an intake excluded, each with
+the scheduler's `activeStart` id); after `settled()` it waits for each to end
+(`endQuitStoppedSessions`: its row left running and its start no longer the agent's active one,
+at most `SESSION_END_AT_MOST_MS`, 8 s) before `SHUTDOWN_DELAY_MS` and `onShutdown`. One still
+open then is ended here as stopped by Quit (`endDeadSession` with `stopReason: "quit"`,
+`taskReasonForStop("quit")`, `quitEndSummary`: "Stopped: Forerunner was closed.", design §4.9,
+plus the tasks it put back and the kept-here sentence) and its `session.ended` event is emitted,
+so the restart's recovery finds nothing running. Before, the process was asked to end 100 ms
+after the push was through while the stopped session still wrote its end; `fr daemon`'s close
+closed the store under it, the row stayed running, and the restart said "Interrupted: Forerunner
+closed while this session ran." and posted "Your last session was interrupted when Forerunner
+closed." of a Quit (the bench: the process gone 0.5 s after GitHub took the push). "Interrupted"
+stays the words of a crash, a power cut and Quit now (the shell ends the process; nothing here
+runs). Tests: session-recovery.test.ts "w8j-carried-rest, wave 8: Quit writes the end of the
+session it stops" (a clean Quit whose run writes its end 0.6 s after the stop: the row is ended
+before `onShutdown`, the restart posts no interrupted Update; a run that never writes its end:
+ended here as stopped by Quit, its task ready with "Forerunner was closed"); real-daemon.test.ts
+"w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit" (the push held
+at GitHub, the session's end slowed by 1.5 s, the runtime closed at once on `onShutdown` as `fr
+daemon` does; after the restart the Last result, the Sessions row, the Inbox and the session's
+log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull request is open).

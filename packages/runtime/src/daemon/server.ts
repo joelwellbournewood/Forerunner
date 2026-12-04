@@ -221,6 +221,7 @@ import { planTaskViews } from "./plan-tasks.ts";
 import type { StartsWait } from "./project-status.ts";
 import { projectRepository } from "./pull-requests.ts";
 import { createQueueRoutes } from "./queue-routes.ts";
+import { endQuitStoppedSessions, quitEndDeps, sessionsQuitStops } from "./quit-ends.ts";
 import type { RestartRequestFile } from "./restart.ts";
 import {
   CANCEL_WAIT_EXPLAIN,
@@ -3022,12 +3023,26 @@ export function createDaemonApp(
     if (!onShutdown)
       return c.json({ code: "conflict", message: "this daemon cannot be stopped over HTTP" }, 409);
     rt.finishing.beginClosing();
+    // w8j-carried-rest (W8j-quit-interrupted): the sessions this Quit stops, read before the
+    // stop unregisters their runs. Each writes its end before the process ends (below); before,
+    // the process ended 100 ms after the push was through while the session still wrote its end,
+    // and the restart said "Interrupted: Forerunner closed while this session ran." of a Quit.
+    const quitEnds = quitEndDeps(rt);
+    const quitStops = await sessionsQuitStops(quitEnds).catch((e: unknown) => {
+      logger.warn("the sessions Quit stops were not read", { error: errorMessage(e) });
+      return [];
+    });
     const report = await rt.kill.stop("all", QUIT_REASON, { by: "quit" });
     const finishing = rt.finishing.now();
     logger.info("shutdown requested", { ...report, finishing });
     void (async () => {
       do {
         await rt.finishing.settled({ heldAtMostMs: HELD_AT_MOST_MS });
+        // Each session Quit stopped writes its end (at most SESSION_END_AT_MOST_MS; one still
+        // open then is ended here as stopped by Quit), so the restart says the person quit.
+        await endQuitStoppedSessions(quitEnds, quitStops).catch((e: unknown) => {
+          logger.warn("the sessions Quit stopped were not ended", { error: errorMessage(e) });
+        });
         await new Promise((resolve) => setTimeout(resolve, SHUTDOWN_DELAY_MS));
       } while (rt.finishing.now());
       if (finishing) logger.info("shutdown: what Quit waited for is done", { finishing });
