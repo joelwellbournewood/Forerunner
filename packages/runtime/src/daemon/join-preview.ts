@@ -1,5 +1,6 @@
 import { DEFAULT_SESSION_CAP_CHF, formatChf } from "@forerunner/billing";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
+import { budgetAt } from "@forerunner/state/budget-chf";
 import { isClosedRecord, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import { type StatusPlace, statusIssuePolicy } from "../loop/status-board-words.ts";
 import { moneyWords } from "../session/money-words.ts";
@@ -318,14 +319,16 @@ export function sessionBudgetWords(p: Pick<ProjectRow, "settings">, chfPerUsd: n
   return chfWords(DEFAULT_SESSION_CAP_CHF * 1_000_000);
 }
 
-/** A project's budget in all ("no project budget" for 0: only the monthly cap limits it). */
+/**
+ * A project's budget in all ("no project budget" for 0: only the monthly cap limits it).
+ * w8j-chf-budgets (W8j-chf-project): the CHF set, as set (`budgetAt`), at any rate.
+ */
 export function projectBudgetWords(
-  p: Pick<ProjectRow, "budget_usd_micro">,
+  p: Pick<ProjectRow, "budget_usd_micro" | "budget_chf_micro">,
   chfPerUsd: number,
 ): string {
-  return p.budget_usd_micro > 0
-    ? chfWords(Math.round(p.budget_usd_micro * chfPerUsd))
-    : "no project budget";
+  const at = budgetAt(p, chfPerUsd);
+  return at.usdMicro > 0 ? chfWords(at.chfMicro) : "no project budget";
 }
 
 /** Whether the project's link is a repository on the host (who merges applies only there). */

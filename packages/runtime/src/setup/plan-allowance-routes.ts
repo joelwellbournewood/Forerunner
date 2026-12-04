@@ -5,10 +5,12 @@ import type { Vault } from "@forerunner/vault";
 import { Hono } from "hono";
 import { updateSourceLimits } from "../wiring/billing-pick.ts";
 import {
+  configPlanAllowance,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
   type PlanAllowanceOrigin,
-  planAllowanceOf,
+  parsePlanUsdMonthly,
+  planAllowanceOfChf,
   resolvePlanAllowance,
 } from "./plan-allowance.ts";
 import { PlanAllowanceBody, type PlanAllowanceView } from "./types.ts";
@@ -20,10 +22,13 @@ import { configPath, readConfig, runSetup, SECRET_NAMES } from "./wizard.ts";
  * or `config.json`, none of which the installed app offers, so every install ran on the USD 50
  * default and a Max subscriber's work stopped early.
  *
- * The person enters CHF per month; the daemon converts at its rate of the day and stores USD,
- * as the runtime expects: `config.json`'s `subscription.planUsdMonthly` (what the next start
- * resolves) and the subscription billing row's `limits.planUsdMicro` (what the next pick and
- * the plan share read), so it takes effect at once and after a restart.
+ * The person enters CHF per month, and the CHF is what is kept (w8j-chf-budgets, ADR 0008's
+ * amendment of 2026-12-03): `config.json`'s `subscription.planChfMonthly` (what the next start
+ * resolves, at that day's rate) and the subscription billing row's `limits.planChfMicro` (the
+ * store builds `limits.planUsdMicro`, what the next pick and the plan share read, from it at the
+ * day's rate), so it takes effect at once and after a restart, and a later rate never changes
+ * the CHF the field shows. `planUsdMonthly` is written beside it at the day's rate for an
+ * earlier version that reads only the USD.
  *   GET  /settings/plan-allowance               -> PlanAllowanceView
  *   POST /settings/plan-allowance { chfMonthly } -> PlanAllowanceView
  */
@@ -52,6 +57,48 @@ const DEFAULT_STOP_SHARE = 0.95;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** The audit row a Settings save writes (below): the CHF typed, and the USD stored at the rate. */
+const PLAN_ALLOWANCE_TOOL = "settings.plan_allowance";
+const SAVED_CHF = /^chf_monthly: (\d+(?:\.\d+)?)$/;
+const SAVED_USD = /^usd_monthly: (\d+(?:\.\d+)?) at /;
+
+/**
+ * w8j-chf-budgets (the old-store check of 2026-12-04): an allowance an earlier version's Settings
+ * saved is in config.json as USD only (`planUsdMonthly`: the CHF typed at that day's rate), so
+ * at another rate the field read another CHF amount (CHF 160 saved at 0.80 read CHF 250.00 at
+ * 1.25). The CHF typed is in the save's audit row ("chf_monthly: 160", "usd_monthly: 200 at
+ * 0.8 CHF/USD"): when the newest save stored the USD config.json holds, its CHF is the
+ * allowance set, written to config.json as `planChfMonthly` (the daemon's start calls this
+ * before it resolves the allowance, so the billing row keeps the CHF too). A USD given another
+ * way (`fr setup --plan-usd-monthly`) matches no save and stays the USD given. Returns the
+ * subscription block written, or null when nothing changed.
+ */
+export async function fillPlanChfOfSettingsSave(deps: {
+  dirs: AppDirs;
+  store: Pick<StateStore, "auditLog">;
+  humanId: string;
+}): Promise<{ planUsdMonthly: number; planChfMonthly: number } | null> {
+  const config = readConfig(deps.dirs);
+  const subscription = config?.subscription;
+  if (!config || !subscription || subscription.planChfMonthly !== undefined) return null;
+  const usd = parsePlanUsdMonthly(subscription.planUsdMonthly);
+  if (usd === null) return null;
+  const saved = await deps.store.auditLog.latest({
+    humanId: deps.humanId,
+    tool: PLAN_ALLOWANCE_TOOL,
+    allowed: true,
+  });
+  const chf = Number(SAVED_CHF.exec(saved?.input_summary ?? "")?.[1]);
+  const savedUsd = Number(SAVED_USD.exec(saved?.result_summary ?? "")?.[1]);
+  if (!(chf > 0) || !(savedUsd > 0) || round2(savedUsd) !== round2(usd)) return null;
+  const filled = { planUsdMonthly: usd, planChfMonthly: round2(chf) };
+  writeFileSync(
+    configPath(deps.dirs),
+    `${JSON.stringify({ ...config, subscription: filled }, null, 2)}\n`,
+  );
+  return filled;
+}
+
 export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
   const app = new Hono();
   const overriding = (origin: PlanAllowanceOrigin) => origin === "option" || origin === "env";
@@ -63,18 +110,20 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
 
   async function view(): Promise<PlanAllowanceView> {
     const composed = deps.current();
+    const rate = deps.chfPerUsd();
     const inForce = overriding(composed.origin)
       ? composed
-      : resolvePlanAllowance([
-          { value: readConfig(deps.dirs)?.subscription?.planUsdMonthly, origin: "config" },
-        ]);
-    const rate = deps.chfPerUsd();
+      : resolvePlanAllowance([configPlanAllowance(readConfig(deps.dirs)?.subscription, rate)]);
     const row = await subscriptionRow();
     const cap = row?.limits.planShareCap;
     return {
       subscription: await deps.vault.has(SECRET_NAMES.anthropicOauth),
-      usdMonthly: inForce.usdMonthly,
-      chfMonthly: round2(inForce.usdMonthly * rate),
+      usdMonthly: round2(inForce.usdMonthly),
+      // w8j-chf-budgets: the CHF set, as set; an allowance given in USD at the day's rate.
+      chfMonthly:
+        inForce.chfMicro !== undefined
+          ? inForce.chfMicro / 1_000_000
+          : round2(inForce.usdMonthly * rate),
       chfPerUsd: rate,
       origin: inForce.origin,
       overridden: overriding(composed.origin),
@@ -108,14 +157,15 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
       );
     }
     const rate = deps.chfPerUsd();
-    const usd = round2(parsed.data.chfMonthly / rate);
-    if (!(usd > 0)) {
+    // w8j-chf-budgets: the CHF typed is the value kept; its USD at the day's rate.
+    const next = planAllowanceOfChf(round2(parsed.data.chfMonthly), rate, "config");
+    const usd = round2(next.usdMonthly);
+    if (!(usd > 0) || !(next.chfMicro && next.chfMicro > 0)) {
       return c.json(
         { code: "validation", message: "The allowance is too small to store.", details: {} },
         400,
       );
     }
-    const next = planAllowanceOf(usd, "config");
     // config.json: what the next start resolves (created as `fr setup` would when missing).
     if (!readConfig(deps.dirs)) {
       await runSetup(deps.vault, {
@@ -131,7 +181,14 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
     if (config) {
       writeFileSync(
         configPath(deps.dirs),
-        `${JSON.stringify({ ...config, subscription: { planUsdMonthly: usd } }, null, 2)}\n`,
+        `${JSON.stringify(
+          {
+            ...config,
+            subscription: { planUsdMonthly: usd, planChfMonthly: next.chfMicro / 1_000_000 },
+          },
+          null,
+          2,
+        )}\n`,
       );
     }
     // The billing row: what the next pick and the plan share read, so it applies at once.
@@ -141,8 +198,14 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
       await updateSourceLimits(deps.store, row.id, (limits) => ({
         ...limits,
         planUsdMicro: next.usdMicro,
-        // L4-creds-1: the shares worked out with the earlier allowance stop counting from now.
-        ...(limits.planUsdMicro !== next.usdMicro
+        planChfMicro: next.chfMicro ?? 0,
+        // L4-creds-1: the shares worked out with the earlier allowance stop counting from now
+        // (w8j-chf-budgets: a change of the CHF set; the same CHF saved again is none).
+        ...((
+          limits.planChfMicro !== undefined
+            ? limits.planChfMicro !== next.chfMicro
+            : limits.planUsdMicro !== next.usdMicro
+        )
           ? { planAllowanceSetAt: deps.clock.nowIso() }
           : {}),
       }));
@@ -150,7 +213,7 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
     const changeLine = deps.onRaised ? await deps.onRaised().catch(() => null) : null;
     await deps.store.auditLog
       .append({
-        tool: "settings.plan_allowance",
+        tool: PLAN_ALLOWANCE_TOOL,
         allowed: true,
         human_id: deps.humanId,
         input_summary: `chf_monthly: ${parsed.data.chfMonthly}`,

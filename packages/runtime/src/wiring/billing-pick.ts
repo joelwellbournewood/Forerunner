@@ -100,7 +100,12 @@ export async function seedBillingSources(
         kind: "subscription",
         label: "Claude subscription",
         credential_ref: SECRET_NAMES.anthropicOauth,
-        limits: { planShareCap: SEEDED_PLAN_SHARE_CAP, planUsdMicro: allowance.usdMicro },
+        limits: {
+          planShareCap: SEEDED_PLAN_SHARE_CAP,
+          planUsdMicro: allowance.usdMicro,
+          // w8j-chf-budgets: the CHF set in Settings is the value kept (the store builds the USD).
+          ...(allowance.chfMicro ? { planChfMicro: allowance.chfMicro } : {}),
+        },
         enabled: true,
         priority: 1,
       }),
@@ -109,11 +114,23 @@ export async function seedBillingSources(
     // A human-set allowance wins over the row; the default only fills a row that has none
     // (a value edited on the row itself stands).
     const current = subscription.limits.planUsdMicro;
+    const currentChf = subscription.limits.planChfMicro;
     const hasOwn = typeof current === "number" && current > 0;
-    const next = allowance.origin !== "default" || !hasOwn ? allowance.usdMicro : current;
-    if (next !== current) {
+    const set = allowance.origin !== "default" || !hasOwn;
+    // w8j-chf-budgets: an allowance set in CHF keeps its CHF on the row; one given in USD (a
+    // flag, the environment, the default) drops a CHF an earlier Settings save left, so the
+    // USD given is the one in force.
+    if (
+      set &&
+      (allowance.usdMicro !== current || (allowance.chfMicro ?? null) !== (currentChf ?? null))
+    ) {
+      const { planChfMicro: _chf, ...rest } = subscription.limits;
       const patched = await store.billingSource.patch(subscription.id, {
-        limits: { ...subscription.limits, planUsdMicro: next },
+        limits: {
+          ...rest,
+          planUsdMicro: allowance.usdMicro,
+          ...(allowance.chfMicro ? { planChfMicro: allowance.chfMicro } : {}),
+        },
       });
       existing[existing.indexOf(subscription)] = patched;
     }

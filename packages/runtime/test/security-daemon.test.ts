@@ -304,7 +304,8 @@ describe("security: local daemon", () => {
     const created = await json(
       await req("/projects", {
         method: "POST",
-        body: JSON.stringify({ name: "Budgeted", goal: "g", budgetUsdMicro: 1_000_000 }),
+        // W8j-chf-tests: a budget set as the CHF the person types (CHF 0.80), as the app sends it.
+        body: JSON.stringify({ name: "Budgeted", goal: "g", budgetChfMicro: 800_000 }),
       }),
     );
     const projectId = String(created.id);

@@ -101,7 +101,8 @@ describe("Settings", () => {
       ),
     ).toEqual({
       key: "handover",
-      value: { enabled: true, day: 2, time: "08:00", budget_usd: 5 },
+      // w8j-chf-budgets: the CHF typed is sent beside the USD and is the cap kept.
+      value: { enabled: true, day: 2, time: "08:00", budget_usd: 5, budget_chf: 4 },
       project: "proj_atlas",
     });
     // A half-filled seed is not sent (the daemon would refuse it).
@@ -146,7 +147,8 @@ describe("Settings", () => {
       ),
     ).toEqual({
       key: "calibration",
-      value: { enabled: false, day: 1, time: "06:00", budget_usd: 10, tier: 1 },
+      // w8j-chf-budgets: the CHF typed is sent beside the USD and is the cap kept.
+      value: { enabled: false, day: 1, time: "06:00", budget_usd: 10, budget_chf: 8, tier: 1 },
     });
     // A time that is not HH:MM is not sent.
     expect(

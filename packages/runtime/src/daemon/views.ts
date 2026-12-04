@@ -26,6 +26,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { budgetAt } from "@forerunner/state/budget-chf";
 import { isClosedRecord, MERGED_THROUGH, throughNumberOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
@@ -350,7 +351,8 @@ export async function projectCard(
     health,
     needsYou,
     spend: money(spend.usd_micro, chfPerUsd),
-    budget: money(p.budget_usd_micro, chfPerUsd),
+    // w8j-chf-budgets: the CHF set, and the USD it allows at the day's rate.
+    budget: budgetAt(p, chfPerUsd),
     waitingOnYou: waiting,
     latestCriticGrade: latest?.grade ?? null,
     lastSessionAt: last?.ended_at ?? null,
@@ -734,7 +736,8 @@ export function taskView(
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
-    budget: money(t.budget_usd_micro, chfPerUsd),
+    // w8j-chf-budgets (W8j-chf-task): the CHF set, and the USD it allows at the day's rate.
+    budget: budgetAt(t, chfPerUsd),
     estimate: money(t.est_cost_usd_micro, chfPerUsd),
     actual: money(t.actual_cost_usd_micro, chfPerUsd),
     spent: money(extra.spentUsdMicro ?? t.actual_cost_usd_micro, chfPerUsd),

@@ -38,7 +38,8 @@ export function taskSubject(task: TaskRow): CardSubject {
       priority: String(task.priority),
       waits_for: JSON.stringify([...(task.depends_on ?? [])].sort()),
       specialist: task.specialist ?? "",
-      budget: String(task.budget_usd_micro ?? 0),
+      // w8j-chf-budgets: the CHF set (the USD it allows moves with the day's rate).
+      budget: String(task.budget_chf_micro || task.budget_usd_micro || 0),
     },
   };
 }

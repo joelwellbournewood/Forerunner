@@ -8,6 +8,8 @@ import {
 } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRow, JsonObject, ProjectRow } from "@forerunner/state";
+// The subpath: the UI bundles this module (its fake daemon), and the package root loads node:sqlite.
+import { budgetAt } from "@forerunner/state/budget-chf";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import { describeUntil, isIsoInstant, windowAdjective } from "../time.ts";
@@ -247,13 +249,12 @@ async function describe(p: BudgetSetParams, ctx: CommandContext): Promise<Budget
   } else {
     resolved = await resolveProject(ctx, p.project);
     if (p.scope === "project") {
-      const chfStored = resolved.project.settings[PROJECT_BUDGET_CHF_KEY];
+      // w8j-chf-budgets (W8j-chf-project): the budget is its CHF figure (the project row's
+      // `budget_chf_micro`, migration 0012), its USD what that allows at the day's rate.
+      const at = budgetAt(resolved.project, rate);
       old = {
-        usdMicro: resolved.project.budget_usd_micro,
-        chfMicro:
-          typeof chfStored === "number"
-            ? chfStored
-            : usdToChfMicro(resolved.project.budget_usd_micro, rate),
+        usdMicro: at.usdMicro,
+        chfMicro: at.chfMicro,
         origin: "project",
         expiresAt: null,
       };
@@ -419,13 +420,16 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     }
     const project = (d.resolved as ResolvedProject).project;
     if (p.scope === "project") {
-      const prevChf = project.settings[PROJECT_BUDGET_CHF_KEY];
+      // w8j-chf-budgets (W8j-chf-project): the CHF set is the stored figure (the row's
+      // `budget_chf_micro`); the USD beside it is what it allows at today's rate, rebuilt as the
+      // row is read. The settings pair (W8i) is kept for a reader of an older version.
       const settings: JsonObject = {
         ...project.settings,
         [PROJECT_BUDGET_CHF_KEY]: d.next.chfMicro,
       };
       await ctx.store.project.update(project.id, project.version, {
         budget_usd_micro: d.next.usdMicro,
+        budget_chf_micro: d.next.chfMicro,
         settings,
         ...author,
       });
@@ -435,7 +439,7 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
           scope: "project",
           project_id: project.id,
           budget_usd_micro: project.budget_usd_micro,
-          budget_chf_micro: typeof prevChf === "number" ? prevChf : null,
+          budget_chf_micro: project.budget_chf_micro,
         },
         after: {
           scope: "project",
@@ -531,7 +535,13 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
     const raise = (restored: number, current: number): Risk =>
       restored <= current ? "low" : restored > ceiling.usdMicro ? "high" : "medium";
     if (b.scope === "project") {
-      const restored = typeof b.budget_usd_micro === "number" ? b.budget_usd_micro : 0;
+      // w8j-chf-budgets: the budget it puts back at today's rate, against what it allows now.
+      const restored =
+        typeof b.budget_chf_micro === "number" && b.budget_chf_micro > 0
+          ? chfToUsdMicro(b.budget_chf_micro, await rateOf(ctx))
+          : typeof b.budget_usd_micro === "number"
+            ? b.budget_usd_micro
+            : 0;
       return raise(restored, project.budget_usd_micro);
     }
     const current = await sessionBudgetOf(project, ctx);
@@ -573,8 +583,11 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
       if (typeof b.budget_chf_micro === "number")
         settings[PROJECT_BUDGET_CHF_KEY] = b.budget_chf_micro;
       else delete settings[PROJECT_BUDGET_CHF_KEY];
+      // w8j-chf-budgets: the CHF it had comes back (a change made before 0012 kept the USD alone,
+      // whose CHF the store stores at today's rate).
       await ctx.store.project.update(project.id, project.version, {
         budget_usd_micro: typeof b.budget_usd_micro === "number" ? b.budget_usd_micro : 0,
+        ...(typeof b.budget_chf_micro === "number" ? { budget_chf_micro: b.budget_chf_micro } : {}),
         settings,
         ...author,
       });

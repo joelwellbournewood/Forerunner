@@ -626,7 +626,6 @@ export function TasksTab({
         open={newOpen}
         onClose={() => setNewOpen(false)}
         projectId={projectId}
-        reference={reference}
         defaultRiskTier={defaultRiskTier}
         onCreated={(r) => changed(r)}
       />

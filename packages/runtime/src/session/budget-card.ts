@@ -467,11 +467,23 @@ export async function syncBudgetStopAnswers(deps: {
           session || outer
             ? task.budget_usd_micro
             : Math.max(task.budget_usd_micro, task.actual_cost_usd_micro) + more;
+        // w8j-chf-budgets (W8j-chf-task): the budget is kept as CHF; it grows by the CHF the card
+        // named ("CHF 1.00 more", at the card's rate), from the CHF set (or from what it spent,
+        // past it), so the CHF the person agreed to holds when the rate moves.
+        const budgetChf =
+          session || outer
+            ? task.budget_chf_micro
+            : (task.budget_usd_micro >= task.actual_cost_usd_micro && task.budget_chf_micro > 0
+                ? task.budget_chf_micro
+                : usdToChfMicro(
+                    Math.max(task.budget_usd_micro, task.actual_cost_usd_micro),
+                    rate,
+                  )) + usdToChfMicro(more, rate);
         // OP-4: the person's note with Continue reaches the next brief, as a task note does.
         const note = answerNote(row.answer);
         await store.transaction(async (tx) => {
-          if (budget !== task.budget_usd_micro)
-            await tx.task.patch(task.id, { budget_usd_micro: budget });
+          if (budget !== task.budget_usd_micro || budgetChf !== task.budget_chf_micro)
+            await tx.task.patch(task.id, { budget_usd_micro: budget, budget_chf_micro: budgetChf });
           const fresh = await tx.task.mustGet(task.id);
           await tx.task.transition(
             fresh.id,

@@ -85,6 +85,7 @@ import { errorMessage, join, log, SimulatedClock } from "@forerunner/platform";
 import {
   AllowAllCaps,
   CriticLoop,
+  defaultSessionCapUsdMicro,
   EnforcementHooks,
   KillSwitch,
   keptContinuationOf,
@@ -151,8 +152,15 @@ const logger = log("scenario-world");
 
 /** Default start: midnight in Zurich on Tuesday 3 November 2026 (23:00Z the day before). */
 export const DEFAULT_SCENARIO_START = "2026-11-02T23:00:00Z";
-/** Default session cap: CHF 5 at 0.8 CHF per USD, the spec's default. */
-export const DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000;
+/**
+ * Default session cap: the spec's CHF 5.00 at the world's rate (W8i-rw-e2eusd: built with
+ * `defaultSessionCapUsdMicro`, the daemon's one helper, never a USD constant); this is it at the
+ * default 0.80 CHF per USD. A world at another rate (`chfPerUsd`) builds its own.
+ */
+export const DEFAULT_SCENARIO_CHF_PER_USD = 0.8;
+export const DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = defaultSessionCapUsdMicro(
+  DEFAULT_SCENARIO_CHF_PER_USD,
+);
 /** Real-time bound on a hold or an event wait, so a broken scenario fails instead of hanging. */
 export const DEFAULT_HOLD_TIMEOUT_MS = 60_000;
 
@@ -196,6 +204,11 @@ export interface ScenarioWorldOptions {
   project?: ScenarioProjectInput;
   /** Session cap when a session is started without one (and no project setting applies). */
   sessionCapUsdMicro?: number;
+  /**
+   * W8i-rw-e2eusd: the day's rate, CHF per USD (default 0.80): the store builds every budget's
+   * USD from its CHF at it, and the default session cap is CHF 5.00 at it.
+   */
+  chfPerUsd?: number;
   /** Caps of the in-process specialists (registry prompt and caps, the file tools). */
   specialist?: { maxTurns?: number; maxBudgetUsdMicro?: number; timeoutMs?: number };
   /** Scheduler tick (simulated ms); `advanceTo` moves the clock in these steps. Default 60 s. */
@@ -237,6 +250,11 @@ export interface ScenarioTaskInput {
   priority?: number;
   estimateUsdMicro?: number;
   budgetUsdMicro?: number;
+  /**
+   * W8j-chf-tests: the task's budget as the person sets it, in micro-CHF (the stored value; the
+   * store builds its USD at the world's rate). Wins over `budgetUsdMicro`.
+   */
+  budgetChfMicro?: number;
   dependsOn?: string[];
 }
 
@@ -554,7 +572,8 @@ function withDefaults(
 export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<ScenarioWorld> {
   const clock = new SimulatedClock(opts.start ?? DEFAULT_SCENARIO_START);
   const holdTimeoutMs = opts.holdTimeoutMs ?? DEFAULT_HOLD_TIMEOUT_MS;
-  const store = await openStore({ url: "sqlite::memory:", clock });
+  const rate = opts.chfPerUsd ?? DEFAULT_SCENARIO_CHF_PER_USD;
+  const store = await openStore({ url: "sqlite::memory:", clock, chfPerUsd: () => rate });
   const root = await mkdtemp(join(tmpdir(), "fr-scenario-"));
   const registry = loadRegistry(resolveRegistryDir().dir);
   const provider = new FakeProvider({
@@ -566,7 +585,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
   });
   const gated = new GatedProvider(provider, holdTimeoutMs);
   const providers = new ProviderRegistry().register(gated);
-  const ports = statePorts(store, { chfPerUsd: () => 0.8 });
+  const ports = statePorts(store, { chfPerUsd: () => rate });
 
   // People (W8f-left-45, D9): J's store holds J alone, with one principal agent per install of
   // J's and one critic agent per install (spec H.1); M is another person on GitHub only.
@@ -705,7 +724,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
     resolve: (e: ScenarioEvent) => void;
   }[] = [];
   const planners = new Map<string, ScenarioPlanner>();
-  const sessionCap = opts.sessionCapUsdMicro ?? DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO;
+  const sessionCap = opts.sessionCapUsdMicro ?? defaultSessionCapUsdMicro(rate);
   const tickMs = opts.schedulerTickMs ?? 60_000;
 
   const specialistSpec = (name: string): SpecialistSpec | undefined => {
@@ -1017,7 +1036,9 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
         status: "ready",
         priority: input.priority ?? 5,
         depends_on: input.dependsOn ?? [],
-        budget_usd_micro: input.budgetUsdMicro ?? 1_000_000,
+        ...(input.budgetChfMicro !== undefined
+          ? { budget_chf_micro: input.budgetChfMicro }
+          : { budget_usd_micro: input.budgetUsdMicro ?? 1_000_000 }),
         est_cost_usd_micro: input.estimateUsdMicro ?? 50_000,
         actual_cost_usd_micro: 0,
         attempt: 0,

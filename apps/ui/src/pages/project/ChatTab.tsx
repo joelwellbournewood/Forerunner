@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import type { TaskView } from "../../api/client.ts";
 import { Conversation } from "../../components/Conversation.tsx";
 import { buttonClassName } from "../../components/ui.tsx";
-import type { MoneyLike } from "../../lib/money.ts";
 import { NewTaskDialog, seedFromMessage, type TaskSeed } from "./NewTaskDialog.tsx";
 
 /**
@@ -13,12 +12,10 @@ import { NewTaskDialog, seedFromMessage, type TaskSeed } from "./NewTaskDialog.t
  */
 export function ChatTab({
   projectId,
-  reference,
   defaultRiskTier,
   closed = null,
 }: {
   projectId: string;
-  reference?: MoneyLike;
   /** The project card's default tier for a new task, named on the dialog's default option. */
   defaultRiskTier?: number;
   /**
@@ -84,7 +81,6 @@ export function ChatTab({
         onClose={() => setSeed(null)}
         projectId={projectId}
         seed={seed}
-        reference={reference}
         defaultRiskTier={defaultRiskTier}
         onCreated={(task) => setCreated(task)}
       />

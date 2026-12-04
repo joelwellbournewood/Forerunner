@@ -183,6 +183,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         default: false,
       }),
       bool("active", "False when archived or paused for scheduling purposes.", { default: true }),
+      money(
+        "budget_chf_micro",
+        "The project budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget.",
+        { default: 0 },
+      ),
     ],
     indexes: [{ columns: ["name"], unique: true }, { columns: ["status"] }],
   },
@@ -240,6 +245,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         "claimed_device",
         "Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011.",
         { nullable: true },
+      ),
+      money(
+        "budget_chf_micro",
+        "The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own.",
+        { default: 0 },
       ),
     ],
     indexes: [

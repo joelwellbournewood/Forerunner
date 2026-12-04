@@ -840,6 +840,8 @@ async function runTogether(p: ProjectJoinParams, ctx: CommandContext) {
         stage: from.stage,
         status: "active",
         budget_usd_micro: from.budget_usd_micro,
+        // w8j-chf-budgets: the CHF set travels with it, so the copy keeps the same budget.
+        budget_chf_micro: from.budget_chf_micro,
         autonomy_level: from.autonomy_level,
         summary_cache: {},
         data_assets: [],

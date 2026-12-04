@@ -2535,7 +2535,11 @@ says so in a comment and in `gates.md`.
 ### The world
 
 `tests/e2e/src/scenario-world.ts`, `scenarioWorld(options)`; its API is documented at the top
-of the file. What it assembles, and why this way (w8g-journey-tail, 2026-12-01, W8f-left-45: the
+of the file. Its rate is option `chfPerUsd` (default 0.80; w8j-chf-budgets, W8i-rw-e2eusd): the
+store and the ports use it, and a session started without a budget gets
+`defaultSessionCapUsdMicro(rate)`, CHF 5.00 at that rate (`DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO`
+is that at 0.80). `addTask` takes `budgetChfMicro`, the stored value. Scenario 5 runs once more in
+a world at 1.25. What it assembles, and why this way (w8g-journey-tail, 2026-12-01, W8f-left-45: the
 store now holds J alone, the project's `settings.members` is what the app writes when J's install
 creates it, Alice, and the second install is J's own laptop, option `laptop`, `world.laptop`; M is
 a GitHub account, `world.other`; the paragraph below names the two-person world it replaced, and

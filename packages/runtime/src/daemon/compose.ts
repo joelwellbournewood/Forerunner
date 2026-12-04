@@ -373,11 +373,13 @@ import { fileFiredKeys, Scheduler, type StartRequest, startByOf } from "../sessi
 import { readInstallRecord } from "../setup/install-record.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import {
+  configPlanAllowance,
   describePlanAllowance,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
   resolvePlanAllowance,
 } from "../setup/plan-allowance.ts";
+import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
 import { repoHostsFor } from "../sources/locators.ts";
@@ -1287,7 +1289,9 @@ export interface RuntimeApp {
    * w8i-redo-minor-b (W8i-tc-tidy NB7): runs `fn` as one read of the store: the estimates are
    * refreshed at its first start check, plan card or reader and not again inside it (the daemon
    * wraps each GET in it). Before, GET /inbox refreshed them once for its plan cards and once per
-   * card's start check on every poll, and GET /kill once per stopped project.
+   * card's start check on every poll, and GET /kill once per stopped project. The read ends when
+   * `fn` settles (w8j-chf-budgets, W8i-mb-estscope): an SSE stream's body or a timer it started
+   * runs on after the answer and refreshes for itself.
    */
   oneEstimateRead: <T>(fn: () => Promise<T>) => Promise<T>;
   /**
@@ -1825,7 +1829,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const clock = opts.clock ?? systemClock;
   const defaultStateUrl = `sqlite:${join(dirs.data, "state.sqlite")}`;
   const stateUrl = opts.stateUrl ?? env.FORERUNNER_STATE_URL ?? config?.stateUrl ?? defaultStateUrl;
-  const store = await openStore({ url: stateUrl, clock });
+  // w8f-words-fake (W8h-st5-capshown): the configured rate until the rate source answers (before,
+  // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
+  let lastRate = configuredChfPerUsd(opts, env);
+  const chfPerUsd = () => lastRate;
+  // w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the store reads every project and task
+  // budget at the day's rate: each row's USD is built from the CHF the person set.
+  const store = await openStore({ url: stateUrl, clock, chfPerUsd });
   // Private memory stays on this PC (spec "never leave that PC", ADR 0002): next to a shared
   // state the agent_private scope lives in a local index; the shared store never sees it.
   const indexUrl =
@@ -2125,10 +2135,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // calls are booked to the source that paid, which the routed provider (below) chooses.
   // The plan allowance (`limits.planUsdMicro`): the option, the environment, config.json,
   // else the default, so the plan share cap is never silently absent.
-  const planAllowance = resolvePlanAllowance([
+  // w8j-chf-budgets: config.json's CHF set in Settings at the day's rate when there is one.
+  // `let`: Settings changes it while the daemon runs (`billing.planAllowance` below), and a
+  // credential saved later seeds its row with the allowance in force then, not this one.
+  // The old-store check (2026-12-04): an allowance an earlier version's Settings kept as USD
+  // only gets the CHF that save typed back in config.json first (`fillPlanChfOfSettingsSave`).
+  const filledPlanChf = await fillPlanChfOfSettingsSave({ dirs, store, humanId: human.id }).catch(
+    (e: unknown) => {
+      logger.warn("plan allowance CHF not filled", { error: errorMessage(e) });
+      return null;
+    },
+  );
+  let planAllowance = resolvePlanAllowance([
     { value: opts.billing?.planUsdMonthly, origin: "option" },
     { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
-    { value: config?.subscription?.planUsdMonthly, origin: "config" },
+    configPlanAllowance(
+      filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
+      lastRate,
+    ),
   ]);
   const billingRows = await seedBillingSources({
     store,
@@ -2320,10 +2344,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   if (criticProvider) criticProviders.register(criticProvider);
   const sdkHostCommands = sdkHostCommandsEnabled(env, opts.billing?.hostCommands);
   const rates = opts.rates ?? new FixedRateSource(configuredChfPerUsd(opts, env));
-  // w8f-words-fake (W8h-st5-capshown): the configured rate until the rate source answers (before,
-  // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
-  let lastRate = configuredChfPerUsd(opts, env);
-  const chfPerUsd = () => lastRate;
   /**
    * w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the session cap a project's
    * settings give now, in USD micro-units: the CHF figure set (an override, the project's
@@ -2840,9 +2860,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * priced. A failure is logged; the figures then stay as they were.
    */
   // w8i-redo-minor-b (W8i-tc-tidy NB7): one refresh per read (a GET), whatever it prices.
-  const estimateReads = new AsyncLocalStorage<{ refreshed?: Promise<void> }>();
+  // w8j-chf-budgets (W8i-mb-estscope): the read ends with its answer. What the GET starts
+  // inherits the AsyncLocalStorage store (an SSE stream's body, which Hono runs on after it
+  // answers; a timer set during it): such work reads later and refreshes for itself. Before, a
+  // stream left open priced every later frame from the refresh made when it opened.
+  const estimateReads = new AsyncLocalStorage<{ refreshed?: Promise<void>; answered?: boolean }>();
   const refreshEstimates = async (): Promise<void> => {
-    const read = estimateReads.getStore();
+    const inRead = estimateReads.getStore();
+    const read = inRead && !inRead.answered ? inRead : undefined;
     if (read?.refreshed) return read.refreshed;
     const refreshed = (async () => {
       try {
@@ -2854,7 +2879,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (read) read.refreshed = refreshed;
     return refreshed;
   };
-  const oneEstimateRead = <T>(fn: () => Promise<T>): Promise<T> => estimateReads.run({}, fn);
+  const oneEstimateRead = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const read: { refreshed?: Promise<void>; answered?: boolean } = {};
+    try {
+      return await estimateReads.run(read, fn);
+    } finally {
+      read.answered = true;
+    }
+  };
 
   // Git host and the PR executor.
   const ghToken = await vault.get(SECRET_NAMES.github);
@@ -4319,7 +4351,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // It runs as the critic agent (CalibrationJob), and only with a model to run it (ADR 0102).
     criticAgentId: criticAgent.id,
     modelAvailable: () => provider !== null,
-    settings: async () => calibrationSettingsOf((await store.human.mustGet(human.id)).notify_prefs),
+    settings: async () =>
+      calibrationSettingsOf((await store.human.mustGet(human.id)).notify_prefs, chfPerUsd()),
     // The once-a-month check is the human's local month, as the schedule's (ADR 0060).
     timezone: async () => (await store.human.mustGet(human.id)).timezone,
     // Its row made and ended: the bar shows it while it runs and takes it away after.
@@ -4349,6 +4382,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const handoverJob = new HandoverJob({
     store,
+    // w8j-chf-budgets: the run's cap set in CHF is read at the day's rate.
+    chfPerUsd,
     // The fresh agent's memory is checked where private rows live (the index, ADR 0083).
     lessons: memory.ctx.repo,
     clock,
@@ -5366,7 +5401,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     calibration: async (sessionId) => {
       const h = await store.human.get(human.id).catch(() => undefined);
-      const budget = calibrationSettingsOf(h?.notify_prefs).budgetUsdMicro;
+      const budget = calibrationSettingsOf(h?.notify_prefs, chfPerUsd()).budgetUsdMicro;
       // The credential its calls run on: the one its booked calls used, else the loop's source.
       const paid = (await store.costLedger.sumsBySessionAndSource([sessionId]).catch(() => []))
         .filter((r) => r.sourceKind)
@@ -7474,7 +7509,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       pick: taskBilling,
       sdk: sdkDriver,
       hostCommands: sdkHostCommands,
-      planAllowance,
+      get planAllowance() {
+        return planAllowance;
+      },
+      set planAllowance(a: PlanAllowance) {
+        planAllowance = a;
+      },
       waits: credentialWaits,
     },
     chfPerUsd,

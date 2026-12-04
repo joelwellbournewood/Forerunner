@@ -13296,6 +13296,14 @@ plan cards and once more per card's start check on every poll, and GET /kill onc
 project. A write is never in such a scope, so a Redo is folded by the next GET. Test: real-daemon
 'one GET refreshes the estimates once' (two plan cards: 1, before 3; two stopped projects: 1,
 before 2; the next GET folds again).
+w8j-chf-budgets (W8i-mb-estscope): the read ends with its answer. What a GET starts inherits its
+`AsyncLocalStorage` store: an SSE stream's body (Hono's `streamSSE` answers at once and runs the
+body on) and a timer set during it. Such work reads later, and it reused the fold made when the
+GET answered: a stream left open priced every later frame from the estimates as they stood when it
+opened. `oneEstimateRead` marks its scope answered when `fn` settles, and `refreshEstimates` shares
+a fold only inside an unanswered scope. Test: test/estimate-read-scope.test.ts (a route added to
+the daemon's app, behind its token check and GET wrapper: an SSE stream open across a change
+folds again for its next frame, before 1 fold; a timer set during a GET folds for itself).
 
 **The offer names who worked on the repository and their last day (W8e-left-68 b).**
 `activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the
@@ -13426,6 +13434,40 @@ its USD amount. Tests: real-daemon.test.ts 'a project's session budget set at CH
 started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
 test/session-cap-rate.test.ts. The project budget, task budgets, plan share and wrap-up line are
 not built this way yet (listed in the area's report).
+
+**Every budget the person sets is the CHF set (w8j-chf-budgets, 2026-12-03; ADR 0008's amendment of
+2026-12-03).** compose opens the store with `chfPerUsd` (the daemon's rate), so the project, task
+and billing source repositories build each budget's USD from its CHF as a row is read; the
+planner, the runner, the caps hook, the budget card and the views read that pair (`budgetAt`).
+POST /projects, POST /projects/:id/tasks and PUT /tasks/:id take `budgetChfMicro` (wins over
+`budgetUsdMicro`). The plan allowance resolves through `configPlanAllowance(subscription, rate)`:
+`config.json`'s `planChfMonthly` at the day's rate, else its `planUsdMonthly`
+(`planAllowanceOfChf`; the billing object's `planAllowance` is a getter, the route sets it).
+`seedBillingSources` writes `planChfMicro` beside `planUsdMicro`. A monthly job's run cap is
+`jobBudgetUsdMicro(settings, rate)` (jobs/calibration.ts): `budget_chf` at the rate, else
+`budget_usd`; `calibrationSettingsOf` and `handoverSettingsOf` take the rate, and settings-view
+shows a stored `budget_chf` as set. The wrap-up line follows: a run's cap is its budget's USD at
+the rate, so `budgetLineWords` reads back the CHF set and `wrapUpText`'s share is the share of
+the CHF. The Start dialog's session budget (`budgetUsdMicro` on POST /sessions) stays USD, used
+at once. The index re-exports `defaultSessionCapUsdMicro` for callers without the billing package.
+Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 (project and
+task budgets, old-store restarts, the allowance, a job's run cap), test/budget-pause.test.ts ("the
+wrap-up line follows the budget's CHF"), test/plan-allowance-route.test.ts.
+
+**A store an earlier version wrote reads the CHF set (w8j-chf-budgets, the old-store check of
+2026-12-04; ADR 0008's amendment of 2026-12-04).** The earlier version's Settings kept a job's run
+cap and the allowance as USD only, so at 1.25 they read CHF 9.38 (set 6), CHF 6.25 (set 4) and CHF
+250.00 (set 160). `jobRunChf(settings)` (jobs/calibration.ts) is a job's run cap as the CHF set:
+`budget_chf`, else a `budget_usd` alone at 0.80 (`BUDGET_FILL_CHF_PER_USD`, migration 0012's rate);
+`jobBudgetUsdMicro` and settings-view's `withRunChf` both read it, so Settings and the run's cap
+agree. `fillPlanChfOfSettingsSave` (setup/plan-allowance-routes.ts) runs in compose before the
+allowance is worked out: config.json with `planUsdMonthly` and no `planChfMonthly`, and a newest
+`settings.plan_allowance` audit row that stored that USD, gets the CHF that save typed
+(`planChfMonthly`); the billing row then keeps `planChfMicro` (`seedBillingSources`) and
+`planAllowanceSetAt` stays. A USD given another way matches no save and stays the USD given.
+Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF
+the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved reads the
+CHF typed".
 
 **The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
 compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:

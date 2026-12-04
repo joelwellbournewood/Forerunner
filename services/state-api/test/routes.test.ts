@@ -921,3 +921,55 @@ describe("state service routes", () => {
     }
   });
 });
+
+/**
+ * w8j-chf-budgets, wave 8 (W8j-chf-project, W8j-chf-task; ADR 0008's amendment of 2026-12-03):
+ * the phone reads a project's and a task's budget from the state service. A budget is the CHF the
+ * person set; what it allows in USD follows the rate. Before, the views converted the stored USD
+ * at the service's rate: a project budget set as CHF 40.00 at 0.80 read CHF 62.50 once the
+ * ledger's rate was 1.25, and a task budget of CHF 2.00 read CHF 3.13.
+ */
+describe("w8j-chf-budgets, wave 8: the phone's budgets are the CHF set", () => {
+  let h: Harness;
+  let phone: DeviceClient;
+  beforeEach(async () => {
+    h = await harness();
+    phone = await h.pairDevice(h.seed.ada.id);
+  });
+  afterEach(() => h.close());
+
+  it("at a ledger rate of 1.25, GET /projects and GET /tasks/:id say the CHF set and the USD it allows", async () => {
+    await h.store.project.patch(h.seed.project.id, {
+      budget_chf_micro: 40_000_000,
+      budget_usd_micro: 50_000_000,
+    });
+    const task = (await h.store.task.forProject(h.seed.project.id))[0];
+    if (!task) throw new Error("the seed has a task");
+    await h.store.task.patch(task.id, { budget_chf_micro: 2_000_000, budget_usd_micro: 2_500_000 });
+    await h.store.costLedger.record({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "api",
+      usd_micro: 100_000,
+      chf_micro: 125_000,
+      rate_chf_per_usd: 1.25,
+      model: "fake-haiku",
+    });
+    const card = (
+      await json<{ projects: { budget: { usdMicro: number; chfMicro: number } }[] }>(
+        await phone.get("/projects"),
+      )
+    ).projects[0];
+    expect(card?.budget).toEqual({ usdMicro: 32_000_000, chfMicro: 40_000_000 });
+    const view = await json<{
+      budget: { usdMicro: number; chfMicro: number };
+      cap: { usdMicro: number; chfMicro: number };
+      capSource: string;
+    }>(await phone.get(`/tasks/${task.id}`));
+    expect(view.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
+    expect({ cap: view.cap, capSource: view.capSource }).toEqual({
+      cap: { usdMicro: 1_600_000, chfMicro: 2_000_000 },
+      capSource: "task_budget",
+    });
+  });
+});

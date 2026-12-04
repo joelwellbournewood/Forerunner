@@ -1,6 +1,7 @@
 import { type Clock, ForerunnerError } from "@forerunner/platform";
+import { budgetAt } from "../budget-chf.ts";
 import { jsonArrayContains, jsonArrayContainsParam } from "../db/dialect.ts";
-import type { Database } from "../db/types.ts";
+import type { Database, Row } from "../db/types.ts";
 import { ENTITIES, type EntityDef } from "../schema.ts";
 import type {
   BillingSourceRow,
@@ -23,6 +24,18 @@ import type {
 } from "../types.ts";
 import { assertTransition, RELEASE_TRANSITIONS } from "../workflow.ts";
 import { Repository } from "./base.ts";
+import type { StoreRate } from "./project.ts";
+
+/**
+ * A limit's USD built from the CHF set at `rate` (`budgetAt`), or null when the stored USD stands
+ * (no CHF figure, no usable rate, or the stored USD is that CHF's at this rate already).
+ */
+function chfAnchored(chf: unknown, usd: unknown, rate: number | null | undefined): number | null {
+  if (typeof chf !== "number" || !(chf > 0)) return null;
+  const stored = typeof usd === "number" ? usd : 0;
+  const at = budgetAt({ budget_chf_micro: chf, budget_usd_micro: stored }, rate);
+  return at.usdMicro > 0 && at.usdMicro !== stored ? at.usdMicro : null;
+}
 
 export class SourceRepo extends Repository<SourceRow> {
   constructor(db: Database, clock: Clock) {
@@ -205,9 +218,38 @@ export class CommandRepo extends Repository<CommandRow> {
   }
 }
 
+/**
+ * Billing sources. w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a limit the person set
+ * in CHF (`limits.planChfMicro`, the subscription's allowance; `limits.monthlyChfMicro`, a key's
+ * monthly cap) is the value kept, and every row read builds its USD figure (`planUsdMicro`,
+ * `monthlyUsdMicro`) from it at the store's rate of the day, so the router, the plan share and
+ * the views never read a USD the day's rate has left behind.
+ */
 export class BillingSourceRepo extends Repository<BillingSourceRow> {
-  constructor(db: Database, clock: Clock) {
+  constructor(
+    db: Database,
+    clock: Clock,
+    private readonly rate: StoreRate = () => null,
+  ) {
     super(db, ENTITIES.billing_source as EntityDef, clock);
+  }
+
+  protected override decode(row: Row): BillingSourceRow {
+    const r = super.decode(row);
+    const limits = r.limits as Record<string, unknown> | null;
+    if (!limits || typeof limits !== "object") return r;
+    const rate = this.rate();
+    const plan = chfAnchored(limits.planChfMicro, limits.planUsdMicro, rate);
+    const monthly = chfAnchored(limits.monthlyChfMicro, limits.monthlyUsdMicro, rate);
+    if (plan === null && monthly === null) return r;
+    return {
+      ...r,
+      limits: {
+        ...r.limits,
+        ...(plan !== null ? { planUsdMicro: plan } : {}),
+        ...(monthly !== null ? { monthlyUsdMicro: monthly } : {}),
+      },
+    };
   }
 
   /** Enabled sources of a human in routing order (lowest priority value first). */

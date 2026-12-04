@@ -1,9 +1,11 @@
 import { type Clock, ForerunnerError } from "@forerunner/platform";
-import type { Database } from "../db/types.ts";
+import { budgetAt, budgetWrite } from "../budget-chf.ts";
+import type { Database, Row } from "../db/types.ts";
 import { ENTITIES, type EntityDef } from "../schema.ts";
 import type { TaskRow, TaskStatus } from "../types.ts";
 import { assertTransition, TASK_TRANSITIONS } from "../workflow.ts";
 import { type Actor, type ListOptions, Repository } from "./base.ts";
+import type { StoreRate } from "./project.ts";
 import type { FindingRepo } from "./review.ts";
 
 export type ClaimResult =
@@ -146,8 +148,36 @@ export class TaskRepo extends Repository<TaskRow> {
     db: Database,
     clock: Clock,
     private readonly findings: FindingRepo,
+    private readonly rate: StoreRate = () => null,
   ) {
     super(db, ENTITIES.task as EntityDef, clock);
+  }
+
+  /**
+   * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a task's budget is its CHF figure,
+   * `budget_chf_micro`; every row read builds `budget_usd_micro` from it at the store's rate of
+   * the day (`budgetAt`), so the planner, the runner, the budget card and the Tasks tab all read
+   * the USD a typed CHF budget allows today.
+   */
+  protected override decode(row: Row): TaskRow {
+    const t = super.decode(row);
+    if (!(t.budget_chf_micro > 0)) return t;
+    const at = budgetAt(t, this.rate());
+    return at.usdMicro === t.budget_usd_micro ? t : { ...t, budget_usd_micro: at.usdMicro };
+  }
+
+  /** A write that names one budget figure stores the other (`budgetWrite`). */
+  override insert(input: Record<string, unknown>): Promise<TaskRow> {
+    return super.insert(budgetWrite(input, this.rate()));
+  }
+
+  override updateWhere(
+    patch: Partial<TaskRow>,
+    whereSql: string,
+    whereParams: unknown[],
+    extra: { set: string[]; params: unknown[] } = { set: [], params: [] },
+  ): Promise<TaskRow[]> {
+    return super.updateWhere(budgetWrite(patch, this.rate()), whereSql, whereParams, extra);
   }
 
   /**
@@ -482,6 +512,7 @@ export class TaskRepo extends Repository<TaskRow> {
         | "priority"
         | "risk_tier"
         | "budget_usd_micro"
+        | "budget_chf_micro"
         | "specialist"
       >
     >,

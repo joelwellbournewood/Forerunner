@@ -15,7 +15,10 @@ import {
 import { monthlyCapAt, startByItselfDescription } from "@forerunner/commands";
 import { isAbsolute } from "@forerunner/platform";
 import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
+// The subpath: the UI's fake daemon bundles this module, and the package root loads node:sqlite.
+import { budgetAt } from "@forerunner/state/budget-chf";
 import type { z } from "zod";
+import { jobRunChf } from "../jobs/calibration.ts";
 import { parseRepoRef } from "../loop/docs.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import {
@@ -71,12 +74,17 @@ const prefOf = (h: HumanRow, key: string): JsonValue | null => h.notify_prefs[ke
 /**
  * A monthly job's value (the calibration, the handover test) with its run's cap in CHF beside
  * the `budget_usd` it is stored in (later #38: Settings said "up to USD 10" and asked for the
- * budget in USD). `budget_chf` is for showing and typing only; Settings sends `budget_usd`.
+ * budget in USD). w8j-chf-budgets: Settings sends the CHF typed as `budget_chf` beside
+ * `budget_usd`, and the CHF set is the cap kept (`jobRunChf`: a value an earlier version stored
+ * as USD only reads as its CHF at 0.80): shown as set, with `budget_usd` its USD at the day's
+ * rate (what the run is held to). Without one, the default USD at the rate.
  */
 function withRunChf(v: JsonValue | null, defaultUsd: number, rate: number): JsonValue {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, JsonValue>) : {};
-  const usd = typeof o.budget_usd === "number" ? o.budget_usd : defaultUsd;
-  return { ...o, budget_chf: Math.round(usd * rate * 100) / 100 };
+  const chf = jobRunChf(o);
+  if (chf !== null && rate > 0)
+    return { ...o, budget_chf: chf, budget_usd: Math.round((chf / rate) * 100) / 100 };
+  return { ...o, budget_chf: Math.round(defaultUsd * rate * 100) / 100 };
 }
 
 /** "CHF 8.00" for an amount in USD micro-units at the day's rate. */
@@ -86,11 +94,17 @@ function chfWords(usdMicro: number, rate: number): string {
 
 /**
  * A cap as its change card named it: the CHF figure `budget.set` stored beside the USD amount
- * when there is one, else the USD amount at today's rate; unset (0), the default in CHF.
+ * when there is one, else the USD amount at today's rate; unset (0), the default in CHF. Its USD
+ * is what that CHF allows at the day's rate. w8j-chf-budgets (W8i-fd-capmoneyusd, W8i-m7-sessioncapusd; ADR 0008 point 2): the USD is
+ * built from the CHF at `rate`, as the session's own cap is (`sessionCapFromSettings`). Before,
+ * it was the USD stored at the rate of the day it was set (10000000 for CHF 8.00 set at 0.80,
+ * at every rate).
  */
 function capMoney(usd: unknown, chf: unknown, defaultChf: number, rate: number): Money {
   if (typeof usd === "number" && usd > 0) {
-    return typeof chf === "number" ? { usdMicro: usd, chfMicro: chf } : money(usd, rate);
+    return typeof chf === "number" && Number.isInteger(chf) && chf > 0
+      ? { usdMicro: chfToUsdMicro(chf, rate), chfMicro: chf }
+      : money(usd, rate);
   }
   const fallback = chfMicro(defaultChf);
   return { usdMicro: chfToUsdMicro(fallback, rate), chfMicro: fallback };
@@ -193,7 +207,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
       key: "human.calibration",
       label: "Monthly critic calibration",
       value: withRunChf(prefOf(h, "calibration"), 10, rate),
-      // CHF, never USD (later #38): the run's cap is stored in USD as `budget_usd`.
+      // CHF, never USD (later #38): the run's cap is the CHF set, `budget_usd` its USD today.
       description: `Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about ${chfWords(10_000_000, rate)}, grading the light review`,
       risk: "medium",
     }),
@@ -240,7 +254,8 @@ export function settingsView(input: SettingsViewInput): Row[] {
         project({
           key: "project.budget",
           label: "Project budget",
-          value: money(p.budget_usd_micro, rate),
+          // w8j-chf-budgets (W8j-chf-project): the CHF set, and the USD it allows at the day's rate.
+          value: budgetAt(p, rate),
           // later #43: 0 is no budget (the caps hook reads 0 as none).
           description: `The most ${p.name} may spend in all. 0 means no budget: only the monthly cap limits it`,
           risk: "medium",

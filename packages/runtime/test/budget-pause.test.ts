@@ -3597,3 +3597,108 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
     }
   });
 });
+
+/**
+ * w8j-chf-budgets, wave 8 (W8j-chf-wrapup): the wrap-up line follows the budget's CHF. A run's
+ * cap is the task's CHF budget at the day's rate (the store builds the USD); its reserve is a
+ * share of that cap (or two steps' price) and its line the cap less the reserve, so the amounts
+ * the session log names read back as that CHF at every rate, and the wrap-up message's share
+ * ("used 50% of what it may spend") is the same share of the CHF.
+ */
+describe("w8j-chf-budgets, wave 8: the wrap-up line follows the budget's CHF", () => {
+  const roundHalfUp = (n: number) => Math.sign(n) * Math.floor(Math.abs(n) + 0.5 + 1e-7);
+  for (const rate of [0.7, 0.8, 1.25]) {
+    it(`a task budget of CHF 2.00 at ${rate}: may spend CHF 2.00, wraps up past CHF 1.60, keeps CHF 0.40; half spent is 50%`, async () => {
+      const { budgetAt, budgetUsdOfChf } = await import("@forerunner/state/budget-chf");
+      const cap = budgetAt({ budget_usd_micro: 0, budget_chf_micro: 2_000_000 }, rate).usdMicro;
+      const chf = (usdMicro: number) =>
+        `CHF ${(roundHalfUp(usdMicro * rate) / 1_000_000).toFixed(2)}`;
+      expect(budgetLineWords(wrapUpLineOf(cap, 10_000), chf)).toBe(
+        "This run may spend CHF 2.00: before a step that could take it past CHF 1.60 it is told to wrap up, keeping a reserve of CHF 0.40 to finish.",
+      );
+      expect(wrapUpText(budgetUsdOfChf(1_000_000, rate), cap)).toContain(
+        "this run has used 50% of what it may spend",
+      );
+    });
+  }
+});
+
+/**
+ * w8j-chf-budgets, wave 8 (W8i-mb-cutround): the paused card's figure for the replies cut off at
+ * their length limit is the exact sum of what those calls cost, rounded once. Two cut calls of
+ * CHF 0.006 each (a run asks again at most twice, `CUT_OFF_RETRIES`; a third cut ends the run
+ * instead of pausing it): the session log says each one's own figure, CHF 0.01 each, rounded; the
+ * card says the two together, CHF 0.012, as CHF 0.01 (adding the rounded parts would say 0.02).
+ * It passed when written: the handoff's `replyCut.costUsdMicro` adds the calls' exact micro-USD and
+ * the card's words round that sum once. The case keeps it so.
+ */
+describe("w8j-chf-budgets, wave 8: the card's cut-replies figure is the exact sum, rounded once", () => {
+  const homes: string[] = [];
+  const opened: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of opened) {
+      await settleSessions(rt);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
+  });
+
+  const TITLE = "Cut heron table";
+  const ranATool = (r: ModelRequest) =>
+    r.messages.some(
+      (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result"),
+    );
+
+  it("two replies cut off at USD 0.0075 (CHF 0.006) each: each log line says CHF 0.01, the card CHF 0.01 for both", async () => {
+    const clock = new SimulatedClock("2026-12-03T10:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-w8j-cutround-"));
+    homes.push(home);
+    // Flat pricing (one token is one micro-USD): each cut call costs 3,404 + 4,096 = 7,500.
+    const cut = {
+      text: "",
+      stopReason: "max_tokens" as const,
+      usage: { input_tokens: 3_404, output_tokens: 4_096 },
+    };
+    const fake = new FakeProvider({
+      clock,
+      latency: "none",
+      onNoMatch: "echo",
+      replies: [
+        submitReply({}, { times: Number.POSITIVE_INFINITY }),
+        closingReply(),
+        { when: (r: ModelRequest) => coderOn(TITLE)(r) && ranATool(r), reply: cut, times: 9 },
+        toolReply("list_dir", { path: "." }, "Looking at the folder.", {
+          when: coderOn(TITLE),
+          times: 1,
+          usage: { input_tokens: 1_000, output_tokens: 10 },
+        }),
+      ],
+    });
+    const w = await compose(home, clock, fake);
+    opened.push(w.rt);
+    const r = await runOne(w.req, w.rt, TITLE, {
+      budgetUsdMicro: 2_000_000,
+      projectBudgetUsdMicro: 20_000,
+      projectName: "Cut tables",
+    });
+    expect((await w.rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
+    expect(handoffOf(r.runs[0]?.artifacts)?.replyCut).toEqual({
+      times: 2,
+      costUsdMicro: 2 * 7_500,
+    });
+    const said = lines(r.events).filter((l) => l.includes("reply was cut off"));
+    expect(said).toHaveLength(2);
+    for (const l of said) expect(l).toContain("(CHF 0.01)");
+    const cards = ((await (await w.req("/inbox")).json()) as { requests: Json[] }).requests.filter(
+      (q) => q.taskId === r.taskId && q.status === "open",
+    );
+    expect(cards.map((c) => c.lists ?? null)).toEqual([
+      [
+        {
+          label: "Where it stopped",
+          items: ["Two of its replies were cut off at their length limit (CHF 0.01)."],
+        },
+      ],
+    ]);
+  }, 60_000);
+});

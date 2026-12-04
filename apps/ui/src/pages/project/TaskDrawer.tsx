@@ -27,7 +27,6 @@ import {
   Money,
 } from "../../components/ui.tsx";
 import {
-  chfMicroToUsdMicro,
   chfToMicro,
   formatAmount,
   formatMoney,
@@ -695,9 +694,10 @@ function EditTaskForm({
         .filter(Boolean),
       priority: priority as UpdateTaskInput["priority"],
       riskTier: sentTier,
-      ...(budget.trim() !== openedBudget.trim()
-        ? { budgetUsdMicro: chf > 0 ? chfMicroToUsdMicro(chf, rate) : 0 }
-        : {}),
+      // w8j-chf-budgets (W8j-chf-task): the CHF typed is the budget; the daemon keeps it and builds
+      // the USD it allows at the day's rate (before: the USD at this page's rate, read back in CHF
+      // at a later rate).
+      ...(budget.trim() !== openedBudget.trim() ? { budgetChfMicro: chf > 0 ? chf : 0 } : {}),
       specialist: specialist === WHO_AGENT ? null : specialist,
       ...(note.trim() ? { note: note.trim() } : {}),
     };

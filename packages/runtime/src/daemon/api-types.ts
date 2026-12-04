@@ -2016,6 +2016,11 @@ export const CreateProjectBody = z.object({
   autonomyLevel: z.number().int().min(0).max(4).optional(),
   budgetUsdMicro: z.number().int().nonnegative().optional(),
   /**
+   * w8j-chf-budgets: the project budget as the CHF the person set (stored as that figure; the USD
+   * it allows follows the day's rate). Wins over `budgetUsdMicro`.
+   */
+  budgetChfMicro: z.number().int().nonnegative().optional(),
+  /**
    * PM intake (spec A.2, ADR 0055): true runs the intake in the background once the project
    * exists, so the proposal (plan, doc set, first-session plan) lands in the inbox; the card
    * answers at once. Off by default: a client that wants the plan asks for it, or calls
@@ -2173,6 +2178,11 @@ export const CreateTaskBody = z.object({
   milestoneId: z.string().optional(),
   dependsOn: z.array(z.string()).default([]),
   budgetUsdMicro: z.number().int().nonnegative().default(0),
+  /**
+   * w8j-chf-budgets (W8j-chf-task): the task's own budget as the CHF typed in New task, stored as
+   * that figure; the USD it allows follows the day's rate. Wins over `budgetUsdMicro`.
+   */
+  budgetChfMicro: z.number().int().nonnegative().optional(),
   status: z.enum(["draft", "ready"]).default("ready"),
   /**
    * Who does it (design §3.5 "Who does it"): a specialist's name, `person` ("Me: ask me in the
@@ -2234,6 +2244,11 @@ export const UpdateTaskBody = z.object({
   priority: TaskPrioritySchema.optional(),
   riskTier: z.number().int().min(0).max(3).optional(),
   budgetUsdMicro: z.number().int().nonnegative().optional(),
+  /**
+   * w8j-chf-budgets (W8j-chf-task): the budget as the CHF typed in Edit, stored as that figure;
+   * the USD it allows follows the day's rate. Wins over `budgetUsdMicro`.
+   */
+  budgetChfMicro: z.number().int().nonnegative().optional(),
   /** A specialist's name, `person`, or null to let the agent choose. */
   specialist: z.string().trim().min(1).max(80).nullable().optional(),
   note: TaskNote,

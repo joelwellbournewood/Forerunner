@@ -29,6 +29,7 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
+import { budgetAt } from "@forerunner/state/budget-chf";
 
 /**
  * Row -> view mapping. The phone and the approvals web page reuse the daemon API shapes
@@ -36,6 +37,14 @@ import type {
  * plus CHF micro-units; the ledger carries exact CHF per entry, and figures that only exist
  * in USD (budgets, estimates) are converted at the rate `chfPerUsd` the caller supplies
  * (the latest ledger rate when nothing better is configured).
+ *
+ * w8j-chf-budgets (W8i-mb-stateapichf): this service builds no text with an amount, so it has
+ * no CHF to round to two decimals (design section 5). Money leaves as these whole micro-unit
+ * pairs, which the phone words ("CHF 0.99", apps/ui/src/mobile/change-card.ts), and the push
+ * notices (push/fanout.ts) say a share or a limit's name, never a figure: what goes to Google
+ * is data-minimal. A card text with an amount built here would round as `chfText` does
+ * (packages/runtime/src/money-words.ts).
+ * Test: test/push.test.ts "the state service builds no text with an amount".
  */
 export type Money = MoneyType;
 
@@ -71,7 +80,9 @@ export function taskView(t: TaskRow, rate: number): TaskViewType {
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
-    budget: money(t.budget_usd_micro, rate),
+    // w8j-chf-budgets (W8j-chf-task): the CHF set, and the USD it allows at this rate (this
+    // service's store reads rows with no rate of its own).
+    budget: budgetAt(t, rate),
     estimate: money(t.est_cost_usd_micro, rate),
     actual: money(t.actual_cost_usd_micro, rate),
     // What stops the task's runs (U-042), as the daemon's `runCapOf`: what is left of its own
@@ -79,7 +90,7 @@ export function taskView(t: TaskRow, rate: number): TaskViewType {
     // here; the daemon names the specialist's per-run limit.
     ...(t.budget_usd_micro > 0
       ? {
-          cap: money(Math.max(0, t.budget_usd_micro - t.actual_cost_usd_micro), rate),
+          cap: money(Math.max(0, budgetAt(t, rate).usdMicro - t.actual_cost_usd_micro), rate),
           capSource: "task_budget" as const,
         }
       : { cap: money(0, rate), capSource: "unknown" as const }),
@@ -498,7 +509,9 @@ export async function projectCard(
   const lastSession = sessions[0];
   const lastSessionAt = lastSession?.ended_at ?? lastSession?.started_at ?? null;
   const blocking = openRequests.some((r) => r.blocking);
-  const overBudget = p.budget_usd_micro > 0 && spend.usd_micro >= p.budget_usd_micro * 0.8;
+  // w8j-chf-budgets (W8j-chf-project): the budget is the CHF set; what it allows at this rate.
+  const budget = budgetAt(p, rate);
+  const overBudget = budget.usdMicro > 0 && spend.usd_micro >= budget.usdMicro * 0.8;
   const idleMs = lastSessionAt
     ? Date.parse(now) - Date.parse(lastSessionAt)
     : Number.POSITIVE_INFINITY;
@@ -520,7 +533,7 @@ export async function projectCard(
     nextMilestone: next ? { id: next.id, name: next.name, targetDate: next.target_date } : null,
     health,
     spend: { usdMicro: spend.usd_micro, chfMicro: spend.chf_micro },
-    budget: money(p.budget_usd_micro, rate),
+    budget,
     // w8f-words-fake (W8h-st5-mobilerate): one US dollar at the service's rate, as the daemon's
     // card carries it, so the phone converts at this rate, also with no budget set.
     rate: money(1_000_000, rate),

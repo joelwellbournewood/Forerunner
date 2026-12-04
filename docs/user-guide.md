@@ -1242,7 +1242,8 @@ from the phone; one text then answers all the questions.
 ## Autonomy and budgets
 
 Money is shown in CHF everywhere you read it: cards, the session log, summaries, notifications
-and the Inbox. The **review level** of a task says how carefully the critic
+and the Inbox. Every budget you set is the CHF amount you set; what it allows in US dollars
+follows the day's exchange rate. The **review level** of a task says how carefully the critic
 checks the work: a **Light review**, a **Full review** (the work runs in the Docker sandbox), or a
 **Full review and your sign-off**. Every task gets at least the light review, and the project's
 own build and tests run for every code task whatever its level. Settings use the same words:

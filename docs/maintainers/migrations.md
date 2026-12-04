@@ -218,6 +218,18 @@ task) on SQLite and Postgres. Existing claims keep their holder and read NULL. T
 schema.test.ts and migrations.integration.test.ts ('migrates a v10 store to v11 keeping every
 claim'), the conformance suite's two-devices case (SQLite and FORERUNNER_TEST_PG).
 
+## 0012 budget-chf (2026-12-03, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03)
+
+Adds `project.budget_chf_micro` and `task.budget_chf_micro` (integer micro-CHF, default 0) on
+SQLite and Postgres, the CHF figure the person set: the stored value. The fill, for each row with
+a budget and no CHF figure: a project's CHF pair (`settings.budget_chf_micro`, budget.set since
+W8i), else the USD at the row's stored rate (`settings.session_budget_override.rate_chf_per_usd`;
+task rows store none), else the USD at 0.80. Rounding is half away from zero. Neither `version`
+nor `updated_at` moves. It takes the number the notes below kept free for the skills area: that
+area's migration is 0013. Tests: packages/state/test/budget-chf.test.ts (the v11 to v12 fill, old
+stores reopened at three rates), schema.test.ts and migrations.integration.test.ts (SQLite).
+The Postgres statements are written to the same rule and not yet run against a Postgres server.
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

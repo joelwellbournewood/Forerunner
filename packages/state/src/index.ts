@@ -1,3 +1,4 @@
+export * from "./budget-chf.ts";
 export * from "./db/dialect.ts";
 export { openPostgres, PostgresDatabase, type PostgresOptions } from "./db/postgres.ts";
 export {

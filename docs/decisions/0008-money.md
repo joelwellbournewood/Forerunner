@@ -91,3 +91,81 @@ built this way too. A session with no budget of its own runs with CHF 5.00 at th
 the cloud runner read), so the CHF 5.00 Settings says is what such a session may spend at any
 rate. The cloud runner's `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` stays an operator's explicit
 USD cap; unset, the runner uses the same default.
+
+## Amendment of 2026-12-03: every budget the person sets is the CHF set (w8j-chf-budgets)
+
+The decision of 2026-12-03 10:55 UTC: every budget a person sets is the CHF amount they set; what
+it allows in US dollars follows the day's exchange rate. The amendments above built this for the
+monthly cap and the session budgets. Before this one, a project's budget, a task's budget, the plan
+allowance, a key's monthly cap and a monthly job's run cap kept the USD amount they were stored at,
+and the screens said that USD at the day's rate: CHF 3.00 set at 0.80 read CHF 4.69 at 1.25 and
+CHF 2.63 at 0.70, and the limit stopped spending at that other figure.
+
+1. **The CHF figure is the stored value.** `project.budget_chf_micro` and `task.budget_chf_micro`
+   (migration 0012), the plan allowance's `subscription.planChfMonthly` in `config.json` and
+   `limits.planChfMicro` on its billing source, a key's `limits.monthlyChfMicro`, and a monthly
+   job's `budget_chf` (the calibration and the handover test, Settings).
+2. **One helper builds the USD.** `budgetAt` (`packages/state/src/budget-chf.ts`) gives the CHF set
+   and the USD it allows at a rate. The store's project, task and billing source repositories
+   call it at the daemon's rate of the day as each row is read, so the planner, the runner, the
+   caps hook, the budget card, the Tasks tab and every screen read the same pair. A write that
+   names one figure stores the other (`budgetWrite`). A writer that still computes USD (the
+   planner's task budgets, an older client) gets its CHF at the rate of the write, and from then
+   on that CHF is the budget. `jobBudgetUsdMicro` builds a job run's cap the same way.
+3. **Migration 0012's fill.** For each row with a budget and no CHF figure: the CHF pair a
+   project already kept (`settings.budget_chf_micro`, written by budget.set since W8i), else the
+   USD at the row's stored rate (only a project with a session-budget window stores one,
+   `settings.session_budget_override.rate_chf_per_usd`; a task row stores none), else the USD at
+   0.80. So an old store at its usual rate still shows what it showed.
+4. **Stops follow the CHF.** A billing stop on a limit with a CHF figure is keyed by that figure
+   (`chf<micro>`), so a rate move is not a new stop.
+5. **The wrap-up line follows the CHF.** A run's cap is its budget's USD at the day's rate. The
+   reserve is a share of that cap, and the line is the cap less the reserve. So the amounts the
+   session log names read back as the CHF set, and the wrap-up message's share ("used 50% of
+   what it may spend") is the same share of the CHF at any rate.
+
+Limits that stay as they were:
+- An allowance with no CHF figure keeps its USD, said at the day's rate: one from
+  `FORERUNNER_PLAN_USD_MONTHLY`, from the setup question, or saved by an earlier version. Saving
+  it in Settings once stores the CHF.
+- The Start dialog's session budget (`budgetUsdMicro` on `POST /sessions`) stays USD. It is the
+  CHF typed, at the rate of the moment, and is used at once. A start the app keeps for later
+  keeps that USD; the report of w8j-chf-budgets lists it.
+- No screen writes a key's monthly cap yet. The store and the billing policy read it as a CHF
+  figure when one is there.
+
+The tests are the "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 in `packages/state`,
+`packages/billing`, `packages/runtime`, `apps/ui/test/real-daemon.test.ts` (with the fake daemon
+kept in step) and `tests/e2e/scenarios/05-budget` (a world at 1.25).
+
+## Amendment of 2026-12-04: a store an earlier version wrote reads the CHF set (w8j-chf-budgets)
+
+The old-store check (the session lead, 2026-12-04 00:30 UTC: "a store made by 3ca9f16b's code with
+every budget set in CHF at 0.80 opened at 1.25 and 0.70: same CHF everywhere, USD only where code
+needs it") found three figures the 2026-12-03 amendment left in USD. The earlier version's Settings
+sent a monthly job's run cap as USD only (`budget_usd` 7.50 for CHF 6.00 typed at 0.80) and kept
+the allowance as USD only (config.json's `planUsdMonthly` 200 for CHF 160). Opened at 1.25 they read
+CHF 9.38, CHF 6.25 and CHF 250.00. Project, task, session and monthly-cap figures read as set.
+
+1. **A job run cap stored as USD only reads as its CHF at 0.80** (`jobRunChf`), the rate migration
+   0012 reads a task budget without a CHF figure at. Settings and the run's cap both read it this
+   way, so CHF 6.00 set at 0.80 reads CHF 6.00 at any rate. `settings.set` now keeps `budget_chf`
+   beside a `budget_usd` given alone (the model, `fr settings`), at the rate of the write, so only
+   an old store reads at 0.80. The model's tool descriptions name `budget_chf`.
+2. **An allowance an earlier version's Settings saved reads the CHF that save typed.** The save's
+   audit row holds both ("chf_monthly: 160", "usd_monthly: 200 at 0.8 CHF/USD"). When the newest
+   save stored the USD config.json holds and config.json has no CHF figure, the daemon's start
+   writes that CHF to config.json (`fillPlanChfOfSettingsSave`) before it works out the allowance,
+   and the billing row keeps it too. No new allowance is marked: the month's shares stand. An
+   allowance given in USD another way (`fr setup --plan-usd-monthly`, the environment, the setup
+   question) matches no save and stays the USD given. This replaces "or saved by an earlier
+   version" in the 2026-12-03 amendment's list of limits.
+
+The defaults a person never set stay USD amounts said at the day's rate: the calibration's USD 10
+and the handover test's USD 5 per run ("up to about CHF 12.50" at 1.25). The report of
+w8j-chf-budgets lists them.
+
+The tests are the "w8j-chf-budgets, wave 8" old-store cases in `apps/ui/test/real-daemon.test.ts`
+(calibration, handover test and allowance at 1.25 and 0.70),
+`packages/runtime/test/plan-allowance-route.test.ts` (the row, config.json, and a USD given after
+the save) and `packages/commands/test/task-budget-chf.test.ts` (a USD-only value set at 1.25).

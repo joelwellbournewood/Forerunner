@@ -149,7 +149,8 @@ describe("l3-small, run L3: the brief carries what the person typed, never a but
     const p = await project("Kite guide");
     const t = await taskIn(p.id, "Write the kite guide in kite/guide/", "ready");
     const row = await rowOf(p.id, t.id);
-    await send("PUT", `/tasks/${t.id}`, { version: row.version, budgetUsdMicro: 900_000 });
+    // W8j-chf-tests: the drawer sends the CHF typed (CHF 0.72), never a USD figure.
+    await send("PUT", `/tasks/${t.id}`, { version: row.version, budgetChfMicro: 720_000 });
     const [brief] = await briefsFor(p.id, t.title);
     expect(brief).toBeDefined();
     expect(brief).not.toContain("Edit Write the kite guide in kite/guide/");
