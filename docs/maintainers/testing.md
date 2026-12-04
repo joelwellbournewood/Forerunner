@@ -2845,6 +2845,11 @@ order, as the live model does (`testenv/test/bench-role-player.test.ts`); the fa
 `POST /__test/hold-sessions {hold}` keeps the sessions it starts running until they are stopped
 (reset clears it), so `apps/ui/e2e/session.spec.ts` "Stop now asks once" always clicks Stop now
 (before, a session that ended first sent it down an "already Done" branch under load).
+`GET /__test/streams` counts the open install-wide `/events` streams and `POST
+/__test/end-streams` ends them, as a stopped daemon's process does (w8j-carried-rest,
+W8i-rv8-connectedpill): `apps/ui/e2e/connection.spec.ts` waits for an open stream, refuses every
+request of the page with `page.route(..., abort("connectionrefused"))`, ends the streams and
+reads the header's pill ("not connected", then "connected" once the route is lifted).
 
 `scripts/bench/` starts the real daemon (`fr daemon` on an isolated `FORERUNNER_HOME`) and the
 real UI dev server, and gives Playwright scripts a recorder (`recorder.cjs`: `openApp`, `step`

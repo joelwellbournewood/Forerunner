@@ -244,6 +244,13 @@ function defaultEventSourceFactory(): EventSourceFactory | undefined {
 
 interface Poller {
   tick(): Promise<void>;
+  /**
+   * w8j-carried-rest (W8i-rv8-connectedpill): one cheap read that says whether the daemon still
+   * answers, asked as soon as the live stream drops. A browser's EventSource keeps reconnecting
+   * by itself (each drop leaves it CONNECTING), so without it the shell said "connected" until
+   * three drops in a row while the service was gone.
+   */
+  probe?(): Promise<unknown>;
 }
 
 /** Shared machinery: SSE first, polling fallback, periodic retry of SSE. */
@@ -267,6 +274,7 @@ function runStream(
   let pollHandle: unknown = null;
   let retryHandle: unknown = null;
   let sseFailures = 0;
+  let probing = false;
 
   const setMode = (next: StreamMode) => {
     if (mode === next) return;
@@ -351,10 +359,29 @@ function runStream(
         startPolling(
           "Live updates stopped; the page checks every 5 s and connects again by itself.",
         );
-      } else {
-        setMode("connecting");
-        handlers.onNotice?.("Live updates are connecting again.");
+        return;
       }
+      setMode("connecting");
+      handlers.onNotice?.("Live updates are connecting again.");
+      // W8i-rv8-connectedpill: ask the daemon now. No answer is "not connected" at once, and the
+      // page polls (every 5 s) until it answers again; an answer leaves the browser to reconnect.
+      if (!poller.probe || probing) return;
+      probing = true;
+      poller
+        .probe()
+        .then(
+          () => undefined,
+          (error: unknown) => {
+            if (closed || source !== es) return;
+            handlers.onDown?.(error);
+            startPolling(
+              "Live updates stopped; the page checks every 5 s and connects again by itself.",
+            );
+          },
+        )
+        .finally(() => {
+          probing = false;
+        });
     };
   };
 
@@ -468,6 +495,7 @@ export function subscribeDaemonEvents(
       }
       handlers.onEvent({ event: "heartbeat", data: { at: new Date().toISOString() } });
     },
+    probe: () => client.health(),
   };
   const query = options.speechPlayer ? { speech: "play" } : undefined;
   return runStream(client.url(routePath("events"), query, true), poller, handlers, options);

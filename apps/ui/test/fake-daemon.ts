@@ -2085,6 +2085,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
   const eventDelayMs = options.eventDelayMs ?? 150;
   const heartbeatMs = options.heartbeatMs ?? 1000;
+  /** w8j-carried-rest (W8i-rv8-connectedpill): how each open `/events` stream is ended. */
+  const streamEnders = new Set<() => void>();
   const tokenDelayMs = options.tokenDelayMs ?? 5;
   // The human as `/me` answers (`options.me` shapes the answer only); the one device row this
   // fake has is the fixture's own desktop (`ME.desktopDeviceId`, ADR 0030), the only id a
@@ -2688,6 +2690,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const body = (await c.req.json()) as { routes: string[] };
     state.missingRoutes = [...body.routes];
     return c.json({ ok: true });
+  });
+  // w8j-carried-rest (W8i-rv8-connectedpill): end every open install-wide stream, as a daemon
+  // that stops does. A browser test that also refuses the window's next requests (page.route)
+  // sees what a person sees when Forerunner's background service stops.
+  app.get("/__test/streams", (c) => c.json({ open: streamEnders.size }));
+  app.post("/__test/end-streams", (c) => {
+    const ended = streamEnders.size;
+    for (const end of [...streamEnders]) end();
+    streamEnders.clear();
+    return c.json({ ended });
   });
   app.post("/__test/emit", async (c) => {
     const body = (await c.req.json()) as { event: string; data: unknown };
@@ -11736,6 +11748,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/events", (c) =>
     streamSSE(c, async (stream) => {
       let open = true;
+      // w8j-carried-rest (W8i-rv8-connectedpill): POST /__test/end-streams ends this stream as a
+      // stopped daemon's process does; a browser's EventSource then tries again by itself.
+      let endNow: () => void = () => undefined;
+      const ended = new Promise<void>((resolve) => {
+        endNow = () => {
+          open = false;
+          resolve();
+        };
+      });
+      streamEnders.add(endNow);
       const listener: Listener = (event, data) => {
         if (!open) return;
         // As the daemon's install-wide stream (server.ts `onSession`): what happened in a
@@ -11782,7 +11804,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // indicator, so a session whose computer went quiet is said with no reload.
       elsewhereTick();
       while (open) {
-        await stream.sleep(heartbeatMs);
+        await Promise.race([stream.sleep(heartbeatMs), ended]);
         if (!open) break;
         elsewhereTick();
         await stream.writeSSE({
@@ -11790,6 +11812,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           data: JSON.stringify({ at: new Date().toISOString() }),
         });
       }
+      streamEnders.delete(endNow);
     }),
   );
 

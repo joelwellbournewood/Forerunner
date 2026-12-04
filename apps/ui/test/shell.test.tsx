@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { createClient } from "../src/api/client.ts";
+import type { EventSourceLike } from "../src/api/sse.ts";
 import { storageKey } from "../src/lib/storage.ts";
 import { AppRoutes } from "../src/routes.tsx";
 import { buildCommands, filterCommands } from "../src/shell/commands.ts";
@@ -207,7 +208,7 @@ function switchableHarness() {
     }
     return inner(input, init);
   });
-  return { ...harness, client, daemon };
+  return { ...harness, client, daemon, fake: harness.daemon };
 }
 
 function renderSwitchable(h: ReturnType<typeof switchableHarness>, pollIntervalMs: number) {
@@ -277,5 +278,113 @@ describe("the header's connection status follows the daemon (U-071)", () => {
       expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/),
     );
     expect(await screen.findAllByTestId("project-card")).not.toHaveLength(0);
+  });
+});
+
+/**
+ * w8j-carried-rest, wave 8 (W8i-rv8-connectedpill, never cut: a false status). On the bench the
+ * header's pill stayed a green "connected" while Forerunner's background service was stopped
+ * (review of w8i-redo-tests, walk B, screens 14-15; again right after Quit in the w8j-quit-wait
+ * fixup): a page with the live stream open heard that the stream dropped, but only a stream
+ * closed for good, or three drops in a row, made it ask the service, so a browser that kept
+ * reconnecting showed "connected" with the service gone. A dropped stream now asks /health at
+ * once: no answer is "not connected" within a moment, and the next answer "connected" again.
+ */
+describe("w8j-carried-rest, wave 8: the connection pill follows the live stream (W8i-rv8-connectedpill)", () => {
+  type Source = EventSourceLike & { lose: () => void; open: () => void };
+  function sources() {
+    const made: Source[] = [];
+    const factory = (_url: string) => {
+      const es: Source = {
+        readyState: 0,
+        onerror: null,
+        onopen: null,
+        addEventListener() {},
+        close() {
+          (es as { readyState: number }).readyState = 2;
+        },
+        // The socket dropped: a browser's EventSource says error and stays CONNECTING (0) while
+        // it tries again by itself.
+        lose() {
+          (es as { readyState: number }).readyState = 0;
+          es.onerror?.(new Event("error"));
+        },
+        open() {
+          (es as { readyState: number }).readyState = 1;
+          es.onopen?.(new Event("open"));
+        },
+      };
+      made.push(es);
+      queueMicrotask(() => {
+        if (es.readyState === 0) es.open();
+      });
+      return es;
+    };
+    return { factory, made };
+  }
+
+  function renderLive(h: ReturnType<typeof switchableHarness>, factory: (url: string) => Source) {
+    // A slow poll and SSE retry: what turns the pill is the dropped stream, not a poll.
+    const streamOptions = { pollIntervalMs: 2000, retrySseMs: 60_000, eventSource: factory };
+    return render(
+      <AppProvider client={h.client} store={h.store} streamOptions={streamOptions}>
+        <MemoryRouter initialEntries={["/"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProvider>,
+    );
+  }
+
+  const healthReads = (h: ReturnType<typeof switchableHarness>) =>
+    h.fake.state.gets.filter((path) => path === "/health").length;
+
+  it("a dropped stream with the service gone reads 'not connected' at once, and 'connected' when it answers again", async () => {
+    const h = switchableHarness();
+    const live = sources();
+    renderLive(h, live.factory);
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected$/),
+    );
+    expect(live.made.length).toBeGreaterThan(0);
+
+    // The service stops: the open stream drops and the browser keeps trying.
+    h.daemon.mode = "gone";
+    (live.made[live.made.length - 1] as Source).lose();
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent("not connected"),
+    );
+    expect(screen.getByTestId("not-connected")).toHaveTextContent(
+      "Not connected. Forerunner's background service does not answer.",
+    );
+
+    // The service is back: the next check (every 2 s here, 5 s in the app) says so.
+    h.daemon.mode = "up";
+    await waitFor(
+      () => expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/),
+      { timeout: 10_000 },
+    );
+    expect(screen.queryByTestId("not-connected")).not.toBeInTheDocument();
+  }, 20_000);
+
+  it("a dropped stream while the service still answers stays 'connected' and goes on live", async () => {
+    const h = switchableHarness();
+    const live = sources();
+    renderLive(h, live.factory);
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected$/),
+    );
+    const stream = live.made[live.made.length - 1] as Source;
+    const before = healthReads(h);
+    stream.lose();
+    // The drop asks the service once; it answers, so nothing says it is gone.
+    await waitFor(() => expect(healthReads(h)).toBeGreaterThan(before));
+    expect(screen.getByTestId("connection-status")).not.toHaveTextContent("not connected");
+    expect(screen.queryByTestId("not-connected")).not.toBeInTheDocument();
+    // The browser's own retry opens the stream again: live, not polling.
+    stream.open();
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected$/),
+    );
+    expect(live.made).toHaveLength(1);
   });
 });

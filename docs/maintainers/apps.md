@@ -368,7 +368,20 @@ why in plain words (`NOT_REACHABLE`, `TOKEN_REFUSED`); the next poll that goes t
 live stream (re)opening, calls `onUp`: "connected" again, and `/health` (the kill switch) and
 the project list are read again. A start where nothing answered retries on the poll cadence;
 **Retry** dispatches `reconnect`, which bumps `connection.attempt` and makes `AppProvider`
-bootstrap and reopen `/events` at once. A heartbeat alone no longer sets "connected". The live
+bootstrap and reopen `/events` at once. A heartbeat alone no longer sets "connected".
+**A dropped live stream asks the daemon at once (w8j-carried-rest, W8i-rv8-connectedpill):** a
+browser's `EventSource` reconnects by itself after its stream drops (readyState CONNECTING), and
+`runStream` used to count three such drops before it polled, so with the daemon stopped the
+header stayed a green "connected" (bench, 2026-12-03). On the first drop the pill now reads
+"connecting" and the poller's `probe` (`client.health()`) asks once; no answer calls `onDown`
+("not connected", the banner and **Retry**) and starts the 5 s poll, whose first answer, or the
+stream opening again, calls `onUp`. A probe that answers leaves the browser's own reconnect to
+it (one probe at a time). Tests: shell.test.tsx "w8j-carried-rest, wave 8: the connection pill
+follows the live stream" (a stream lost with the daemon down reads "not connected" and one
+/health read; with the daemon up, "connecting" then "connected" when the stream opens), and the
+browser test e2e/connection.spec.ts (the fake's `POST /__test/end-streams` ends the open
+streams as a stopped daemon's process does while `page.route` refuses every request: "not
+connected" within 4 s, "connected" within 12 s of the service answering). The live
 session view (`SessionPage`) does not subscribe to a session that has ended (`ENDED`:
 completed, stopped, failed, killed; the daemon ends that stream, so an EventSource would
 reconnect and the fallback poll for good) and shows no stream badge (its status says it ended); a session that ends while
