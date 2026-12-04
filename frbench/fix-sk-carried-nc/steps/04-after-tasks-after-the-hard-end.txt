@@ -1,0 +1,52 @@
+Forerunner
+Notes walk (after 23:02:04)
+▾
+Home
+Inbox
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+
+Not known now: Forerunner's background service does not answer.
+
+Notes walk (after 23:02:04) · the coder works on "Write the second long note…"
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Notes walk (after 23:02:04)
+Create a repository
+Open the session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+Search
+Refresh
+New task
+Forerunner's background service does not answer.
+Retry

@@ -1,0 +1,51 @@
+Forerunner
+Notes walk (after 23:02:04)
+▾
+Home
+Inbox
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+
+Not known now: Forerunner's background service does not answer.
+
+Notes walk (after 23:02:04) · the coder works on "Write the second long note…"
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Notes walk (after 23:02:04)
+Create a repository
+Open the session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last known
+
+Not known now: Forerunner's background service does not answer.
+
+Notes walk (after 23:02:04) · the coder works on "Write the second long note…"
+Last result
+
+Not known now: Open the session
+
+Next
+"Write the second long note in second.md": not known now
+Your files
+/tmp/frbench/fix-sk-carried-nc/home/data/projects/01a2434b-17d3-7632-9e20-298afdc077c1/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

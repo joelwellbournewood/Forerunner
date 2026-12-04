@@ -1,0 +1,30 @@
+{
+  "name": "fix-sk-carried-nc",
+  "daemonUrl": "http://127.0.0.1:49660",
+  "uiUrl": "http://127.0.0.1:3260",
+  "home": "/tmp/frbench/fix-sk-carried-nc/home",
+  "token": "htoMeNFlfTakQH0r-Rr9SukTq95i3v2q",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25",
+    "FORERUNNER_BENCH_LONG": "Write the second",
+    "FORERUNNER_BENCH_DELAY_MS": "3000"
+  },
+  "daemonPort": 49660,
+  "uiPort": 3260,
+  "pids": {
+    "daemon": 9672,
+    "ui": 9729
+  },
+  "daemonNodePid": 9679,
+  "projectsRoot": "/tmp/frbench/fix-sk-carried-nc/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-sk-carried-nc/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-sk-carried-nc/daemon.log",
+    "ui": "/tmp/frbench/fix-sk-carried-nc/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-sk-carried-nc/steps",
+  "startedAt": "2026-12-04T23:01:59.355Z",
+  "stoppedAt": "2026-12-04T23:02:53.275Z"
+}
