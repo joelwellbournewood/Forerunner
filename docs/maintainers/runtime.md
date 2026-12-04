@@ -13914,6 +13914,56 @@ wave 8 (fixup)" (a card's Take this work out answered, the approvals sync held, 
 now, the process is asked to end only once GitHub let the push through, and the one take-out
 pull request is open with its sentence).
 
+**Quit waits for a merge, a new repository, the plan's documents and a take-out, and says what
+Quit now leaves (w8j-carried-rest, W8j-rvquit-heldwrites).** The four GitHub writes the paragraph
+above left held (at most 8 s, no word) are counted now, each under a kind of its own in
+`closing.ts` (`FinishingKind`; `FINISHING_ORDER` says which one `/health` names when several run:
+push, merge, merge_again, repo, docs, take_out, sync), with a closing line and a true Quit now
+line:
+- `merge`: a Merge pressed in the app on a task's pull request (`ProjectPullRequests.background`
+  through its `whileMerging` dep) and the Inbox's merge (`syncPrAnswers`' `mergeApproved`,
+  wrapped in compose). Its approval is on the merge record, so a cut one is finished after the
+  next start ("Quitting now stops the merge; Forerunner finishes it when it starts."). Quit's stop
+  (`kill.stop`) still ends the merge step after GitHub's call returns, so the record waits
+  (`waiting_checks`) until the next start's `resumeAtStart` or `retryWaiting` reads it merged on
+  GitHub; a merge that had not reached GitHub when Quit came is stopped by it and finished the same
+  way. A person's merge never waits for checks (`waitMs` 0 without a session), so Quit waits for one
+  GitHub call per record.
+- `merge_again`: a docs or take-out pull request merged as it is (`mergeAsIs`), which nothing
+  records: "Quitting now stops the merge: press Merge again once Forerunner has started."
+- `repo`: the `repo.create` an answer runs (`RepoProposals.sync`, `whileCreating`). The project
+  carries `REPO_CREATING_SETTING` (`repo_creating`: the full name asked for) from before the call
+  until `RepoCreator` links it. A create GitHub refuses (it answered) clears the mark; one that never
+  answered keeps it. A retry with the mark for the same name whose create GitHub refuses takes up
+  the repository GitHub has under that name (`getRepo`) instead of the "already exists" sentence,
+  and `pushWorkspace(..., adopted)` pushes the workspace only when the repository has no branch yet.
+  A repository of that name without this project's mark (the person's own) is still refused. A cut
+  answer stays unapplied and the next start's approvals sync finishes it ("Quitting now stops it;
+  Forerunner finishes the repository when it starts.").
+- `docs`: the first plan's documents (`IntakeService.sendDocs`, `whileWritingDocs`). The approval
+  writes `DOCS_SENDING_KEY` (`docs_sending_at`) on the card inside its transaction; recording the
+  outcome replaces it with `docs`. `resumeCutDocs` (called, not awaited, at a start with
+  `recoverSessions`) sends every approved card that still has the mark and no `docs` again;
+  `writeDocsAsPullRequest` reuses the open pull request on the intake branch whose hidden mark names
+  the project when GitHub refuses a second one ("Quitting now stops it; Forerunner sends the
+  documents again when it starts.").
+- `take_out`: Take this work out on a Tasks row (`POST /tasks/:id/take-out`), counted instead of
+  held: "Quitting now stops it: press Take this work out again once Forerunner has started."
+`/shutdown`'s `finishing` and `GET /health`'s `closing.finishing` carry the new kinds; the desktop
+shell shows `line` and `quitNow` as they come (no shell change). Tests: closing.test.ts "names a
+merge, a new repository, ..."; shutdown-route.test.ts "waits for a Take this work out pressed on
+a Tasks row ... and says so" (changed for the design: it said `finishing: null`); intake.test.ts
+"w8j-carried-rest: Quit and the first plan's documents" (the docs pull request held at GitHub:
+`docs` named and waited for; a write cut after GitHub opened the pull request, then a second
+daemon on the same store: the card names that one pull request, never a second);
+repo-create.test.ts "w8j-carried-rest: Quit and the repository the Inbox's answer creates" (the
+create held: `repo` named and waited for, linked and pushed; a create cut after GitHub made the
+repository, then the next start on the same store: linked, pushed, card `created`, no warning; a
+same-named repository without the mark still refused); apps/ui/test/real-daemon.test.ts
+"w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app" (a task's merge and a docs
+merge held at GitHub: `merge` and `merge_again` named, the process asked to end only once GitHub
+merged it, and the next start's `retryWaiting` records the task's merged).
+
 **What a restart says of work Quit left kept (w8j-quit-wait, bench walk).** The start's own
 recovery (`recoverInterruptedSessions`, `endDeadSession` with `keptHere`) names a task whose
 runs kept its work on this computer for its review (`reviewWaitsFor`: its latest work run keeps a

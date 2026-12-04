@@ -46417,3 +46417,255 @@ describe("w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (
     }
   }, 120_000);
 });
+
+// w8j-carried-rest, wave 8 (W8j-rvquit-heldwrites, never cut): a Merge pressed in the app runs in
+// the background. Before, Quit neither waited for it nor said so: `/shutdown` answered
+// `finishing: null` and asked the process to end at once, and the daemon's close held the merge
+// at most 8 s and then cut it with no word. Now Quit waits for the merge GitHub is making, and
+// the closing window says what quitting at once leaves: a task's pull request (its approval is on
+// its merge record) is finished by the next start; a docs pull request merged as it is (nothing
+// records it) is merged by pressing Merge again.
+describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const identity = { name: "Alice (Forerunner)", email: "alice@example.test" };
+
+  /** alice/<name> on the fake GitHub and a daemon on a store the next start opens again. */
+  async function world(name: string) {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-merge-"));
+    homes.push(work);
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: identity.email });
+    await host.createRepo({
+      owner: "alice",
+      name,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": `# ${name}\n` },
+    });
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const gitHost = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const homeEnv = { FORERUNNER_HOME: home };
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const start = async () => {
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      return composeWithRolePlayer(
+        {},
+        {
+          env: homeEnv,
+          dirs: appDirs({ env: homeEnv }),
+          stateUrl,
+          gitHost,
+          vault,
+          tryIt: false,
+          config: {
+            version: 1,
+            profile: "default",
+            timezone: "UTC",
+            githubApiBase: host.baseUrl,
+            anthropicApiBase: "http://an.test",
+            repos: [],
+            credentials: { github: true, anthropic: false, anthropicSubscription: false },
+            stateUrl,
+          },
+        },
+      );
+    };
+    return {
+      work,
+      host,
+      token,
+      gitHost,
+      start,
+      full: `alice/${name}`,
+      repo: { owner: "alice", name },
+    };
+  }
+
+  /** GitHub holds the merge call until the case lets it through. */
+  function holdMerges(gitHost: GitHubHost) {
+    let released = false;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = () => {
+        released = true;
+        resolve();
+      };
+    });
+    let entered = false;
+    const real = gitHost.mergePullRequest.bind(gitHost);
+    const spy = vi.spyOn(gitHost, "mergePullRequest").mockImplementation(async (...args) => {
+      entered = true;
+      await gate;
+      return real(...args);
+    });
+    return {
+      entered: () => entered,
+      released: () => released,
+      release,
+      restore: () => {
+        release();
+        spy.mockRestore();
+      },
+    };
+  }
+
+  /** Quit, as the desktop shell asks it: its answer, `/health`, and when it asks the process to end. */
+  async function quit(rt: RuntimeApp, held: { released: () => boolean }) {
+    const ended: { afterRelease: boolean }[] = [];
+    const { app, token: bearer } = createDaemonApp(rt, {
+      onShutdown: () => {
+        if (!ended.length) ended.push({ afterRelease: held.released() });
+      },
+    });
+    const res = await app.request("/shutdown", {
+      method: "POST",
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+    expect(res.status).toBe(202);
+    const health = async () => (await (await app.request("/health")).json()) as HealthView;
+    return { answer: (await res.json()) as { finishing: unknown }, health, ended };
+  }
+
+  it("Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the next start records it merged", async () => {
+    const w = await world("quitmerge");
+    let { rt, client } = await w.start();
+    const held = holdMerges(w.gitHost);
+    try {
+      const project = await client.createProject({
+        name: "Quit merge",
+        goal: "A page",
+        repos: [w.full],
+      });
+      const task = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Add the page",
+        outcome: "The page is there",
+        acceptance_criteria: ["works"],
+        risk_tier: 1,
+        status: "done",
+        priority: 1,
+        depends_on: [],
+        budget_usd_micro: 1_000_000,
+        est_cost_usd_micro: 0,
+        actual_cost_usd_micro: 0,
+        attempt: 0,
+        reason: "critic accepted",
+        author_agent: rt.agent.id,
+      });
+      const dir = join(w.work, `wt-${task.id}`);
+      const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
+      await git.clone(w.host.cloneUrl(w.full));
+      await git.createBranch("fr/page", "origin/main");
+      writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
+      await git.commitAll("Add page.ts");
+      await git.push("fr/page");
+      const pr = await w.gitHost.createPullRequest(w.repo, {
+        title: "Add the page",
+        body: "",
+        head: "fr/page",
+        base: "main",
+      });
+      await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
+      await rt.store.mergeRecord.pin({
+        task_id: task.id,
+        project_id: project.id,
+        agent_id: rt.agent.id,
+        pr_number: pr.number,
+        pr_url: pr.htmlUrl,
+        reviewed_head_sha: pr.head.sha,
+        author_agent: rt.agent.id,
+      });
+      expect(await client.mergePullRequest(project.id, pr.number)).toMatchObject({
+        state: "queued",
+      });
+      await eventually(
+        async () => held.entered(),
+        "the merge to reach GitHub",
+        async () => JSON.stringify(await rt.store.mergeRecord.forTask(task.id)),
+        30_000,
+      );
+      const q = await quit(rt, held);
+      expect(q.answer).toMatchObject({ stopping: true, finishing: "merge" });
+      expect((await q.health()).closing).toEqual({
+        finishing: "merge",
+        line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops the merge; Forerunner finishes it when it starts.",
+      });
+      await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+      expect(q.ended).toEqual([]);
+      held.release();
+      await eventually(
+        async () => q.ended.length > 0,
+        "Quit to ask the process to end once the merge is through",
+        async () => JSON.stringify((await q.health()).closing),
+        30_000,
+      );
+      expect(q.ended).toEqual([{ afterRelease: true }]);
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
+      expect((await q.health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
+      // The record Quit's stop left waiting is settled by the next start from what GitHub says.
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).not.toBe("merging");
+      await rt.close();
+      ({ rt, client } = await w.start());
+      await rt.merge.retryWaiting();
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
+    } finally {
+      held.restore();
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+
+  it("Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it", async () => {
+    const w = await world("quitdocs");
+    const { rt, client } = await w.start();
+    const held = holdMerges(w.gitHost);
+    try {
+      const project = await client.createProject({
+        name: "Quit docs",
+        goal: "A page",
+        repos: [w.full],
+      });
+      const docs = (await client.projectPullRequests(project.id)).waiting.find(
+        (x) => x.kind === "docs",
+      );
+      expect(docs?.merge).toMatchObject({ canMerge: true });
+      expect(await client.mergePullRequest(project.id, docs?.number ?? 0)).toMatchObject({
+        state: "queued",
+      });
+      await eventually(
+        async () => held.entered(),
+        "the docs merge to reach GitHub",
+        async () => "not yet",
+        30_000,
+      );
+      const q = await quit(rt, held);
+      expect(q.answer).toMatchObject({ stopping: true, finishing: "merge_again" });
+      expect((await q.health()).closing).toEqual({
+        finishing: "merge_again",
+        line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops the merge: press Merge again once Forerunner has started.",
+      });
+      await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+      expect(q.ended).toEqual([]);
+      held.release();
+      await eventually(
+        async () => q.ended.length > 0,
+        "Quit to ask the process to end once the docs merge is through",
+        async () => JSON.stringify((await q.health()).closing),
+        30_000,
+      );
+      expect(q.ended).toEqual([{ afterRelease: true }]);
+      expect((await w.gitHost.getPullRequest(w.repo, docs?.number ?? 0)).merged).toBe(true);
+    } finally {
+      held.restore();
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+});

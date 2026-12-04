@@ -3,16 +3,19 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { GitHubHost, GitOps, gitAuthFor } from "@forerunner/capabilities";
 import { appDirs, join, SimulatedClock, safeSegment } from "@forerunner/platform";
+import type { JsonObject } from "@forerunner/state";
 import { FakeGitHost } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { HealthView } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
-import { createDaemonApp } from "../src/daemon/server.ts";
+import { createDaemonApp, SHUTDOWN_DELAY_MS } from "../src/daemon/server.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
 import {
   createRefusedSentence,
   firstPushFailedSentence,
+  REPO_CREATING_SETTING,
   REPO_PROPOSAL_OPTIONS,
   repoNameFor,
 } from "../src/loop/repo-create.ts";
@@ -883,4 +886,275 @@ describe("a repository for a project without one (U-037)", () => {
     expect(repoNameFor("Zürich Café: v2!", "0abc")).toBe("zurich-cafe-v2");
     expect(repoNameFor("???", "0123456789")).toBe("project-01234567");
   });
+});
+
+// w8j-carried-rest (W8j-rvquit-heldwrites, never cut): the repository the Inbox's "Create the
+// repository" makes. Before, Quit held the answer's repo.create with no word at most 8 s and then
+// cut it, and the cut create's retry was refused as existing ("A repository named ... already
+// exists"): the repository GitHub made then was never linked. Now Quit waits for it and says so,
+// and the retry takes up the repository the cut create made (the project's `repo_creating` mark).
+describe("w8j-carried-rest: Quit and the repository the Inbox's answer creates (W8j-rvquit-heldwrites)", () => {
+  let host: FakeGitHost;
+  let github: GitHubHost;
+  let ghToken = "";
+  let root: string;
+  const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+  const REPO_WORK_MS = 120_000;
+  const json = async (res: Response) => (await res.json()) as Record<string, unknown>;
+
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), "fr-w8j-repo-quit "));
+    host = await FakeGitHost.start({ rootDir: join(root, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    ghToken = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    github = new GitHubHost({ token: ghToken, baseUrl: host.baseUrl, clock });
+  }, 120_000);
+  afterAll(async () => {
+    await host?.stop();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /** A daemon on `home`'s store (a file: a second one on the same home is the next start). */
+  async function daemon(home: string) {
+    const env = { FORERUNNER_HOME: home };
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault({ [SECRET_NAMES.github]: ghToken }),
+      provider: new ScriptedProvider([{ text: "Nothing to change." }], clock),
+      gitHost: github,
+      registryDir: REGISTRY,
+      identity: { humanName: "Alice", timezone: "Europe/Zurich", agentName: "Ada" },
+      appVersion: "1.0.0",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      startServices: false,
+    });
+    const { app, token: bearer } = createDaemonApp(rt);
+    const req = (path: string, init: RequestInit = {}) =>
+      Promise.resolve(
+        app.request(path, {
+          ...init,
+          headers: {
+            authorization: `Bearer ${bearer}`,
+            "content-type": "application/json",
+            ...(init.headers ?? {}),
+          },
+        }),
+      );
+    return { rt, req };
+  }
+
+  /** A project with code work and no repository, and the Inbox's card asking for one. */
+  async function asked(d: Awaited<ReturnType<typeof daemon>>, name: string) {
+    const res = await d.req("/projects", {
+      method: "POST",
+      body: JSON.stringify({ name, goal: `${name}: a small notes app` }),
+    });
+    expect(res.status).toBe(201);
+    const id = String((await json(res)).id);
+    await d.rt.store.project.patch(id, { autonomy_level: 1 });
+    await d.rt.store.task.insert({
+      project_id: id,
+      title: "Add the notes list",
+      outcome: "The app lists notes",
+      status: "ready",
+      priority: 5,
+      risk_tier: 1,
+      specialist: "coder",
+    });
+    writeFileSync(
+      join(projectWorkspaceDir(d.rt.data.assets.projectsRoot, id), "notes.md"),
+      "# Notes\n",
+      "utf8",
+    );
+    await d.rt.runner.start({
+      agentId: d.rt.agent.id,
+      projectId: id,
+      trigger: "manual",
+      budgetCapUsdMicro: 5_000_000,
+      grant: await d.rt.sessionGrant(id),
+    });
+    const inbox = await json(await d.req("/inbox"));
+    const card = (
+      inbox.requests as Array<{
+        id: string;
+        projectId: string | null;
+        why: string;
+        version: number;
+        options: string[];
+      }>
+    ).find((r) => r.projectId === id && r.why.startsWith("Create a repository for "));
+    if (!card) throw new Error("no repository card");
+    return { id, card };
+  }
+
+  const answering = (
+    d: Awaited<ReturnType<typeof daemon>>,
+    card: { id: string; version: number },
+  ) =>
+    d.req(`/requests/${card.id}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ version: card.version, answer: REPO_PROPOSAL_OPTIONS[0] }),
+    });
+
+  /** The files on the repository's default branch, from a fresh clone. */
+  async function filesOn(full: string, dir: string): Promise<string[]> {
+    const [owner, name] = full.split("/") as [string, string];
+    const repo = await github.getRepo({ owner, name });
+    const check = new GitOps({ cwd: join(root, dir), auth: gitAuthFor(ghToken, repo.cloneUrl) });
+    await check.clone(repo.cloneUrl);
+    return ["notes.md", "README.md"].filter((f) => existsSync(join(root, dir, f)));
+  }
+
+  it(
+    "Quit while the answer's repo.create runs: /shutdown and /health say it finishes a new repository in the closing window's words, and the process is asked to end only once it is created and linked",
+    async () => {
+      const d = await daemon(join(root, "home-quit"));
+      let released = false;
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = () => {
+          released = true;
+          resolve();
+        };
+      });
+      let entered = false;
+      const real = github.createRepo.bind(github);
+      const spy = vi.spyOn(github, "createRepo").mockImplementation(async (o) => {
+        entered = true;
+        await gate;
+        return real(o);
+      });
+      let ended: { afterRelease: boolean } | null = null;
+      try {
+        const { id, card } = await asked(d, "Quit Board");
+        const answer = answering(d, card);
+        await vi.waitFor(() => expect(entered).toBe(true), { timeout: 30_000, interval: 20 });
+        const quitApp = createDaemonApp(d.rt, {
+          onShutdown: () => {
+            ended ??= { afterRelease: released };
+          },
+        });
+        const health = async () =>
+          (await (await quitApp.app.request("/health")).json()) as HealthView;
+        const quit = await quitApp.app.request("/shutdown", {
+          method: "POST",
+          headers: { authorization: `Bearer ${quitApp.token}` },
+        });
+        expect(quit.status).toBe(202);
+        expect(await quit.json()).toMatchObject({ stopping: true, finishing: "repo" });
+        expect((await health()).closing).toEqual({
+          finishing: "repo",
+          line: "Finishing a new repository on GitHub; Forerunner quits when it is done.",
+          quitNow: "Quitting now stops it; Forerunner finishes the repository when it starts.",
+        });
+        await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+        expect(ended).toBeNull();
+        release();
+        expect((await answer).status).toBe(200);
+        await vi.waitFor(() => expect(ended).not.toBeNull(), { timeout: 30_000, interval: 20 });
+        expect(ended).toEqual({ afterRelease: true });
+        expect((await health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
+        const project = await d.rt.store.project.mustGet(id);
+        expect(project.repos).toEqual(["alice/quit-board"]);
+        expect(project.settings?.[REPO_CREATING_SETTING]).toBeUndefined();
+        expect(await filesOn("alice/quit-board", "check-quit-board")).toEqual([
+          "notes.md",
+          "README.md",
+        ]);
+      } finally {
+        release();
+        spy.mockRestore();
+        await d.rt.close();
+      }
+    },
+    REPO_WORK_MS,
+  );
+
+  it(
+    "a create Quit now cut short after GitHub made the repository: the next start takes that repository up, pushes the workspace to it and links it, never 'already exists'; a repository of that name the person made is never taken",
+    async () => {
+      const home = join(root, "home-cut");
+      const first = await daemon(home);
+      // The first daemon ends while GitHub's answer is on its way: its create never returns.
+      let end: (e: Error) => void = () => undefined;
+      const never = new Promise<never>((_, reject) => {
+        end = reject;
+      });
+      never.catch(() => undefined);
+      let made = false;
+      const real = github.createRepo.bind(github);
+      const spy = vi.spyOn(github, "createRepo").mockImplementation(async (o) => {
+        const info = await real(o);
+        if (!made) {
+          made = true;
+          await never;
+        }
+        return info;
+      });
+      let second: Awaited<ReturnType<typeof daemon>> | null = null;
+      let pending: Promise<unknown> = Promise.resolve();
+      try {
+        const { id, card } = await asked(first, "Cut Board");
+        pending = answering(first, card).catch(() => undefined);
+        await vi.waitFor(() => expect(made).toBe(true), { timeout: 30_000, interval: 20 });
+        // What the cut leaves: the repository on GitHub, the project's mark, nothing linked, and
+        // the answer not applied.
+        expect((await github.getRepo({ owner: "alice", name: "cut-board" })).fullName).toBe(
+          "alice/cut-board",
+        );
+        const cut = await first.rt.store.project.mustGet(id);
+        expect(cut.repos).toEqual([]);
+        expect(cut.settings?.[REPO_CREATING_SETTING]).toMatchObject({
+          full_name: "alice/cut-board",
+        });
+        expect(
+          ((await first.rt.store.humanRequest.mustGet(card.id)).change_card as JsonObject)
+            .applied_at,
+        ).toBeUndefined();
+
+        // The next start, on the same store: its approvals sync finishes the answer.
+        second = await daemon(home);
+        const rt2 = second.rt;
+        await vi.waitFor(
+          async () =>
+            expect((await rt2.store.project.mustGet(id)).repos).toEqual(["alice/cut-board"]),
+          { timeout: 60_000, interval: 50 },
+        );
+        const linked = await rt2.store.project.mustGet(id);
+        expect(linked.settings?.[REPO_CREATING_SETTING]).toBeUndefined();
+        expect((await rt2.store.humanRequest.mustGet(card.id)).change_card).toMatchObject({
+          outcome: "created",
+        });
+        expect(await filesOn("alice/cut-board", "check-cut-board")).toEqual([
+          "notes.md",
+          "README.md",
+        ]);
+        // Nothing told the person it was not created.
+        const warnings = await rt2.store.message.list({ type: "warning" } as never);
+        expect(warnings.map((m) => m.body).join("\n")).not.toContain("was not created");
+
+        // A repository of a name the person made on GitHub themselves (no mark of this project)
+        // is still refused as existing: it is never taken as this project's.
+        await github.createRepo({ name: "own-board", private: true, autoInit: false });
+        const own = await asked(second, "Own Board");
+        expect((await answering(second, own.card)).status).toBe(200);
+        expect((await rt2.store.project.mustGet(own.id)).repos).toEqual([]);
+        expect((await rt2.store.humanRequest.mustGet(own.card.id)).change_card).toMatchObject({
+          outcome: "failed",
+          reason: "A repository named own-board already exists on alice; choose another name.",
+        });
+      } finally {
+        await second?.rt.close();
+        end(new Error("the first daemon ended"));
+        spy.mockRestore();
+        await pending;
+        await first.rt.close();
+      }
+    },
+    REPO_WORK_MS,
+  );
 });

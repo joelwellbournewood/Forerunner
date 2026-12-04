@@ -3909,6 +3909,22 @@ controller whose abort writes the end 0.6 s later (a clean Quit) or never (a stu
 `running` when `onShutdown` ran. Use the same shape for anything else the process must write
 before it ends: slow the write in the test, end the process as the CLI does, and read the restart.
 
+## A GitHub write held, and one cut by a daemon that ends (w8j-carried-rest, 2026-12-04)
+
+W8j-rvquit-heldwrites: a case about what Quit waits for holds the real GitHub call in flight:
+`vi.spyOn` on the host instance the daemon was composed with (`createRepo`, `createPullRequest`,
+`mergePullRequest`) awaits a gate, then calls the real method. The case then answers through
+`POST /shutdown` and `GET /health` on a second `createDaemonApp(rt, { onShutdown })` and records
+whether `onShutdown` came before or after it opened the gate. `/shutdown` stops every run
+(`kill.stop`), and its stop stays on that runtime: compose a runtime per Quit, never two Quits on
+one. A cut that a process end leaves (Quit now, a crash) is a call that never returns: the spy
+calls the real method, then awaits a promise the case rejects only in `finally`. The next start
+is a second runtime composed on the same home and file store (`sqlite:<home>/state.sqlite`)
+while the first still waits; the case asserts on it, closes it, then rejects the first one's call
+and closes the first. Cases: intake.test.ts and repo-create.test.ts "w8j-carried-rest: Quit
+and ...", and real-daemon.test.ts "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the
+app".
+
 ## A push cut short versus a push GitHub refused (w8j-carried-rest, 2026-12-04)
 
 W8j-rvquit-failedpush: the w8j-quit-wait cases cut the held push by making the pre-receive hook

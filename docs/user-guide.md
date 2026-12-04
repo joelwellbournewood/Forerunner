@@ -1955,6 +1955,22 @@ a project's board, and the pull request that takes work out after you answered *
 out** in the Inbox. The window says "Finishing a sync with GitHub; Forerunner quits when it is
 done.", and its **Quit now** leaves that sync for the next start.
 
+Four more things Forerunner does on GitHub are finished first the same way, each named in the
+window with what **Quit now** leaves:
+
+- A merge you pressed (**Merge** on the Overview, or in the Inbox): "Finishing a merge on GitHub".
+  For a task's pull request, **Quit now** leaves it to the next start, which finishes it; for
+  Forerunner's documents pull request or a take-out pull request, press **Merge** again once
+  Forerunner has started.
+- A repository you asked for with **Create the repository**: "Finishing a new repository on
+  GitHub". After **Quit now** the next start finishes it: it takes up the repository GitHub
+  already made for that project instead of saying a repository of that name exists.
+- The documents of a project's first plan, after you approved it: "Finishing the project's
+  documents on GitHub". After **Quit now** the next start sends them again, to the same pull
+  request if GitHub had already opened it.
+- **Take this work out** pressed on a task's row: "Finishing taking work out on GitHub". After
+  **Quit now**, press **Take this work out** again once Forerunner has started.
+
 ## Voice, phone and email
 
 Push-to-talk voice chat with read-back confirmation, the Android app for approvals and remote
@@ -2706,6 +2722,12 @@ is ready)."
   the Inbox (also when you answered just before you quit). The window then says "Finishing a
   sync with GitHub; Forerunner quits when it is done."; **Quit now** stops the sync, and
   Forerunner syncs again when it starts.
+- A merge you pressed, a repository you asked for, the documents of a project's first plan and
+  **Take this work out** on a task's row are finished first too, each named in the window with
+  what **Quit now** leaves (the next start finishes the merge of a task's pull request, the
+  repository and the documents; press **Merge** or **Take this work out** again for the rest).
+  Before, Quit waited for them at most 8 seconds without a word and then stopped them, and a
+  repository asked for again was refused as existing.
 - **Quit now** in that window stops the push at once and says what that leaves: the work stays
   on this computer, and your next Start pushes it and opens its pull request without running
   the task again. The Last result, the task's row, the Inbox and Chat never say the work was

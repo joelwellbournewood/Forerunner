@@ -4321,6 +4321,13 @@ the Inbox) keeps the daemon answering with `finishing: null` until it is done, a
 daemon's `finishing` stands for the same. Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
 wave 8 (fixup)".
 
+w8j-carried-rest (W8j-rvquit-heldwrites, no shell change): `finishing` also reads `merge`,
+`merge_again`, `repo`, `docs` and `take_out` (runtime.md "Quit waits for a merge, a new
+repository, the plan's documents and a take-out"). The shell keeps `finishing` as a string and
+shows `line` and `quitNow` as the daemon words them, so the closing window says "Finishing a merge
+on GitHub; ..." with its Quit now line without a shell release; `daemon::Closing`'s comment still
+names only push and sync.
+
 ## The Start dialog says only what is true (w8j-start-truth, 2026-12-04)
 
 - apps/ui/src/pages/project/StartSessionDialog.tsx `budgetHint` (W8i-ma-prefillwait, never cut):
