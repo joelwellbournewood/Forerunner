@@ -829,8 +829,9 @@ pull request is merged or closed.
 in the task's drawer) opens a pull request "Take out: <task>" that takes that task's changes out
 of main: on a branch of its own, so nothing changes in main until you merge it. It undoes the
 merge the way it was made: a merge commit, a squash or a rebase you did on GitHub. The dialog,
-the answer and the pull request name the finished tasks that built on it ("Add the receipt"
-built on it: check it still works once #9 is merged). The task's row then says "Taken out in #9
+the answer and the pull request name the finished tasks that built on it, in one sentence:
+"Opened #9 to take "Add the basket" out: merge it to remove the work and check "Add the receipt",
+which built on it, or close it to keep the work." The task's row then says "Taken out in #9
 (waiting for you to merge)", and the pull request waits on the Overview under **Taking work
 out**, where **Merge** merges it; the row then says "Taken out in #9". While #9 is open the row
 offers no **Redo**, and asking for one in Chat says to merge or close #9 first; once #9 is merged

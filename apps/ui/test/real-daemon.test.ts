@@ -10389,7 +10389,7 @@ describe("the UI client against the real daemon: Open this version and Take this
     const answer = await client.takeOutTask(a.task.id);
     expect(answer).toEqual({
       state: "opened",
-      sentence: `Opened #${answer.number} to take "Add the basket" out: merge it to remove the work, or close it to keep the work. "Add the receipt" built on it: check it still works once #${answer.number} is merged.`,
+      sentence: `Opened #${answer.number} to take "Add the basket" out: merge it to remove the work and check "Add the receipt", which built on it, or close it to keep the work.`,
       number: expect.any(Number),
       url: expect.stringContaining(`/pull/${answer.number}`),
       builtOn: ["Add the receipt"],
@@ -43794,7 +43794,7 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
       );
       expect(outs.map((p) => p.title)).toEqual(["Take out: Write kite/club.txt with one line"]);
       const n = outs[0]?.number ?? 0;
-      const opened = `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`;
+      const opened = `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work and check "Write kite/club-day.txt after the club file", which built on it, or close it to keep the work.`;
       // The card the answer route gives back says what came of it (design §3.8).
       expect(answered.outcome).toBe(opened);
       // The take-out removes A's change only: B's file stays.
@@ -45628,7 +45628,7 @@ describe("w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under
       const n = outs[0]?.number ?? 0;
       // The answer the Inbox gets back says what came of it.
       expect((await answering).outcome).toBe(
-        `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`,
+        `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work and check "Write kite/club-day.txt after the club file", which built on it, or close it to keep the work.`,
       );
     } finally {
       letSyncGo();

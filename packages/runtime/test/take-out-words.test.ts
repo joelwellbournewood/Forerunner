@@ -11,18 +11,22 @@ import {
  * and 1 more" with two "and"s for a chain of four tasks.
  */
 describe("Take this work out's words", () => {
+  // w8j-plain-words (W8i-rv8-takeoutdone): one sentence the Inbox's Done line reads at a glance
+  // (design §5), with the pull request's number, what merging it does and the way back. Before,
+  // with a task built on it, two sentences: '... or close it to keep the work. "Style it" built
+  // on it: check it still works once #9 is merged.', three with the Inbox's "Done:".
   it("names the tasks that built on it: one, three, and more than three", () => {
     expect(takeOutOpenedSentence("Add the page", 9, [])).toBe(
       'Opened #9 to take "Add the page" out: merge it to remove the work, or close it to keep the work.',
     );
     expect(takeOutOpenedSentence("Add the page", 9, ["Style it"])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work, or close it to keep the work. "Style it" built on it: check it still works once #9 is merged.',
+      'Opened #9 to take "Add the page" out: merge it to remove the work and check "Style it", which built on it, or close it to keep the work.',
     );
     expect(takeOutOpenedSentence("Add the page", 9, ["A", "B", "C"])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work, or close it to keep the work. "A", "B" and "C" built on it: check they still work once #9 is merged.',
+      'Opened #9 to take "Add the page" out: merge it to remove the work and check "A", "B" and "C", which built on it, or close it to keep the work.',
     );
     expect(takeOutOpenedSentence("Add the page", 9, ["A", "B", "C", "D"])).toBe(
-      'Opened #9 to take "Add the page" out: merge it to remove the work, or close it to keep the work. "A", "B", "C" and 1 more built on it: check they still work once #9 is merged.',
+      'Opened #9 to take "Add the page" out: merge it to remove the work and check "A", "B", "C" and 1 more, which built on it, or close it to keep the work.',
     );
   });
 

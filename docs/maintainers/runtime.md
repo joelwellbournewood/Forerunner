@@ -3849,8 +3849,10 @@ undo safely; undo it on GitHub."), `not_in_main` or `no_repository`. On `pushed`
 it, and the task's merge record keeps it (`take_out_pr_number`, `take_out_pr_url`,
 `take_out_state: "open"`; a merge with no record gets one, `merged`, `reviewed_head_sha` empty).
 The answer (`TaskTakeOutAnswer`) is `opened` with `takeOutOpenedSentence` ("Opened #9 to take "X"
-out: merge it to remove the work, or close it to keep the work. "Y" built on it: check it still
-works once #9 is merged." P7-25: at most two sentences, naming the way back),
+out: merge it to remove the work and check "Y", which built on it, or close it to keep the
+work." P7-25: naming the way back; one sentence since w8j-plain-words, W8i-rv8-takeoutdone, so the
+Inbox's Done line reads at a glance: before, a task built on it added a second sentence, '"Y"
+built on it: check it still works once #9 is merged.'),
 `conflict` with `takeOutConflictSentence` and one Inbox notice per task (`kind: "info"`, key
 `TAKE_OUT_NOTICE_PREFIX` + task, no task id: `holdsTask` leaves it out with `isTakeOutNotice`, so
 the project's line does not wait on it), or `refused`. The notice's card keeps `task_title` and
