@@ -353,6 +353,11 @@ export interface SessionRow extends BaseRow {
   headroom_saved_tokens: number;
   /** Reason for the last change to the plan, set with the author (spec B.5). */
   reason: string;
+  /**
+   * The cap as the person set it, in micro-CHF: the stored value (migration 0013, w8j-start-truth);
+   * `budget_cap_usd_micro` is rebuilt from it at the day's rate as the row is read (`budgetAt`).
+   */
+  budget_cap_chf_micro: number;
 }
 export type NewSession = New<SessionRow, "agent_id">;
 

@@ -4307,3 +4307,66 @@ the Inbox) keeps the daemon answering with `finishing: null` until it is done, a
 `sync`, so the closing window shows "Finishing a sync with GitHub; ..." and Quit now. The fake
 daemon's `finishing` stands for the same. Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
 wave 8 (fixup)".
+
+## The Start dialog says only what is true (w8j-start-truth, 2026-12-04)
+
+- apps/ui/src/pages/project/StartSessionDialog.tsx `budgetHint` (W8i-ma-prefillwait, never cut):
+  the budget field's first hint sentence says what the field holds. The project's default comes
+  with the daemon's first start check, which reads GitHub first (W8h-ghw3-dialogstale) and can wait
+  up to 5 s for it; until it answers the field is empty and the hint reads "Filling in the
+  project's default…". Filled in: "The project's default is filled in."; emptied by the person:
+  "Left empty, the session runs with the project's default."; another figure typed: "The project's
+  default is CHF 5.00." (the figure filled in, kept as `filledChf`). Continue's figure (what is
+  left of that session's budget) is the dialog's own prop and is filled in at once, with no start
+  check. Before, "The project's default is filled in." stood beside an empty field while GitHub
+  hung, and beside a figure the person typed. Tests: start-truth-w8j.test.tsx (the start check
+  held as GitHub holds it, `holdStartChecks`; Continue's figure with the check held).
+- StartSessionDialog.tsx `planSentence` and runtime session/github-wait.ts `opensAlsoSentence`
+  (W8i-ma-dialogopens, never cut): beside the work a session runs, the plan names the pull
+  requests of accepted work kept on this computer while GitHub did not answer
+  (`StartCheck.pullRequestsWaiting`), which the session's start opens before its plan: 'This
+  session runs "X" (about CHF 0.02). It also opens the waiting pull request of "Y" if GitHub
+  answers; that costs nothing.' (at most three named, then "and N more"). Before, they were named
+  only when nothing else ran, so the dialog said less than the Start did while the header ("1 pull
+  request opens later") and Next said it. Tests: start-truth-w8j.test.tsx (one and two kept beside
+  a ready task); real-daemon.test.ts 'w8j-start-truth, wave 8: the Start dialog names the kept
+  pull request the Start opens beside its work' (the real start check's answer through
+  `planSentence`, then the Start opens both pull requests).
+- StartSessionDialog.tsx (W8j-chf-queuedstart, never cut; ADR 0008's amendment of 2026-12-04):
+  the dialog sends the CHF typed as `budgetChfMicro` on POST /sessions and asks the start check
+  with it (`client.startCheck(projectId, { budgetChfMicro })`); the daemon builds the USD at the
+  rate of the moment the session starts. The dialog no longer converts, so its `reference` prop
+  (a Money pair that carried a rate) and the rate it kept from the first start check are gone, and
+  the six callers no longer pass one. The fake daemon takes `budgetChfMicro` on both routes the
+  same way and keeps the CHF on the session it starts. Tests changed for this design:
+  project.test.tsx "starts a session from the dialog ..." (body `budgetChfMicro: 4_000_000`),
+  d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
+  start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session
+  runs on USD 4.00 / CHF 5.00), and the browser test e2e/session.spec.ts "start a session from
+  the project page ..." (the typed CHF 4 goes as `budgetChfMicro: 4_000_000`, no USD). The start
+  check the dialog asks: start-truth-w8j.test.tsx "the Start dialog sizes its plan with the CHF
+  typed" (at the fake's 1.25 the default shows the larger-task note; with 8 typed the query
+  carries `budgetChfMicro=8000000` and no USD, and the plan runs the task), with its real-daemon
+  twin "GET start-check with budgetChfMicro (CHF 8.00) at …" in real-daemon.test.ts
+  (fixup-w8j-start-truth, validation rule 3).
+- apps/ui/src/pages/project/SummaryTab.tsx and src/lib/use-async.ts `useReloadOnChange`
+  (W8i-f3-doubleread): the Overview reads its summary (Last result, Next), its pull request list
+  and the 'On GitHub' block once each when it opens. Before, each had an effect that called
+  `reload()` as it mounted (`if (version) reload()`, `if (project) reload()`), right after
+  `useAsync`'s own read, so each list was read twice. `useReloadOnChange(key, reload)` reads again
+  only when the key changes from one known value to another (not for the key the view opens with,
+  nor for the first one once the project is known; StrictMode's second effect run reads nothing).
+  Test: project-overview.test.tsx "w8j-start-truth, wave 8: the Overview reads each list once as
+  it opens" (one GET each of /summary, /pull-requests and /github; a task done and
+  `project.changed` read them again). Changed for this design: the W8i-win-flake3 case there,
+  whose second read of the list came from the opening; it now sends it with `ON_GITHUB_CHANGED`
+  (the 'On GitHub' block read something new) before it waits for the held read.
+  apps/ui/src/pages/ProjectPage.tsx: the page's own read of the card is put in the store only
+  when it differs from the card the store holds (`project.upsert` always gives a new object).
+  Opened from the Inbox with the list already read, the same card came back after the Overview's
+  reads went out and the 'On GitHub' block (keyed on the card) read GitHub again (bench,
+  2026-12-04: 3, 4 and 3 GETs of /summary, /github and /pull-requests per open in the dev build,
+  now 2 each, one of them StrictMode's aborted first mount). Test: the same describe, "opened
+  with the project list already read (from the Inbox), On GitHub is read once" (`countingReads`
+  holds the card's read until /github was read, the real daemon's order). Live
+  `project.changed` events still replace the card as before.

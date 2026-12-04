@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { createClient } from "../src/api/client.ts";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
+import { ON_GITHUB_CHANGED } from "../src/pages/project/SummaryTab.tsx";
 import { AppRoutes } from "../src/routes.tsx";
 import { AppProvider } from "../src/store/context.tsx";
 import { createHarness, type Harness, postedCalls, renderApp, testConfig } from "./helpers.tsx";
@@ -63,9 +64,11 @@ function liveEvents(harness: Harness): StreamOptions {
 
 /**
  * W8i-win-flake3: a harness whose second read of `path` waits until `answer()`. The Overview
- * reads its pull requests twice when it opens (the read of `useAsync`, then again for the
- * project's version), and the rows show from the first read while the second is on its way:
- * windows-latest went on with the test there before the second read was even sent. `held()`
+ * read its pull requests twice when it opened (the read of `useAsync`, then again for the
+ * project's version), and the rows showed from the first read while the second was on its way:
+ * windows-latest went on with the test there before the second read was even sent. Since
+ * w8j-start-truth (W8i-f3-doubleread) it opens with one read, and the case sends the second
+ * itself, as the 'On GitHub' block does when it reads something new. `held()`
  * says the second read waits; `answer()` lets the fake answer it as its state is then, and
  * returns once the Overview has applied that answer (every promise job runs before the timer,
  * and act renders what they set).
@@ -762,6 +765,13 @@ describe("Open this version on a waiting pull request (merged-actions, the owner
     const row = (await within(files).findAllByTestId("pr-waiting"))[0] as HTMLElement;
     // The order windows-latest ran in (run 47123901357): the rows show from the first read,
     // the second read answers after the test set what the press finds, then the click.
+    // w8j-start-truth (W8i-f3-doubleread): the Overview opens with one read now, so the second
+    // comes from the 'On GitHub' block reading something new (before: from the opening).
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(ON_GITHUB_CHANGED, { detail: { projectId: "proj_atlas" } }),
+      );
+    });
     await waitFor(() => expect(harness.held()).toBe(true));
     harness.daemon.state.pullRequestGoneAtPreview["proj_atlas#11"] = true;
     await harness.answer();
@@ -1636,5 +1646,91 @@ describe("w8i-carried-minor, wave 8", () => {
     expect(within(files).getByTestId("prs-none")).toHaveTextContent(
       /^No pull request waits for you\.$/,
     );
+  });
+});
+
+/**
+ * w8j-start-truth (W8i-f3-doubleread): a client that counts the GET reads of each path, so a
+ * case can say how often the Overview read a list. With `holdCardUntil`, the page's own read of
+ * the project's card is answered only once a read of that path went out (the real daemon's
+ * order on the bench: the Overview's reads first, the card after).
+ */
+function countingReads(holdCardUntil?: string): Harness & { reads: (path: string) => number } {
+  const harness = createHarness();
+  const { app } = harness.daemon;
+  const counts = new Map<string, number>();
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const client = createClient(testConfig(), async (input, init) => {
+    if ((init?.method ?? "GET") === "GET") {
+      const path = new URL(String(input)).pathname;
+      counts.set(path, (counts.get(path) ?? 0) + 1);
+      if (path === holdCardUntil) release();
+      if (holdCardUntil && path === "/projects/proj_atlas") await held;
+    }
+    return app.fetch(new Request(input, init));
+  });
+  return { ...harness, client, reads: (path) => counts.get(path) ?? 0 };
+}
+
+describe("w8j-start-truth, wave 8: the Overview reads each list once as it opens (W8i-f3-doubleread)", () => {
+  it("opening the Overview reads Last result, the pull requests and On GitHub once each; a change to the project reads them again", async () => {
+    const harness = countingReads();
+    renderApp("/projects/proj_atlas", harness, liveEvents(harness));
+    const files = await screen.findByTestId("your-files");
+    await within(files).findAllByTestId("pr-waiting", {}, ANSWER);
+    await screen.findByTestId("last-result", {}, ANSWER);
+    await waitFor(
+      () => expect(harness.reads("/projects/proj_atlas/github")).toBeGreaterThan(0),
+      ANSWER,
+    );
+    // Every read the opening sends has been sent and answered by now.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // Before: two each (the read as it mounts, then again for the project's version).
+    expect(harness.reads("/projects/proj_atlas/summary")).toBe(1);
+    expect(harness.reads("/projects/proj_atlas/pull-requests")).toBe(1);
+    expect(harness.reads("/projects/proj_atlas/github")).toBe(1);
+    expect(harness.daemon.state.pullRequestReads.proj_atlas).toBe(1);
+
+    // A task finished and the daemon says the project changed: each is read again.
+    const t = harness.daemon.state.tasks.find((x) => x.id === "task_3");
+    if (!t) throw new Error("fixture changed");
+    t.status = "done";
+    for (const l of harness.daemon.state.listeners) l("project.changed", { id: "proj_atlas" });
+    await waitFor(() => {
+      expect(harness.reads("/projects/proj_atlas/summary")).toBe(2);
+      expect(harness.reads("/projects/proj_atlas/pull-requests")).toBe(2);
+      expect(harness.reads("/projects/proj_atlas/github")).toBe(2);
+    }, ANSWER);
+  });
+
+  it("opened with the project list already read (from the Inbox), On GitHub is read once", async () => {
+    // The app read its project list before the person opened the project, and the page's own
+    // read of the card came back, the same as the list's, after the Overview's reads went out
+    // (bench, 2026-12-04: from the Inbox, On GitHub was read again for that same card).
+    const harness = countingReads("/projects/proj_atlas/github");
+    harness.store.dispatch({ type: "projects", projects: await harness.client.projects() });
+    renderApp("/projects/proj_atlas", harness, liveEvents(harness));
+    const files = await screen.findByTestId("your-files");
+    await within(files).findAllByTestId("pr-waiting", {}, ANSWER);
+    await screen.findByTestId("last-result", {}, ANSWER);
+    const listed = harness.store.getState().projects.find((p) => p.id === "proj_atlas");
+    await waitFor(() => {
+      expect(harness.reads("/projects/proj_atlas/github")).toBeGreaterThan(0);
+      expect(harness.reads("/projects/proj_atlas")).toBeGreaterThan(0);
+    }, ANSWER);
+    // The page's own read of the card has come back (it was held until On GitHub was read).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(harness.store.getState().projects.find((p) => p.id === "proj_atlas")).toEqual(listed);
+    expect(harness.reads("/projects/proj_atlas/summary")).toBe(1);
+    expect(harness.reads("/projects/proj_atlas/pull-requests")).toBe(1);
+    // Before: two (the read as it opened, then again for the page's same card).
+    expect(harness.reads("/projects/proj_atlas/github")).toBe(1);
   });
 });

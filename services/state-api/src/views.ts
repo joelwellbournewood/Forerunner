@@ -167,7 +167,13 @@ export function sessionView(
     status: s.status,
     startedAt: s.started_at,
     endedAt: s.ended_at,
-    budgetCap: money(s.budget_cap_usd_micro, rate),
+    // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the person set (migration 0013) and the USD
+    // it allows at the service's rate, as a project's and a task's budget (`budgetAt`); before,
+    // the stored USD at the rate, another CHF figure once the rate moved.
+    budgetCap: budgetAt(
+      { budget_usd_micro: s.budget_cap_usd_micro, budget_chf_micro: s.budget_cap_chf_micro },
+      rate,
+    ),
     spent: money(s.spent_usd_micro, rate),
     stepCap: s.step_cap,
     steps: s.steps,

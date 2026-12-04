@@ -128,9 +128,6 @@ Limits that stay as they were:
 - An allowance with no CHF figure keeps its USD, said at the day's rate: one from
   `FORERUNNER_PLAN_USD_MONTHLY`, from the setup question, or saved by an earlier version. Saving
   it in Settings once stores the CHF.
-- The Start dialog's session budget (`budgetUsdMicro` on `POST /sessions`) stays USD. It is the
-  CHF typed, at the rate of the moment, and is used at once. A start the app keeps for later
-  keeps that USD; the report of w8j-chf-budgets lists it.
 - No screen writes a key's monthly cap yet. The store and the billing policy read it as a CHF
   figure when one is there.
 
@@ -169,3 +166,41 @@ The tests are the "w8j-chf-budgets, wave 8" old-store cases in `apps/ui/test/rea
 (calibration, handover test and allowance at 1.25 and 0.70),
 `packages/runtime/test/plan-allowance-route.test.ts` (the row, config.json, and a USD given after
 the save) and `packages/commands/test/task-budget-chf.test.ts` (a USD-only value set at 1.25).
+
+## Amendment of 2026-12-04: a session's budget is the CHF typed, at the rate of the day it runs (w8j-start-truth)
+
+The 2026-12-03 amendment left the Start dialog's session budget in USD: the dialog sent the CHF
+typed as USD at the rate of the press, and a start the app kept for later (a credential's reset,
+a start in line behind another session) kept that USD. A session's cap was stored in USD only. So
+CHF 8.00 typed at 0.80 and started after a restart at 1.25 ran on USD 10.00 (CHF 12.50), and the
+session's page said CHF 12.50; at 0.70 it said CHF 7.00. This replaces the 2026-12-03 amendment's
+limit "The Start dialog's session budget stays USD", which is removed from that list.
+
+1. **The dialog sends the CHF typed.** `budgetChfMicro` on `POST /sessions` and on the start check
+   (`GET /projects/:id/start-check`). `budgetUsdMicro` stays accepted for callers that hold USD; a
+   start that names both runs on the CHF.
+2. **One helper builds the USD at the moment the session starts.** `startBudgetAt`
+   (`packages/runtime/src/session/triggers.ts`, over `budgetAt`) gives the CHF named and the USD
+   it allows at a rate. The daemon calls it when the request arrives, when a kept or queued start
+   starts (the wake at a credential's reset, the scheduler's line, a missed kept start), and in
+   the cloud runner. A kept start (`KeptStart.budgetChfMicro`, in the billing source's waiting
+   list) and a queued `StartRequest` keep the CHF.
+3. **A session's cap is its CHF figure.** `session.budget_cap_chf_micro` (migration 0013) holds
+   the CHF the session was set to; the session repository rebuilds `budget_cap_usd_micro` from it
+   at the day's rate as each row is read, as for project and task budgets. The session page, its
+   meter, the run bar's wait block ("left of its budget"), Continue's figure and the
+   `session.started` line say that CHF. A continuation keeps what is left in CHF.
+4. **What an earlier version kept reads at 0.80.** A kept start an earlier version stored with USD
+   only (`budgetUsdMicro`) reads as that USD at 0.80 (`BUDGET_FILL_CHF_PER_USD`), the rate every
+   install ran at unless `FORERUNNER_CHF_PER_USD` said otherwise. Migration 0013 fills a session
+   row's CHF the same way. A `session.started` event an earlier version wrote names the USD only
+   and is said at the day's rate.
+
+A session that is running when the rate moves keeps the USD it started with until it ends: the
+rate is read when it starts, as the 2026-12-03 amendment reads a run's cap.
+
+The tests are the "w8j-start-truth, wave 8" cases in `apps/ui/test/real-daemon.test.ts` (a start
+kept at 0.80 with CHF 8.00 started at 1.25 and 0.70 runs on USD 6.40 and USD 11.43; an earlier
+version's kept USD; a session that waits at its limit across a restart), `packages/state/test/
+budget-chf.test.ts` (migration 0013 and a session reopened at three rates) and the UI cases that
+read the dialog's request (with the fake daemon kept in step).

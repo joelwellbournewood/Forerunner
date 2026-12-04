@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BUDGET_FILL_CHF_PER_USD, budgetAt, budgetWrite } from "../src/budget-chf.ts";
 import { openSqlite } from "../src/db/sqlite.ts";
 import { MIGRATION_0012 } from "../src/migrations/0012-budget-chf.ts";
+import { MIGRATION_0013 } from "../src/migrations/0013-session-cap-chf.ts";
 import { MIGRATIONS, migrate } from "../src/migrations/index.ts";
 import { openStore } from "../src/store.ts";
 
@@ -104,7 +105,7 @@ describe("w8j-chf-budgets, wave 8", () => {
       await task("t2", 0);
       await task("t3", 1_875_001);
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [12], version: 12 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [12, 13], version: 13 });
       const read = async () => ({
         projects: await db.query(
           `SELECT "id", "budget_usd_micro", "budget_chf_micro", "version", "updated_at" FROM "project" ORDER BY "id"`,
@@ -311,6 +312,124 @@ describe("w8j-chf-budgets, wave 8: billing limits set in CHF", () => {
       expect(sub?.limits).toMatchObject({ planUsdMicro: 128_000_000, planChfMicro: 160_000_000 });
     } finally {
       await again.close();
+    }
+  });
+});
+
+describe("w8j-start-truth, wave 8: a session's cap is the CHF set (migration 0013, W8j-rvchf-sessioncap)", () => {
+  it("is the thirteenth migration: a CHF figure beside each session's cap", () => {
+    expect(MIGRATIONS[12]).toBe(MIGRATION_0013);
+    expect(MIGRATION_0013.name).toBe("session-cap-chf");
+  });
+
+  it("migrates a v12 store: each session's cap gets its CHF at 0.80; no cap stays none; version and updated_at stay; a second run changes nothing", async () => {
+    const db = await openSqlite(":memory:");
+    try {
+      const clock = new SimulatedClock("2026-12-04T09:00:00.000Z");
+      const at = "2026-12-01T08:00:00.000Z";
+      const v12 = MIGRATIONS.filter((m) => m.version <= 12);
+      expect((await migrate(db, { clock, migrations: v12 })).version).toBe(12);
+      await db.query(
+        `INSERT INTO "human" ("id", "created_at", "updated_at", "name", "email") VALUES (?, ?, ?, ?, ?)`,
+        ["h1", at, at, "Ada", "ada@example.test"],
+      );
+      await db.query(
+        `INSERT INTO "agent" ("id", "created_at", "updated_at", "name", "owner_human_id") VALUES (?, ?, ?, ?, ?)`,
+        ["a1", at, at, "Ada's agent", "h1"],
+      );
+      const session = (id: string, usd: number) =>
+        db.query(
+          `INSERT INTO "session" ("id", "created_at", "updated_at", "version", "agent_id", "budget_cap_usd_micro") VALUES (?, ?, ?, ?, ?, ?)`,
+          [id, at, at, 4, "a1", usd],
+        );
+      // s1: CHF 8.00 typed at 0.80, stored as USD 10.00 before 0013.
+      await session("s1", 10_000_000);
+      // s2: a conversation's session, no cap.
+      await session("s2", 0);
+      await session("s3", 1_875_001);
+      expect(await migrate(db, { clock })).toEqual({ applied: [13], version: 13 });
+      const read = () =>
+        db.query(
+          `SELECT "id", "budget_cap_usd_micro", "budget_cap_chf_micro", "version", "updated_at" FROM "session" ORDER BY "id"`,
+        );
+      const after = await read();
+      expect(after).toEqual([
+        {
+          id: "s1",
+          budget_cap_usd_micro: 10_000_000,
+          budget_cap_chf_micro: 8_000_000,
+          version: 4,
+          updated_at: at,
+        },
+        { id: "s2", budget_cap_usd_micro: 0, budget_cap_chf_micro: 0, version: 4, updated_at: at },
+        // 1_875_001 x 0.80 = 1_500_000.8: rounded half away from zero, as roundHalfUp.
+        {
+          id: "s3",
+          budget_cap_usd_micro: 1_875_001,
+          budget_cap_chf_micro: 1_500_001,
+          version: 4,
+          updated_at: at,
+        },
+      ]);
+      for (const sql of MIGRATION_0013.up.sqlite.slice(1)) await db.exec(sql);
+      expect(await read()).toEqual(after);
+    } finally {
+      await db.close();
+    }
+  });
+
+  it("a session set to CHF 8.00 at 0.80 is CHF 8.00 after a restart at 1.25 and at 0.70; the USD it allows follows the rate", async () => {
+    const url = `sqlite:${tempDb()}`;
+    const clock = new SimulatedClock("2026-12-04T09:00:00.000Z");
+    let rate = 0.8;
+    const ids = { typed: "", usdOnly: "" };
+    {
+      const store = await openStore({ url, clock, chfPerUsd: () => rate });
+      try {
+        const ada = await store.human.insert({ name: "Ada", email: "ada@example.test" });
+        const agent = await store.agent.insert({ name: "Alice", owner_human_id: ada.id });
+        const typed = await store.session.insert({
+          agent_id: agent.id,
+          budget_cap_chf_micro: 8_000_000,
+        });
+        expect([typed.budget_cap_chf_micro, typed.budget_cap_usd_micro]).toEqual([
+          8_000_000, 10_000_000,
+        ]);
+        // A cap written in USD alone (an earlier caller) gets its CHF at the day's rate.
+        const usdOnly = await store.session.insert({
+          agent_id: agent.id,
+          budget_cap_usd_micro: 4_000_000,
+        });
+        expect([usdOnly.budget_cap_chf_micro, usdOnly.budget_cap_usd_micro]).toEqual([
+          3_200_000, 4_000_000,
+        ]);
+        ids.typed = typed.id;
+        ids.usdOnly = usdOnly.id;
+      } finally {
+        await store.close();
+      }
+    }
+    for (const [r, typedUsd, usdOnlyUsd] of [
+      [1.25, 6_400_000, 2_560_000],
+      [0.7, 11_428_571, 4_571_429],
+      [0.8, 10_000_000, 4_000_000],
+    ] as const) {
+      rate = r;
+      const store = await openStore({ url, clock, chfPerUsd: () => rate });
+      try {
+        const typed = await store.session.mustGet(ids.typed);
+        expect([typed.budget_cap_chf_micro, typed.budget_cap_usd_micro]).toEqual([
+          8_000_000,
+          typedUsd,
+        ]);
+        const usdOnly = await store.session.mustGet(ids.usdOnly);
+        expect([usdOnly.budget_cap_chf_micro, usdOnly.budget_cap_usd_micro]).toEqual([
+          3_200_000,
+          usdOnlyUsd,
+        ]);
+      } finally {
+        await store.close();
+      }
     }
   });
 });

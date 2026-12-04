@@ -121,6 +121,7 @@ import {
   reviewLevel,
   sessionReviewWords,
   skipReason,
+  startedCapChf,
   verdictWords,
 } from "./event-lines.ts";
 import type { HeldByOther } from "./held-by-others.ts";
@@ -170,6 +171,38 @@ export function agentView(a: AgentRow): AgentView {
 
 export function money(usdMicro: number, chfPerUsd: number): Money {
   return { usdMicro, chfMicro: Math.round(usdMicro * chfPerUsd) };
+}
+
+/**
+ * A session's budget as money: the CHF the person set (`budget_cap_chf_micro`, migration 0013)
+ * and its USD at the day's rate, as the store reads it. w8j-start-truth (W8j-rvchf-sessioncap):
+ * the CHF is the stored figure, never the USD turned back at the day's rate (a 1-micro drift).
+ * A row an earlier version wrote without CHF reads as before.
+ */
+export function sessionCapMoney(
+  s: Pick<SessionRow, "budget_cap_usd_micro" | "budget_cap_chf_micro">,
+  chfPerUsd: number,
+): Money {
+  const chf = s.budget_cap_chf_micro ?? 0;
+  return chf > 0
+    ? { usdMicro: s.budget_cap_usd_micro, chfMicro: chf }
+    : money(s.budget_cap_usd_micro, chfPerUsd);
+}
+
+/**
+ * What is left of a session's budget: the USD the store reads less the USD spent, and the CHF
+ * set less the spend at the day's rate (never below zero). w8j-start-truth: a session that spent
+ * nothing has exactly the CHF the person set left.
+ */
+export function sessionLeftMoney(
+  s: Pick<SessionRow, "budget_cap_usd_micro" | "budget_cap_chf_micro" | "spent_usd_micro">,
+  chfPerUsd: number,
+): Money {
+  const cap = sessionCapMoney(s, chfPerUsd);
+  return {
+    usdMicro: Math.max(0, cap.usdMicro - s.spent_usd_micro),
+    chfMicro: Math.max(0, cap.chfMicro - Math.round(s.spent_usd_micro * chfPerUsd)),
+  };
 }
 
 /**
@@ -854,7 +887,7 @@ export function sessionView(
     status: s.status,
     startedAt: s.started_at,
     endedAt: s.ended_at,
-    budgetCap: money(s.budget_cap_usd_micro, chfPerUsd),
+    budgetCap: sessionCapMoney(s, chfPerUsd),
     spent,
     stepCap: s.step_cap,
     steps: s.steps,
@@ -978,7 +1011,7 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
   const count = (k: string, one: string, many = `${one}s`) => `${n(k)} ${n(k) === 1 ? one : many}`;
   switch (type) {
     case "session.started":
-      return `Session started (${s("trigger")}), budget ${chf("budgetCapUsdMicro")}, ${n("stepCap")} steps, autonomy ${autonomyWords(n("autonomy"))}.`;
+      return `Session started (${s("trigger")}), budget ${startedCapChf(p, chfPerUsd)}, ${n("stepCap")} steps, autonomy ${autonomyWords(n("autonomy"))}.`;
     case "session.brief":
       return `State brief ready: ${n("unread")} unread, ${count("ready", "ready task")}${Array.isArray(p.warnings) && p.warnings.length ? `, warnings: ${(p.warnings as string[]).join("; ")}` : ""}.`;
     case "session.planned": {
@@ -1209,7 +1242,7 @@ export async function crashContinueOf(
     }
   }
   if (!ready) return undefined;
-  const budgetLeft = money(left, opts.chfPerUsd);
+  const budgetLeft = sessionLeftMoney(ended, opts.chfPerUsd);
   return {
     kind: "continue",
     label: "Continue",

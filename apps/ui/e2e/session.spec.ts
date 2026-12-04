@@ -22,12 +22,15 @@ test("start a session from the project page and watch the live view fill over SS
   await expect(page).toHaveURL(/\/sessions\/sess_\d+$/);
   const calls = await recordedCalls(request);
   const started = calls.find((c) => c.path === "/sessions");
+  // w8j-start-truth (W8j-chf-queuedstart): the dialog sends the CHF typed; the daemon builds
+  // the USD at the rate of the day the session runs (before: USD 5.00, CHF 4 at 0.80).
   expect(started?.body).toMatchObject({
     agentId: "agent_alice",
     projectId: "proj_atlas",
-    budgetUsdMicro: 5_000_000,
+    budgetChfMicro: 4_000_000,
     note: "browser test",
   });
+  expect(started?.body).not.toHaveProperty("budgetUsdMicro");
 
   // Real EventSource in the browser: the view must report "live", not the polling fallback.
   // P7-4: the stream badge in plain words.

@@ -4650,7 +4650,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // moved) wakes its paused tasks before the tasks are read, so the dialog never reads a card the
     // raise already answered.
     wakeLimitWaitsFake();
-    const raw = Number(c.req.query("budgetUsdMicro") ?? "");
+    // w8j-start-truth (W8j-chf-queuedstart), as the daemon: the dialog asks with the CHF typed,
+    // its USD built at the day's rate; an older caller's USD reads as before.
+    const rawChf = Number(c.req.query("budgetChfMicro") ?? "");
+    const raw =
+      Number.isInteger(rawChf) && rawChf > 0
+        ? budgetOfChf(rawChf).usdMicro
+        : Number(c.req.query("budgetUsdMicro") ?? "");
     const monthLeftUsd = monthLeftNow();
     const view = fakeStartCheck(
       state.tasks,
@@ -5003,6 +5009,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions", async (c) => {
     const parsed = StartSessionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // w8j-start-truth (W8j-chf-queuedstart), as the daemon's `startBudgetAt`: the CHF typed is
+    // the budget; its USD is built at the day's rate (a CHF figure wins over a USD one).
+    if ((parsed.data.budgetChfMicro ?? 0) > 0)
+      parsed.data.budgetUsdMicro = budgetOfChf(parsed.data.budgetChfMicro as number).usdMicro;
+    else if ((parsed.data.budgetUsdMicro ?? 0) > 0)
+      parsed.data.budgetChfMicro = chfAt(parsed.data.budgetUsdMicro as number);
     // w8f-own-devices (W8e-left-28), as the daemon: another person's or an unknown agent id is
     // 403 in the same words, before every other answer of this route.
     const agent = AGENTS.find((a) => a.id === parsed.data.agentId);
@@ -5222,6 +5234,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       trigger: parsed.data.trigger,
       // W8f-left-27, as the daemon: a start that names no budget runs with the project's.
       budgetUsdMicro: parsed.data.budgetUsdMicro ?? projectBudgetUsd,
+      budgetChfMicro: parsed.data.budgetChfMicro,
       note: parsed.data.note,
     });
     if (parsed.data.continues) state.continuesOf[session.id] = parsed.data.continues;
@@ -11818,6 +11831,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     projectId: string | null;
     trigger: string;
     budgetUsdMicro: number;
+    /** w8j-start-truth (W8j-rvchf-sessioncap), as the daemon: the CHF the person set, if any. */
+    budgetChfMicro?: number | undefined;
     note?: string | undefined;
   }): SessionView {
     const session: SessionView = {
@@ -11831,7 +11846,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       endedAt: null,
       // w8i-redo-words (W8i-chf-sessiondefault's sibling): the cap in CHF at the daemon's rate,
       // as the daemon's session view says it (before, at 0.80 whatever the rate).
-      budgetCap: { usdMicro: start.budgetUsdMicro, chfMicro: chfAt(start.budgetUsdMicro) },
+      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the person set when the start carries it.
+      budgetCap: {
+        usdMicro: start.budgetUsdMicro,
+        chfMicro:
+          (start.budgetChfMicro ?? 0) > 0
+            ? (start.budgetChfMicro as number)
+            : chfAt(start.budgetUsdMicro),
+      },
       spent: money(0),
       stepCap: 200,
       steps: 0,

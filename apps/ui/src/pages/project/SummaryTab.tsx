@@ -19,7 +19,7 @@ import { FolderPath } from "../../components/FolderPath.tsx";
 import { ReadAloud } from "../../components/ReadAloud.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { relativeTime } from "../../lib/time.ts";
-import { useAsync } from "../../lib/use-async.ts";
+import { useAsync, useReloadOnChange } from "../../lib/use-async.ts";
 import { RunIndicator, useRunning, workingNowHeading } from "../../shell/RunIndicator.tsx";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../../store/context.tsx";
 import { commandForSetting, SettingChangeDialog } from "../SettingsPage.tsx";
@@ -109,9 +109,8 @@ function useOnGitHub(projectId: string, project?: ProjectCard): OnGitHubView | n
     if (before !== null && before !== stamp)
       window.dispatchEvent(new CustomEvent(ON_GITHUB_CHANGED, { detail: { projectId } }));
   }, [stamp, projectId]);
-  useEffect(() => {
-    if (project) reload();
-  }, [project, reload]);
+  // W8i-f3-doubleread: again when the card changes, not as the block opens (useAsync reads then).
+  useReloadOnChange(project, reload);
   useEffect(() => {
     const t = setInterval(() => reload(), ON_GITHUB_POLL_MS);
     return () => clearInterval(t);
@@ -375,10 +374,8 @@ function SummaryCard({
   // a gone computer's task beside the bar's "last seen at 09:05".
   const runKeys = runs.map((r) => `${r.key}:${r.state}:${r.elsewhere ?? ""}`).join(",");
   const version = project ? JSON.stringify([project.statusLine, project.progress, runKeys]) : "";
-  const { reload } = summary;
-  useEffect(() => {
-    if (version) reload();
-  }, [version, reload]);
+  // W8i-f3-doubleread: only when the version changes, not as the card opens.
+  useReloadOnChange(version, summary.reload);
 
   if (summary.loading && !summary.data) return <Loading what="summary" />;
   if (summary.error && !summary.data)
@@ -868,9 +865,8 @@ function RepositoryFiles({
     [client, projectId],
   );
   const { reload } = prs;
-  useEffect(() => {
-    if (version) reload();
-  }, [version, reload]);
+  // W8i-f3-doubleread: only when the version changes, not as the list opens.
+  useReloadOnChange(version, reload);
   // fixup-w8-github-feed (W8-feed-4): the block's read of GitHub changed: read the rows again.
   useEffect(() => {
     const on = (e: Event) => {

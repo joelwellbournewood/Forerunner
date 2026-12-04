@@ -445,7 +445,9 @@ describe("J.7 Assisted (autonomy 1): acting after the approval of each plan (ADR
     expect(second.status).toBe("completed");
     // A session that ran nothing says so (design §4.8): nothing consumed, reviewed or graded.
     expect(second.stopReason).toBe("nothing_runnable");
-    expect(second.summary).toContain("Nothing could run: no task is ready.");
+    // w8j-start-truth (W8i-mb-alldone): T1 is done, so nothing was left to run (before: "Nothing
+    // could run: no task is ready.").
+    expect(second.summary).toContain("Nothing was left to run.");
     expect(exec.executed).toEqual([t1.id]);
     expect(await w.store.humanRequest.open({ humanId: w.human })).toEqual([]);
     const types = (await w.store.event.list(second.sessionId)).map((e) => e.type);

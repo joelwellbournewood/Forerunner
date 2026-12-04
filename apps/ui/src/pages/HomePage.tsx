@@ -72,12 +72,7 @@ export function HomePage() {
         </ul>
       </div>
       {starting ? (
-        <StartSessionDialog
-          open
-          onClose={() => setStarting(null)}
-          projectId={starting.id}
-          reference={starting.budget}
-        />
+        <StartSessionDialog open onClose={() => setStarting(null)} projectId={starting.id} />
       ) : null}
     </section>
   );

@@ -12914,6 +12914,81 @@ within 80 characters" (exact text; every mix up to 99 tasks within 80 with a nou
 real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
 screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
 
+w8j-start-truth (2026-12-04, W8i-ma-donecount, never cut: a count that is not true): the one count
+sentence counted the pull requests that had not opened yet (`PR_WAITS_LABEL`,
+`PR_WAITS_THERE_LABEL`) with the ones that wait for the person's Merge, so the bench's header read
+"Done: all 4 tasks. 4 pull requests wait for you on the Overview." while the Overview's "Waiting
+for you to merge" listed 3. The count is now only what waits for the person (`waitPrs`, the task,
+take-out and docs pull requests the Overview lists, and `needYou`); what has not opened is said
+apart while the line has room: "Done: all 4 tasks. 3 pull requests wait for you; 1 pull request
+opens later." (with "on the Overview" when it fits), alone "3 pull requests open later; the
+Overview says when", and with no room the count sentence alone (Next names the one that opens
+later). Tests: project-status.test.ts "w8j-start-truth, wave 8: the Done line counts only what
+waits for you" (the bench's mix word for word; in every mix up to 99 tasks the count said to wait
+is the Overview's to-merge count and what opens later is said as opening); real-daemon.test.ts
+"w8j-start-truth, wave 8: the header's count is what the Overview lists to merge" (three opened,
+one kept while GitHub is cut: GET /projects/:id, GET /projects and the rows of GET
+/projects/:id/pull-requests the Overview lists with Merge; fails on the old line with "5 pull
+requests wait for you on the Overview.").
+
+w8j-start-truth (2026-12-04, W8i-ma-dialogopens, never cut): `opensAlsoSentence` in
+session/github-wait.ts is the Start dialog's sentence after what the session runs when its start
+also opens kept pull requests (`StartCheck.pullRequestsWaiting`): 'It also opens the waiting pull
+request of "X" if GitHub answers; that costs nothing.' (several: "pull requests of "A" and "B"",
+at most three named, titles shortened as every waiting line shortens them). Before, the dialog's
+`planSentence` said them only when nothing else ran (`opensWaitingSentence`). Tests:
+github-wait.test.ts "w8j-start-truth, wave 8: the sentence for the kept pull requests a Start
+opens beside its work"; the dialog's cases are in apps.md.
+
+w8j-start-truth (2026-12-04, W8j-chf-queuedstart and W8j-rvchf-sessioncap, never cut; ADR 0008's
+amendment of 2026-12-04): a session's budget is the CHF the person typed, and its USD is built at
+the rate of the moment the session starts. Root cause: the Start dialog sent USD at the rate of the
+press, the daemon kept that USD on a kept start (`KeptStart.budgetUsdMicro`) and on a queued
+`StartRequest`, and the session row stored USD only, so CHF 8.00 typed at 0.80 and started after a
+restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
+- `startBudgetAt(req, rate)` (session/triggers.ts) is the one helper: `budgetChfMicro` wins, else
+  `budgetUsdMicro`; it returns the CHF and the USD at that rate through `budgetAt`. POST /sessions
+  calls it as the body arrives (so the gate, the month check and the refusals read the USD of
+  now); `runSession`, `personStart` and `missKeptStart` (compose.ts) call it again when the start
+  starts; the cloud runner's start calls it too. `StartRequest.budgetChfMicro` rides the queue
+  and `sameStart` compares it.
+- `KeptStart.budgetChfMicro` (wiring/billing-pick.ts) is what a kept start stores; `keptOf` reads
+  one an earlier version stored with `budgetUsdMicro` only at `BUDGET_FILL_CHF_PER_USD` (0.80).
+  The start gate's `prelude` keeps a continuation's left as CHF (`budgetChfOfUsd` of the USD left),
+  and the runner keeps a credential wait's continuation as the CHF set less the spend
+  (`budget_cap_chf_micro`).
+- The runner writes `session.budget_cap_chf_micro` (migration 0013, runner option
+  `budgetCapChfMicro`) and puts `budgetCapChfMicro` on the `session.started` payload;
+  `startedCapChf` (daemon/event-lines.ts) says that CHF in the started line, else the USD at the
+  day's rate for an event an earlier version wrote. `sessionCapMoney` and `sessionLeftMoney`
+  (daemon/views.ts) give the session view's `budgetCap`, the run bar's `waitBlock.budgetLeft` and
+  Continue's `budgetLeft` from the CHF column (the CHF set less the spend at the day's rate).
+- GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
+  the same way (`budgetChfMicro` wins when both come). `StartSessionBody.budgetChfMicro`
+  (daemon/api-types.ts) is the new field. Its real-daemon case (fixup-w8j-start-truth, validation
+  rule 3): real-daemon.test.ts "GET start-check with budgetChfMicro (CHF 8.00) at …", at 1.25 and
+  0.70 through the UI's client: the session budget is CHF 8.00 at the day's rate (USD 6.40 /
+  11.43), a task larger than the work of the CHF 5.00 default is the plan with it and the
+  dialog's larger task without it, and a USD figure sent beside the CHF is ignored. It fails when
+  the route reads another query name.
+Tests (all fail on the base): real-daemon.test.ts "w8j-start-truth, wave 8: a session's budget is
+the CHF typed, at the rate of the day it runs": kept at 0.80 with CHF 8.00, started after a restart
+at 1.25 (row USD 6.40 / CHF 8.00, session view `budgetCap`, started line "CHF 8.00") and then read at
+0.70 (USD 11.43), and the reverse; a kept start an earlier version stored as USD 10.00 runs on CHF
+8.00 at 1.25; a session that ended to wait at its limit reads CHF 8.00 and its left after a restart
+at 1.25, and its continuation runs on CHF 8.00 (USD 6.40). The fake daemon (apps/ui/test/
+fake-daemon.ts) takes `budgetChfMicro` on POST /sessions and on the start check the same way.
+
+w8j-start-truth (2026-12-04, W8i-mb-alldone): a Start that waited for the session that did the
+project's last task finds every task done; its result (session/result.ts, the "nothing could run"
+builder) is `NOTHING_LEFT_TO_RUN`, "Nothing was left to run.", when the project has no open task
+(`ResultFacts.openTasks === 0`). The header's "Done: all 1 task." says the rest once. Before, the
+Overview's Last result said "Nothing could run: no task is ready." beside it. A Start that found
+open tasks none of which could run keeps its sentence. Tests: real-daemon.test.ts "w8j-start-truth,
+wave 8: a Start that finds every task done says nothing was left to run" (a Start queued behind the
+session that does the only task; Last result and the header through the UI client); changed for
+this design: closeout-autonomy.test.ts (a second start bound to a plan whose task is done).
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with

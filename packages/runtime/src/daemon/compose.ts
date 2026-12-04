@@ -84,6 +84,7 @@ import {
   type ReviewVerdict,
   type StateStore,
 } from "@forerunner/state";
+import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import {
   ensureInstallWrapKey,
   openVault,
@@ -369,7 +370,13 @@ import { dropStartMissed, noteStartMissed } from "../session/start-missed.ts";
 import { taskReasonForStop } from "../session/stop-words.ts";
 import { type TaskCheckDeps, callsOf as taskChangeCalls } from "../session/task-check.ts";
 import { fileTaskProposal, syncTaskProposals } from "../session/task-proposal.ts";
-import { fileFiredKeys, Scheduler, type StartRequest, startByOf } from "../session/triggers.ts";
+import {
+  fileFiredKeys,
+  Scheduler,
+  type StartRequest,
+  startBudgetAt,
+  startByOf,
+} from "../session/triggers.ts";
 import { readInstallRecord } from "../setup/install-record.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import {
@@ -1019,7 +1026,8 @@ export interface RuntimeApp {
       projectId: string,
       agentId: string,
       opts: {
-        budgetUsdMicro?: number;
+        /** w8j-start-truth (W8j-chf-queuedstart): the budget as typed, in micro-CHF. */
+        budgetChfMicro?: number;
         continues?: string;
         note?: string;
         /** fixup-l4-starts-carried: the kept start's own id (chat's start, for its Undo). */
@@ -4555,7 +4563,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // A card's start names no budget when it runs with the project's session budget, as the
       // Start dialog's default does: it is measured at that budget, as the dialog measures it.
       const project = await store.project.get(req.projectId).catch(() => undefined);
-      const budget = req.budgetUsdMicro ?? (project ? sessionCapNow(project.settings) : undefined);
+      const budget =
+        startBudgetAt(req, chfPerUsd())?.usdMicro ??
+        (project ? sessionCapNow(project.settings) : undefined);
       const why = await startGateNow().refusalOf(
         {
           agentId: req.agentId,
@@ -4651,7 +4661,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // tonight" exactly as one started by the command (spec Q.12).
       const cap = sessionCapNow(project?.settings);
       // A start bound to an approved plan carries the filing session's cap (`syncPlanApprovals`).
-      const budgetUsdMicro = req.budgetUsdMicro ?? cap;
+      // w8j-start-truth (W8j-chf-queuedstart, ADR 0008's amendment of 2026-12-04): a start that
+      // names the CHF typed runs on the USD it allows at the rate of now, whenever it was pressed,
+      // queued or kept (`startBudgetAt`); the session keeps that CHF as its cap.
+      const named = startBudgetAt(req, chfPerUsd());
+      const budgetUsdMicro = named?.usdMicro ?? cap;
       const result = await runner.start({
         agentId: req.agentId,
         projectId: req.projectId,
@@ -4660,6 +4674,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ...(startByOf(req) ? { by: startByOf(req) } : {}),
         ...(req.continues ? { continues: req.continues } : {}),
         budgetCapUsdMicro: budgetUsdMicro,
+        ...(named ? { budgetCapChfMicro: named.chfMicro } : {}),
         // The approved plan's id from the inbox answer (`syncPlanApprovals`); never a bare true.
         ...(req.planApproved ? { planApproved: req.planApproved } : {}),
         // The person's note for this session reaches every task's brief (design §4.6).
@@ -5282,7 +5297,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       await taskBilling.noteWait(wait.sourceId, projectId, agentId);
       const kept = await keepStartAtReset(store, projectId, {
         at: clock.nowIso(),
-        ...(opts.budgetUsdMicro ? { budgetUsdMicro: opts.budgetUsdMicro } : {}),
+        ...(opts.budgetChfMicro ? { budgetChfMicro: opts.budgetChfMicro } : {}),
         ...(opts.continues ? { continues: opts.continues } : {}),
         ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
         ...(opts.id ? { id: opts.id } : {}),
@@ -5568,15 +5583,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const missKeptStart = async (
     projectId: string,
     agentId: string,
-    kept: { by?: string | undefined; budgetUsdMicro?: number | undefined },
+    kept: { by?: string | undefined; budgetChfMicro?: number | undefined },
     caller?: string,
   ): Promise<boolean> => {
     const gate = startGateNow();
+    // w8j-start-truth (W8j-chf-queuedstart): the kept CHF, measured at the rate of now.
+    const keptUsd = startBudgetAt(kept, chfPerUsd())?.usdMicro;
     const why = await gate.moneyRefusal(
       {
         agentId,
         projectId,
-        ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
+        ...(keptUsd ? { budgetUsdMicro: keptUsd } : {}),
       },
       caller ?? (kept.by === "continuation" ? "continuation" : "kept start"),
     );
@@ -5584,7 +5601,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     await dropKeptStart(store, projectId).catch(() => undefined);
     const project = await store.project.get(projectId).catch(() => undefined);
     const left = await gate.monthLeftUsdMicro().catch(() => null);
-    const budget = project ? (kept.budgetUsdMicro ?? sessionCapNow(project.settings)) : 0;
+    const budget = project ? (keptUsd ?? sessionCapNow(project.settings)) : 0;
     // Only the month's cap's refusal is said this way (a removed project says nothing).
     if (project && left !== null && budget > left && !removedProjectRefusal(project)) {
       await noteStartMissed(store, projectId, {
@@ -5713,7 +5730,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           trigger: "budget_reset",
           by: kept.by,
           ...(kept.continues ? { continues: kept.continues } : {}),
-          ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
+          // w8j-start-truth (W8j-chf-queuedstart): the CHF kept; the session runs on the USD it
+          // allows at the rate of now (before: the USD kept at the rate of the press).
+          ...(kept.budgetChfMicro ? { budgetChfMicro: kept.budgetChfMicro } : {}),
           // A kept Start's note, as the person gave it to the Start dialog (quoted as data).
           ...(kept.note ? { note: kept.note } : {}),
           reason:
@@ -6144,7 +6163,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         if (!(await startKeptWhen(projectId))) return null;
         const keptId = newId(clock.now());
         const sentence = await continuations.keepStart(projectId, agent.id, {
-          ...(budgetUsdMicro > 0 ? { budgetUsdMicro } : {}),
+          // w8j-start-truth (W8j-chf-queuedstart): kept as its CHF at the rate of the press.
+          ...(budgetUsdMicro > 0
+            ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
+            : {}),
           id: keptId,
         });
         return sentence ? { sentence, keptId } : null;
@@ -6512,7 +6534,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               trigger: "manual",
               by: "person",
               ...(kept.kept.continues ? { continues: kept.kept.continues } : {}),
-              ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
+              ...(kept.kept.budgetChfMicro ? { budgetChfMicro: kept.kept.budgetChfMicro } : {}),
               // A kept Start's note, as the person gave it to the Start dialog (quoted as data).
               ...(kept.kept.note ? { note: kept.kept.note } : {}),
               reason: "your yes: your API key does the work until your subscription can again",

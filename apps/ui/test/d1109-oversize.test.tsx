@@ -61,11 +61,14 @@ describe("d1109-oversize-start, run C: the Start dialog warns and starts a task 
       /^Started: /,
     );
     const [sent] = postedCalls(harness, "/sessions");
+    // w8j-start-truth (W8j-chf-queuedstart): the CHF typed, as typed (the daemon builds its USD
+    // at the rate of the moment the session starts); before, USD 2.50 at the rate of the press.
     expect(sent?.body).toMatchObject({
       projectId: "proj_atlas",
       trigger: "manual",
-      budgetUsdMicro: 2_500_000,
+      budgetChfMicro: 2_000_000,
     });
+    expect(sent?.body).not.toHaveProperty("budgetUsdMicro");
   });
 
   it("with a task that fits first: it runs first, then the larger task works with what is left", async () => {

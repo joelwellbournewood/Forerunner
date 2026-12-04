@@ -618,12 +618,13 @@ describe("Project page", () => {
     await user.type(within(dialog).getByLabelText(/Note for this session/), "try the plan");
     await user.click(within(dialog).getByTestId("confirm-start-session"));
     await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
-    // The note travels as the session's note (it reaches every brief), the budget in USD.
+    // The note travels as the session's note (it reaches every brief), the budget in CHF as
+    // typed (w8j-start-truth, W8j-chf-queuedstart: before, in USD at the rate of the press).
     expect(postedCalls(harness, "/sessions")[0]?.body).toEqual({
       agentId: "agent_alice",
       projectId: "proj_atlas",
       trigger: "manual",
-      budgetUsdMicro: 5_000_000,
+      budgetChfMicro: 4_000_000,
       note: "try the plan",
     });
     // The person stays on the project page; the dialog says it started and links the session.
