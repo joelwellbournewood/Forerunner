@@ -3999,7 +3999,13 @@ read 'Since then: "X" is paused by you.' under the result that said it);
 `writing-rules.test.ts`, `session-list.test.ts` and the composed `continuity-cancel.test.ts`,
 each "l4-starts-sessions, run L4"). The Overview's Last result gets "Since then: merged #2, #3
 and #4." (`mergedSinceLine` in `views.ts`) for the pull requests the session left open whose record
-says merged now.
+says merged now. The words are `mergedSinceWords(handoff, recordOf)` in `daemon/since-words.ts`, a
+module with no store import (only `loop/merge-mode.ts`), so the UI's fake daemon gives the same line
+from its own merge records (w8j-carried-rest, W8i-rv8-lastresultmerged: it gave none, so no UI case
+read the line for a pull request closed, merged, or merged through another since). Tests:
+`last-result-since.test.ts` (A closed and B merged, A's change reached main through B, both
+closed, both merged, nothing yet) and project-overview.test.tsx "the pull requests the session
+left: …" (the same three shapes through the Overview).
 
 **The tool (`mergePrTool`)** holds the rules for any caller: the PR head must be the record's
 commit (`head_moved` otherwise); **merge commits only** (`mergePullRequest(…, { sha, method:

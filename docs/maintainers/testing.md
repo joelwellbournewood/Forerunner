@@ -3861,6 +3861,18 @@ build job's steps in order, without a unit test suite, and job `ui-unit`'s matri
 steps. It failed before the change ("no job ui-unit in desktop.yml"). The window job still needs
 only `build`.
 
+## The Last result's merged and closed line in the fake daemon (w8j-carried-rest, 2026-12-04)
+
+W8i-rv8-lastresultmerged: the fake daemon's project summary built its "Since then" lines only from
+the tasks that moved on (`sinceLines`), so a session that left two pull requests, one closed and
+one merged since, read in the UI as if both still waited. It now appends the daemon's own
+`mergedSinceWords` (`@forerunner/runtime/daemon/since-words`) over `state.taskMeta.merges`: a test
+sets the session's `handoff.merges` and each task's merge record (`state`, `last_outcome`,
+`pr_number`, `sentence`) and the Overview reads the line the real daemon says. Tests:
+project-overview.test.tsx "the pull requests the session left: #12 closed, #13 merged", "…: #12's
+change reached main through #13" and "…: both closed" (they failed before: no
+`last-result-since` list), with the words pinned in packages/runtime/test/last-result-since.test.ts.
+
 ## A red Desktop app run has no installers (w8j-carried-rest, 2026-12-04)
 
 W8i-rv8-redinstallers: since the change above the build job uploaded `desktop-<os>` itself, so a

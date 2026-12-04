@@ -232,6 +232,7 @@ import {
 } from "@forerunner/runtime/daemon/project-status";
 import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words";
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
+import { mergedSinceWords } from "@forerunner/runtime/daemon/since-words";
 import {
   heldByOthersSentence,
   keptGoneBlockedSentence,
@@ -3733,12 +3734,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       state.sandbox.ready,
       state.taskMeta,
     );
+    const lastHandoff = last ? state.sessions.find((s) => s.id === last.id)?.handoff : undefined;
     const since = last
-      ? sinceLines(
-          blockedTaskIds(state.sessions.find((s) => s.id === last.id)?.handoff),
-          new Map(views.map((t) => [t.id, t])),
-          (t) => t.display as NonNullable<TaskView["display"]>,
-        )
+      ? [
+          ...sinceLines(
+            blockedTaskIds(lastHandoff),
+            new Map(views.map((t) => [t.id, t])),
+            (t) => t.display as NonNullable<TaskView["display"]>,
+          ),
+          // w8j-carried-rest (W8i-rv8-lastresultmerged), as the daemon's views.ts: the pull
+          // requests the session left that were merged or closed since, from the task's merge
+          // record (`taskMeta.merges`, which the Overview's Close and a test set).
+          ...mergedSinceWords(lastHandoff, (taskId) => state.taskMeta.merges?.get(taskId)),
+        ]
       : [];
     // d1109-sessions: the Overview's "All N sessions" counts what the Sessions list holds.
     const sessionCount =
