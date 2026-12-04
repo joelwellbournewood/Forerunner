@@ -4439,8 +4439,9 @@ the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
   (`m-option-explain`); a choice with `confirm` is asked once (`m-choice-confirm`,
   `m-choice-confirm-yes` "Yes, <label>", Back) and one with `input: "text"` takes its words
   (`m-choice-text`, sent as `{ choice, text }`); the text box only where the card takes words
-  (`reply` is not `none`; the questions card takes one text on the phone). A known change card
-  still renders as its sentence (`renderCard`); any other is not dumped as JSON.
+  (`reply` is not `none`; the questions card takes one text on the phone). A change card is
+  never dumped as JSON, nor shown as a raw block: its lines are the card's Details, as on the
+  desktop (see the fixup below).
 - Header "Needs you (N)" (`m-needs-you-heading`, `needsYouCount`, else the open cards), "Nothing
   needs you.", "Updates", "No updates."; a warning Update has the desktop's amber dot ("Worth a
   look") instead of the word "warning". The biometric prompt and the offline queue's label name
@@ -4465,3 +4466,29 @@ the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
   page's fake says "monthly cap" too. Changed for the design: the clicks on the cap card's
   "Confirm" read "Approve" (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, `apps/mobile/e2e/run.mjs`),
   and the biometric prompt reads "Confirm: Raise the monthly cap to CHF 250.00?".
+
+Fixup (review of w8j-plain-words, 2026-12-04):
+
+- B1. The heading counted every open card ("Needs you (3)") while the nav badge beside it counted
+  only the blocking ones ("Inbox 1", aria-label "1 blocking"): two numbers for one Inbox, and not
+  the desktop's. The mobile store now keeps `needsYouCount` beside `blockingCount`, both set from
+  `/inbox`; `needsYouOf(inbox)` (`apps/ui/src/mobile/store.tsx`: the service's `needsYouCount`,
+  else the open cards it listed) feeds both the heading and the badge (`m-inbox-badge`, aria-label
+  "N need(s) you"). `blockingCount` is left for the Home banner, which says the cards that block
+  work. The desktop's palette hint for Go to Inbox (`apps/ui/src/shell/commands.ts`) called the
+  same count "N blocking"; it now reads "N need(s) you · g i", as the header badge.
+- B2. A card-like change card (the monthly cap's) rendered its `renderCard` lines in an always-open
+  monospace block (`m-request-card`) above Details, which said the change again. The block is
+  gone: the change lines are the card's Details (the service's `details`, else its `steps`, which
+  the commands executor files as the rendered card). The high-risk line is the one line the phone
+  adds, about what the phone does: "This phone asks for your fingerprint or face before it sends
+  your answer." (before: "High risk: answering asks ...", a risk label that Details already says).
+- Tests: apps/ui/test/mobile-inbox.test.tsx, in "w8j-plain-words, wave 8: the phone's card says
+  what the desktop's says": "the nav badge counts what the Needs you heading counts, with blocking
+  and other cards open at once" and "at 375 px: a change card reads as the desktop's card for the
+  same request, with no raw block" (renders the desktop Inbox on the fake daemon and the phone on
+  the fake state service with the same `req_cap` row and compares the text word for word);
+  apps/ui/test/shell.test.tsx "w8j-plain-words, wave 8: the palette's Inbox hint says the badge's
+  count in words (fixup B1)". Changed for the design: mobile-home.test.tsx and
+  e2e/mobile-pairing.spec.ts read the badge as 3 (every open card), and mobile-inbox.test.tsx reads
+  the cap card's change lines under Details.

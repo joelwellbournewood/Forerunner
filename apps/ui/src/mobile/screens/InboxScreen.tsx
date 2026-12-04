@@ -16,16 +16,17 @@ import {
 import { inAppText } from "../../lib/plain-words.ts";
 import { unlockChallengeOf } from "../../lib/runner-unlock.ts";
 import { relativeTime } from "../../lib/time.ts";
-import { renderCard } from "../change-card.ts";
 import { sortMessages, sortRequests } from "../inbox-sort.ts";
-import { MobileController, useMobileController, useMobileState } from "../store.tsx";
+import { MobileController, needsYouOf, useMobileController, useMobileState } from "../store.tsx";
 
 /**
  * Inbox on the phone (spec K.4, J.3, R.5; design §3.8): what needs the person, as the desktop's
  * Inbox says it, and the Updates. A card shows the words the state service sends (the daemon's
  * `requestWords`: its title, body, buttons each with a line of what happens, details), never the
- * agent's raw `why`, its step labels or the risk and kind (w8j-plain-words, W8i-mb-phoneraw); a
- * high-risk request says it needs biometrics and the answer is sent only after the prompt
+ * agent's raw `why`, its step labels or the risk and kind (w8j-plain-words, W8i-mb-phoneraw). A
+ * change card's lines are its Details, as on the desktop, never a raw block of them above
+ * (fixup, review B2). A high-risk request says this phone asks for the fingerprint or face
+ * first, its one line the desktop's card has not, and the answer is sent only after the prompt
  * succeeded (the flag travels inside the signature). A cloud runner unlock (spec S.12, ADR 0068)
  * renders as the unlock card; inside the window this phone set, the next challenge is answered
  * without a choice (the fingerprint still) by `MobileShell`, on every screen.
@@ -39,8 +40,9 @@ export function InboxScreen() {
   if (!inbox) return <Loading what="inbox" />;
   const requests = sortRequests(inbox.requests.filter((r) => r.status === "open"));
   const messages = sortMessages(inbox.messages);
-  // Design §3.8: every open card counts, as the desktop's "Needs you (N)".
-  const needsYou = inbox.needsYouCount ?? requests.length;
+  // Design §3.8: every open card counts, as the desktop's "Needs you (N)"; the nav badge reads
+  // the same count (`needsYouOf`).
+  const needsYou = needsYouOf(inbox);
 
   return (
     <section aria-labelledby="m-inbox-title" className="space-y-3">
@@ -107,7 +109,6 @@ function RequestCard({ request }: { request: HumanRequestView }) {
   /** The choice asked to be confirmed, or whose words are being typed (`input: "text"`). */
   const [pending, setPending] = useState<Choice | null>(null);
   const high = MobileController.isHighRisk(request);
-  const card = request.changeCard;
   const challenge = unlockChallengeOf(request);
   const windowUntil = useMobileState((s) => s.unlockWindowUntil);
   const choices = challenge ? [] : choicesOf(request);
@@ -199,18 +200,6 @@ function RequestCard({ request }: { request: HumanRequestView }) {
           testIdPrefix="m-"
         />
       ) : null}
-      {!challenge &&
-      card &&
-      typeof card === "object" &&
-      !Array.isArray(card) &&
-      isCardLike(card) ? (
-        <pre
-          className="mt-2 overflow-auto whitespace-pre-wrap rounded bg-neutral-100 p-2 text-xs dark:bg-neutral-900"
-          data-testid="m-request-card"
-        >
-          {renderCard(card)}
-        </pre>
-      ) : null}
       {details.length > 0 ? (
         <details
           className="mt-1 text-sm"
@@ -229,9 +218,11 @@ function RequestCard({ request }: { request: HumanRequestView }) {
           </ul>
         </details>
       ) : null}
+      {/* The one line the desktop's card has not: what this phone does before it sends (the
+          risk itself is a Details line, one place per fact, design §5). */}
       {high ? (
         <p className="mt-2 text-xs text-amber-800 dark:text-amber-300" data-testid="m-request-high">
-          High risk: answering asks for your fingerprint or face first.
+          This phone asks for your fingerprint or face before it sends your answer.
         </p>
       ) : null}
       {pending ? (
@@ -348,19 +339,6 @@ function RequestCard({ request }: { request: HumanRequestView }) {
         </div>
       ) : null}
     </li>
-  );
-}
-
-function isCardLike(value: object): value is Parameters<typeof renderCard>[0] {
-  const c = value as Record<string, unknown>;
-  return (
-    typeof c.what === "string" &&
-    typeof c.oldValue === "string" &&
-    typeof c.newValue === "string" &&
-    typeof c.scopeLabel === "string" &&
-    typeof c.duration === "string" &&
-    !!c.impact &&
-    typeof c.undoHint === "string"
   );
 }
 

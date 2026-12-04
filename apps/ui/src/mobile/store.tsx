@@ -136,7 +136,13 @@ export interface MobileState {
   projectsLoaded: boolean;
   activeProjectId: string | null;
   inbox: InboxView | null;
+  /** Open cards that block work (the Home banner says these). */
   blockingCount: number;
+  /**
+   * Every open card (design §3.8), as the Inbox's "Needs you (N)" heading and the nav badge say
+   * it, the desktop's count (w8j-plain-words fixup, review B1).
+   */
+  needsYouCount: number;
   syncMode: SyncMode;
   lastHeartbeatAt: string | null;
   /** The last problem worth a banner; null when fine. */
@@ -190,6 +196,7 @@ export function initialMobileState(partial: Partial<MobileState> = {}): MobileSt
     activeProjectId: null,
     inbox: null,
     blockingCount: 0,
+    needsYouCount: 0,
     syncMode: "closed",
     lastHeartbeatAt: null,
     notice: null,
@@ -209,6 +216,15 @@ export function initialMobileState(partial: Partial<MobileState> = {}): MobileSt
     personZone: null,
     ...partial,
   };
+}
+
+/**
+ * What needs the person (design §3.8): every open card, the service's `needsYouCount`; from an
+ * older service, the open cards it listed. The Inbox's heading and the nav badge both read it,
+ * so the phone never shows two numbers for one Inbox (w8j-plain-words fixup, review B1).
+ */
+export function needsYouOf(inbox: InboxView): number {
+  return inbox.needsYouCount ?? inbox.requests.filter((r) => r.status === "open").length;
 }
 
 export function reduceMobile(state: MobileState, action: MobileAction): MobileState {
@@ -233,7 +249,12 @@ export function reduceMobile(state: MobileState, action: MobileAction): MobileSt
       };
     }
     case "inbox":
-      return { ...state, inbox: action.inbox, blockingCount: action.inbox.blockingCount };
+      return {
+        ...state,
+        inbox: action.inbox,
+        blockingCount: action.inbox.blockingCount,
+        needsYouCount: needsYouOf(action.inbox),
+      };
     case "notice.push":
       return { ...state, notices: [action.notice, ...state.notices].slice(0, 20) };
     case "changeLog.bump":
@@ -841,6 +862,7 @@ export class MobileController {
       projectsLoaded: false,
       inbox: null,
       blockingCount: 0,
+      needsYouCount: 0,
       syncMode: "closed",
       pendingLink: null,
     });

@@ -495,3 +495,31 @@ describe("w8j-plain-words, wave 8: a run the page cannot see is not said to run 
     expect(document.title).toBe("Forerunner");
   }, 20_000);
 });
+
+/**
+ * w8j-plain-words fixup (review B1, its desktop sibling): the store's `blockingCount` holds what
+ * the Inbox's "Needs you (N)" counts (every open card, `needsYouCount`), and the header badge
+ * says it as "N need(s) you"; the command palette's Go to Inbox hint called the same number
+ * "N blocking", a word for a count it is not.
+ */
+describe("w8j-plain-words, wave 8: the palette's Inbox hint says the badge's count in words (fixup B1)", () => {
+  const hintFor = (count: number) => {
+    const harness = createHarness();
+    harness.store.dispatch({ type: "blockingCount", count });
+    const commands = buildCommands({
+      state: harness.store.getState(),
+      navigate: () => {},
+      setActiveProject: () => {},
+      setTheme: () => {},
+      openNewProject: () => {},
+      openShortcuts: () => {},
+    });
+    return commands.find((c) => c.id === "nav.inbox")?.hint;
+  };
+
+  it("names how many need you, never 'blocking'", () => {
+    expect(hintFor(3)).toBe("3 need you · g i");
+    expect(hintFor(1)).toBe("1 needs you · g i");
+    expect(hintFor(0)).toBe("g i");
+  });
+});

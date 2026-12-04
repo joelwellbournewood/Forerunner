@@ -78,7 +78,7 @@ const FIXTURE = `<!doctype html><html><head><title>Forerunner</title></head><bod
       <button type="button" data-testid="m-option" data-box="0 150 80 20">Approve</button>
     </li>
     <li data-testid="m-request" data-request-id="req_cap" data-box="0 200 300 80">
-      <p data-testid="m-request-high">High risk: answering asks for your fingerprint first.</p>
+      <p data-testid="m-request-high">This phone asks for your fingerprint or face before it sends your answer.</p>
       <button type="button" data-testid="m-option" data-box="0 240 80 20">Confirm</button>
       <div data-testid="m-request-error" hidden data-box="0 260 300 20">
         This answer needs the biometric step first.

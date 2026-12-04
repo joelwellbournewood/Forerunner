@@ -18,7 +18,10 @@ describe("Home screen", () => {
       "1 waiting on you",
     ]);
     expect(screen.getByTestId("m-active-project")).toHaveTextContent("PharmaWatch");
-    expect(screen.getByTestId("m-inbox-badge")).toHaveTextContent("1");
+    // w8j-plain-words fixup (review B1): the nav badge counts every open card, as the Inbox's
+    // "Needs you (3)" and the desktop's badge (before: the 1 blocking card); the banner still
+    // says the one that blocks work.
+    expect(screen.getByTestId("m-inbox-badge")).toHaveTextContent("3");
     expect(screen.getByTestId("m-blocking-banner")).toHaveTextContent(/1 request blocks work/);
     expect(cards[0]).toHaveTextContent("CHF 10.00 of CHF 50.00");
   });

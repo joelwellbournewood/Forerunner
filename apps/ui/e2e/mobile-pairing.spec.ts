@@ -34,7 +34,8 @@ test("the Android shell lands on pairing; a typed code pairs the phone and Home 
   await expect(page.getByTestId("m-project-card")).toHaveCount(3);
   await expect(page.getByTestId("m-waiting").first()).toHaveText("2 waiting on you");
   await expect(page.getByTestId("m-active-project")).toHaveText("PharmaWatch");
-  await expect(page.getByTestId("m-inbox-badge")).toHaveText("1");
+  // w8j-plain-words fixup (review B1): every open card, as the Inbox's "Needs you (3)".
+  await expect(page.getByTestId("m-inbox-badge")).toHaveText("3");
   await expect(page.getByTestId("m-sync")).toHaveText(/live|polling/);
   const state = await fakeState(request);
   expect(state.devices).toHaveLength(1);

@@ -1,6 +1,6 @@
 import type { HumanRequestView } from "@forerunner/runtime/daemon/api-types";
 import { requestWords } from "@forerunner/runtime/daemon/request-words";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +16,8 @@ import {
   WebCryptoSigner,
 } from "../src/api/state-signing.ts";
 import { shellBiometric } from "../src/mobile/shell-bridge.ts";
+import { FAKE_REQUESTS } from "./fake-state-service.ts";
+import { createHarness, renderApp } from "./helpers.tsx";
 import {
   createMobileHarness,
   type MobileHarness,
@@ -61,7 +63,9 @@ describe("Inbox screen", () => {
     await waitFor(() =>
       expect(screen.getByTestId("m-needs-you-heading")).toHaveTextContent("Needs you (2)"),
     );
-    expect(screen.queryByTestId("m-inbox-badge")).toBeNull();
+    // w8j-plain-words fixup (review B1): the nav badge counts what the heading counts; before,
+    // it counted only the blocking cards and was gone here beside "Needs you (2)".
+    expect(screen.getByTestId("m-inbox-badge")).toHaveTextContent("2");
   });
 
   it("asks for biometrics on a high-risk request; confirm sends the flag, cancel sends nothing", async () => {
@@ -72,9 +76,12 @@ describe("Inbox screen", () => {
     const high = requests[1] as HTMLElement;
     expect(high).toHaveAttribute("data-risk", "high");
     expect(within(high).getByTestId("m-request-high")).toHaveTextContent(/fingerprint or face/);
-    expect(within(high).getByTestId("m-request-card")).toHaveTextContent(
+    // w8j-plain-words fixup (review B2): the change lines are the card's Details, as on the
+    // desktop; before, a raw block of them (`m-request-card`) above Details said them again.
+    expect(within(high).getByTestId("m-request-details")).toHaveTextContent(
       "From CHF 150.00 to CHF 250.00",
     );
+    expect(within(high).queryByTestId("m-request-card")).toBeNull();
     // w8j-plain-words (W8i-mb-fakeceiling): the fake files the row the executor files for a
     // raised monthly cap, so the card reads as the real one: its question and the buttons the
     // daemon words (W8i-mb-capbuttons). Before: "Raise the monthly hard ceiling from ...", with
@@ -515,6 +522,102 @@ describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says
       version: 1,
       answer: "Cancel task",
     });
+  }, 20_000);
+
+  /**
+   * w8j-plain-words fixup (review B1): the heading counted every open card ("Needs you (3)")
+   * while the nav badge beside it still counted only the blocking ones ("Inbox 1", read as
+   * "1 blocking"). The desktop's badge counts what its heading counts. With a blocking card and
+   * two that do not block open at once, the phone's badge says the heading's number, in words.
+   */
+  it("the nav badge counts what the Needs you heading counts, with blocking and other cards open at once", async () => {
+    const h = await createMobileHarness();
+    const user = userEvent.setup();
+    renderMobile("/inbox", h);
+    const cards = await screen.findAllByTestId("m-request");
+    expect(cards.map((c) => c.getAttribute("data-blocking"))).toEqual(["true", "false", "false"]);
+    const heading = () => screen.getByTestId("m-needs-you-heading").textContent ?? "";
+    const badge = () => screen.getByTestId("m-inbox-badge");
+    expect(heading()).toBe("Needs you (3)");
+    await waitFor(() => expect(badge()).toHaveTextContent("3"));
+    expect(badge()).toHaveAttribute("aria-label", "3 need you");
+    // A card that does not block, answered: both say 2.
+    const name = cards.find((c) => c.getAttribute("data-request-id") === "req_name") as HTMLElement;
+    await user.type(within(name).getByTestId("m-free-text"), "Harbour");
+    await user.click(within(name).getByTestId("m-send-free-text"));
+    await waitFor(() => expect(heading()).toBe("Needs you (2)"));
+    expect(badge()).toHaveTextContent("2");
+    expect(badge()).toHaveAttribute("aria-label", "2 need you");
+    // The blocking card, answered: one card is left, and the badge still says it.
+    const merge = screen
+      .getAllByTestId("m-request")
+      .find((c) => c.getAttribute("data-request-id") === "req_merge") as HTMLElement;
+    await user.click(within(merge).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(heading()).toBe("Needs you (1)"));
+    expect(badge()).toHaveTextContent("1");
+    expect(badge()).toHaveAttribute("aria-label", "1 needs you");
+    expect(screen.getByTestId("m-nav").textContent ?? "").not.toMatch(/blocking/);
+    h.controller.close();
+  }, 20_000);
+
+  /**
+   * w8j-plain-words fixup (review B2): a change card (the monthly cap's) showed its raw
+   * `renderCard` lines in an always-open monospace block above Details, which then said the
+   * same change again; the desktop shows the title, Details (closed) with the change lines and
+   * the buttons with their lines. At 375 px the phone card reads as the desktop's card for the
+   * same request, word for word; the one line it adds says what the phone itself does before
+   * it sends the answer (the fingerprint), with no risk label (the risk is in Details).
+   */
+  it("at 375 px: a change card reads as the desktop's card for the same request, with no raw block", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const cap = structuredClone(FAKE_REQUESTS.find((r) => r.id === "req_cap") as HumanRequestView);
+    // Text a person sees on a card: the time beside it is left out (each screen reads its own
+    // clock), so is a phone-only line the case names.
+    const seen = (card: HTMLElement, leave: string[] = []): string => {
+      const copy = card.cloneNode(true) as HTMLElement;
+      for (const n of copy.querySelectorAll("span.ml-auto")) n.remove();
+      for (const id of leave)
+        for (const n of copy.querySelectorAll(`[data-testid="${id}"]`)) n.remove();
+      return copy.textContent ?? "";
+    };
+
+    // The desktop's Inbox for this request.
+    const desk = createHarness();
+    desk.daemon.state.requests.splice(0, desk.daemon.state.requests.length, structuredClone(cap));
+    renderApp("/inbox", desk);
+    const deskCard = (await screen.findAllByTestId("request")).find(
+      (c) => c.getAttribute("data-request-id") === "req_cap",
+    ) as HTMLElement;
+    const deskText = seen(deskCard);
+    const deskDetails = within(deskCard).getByTestId("request-details");
+    expect(deskDetails).not.toHaveAttribute("open");
+    expect(within(deskCard).getByTestId("request-title")).toHaveTextContent(
+      "Raise the monthly cap to CHF 250.00?",
+    );
+    expect(deskText).toContain("From CHF 150.00 to CHF 250.00.");
+    cleanup();
+
+    // The phone's Inbox for the same request.
+    const h = await createMobileHarness();
+    h.service.state.requests.splice(0, h.service.state.requests.length, structuredClone(cap));
+    renderMobile("/inbox", h);
+    const card = (await screen.findAllByTestId("m-request")).find(
+      (c) => c.getAttribute("data-request-id") === "req_cap",
+    ) as HTMLElement;
+    // No raw block: no monospace text, and each change line is said once, under Details.
+    expect(within(card).queryByTestId("m-request-card")).toBeNull();
+    expect(card.querySelector("pre")).toBeNull();
+    const details = within(card).getByTestId("m-request-details");
+    expect(details).not.toHaveAttribute("open");
+    expect((card.textContent ?? "").split("From CHF 150.00 to CHF 250.00.").length - 1).toBe(1);
+    expect(details).toHaveTextContent("From CHF 150.00 to CHF 250.00.");
+    // Word for word the desktop's card, but for the phone's own fingerprint line.
+    expect(seen(card, ["m-request-high"])).toBe(deskText);
+    expect(within(card).getByTestId("m-request-high").textContent).toBe(
+      "This phone asks for your fingerprint or face before it sends your answer.",
+    );
+    expect(card.textContent ?? "").not.toMatch(/High risk:/);
+    h.controller.close();
   }, 20_000);
 
   it("the next case sees the window's own width again", () => {
