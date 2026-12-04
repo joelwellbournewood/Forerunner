@@ -13741,3 +13741,19 @@ push is under way waits for it" (the push held at GitHub: `/shutdown`'s answer a
 say it, the process is asked to end only once GitHub let the push through, the pull request is
 open, nothing says the task moved or failed, and the next Start reviews it with no specialist
 call).
+
+**What a restart says of work Quit left kept (w8j-quit-wait, bench walk).** The start's own
+recovery (`recoverInterruptedSessions`, `endDeadSession` with `keptHere`) names a task whose
+runs kept its work on this computer for its review (`reviewWaitsFor`: its latest work run keeps a
+review-pending entry of its current attempt, kept ahead of the push by W8i-ma-quitpush or while
+the critic reviewed by W8h-ghwd-recovery): `keptHereSentence`, '"X" keeps its work on this
+computer; your next Start reviews it without running it again.', in the session's summary and
+in the one Update, once (a task the restart put back that keeps its work is not also "ready
+again"). Before, Quit's stop had given such a task back, the restart released nothing, and the
+Update said "Nothing was left half done." though the next Start finished its work (the bench walk
+of w8j-quit-wait: Quit while a push was held, then Quit now). Only this computer's recovery says
+it: a person's Stop of a dead session and another computer's session (server.ts) do not pass
+`keptHere`. Tests: session-recovery.test.ts "w8j-quit-wait: a task whose run Quit stopped with
+its work kept says so" and "a task a crash left with its work kept is named once"; the real-daemon
+"Quit during 'Being reviewed'" case (now also: no specialist call at the next Start) and
+review-hard-end.test.ts read the new words.

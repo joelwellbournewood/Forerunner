@@ -6,6 +6,7 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import { keepPending } from "../src/session/review-pending.ts";
 import { ScriptedProvider } from "./helpers.ts";
 
 /**
@@ -323,6 +324,84 @@ describe("a session a dead daemon left running is ended at the next start (desig
     expect(views.find((v) => v.id === ghost.task.id)?.display?.label).toBe("Ready");
     const check = await get(`/projects/${ghost.project.id}/start-check`);
     expect((check.runnable as { taskId: string }[]).map((t) => t.taskId)).toContain(ghost.task.id);
+  }, 120_000);
+
+  it("w8j-quit-wait: a task whose run Quit stopped with its work kept says so, never 'Nothing was left half done.'", async () => {
+    // Bench walk of w8j-quit-wait (2026-12-04): Quit while a task's push to GitHub was held, then
+    // Quit now; the work stayed kept on this computer for the next Start, which reviewed it with
+    // no specialist call and opened its pull request. The Update after the restart said "Your
+    // last session was interrupted when Forerunner closed. Nothing was left half done.": Quit's
+    // stop had given the task back, so the restart released nothing and named nothing.
+    const home = mkdtempSync(join(tmpdir(), "fr-recovery-quit-kept-"));
+    const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+    const first = await compose(home, clock, false);
+    const ghost = await leaveAGhost(first);
+    const run = (await first.store.run.forSession(ghost.session.id))[0];
+    if (!run) throw new Error("no run");
+    const task = await first.store.task.mustGet(ghost.task.id);
+    // What the run kept ahead of its push (the runner's keepForReview).
+    await keepPending(first.store, run.id, {
+      attempt: task.attempt,
+      specialist: "coder",
+      summary: "Wrote index.html.",
+      finalReport: "Wrote index.html.",
+      changedFiles: ["index.html"],
+      workHash: "kept",
+    });
+    // Quit (POST /shutdown): every run stops and every claim is released; the process ends
+    // before the session's own end is written.
+    const quit = createDaemonApp(first, { onShutdown: () => undefined });
+    const shutdown = await quit.app.request("/shutdown", {
+      method: "POST",
+      headers: { authorization: `Bearer ${quit.token}` },
+    });
+    expect(shutdown.status).toBe(202);
+    expect((await first.store.task.mustGet(ghost.task.id)).claimed_by).toBeNull();
+    opened.splice(0);
+
+    const rt = await compose(home, clock, true);
+    const kept =
+      '"Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.';
+    const human = (await rt.store.human.list({}, { limit: 1 }))[0];
+    const updates = (await rt.store.message.inbox({ humanId: human?.id ?? "" }))
+      .filter((m) => /interrupted/.test(m.body))
+      .map((m) => m.body);
+    expect(updates).toEqual([`Your last session was interrupted when Forerunner closed. ${kept}`]);
+    expect((await rt.store.session.mustGet(ghost.session.id)).summary).toBe(
+      `Interrupted: Forerunner closed while this session ran. ${kept}`,
+    );
+    expect((await rt.store.task.mustGet(ghost.task.id)).status).toBe("ready");
+  }, 120_000);
+
+  it("w8j-quit-wait: a task a crash left with its work kept is named once, as kept, not as ready again", async () => {
+    // A power cut during the push: the task is still claimed, and its work was kept ahead of the
+    // push. The restart releases it; the Update says what the next Start does with it.
+    const home = mkdtempSync(join(tmpdir(), "fr-recovery-crash-kept-"));
+    const clock = new SimulatedClock("2026-11-01T12:00:00Z");
+    const first = await compose(home, clock, false);
+    const ghost = await leaveAGhost(first);
+    const run = (await first.store.run.forSession(ghost.session.id))[0];
+    if (!run) throw new Error("no run");
+    const task = await first.store.task.mustGet(ghost.task.id);
+    await keepPending(first.store, run.id, {
+      attempt: task.attempt,
+      specialist: "coder",
+      summary: "Wrote index.html.",
+      finalReport: "Wrote index.html.",
+      changedFiles: ["index.html"],
+      workHash: "kept",
+    });
+    opened.splice(0);
+
+    const rt = await compose(home, clock, true);
+    const human = (await rt.store.human.list({}, { limit: 1 }))[0];
+    const updates = (await rt.store.message.inbox({ humanId: human?.id ?? "" }))
+      .filter((m) => /interrupted/.test(m.body))
+      .map((m) => m.body);
+    expect(updates).toEqual([
+      'Your last session was interrupted when Forerunner closed. "Create the page skeleton" keeps its work on this computer; your next Start reviews it without running it again.',
+    ]);
+    expect((await rt.store.task.mustGet(ghost.task.id)).status).toBe("ready");
   }, 120_000);
 
   it("a background job's row (the critic's calibration) is ended without telling the person", async () => {

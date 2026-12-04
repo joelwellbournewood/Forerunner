@@ -7281,7 +7281,7 @@ describe("the UI client against the real daemon: a session on a repository opens
 });
 
 describe("the UI client against the real daemon: Quit during 'Being reviewed', then the daemon starts again (stops, L-1)", () => {
-  it("the task reads Ready, the Update says it is ready again, and the next Start runs and reviews it", async () => {
+  it("the task reads Ready, the Update says its work is kept for the next Start, which reviews it without running it again", async () => {
     // Live check of phase C (2026-11-02): Quit while the critic reviewed "Contact page", then
     // reopen: the row and drawer read "Being reviewed · The critic is checking the work." for
     // good, Start had nothing to run, and the Update said "Nothing was left half done." Quit's
@@ -7350,8 +7350,11 @@ describe("the UI client against the real daemon: Quit during 'Being reviewed', t
       expect(row?.display?.label).toBe("Ready");
       const me = await second.client.me();
       const updates = (await second.client.inbox(me.id)).messages.map((m) => m.body);
+      // w8j-quit-wait: the coder's result is kept on this computer for the review Quit cut
+      // (W8h-ghwd-recovery), and the Update says what the next Start does with it (before:
+      // '... is ready again.', which said nothing of it).
       expect(updates).toContain(
-        'Your last session was interrupted when Forerunner closed. "Contact page in contact.html" is ready again.',
+        'Your last session was interrupted when Forerunner closed. "Contact page in contact.html" keeps its work on this computer; your next Start reviews it without running it again.',
       );
       expect(updates.join("\n")).not.toContain("Nothing was left half done.");
       const check = await second.client.startCheck(projectId);
@@ -7386,6 +7389,8 @@ describe("the UI client against the real daemon: Quit during 'Being reviewed', t
       expect(done.task.status).toBe("done");
       expect(done.runs.some((r) => r.kind === "review")).toBe(true);
       expect(second.criticCalls.length).toBeGreaterThan(0);
+      // As the Update said: reviewed without running it again.
+      expect(second.specialistCalls).toHaveLength(0);
       // The Continue goes on with the interrupted session; once its task is done it is gone.
       expect(
         (await second.client.sessionEvents(started.session?.id ?? "")).some(
