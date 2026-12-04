@@ -19,10 +19,21 @@ mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
 ( cd /tmp/frbench && find . -type f \
     ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.png' ! -name '*.jpg' \
     ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' \
+    ! -path './*/home/*' ! -path './*/browser-profile/*' ! -name 'vault*.key' ! -name 'vault*.json' ! -name '.vault*' \
     -size -20M -print0 | xargs -0 -r cp -p --parents -t "$STAGE/frbench" )
 cp -p /tmp/frbench/workflow-scripts/* "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$REPO"/.claude/worktrees/_wf-scripts/*.js "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$SP"/*.cjs "$SP"/*.html "$SP"/*.sh "$STAGE/workflow-scripts/" 2>/dev/null || true
+# Secret guard (the repository is public): refuse to back up if any real secret's value is in what would be committed.
+# Values are read from the environment and passed to grep through a pattern file, never printed or put on a command line.
+PATS=$(mktemp); trap 'rm -rf "$STAGE" "$PATS"' EXIT
+for V in "${FORERUNNER_ANTHROPIC_API_KEY:-}" "${FORERUNNER_TEST_GITHUB_TOKEN:-}" "${ANTHROPIC_API_KEY:-}"; do
+  [ "${#V}" -ge 16 ] && printf '%s\n' "$V" >> "$PATS"
+done
+if [ -s "$PATS" ] && grep -rlF -f "$PATS" "$STAGE" > /dev/null 2>&1; then
+  echo "backup: refused: a secret value is in the staged files (names: $(grep -rlF -f "$PATS" "$STAGE" | sed "s#^$STAGE/##" | head -5 | tr '\n' ' '))" >&2; exit 1
+fi
+if find "$STAGE" -name 'vault*.key' | grep -q .; then echo "backup: refused: a vault key file is staged" >&2; exit 1; fi
 export GIT_INDEX_FILE=$(mktemp)
 rm -f "$GIT_INDEX_FILE"
 git read-tree "$PARENT"

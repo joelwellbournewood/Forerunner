@@ -1,0 +1,147 @@
+Forerunner
+Crash test
+▾
+Home
+Inbox8
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (8)
+Queue test
+Task: Build the page in index.html, styles.css and script.js
+10 min ago
+
+"Build the page in index.html, styles.css and script.js" failed
+
+What failed: The run used all the steps it was allowed. "Check that index.html, styles.css and script.js…" waits on it.
+
+Note for the agent (optional): goes into the next attempt
+Try again
+Tries again with your note, if any; it runs at your next Start.
+Mark done anyway
+Closes it although nothing passed review. "Check that index.html, styles.css and script.js…" after it will run.
+Cancel task
+Drops it; "Check that index.html, styles.css and script.js…" after it will be stuck.
+Crash test
+1 min ago
+
+Create a repository for "Crash test"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Notes site
+2 min ago
+
+Set the monthly handover test for Notes site to on, day 1 at 07:00, up to CHF 5.00?
+
+Each month a fresh agent runs the seeded change and its stuck places become a docs task.
+
+Details
+Yes
+Makes the change now.
+No
+Nothing changes.
+Queue three
+2 min ago
+
+Create a repository for "Queue three"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Queue test two
+9 min ago
+
+Create a repository for "Queue test two"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Queue test
+11 min ago
+
+Create a repository for "Queue test"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Recipes two
+22 min ago
+
+Create a repository for "Recipes two"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Recipes
+23 min ago
+
+Create a repository for "Recipes"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Updates
+Mark all read (6)
+
+Your last session was interrupted when Forerunner closed. "Build the page in index.html, styles.css and script.js" is ready again.
+
+Agent · just now
+Continue
+Opens Start with the rest of your last session and the CHF 5.00 left of its budget.
+Mark read
+
+Queue three: did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+
+Agent · 2 min ago
+Mark read
+
+Queue test two: did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+
+Agent · 8 min ago
+Mark read
+
+Recipes two: did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+
+Agent · 21 min ago
+Mark read
+
+Recipes: did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+
+Agent · 23 min ago
+Mark read
+
+Notes site: did 5 tasks: "Create the page skeleton in index.html", "Add the page behaviour in script.js", "Style the page in styles.css" and 2 more.
+
+Agent · 33 min ago
+Mark read
+Answered (10)

@@ -1,0 +1,47 @@
+Forerunner
+Queue three
+▾
+Home
+Inbox6
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Queue three
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Create a repository for "Queue three"?
+Answer
+Last result
+Read aloud
+
+Nothing was left to run.
+
+just now · Open the session · All 3 sessions
+
+Your files
+/tmp/frbench/review-w8j-plain-words/home/data/projects/01a24208-fd5a-7767-a5d0-8f056702eb01/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Queue three: Approved. (you, 4 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

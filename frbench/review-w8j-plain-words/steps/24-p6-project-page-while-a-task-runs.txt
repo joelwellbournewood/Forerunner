@@ -1,0 +1,57 @@
+Forerunner
+Quit test
+▾
+Home
+Inbox9
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quit test · the coder works on "Build the page in index.html,…"
+just started
+Stop ▾
+Quit test
+The coder works on "Build the page in index.html,…" (0 of 2 done)
+Create a repository
+Open running session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Create a repository for "Quit test"?
+Answer
+Working now
+Quit test · the coder works on "Build the page in index.html,…"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Build the page in index.html, styles.css and script.js": Running
+"Check that index.html, styles.css and script.js work…": Waiting for "Build the page in index.html,…"
+Your files
+/tmp/frbench/review-w8j-plain-words/home/data/projects/01a2420b-4e42-76a0-9999-e96d9a007b4e/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quit test: Approved. (you, 4 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small notes page.
+just now
+Dismiss

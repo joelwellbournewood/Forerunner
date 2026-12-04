@@ -1,0 +1,32 @@
+[
+  {
+    "at": "2026-12-04T17:12:39.600Z",
+    "what": "F: daemon started again",
+    "data": "bench review-w8j-plain-words: daemon: not running; new daemon pid 1042 at http://127.0.0.1:49634 (new token in bench.json; pages opened with openApp reload with it, or call reconnect(page, \"review-w8j-plain-words\"))"
+  },
+  {
+    "at": "2026-12-04T17:12:46.904Z",
+    "what": "F: updates",
+    "data": [
+      "Your last session was interrupted when Forerunner closed. \"Build the page in index.html, styles.css and script.js\" is ready again.",
+      "Queue three: did 2 tasks: \"Build the page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\".",
+      "Queue test two: did 2 tasks: \"Build the page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\".",
+      "Recipes two: did 2 tasks: \"Build the page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\".",
+      "Recipes: did 2 tasks: \"Build the page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\".",
+      "Notes site: did 5 tasks: \"Create the page skeleton in index.html\", \"Add the page behaviour in script.js\", \"Style the page in styles.css\" and 2 more."
+    ]
+  },
+  {
+    "at": "2026-12-04T17:12:52.902Z",
+    "what": "G: Quit",
+    "data": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+  },
+  {
+    "at": "2026-12-04T17:13:04.660Z",
+    "what": "G: run-not-known",
+    "data": [
+      "Not known now: Forerunner's background service does not answer.",
+      "Not known now: Forerunner's background service does not answer."
+    ]
+  }
+]

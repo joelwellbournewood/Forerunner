@@ -1,0 +1,64 @@
+Forerunner
+Quit test
+▾
+Home
+Inbox9
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+
+Not known now: Forerunner's background service does not answer.
+
+Quit test · the coder works on "Build the page in index.html,…"
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Quit test
+Ready: 1 task. Sessions are stopped.
+Create a repository
+Start session
+
+A small notes page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Create a repository for "Quit test"?
+Answer
+Last known
+
+Not known now: Forerunner's background service does not answer.
+
+Quit test · the coder works on "Build the page in index.html,…"
+Last result
+Read aloud
+
+Stopped: Forerunner was closed. "Build the page in index.html, styles.css and script.js" is ready to continue. 1 task waits on other tasks. Less than CHF 0.01.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Build the page in index.html, styles.css and script.js": Ready
+"Check that index.html, styles.css and script.js work…": Waiting for "Build the page in index.html,…"
+Your files
+/tmp/frbench/review-w8j-plain-words/home/data/projects/01a2420b-4e42-76a0-9999-e96d9a007b4e/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quit test: Approved. (you, 4 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small notes page.
+just now
+Dismiss

@@ -3,18 +3,19 @@
   "daemonUrl": "http://127.0.0.1:49634",
   "uiUrl": "http://127.0.0.1:3234",
   "home": "/tmp/frbench/review-w8j-plain-words/home",
-  "token": "DS_nbvKt9nvJPIsIj0ON5RXR_vAZOje-",
+  "token": "UY9JEV5twLROoXKwAdKla1bt830LeiTf",
   "provider": "bench",
   "live": false,
   "env": {
     "FORERUNNER_CHF_PER_USD": "0.7",
-    "FORERUNNER_BENCH_ASK": "skeleton",
-    "FORERUNNER_BENCH_DELAY_MS": "1200"
+    "FORERUNNER_BENCH_ASK": "nomatchxyz",
+    "FORERUNNER_BENCH_DELAY_MS": "1200",
+    "FORERUNNER_BENCH_LONG": "Check"
   },
   "daemonPort": 49634,
   "uiPort": 3234,
   "pids": {
-    "daemon": 29606,
+    "daemon": 1042,
     "ui": 29765,
     "githost": 29331,
     "githubProxy": 29389
@@ -28,7 +29,7 @@
       "bench/seeded"
     ]
   },
-  "daemonNodePid": 29618,
+  "daemonNodePid": 1049,
   "projectsRoot": "/tmp/frbench/review-w8j-plain-words/home/data/projects",
   "modelCallLog": "/tmp/frbench/review-w8j-plain-words/home/bench/model-calls.jsonl",
   "logs": {
@@ -36,5 +37,33 @@
     "ui": "/tmp/frbench/review-w8j-plain-words/ui.log"
   },
   "steps": "/tmp/frbench/review-w8j-plain-words/steps",
-  "startedAt": "2026-12-04T16:30:47.328Z"
+  "startedAt": "2026-12-04T16:30:47.328Z",
+  "restarts": [
+    {
+      "at": "2026-12-04T16:49:08.584Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-04T16:50:12.469Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-04T17:01:01.623Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-04T17:03:41.164Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-04T17:12:39.595Z",
+      "hard": false,
+      "stopped": "daemon: not running"
+    }
+  ],
+  "stoppedAt": "2026-12-04T17:13:23.899Z"
 }

@@ -1,0 +1,123 @@
+[
+  {
+    "at": "2026-12-04T17:10:17.439Z",
+    "what": "C: queued Start",
+    "data": {
+      "status": 202,
+      "body": {
+        "result": "queued",
+        "startId": "b1d9a145-9bd2-42ce-acc6-45e6eb241bc4",
+        "session": null,
+        "ahead": 0
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T17:11:05.627Z",
+    "what": "C: sessions",
+    "data": [
+      {
+        "id": "01a24209-c071-768d-a171-68de9c5e3873",
+        "status": "completed",
+        "statusText": "Ended: nothing was left to run"
+      },
+      {
+        "id": "01a24209-056a-708d-b37e-17a650d75f5e",
+        "status": "completed",
+        "statusText": "Done"
+      },
+      {
+        "id": "01a24208-fd5f-72d1-a7b8-509f84720aa3",
+        "status": "completed",
+        "statusText": "Plan drafted"
+      }
+    ]
+  },
+  {
+    "at": "2026-12-04T17:11:06.981Z",
+    "what": "C: queued session",
+    "data": {
+      "statusText": "Ended: nothing was left to run",
+      "summary": "Nothing was left to run.",
+      "lines": [
+        "You started the session with a budget of CHF 5.00.",
+        "Ended: nothing was left to run."
+      ]
+    }
+  },
+  {
+    "at": "2026-12-04T17:11:10.839Z",
+    "what": "D: settings.set handover",
+    "data": {
+      "status": 200,
+      "body": {
+        "status": "pending",
+        "commands": [
+          "settings.set"
+        ],
+        "card": {
+          "command": "settings.set",
+          "what": "the monthly handover test for Notes site",
+          "oldValue": "off",
+          "newValue": "on, day 1 at 07:00, up to CHF 5.00",
+          "scope": "project",
+          "scopeLabel": "this project",
+          "duration": "until reverted",
+          "impact": {
+            "risk": "medium"
+          },
+          "undoHint": "Say undo or tap Undo in the change log.",
+          "sentence": "Set the monthly handover test for Notes site from off to on, day 1 at 07:00, up to CHF 5.00: each month a fresh agent runs the seeded change and its stuck places become a docs task. Undo.",
+          "projectId": "01a241e8-83db-7633-82e6-71a5b410d305",
+          "projectName": "Notes site",
+          "usesActiveProject": false,
+          "expiresAt": null,
+          "reversible": true,
+          "ask": "Set the monthly handover test for Notes site to on, day 1 at 07:00, up to CHF 5.00? Each month a fresh agent runs the seeded change and its stuck places become a docs task."
+        },
+        "readback": "Set the monthly handover test for Notes site to on, day 1 at 07:00, up to CHF 5.00? Each month a fresh agent runs the seeded change and its stuck places become a docs task.",
+        "pendingId": "01a24209-d6f4-734b-a308-a1aefa28fe2c",
+        "decision": "needs_yes",
+        "expiresAt": "2026-12-04T17:21:10.835Z"
+      }
+    }
+  },
+  {
+    "at": "2026-12-04T17:11:15.289Z",
+    "what": "D: handover texts",
+    "data": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  },
+  {
+    "at": "2026-12-04T17:11:20.811Z",
+    "what": "E: daemon ended (crash)",
+    "data": "daemon: group ended without asking (gone)"
+  },
+  {
+    "at": "2026-12-04T17:11:32.559Z",
+    "what": "E: run-not-known",
+    "data": [
+      "Not known now: Forerunner's background service does not answer.",
+      "Not known now: Forerunner's background service does not answer."
+    ]
+  },
+  {
+    "at": "2026-12-04T17:11:32.562Z",
+    "what": "E: data-state values",
+    "data": [
+      "run-entry=not-known",
+      "run-entry=not-known"
+    ]
+  },
+  {
+    "at": "2026-12-04T17:11:42.465Z",
+    "what": "E: home run-not-known",
+    "data": []
+  }
+]
