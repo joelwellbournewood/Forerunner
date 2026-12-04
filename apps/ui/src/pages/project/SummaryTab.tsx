@@ -20,7 +20,12 @@ import { ReadAloud } from "../../components/ReadAloud.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { relativeTime } from "../../lib/time.ts";
 import { useAsync, useReloadOnChange } from "../../lib/use-async.ts";
-import { RunIndicator, useRunning, workingNowHeading } from "../../shell/RunIndicator.tsx";
+import {
+  RunIndicator,
+  useRunKnown,
+  useRunning,
+  workingNowHeading,
+} from "../../shell/RunIndicator.tsx";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../../store/context.tsx";
 import { commandForSetting, SettingChangeDialog } from "../SettingsPage.tsx";
 import { DecisionsSection } from "./DecisionsSection.tsx";
@@ -292,11 +297,12 @@ function ProjectCards({ projectId }: { projectId: string }) {
  */
 function WorkingNow({ projectId }: { projectId: string }) {
   const running = useRunning(projectId);
+  const known = useRunKnown();
   if (running.length === 0) return null;
   return (
     <section data-testid="overview-working" aria-labelledby="overview-working-title">
       <h2 id="overview-working-title" className="font-semibold">
-        {workingNowHeading(running)}
+        {workingNowHeading(running, known)}
       </h2>
       <div className="mt-1">
         <RunIndicator form="block" projectId={projectId} />

@@ -243,6 +243,10 @@ export function AppProvider({
               })
               .catch(() => {});
             void refreshProjects(client, store).catch(() => {});
+            // w8j-plain-words (W8j-fxcr-stalerun, never cut): what runs is read again as soon as
+            // the service answers (a session that ended while it did not, as at Quit, leaves the
+            // bar and Working now; the stream's reopen reads it too, but polling has no reopen).
+            void refreshRunning(client, store);
           },
           onMode: (mode) => {
             store.dispatch({ type: "connection", patch: { streamMode: mode } });
