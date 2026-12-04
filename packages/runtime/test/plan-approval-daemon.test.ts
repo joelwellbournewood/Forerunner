@@ -350,3 +350,82 @@ describe("plan approval from another device: the approvals poll", () => {
     ).toHaveLength(1);
   });
 });
+
+/**
+ * w8j-carried-rest, wave 8 (W8j-rvst-planapproval, never cut: money; ADR 0008's amendment of
+ * 2026-12-04, point 2). The plan a person approves runs on the budget of the session that filed
+ * it, and that budget is the CHF the person set. The approval started the plan with only the
+ * filing session's USD at the day's rate, which `startBudgetAt` turned back into CHF: the same
+ * CHF to within one micro, but not the CHF as set (CHF 7.500002 at 1.25 read back 7.500003).
+ * It now carries the filing session's CHF figure, as the cloud runner's twin does.
+ */
+describe("w8j-carried-rest, wave 8: the approved plan runs on the CHF the filing session was set to (W8j-rvst-planapproval)", () => {
+  const clock = new SimulatedClock("2026-12-04T09:00:00Z");
+  let rt: RuntimeApp;
+  let app: ReturnType<typeof createDaemonApp>["app"];
+  let token: string;
+  const req = (path: string, init: RequestInit = {}) =>
+    app.request(path, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+
+  beforeAll(async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-plan-approval-chf-"));
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new AcceptingCriticProvider(
+        new FakeProvider({ replies: [], onNoMatch: "echo", clock, latency: "none" }),
+      ),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.1.0-test",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      approvalsPollMs: POLL_MS,
+    });
+    ({ app, token } = createDaemonApp(rt));
+  }, 120_000);
+  afterAll(async () => {
+    await rt?.close();
+  });
+
+  it("at 1.25 the follow-up session's cap is the filing session's CHF exactly, and its USD that CHF at the rate", async () => {
+    const projectId = await assistedProject(rt, "Francs");
+    const task = await readyTask(rt, projectId, "Write the readme");
+    // A start named in CHF (an API caller's micro-CHF; the Start dialog sends whole cents).
+    const chf = 7_500_002;
+    const started = await req("/sessions", {
+      method: "POST",
+      body: JSON.stringify({ agentId: rt.agent.id, projectId, budgetChfMicro: chf }),
+    });
+    expect(started.status).toBe(202);
+    const { session: filed, request } = await planFiled(rt, projectId);
+    expect(filed.budget_cap_chf_micro).toBe(chf);
+    expect(filed.budget_cap_usd_micro).toBe(6_000_002);
+    const answered = await req(`/requests/${request.id}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ version: request.version, answer: "approve" }),
+    });
+    expect(answered.status).toBe(200);
+    const follow = await waitFor(async () =>
+      (await sessionsOf(rt, projectId)).find(
+        (s) => s.trigger === "message" && s.status === "completed",
+      ),
+    );
+    expect(follow.id).not.toBe(filed.id);
+    // Before: 7_500_003 (the USD 6.000002 turned back at 1.25).
+    expect(follow.budget_cap_chf_micro).toBe(chf);
+    expect(follow.budget_cap_usd_micro).toBe(6_000_002);
+    expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
+    await waitFor(async () => (rt.scheduler.isActive(rt.agent.id) ? undefined : true));
+  });
+});

@@ -263,6 +263,9 @@ describe("syncPlanApprovals", () => {
         planApproved: planId,
         // The cap of the session that filed the plan: the follow-up cuts it as the human saw.
         budgetUsdMicro: 1_000_000,
+        // w8j-carried-rest (W8j-rvst-planapproval): and its CHF figure, the budget as set
+        // (this store has no rate: the USD 1.00 written alone took its CHF at 0.80).
+        budgetChfMicro: 800_000,
       },
     ]);
     const applied = await w.store.humanRequest.mustGet(req.id);

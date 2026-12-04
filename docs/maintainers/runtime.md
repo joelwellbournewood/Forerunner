@@ -5768,8 +5768,12 @@ moved and the card marked starts nothing) before it asks the scheduler
 (`scheduler.requestStart({ trigger: "message", planApproved: plan_id, budgetUsdMicro })`, the
 entry's id being the start's identity, ADR 0049) and then records the scheduler's answer
 (`started`, `queued`, `deferred`) and the `start_id`; `budgetUsdMicro` is the filing session's
-`budget_cap_usd_micro`, so the follow-up cuts the plan under the cap the human saw;
-`startSession` passes `req.planApproved` to the runner, which verifies it against the plan it
+`budget_cap_usd_micro`, so the follow-up cuts the plan under the cap the human saw, and
+`budgetChfMicro` its `budget_cap_chf_micro` (w8j-carried-rest, W8j-rvst-planapproval: the budget
+is the CHF set, `startBudgetAt` builds its USD at the rate the follow-up starts at, as the cloud
+runner's `inbox-trigger.ts` does; before, the USD alone went and was turned back into CHF a micro
+off; test plan-approval-daemon.test.ts "w8j-carried-rest, wave 8: the approved plan runs on the
+CHF the filing session was set to", CHF 7.500002 at 1.25); `startSession` passes `req.planApproved` to the runner, which verifies it against the plan it
 computes. Of several approved plans of one project in a sync only the newest filed is started;
 the older ones are `superseded` (`superseded_by` the started request, an audit row, no start). `reject`
 records `rejected` and starts nothing (the tasks stay `ready`; the next session proposes them
