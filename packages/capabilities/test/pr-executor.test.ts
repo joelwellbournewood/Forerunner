@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, run, SimulatedClock } from "@forerunner/platform";
+import { ForerunnerError, join, run, SimulatedClock } from "@forerunner/platform";
 import {
   KillSwitch,
   SessionBudget,
@@ -21,7 +21,7 @@ import {
 import { requestViews } from "@forerunner/runtime/daemon/views";
 import { syncPrAnswers } from "@forerunner/runtime/session/pr-answers";
 import { openStore } from "@forerunner/state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GitOps } from "../src/githost/git.ts";
 import { MemoryGitHost } from "../src/githost/memory.ts";
 import {
@@ -35,6 +35,7 @@ import {
   PrTaskExecutor,
   PUSH_HELD_FILE,
   personsCommitAtRisk,
+  pushCutShort,
   REBUILD_PENDING_REF,
   RUN_UNPUSHED_REF,
   readForerunnerMarker,
@@ -3168,13 +3169,21 @@ describe("w8j-quit-wait, wave 8: the work is kept ahead of its push (W8i-ma-quit
     },
   });
 
-  it("a stop while the push is under way and the push not through: the run reads stopped (never failed), its work stays kept, and the next Start's openWaitingPullRequest opens its pull request with cutShort", async () => {
+  it("a stop while the push is under way and the push cut short: the run reads stopped (never failed), its work stays kept, and the next Start's openWaitingPullRequest opens its pull request with cutShort", async () => {
     const w = await world();
-    const { task, exec, hold, held } = await pushing(w, true);
+    const { task, exec, hold, held } = await pushing(w, false);
     const stop = new AbortController();
     const kept: (TaskExecutionResult | null)[] = [];
+    // w8j-carried-rest (W8j-rvquit-failedpush): the push is cut short, its git ended by a signal
+    // (its process killed), never answered by GitHub.
+    const push = vi.spyOn(GitOps.prototype, "push").mockImplementationOnce(async (branch) => {
+      throw new ForerunnerError("provider_error", `git push ${branch} failed: Killed`, {
+        details: { code: null, signal: "SIGKILL" },
+      });
+    });
     // Quit comes once the work is kept ahead of the push.
     const res = await exec.execute(ctxOf(w, task, stop.signal, kept, () => stop.abort()));
+    push.mockRestore();
     expect(res.outcome).toBe("killed");
     expect(res.summary).not.toMatch(/refused|could not push/i);
     expect(res.changedFiles).toEqual(["health.ts"]);
@@ -3200,8 +3209,7 @@ describe("w8j-quit-wait, wave 8: the work is kept ahead of its push (W8i-ma-quit
     expect(await w.host.listPullRequests({ owner: "o", name: "sample" }, { state: "all" })).toEqual(
       [],
     );
-    // The next Start, GitHub taking pushes: pushed and opened with no model call.
-    rmSync(join(w.bare, "hooks", "pre-receive"));
+    // The next Start: pushed and opened with no model call.
     const opened = await exec.openWaitingPullRequest({
       task: { ...task, branch: res.branch ?? null },
       session: w.session,
@@ -3212,6 +3220,46 @@ describe("w8j-quit-wait, wave 8: the work is kept ahead of its push (W8i-ma-quit
     const prs = await w.host.listPullRequests({ owner: "o", name: "sample" }, { state: "open" });
     expect(prs.map((p) => p.head.ref)).toEqual([res.branch]);
     await w.store.close();
+  });
+
+  // w8j-carried-rest, wave 8 (W8j-rvquit-failedpush): a push GitHub refused after a stop or Quit
+  // read as cut short and was kept, so the next Start paid for a review and the push failed
+  // again. Only a push cut short is kept; GitHub's refusal takes the refused-push path.
+  it("a push GitHub refuses after a stop is not kept: it fails as a refused push does, and what was kept ahead goes (no hold, the kept result dropped)", async () => {
+    const w = await world();
+    const { task, exec, hold } = await pushing(w, true);
+    const stop = new AbortController();
+    const kept: (TaskExecutionResult | null)[] = [];
+    const res = await exec.execute(ctxOf(w, task, stop.signal, kept, () => stop.abort()));
+    expect(stop.signal.aborted).toBe(true);
+    expect(res.outcome).toBe("failed");
+    expect(res.summary).toMatch(/could not push/i);
+    expect(existsSync(hold)).toBe(false);
+    expect(kept.length).toBe(3);
+    expect(kept.at(-1)).toBeNull();
+    await w.store.close();
+  });
+
+  it("pushCutShort: git ended by a signal or the connection cut is a cut; GitHub's answer never is", () => {
+    const failed = (said: string, details: Record<string, unknown> = { code: 1 }) =>
+      new ForerunnerError("provider_error", `git push fr/x failed: ${said}`, { details });
+    expect(pushCutShort(failed("Killed", { code: null, signal: "SIGTERM" }))).toBe(true);
+    expect(
+      pushCutShort(
+        failed(
+          "send-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung up unexpectedly",
+          { code: 128 },
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      pushCutShort(failed(" ! [remote rejected] fr/x -> fr/x (pre-receive hook declined)")),
+    ).toBe(false);
+    expect(
+      pushCutShort(failed(" ! [rejected] fr/x -> fr/x (non-fast-forward)\nerror: failed to push")),
+    ).toBe(false);
+    expect(pushCutShort(failed("remote: Permission to o/r.git denied to bot."))).toBe(false);
+    expect(pushCutShort(new Error("something else"))).toBe(false);
   });
 
   it("a push that is not through with no stop: it fails as before, and what was kept ahead goes (no hold, the kept result dropped)", async () => {

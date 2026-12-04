@@ -1948,7 +1948,9 @@ When Quit comes while Forerunner pushes a task's work to GitHub, it finishes tha
 window says so ("Finishing a push to GitHub; Forerunner quits when it is done.") and closes when
 it is done. Its **Quit now** stops the push at once: the work stays on this computer, and your
 next Start pushes it and opens its pull request without running the task again. Nothing says the
-work was pushed until it was. The same goes for a sync with GitHub: the Projects mirror updating
+work was pushed until it was. If GitHub refuses the push instead (no access, a conflict), the task
+reads failed with what GitHub said and its card in the Inbox, as it would without Quit, and your
+next Start does not run it again. The same goes for a sync with GitHub: the Projects mirror updating
 a project's board, and the pull request that takes work out after you answered **Take this work
 out** in the Inbox. The window says "Finishing a sync with GitHub; Forerunner quits when it is
 done.", and its **Quit now** leaves that sync for the next start.

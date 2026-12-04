@@ -45168,6 +45168,23 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
 
   it("Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before", async () => {
     const w = await heldPush("quitpush");
+    // w8j-carried-rest (W8j-rvquit-failedpush): the push is cut short, never refused. The task's
+    // git push ends by a signal (its process killed) once the case cuts it, as when the push's
+    // process is ended under Quit; a push GitHub refuses is not kept (the next case).
+    const realPush = GitOps.prototype.push;
+    const cutPush = vi.spyOn(GitOps.prototype, "push").mockImplementation(async function (
+      this: GitOps,
+      ...args: Parameters<GitOps["push"]>
+    ) {
+      try {
+        return await realPush.apply(this, args);
+      } catch (e) {
+        if (!args[0].includes("write-the-notes-page") || !existsSync(join(w.gate, "cut"))) throw e;
+        throw new ForerunnerError("provider_error", `git push ${args[0]} failed: Killed`, {
+          details: { code: null, signal: "SIGKILL" },
+        });
+      }
+    });
     try {
       await w.startHeld();
       // Quit, as the desktop shell asks it.
@@ -45178,7 +45195,7 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
       });
       expect(quit.status).toBe(202);
       expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
-      // GitHub cuts the push short (as Quit now in the closing window does).
+      // The push is cut short: its git ends by a signal before GitHub answered it.
       writeFileSync(join(w.gate, "cut"), "");
       await settleSessions(w.first.rt);
       expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
@@ -45188,6 +45205,7 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
       expect(await w.taskPullRequests()).toEqual([]);
     } finally {
       await w.closeFirst();
+      cutPush.mockRestore();
     }
 
     // Forerunner opens again on the same home; GitHub takes pushes again.
@@ -45200,6 +45218,61 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
     // answered" (GitHub was not what it waited for).
     expect(log).toContain(`"${TITLE}" has its pull request #${prs[0]?.number} now.`);
     expect(log.filter((t) => /GitHub answered/.test(t))).toEqual([]);
+  }, 120_000);
+
+  // w8j-carried-rest, wave 8 (W8j-rvquit-failedpush, never cut: money): a push GitHub refused
+  // after Quit read as cut short: its work and result were kept, so the next Start paid for a
+  // critic review and the push was refused again. GitHub's refusal takes the refused-push path,
+  // as with no Quit: the task fails with what GitHub said and its card (Try again, Mark done
+  // anyway, Cancel task), nothing is kept, and the next Start runs nothing of it.
+  it("w8j-carried-rest: Quit during the push and GitHub refuses it: the task fails with GitHub's words and its card, nothing is kept, nothing says it is ready again, and the next Start pays for nothing of it", async () => {
+    const w = await heldPush("quitrefused");
+    const failedLine = `"${TITLE}" failed: Forerunner could not push the work to o/site: git said "pre-receive hook declined".`;
+    try {
+      await w.startHeld();
+      const { app, token } = createDaemonApp(w.first.rt, { onShutdown: () => undefined });
+      const quit = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(quit.status).toBe(202);
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
+      // GitHub answers the push with a refusal (its pre-receive hook declines it).
+      writeFileSync(join(w.gate, "cut"), "");
+      await settleSessions(w.first.rt);
+      // Nothing kept for a next Start: no hold, no kept result.
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: false, result: false });
+      const after = await w.said(w.first.client, [w.ids.sessionId]);
+      expect(after.row?.status).toBe("failed");
+      expect(after.texts).toContain(failedLine);
+      // Never "ready again" or "ready to continue" beside it.
+      expect(after.texts.filter((t) => /ready again|ready to continue/i.test(t))).toEqual([]);
+      expect(after.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
+      // The failed task's one card, as for a push refused with no Quit.
+      const box = await w.first.client.inbox((await w.first.client.me()).id);
+      expect(box.requests.filter((r) => r.taskId === w.ids.taskId)).toHaveLength(1);
+      expect(await w.taskPullRequests()).toEqual([]);
+    } finally {
+      await w.closeFirst();
+    }
+
+    // Forerunner opens again on the same home; a Start pays for nothing of the refused task.
+    rmSync(join(w.gate, "hold"));
+    const second = await composeWithRolePlayer({}, w.over);
+    try {
+      expect((await second.client.task(w.ids.taskId)).task.status).toBe("failed");
+      await second.client
+        .startSession({ agentId: second.rt.agent.id, projectId: w.ids.projectId })
+        .catch(() => null);
+      await settleSessions(second.rt);
+      expect(second.specialistCalls).toHaveLength(0);
+      expect(second.criticCalls).toHaveLength(0);
+      expect((await second.client.task(w.ids.taskId)).task.status).toBe("failed");
+      expect(await w.taskPullRequests()).toEqual([]);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
   }, 120_000);
 
   it("Quit while the push is under way waits for it: /shutdown and /health say it finishes a push in the closing window's words, the process is asked to end only once the push is through, and the next Start reviews it with no specialist call", async () => {

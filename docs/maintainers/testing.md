@@ -3909,6 +3909,18 @@ controller whose abort writes the end 0.6 s later (a clean Quit) or never (a stu
 `running` when `onShutdown` ran. Use the same shape for anything else the process must write
 before it ends: slow the write in the test, end the process as the CLI does, and read the restart.
 
+## A push cut short versus a push GitHub refused (w8j-carried-rest, 2026-12-04)
+
+W8j-rvquit-failedpush: the w8j-quit-wait cases cut the held push by making the pre-receive hook
+exit 1, which is GitHub's refusal ("pre-receive hook declined"), not a cut. Since only a cut push
+is kept (`pushCutShort`), a case about a cut push makes the push's git end by a signal: it wraps
+`GitOps.prototype.push` with `vi.spyOn` and, once the case cuts the push, throws the error
+`GitOps.must` throws for a git ended by a signal (`details: { code: null, signal: "SIGKILL" }`).
+Restore the spy in `finally`. Do not kill git's process from the hook (`kill -9 $PPID` gives the
+connection-cut words on Linux, but nothing on Windows says it does the same). A case about a
+refused push keeps the hook's `exit 1`. Both shapes are in real-daemon.test.ts "w8j-quit-wait,
+wave 8: a push Quit cuts short" and in pr-executor.test.ts.
+
 ## This computer's copy cases on a slow runner (w8i-redo-tests, 2026-12-03)
 
 W8i-win-docslock: packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per

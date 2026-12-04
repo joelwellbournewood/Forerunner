@@ -13828,6 +13828,22 @@ on disk while it is held, the push cut, a restart on the same home: no task row,
 Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
 and opens its one pull request).
 
+**A push GitHub refused after a stop takes the refused-push path (w8j-carried-rest,
+W8j-rvquit-failedpush, never cut: money).** The PR executor keeps a push's work as cut short
+only when git was ended by a signal or the connection was cut (`pushCutShort`, capabilities.md);
+GitHub's refusal returns the refused-push result (`failed` with git's words, or `needs_human`
+with the work kept for an access refusal), marked `pushRefused`. Quit's stop had already given
+the task back (Ready, no claim), so the runner read the session as stopped and threw `killed`:
+the task went back to Ready ('Forerunner was closed during "X". It is ready again.') beside
+'"X" failed: Forerunner could not push ...', and the next Start ran the specialist again (paid
+twice) for a push GitHub refused again. Now `settleRefusedPush` applies the result when the task
+is still as the stop left it: `failed` with its card (Try again, Mark done anyway, Cancel task),
+or `needs_human` with its card and the kept branch; the session still ends as stopped, its stop
+line names no task, and its result lists the failed task. Test: real-daemon.test.ts "Quit during
+the push and GitHub refuses it" (nothing kept, the task failed with GitHub's words and one card,
+no "ready again", the next Start makes no specialist or critic call; it failed before with
+'expected "ready" to be "failed"').
+
 **With no critic set, a push Quit cut short is finished too (w8j-carried-rest,
 W8j-rvquit-nocritic, never cut: money).** The runner's `keepResult` returned at once with no
 critic (`if (!this.deps.critic) return;`) and `reviewOnlyResult` ran only with one, so in a

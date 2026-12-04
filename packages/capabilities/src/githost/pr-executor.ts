@@ -445,6 +445,21 @@ export function githubDidNotAnswer(e: unknown): boolean {
 }
 
 /**
+ * w8j-carried-rest (W8j-rvquit-failedpush): the push ended before GitHub answered it: git was
+ * ended by a signal (its process killed), or the connection to GitHub was cut while it pushed
+ * ("the remote end hung up unexpectedly"). GitHub's own answer (a refusal, a rejected update, a
+ * declined hook, no access) is never a cut, whatever stopped the session meanwhile.
+ */
+export function pushCutShort(e: unknown): boolean {
+  if (e instanceof ForerunnerError && typeof e.details.signal === "string") return true;
+  const said = errorMessage(e);
+  if (!/^git push\b[^:\r\n]*? failed:/i.test(said)) return false;
+  if (/\[(?:remote )?rejected\]|\bdenied\b|\bdeclined\b|non-fast-forward|stale info/i.test(said))
+    return false;
+  return /the remote end hung up unexpectedly|unexpected disconnect|early EOF/i.test(said);
+}
+
+/**
  * W8f-left-1: a task that cannot begin without GitHub (no copy of the repository here and git
  * cannot reach GitHub, or its address is not known here yet): no model call, no cost; the runner
  * says it in words (`githubWait`).
@@ -2363,7 +2378,12 @@ export class PrTaskExecutor implements TaskExecutor {
       // work stays kept (`keepAhead`), and the next Start reviews it with no specialist call and
       // opens its pull request. Before, it read '"X" failed: Forerunner could not push ...' and
       // nothing was kept, so the next session ran the specialist again.
-      if (ctx.signal.aborted && !isNeverPushed(e)) {
+      // w8j-carried-rest (W8j-rvquit-failedpush): only a push cut short (`pushCutShort`: git
+      // ended by a signal, the connection cut). One GitHub answered with a refusal (no access, a
+      // rejected update, a conflict) takes the refused-push paths below whether or not the
+      // session was stopped: before, it was kept as cut, the next Start paid for a review and
+      // the push failed again.
+      if (ctx.signal.aborted && !isNeverPushed(e) && pushCutShort(e)) {
         this.logger.info("push cut short by a stop: the work is kept on this computer", {
           taskId: task.id,
           branch,
@@ -2401,6 +2421,9 @@ export class PrTaskExecutor implements TaskExecutor {
           costUsdMicro: result.costUsdMicro,
           branch,
           workKept: true,
+          // w8j-carried-rest (W8j-rvquit-failedpush): answered, never cut: a stop meanwhile
+          // does not change it (the runner takes this path all the same).
+          pushRefused: true,
         };
       }
       return {
@@ -2411,6 +2434,7 @@ export class PrTaskExecutor implements TaskExecutor {
           : pushFailedWords(`${target.repo.owner}/${target.repo.name}`, branch, e),
         costUsdMicro: result.costUsdMicro,
         branch,
+        pushRefused: true,
       };
     }
     await git.setRef(RUN_UNPUSHED_REF, null);
