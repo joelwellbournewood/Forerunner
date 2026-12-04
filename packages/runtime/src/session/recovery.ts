@@ -366,9 +366,14 @@ export async function endDeadSession(
   // half done." though the next Start finishes their work: it reviews it with no specialist call
   // (and pushes it and opens its pull request when the push was cut). A task put back above that
   // keeps its work is named once, as kept.
+  // w8j-plain-words (W8j-rvquit-staleupdate, bench walk): and a task put back whose work an
+  // earlier session kept: the next Start's review-only pass claims it and the critic reads the
+  // kept work, with no work run of its own, and a hard end then said it "is ready again" in the
+  // Update that took the place of the one saying where its work is. The next Start still reviews
+  // it without running it again.
   const kept: TaskRow[] = [];
   if (opts.keptHere) {
-    for (const id of runTaskIds) {
+    for (const id of new Set([...runTaskIds, ...tasks.map((t) => t.id)])) {
       const t = tasks.find((x) => x.id === id) ?? (await store.task.get(id).catch(() => undefined));
       if (!t || t.status === "done" || t.status === "cancelled") continue;
       if (await reviewWaitsFor(store, t).catch(() => false)) kept.push(t);

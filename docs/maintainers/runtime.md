@@ -14063,6 +14063,17 @@ service's `GET /inbox` (the phone) show the same one. Test: session-recovery.tes
 same task; an Update about another task stays" (failed before: three Updates, the stale one
 first).
 
+The bench walk of the area found the newer Update less true than the one it replaced: a hard end
+while the next Start's critic read the kept work (its review-only pass claims the task and runs
+no work run of its own) said '"X" is ready again.', so the Update that took the place of "keeps
+its work in pull request #2" lost that fact, though the next Start reviewed the work again
+without running it. `endDeadSession` now looks for kept work on every task it puts back as well
+as on the tasks its own runs worked on (`reviewWaitsFor`), so both the session's summary and the
+one Update say "keeps its work in pull request #2". Same for Quit's own end (`quit-ends.ts`).
+Test: session-recovery.test.ts "w8j-plain-words (W8j-rvquit-staleupdate): a hard end while the
+next Start reviews the kept work still says the work is kept, in the one Update" (failed before:
+"is ready again").
+
 **Quit writes the end of each session it stops before the process ends (w8j-carried-rest,
 W8j-quit-interrupted).** `daemon/quit-ends.ts`. `POST /shutdown` reads the work sessions it stops
 before `kill.stop` unregisters their runs (`sessionsQuitStops`: this install's agents' running,
