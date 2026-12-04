@@ -332,7 +332,7 @@ import {
   reportingPlanStartFailures,
   syncPlanApprovals,
 } from "../session/plan-approval.ts";
-import { syncPrAnswers } from "../session/pr-answers.ts";
+import { answeredCardsWatermark, syncPrAnswers } from "../session/pr-answers.ts";
 import {
   dropStartPending,
   type PrepareDeps,
@@ -3162,6 +3162,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   // w8j-quit-wait (W8i-cm-quitwait): the pushes and syncs with GitHub Quit waits for.
   const finishing = createFinishing();
+  // w8j-carried-rest (W8i-ma-syncpage): how far this daemon's syncs have read the person's
+  // answered decision cards; in memory, so the first sync after each start reads them all.
+  const prAnswersSince = answeredCardsWatermark();
   const prExecutor = (withMemory: boolean) =>
     new PrTaskExecutor({
       store,
@@ -6625,6 +6628,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         takeOut: { takeOut: (taskId) => syncingWithGitHub(() => takeOut.takeOut(taskId)) },
         // w8i-redo-minor-a: a rebuild card's Redo is recorded as the Tasks row's Redo is.
         redone: (task) => statusBoard.markRedone(task.project_id, task.id),
+        since: prAnswersSince,
         ...resumeStart,
       }),
       // A session review that needed the human (U-033): acknowledge, or correct the summary.

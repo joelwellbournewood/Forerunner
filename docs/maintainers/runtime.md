@@ -13808,6 +13808,25 @@ was never finished and its card kept "Taking the work out: the answer comes in a
 answered cards, so the reads grew with the project's history. Test: pr-answers-takeout.test.ts "w8i-redo-minor-a,
 wave 8: a take-out cut short is found however many tasks were merged through" (2001 merged-through tasks).
 
+**The sync reads only the cards written since its last read (w8j-carried-rest, W8i-ma-syncpage, 2026-12-04).**
+`answeredPrCards` still read every answered decision card the person ever had, at every approvals sync (each
+answer, the poll, a start). Now it reads `HumanRequestRepo.answeredDecisions(humanId, { since, after, limit })`:
+the cards written at or after the daemon's watermark, in write order (`updated_at`, `id`), keyset paged (a card
+written while the pages are read is read again at the end; the last read counts). The watermark
+(`PrAnswersDeps.since`, `answeredCardsWatermark()`, one per composed runtime, in memory) becomes the newest
+`updated_at` seen less `WATERMARK_MARGIN_MS` (five minutes, for a slow transaction or another computer on the
+store whose clock is a little behind), and never passes a card the sync left for the next one: an answer whose
+apply threw, a cut take-out whose re-ask failed or that this process is still asking (nothing wrote those, so
+their `updated_at` caps it). A card's answer and every mark applied to it write the row, so a card that needs the
+sync is always read. The first sync after a start (`at` null) and a one-shot read every card, so a take-out a crash
+cut short is still found. A card whose last write is older than the watermark less the margin (a clock more than
+five minutes behind) waits for the next start. The other answer syncs (`person-questions.ts`, `task-proposal.ts`,
+`repo-create.ts`) still read the person's answered cards their own way. Tests: pr-answers-page.test.ts (450 old
+applied cards: the first sync reads them, a later one only the card answered since; a cut take-out among old
+cards found by the first sync, and asked again at the next sync when GitHub did not answer; a composed daemon
+whose watermark passed a card, and the next start's first sync applying it); state suite "answeredDecisions"
+(SQLite and Postgres).
+
 ## Quit during a push or a sync (w8j-quit-wait, 2026-12-04)
 
 **A push Quit cuts short is kept, finished at the next Start and never said done (W8i-ma-quitpush,

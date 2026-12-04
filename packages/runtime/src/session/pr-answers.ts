@@ -93,9 +93,45 @@ export interface PrAnswersDeps {
    * failure and Try again, the critic's send-back). Absent in a one-shot.
    */
   redone?: (task: TaskRow) => void;
+  /**
+   * w8j-carried-rest (W8i-ma-syncpage): the daemon's mark of how far its syncs have read the
+   * person's answered decision cards (`answeredCardsWatermark`, one per composed runtime, kept in
+   * memory). Absent, or `at` null (the first sync after a start), every answered card is read, so
+   * a take-out a crash cut short is still found; after a sync, only the cards written since the
+   * newest one seen, less `WATERMARK_MARGIN_MS`, are read.
+   */
+  since?: AnsweredCardsWatermark;
 }
 
 const PAGE = 200;
+
+/** w8j-carried-rest (W8i-ma-syncpage): where the next sync's read of the answered cards starts. */
+export interface AnsweredCardsWatermark {
+  at: string | null;
+}
+
+/** A fresh watermark: the first sync reads every answered card. */
+export function answeredCardsWatermark(): AnsweredCardsWatermark {
+  return { at: null };
+}
+
+/**
+ * How far before the newest card seen the next read starts: a card written by a transaction that
+ * took its time, or by another computer on the same store whose clock is a little behind, is
+ * still read.
+ */
+export const WATERMARK_MARGIN_MS = 5 * 60_000;
+
+/**
+ * The watermark after a sync: the newest write seen less the margin, and never past a card this
+ * sync left for the next (an answer whose apply failed, a cut take-out not finished), so that one
+ * is read again.
+ */
+function nextWatermark(newest: string, left: readonly string[]): string {
+  let at = new Date(Date.parse(newest) - WATERMARK_MARGIN_MS).toISOString();
+  for (const l of left) if (l < at) at = l;
+  return at;
+}
 
 export async function syncPrAnswers(deps: PrAnswersDeps): Promise<PrAnswersResult> {
   const logger = log("pr-answers");
@@ -111,10 +147,18 @@ export async function syncPrAnswers(deps: PrAnswersDeps): Promise<PrAnswersResul
   };
   // w8i-redo-minor-a (W8i-wnc-takeoutpage): one paged read of the person's answered decision
   // cards gives both the answers not applied yet and the take-outs a crash cut short.
-  const { unapplied, cutShort } = await answeredPrCards(deps.store, deps.humanId);
+  // w8j-carried-rest (W8i-ma-syncpage): only the cards written since the daemon's watermark.
+  const { unapplied, cutShort, newest } = await answeredPrCards(
+    deps.store,
+    deps.humanId,
+    deps.since?.at ?? null,
+  );
+  /** The `updated_at` of each card this sync leaves for the next one. */
+  const left: string[] = [];
   // l4-chat-final (L4h-left-5): a take-out a crash cut short is finished first.
-  const finished = await finishTakeOuts(deps, cutShort).catch((e: unknown) => {
+  const finished = await finishTakeOuts(deps, cutShort, left).catch((e: unknown) => {
     logger.warn("take-outs cut short were not looked at", { error: errorMessage(e) });
+    for (const row of cutShort) left.push(row.updated_at);
     return 0;
   });
   if (finished) out.takenOut = (out.takenOut ?? 0) + finished;
@@ -135,8 +179,10 @@ export async function syncPrAnswers(deps: PrAnswersDeps): Promise<PrAnswersResul
       else out.skipped++;
     } catch (e) {
       logger.warn("pull request answer not applied", { requestId: row.id, error: errorMessage(e) });
+      left.push(row.updated_at);
     }
   }
+  if (deps.since && newest) deps.since.at = nextWatermark(newest, left);
   return out;
 }
 
@@ -187,33 +233,50 @@ export function leftOpenAnswer(
  * never finished) and then each such task's answered decision cards, at every sync, so the reads
  * grew with the project's history on top of this one. Now only the rows marked taken out are
  * picked from the page this sync reads anyway.
+ *
+ * w8j-carried-rest (W8i-ma-syncpage): the read was still every answered decision card the
+ * person ever had, at every sync (the approvals poll, each answer). Now it is the cards written
+ * at or after `since` (`HumanRequestRepo.answeredDecisions`, in write order, keyset paged), and
+ * `newest` is the last write seen, for the next watermark. A card's answer and every mark
+ * applied to it write the row, so a card that needs the sync is always among them; `since` null
+ * (the first sync after a start, a one-shot) reads them all.
  */
 async function answeredPrCards(
   store: StateStore,
   humanId: string,
-): Promise<{ unapplied: HumanRequestRow[]; cutShort: HumanRequestRow[] }> {
+  since: string | null,
+): Promise<{ unapplied: HumanRequestRow[]; cutShort: HumanRequestRow[]; newest: string | null }> {
+  // A card written while the pages are read is read again at the end: the last read counts.
+  const rows = new Map<string, HumanRequestRow>();
+  let after: { updatedAt: string; id: string } | null = null;
+  for (;;) {
+    const page = await store.humanRequest.answeredDecisions(humanId, {
+      since,
+      after,
+      limit: PAGE,
+    });
+    for (const row of page) {
+      rows.delete(row.id);
+      rows.set(row.id, row);
+    }
+    const last = page.at(-1);
+    if (!last || page.length < PAGE) break;
+    after = { updatedAt: last.updated_at, id: last.id };
+  }
   const found: HumanRequestRow[] = [];
   const cutShort: HumanRequestRow[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const page = await store.humanRequest.list(
-      { kind: "decision", human_id: humanId, status: "answered" } as never,
-      {
-        orderBy: [
-          { column: "created_at", direction: "asc" },
-          { column: "id", direction: "asc" },
-        ],
-        limit: PAGE,
-        offset,
-      },
-    );
-    for (const row of page) {
-      if (isCutShortTakeOut(row)) cutShort.push(row);
-      if (!isRebaseConflictRequest(row) && !isLeftOpenRequest(row)) continue;
-      if ((row.change_card as JsonObject | null)?.applied_at) continue;
-      found.push(row);
-    }
-    if (page.length < PAGE) return { unapplied: found, cutShort };
+  let newest: string | null = null;
+  for (const row of rows.values()) {
+    if (newest === null || row.updated_at > newest) newest = row.updated_at;
+    if (isCutShortTakeOut(row)) cutShort.push(row);
+    if (!isRebaseConflictRequest(row) && !isLeftOpenRequest(row)) continue;
+    if ((row.change_card as JsonObject | null)?.applied_at) continue;
+    found.push(row);
   }
+  // In the order the cards were filed, as before.
+  const filed = (a: HumanRequestRow, b: HumanRequestRow) =>
+    a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1;
+  return { unapplied: found.sort(filed), cutShort: cutShort.sort(filed), newest };
 }
 
 /** A merged-through card whose Take this work out is marked (`taken_out`) with no answer yet. */
@@ -476,12 +539,18 @@ function takingOutNow(store: object): Set<string> {
 async function finishTakeOuts(
   deps: PrAnswersDeps,
   cutShort: readonly HumanRequestRow[],
+  left: string[],
 ): Promise<number> {
   let finished = 0;
   const now = takingOutNow(deps.store);
   for (const row of cutShort) {
     const card = (row.change_card ?? {}) as JsonObject;
-    if (now.has(row.id) || !row.task_id) continue;
+    if (!row.task_id) continue;
+    // w8j-carried-rest (W8i-ma-syncpage): one this process runs now is read again next time.
+    if (now.has(row.id)) {
+      left.push(row.updated_at);
+      continue;
+    }
     const record = await deps.store.mergeRecord.forTask(row.task_id);
     if (record?.last_outcome !== MERGED_THROUGH) continue;
     const task = await deps.store.task.get(row.task_id);
@@ -498,6 +567,7 @@ async function finishTakeOuts(
         requestId: row.id,
         error: errorMessage(e),
       });
+      left.push(row.updated_at);
     } finally {
       now.delete(row.id);
     }
