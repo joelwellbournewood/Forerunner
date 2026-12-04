@@ -8,7 +8,7 @@
  */
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
-import { join, Logger, type LogRecord } from "@forerunner/platform";
+import { ForerunnerError, join, Logger, type LogRecord } from "@forerunner/platform";
 import { errorReply } from "@forerunner/testenv";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -363,20 +363,25 @@ describe("monthly critic calibration job (H.7)", () => {
       });
       const r = await job.run();
       expect(r.status).toBe("failed");
-      expect(r.reason).toMatch(
-        /review_errors: 2 of 2 reviews did not complete \(budget_exceeded\)/,
-      );
+      // w8j-plain-words (W8i-mb-calibcode, design section 5: no raw codes): the reason, the
+      // notice and the session's summary say why in words and when the check runs again.
+      // Before: "review_errors: 2 of 2 reviews did not complete (budget_exceeded)".
+      const said =
+        "2 of 2 reviews stopped before their verdict (the calibration's budget ran out). The calibration runs again next month.";
+      expect(r.reason).toBe(said);
       expect(r.report).toBeNull();
       expect(readdirSync(outDir)).toEqual([]);
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]?.title).toMatch(/failed/);
-      expect(notifier.sent[0]?.body).toMatch(/budget_exceeded/);
+      expect(notifier.sent[0]?.body).toBe(`The monthly calibration did not finish: ${said}`);
+      expect(notifier.sent[0]?.body).not.toMatch(/budget_exceeded|review_errors/);
       const session = await w.store.session.mustGet(r.sessionId as string);
       expect(session.status).toBe("failed");
+      expect(session.summary).toBe(said);
       const audit = await w.store.auditLog.list({ sessionId: r.sessionId as string });
       expect(audit.find((a) => a.tool === CALIBRATION_AUDIT_TOOL)).toMatchObject({
         allowed: false,
-        denied_reason: expect.stringContaining("budget_exceeded"),
+        denied_reason: said,
       });
       // A second run the same month is not blocked by the failure (nothing was written).
       expect((await job.run()).status).toBe("failed");
@@ -656,4 +661,68 @@ describe("w8i-redo-minor-b, wave 8: a critic call held at its credential's usage
       await w.close();
     }
   });
+});
+
+// w8j-plain-words, wave 8 (W8i-mb-calibcode; design section 5: no raw codes): a calibration
+// run that threw said "<code>: <message>" in its notice and the session's summary
+// ("internal: Cannot read properties ..."). It says it in words; a ForerunnerError written for
+// the person keeps its message; the code and an internal message go to the log only.
+describe("w8j-plain-words, wave 8: a calibration that stopped with an error says it in words (W8i-mb-calibcode)", () => {
+  for (const [label, thrown, said] of [
+    [
+      "an internal error",
+      new TypeError("Cannot read properties of undefined (reading 'tasks')"),
+      "It stopped with an error; the log has the details. The calibration runs again next month.",
+    ],
+    [
+      "an error written for the person",
+      new ForerunnerError("unavailable", "The eval set could not be read."),
+      "The eval set could not be read. The calibration runs again next month.",
+    ],
+  ] as const) {
+    it(`${label}: the reason, the notice and the summary carry no code`, async () => {
+      const w = await loopWorld({ replies: [closingReply()] });
+      const outDir = tempDir();
+      const notifier = new FakeNotifier();
+      const lines: LogRecord[] = [];
+      const off = Logger.addSink((r) => lines.push(r));
+      try {
+        const job = new CalibrationJob({
+          store: w.store,
+          clock: w.clock,
+          tokens: w.tokens,
+          critic: w.critic.service,
+          registry: REGISTRY,
+          evals: {
+            runEvalSet: async () => {
+              throw thrown;
+            },
+            expectedOutputDriver,
+            loadEvalSet: (dir) => (dir.endsWith("coder") ? [evalTask(1)] : []),
+          },
+          outDir,
+          notifier,
+          humanId: w.human,
+          agentId: w.alice,
+          criticAgentId: w.criticAgent,
+          settings: async () => ({ ...DEFAULT_CALIBRATION_SETTINGS, specialists: ["coder"] }),
+        });
+        const r = await job.run();
+        expect(r.status).toBe("failed");
+        // Before: "internal: Cannot read properties ..." / "unavailable: The eval set ...".
+        expect(r.reason).toBe(said);
+        expect(notifier.sent[0]?.body).toBe(`The monthly calibration did not finish: ${said}`);
+        const session = await w.store.session.mustGet(r.sessionId as string);
+        expect(session.summary).toBe(said);
+        expect(r.reason).not.toMatch(/internal|unavailable|:/);
+        // The log keeps the code and the message for whoever reads it.
+        expect(
+          lines.find((l) => l.msg === "calibration stopped with an error")?.data,
+        ).toMatchObject({ code: thrown instanceof ForerunnerError ? thrown.code : "internal" });
+      } finally {
+        off();
+        await w.close();
+      }
+    });
+  }
 });

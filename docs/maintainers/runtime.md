@@ -9770,8 +9770,19 @@ or as the credential's usage limit (`provider_usage_limit`), and when it runs ag
 do this batch work cannot serve now; waiting for it). The calibration runs again next month.",
 the notice "The monthly calibration did not finish: ..."); before, "review_errors: 2 of 2
 reviews did not complete (error)". It reads the review's `runError` (the critic's
-`ReviewOutput.runError`, kept on each `CalibrationVariantResult`); a month with any other
-unfinished review keeps the "review_errors" reason. The stand-in passes `provider_usage_limit`
+`ReviewOutput.runError`, kept on each `CalibrationVariantResult`). w8j-plain-words
+(W8i-mb-calibcode, 2026-12-04): a month with any other unfinished review says why in words and
+when it runs again (`stoppedReviewsReason`: "2 of 2 reviews stopped before their verdict (the
+calibration's budget ran out). The calibration runs again next month.", one phrase per
+`ReviewOutcome`: budget, time, step limit, no verdict, stopped, failed call), and a run that
+threw says the message of a `ForerunnerError` written for the person, else "It stopped with an
+error; the log has the details." (`thrownCalibrationReason`; the code and the message go to the
+log line "calibration stopped with an error"); the notice, the session's summary and the audit
+row carry those words. Before: "review_errors: 2 of 2 reviews did not complete
+(budget_exceeded)" and "<code>: <message>". Tests: calibration-job.test.ts "a run the budget
+refuses is reported as failed, with the reason and no report" (changed for the design: the exact
+words instead of the code) and "w8j-plain-words, wave 8: a calibration that stopped with an error
+says it in words". The stand-in passes `provider_usage_limit`
 and `unavailable` through (`testenv` `mapErrorCode`; before, both became "model call
 failed", so the held-call case tested a plain failure). `handover-job.test.ts` (P.15): the empty-memory
 check consults the `lessons` store it is given (a row there for the new agent stops the run
