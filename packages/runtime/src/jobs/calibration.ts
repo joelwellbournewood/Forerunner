@@ -25,7 +25,7 @@ import {
 } from "@forerunner/critic";
 import { type Clock, errorMessage, ForerunnerError, join, log } from "@forerunner/platform";
 import type { JsonObject, StateStore } from "@forerunner/state";
-import { budgetUsdOfChf } from "@forerunner/state/budget-chf";
+import { BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf } from "@forerunner/state/budget-chf";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import type { NotifierLike } from "../notifications/producers.ts";
@@ -67,23 +67,34 @@ export const DEFAULT_CALIBRATION_SETTINGS: Readonly<CalibrationSettings> = Objec
 });
 
 /**
- * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a monthly job's run cap in usd_micro. The
- * CHF typed in Settings (`budget_chf`) is the cap kept: its USD at `chfPerUsd`, the day's rate.
- * Without it (a value written by the model or an earlier version) the stored `budget_usd`;
- * null when neither is a positive amount.
+ * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a monthly job's run cap as the CHF the
+ * person set, or null when the value holds no positive amount. The CHF typed in Settings
+ * (`budget_chf`) as set. A value without it holds the USD only (`budget_usd`: what an earlier
+ * version's Settings stored, the CHF typed at 0.80): its CHF at 0.80, the rate migration 0012
+ * reads a budget without a CHF figure at, so an old store shows the CHF it showed (the old-store
+ * check of 2026-12-04: CHF 6.00 set at 0.80 read CHF 9.38 at 1.25). `settings.set` stores
+ * `budget_chf` beside a `budget_usd` given alone, so only an old store reads this way.
+ */
+export function jobRunChf(s: Record<string, unknown>): number | null {
+  const chf = s.budget_chf;
+  if (typeof chf === "number" && Number.isFinite(chf) && chf > 0) return chf;
+  const usd = s.budget_usd;
+  return typeof usd === "number" && Number.isFinite(usd) && usd > 0
+    ? Math.round(usd * BUDGET_FILL_CHF_PER_USD * 100) / 100
+    : null;
+}
+
+/**
+ * w8j-chf-budgets: a monthly job's run cap in usd_micro, the CHF set (`jobRunChf`) at
+ * `chfPerUsd`, the day's rate. Without a rate (a caller that only schedules) the stored
+ * `budget_usd`; null when the value holds no positive amount.
  */
 export function jobBudgetUsdMicro(
   s: Record<string, unknown>,
   chfPerUsd: number | undefined,
 ): number | null {
-  const chf = s.budget_chf;
-  if (
-    typeof chf === "number" &&
-    Number.isFinite(chf) &&
-    chf > 0 &&
-    typeof chfPerUsd === "number" &&
-    chfPerUsd > 0
-  )
+  const chf = jobRunChf(s);
+  if (chf !== null && typeof chfPerUsd === "number" && chfPerUsd > 0)
     return budgetUsdOfChf(Math.round(chf * 1_000_000), chfPerUsd);
   const usd = s.budget_usd;
   return typeof usd === "number" && Number.isFinite(usd) && usd > 0

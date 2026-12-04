@@ -36,7 +36,7 @@ import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandContext, CommandDef, Risk } from "../types.ts";
-import { sessionBudgetOf } from "./budget.ts";
+import { rateOf, sessionBudgetOf } from "./budget.ts";
 import {
   asObject,
   authorOf,
@@ -203,7 +203,9 @@ const DAY_OF_MONTH = z.number().int().min(1).max(31);
  * (`project.settings.handover`, off until `enabled` is true). Day and time are the human's
  * local time; the budget is the cap the hooks enforce on the run, in USD. w8j-chf-budgets
  * (ADR 0008's amendment of 2026-12-03): Settings sends the CHF typed as `budget_chf` beside it,
- * and with it the CHF is the cap kept: the run's USD is that CHF at the day's rate.
+ * and with it the CHF is the cap kept: the run's USD is that CHF at the day's rate. A
+ * `budget_usd` given alone (the model, `fr settings`) is kept with its CHF at the day's rate
+ * beside it (`withRunChfSet`), so a later rate never changes the CHF it reads as.
  */
 const MonthlyJobFields = {
   enabled: z.boolean().optional(),
@@ -639,7 +641,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     // Off spends nothing: an undo that turns the monthly run off acts at once.
     narrows: (to) => (to as { enabled?: unknown } | null)?.enabled === false,
     description:
-      "Monthly critic calibration over the golden eval sets: enabled (default on), day of month, local time, budget_usd cap, tier, specialists.",
+      "Monthly critic calibration over the golden eval sets: enabled (default on), day of month, local time, budget_chf (the run's cap in CHF), tier, specialists.",
     display: calibrationWords,
     effect: (value) => {
       const v = (value ?? {}) as { enabled?: boolean; day?: number; time?: string };
@@ -685,7 +687,7 @@ export const SETTING_SPECS: Record<string, SettingSpec> = {
     // Unset or off runs nothing (the test is off until enabled).
     narrows: (to) => (to as { enabled?: unknown } | null)?.enabled !== true,
     description:
-      "Monthly handover test on the project: a fresh agent with only the repo and docs makes a seeded change; where it got stuck becomes a docs task. enabled, day, time, budget_usd, seed.",
+      "Monthly handover test on the project: a fresh agent with only the repo and docs makes a seeded change; where it got stuck becomes a docs task. enabled, day, time, budget_chf (the run's cap in CHF), seed.",
     display: handoverWords,
     effect: (value) => {
       const v = (value ?? {}) as { enabled?: boolean; day?: number; time?: string };
@@ -987,10 +989,29 @@ interface Target {
   effect: string | undefined;
 }
 
+/**
+ * w8j-chf-budgets (the old-store check of 2026-12-04): a monthly job's value with its run cap as
+ * `budget_usd` alone gets `budget_chf`, that USD at the day's rate, beside it: the CHF is the cap
+ * kept (ADR 0008's amendment of 2026-12-03). Any other value as given.
+ */
+async function withRunChfSet(
+  spec: SettingSpec,
+  value: JsonValue,
+  ctx: CommandContext,
+): Promise<JsonValue> {
+  if (spec.key !== "calibration" && spec.key !== "handover") return value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const usd = value.budget_usd;
+  if (typeof usd !== "number" || !(usd > 0) || value.budget_chf !== undefined) return value;
+  const rate = await rateOf(ctx);
+  return rate > 0 ? { ...value, budget_chf: Math.round(usd * rate * 100) / 100 } : value;
+}
+
 async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target> {
   const spec = settingSpec(p.key);
   const parsed = spec.schema.safeParse(p.value);
   if (!parsed.success) throw refusalOf(spec, parsed.error.issues);
+  const value = await withRunChfSet(spec, parsed.data, ctx);
   const human = await ctx.store.human.mustGet(ctx.humanId);
   if (spec.scope === "project") {
     const { project, usedActive } = await resolveProject(ctx, p.project);
@@ -1001,12 +1022,12 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
         `Only you can change ${spec.label} for ${project.name}.`,
         { details: { key: spec.key, cause: "person_only" } },
       );
-    const refused = spec.refuseFor?.(parsed.data, project);
+    const refused = spec.refuseFor?.(value, project);
     if (refused)
       throw new ForerunnerError("validation", refused.sentence, {
         details: { key: spec.key, cause: refused.cause },
       });
-    const effect = spec.effect?.(parsed.data, {
+    const effect = spec.effect?.(value, {
       ...(await effectContext(spec, ctx)),
       project: {
         name: project.name,
@@ -1020,7 +1041,7 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
         : (project.settings[spec.key] ?? null);
     return {
       spec,
-      value: parsed.data,
+      value,
       project,
       usedActive,
       human,
@@ -1039,7 +1060,7 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
     throw new ForerunnerError("validation", CREDENTIAL_KEY_REPLACED, {
       details: { key: spec.key, cause: "replaced", by: spec.replacedBy },
     });
-  const effect = spec.effect?.(parsed.data, await effectContext(spec, ctx));
+  const effect = spec.effect?.(value, await effectContext(spec, ctx));
   const current = spec.column
     ? ((human[spec.column as keyof HumanRow] as JsonValue | undefined) ?? null)
     : spec.currentOfPrefs
@@ -1047,7 +1068,7 @@ async function target(p: SettingsSetParams, ctx: CommandContext): Promise<Target
       : (human.notify_prefs[spec.key] ?? null);
   return {
     spec,
-    value: parsed.data,
+    value,
     project: null,
     usedActive: false,
     human,

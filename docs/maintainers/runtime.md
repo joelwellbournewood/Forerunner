@@ -13454,6 +13454,21 @@ Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.2
 task budgets, old-store restarts, the allowance, a job's run cap), test/budget-pause.test.ts ("the
 wrap-up line follows the budget's CHF"), test/plan-allowance-route.test.ts.
 
+**A store an earlier version wrote reads the CHF set (w8j-chf-budgets, the old-store check of
+2026-12-04; ADR 0008's amendment of 2026-12-04).** The earlier version's Settings kept a job's run
+cap and the allowance as USD only, so at 1.25 they read CHF 9.38 (set 6), CHF 6.25 (set 4) and CHF
+250.00 (set 160). `jobRunChf(settings)` (jobs/calibration.ts) is a job's run cap as the CHF set:
+`budget_chf`, else a `budget_usd` alone at 0.80 (`BUDGET_FILL_CHF_PER_USD`, migration 0012's rate);
+`jobBudgetUsdMicro` and settings-view's `withRunChf` both read it, so Settings and the run's cap
+agree. `fillPlanChfOfSettingsSave` (setup/plan-allowance-routes.ts) runs in compose before the
+allowance is worked out: config.json with `planUsdMonthly` and no `planChfMonthly`, and a newest
+`settings.plan_allowance` audit row that stored that USD, gets the CHF that save typed
+(`planChfMonthly`); the billing row then keeps `planChfMicro` (`seedBillingSources`) and
+`planAllowanceSetAt` stays. A USD given another way matches no save and stays the USD given.
+Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF
+the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved reads the
+CHF typed".
+
 **The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
 compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
 `sessionCapFromSettings` with the day's rate and, for a project with no session budget,

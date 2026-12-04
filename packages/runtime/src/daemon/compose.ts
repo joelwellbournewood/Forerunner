@@ -379,6 +379,7 @@ import {
   type PlanAllowance,
   resolvePlanAllowance,
 } from "../setup/plan-allowance.ts";
+import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
 import { repoHostsFor } from "../sources/locators.ts";
@@ -2137,10 +2138,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // w8j-chf-budgets: config.json's CHF set in Settings at the day's rate when there is one.
   // `let`: Settings changes it while the daemon runs (`billing.planAllowance` below), and a
   // credential saved later seeds its row with the allowance in force then, not this one.
+  // The old-store check (2026-12-04): an allowance an earlier version's Settings kept as USD
+  // only gets the CHF that save typed back in config.json first (`fillPlanChfOfSettingsSave`).
+  const filledPlanChf = await fillPlanChfOfSettingsSave({ dirs, store, humanId: human.id }).catch(
+    (e: unknown) => {
+      logger.warn("plan allowance CHF not filled", { error: errorMessage(e) });
+      return null;
+    },
+  );
   let planAllowance = resolvePlanAllowance([
     { value: opts.billing?.planUsdMonthly, origin: "option" },
     { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
-    configPlanAllowance(config?.subscription, lastRate),
+    configPlanAllowance(
+      filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
+      lastRate,
+    ),
   ]);
   const billingRows = await seedBillingSources({
     store,

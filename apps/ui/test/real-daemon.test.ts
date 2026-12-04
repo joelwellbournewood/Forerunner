@@ -45,7 +45,7 @@ import {
   reviewPartUsdMicro,
 } from "@forerunner/runtime/estimates/model";
 import { calibrationSettingsOf } from "@forerunner/runtime/jobs/calibration";
-import { handoverAgentId } from "@forerunner/runtime/jobs/handover";
+import { handoverAgentId, handoverSettingsOf } from "@forerunner/runtime/jobs/handover";
 import { expireOrphanedCards } from "@forerunner/runtime/loop/answered-cards";
 import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loop/docs";
 import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop/merge";
@@ -72,7 +72,7 @@ import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { keepPending, workHash } from "@forerunner/runtime/session/review-pending";
 import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
-import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
+import { configPath, SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
@@ -44806,6 +44806,101 @@ describe("w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is th
         expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro).toBe(
           Math.round(8_000_000 / Number(rate)),
         );
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+/**
+ * w8j-chf-budgets, wave 8 (the old-store check, 2026-12-04: "a store made by 3ca9f16b's code with
+ * every budget set in CHF at 0.80 opened at 1.25 and 0.70: same CHF everywhere"). The earlier
+ * version's Settings sent a monthly job's run cap as USD only (`budget_usd` 7.50 for CHF 6.00 at
+ * 0.80) and kept the allowance as USD only (config.json's `planUsdMonthly` 200 for CHF 160), so
+ * opened at 1.25 they read CHF 9.38, CHF 6.25 and CHF 250.00. A job cap stored as USD only reads
+ * as its CHF at 0.80 (migration 0012's rate for a row without a CHF figure); the allowance's CHF is
+ * the one that Settings save typed (its audit row), written to config.json at the start.
+ */
+describe("w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("the calibration's CHF 6.00, the handover test's CHF 4.00 and the allowance's CHF 160 set in an earlier version at 0.80 read CHF 6.00, 4.00 and 160 at 1.25 and 0.70, and the run caps are those CHF at each day's rate", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-old-"));
+    homes.push(home);
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Club site", goal: "A page" })).id;
+      // What the earlier version stored for the run caps typed in Settings at 0.80: USD only.
+      const human = await first.rt.store.human.mustGet(first.rt.human.id);
+      await first.rt.store.human.patch(human.id, {
+        notify_prefs: {
+          ...human.notify_prefs,
+          calibration: { enabled: true, day: 1, time: "06:00", budget_usd: 7.5, tier: 1 },
+        },
+      });
+      const project = await first.rt.store.project.mustGet(projectId);
+      await first.rt.store.project.patch(projectId, {
+        settings: {
+          ...project.settings,
+          handover: { enabled: true, day: 2, time: "08:00", budget_usd: 5 },
+        },
+      });
+      // The allowance saved in Settings at 0.80; the earlier version kept only its USD.
+      expect(await first.client.setPlanAllowance(160)).toMatchObject({ chfMonthly: 160 });
+      const config = JSON.parse(readFileSync(configPath(dirs), "utf8")) as Record<string, unknown>;
+      writeFileSync(
+        configPath(dirs),
+        `${JSON.stringify({ ...config, subscription: { planUsdMonthly: 200 } }, null, 2)}\n`,
+      );
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (const [rate, calibrationUsd, handoverUsd, planUsd] of [
+      ["1.25", 4.8, 3.2, 128],
+      ["0.70", 8.57, 5.71, 228.57],
+    ] as const) {
+      const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+      try {
+        const rows = await day.client.settings({ scope: "project", scopeId: projectId });
+        expect(rows.find((s) => s.key === "human.calibration")?.value).toMatchObject({
+          budget_chf: 6,
+          budget_usd: calibrationUsd,
+        });
+        expect(rows.find((s) => s.key === "project.handover")?.value).toMatchObject({
+          budget_chf: 4,
+          budget_usd: handoverUsd,
+        });
+        expect(await day.client.planAllowance()).toMatchObject({
+          chfMonthly: 160,
+          usdMonthly: planUsd,
+          chfPerUsd: Number(rate),
+          origin: "config",
+        });
+        // The caps the runs are held to: those CHF at this day's rate.
+        const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
+        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro).toBe(
+          Math.round(6_000_000 / Number(rate)),
+        );
+        const settings = (await day.rt.store.project.mustGet(projectId)).settings;
+        expect(handoverSettingsOf(settings, Number(rate))?.budgetUsdMicro).toBe(
+          Math.round(4_000_000 / Number(rate)),
+        );
+        // The CHF typed is kept in config.json from the first start on.
+        const stored = JSON.parse(readFileSync(configPath(dirs), "utf8")) as {
+          subscription?: Record<string, unknown>;
+        };
+        expect(stored.subscription).toMatchObject({ planChfMonthly: 160 });
       } finally {
         await settleSessions(day.rt);
         await day.rt.close();

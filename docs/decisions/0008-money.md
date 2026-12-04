@@ -137,3 +137,35 @@ Limits that stay as they were:
 The tests are the "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 in `packages/state`,
 `packages/billing`, `packages/runtime`, `apps/ui/test/real-daemon.test.ts` (with the fake daemon
 kept in step) and `tests/e2e/scenarios/05-budget` (a world at 1.25).
+
+## Amendment of 2026-12-04: a store an earlier version wrote reads the CHF set (w8j-chf-budgets)
+
+The old-store check (the session lead, 2026-12-04 00:30 UTC: "a store made by 3ca9f16b's code with
+every budget set in CHF at 0.80 opened at 1.25 and 0.70: same CHF everywhere, USD only where code
+needs it") found three figures the 2026-12-03 amendment left in USD. The earlier version's Settings
+sent a monthly job's run cap as USD only (`budget_usd` 7.50 for CHF 6.00 typed at 0.80) and kept
+the allowance as USD only (config.json's `planUsdMonthly` 200 for CHF 160). Opened at 1.25 they read
+CHF 9.38, CHF 6.25 and CHF 250.00. Project, task, session and monthly-cap figures read as set.
+
+1. **A job run cap stored as USD only reads as its CHF at 0.80** (`jobRunChf`), the rate migration
+   0012 reads a task budget without a CHF figure at. Settings and the run's cap both read it this
+   way, so CHF 6.00 set at 0.80 reads CHF 6.00 at any rate. `settings.set` now keeps `budget_chf`
+   beside a `budget_usd` given alone (the model, `fr settings`), at the rate of the write, so only
+   an old store reads at 0.80. The model's tool descriptions name `budget_chf`.
+2. **An allowance an earlier version's Settings saved reads the CHF that save typed.** The save's
+   audit row holds both ("chf_monthly: 160", "usd_monthly: 200 at 0.8 CHF/USD"). When the newest
+   save stored the USD config.json holds and config.json has no CHF figure, the daemon's start
+   writes that CHF to config.json (`fillPlanChfOfSettingsSave`) before it works out the allowance,
+   and the billing row keeps it too. No new allowance is marked: the month's shares stand. An
+   allowance given in USD another way (`fr setup --plan-usd-monthly`, the environment, the setup
+   question) matches no save and stays the USD given. This replaces "or saved by an earlier
+   version" in the 2026-12-03 amendment's list of limits.
+
+The defaults a person never set stay USD amounts said at the day's rate: the calibration's USD 10
+and the handover test's USD 5 per run ("up to about CHF 12.50" at 1.25). The report of
+w8j-chf-budgets lists them.
+
+The tests are the "w8j-chf-budgets, wave 8" old-store cases in `apps/ui/test/real-daemon.test.ts`
+(calibration, handover test and allowance at 1.25 and 0.70),
+`packages/runtime/test/plan-allowance-route.test.ts` (the row, config.json, and a USD given after
+the save) and `packages/commands/test/task-budget-chf.test.ts` (a USD-only value set at 1.25).

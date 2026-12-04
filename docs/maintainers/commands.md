@@ -1470,7 +1470,11 @@ CHF set at any rate. task.create and task.update take `budget_chf_micro`
 test/task-budget-chf.test.ts); `budget_usd_micro` alone still works (its CHF is stored at the rate
 of the write). The monthly jobs' settings (`MonthlyJobFields`: calibration, handover test) take
 `budget_chf` beside `budget_usd`; the runtime builds the run's cap from it at the day's rate
-(`jobBudgetUsdMicro`).
+(`jobBudgetUsdMicro`). A `budget_usd` given alone (the model, `fr settings`) is stored with
+`budget_chf`, that USD at the rate of the write, beside it (`withRunChfSet` in `target`; the
+old-store check of 2026-12-04), and the two keys' descriptions name `budget_chf` ("the run's cap
+in CHF"). Tests: test/task-budget-chf.test.ts "a monthly job's run cap given in USD is kept as its
+CHF".
 
 **The dependency line's fallback, whole for each "when" (w8i-redo-tests, W8h-st2-exact,
 2026-12-03).** Tested, not changed. The real daemon's fallback case (W8g-sm2-exacttext) already

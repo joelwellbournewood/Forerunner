@@ -18,6 +18,7 @@ import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 // The subpath: the UI's fake daemon bundles this module, and the package root loads node:sqlite.
 import { budgetAt } from "@forerunner/state/budget-chf";
 import type { z } from "zod";
+import { jobRunChf } from "../jobs/calibration.ts";
 import { parseRepoRef } from "../loop/docs.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import {
@@ -74,15 +75,16 @@ const prefOf = (h: HumanRow, key: string): JsonValue | null => h.notify_prefs[ke
  * A monthly job's value (the calibration, the handover test) with its run's cap in CHF beside
  * the `budget_usd` it is stored in (later #38: Settings said "up to USD 10" and asked for the
  * budget in USD). w8j-chf-budgets: Settings sends the CHF typed as `budget_chf` beside
- * `budget_usd`, and a stored `budget_chf` is the cap kept: shown as set, with `budget_usd` its
- * USD at the day's rate (what the run is held to). Without one, the stored USD at the rate.
+ * `budget_usd`, and the CHF set is the cap kept (`jobRunChf`: a value an earlier version stored
+ * as USD only reads as its CHF at 0.80): shown as set, with `budget_usd` its USD at the day's
+ * rate (what the run is held to). Without one, the default USD at the rate.
  */
 function withRunChf(v: JsonValue | null, defaultUsd: number, rate: number): JsonValue {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, JsonValue>) : {};
-  if (typeof o.budget_chf === "number" && o.budget_chf > 0 && rate > 0)
-    return { ...o, budget_usd: Math.round((o.budget_chf / rate) * 100) / 100 };
-  const usd = typeof o.budget_usd === "number" ? o.budget_usd : defaultUsd;
-  return { ...o, budget_chf: Math.round(usd * rate * 100) / 100 };
+  const chf = jobRunChf(o);
+  if (chf !== null && rate > 0)
+    return { ...o, budget_chf: chf, budget_usd: Math.round((chf / rate) * 100) / 100 };
+  return { ...o, budget_chf: Math.round(defaultUsd * rate * 100) / 100 };
 }
 
 /** "CHF 8.00" for an amount in USD micro-units at the day's rate. */
@@ -205,7 +207,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
       key: "human.calibration",
       label: "Monthly critic calibration",
       value: withRunChf(prefOf(h, "calibration"), 10, rate),
-      // CHF, never USD (later #38): the run's cap is stored in USD as `budget_usd`.
+      // CHF, never USD (later #38): the run's cap is the CHF set, `budget_usd` its USD today.
       description: `Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about ${chfWords(10_000_000, rate)}, grading the light review`,
       risk: "medium",
     }),

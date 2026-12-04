@@ -47,7 +47,9 @@ typed (`config.json` `subscription.planChfMonthly`, the row's `planChfMicro`) be
 rate of the save. A stop on such a limit is keyed by the CHF figure (`limitKey` in policy.ts:
 `chf<micro>`, else the USD), so a rate move does not open a second stop for the same limit. A limit
 with no CHF figure keeps its USD, said at the day's rate (an allowance from
-`FORERUNNER_PLAN_USD_MONTHLY`, the setup question or an earlier version's save). No screen writes
+`FORERUNNER_PLAN_USD_MONTHLY` or the setup question). An earlier version's Settings save is read as
+the CHF it typed: the daemon's start writes that save's CHF (its audit row) to config.json and the
+row (ADR 0008's amendment of 2026-12-04; runtime `fillPlanChfOfSettingsSave`). No screen writes
 `monthlyChfMicro` yet. Tests: packages/state/test/budget-chf.test.ts ("billing limits set in CHF"),
 test/policy.test.ts ("a stop on a limit set in CHF"), and the runtime's plan-allowance-route.test.ts.
 
