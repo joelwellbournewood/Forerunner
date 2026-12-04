@@ -4499,7 +4499,9 @@ apps/ui/test/mobile-inbox.test.tsx "sk-carried-nc: a crash Update's Continue on 
   hard ceiling from ...", with "Confirm" and "Decline", words the service never sends. The approvals
   page's fake says "monthly cap" too. Changed for the design: the clicks on the cap card's
   "Confirm" read "Approve" (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, `apps/mobile/e2e/run.mjs`),
-  and the biometric prompt reads "Confirm: Raise the monthly cap to CHF 250.00?".
+  and the biometric prompt reads "Confirm: Raise the monthly cap to CHF 250.00?" (since
+  sk-carried-nc, W8j-pm5-phonebiometric: the answer tapped, "Approve: Raise the monthly cap to
+  CHF 250.00").
 
 Fixup (review of w8j-plain-words, 2026-12-04):
 
@@ -4547,3 +4549,24 @@ Fixup (review of w8j-plain-words, 2026-12-04):
   "sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate" (the log
   lines, the meter, the task's spent, its runs in the drawer, the project, Costs, Settings' month
   on a credential and Left this month, at 1.25 and after a restart at 0.70).
+
+- **W8j-pm5-phonebiometric (a false sentence on a money card).** On the phone, a high-risk answer
+  asks for the fingerprint or face first (`MobileController.answerRequest`), and the prompt read
+  "Confirm: Raise the monthly cap to CHF 250.00?" whichever button was tapped: a person who tapped
+  Reject was asked to confirm the raise they refused, and one who cancelled to block it sent
+  nothing. The prompt's words now come from the answer it sends (`answerPromptText` in
+  `apps/ui/src/mobile/store.tsx`): the button's words, then the question without its "?"
+  ("Reject: Raise the monthly cap to CHF 250.00", "Approve: ..."), the choice beside typed words,
+  typed words quoted ('Send "..." as your answer to: ...'), and a cloud runner unlock's "Unlock"
+  or "Deny" (`answerUnlock` passes the third argument, `chosen`, since its value is a wrapped
+  answer). At most 200 characters, what `assert_biometric` passes on. The shell's prompt
+  (`apps/mobile/src-tauri/src/commands.rs`, Android's BiometricPrompt and iOS's reason) keeps
+  title "Forerunner" with the subtitle "Confirm your answer" (was "Confirm a high-risk change",
+  which read as the raise); the reason it shows is the words above. The web build's simulated
+  dialog shows the same reason. Tests: apps/ui/test/mobile-inbox.test.tsx "sk-carried-nc: the
+  fingerprint or face prompt says the answer it sends" (at 375 px, per answer: the simulated
+  dialog's words, Cancel sends nothing, Confirm sends the answer named; the shell port's
+  `assert_biometric` reason; the words for typed words, a choice with words and an unlock), and
+  e2e/mobile-inbox.spec.ts reads "Reject: ..." then "Approve: ..." in the dialog. Changed for the
+  design: the two refusal cases ("candidate 1") read "Approve: Raise the monthly cap to CHF
+  250.00" where they read "Confirm: ...?".

@@ -49,14 +49,22 @@ test("approve a request from the phone: blocking first, the answer is signed; hi
   await expect(high.getByText("From CHF 150.00 to CHF 250.00.")).toBeHidden();
   await high.getByText("Details").click();
   await expect(high.getByText("From CHF 150.00 to CHF 250.00.")).toBeVisible();
-  await high.getByRole("button", { name: "Approve" }).click();
+  await high.getByRole("button", { name: "Reject" }).click();
   await expect(page.getByTestId("m-biometric-dialog")).toBeVisible();
+  // sk-carried-nc (W8j-pm5-phonebiometric): the prompt says the answer tapped; before, "Confirm:
+  // Raise the monthly cap to CHF 250.00?" for Reject too.
+  await expect(page.getByTestId("m-biometric-dialog")).toContainText(
+    "Reject: Raise the monthly cap to CHF 250.00",
+  );
   await page.getByTestId("m-biometric-cancel").click();
   await expect(high.getByTestId("m-request-error")).toContainText("biometric confirmation");
   calls = await stateCalls(request);
   expect(calls.filter((c) => c.path === "/requests/req_cap/answer")).toHaveLength(0);
 
   await high.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByTestId("m-biometric-dialog")).toContainText(
+    "Approve: Raise the monthly cap to CHF 250.00",
+  );
   await page.getByTestId("m-biometric-confirm").click();
   await expect(page.getByTestId("m-request")).toHaveCount(1);
   calls = await stateCalls(request);

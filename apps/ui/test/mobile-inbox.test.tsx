@@ -16,6 +16,7 @@ import {
   WebCryptoSigner,
 } from "../src/api/state-signing.ts";
 import { shellBiometric } from "../src/mobile/shell-bridge.ts";
+import { answerPromptText } from "../src/mobile/store.tsx";
 import { FAKE_REQUESTS } from "./fake-state-service.ts";
 import { createHarness, renderApp } from "./helpers.tsx";
 import {
@@ -232,7 +233,8 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /needs a biometric confirmation/,
     });
     expect(assert).toHaveBeenCalledTimes(1);
-    expect(assert.mock.calls[0]?.[0]).toBe("Confirm: Raise the monthly cap to CHF 250.00?");
+    // sk-carried-nc (W8j-pm5-phonebiometric): the answer tapped, not "Confirm: ...?".
+    expect(assert.mock.calls[0]?.[0]).toBe("Approve: Raise the monthly cap to CHF 250.00");
     h.controller.close();
   });
 
@@ -253,7 +255,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /biometric confirmation \(Biometrics not enrolled\.\)/,
     });
     expect(bridge.invoke).toHaveBeenCalledWith("assert_biometric", {
-      reason: expect.stringMatching(/^Confirm: /),
+      reason: "Approve: Raise the monthly cap to CHF 250.00",
     });
     h.controller.close();
   });
@@ -702,5 +704,130 @@ describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phonei
         },
       },
     ]);
+  });
+});
+
+/**
+ * sk-carried-nc (W8j-pm5-phonebiometric, never cut: money). After the person tapped Reject on
+ * "Raise the monthly cap to CHF 250.00?", the fingerprint or face prompt read "Confirm: Raise the
+ * monthly cap to CHF 250.00?": the answer sent was Reject, but the person was asked to confirm the
+ * raise they refused, and one who then tapped Cancel to block the raise sent nothing. The prompt
+ * now says the answer it sends and the question it answers, by the button tapped: the web
+ * build's prompt (the dialog the phone shows outside the shell) and the shell's (what
+ * `assert_biometric` passes to the platform prompt), at 375 px, one case per answer.
+ */
+describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends (W8j-pm5-phonebiometric)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+    bridge.invoke.mockReset();
+  });
+
+  function capCard(): HTMLElement {
+    const card = screen
+      .getAllByTestId("m-request")
+      .find((c) => c.getAttribute("data-request-id") === "req_cap");
+    expect(card).toBeDefined();
+    return card as HTMLElement;
+  }
+
+  for (const [answer, other] of [
+    ["Reject", "Approve"],
+    ["Approve", "Reject"],
+  ] as const) {
+    it(`at 375 px, ${answer}: the prompt reads "${answer}: Raise the monthly cap to CHF 250.00" and ${answer} is sent once it passes`, async () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+      const h = await createMobileHarness();
+      const user = userEvent.setup();
+      renderMobile("/inbox", h);
+      await screen.findAllByTestId("m-request");
+      await user.click(within(capCard()).getByRole("button", { name: answer }));
+      const dialog = await screen.findByTestId("m-biometric-dialog");
+      // Before: "Confirm: Raise the monthly cap to CHF 250.00?" for either answer.
+      expect(dialog).toHaveTextContent(`${answer}: Raise the monthly cap to CHF 250.00`);
+      expect(dialog.textContent ?? "").not.toMatch(/Confirm: /);
+      expect(dialog.textContent ?? "").not.toContain(`${other}:`);
+      expect(h.controller.state.biometricPrompt?.reason).toBe(
+        `${answer}: Raise the monthly cap to CHF 250.00`,
+      );
+      // Cancel sends nothing, whichever answer was tapped.
+      await user.click(screen.getByTestId("m-biometric-cancel"));
+      await within(capCard()).findByTestId("m-request-error");
+      expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
+      // The same answer again, confirmed: the answer the prompt named is the one sent.
+      await user.click(within(capCard()).getByRole("button", { name: answer }));
+      expect(await screen.findByTestId("m-biometric-dialog")).toHaveTextContent(
+        `${answer}: Raise the monthly cap to CHF 250.00`,
+      );
+      await user.click(screen.getByTestId("m-biometric-confirm"));
+      await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
+      expect(postedCalls(h, "/requests/req_cap/answer")[0]).toMatchObject({
+        biometric: true,
+        body: { version: 1, answer },
+      });
+      h.controller.close();
+    }, 20_000);
+
+    it(`at 375 px, ${answer} through the shell: assert_biometric is asked with "${answer}: Raise the monthly cap to CHF 250.00"`, async () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+      bridge.invoke.mockImplementation(async (cmd: string) => {
+        if (cmd === "assert_biometric") {
+          return {
+            asserted: false,
+            at: "2026-12-04T10:00:00.000Z",
+            method: "biometric",
+            reason: "not confirmed: user cancel",
+          };
+        }
+        throw new Error(`unexpected command ${cmd}`);
+      });
+      const h = await createMobileHarness({ env: { biometric: shellBiometric } });
+      const user = userEvent.setup();
+      renderMobile("/inbox", h);
+      await screen.findAllByTestId("m-request");
+      await user.click(within(capCard()).getByRole("button", { name: answer }));
+      await within(capCard()).findByTestId("m-request-error");
+      // Before: [{ reason: "Confirm: Raise the monthly cap to CHF 250.00?" }].
+      expect(
+        bridge.invoke.mock.calls.filter(([cmd]) => cmd === "assert_biometric").map(([, a]) => a),
+      ).toEqual([{ reason: `${answer}: Raise the monthly cap to CHF 250.00` }]);
+      expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
+      h.controller.close();
+    }, 20_000);
+  }
+
+  it("the prompt's words for typed words, a choice with words, and a cloud runner unlock", () => {
+    const cap = {
+      title: "Raise the monthly cap to CHF 250.00?",
+      why: "the monthly cap",
+      choices: [
+        { label: "Approve", explain: null, tone: "primary", confirm: null, input: null },
+        { label: "Reject", explain: null, tone: "secondary", confirm: null, input: null },
+        { label: "Not now", explain: null, tone: "secondary", confirm: null, input: "text" },
+      ],
+      options: ["approve on device", "reject"],
+    } as Pick<HumanRequestView, "title" | "why" | "choices" | "options">;
+    expect(answerPromptText(cap, "Reject")).toBe("Reject: Raise the monthly cap to CHF 250.00");
+    expect(answerPromptText(cap, { choice: "Not now", text: "next month" })).toBe(
+      "Not now: Raise the monthly cap to CHF 250.00",
+    );
+    expect(answerPromptText(cap, "only to CHF 200")).toBe(
+      'Send "only to CHF 200" as your answer to: Raise the monthly cap to CHF 250.00',
+    );
+    // An older service's card: its options are the buttons.
+    expect(answerPromptText({ ...cap, choices: undefined }, "reject")).toBe(
+      "reject: Raise the monthly cap to CHF 250.00",
+    );
+    const unlock = { ...cap, title: "Unlock the cloud runner's vault?", choices: [] };
+    expect(answerPromptText(unlock, "deny", "Deny")).toBe("Deny: Unlock the cloud runner's vault");
+    expect(answerPromptText(unlock, { wrapped: "…" }, "Unlock")).toBe(
+      "Unlock: Unlock the cloud runner's vault",
+    );
+    expect(answerPromptText(unlock, { wrapped: "…" })).toBe(
+      "Send your answer to: Unlock the cloud runner's vault",
+    );
+    // Never longer than the shell passes on (200 characters).
+    const long = { ...cap, title: `${"A very long question ".repeat(20)}?` };
+    expect(answerPromptText(long, "x".repeat(300)).length).toBeLessThanOrEqual(200);
   });
 });

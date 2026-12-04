@@ -2005,7 +2005,8 @@ a session the Update offers **Continue**, which shows a start of that project on
 is left of that session's budget, sent after you confirm it. The number on the phone's
 Inbox tab is the same n. A card that changes a setting, such as a higher monthly cap, keeps
 what it changes under **Details**. When the change is one the phone confirms with your
-fingerprint or face, the phone's card says so before you answer.
+fingerprint or face, the phone's card says so before you answer, and the prompt names the answer
+it sends, such as "Reject: Raise the monthly cap to CHF 250.00"; Cancel there sends nothing.
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.

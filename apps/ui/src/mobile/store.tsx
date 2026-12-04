@@ -227,6 +227,38 @@ export function needsYouOf(inbox: InboxView): number {
   return inbox.needsYouCount ?? inbox.requests.filter((r) => r.status === "open").length;
 }
 
+/**
+ * sk-carried-nc (W8j-pm5-phonebiometric, never cut: money): the words of the fingerprint or face
+ * prompt before a high-risk answer leaves the phone: the answer this sends and the question it
+ * answers, "Reject: Raise the monthly cap to CHF 250.00". Before, every answer read "Confirm:
+ * Raise the monthly cap to CHF 250.00?", so a person who tapped Reject was asked to confirm the
+ * raise they refused (and one who then cancelled to block it sent nothing). A button's words
+ * (the value the card sends, or the choice beside typed words) lead; typed words are quoted;
+ * `chosen` names an answer whose value is not words (a cloud runner unlock). At most 200
+ * characters, what the shell passes to the platform prompt.
+ */
+export function answerPromptText(
+  request: Pick<HumanRequestView, "title" | "why" | "choices" | "options">,
+  answer: unknown,
+  chosen?: string,
+): string {
+  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+  const question = cut((request.title ?? request.why).trim().replace(/\?+$/, ""), 100);
+  const labels = request.choices?.map((c) => c.label) ?? request.options;
+  const button = (value: unknown): string | null =>
+    typeof value === "string" ? (labels.find((l) => l === value) ?? null) : null;
+  const choice =
+    answer !== null && typeof answer === "object" && "choice" in answer
+      ? button((answer as { choice?: unknown }).choice)
+      : null;
+  const said = chosen ?? button(answer) ?? choice;
+  if (said) return `${cut(said, 60)}: ${question}`;
+  if (typeof answer === "string" && answer.trim()) {
+    return `Send "${cut(answer.trim(), 60)}" as your answer to: ${question}`;
+  }
+  return `Send your answer to: ${question}`;
+}
+
 export function reduceMobile(state: MobileState, action: MobileAction): MobileState {
   switch (action.type) {
     case "patch":
@@ -1137,11 +1169,19 @@ export class MobileController {
     return request.risk === "high" || cardRisk === "high";
   }
 
-  /** Answer a request; high risk asks the biometric port first and never goes to the outbox. */
-  async answerRequest(request: HumanRequestView, answer: unknown): Promise<{ queued: boolean }> {
+  /**
+   * Answer a request; high risk asks the biometric port first and never goes to the outbox.
+   * The prompt says the answer this sends (`answerPromptText`); `chosen` names it when the value
+   * is not the button's words (a cloud runner unlock's wrapped answer).
+   */
+  async answerRequest(
+    request: HumanRequestView,
+    answer: unknown,
+    chosen?: string,
+  ): Promise<{ queued: boolean }> {
     const high = MobileController.isHighRisk(request);
     const biometric = high
-      ? await this.assertHighRisk(`Confirm: ${(request.title ?? request.why).slice(0, 80)}`)
+      ? await this.assertHighRisk(answerPromptText(request, answer, chosen))
       : null;
     try {
       await this.client.answerRequest(
@@ -1174,7 +1214,11 @@ export class MobileController {
    * carries is recorded on this phone only once the service accepted it.
    */
   async answerUnlock(request: HumanRequestView, prepared: PreparedAnswer): Promise<void> {
-    const r = await this.answerRequest(request, prepared.value);
+    const r = await this.answerRequest(
+      request,
+      prepared.value,
+      prepared.value === "deny" ? "Deny" : "Unlock",
+    );
     if (r.queued || prepared.window === undefined) return;
     const key = mobileKey(this.env.installId, UNLOCK_WINDOW_KEY);
     if (prepared.window) this.env.storage.set(key, prepared.window);

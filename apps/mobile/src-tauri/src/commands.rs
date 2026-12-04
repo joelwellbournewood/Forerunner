@@ -334,7 +334,10 @@ fn platform_prompt<R: Runtime>(app: &AppHandle<R>, reason: &str) -> BiometricOut
     cancel_title: None,
     fallback_title: None,
     title: Some("Forerunner".to_string()),
-    subtitle: Some("Confirm a high-risk change".to_string()),
+    // The reason is the answer this sends and what it answers ("Reject: Raise the monthly cap
+    // to CHF 250.00", the web part's `answerPromptText`); the subtitle never says what was
+    // chosen (sk-carried-nc, W8j-pm5-phonebiometric: "a high-risk change" read as the raise).
+    subtitle: Some("Confirm your answer".to_string()),
     confirmation_required: Some(true),
   };
   biometric::outcome_from_auth(
