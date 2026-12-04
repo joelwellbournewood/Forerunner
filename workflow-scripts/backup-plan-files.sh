@@ -16,11 +16,13 @@ PARENT=$(git rev-parse refs/remotes/origin/backup/plan-files)
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
-( cd /tmp/frbench && find . -type f \
+( cd /tmp/frbench && find . \( -type d \( -name node_modules -o -path './pm5-new' -o -path './pm5-old' -o -path './wt-*' -o -path './merge-sk-oldcode' \) -prune \) -o -type f \
     ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.png' ! -name '*.jpg' \
     ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' \
     ! -path './*/home/*' ! -path './*/browser-profile/*' ! -name 'vault*.key' ! -name 'vault*.json' ! -name '.vault*' \
     -size -20M -print0 | xargs -0 -r cp -p --parents -t "$STAGE/frbench" )
+# Leave out git worktrees and any other checkout (a directory holding .git): git would store them as empty commit links.
+find "$STAGE/frbench" -name .git -prune -printf '%h\0' | xargs -0 -r rm -rf
 cp -p /tmp/frbench/workflow-scripts/* "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$REPO"/.claude/worktrees/_wf-scripts/*.js "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$SP"/*.cjs "$SP"/*.html "$SP"/*.sh "$STAGE/workflow-scripts/" 2>/dev/null || true
@@ -37,6 +39,8 @@ if find "$STAGE" -name 'vault*.key' | grep -q .; then echo "backup: refused: a v
 export GIT_INDEX_FILE=$(mktemp)
 rm -f "$GIT_INDEX_FILE"
 git read-tree "$PARENT"
+# Drop commit links (mode 160000) earlier backups stored for checkouts; they hold no files.
+git ls-files -s -- frbench | awk -F'\t' '{split($1,a," "); if (a[1]=="160000") print $2}' | git update-index --force-remove --stdin
 
 git --work-tree="$STAGE" add -f --ignore-removal frbench
 git --work-tree="$STAGE" add -f --ignore-removal workflow-scripts
