@@ -983,3 +983,8 @@
 - merge-9 confirmed: origin = 3ca9f16b (signed). CI 47221223308 / Desktop 47221223333 on e40e2edb were cancelled by the newer push (all finished jobs green, incl. tauri build windows and desktop window check). On 3ca9f16b: CI 47225638355 (checks running; audit, gitleaks, sandbox, Docker review green); Desktop 47225638348: tauri build windows and ubuntu green, ui-unit ubuntu green, ui-unit windows (where browser-imports runs) and window check running.
 - W8j area 1 (w8j-chf-budgets) fixing at 6710d87a: 3448ca41 (state: project and task budgets kept as the CHF set, USD at the day's rate), 3ab5f0b0 (real-daemon cases at three rates), 6710d87a (UI sends the CHF typed). Next per its task list: credcap, wrapup, capmoneyusd, sessioncapusd; then tests, e2e at 1.25, ADR, guide. Backed up as claude/nifty-knuth-f9udt0-backup/w8j-chf-budgets. Journal copied.
 - Usage: no new rate_limit_event; estimate ~46%.
+
+## Check-in 87 (00:18 UTC, 4 Dec)
+- 3ca9f16b fully green: CI 47225638355 (check ubuntu + windows, audit, gitleaks, sandbox, Docker review) and Desktop 47225638348 (tauri build windows + ubuntu, UI unit tests windows + ubuntu, desktop window check). The browser-imports path fix holds on Windows. W8i is closed out on GitHub.
+- W8j area 1 (w8j-chf-budgets) fixing at c5fc3929, 10 commits: project/task budgets as CHF set (3448ca41), real-daemon cases at three rates, UI sends CHF typed, plan allowance and key monthly cap as CHF set (13cb6a83), monthly job run cap (8399ff8e), e2e at 1.25 and CHF 5.00 cap (4c322370), ADR 0008 amended and guide (2bae7c49), cutround (871a154b), estscope (79e93d04), state-api phone budgets (c5fc3929). Validation and bench walk still to come. Backup updated.
+- Usage: no new rate_limit_event; estimate ~47%.
