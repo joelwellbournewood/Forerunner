@@ -360,7 +360,7 @@ async function smoke(page, stateUrl, adminToken, timeoutMs) {
 
   // 3. High risk without a biometric assertion is refused on the phone, nothing is sent.
   const high = page.getByTestId("m-request").filter({ has: page.getByTestId("m-request-high") });
-  await high.getByRole("button", { name: "Confirm" }).click();
+  await high.getByRole("button", { name: "Approve" }).click();
   await high.getByTestId("m-request-error").waitFor({ timeout: timeoutMs });
   const errorText = await high.getByTestId("m-request-error").innerText();
   assert(/biometric/i.test(errorText), `high-risk refusal names the biometric step: ${errorText}`);

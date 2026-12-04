@@ -39,14 +39,14 @@ test("approve a request from the phone: blocking first, the answer is signed; hi
   // High risk: the simulated prompt stands in for the platform biometric; cancel sends nothing.
   const high = page.getByTestId("m-request").filter({ has: page.getByTestId("m-request-high") });
   await expect(high).toHaveCount(1);
-  await high.getByRole("button", { name: "Confirm" }).click();
+  await high.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("m-biometric-dialog")).toBeVisible();
   await page.getByTestId("m-biometric-cancel").click();
   await expect(high.getByTestId("m-request-error")).toContainText("biometric confirmation");
   calls = await stateCalls(request);
   expect(calls.filter((c) => c.path === "/requests/req_cap/answer")).toHaveLength(0);
 
-  await high.getByRole("button", { name: "Confirm" }).click();
+  await high.getByRole("button", { name: "Approve" }).click();
   await page.getByTestId("m-biometric-confirm").click();
   await expect(page.getByTestId("m-request")).toHaveCount(1);
   calls = await stateCalls(request);
@@ -54,12 +54,12 @@ test("approve a request from the phone: blocking first, the answer is signed; hi
   expect(confirm).toMatchObject({
     signed: true,
     biometric: true,
-    body: { version: 1, answer: "Confirm" },
+    body: { version: 1, answer: "Approve" },
   });
   const state = await fakeState(request);
   expect(state.requests.find((r) => r.id === "req_cap")).toMatchObject({
     status: "answered",
-    answer: "Confirm",
+    answer: "Approve",
   });
 
   // Messages: a signed read receipt.

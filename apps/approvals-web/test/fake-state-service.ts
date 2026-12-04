@@ -214,12 +214,14 @@ export function fixtures(human: { id: string; name: string }, now: number, pcOnl
       projectId: "proj-1",
       projectName: "PharmaWatch",
       kind: "approval",
-      why: "The month's work will not fit under the current ceiling.",
+      // w8j-plain-words (W8i-mb-fakeceiling, design section 5 rule 6): the monthly cap, as the
+      // app says it; before, "the current ceiling" and "the monthly hard ceiling".
+      why: "The month's work will not fit under your monthly cap.",
       steps: [],
       options: ["Yes, raise it", "No"],
       blocking: false,
       risk: "high",
-      changeCard: { risk: "high", summary: "Raise the monthly hard ceiling to CHF 300.00" },
+      changeCard: { risk: "high", summary: "Raise the monthly cap to CHF 300.00" },
       createdAt: iso(-120_000),
     },
     {

@@ -4453,3 +4453,12 @@ the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
   mobile-push-token.test.ts waits for that heading instead of "Approvals and requests".
 - Not changed: the approvals web page (`apps/approvals-web`) still renders the raw fields; the
   service now sends the words it can use.
+- The fake state service's high-risk card (`req_cap`, W8i-mb-fakeceiling) is the row the commands
+  executor files for a raised monthly cap: `why` "the monthly cap", the rendered card as `steps`,
+  the options "approve on device" and "reject", `change_card.ask` "Raise the monthly cap to CHF
+  250.00?" and `decision: "needs_device"`; so the phone shows "Raise the monthly cap to CHF 250.00?"
+  with Approve and Reject, as the daemon words them (W8i-mb-capbuttons). Before: "Raise the monthly
+  hard ceiling from ...", with "Confirm" and "Decline", words the service never sends. The approvals
+  page's fake says "monthly cap" too. Changed for the design: the clicks on the cap card's
+  "Confirm" read "Approve" (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, `apps/mobile/e2e/run.mjs`),
+  and the biometric prompt reads "Confirm: Raise the monthly cap to CHF 250.00?".

@@ -75,7 +75,25 @@ describe("Inbox screen", () => {
     expect(within(high).getByTestId("m-request-card")).toHaveTextContent(
       "From CHF 150.00 to CHF 250.00",
     );
-    await user.click(within(high).getByRole("button", { name: "Confirm" }));
+    // w8j-plain-words (W8i-mb-fakeceiling): the fake files the row the executor files for a
+    // raised monthly cap, so the card reads as the real one: its question and the buttons the
+    // daemon words (W8i-mb-capbuttons). Before: "Raise the monthly hard ceiling from ...", with
+    // "Confirm" and "Decline", words the service never sends ("ceiling", design section 5).
+    expect(within(high).getByTestId("m-request-title")).toHaveTextContent(
+      "Raise the monthly cap to CHF 250.00?",
+    );
+    expect(
+      within(high)
+        .getAllByTestId("m-option")
+        .map((b) => b.textContent),
+    ).toEqual(["Approve", "Reject"]);
+    expect(
+      within(high)
+        .getAllByTestId("m-option-explain")
+        .map((b) => b.textContent),
+    ).toEqual(["Makes the change now.", "Nothing changes."]);
+    expect(high.textContent ?? "").not.toMatch(/ceiling|approve on device/i);
+    await user.click(within(high).getByRole("button", { name: "Approve" }));
     const dialog = await screen.findByTestId("m-biometric-dialog");
     expect(dialog).toHaveTextContent(/Simulated biometric prompt/);
     await user.click(screen.getByTestId("m-biometric-cancel"));
@@ -85,7 +103,7 @@ describe("Inbox screen", () => {
       ),
     );
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
-    await user.click(within(high).getByRole("button", { name: "Confirm" }));
+    await user.click(within(high).getByRole("button", { name: "Approve" }));
     await screen.findByTestId("m-biometric-dialog");
     await user.click(screen.getByTestId("m-biometric-confirm"));
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
@@ -93,7 +111,7 @@ describe("Inbox screen", () => {
     expect(call).toMatchObject({
       signed: true,
       biometric: true,
-      body: { version: 1, answer: "Confirm" },
+      body: { version: 1, answer: "Approve" },
     });
     expect(h.service.state.requests.find((r) => r.id === "req_cap")?.status).toBe("answered");
   });
@@ -185,7 +203,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     await screen.findAllByTestId("m-request");
     const card = highCard();
     expect(card).toHaveAttribute("data-request-id", "req_cap");
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     const error = await within(card).findByTestId("m-request-error", {}, { timeout: 4_000 });
     expect(error).toHaveTextContent(/biometric/i);
     if (options.text) expect(error).toHaveTextContent(options.text);
@@ -194,7 +212,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     expect(highCard()).toBe(card);
     expect(within(card).getAllByTestId("m-request-error")).toHaveLength(1);
     await waitFor(() =>
-      expect(within(card).getByRole("button", { name: "Confirm" })).toBeEnabled(),
+      expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled(),
     );
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
     expect(h.service.state.requests.find((r) => r.id === "req_cap")?.status).toBe("open");
@@ -207,7 +225,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /needs a biometric confirmation/,
     });
     expect(assert).toHaveBeenCalledTimes(1);
-    expect(assert.mock.calls[0]?.[0]).toMatch(/^Confirm: Raise the monthly hard ceiling/);
+    expect(assert.mock.calls[0]?.[0]).toBe("Confirm: Raise the monthly cap to CHF 250.00?");
     h.controller.close();
   });
 
@@ -268,15 +286,15 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
     const card = highCard();
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     // While the prompt is open: busy, no refusal yet, nothing sent.
-    expect(within(card).getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeDisabled();
     expect(within(card).queryByTestId("m-request-error")).toBeNull();
     const error = await within(card).findByTestId("m-request-error", {}, { timeout: 3_000 });
     expect(error).toHaveTextContent(
       /needs a biometric confirmation \(the prompt did not answer within 300 ms\)/,
     );
-    expect(within(card).getByRole("button", { name: "Confirm" })).toBeEnabled();
+    expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
     h.controller.close();
   });
@@ -289,7 +307,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
     const card = highCard();
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     expect(await screen.findByTestId("m-biometric-dialog")).toHaveTextContent(
       /Simulated biometric prompt/,
     );
@@ -299,7 +317,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     expect(h.controller.state.biometricPrompt).toBeNull();
     expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
     // The card's buttons work again: a second Confirm opens a fresh dialog that can pass.
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     await user.click(await screen.findByTestId("m-biometric-confirm"));
     await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
     expect(postedCalls(h, "/requests/req_cap/answer")[0]).toMatchObject({ biometric: true });
@@ -326,7 +344,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
     const card = highCard();
-    await user.click(within(card).getByRole("button", { name: "Confirm" }));
+    await user.click(within(card).getByRole("button", { name: "Approve" }));
     await within(card).findByTestId("m-request-error", {}, { timeout: 3_000 });
     late({
       asserted: true,
@@ -378,12 +396,12 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
     const user = userEvent.setup();
     renderMobile("/inbox", h);
     await screen.findAllByTestId("m-request");
-    await user.click(within(highCard()).getByRole("button", { name: "Confirm" }));
+    await user.click(within(highCard()).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
     expect(postedCalls(h, "/requests/req_cap/answer")[0]).toMatchObject({
       signed: true,
       biometric: true,
-      body: { version: 1, answer: "Confirm" },
+      body: { version: 1, answer: "Approve" },
     });
     await waitFor(() => expect(screen.getAllByTestId("m-request")).toHaveLength(2));
     expect(screen.queryByTestId("m-request-error")).toBeNull();

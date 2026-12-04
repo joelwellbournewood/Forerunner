@@ -334,9 +334,22 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
     kind: "approval",
     // w8i-redo-minor-b (W8h-wr7-mobilechf): CHF with two decimals, as the daemon's budget.set
     // card says it (before: "CHF 150", "CHF 250").
-    why: "Raise the monthly hard ceiling from CHF 150.00 to CHF 250.00?",
-    steps: [],
-    options: ["Confirm", "Decline"],
+    // w8j-plain-words (W8i-mb-fakeceiling, design section 5 rule 6): the row the commands
+    // executor files for a raised monthly cap (`why` is the change's `what`, the steps its
+    // rendered card, the options "approve on device" and "reject", the question in
+    // `change_card.ask`), so the phone shows the words the person sees: "Raise the monthly cap
+    // to CHF 250.00?" with Approve and Reject. Before: "Raise the monthly hard ceiling from ...",
+    // with "Confirm" and "Decline", which the real service never sends.
+    why: "the monthly cap",
+    steps: [
+      "Change: the monthly cap.",
+      "From CHF 150.00 to CHF 250.00.",
+      "Scope: everything.",
+      "How long: until reverted.",
+      "Risk: high. Spend impact: +CHF 100.00.",
+      "Undo: Say undo or tap Undo in the change log.",
+    ],
+    options: ["approve on device", "reject"],
     blocking: false,
     risk: "high",
     changeCard: {
@@ -346,7 +359,7 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
       newValue: "CHF 250.00",
       scope: "global",
       scopeLabel: "everything",
-      duration: "permanent",
+      duration: "until reverted",
       impact: { risk: "high", costChfMicro: 100_000_000 },
       undoHint: "Say undo or tap Undo in the change log.",
       sentence: "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
@@ -355,6 +368,8 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
       usesActiveProject: false,
       expiresAt: null,
       reversible: true,
+      ask: "Raise the monthly cap to CHF 250.00?",
+      decision: "needs_device",
     },
     status: "open",
     answer: null,
