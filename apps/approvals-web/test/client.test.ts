@@ -39,6 +39,8 @@ describe("state client", () => {
     const inbox = await client.inbox();
     expect(inbox.requests.length).toBe(5);
     expect(inbox.blockingCount).toBe(1);
+    // sk-carried-nc (W8j-fxfu-approvalscount): the service's count of what needs the person.
+    expect(inbox.needsYouCount).toBe(5);
     const call = fake.calls("/inbox")[0];
     expect(call?.headers.authorization).toBe(`Bearer ${session.token}`);
     expect(call?.headers["x-device-signature"]).toBeUndefined();

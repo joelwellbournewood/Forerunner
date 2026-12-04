@@ -71,15 +71,63 @@ export const HumanRequestView = z.object({
   answer: z.unknown().nullable(),
   createdAt: z.string(),
   version: z.number().int(),
+  /**
+   * sk-carried-nc (W8j-fxpw-approvalsraw; design §3.8): the card in the desktop's words, which the
+   * state service sends since W8i-mb-phoneraw (the daemon's `requestWords`, through its
+   * `requestView`; the fields as `packages/runtime/src/daemon/api-types.ts` has them): a title,
+   * one or two sentences, each button with the line of what it does and whether it is asked once
+   * or takes words, whether the card takes an answer in words, and the longer detail apart.
+   * Absent from a service older than them: the page then shows the reason, the options and the
+   * steps.
+   */
+  title: z.string().nullable().optional(),
+  body: z.string().nullable().optional(),
+  choices: z
+    .array(
+      z.object({
+        label: z.string(),
+        explain: z.string().nullable(),
+        tone: z.enum(["primary", "secondary", "danger"]),
+        confirm: z.string().nullable(),
+        input: z.enum(["note", "text"]).nullable(),
+        working: z.string().nullable().optional(),
+      }),
+    )
+    .optional(),
+  reply: z.enum(["none", "text", "form"]).optional(),
+  details: z.array(z.string()).optional(),
+  openDetails: z.boolean().optional(),
+  lists: z.array(z.object({ label: z.string(), items: z.array(z.string()) })).optional(),
 });
 export type HumanRequestView = z.infer<typeof HumanRequestView>;
+/** One of a card's buttons, as the state service words it. */
+export type RequestChoice = NonNullable<HumanRequestView["choices"]>[number];
 
 export const InboxView = z.object({
   requests: z.array(HumanRequestView),
   messages: z.array(MessageView),
   blockingCount: z.number().int(),
+  /**
+   * sk-carried-nc (W8j-fxfu-approvalscount): every open card that needs the person, as the
+   * desktop's and the phone's "Needs you (N)" count them; absent from an older service.
+   */
+  needsYouCount: z.number().int().optional(),
 });
 export type InboxView = z.infer<typeof InboxView>;
+
+/**
+ * What needs the person (design §3.8): every open card, the service's `needsYouCount`; from an
+ * older service, the open cards it listed. The Inbox heading and the header's badge both read
+ * it, so the page never shows two numbers for one Inbox (the phone's `needsYouOf`).
+ */
+export function needsYouOf(inbox: Pick<InboxView, "requests" | "needsYouCount">): number {
+  return inbox.needsYouCount ?? inbox.requests.filter((r) => r.status === "open").length;
+}
+
+/** The badge's words for that count: "1 needs you", "3 need you" (the phone's nav badge). */
+export function needsYouWords(count: number): string {
+  return `${count} need${count === 1 ? "s" : ""} you`;
+}
 
 /** The risk a change card declares, when it declares one (module Q). */
 export function changeCardRisk(card: unknown): RiskLevel | null {

@@ -1,5 +1,9 @@
 import { createHash, createPublicKey, verify as cryptoVerify, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+// sk-carried-nc (W8j-fxpw-approvalsraw): the daemon's own wording of a card, which the state
+// service sends (`humanRequestView` is the daemon's `requestView`). A relative path: the runtime
+// is not among this app's dependencies, and only this test fake reads it, never the page.
+import { requestWords } from "../../../packages/runtime/src/daemon/request-words.ts";
 import type {
   ChangeEvent,
   DeviceView,
@@ -42,6 +46,11 @@ export interface FakeOptions {
   autoReply?: ((text: string, projectId: string) => string) | null;
   /** Refuse `POST /remote/commands` for this target with 503 (a runner the service cannot reach). */
   rejectCommandsFor?: "pc" | "cloud" | null;
+  /**
+   * Send each card's words and the needs-you count (default true), as the state service does
+   * since W8i-mb-phoneraw; false sends the raw fields and no count, as a service from before.
+   */
+  wordedCards?: boolean;
   /** Delay before the scripted PC picks a command up. */
   pickupDelayMs?: number;
   tokenTtlMs?: number;
@@ -338,6 +347,7 @@ export async function startFakeStateService(opts: FakeOptions = {}): Promise<Fak
     autoReply: opts.autoReply === undefined ? (text: string) => `Echo: ${text}` : opts.autoReply,
     rejectCommandsFor: opts.rejectCommandsFor ?? null,
   };
+  const wordedCards = opts.wordedCards ?? true;
   const pickupDelayMs = opts.pickupDelayMs ?? 20;
   const tokenTtlMs = opts.tokenTtlMs ?? 30 * 24 * 3600_000;
   const signatureWindowMs = opts.signatureWindowMs ?? 5 * 60_000;
@@ -483,8 +493,37 @@ export async function startFakeStateService(opts: FakeOptions = {}): Promise<Fak
     throw new FakeApiError(400, "validation", "body must be a JSON object");
   }
 
+  /**
+   * sk-carried-nc (W8j-fxpw-approvalsraw): a card as the state service sends it, in the words the
+   * desktop's Inbox shows: the service's `humanRequestView` is the daemon's `requestView`, whose
+   * words are `requestWords`, read here on the card (its project and task named, nothing else
+   * read), as the phone's fake state service does (`apps/ui/test/fake-state-service.ts`
+   * `worded`). Before, the fake sent the row's raw fields and the page showed them.
+   */
   function requestView(r: HumanRequestView): HumanRequestView {
-    return { ...r };
+    if (!wordedCards) return { ...r };
+    const words = requestWords(
+      {
+        kind: r.kind as never,
+        why: r.why,
+        steps: r.steps,
+        options: r.options,
+        change_card: (r.changeCard ?? null) as never,
+        status: r.status as never,
+        answer: (r.answer ?? null) as never,
+      },
+      { projectName: r.projectName, taskTitle: r.taskTitle ?? null },
+    );
+    return {
+      ...r,
+      title: words.title,
+      body: words.body,
+      choices: words.choices,
+      reply: words.reply,
+      details: words.details,
+      ...(words.openDetails ? { openDetails: true } : {}),
+      ...(words.lists?.length ? { lists: words.lists } : {}),
+    };
   }
 
   async function route(
@@ -593,6 +632,9 @@ export async function startFakeStateService(opts: FakeOptions = {}): Promise<Fak
         messages: state.messages,
         requests,
         blockingCount: requests.filter((r) => r.blocking).length,
+        // sk-carried-nc (W8j-fxfu-approvalscount): every open card needs the person, as the
+        // service's `GET /inbox` counts them (`needsYouCount`, w8j-plain-words fixup B1).
+        ...(wordedCards ? { needsYouCount: requests.length } : {}),
       });
     }
     const answer = /^\/requests\/([^/]+)\/answer$/.exec(path);

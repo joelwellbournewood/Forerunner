@@ -1,7 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { NavLink } from "react-router";
 import { type ApiError, describeError } from "../api/client.ts";
-import { changedId, type RemoteCommandView, type RemoteTarget } from "../api/types.ts";
+import {
+  changedId,
+  needsYouWords,
+  type RemoteCommandView,
+  type RemoteTarget,
+} from "../api/types.ts";
 import { Badge, Banner, Button, Dialog } from "../components/ui.tsx";
 import type { Presence } from "../lib/presence.ts";
 import { useApp } from "../store/AppContext.tsx";
@@ -169,11 +174,14 @@ export function Shell({ children }: { children: ReactNode }) {
               className={({ isActive }) => (isActive ? "font-semibold underline" : "underline")}
             >
               Inbox
-              {app.blockingCount > 0 && (
+              {/* sk-carried-nc (W8j-fxfu-approvalscount): every card that needs the person, as the
+                  Inbox heading and the desktop's and the phone's badges count them; before, only
+                  the blocking ones ("1 blocking"). */}
+              {app.needsYouCount > 0 && (
                 <>
                   {" "}
-                  <Badge tone="error" testId="blocking-badge">
-                    {app.blockingCount} blocking
+                  <Badge tone="info" testId="needs-you-badge">
+                    {needsYouWords(app.needsYouCount)}
                   </Badge>
                 </>
               )}

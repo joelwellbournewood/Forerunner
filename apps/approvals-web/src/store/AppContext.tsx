@@ -11,15 +11,17 @@ import {
 import type { StateClient } from "../api/client.ts";
 import type { WebConfig } from "../api/config.ts";
 import { type FeedMode, type FeedOptions, subscribeChanges } from "../api/events.ts";
-import type { ChangeEvent, ProjectCard } from "../api/types.ts";
+import { type ChangeEvent, needsYouOf, type ProjectCard } from "../api/types.ts";
 import { browserClock, type Clock } from "../lib/clock.ts";
 import { type Presence, pcPresence } from "../lib/presence.ts";
 import type { KeyValueStore } from "../lib/storage.ts";
 
 /**
  * What every screen shares once the page is signed in: the client, the project list with
- * the active project (always shown in the header, spec K.8), the blocking count for the
- * badge, the change feed and the PC presence that gates chat and the kill switch.
+ * the active project (always shown in the header, spec K.8), the count of the cards that need
+ * the person for the badge (every open card, as the desktop and the phone count them;
+ * sk-carried-nc W8j-fxfu-approvalscount, before only the blocking ones), the change feed and the
+ * PC presence that gates chat and the kill switch.
  */
 export interface AppState {
   config: WebConfig;
@@ -29,9 +31,9 @@ export interface AppState {
   projects: ProjectCard[];
   activeProjectId: string | null;
   setActiveProject(id: string): void;
-  blockingCount: number;
+  needsYouCount: number;
   /** The inbox screen reports the count it just loaded, so the badge never waits for the feed. */
-  reportBlockingCount(count: number): void;
+  reportNeedsYouCount(count: number): void;
   feedMode: FeedMode;
   /** Null until the first presence check answered. */
   presence: Presence | null;
@@ -71,7 +73,7 @@ export function AppProvider(props: AppProviderProps) {
   const clock = props.clock ?? browserClock;
   const [projects, setProjects] = useState<ProjectCard[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [blockingCount, setBlockingCount] = useState(0);
+  const [needsYouCount, setNeedsYouCount] = useState(0);
   const [feedMode, setFeedMode] = useState<FeedMode>("connecting");
   const [presence, setPresence] = useState<Presence | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -92,9 +94,9 @@ export function AppProvider(props: AppProviderProps) {
     });
   }, [client, storage]);
 
-  const loadBlocking = useCallback(async () => {
+  const loadNeedsYou = useCallback(async () => {
     const inbox = await client.inbox();
-    if (alive.current) setBlockingCount(inbox.blockingCount);
+    if (alive.current) setNeedsYouCount(needsYouOf(inbox));
   }, [client]);
 
   const refreshPresence = useCallback(async () => {
@@ -107,7 +109,7 @@ export function AppProvider(props: AppProviderProps) {
   }, [client, clock]);
 
   const bootstrap = useCallback(async () => {
-    const results = await Promise.allSettled([loadProjects(), loadBlocking(), refreshPresence()]);
+    const results = await Promise.allSettled([loadProjects(), loadNeedsYou(), refreshPresence()]);
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (alive.current) {
       setNotice(
@@ -118,7 +120,7 @@ export function AppProvider(props: AppProviderProps) {
           : null,
       );
     }
-  }, [loadProjects, loadBlocking, refreshPresence]);
+  }, [loadProjects, loadNeedsYou, refreshPresence]);
 
   useEffect(() => {
     alive.current = true;
@@ -128,7 +130,7 @@ export function AppProvider(props: AppProviderProps) {
       {
         onEvent: (event) => {
           for (const l of changeListeners.current) l(event);
-          if (event.type === "human_request.changed") void loadBlocking().catch(() => undefined);
+          if (event.type === "human_request.changed") void loadNeedsYou().catch(() => undefined);
           if (event.type === "project.changed") void loadProjects().catch(() => undefined);
           if (PRESENCE_EVENTS.has(event.type)) void refreshPresence().catch(() => undefined);
         },
@@ -137,12 +139,12 @@ export function AppProvider(props: AppProviderProps) {
           // Anything that changed between the first loads and the stream opening is caught up now.
           if (mode === "live") {
             for (const l of pollListeners.current) l();
-            void loadBlocking().catch(() => undefined);
+            void loadNeedsYou().catch(() => undefined);
           }
         },
         onPoll: () => {
           for (const l of pollListeners.current) l();
-          void loadBlocking().catch(() => undefined);
+          void loadNeedsYou().catch(() => undefined);
           void refreshPresence().catch(() => undefined);
         },
         onResync: () => {
@@ -156,7 +158,7 @@ export function AppProvider(props: AppProviderProps) {
       alive.current = false;
       feed.close();
     };
-  }, [client, feedOptions, bootstrap, loadBlocking, loadProjects, refreshPresence]);
+  }, [client, feedOptions, bootstrap, loadNeedsYou, loadProjects, refreshPresence]);
 
   const setActiveProject = useCallback(
     (id: string) => {
@@ -166,8 +168,8 @@ export function AppProvider(props: AppProviderProps) {
     [storage],
   );
 
-  const reportBlockingCount = useCallback((count: number) => {
-    setBlockingCount(count);
+  const reportNeedsYouCount = useCallback((count: number) => {
+    setNeedsYouCount(count);
   }, []);
 
   const onChange = useCallback((listener: (e: ChangeEvent) => void) => {
@@ -193,8 +195,8 @@ export function AppProvider(props: AppProviderProps) {
       projects,
       activeProjectId,
       setActiveProject,
-      blockingCount,
-      reportBlockingCount,
+      needsYouCount,
+      reportNeedsYouCount,
       feedMode,
       presence,
       refreshPresence,
@@ -210,8 +212,8 @@ export function AppProvider(props: AppProviderProps) {
       projects,
       activeProjectId,
       setActiveProject,
-      blockingCount,
-      reportBlockingCount,
+      needsYouCount,
+      reportNeedsYouCount,
       feedMode,
       presence,
       refreshPresence,

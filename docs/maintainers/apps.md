@@ -2456,7 +2456,7 @@ apps/approvals-web/
                         devices, sessions, remoteCommands, remoteCommand, sendRemoteCommand, stream; ApiError, describeError
     api/events.ts       SseParser, subscribeChanges(): fetch-based SSE, Last-Event-ID resume, polling fallback
     lib/clock.ts, lib/storage.ts (sessionStorage behind try/catch), lib/presence.ts (pcPresence)
-    store/AppContext.tsx AppProvider: projects + active project (sessionStorage), blocking count, presence, feed mode,
+    store/AppContext.tsx AppProvider: projects + active project (sessionStorage), needs-you count, presence, feed mode,
                         onChange/onPoll subscriptions, go-live catch-up
     components/ui.tsx   Button, Badge, Banner, Loading, Dialog (native <dialog>)
     screens/SignIn.tsx, Shell.tsx, Inbox.tsx (RequestCard, MessageCard), ConfirmCodeDialog.tsx, Chat.tsx
@@ -2467,8 +2467,8 @@ apps/approvals-web/
 | Screen | What it does | Routes used |
 | --- | --- | --- |
 | Sign-in | states: exchanging, error in plain words (used or expired link, unreachable service, unsupported browser), idle ("open this page from the link") | `POST /pairing/complete` |
-| Header (Shell) | active project always shown (`<select>`, remembered per tab; defaults to the stored choice, else a blocked project, else the first), Inbox with the blocking badge, Chat, feed badge (live / polling / connecting), kill switch (confirm dialog → `kill {scope:"all"}` to every runner that is present: `pc` when a PC is online, `cloud` when it runs sessions; enabled when either is there, so cloud-only work can be stopped from the web; one request per target, a refusal shown next to the other target's status; pick-up and outcome shown), Sign out | `GET /projects`, `GET /devices`, `GET /sessions?status=running,paused`, `GET /remote/commands`, `POST /remote/commands`, `GET /remote/commands/:id`, `GET /events` |
-| Inbox | requests blocking first (then newest), each with kind, project, the task it is about (`Task: <title>` from the service's `taskTitle`, U-073), "Blocks work" / "Does not block", "High risk" badge, why it matters, context (steps), option buttons or a free-text field; answer posts `{ version, answer }`; `409` shows "changed on another device" with Reload; answered requests leave the list and are not asked again (the service lists open ones; the runtime records the decision, spec J.4); a credential request shows no answer controls, and a cloud runner vault unlock (`runnerUnlockOf`, spec S.12, ADR 0068) names the runner and says this page has no keyring, so unlock from the desktop or Android app; messages with Mark read; reloads on `human_request.changed` / `message.changed` and on polls | `GET /inbox?humanId=`, `POST /requests/:id/answer`, `POST /confirm/challenge`, `POST /messages/:id/receipt` |
+| Header (Shell) | active project always shown (`<select>`, remembered per tab; defaults to the stored choice, else a blocked project, else the first), Inbox with the needs-you badge ("3 need you", every open card, the Inbox heading's count), Chat, feed badge (live / polling / connecting), kill switch (confirm dialog → `kill {scope:"all"}` to every runner that is present: `pc` when a PC is online, `cloud` when it runs sessions; enabled when either is there, so cloud-only work can be stopped from the web; one request per target, a refusal shown next to the other target's status; pick-up and outcome shown), Sign out | `GET /projects`, `GET /devices`, `GET /sessions?status=running,paused`, `GET /remote/commands`, `POST /remote/commands`, `GET /remote/commands/:id`, `GET /events` |
+| Inbox | "Needs you (N)", every open card (`needsYouOf`: the service's `needsYouCount`, else the open cards listed), blocking first (then newest), each in the desktop's words the service sends (title, body, lists, buttons each with its line, asked once where the button says so, `input: "text"` taking words as `{ choice, text }`, a text box only where `reply` takes words, the steps under Details), with its project and the task it is about (`Task: <title>` from the service's `taskTitle`, U-073), and on a high-risk card the one line "This page asks for a fresh code before it sends your answer."; from a service older than the words, the reason as the title, the options as buttons and the steps under Details; answer posts `{ version, answer }`; `409` shows "changed on another device" with Reload; answered requests leave the list and are not asked again (the service lists open ones; the runtime records the decision, spec J.4); a credential request shows no answer controls, and a cloud runner vault unlock (`runnerUnlockOf`, spec S.12, ADR 0068) names the runner and says this page has no keyring, so unlock from the desktop or Android app; Updates with who sent each, its words, a warning by an amber dot ("Worth a look" for a screen reader, never the stored type as a word) and Mark read; reloads on `human_request.changed` / `message.changed` and on polls | `GET /inbox?humanId=`, `POST /requests/:id/answer`, `POST /confirm/challenge`, `POST /messages/:id/receipt` |
 | Chat | read-only quick chat for the active project relayed as `chat` remote command; the reply arrives through the command's result (`{ reply }`); "answering…", "not picked up yet", failures in plain words; disabled with the reason when the link has no `write:remote`, when no PC is online, or when there is no project (the kill switch, by contrast, stays usable for a cloud runner alone) | `POST /remote/commands`, `GET /remote/commands/:id` |
 
 Presence (`lib/presence.ts`): a PC counts as online when a `desktop` device was seen within
@@ -2513,7 +2513,7 @@ fails when it is not wired.
 | `events.test.ts` | `SseParser`, frame validation, live stream with the token in the header only, polling fallback and retry, `Last-Event-ID` resume with replay of what was missed |
 | `presence.test.ts` | each signal, stale/revoked/phone devices, cloud flag |
 | `app.test.tsx` | exchange from the link, fragment stripped, token in `sessionStorage` only and never in cookie / `localStorage` / console / URLs / address bar, reload reuses the session without a second exchange, foreign session ignored, sign out, used or unknown code |
-| `inbox.test.tsx` | blocking first with why / steps / options / flags, answer with version and signature then gone for good, free text, credential notice, 409 → Reload → answer with the new version, high-risk code flow (wrong code, right code, `biometric` header never sent), service without the route, mark read, reload on another device's answer, read-only link |
+| `inbox.test.tsx` | blocking first with the title / Details / options, answer with version and signature then gone for good, free text where the card takes words, credential notice, one case per kind of card reading the daemon's `requestWords` (a failed task's sign-off card with Cancel task asked once, the monthly-cap change card through the fresh code, a decision with words, a card that only tells with Got it, a credential card, and a service older than the words), the Updates without stored types, "Needs you (N)" and the badge following answers, 409 → Reload → answer with the new version, high-risk code flow (wrong code, right code, `biometric` header never sent), service without the route, mark read, reload on another device's answer, read-only link |
 | `chat.test.tsx` | relay as `chat` command with project and text, reply shown, a reply the feed announced before the POST response arrived is still shown in live mode (regression), disabled without a PC (and enabled when a session appears), disabled without `write:remote`, service without chat, failed answer |
 | `shell.test.tsx` | active project shown and remembered, kill switch confirm/cancel/confirm → command with `scope: all`, outcome shown, PC status kept next to a cloud refusal, PC outcome still shown when the cloud POST answers late in live mode (regression), cloud-only kill when no PC is online (only `cloud` is posted), disabled without scope or without any runner |
 
@@ -4476,8 +4476,8 @@ the desktop's words (`requestWords`) existed only in the daemon's `requestView`.
   "0 blocking" checks (mobile-inbox.test.tsx, e2e/mobile-inbox.spec.ts, the Android smoke
   `apps/mobile/e2e/run.mjs` and its cdp fixture) now read "Needs you (N)", and
   mobile-push-token.test.ts waits for that heading instead of "Approvals and requests".
-- Not changed: the approvals web page (`apps/approvals-web`) still renders the raw fields; the
-  service now sends the words it can use.
+- Not changed then: the approvals web page (`apps/approvals-web`) still rendered the raw fields;
+  sk-carried-nc (W8j-fxpw-approvalsraw) words it from what the service sends.
 
 W8j-fxpw-phoneinbox (sk-carried-nc, never cut: a stale sentence on the phone). The phone's Updates
 showed each Update's stored text, so after a wait resolved the phone still said "then your session
@@ -4587,3 +4587,31 @@ Fixup (review of w8j-plain-words, 2026-12-04):
   plan card lists the tasks, their figures, the total and the decision" (at 375 px: two tasks
   about CHF 0.11 and 0.12, "About CHF 0.23 for the 2 tasks.", the decision line, never the
   plan's own guess; and GET /requests/:id's `planTasks`).
+
+- **W8j-fxpw-approvalsraw and W8j-fxfu-approvalscount (the approvals web page showed raw fields
+  and counted only the blocking cards).** `apps/approvals-web` drew each card from the raw row:
+  the kind ("Approval"), "Blocks work" / "Does not block", "High risk: needs a fresh code", "Why
+  it matters: <the agent's why>", the steps with their "[high]" labels under "Context" and the
+  stored option values, and its heading and header badge said "Requests (5, 1 blocking)" and "1
+  blocking". Root cause: its schema (`src/api/types.ts`, repeated from the runtime's because the
+  page cannot import it) had none of the words the state service sends since W8i-mb-phoneraw, so
+  they were dropped on parse, and `AppContext` kept `blockingCount`. The schema now carries
+  `title`, `body`, `choices`, `reply`, `details`, `openDetails`, `lists` and `needsYouCount`;
+  `needsYouOf` and `needsYouWords` are the count and the badge's words ("1 needs you", "5 need
+  you"). `screens/Inbox.tsx` renders the card as the phone's does (`choicesOf`, `takesText`,
+  buttons with `option-explain`, `choice-confirm` asked once, `input: "text"` sent as `{ choice,
+  text }`, Details), drops the kind, blocking and risk badges for one line of what this page does
+  before it sends a high-risk answer, says "Needs you (N)" and "Nothing needs you.", and names the
+  Updates without the stored type (the phone's amber dot for a warning). `AppContext` keeps
+  `needsYouCount` / `reportNeedsYouCount`; the Shell's badge is `needs-you-badge`. The test fake
+  words its cards with the daemon's `requestWords` (a relative import of the runtime, test only)
+  and sends `needsYouCount`; `wordedCards: false` behaves as a service from before. Tests:
+  test/inbox.test.tsx "sk-carried-nc: the page's cards say what the desktop's say" (one case per
+  kind of card against `requestWords`) and "sk-carried-nc: the page counts what needs you";
+  services/state-api/test/routes.test.ts "the approvals web page's schema reads the service's
+  cards with their words and the needs-you count" (the real service's `GET /inbox` through the
+  page's schema). Changed for the design: inbox.test.tsx's first three cases (the title and
+  Details for "Why it matters" and "Context", "5 need you" / "4 need you" for "1 blocking", and
+  free text typed on the decision card, which takes words, since the info card answers with Got
+  it). Not done: the page shows no plan card's tasks (`planTasks`), no links and no Continue on
+  an Update; the user guide has no section on this page, since nothing issues its link yet.

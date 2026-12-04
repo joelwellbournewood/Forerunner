@@ -8,6 +8,12 @@ import { INTERRUPTED_STOP_REASON } from "@forerunner/runtime/session/recovery";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import { DecisionLog, isYes } from "@forerunner/runtime/wiring/state-ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// sk-carried-nc (W8j-fxpw-approvalsraw): the approvals web page's own schema for the service's
+// answers (a browser bundle with no package of its own to import; read here by path).
+import {
+  InboxView as ApprovalsInboxView,
+  needsYouOf as approvalsNeedsYouOf,
+} from "../../../apps/approvals-web/src/api/types.ts";
 import { AGENT_NAME_TTL_MS } from "../src/http.ts";
 import { PHONE_CONTINUE_LINE } from "../src/views.ts";
 import { ADMIN_TOKEN, type DeviceClient, type Harness, harness, json } from "./helpers.ts";
@@ -1092,6 +1098,69 @@ describe("w8j-plain-words, wave 8: the state service's cards carry the desktop's
     const labels = (one.choices as { label: string }[]).map((c) => c.label);
     expect(labels).toEqual((desktop.choices ?? []).map((c) => c.label));
     expect(JSON.stringify(words(one))).not.toMatch(/\[high\]|\[low\]|\breq_|"medium"/);
+  });
+
+  /**
+   * sk-carried-nc (W8j-fxpw-approvalsraw, W8j-fxfu-approvalscount): the approvals web page reads
+   * the same `GET /inbox` with its own schema (`apps/approvals-web/src/api/types.ts`). Its cards
+   * carry the words through that schema, and its count is the service's `needsYouCount`, every
+   * open card. Before, the page's schema had no words (they were dropped on parse) and the page
+   * counted the blocking cards alone.
+   */
+  it("the approvals web page's schema reads the service's cards with their words and the needs-you count", async () => {
+    const signoff = await h.store.humanRequest.insert({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "approval",
+      why: 'Retry ladder exhausted for "Write the parser" after 4 failed attempt(s) (ceiling opus)',
+      steps: ["[high] No tests for errors"],
+      options: ["Try again", "Mark done anyway", "Cancel task"],
+      blocking: true,
+      risk: "medium",
+      change_card: {
+        key: "critic:signoff",
+        title: '"Write the parser" failed 4 times',
+        said: "I could not complete this task.",
+        said_by: "designer",
+        reason: "failed",
+      },
+    });
+    const info = await h.store.humanRequest.insert({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "info",
+      why: "Release notes name the launch time zone.",
+      steps: [],
+      options: [],
+      blocking: false,
+      risk: "low",
+    });
+    const body = await json<unknown>(await phone.get("/inbox"));
+    const page = ApprovalsInboxView.parse(body);
+    const raw = body as { needsYouCount: number; requests: { id: string }[] };
+    expect(approvalsNeedsYouOf(page)).toBe(raw.needsYouCount);
+    expect(approvalsNeedsYouOf(page)).toBe(raw.requests.length);
+    expect(page.blockingCount).toBeLessThan(approvalsNeedsYouOf(page));
+    for (const row of [signoff, info]) {
+      const contexts = await requestContexts(h.store, [row]);
+      const { projectName, taskTitle, ...rest } = contexts.get(row.id) ?? {
+        projectName: null,
+        taskTitle: null,
+      };
+      const desktop = requestView(row, projectName, taskTitle, rest);
+      const card = page.requests.find((r) => r.id === row.id);
+      expect(card?.title).toBe(desktop.title);
+      expect(card?.body).toBe(desktop.body);
+      expect(card?.choices).toEqual(desktop.choices);
+      expect(card?.reply).toBe(desktop.reply);
+      expect(card?.details).toEqual(desktop.details);
+    }
+    const shown = page.requests.find((r) => r.id === signoff.id);
+    expect(shown?.title).toBe('"Write the parser" failed 4 times');
+    expect(JSON.stringify(shown?.details)).not.toMatch(/\[high\]/);
+    expect(page.requests.find((r) => r.id === info.id)?.choices?.map((c) => c.label)).toEqual([
+      "Got it",
+    ]);
   });
 });
 
