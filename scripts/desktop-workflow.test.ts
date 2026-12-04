@@ -137,7 +137,11 @@ describe("w8j-carried-rest, wave 8: a red Desktop app run has no installers (W8i
   it("no other job uploads an artifact named desktop-<os>", () => {
     const uploads = [...yml.matchAll(/^ {10}name: (desktop-[^\n]+)$/gm)].map((m) => m[1]);
     // Only the installers job's two merges and the window check's screenshots.
-    expect(uploads.sort()).toEqual(["desktop-ubuntu-22.04", "desktop-window-check", "desktop-windows-latest"]);
+    expect(uploads.sort()).toEqual([
+      "desktop-ubuntu-22.04",
+      "desktop-window-check",
+      "desktop-windows-latest",
+    ]);
   });
 
   it("the setup guide says what a red run means and names the artifacts the run has", () => {

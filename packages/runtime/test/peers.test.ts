@@ -96,7 +96,7 @@ async function addTask(w: World, title: string, over: Record<string, unknown> = 
 }
 
 function executor(
-  w: World,
+  _w: World,
   files: Record<string, string[]> = {},
   outcome: TaskExecutionResult["outcome"] = "in_review",
 ): TaskExecutor & { executed: string[] } {

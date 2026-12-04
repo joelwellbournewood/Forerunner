@@ -155,7 +155,8 @@ describe("billing wiring", () => {
     expect(sources.map((s) => s.kind)).toEqual(["subscription"]);
     const vault = new MemoryVault();
     await vault.set("anthropic_subscription_token", "oat-value");
-    const sub = sources[0]!;
+    const sub = sources[0];
+    if (!sub) throw new Error("no source");
     expect(await credentialFor(sub, vault)).toEqual({ kind: "oauth_token", value: "oat-value" });
     await expect(credentialFor({ ...sub, credentialRef: "missing" }, vault)).rejects.toMatchObject({
       code: "provider_auth",
