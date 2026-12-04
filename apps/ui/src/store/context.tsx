@@ -223,31 +223,7 @@ export function AppProvider({
               }
             }
           },
-          // The status follows what the daemon does (U-071): a poll it does not answer, or
-          // refuses (401), is "not connected"; the next answer is "connected" again, and what
-          // may have changed meanwhile (projects, the kill switch) is read again.
-          onDown: (error) => {
-            store.dispatch({
-              type: "connection",
-              patch: { status: "disconnected", error: describeError(error) },
-            });
-          },
-          onUp: () => {
-            if (store.getState().connection.status === "connected") return;
-            store.dispatch({ type: "connection", patch: { status: "connected", error: null } });
-            void client
-              .health()
-              .then((health) => {
-                store.dispatch({ type: "connection", patch: { health } });
-                store.dispatch({ type: "killActive", active: health.killActive });
-              })
-              .catch(() => {});
-            void refreshProjects(client, store).catch(() => {});
-            // w8j-plain-words (W8j-fxcr-stalerun, never cut): what runs is read again as soon as
-            // the service answers (a session that ended while it did not, as at Quit, leaves the
-            // bar and Working now; the stream's reopen reads it too, but polling has no reopen).
-            void refreshRunning(client, store);
-          },
+          ...connectionHandlers(client, store),
           onMode: (mode) => {
             store.dispatch({ type: "connection", patch: { streamMode: mode } });
             // The stream (re)opened: frames sent while it was down are lost, so the desktop
@@ -361,6 +337,42 @@ export async function bootstrapStore(
     }
   }
   return true;
+}
+
+/**
+ * The status follows what the daemon does (U-071): a poll it does not answer, or refuses (401),
+ * is "not connected"; the next answer is "connected" again, and what may have changed meanwhile
+ * (projects, the kill switch, what runs) is read again. sk-carried-nc (W8j-rvpw-stalerealcase):
+ * apart from `AppProvider`, so the real daemon's case drives the window's own handlers.
+ */
+export function connectionHandlers(
+  client: DaemonClient,
+  store: UiStore,
+): { onDown: (error: unknown) => void; onUp: () => void } {
+  return {
+    onDown: (error) => {
+      store.dispatch({
+        type: "connection",
+        patch: { status: "disconnected", error: describeError(error) },
+      });
+    },
+    onUp: () => {
+      if (store.getState().connection.status === "connected") return;
+      store.dispatch({ type: "connection", patch: { status: "connected", error: null } });
+      void client
+        .health()
+        .then((health) => {
+          store.dispatch({ type: "connection", patch: { health } });
+          store.dispatch({ type: "killActive", active: health.killActive });
+        })
+        .catch(() => {});
+      void refreshProjects(client, store).catch(() => {});
+      // w8j-plain-words (W8j-fxcr-stalerun, never cut): what runs is read again as soon as the
+      // service answers (a session that ended while it did not, as at Quit, leaves the bar and
+      // Working now; the stream's reopen reads it too, but polling has no reopen).
+      void refreshRunning(client, store);
+    },
+  };
 }
 
 /**

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { describeError, NOT_REACHABLE, type RunningView } from "../api/client.ts";
 import { Button } from "../components/ui.tsx";
+import { useRunKnown } from "../lib/run-known.ts";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../store/context.tsx";
 import { elapsedWords, useNow } from "./ShellBars.tsx";
 
@@ -73,10 +74,11 @@ export function useRunning(projectId?: string | null): RunningView[] {
  */
 export const RUN_NOT_KNOWN = `Not known now: ${NOT_REACHABLE}`;
 
-/** Whether what runs is known now: false while the background service does not answer. */
-export function useRunKnown(): boolean {
-  return useUiState((s) => s.connection.status !== "disconnected");
-}
+/**
+ * Whether what runs is known now (sk-carried-nc, W8j-rvpw-crashrunning: one helper for every
+ * place that says a session runs, `lib/run-known.ts`).
+ */
+export { useRunKnown };
 
 /**
  * The window's title while a session runs ('● Quote page · Forerunner'), a project's session

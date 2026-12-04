@@ -4410,6 +4410,27 @@ soon as the service answers (the stream's reopen already did; polling has no reo
 ended session leaves at once. Test: shell.test.tsx "w8j-plain-words, wave 8: a run the page cannot
 see is not said to run".
 
+W8j-rvpw-crashrunning (sk-carried-nc, never cut: a false sentence after a crash). The run bar and
+Working now followed `useRunKnown`; every other place that says a session runs kept the words it
+last read, so after a hard kill with the app open the project header and Home's card kept 'The
+coder works on "X" (1 of 2 done)', the header's button "Open running session", the Last result
+"Running now", Next '"X": Running' and the Tasks row and drawer "Running". One helper,
+`lib/run-known.ts`, now says each place's words while nothing is known: `runKnownOf(state)` /
+`useRunKnown()` (RunIndicator re-exports it), `statusLineNow` (ProjectStatus: no working sentence,
+on the project page and Home), `openSessionLabel` ("Open the session"), `firstSessionLead(working,
+runs, known)` (SummaryTab: "Not known now: Open the session"), `nextLineNow` ('"X": not known now'
+for a line ending in Running or Being reviewed) and `displayNow` (TasksTab row and TaskDrawer: label
+"Not known now", no agent, minutes or detail; the key stays, so actions and filters are unchanged).
+Sibling: the Sessions tab's working row has no pulse and no growing length while not known. Each
+reads again on the store's `onUp`. `connectionHandlers(client, store)` (store/context.tsx) holds
+the window's `onDown`/`onUp`, which `AppProvider` passes to its stream. Tests: shell.test.tsx
+"sk-carried-nc: nothing says a session runs while the service does not answer" (a hard crash with
+no Quit: the header and Next, the Tasks row and drawer, the Sessions tab, Home's card and the first
+session's Last result; each failed on the base), and W8j-rvpw-stalerealcase's real-daemon case,
+real-daemon.test.ts "sk-carried-nc: the service stops while a session runs; the window says what
+is known" (the UI's client, store, polling stream and `connectionHandlers` against the real daemon
+with the coder held mid-task: a hard kill, then Forerunner again, then Quit, then again).
+
 W8j-rvquit-closex (desktop shell). Closing the closing window with its X destroyed it, and Quit
 kept waiting with no window and no Quit now (`on_window_event` handled only the main window).
 `windows::on_close(label)` now decides what a close request does: the main window hides to the

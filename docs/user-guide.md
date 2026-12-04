@@ -331,7 +331,11 @@ switch is listed in Changes.
 The header says **connected** while Forerunner's background service answers. When it stops
 answering (or refuses this window after a restart) the header says **not connected** with a
 **Retry** button and a line saying why; the app keeps trying on its own and says **connected**
-again as soon as the service answers.
+again as soon as the service answers. While it is not connected, nothing on the screen says a
+session runs: the run bar says "Not known now: Forerunner's background service does not answer.",
+a project's line leaves out what its session works on, its button reads **Open the session**, and
+a task that was running reads "Not known now" (on its row, in Next and in the Last result). As
+soon as the service answers, each place says what is true again.
 
 ## A project
 

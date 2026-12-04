@@ -6,6 +6,7 @@ import { ProjectStatus } from "../components/ProjectState.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../components/ui.tsx";
 import { closedChatOf } from "../lib/closed-chat.ts";
 import { rateOf } from "../lib/money.ts";
+import { openSessionLabel, useRunKnown } from "../lib/run-known.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState, useUiStore } from "../store/context.tsx";
 import { ChatTab } from "./project/ChatTab.tsx";
@@ -87,6 +88,8 @@ export function ProjectPage() {
   const intake = useIntakeStatus(id).data?.state ?? null;
   const [startOpen, setStartOpen] = useState(false);
   const [repoOpen, setRepoOpen] = useState(false);
+  // sk-carried-nc (W8j-rvpw-crashrunning): whether a run is known now (the service answers).
+  const known = useRunKnown();
 
   useEffect(() => {
     const card = project.data;
@@ -243,8 +246,9 @@ export function ProjectPage() {
                 className={buttonClassName("primary")}
                 data-testid="open-running-session"
               >
-                {/* w8h-own-devices-rest: a gone computer's session is not said to run. */}
-                {view.working.elsewhere === "gone" ? "Open the session" : "Open running session"}
+                {/* w8h-own-devices-rest: a gone computer's session is not said to run;
+                    sk-carried-nc (W8j-rvpw-crashrunning): nor one while nothing is known. */}
+                {openSessionLabel(view.working, known)}
               </Link>
             ) : closed || view.startsAfter || view.startWait ? null : (
               <Button

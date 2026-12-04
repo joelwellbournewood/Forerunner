@@ -135,6 +135,7 @@ import {
   parseDaemonEvent,
   readSseStream,
   SseParser,
+  subscribeDaemonEvents,
   subscribeSessionEvents,
 } from "../src/api/sse.ts";
 import {
@@ -144,10 +145,18 @@ import {
   formatMoney,
   rateOf,
 } from "../src/lib/money.ts";
+import {
+  displayNow,
+  nextLineNow,
+  openSessionLabel,
+  runKnownOf,
+  statusLineNow,
+} from "../src/lib/run-known.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import {
   actionExplain,
+  displayOf,
   reviewLevelName,
   reviewLevelValue,
   specialistName,
@@ -163,9 +172,16 @@ import {
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { planningFailedLine } from "../src/pages/project/IntakeBanner.tsx";
 import { planSentence } from "../src/pages/project/StartSessionDialog.tsx";
+import { firstSessionLead } from "../src/pages/project/SummaryTab.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
-import { refreshIdentity } from "../src/store/context.tsx";
-import { createStore } from "../src/store/store.ts";
+import { RUN_NOT_KNOWN, workingNowHeading } from "../src/shell/RunIndicator.tsx";
+import {
+  bootstrapStore,
+  connectionHandlers,
+  refreshIdentity,
+  refreshProjects,
+} from "../src/store/context.tsx";
+import { createStore, type UiState } from "../src/store/store.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -47227,4 +47243,285 @@ describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at ever
       }
     }
   });
+});
+
+/**
+ * sk-carried-nc (W8j-rvpw-stalerealcase, never cut: a missing test of a false sentence; with
+ * W8j-rvpw-crashrunning's hard-crash case). W8j-fxcr-stalerun's run bar and Working now ("Not
+ * known now" while Forerunner's background service does not answer) had a fake-daemon case only.
+ * Here the window's own pieces run against the real daemon as `fr daemon --provider bench`
+ * composes it, on a home on disk: the UI's client, its store, its stream (polling, as a window
+ * whose live stream dropped) with the window's own connection handlers (`connectionHandlers`, as
+ * `AppProvider` passes them), and the words each place says (`lib/run-known.ts`, the run bar's
+ * heading, the Last result's lead). The stand-in holds the coder mid-task, so a session is in
+ * flight when the service stops: once by a hard kill (no Quit: the process is gone and nothing
+ * ended), once by Quit (`POST /shutdown`, then the process ends). While it does not answer, every
+ * place says "Not known now" or nothing; when Forerunner starts again on the same home, each reads
+ * the true state: the session ended, nothing runs.
+ */
+describe("sk-carried-nc: the service stops while a session runs; the window says what is known (W8j-rvpw-stalerealcase)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  const holds: Array<() => void> = [];
+  afterAll(async () => {
+    // Every held coder call goes on, so each runtime can end what it runs.
+    for (const release of holds) release();
+    for (const rt of open) {
+      await settleSessions(rt).catch(() => undefined);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
+  });
+
+  interface Forerunner {
+    rt: RuntimeApp;
+    token: string;
+    request(req: Request): Promise<Response>;
+    /** Lets this Forerunner's held coder calls go on. */
+    release(): void;
+  }
+
+  /** Forerunner on `home`; the coder's calls wait until the case lets them go. */
+  async function startForerunner(home: string): Promise<Forerunner> {
+    const model = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(home, "model-calls.jsonl") }),
+      ),
+    );
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    holds.push(release);
+    const stream = model.stream.bind(model);
+    model.stream = (req) =>
+      detectRole(req).role === "specialist"
+        ? (async function* () {
+            await gate;
+            yield* stream(req);
+          })()
+        : stream(req);
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock: new ShiftedClock("2026-03-05T08:00:00Z"),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: model,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+    });
+    open.push(rt);
+    const { app, token } = createDaemonApp(rt, { onShutdown: () => undefined });
+    return { rt, token, release, request: (req) => Promise.resolve(app.request(req)) };
+  }
+
+  const config = {
+    baseUrl: "http://daemon.test",
+    token: "set-per-daemon",
+    source: "env" as const,
+    installId: null,
+    platform: null,
+    shellVersion: null,
+  };
+
+  it("a hard kill, then Forerunner again; Quit, then Forerunner again: never 'runs' while it does not answer, the truth after", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-stale-run-"));
+    homes.push(home);
+    // The window's client, to whichever Forerunner answers now; none: the request fails as a
+    // browser's does when nothing listens on the port.
+    const live: { now: Forerunner | null } = { now: await startForerunner(home) };
+    const client = createClient(config, async (input, init) => {
+      const daemon = live.now;
+      if (!daemon) throw new TypeError("fetch failed");
+      const req = new Request(input, init);
+      req.headers.set("authorization", `Bearer ${daemon.token}`);
+      return daemon.request(req);
+    });
+    const project = await client.createProject({ name: "Club site", goal: "A note" });
+    for (const title of ["Write the club motto", "Write the club rules"])
+      await client.createTask(project.id, {
+        title,
+        outcome: `${title} is written`,
+        acceptanceCriteria: ["it is written"],
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+        specialist: "coder",
+        riskTier: 0,
+      });
+    const agentId = (await client.agents())[0]?.id ?? "";
+
+    // The window: its store, bootstrapped, and its stream with the window's own handlers.
+    const store = createStore(config, memoryStorage());
+    expect(await bootstrapStore(client, store)).toBe(true);
+    const me = store.getState().me;
+    if (!me) throw new Error("no /me");
+    const sub = subscribeDaemonEvents(
+      client,
+      me.id,
+      {
+        onEvent: (event) => {
+          if (event.event !== "run.changed") return;
+          store.dispatch({ type: "running", running: event.data });
+          void refreshProjects(client, store).catch(() => {});
+        },
+        ...connectionHandlers(client, store),
+      },
+      { pollIntervalMs: 50 },
+    );
+
+    /**
+     * What the window says now, from what it read while the service answered (a page keeps the
+     * last Last result, Next and Tasks it read): each place in its own words.
+     */
+    const read = {
+      summary: await client.projectSummary(project.id),
+      tasks: await client.tasks(project.id),
+    };
+    const reread = async () => {
+      read.summary = await client.projectSummary(project.id);
+      read.tasks = await client.tasks(project.id);
+    };
+    const says = (state: UiState) => {
+      const known = runKnownOf(state);
+      const card = state.projects.find((p) => p.id === project.id);
+      const running = state.running.filter((r) => r.projectId === project.id);
+      return {
+        pill: state.connection.status,
+        bar: running.length === 0 ? null : known ? running.map((r) => r.what) : RUN_NOT_KNOWN,
+        workingNow: running.length === 0 ? null : workingNowHeading(running, known),
+        header: card?.statusLine ? (statusLineNow(card.statusLine, known)?.text ?? null) : null,
+        button: card?.working ? openSessionLabel(card.working, known) : "Start session",
+        lastResult: read.summary.lastSession
+          ? "the last session's result"
+          : card?.working
+            ? `${firstSessionLead(card.working, running, known)}: Open the session`
+            : "No session yet.",
+        next: (read.summary.next ?? read.summary.nextSteps).map((l) => nextLineNow(l, known)),
+        tasks: read.tasks.map((t) => displayNow(displayOf(t), known).label),
+      };
+    };
+
+    const works = async (sessionId: string) => {
+      await eventually(
+        async () => {
+          const card = store.getState().projects.find((p) => p.id === project.id);
+          return (
+            card?.working?.sessionId === sessionId &&
+            store.getState().running.some((r) => r.sessionId === sessionId && r.state === "working")
+          );
+        },
+        "the window to read the session working (20 s)",
+        async () => JSON.stringify(says(store.getState())),
+        20_000,
+      );
+      await reread();
+      const now = says(store.getState());
+      expect(now.pill).toBe("connected");
+      expect(now.bar?.[0]).toMatch(/^the coder works on "Write the club (motto|rules)"$/);
+      expect(now.workingNow).toBe("Working now");
+      expect(now.header).toMatch(
+        /^The coder works on "Write the club (motto|rules)" \(\d of 2 done\)$/,
+      );
+      expect(now.button).toBe("Open running session");
+      expect(now.next.some((l) => /": Running$/.test(l))).toBe(true);
+      expect(now.tasks).toContain("Running");
+      return now;
+    };
+
+    const notKnown = async () => {
+      await eventually(
+        async () => store.getState().connection.status === "disconnected",
+        "the window to say not connected (10 s)",
+        async () => store.getState().connection.status,
+        10_000,
+      );
+      const now = says(store.getState());
+      // The run bar keeps the last entry under its one line; Working now says "Last known".
+      expect(now.bar).toBe("Not known now: Forerunner's background service does not answer.");
+      expect(now.workingNow).toBe("Last known");
+      // W8j-rvpw-crashrunning: the header says nothing of a run, its button opens the session
+      // without saying it runs, Last result and Next say what the bar says, and so does the row.
+      expect(now.header).toBeNull();
+      expect(now.button).toBe("Open the session");
+      expect(now.next.some((l) => /": not known now$/.test(l))).toBe(true);
+      expect(now.tasks).toContain("Not known now");
+      expect(JSON.stringify(now)).not.toMatch(/Running|works on|Open running session/);
+      return now;
+    };
+
+    const truth = async (endedId: string) => {
+      await eventually(
+        async () => {
+          const state = store.getState();
+          const card = state.projects.find((p) => p.id === project.id);
+          return (
+            state.connection.status === "connected" &&
+            !card?.working &&
+            !state.running.some((r) => r.projectId === project.id)
+          );
+        },
+        "the window to read the true state once Forerunner answers (20 s)",
+        async () => JSON.stringify(says(store.getState())),
+        20_000,
+      );
+      // The page reads Last result, Next and Tasks again when the project's line changes.
+      await reread();
+      const now = says(store.getState());
+      expect(now.bar).toBeNull();
+      expect(now.workingNow).toBeNull();
+      expect(now.button).toBe("Start session");
+      expect(now.lastResult).toBe("the last session's result");
+      expect(JSON.stringify(now)).not.toMatch(/Running|works on|Not known now|not known now/);
+      expect((await client.session(endedId)).status).not.toBe("running");
+    };
+
+    try {
+      const firstStart = await client.startSession({ agentId, projectId: project.id });
+      expect(firstStart.result, JSON.stringify(firstStart)).toBe("started");
+      const first = firstStart.session?.id ?? "";
+      const before = await works(first);
+      // The project's first session: the Last result leads with it.
+      expect(before.lastResult).toBe("Running now: Open the session");
+
+      // A hard kill (no Quit): the process is gone with its session mid-task.
+      live.now = null;
+      const killed = await notKnown();
+      expect(killed.lastResult).toBe("Not known now: Open the session");
+
+      // Forerunner starts again on the same home; its recovery ends what the kill left.
+      live.now = await startForerunner(home);
+      await truth(first);
+
+      // A second session, then Quit as the shell's Quit asks, and the process ends.
+      const secondStart = await client.startSession({ agentId, projectId: project.id });
+      expect(secondStart.result, JSON.stringify(secondStart)).toBe("started");
+      const second = secondStart.session?.id ?? "";
+      await works(second);
+      const quitting = live.now;
+      const quit = await quitting.request(
+        new Request("http://daemon.test/shutdown", {
+          method: "POST",
+          headers: { authorization: `Bearer ${quitting.token}` },
+        }),
+      );
+      expect(quit.status).toBe(202);
+      live.now = null;
+      await notKnown();
+      quitting.release();
+      await settleSessions(quitting.rt);
+      await quitting.rt.close();
+
+      live.now = await startForerunner(home);
+      await truth(second);
+    } finally {
+      sub.close();
+    }
+  }, 180_000);
 });

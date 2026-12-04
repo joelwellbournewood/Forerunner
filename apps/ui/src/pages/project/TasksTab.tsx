@@ -25,6 +25,7 @@ import {
 } from "../../components/ui.tsx";
 import { formatMoney, type MoneyLike } from "../../lib/money.ts";
 import { verdictLabel } from "../../lib/plain-words.ts";
+import { displayNow, useRunKnown } from "../../lib/run-known.ts";
 import {
   ACTIONS,
   actionExplain,
@@ -232,6 +233,8 @@ export function TasksTab({
 }) {
   const client = useClient();
   const navigate = useNavigate();
+  // sk-carried-nc (W8j-rvpw-crashrunning): whether a run is known now (the service answers).
+  const known = useRunKnown();
   const tasks = useAsync(
     (signal) => client.tasks(projectId, { limit: 500 }, signal),
     [client, projectId],
@@ -527,7 +530,9 @@ export function TasksTab({
               {visible.map((t) => {
                 const run = byTask.get(t.id);
                 const prUrl = t.prUrl ?? run?.prUrl ?? null;
-                const d = displayOf(t);
+                // sk-carried-nc (W8j-rvpw-crashrunning): a running row reads "Not known now"
+                // while the background service does not answer.
+                const d = displayNow(displayOf(t), known);
                 const since = d.key === "running" ? elapsed(d.since, now) : null;
                 const who = t.specialist ?? run?.specialist ?? null;
                 return (
