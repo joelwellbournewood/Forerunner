@@ -1,0 +1,15 @@
+sk-w8j-carried {"items":51,"never_cut":10} first: W8j-rvcr-mergequit,W8j-rvcr-allowdefault,W8j-rvcr-macosstep,W8j-mg4-loglines,W8j-rvpw-crashrunning,W8j-rvpw-stalerealcase,W8j-rvpw-floorpaths,W8j-rvpw-appliedcap
+wave8-plan.json plain-words decisions 13 F leftovers 17
+phaseE.json plain-words decisions 13 F leftovers -
+never-cut list 104
+phaseG notes 50
+REVIEW: sk-w8j-carried {"items":51,"never_cut":10} first: W8j-rvcr-mergequit,W8j-rvcr-allowdefault,W8j-rvcr-macosstep,W8j-mg4-loglines,W8j-fxpw-phoneinbox,W8j-fxpw-docslag,W8j-rvpw-crashrunning,W8j-rvpw-stalerealcase,W8j-rvpw-floorpaths,W8j-rvpw-appliedcap,W8j-fxpw-approvalsraw,W8j-fxfu-approvalscount
+REVIEW: wave8-plan.json F leftovers 17
+REVIEW: phaseE.json F leftovers -
+REVIEW: never-cut list 104
+FIXUP: sk-w8j-carried {"items":51,"never_cut":10}
+FIXUP: phaseG notes 50
+POSTMERGE: sk-w8j-carried {"items":54,"never_cut":12} first: W8j-rvcr-mergequit,W8j-rvcr-allowdefault,W8j-rvcr-macosstep,W8j-mg4-loglines,W8j-fxpw-phoneinbox,W8j-fxpw-docslag,W8j-rvpw-crashrunning,W8j-rvpw-stalerealcase,W8j-rvpw-floorpaths,W8j-rvpw-appliedcap,W8j-pm5-phonebiometric,W8j-pm5-phoneplan,W8j-fxpw-approvalsraw,W8j-fxfu-approvalscount
+POSTMERGE: wave8-plan.json F leftovers 19
+POSTMERGE: phaseE.json F leftovers -
+POSTMERGE: never-cut list 106

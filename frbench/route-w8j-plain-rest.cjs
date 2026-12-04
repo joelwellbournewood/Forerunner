@@ -235,3 +235,85 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   g.items = g.items.filter((x) => !String(x.note || "").includes(TAG3)); g.items.push(...GX);
   fs.writeFileSync(GF, JSON.stringify(g, null, 2)); console.log("FIXUP: phaseG notes", g.items.length);
 }
+// ---------------------------------------------------------------------------------------------------------------
+// POSTMERGE SECTION (session lead, 2026-12-04 19:55 UTC): postmerge:w8j-5 on d639a9e5 (nothing pushed). Services
+// (state-api 188, cloud-runner 76), approvals-web 59, the old store at 0.80/1.25/0.70 (started lines and start-check exact),
+// the phone through the real state-api on a throwaway Postgres (B1 and B2 hold) and the walks all held. Its problems_left:
+// 1 the phone's biometric prompt says 'Confirm: Raise the monthly cap ...' after Reject, and 2 the phone's plan card no
+// longer says what it writes or costs (both never cut, both from 577da5dd, W8i-mb-phoneraw) go first into sk-w8j-carried
+// after the never-cut items already there; 3 (W8j-rvpw-crashrunning) and 4 (W8j-mg4-loglines) are already there and get
+// this check's evidence; 5 (stale Settings dialog after its card was answered in the Inbox) is a minor item at the end;
+// 6 (two words for 'nothing to run') is evidence for W8j-fxpw-nothingrefused; 7 (the USD-only started event not walked)
+// is an F check. Tag "(w8j-plain-words postmerge rest)". Idempotent.
+{
+  const TAG4 = "(w8j-plain-words postmerge rest)";
+  const SRC4 = "Source: runW8-W8j-postmerge-5.json (d639a9e5), problems_left.";
+  const MARK = " Post-merge 5 adds:";
+  const PNC = [
+    { id: "W8j-pm5-phonebiometric", severity: "minor", never_cut: true, text: "A false sentence on a money card (never cut; post-merge 5 problem 1, from 577da5dd W8i-mb-phoneraw): on the phone, after the person taps Reject on 'Raise the monthly cap to CHF 250.00?', the fingerprint or face prompt reads 'Confirm: Raise the monthly cap to CHF 250.00?' (apps/ui/src/mobile/store.tsx:1144 at d639a9e5, assertHighRisk(`Confirm: ${(request.title ?? request.why).slice(0, 80)}`); at 9f0d2587, store.tsx:1122, it read 'Confirm: the monthly cap'). The answer sent is still Reject, but the person is asked to confirm the raise they refuse, and one who taps Cancel to block the raise sends nothing. Pass the chosen answer into MobileController.answerRequest and word the prompt by it ('Reject: raise the monthly cap to CHF 250.00' / 'Approve: ...', or 'Send your answer: No, keep CHF 150.00'), on iOS and Android (BiometricPrompt title and subtitle); a phone case per answer that reads the prompt text, at 375 px (shot /tmp/frbench/pm5-benches/pm5-pg/steps/phone-d5a-prompt-after-reject.png)." },
+    { id: "W8j-pm5-phoneplan", severity: "minor", never_cut: true, text: "The phone's plan card no longer says what it writes or what it costs (never cut: writing to the person's work, and money; post-merge 5 problem 2, from 577da5dd): at d639a9e5 the phone shows only 'Plan for \"Phone check\": 2 tasks', 'Nothing is written until you approve it.' and 'Approve and start: Writes these 2 tasks and starts working on them now.', with no task, no doc and no estimate, while the desktop card lists both tasks (about CHF 0.11 and 0.12), 'About CHF 0.23 for the 2 tasks.' and the decision; at 9f0d2587 the phone at least showed the why and the steps. Cause: apps/ui/src/mobile/screens/InboxScreen.tsx:116 `const details = request.details ?? request.steps.map(inAppText)`, and the state service's view of a plan card (requestView) has details [] because the desktop draws the plan from changeCard.proposal. Give the phone (and services/state-api's view) the plan's tasks, docs, estimate and decision in words, from the same helper the desktop uses; a phone case at 375 px through the state-api view that reads each task's title, its CHF estimate and the total (shot /tmp/frbench/pm5-benches/pm5-pg/steps/phone-d3-inbox-375-cap-card.png and the GET /requests/:id body)." },
+  ];
+  const PMINOR = [
+    { id: "W8j-pm5-staledialog", severity: "words", text: "A Settings change dialog left open while its card is answered in the Inbox (post-merge 5 problem 5; also at 9f0d2587; money safe): the dialog keeps asking 'Raise the monthly cap to CHF 400.00? Confirm on this device.'; Confirm then says 'Not done: no pending confirmation with that id (it may have expired).' (packages/commands/src/executor.ts:2049), which names an id and gives a wrong reason (the card was answered, not expired); and closing such a dialog with Escape quietly answers its Inbox card 'You said no; nothing changed.'. Close or re-word the dialog when its card is answered elsewhere ('You already answered this in the Inbox: ...'), say the refusal without 'id', and decide whether Escape should answer the card (say it in the dialog if so); a UI case (shots /tmp/frbench/pm5-benches/pm5-new/steps/24-e1-settings-dialog-after-the-inbox-approved.png, 32-e4-...)." },
+  ];
+  const ADD = {
+    "W8j-rvpw-crashrunning": `${MARK} after a hard kill with the app open (stop.mjs --keep-ui --hard) on d639a9e5 the run bar and Overview rightly say 'Not known now', but the header 'The coder works on "Write the second long note" (1 of 2 done)', Next '"Write the second long note": Running' and the 'Open running session' button on the project page AND on Home still say it runs (shots /tmp/frbench/pm5-benches/pm5-new/steps/16-c2-..., 17-c3-home-...). ${TAG4}`,
+    "W8j-mg4-loglines": `${MARK} on an old store (built at 9f0d2587, read at d639a9e5) the same spend reads Tasks Cost and 'Session over' CHF 0.01/0.03 at 0.80 and 0.70 but 0.02/0.05 at 1.25, 'about CHF' estimates 0.06/0.03, 0.09/0.04, 0.05/0.02, Left this month 149.95, 149.93, 149.96; at 1.25 the meter beside the 0.02/0.05 lines still reads 0.01/0.03 (shots /tmp/frbench/pm5-benches/oldstore-new-steps/10-18 against 01-09). ${TAG4}`,
+    "W8j-fxpw-nothingrefused": `${MARK} the refusal is in words, not a raw 400: the Start dialog and POST /sessions say 'Nothing can run: no task is ready.', while a queued session that found nothing says 'Ended: nothing was left to run' (both true; shots /tmp/frbench/pm5-benches/pm5-new/steps/09-a9-..., 07-a7-...). Use one wording for the one fact. ${TAG4}`,
+  };
+  const PF = [
+    { id: "W8j-pm5-startedusd", run: "F-W8-1", never_cut: false, text: "W8j-mg3-startedline's fallback for an older session.started event that names only USD was not walked (post-merge 5 problem 7): the 9f0d2587 store's events already carry budgetCapChfMicro, and the event table's append_only trigger stops editing one. Only apps/ui/test/real-daemon.test.ts covers it. F (or the SK first part's merge) builds an old store from a commit before the CHF was added to session.started (git log -S budgetCapChfMicro -- packages) and reads the session's first feed line at two rates. " + TAG4 },
+    { id: "W8j-pm5-done", run: "F-W8-1", never_cut: false, text: "Post-merge 5 (d639a9e5) already saw these hold, so F only re-reads them on the real-model run: the phone at 375 px through the real services/state-api on Postgres (nav badge, aria '2 need you' and 'Needs you (2)' equal the desktop's; the cap card's words equal the desktop's, Details collapsed, no raw block: W8j-fxfu-phonereal and W8j-rvpw-phonereal); 'Ended: nothing was left to run' on a queued Start; the run bar after Quit and after a hard kill; the monthly cap card through Settings and the Inbox; the handover row 'up to CHF 5.00'; no request id in the committed answers file or the Updates screen; start-check exact (6400000 / 4000000) at three rates. " + TAG4 },
+  ];
+  const line4 = (i) => `[${i.severity}${i.never_cut ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG4} ${SRC4}`;
+  const SF = "/tmp/frbench/skills-area-plan.json";
+  const s = JSON.parse(fs.readFileSync(SF, "utf8"));
+  const sa = s.areas.find((x) => x.key === "sk-w8j-carried"); if (!sa) throw new Error("sk-w8j-carried missing");
+  const IDS4 = [...PNC, ...PMINOR].map((i) => i.id);
+  sa.problems = sa.problems.filter((p) => !String(p).includes(TAG4) || Object.keys(ADD).some((k) => String(p).includes(`] ${k}:`)));
+  sa.items = sa.items.filter((x) => !IDS4.includes(x));
+  sa.decisions = sa.decisions.filter((x) => !String(x).includes(TAG4));
+  // evidence on items already here: strip an earlier addendum, then add it
+  for (const [id, add] of Object.entries(ADD)) {
+    const k = sa.problems.findIndex((p) => String(p).includes(`] ${id}:`)); if (k < 0) throw new Error(`${id} not in sk-w8j-carried`);
+    sa.problems[k] = String(sa.problems[k]).split(MARK)[0] + add;
+  }
+  const ncCount = () => { let pi = 0; while (pi < sa.problems.length && isNc(sa.problems[pi])) pi++; return pi; };
+  const ncIdSet = () => new Set(sa.items.filter((x) => sa.problems.some((p) => isNc(p) && String(p).includes(`] ${x}:`))));
+  const itemsAfter = (pred) => { let ii = 0; while (ii < sa.items.length && pred(sa.items[ii])) ii++; return ii; };
+  for (const i of PNC) {
+    sa.problems.splice(ncCount(), 0, line4(i));
+    const set = ncIdSet(); set.delete(i.id);
+    sa.items.splice(itemsAfter((x) => set.has(x)), 0, i.id);
+  }
+  for (const i of PMINOR) { sa.problems.push(line4(i)); sa.items.push(i.id); }
+  sa.counts = { items: sa.items.length, never_cut: sa.problems.filter(isNc).length };
+  sa.size = `One area, ${sa.items.length} items, ${sa.counts.never_cut} never cut, 1 major. Never-cut items first, then the major item, then as many as room allows in the listed order; say which were reached. Large: split into two SK sub-runs (never-cut + major + money/Quit items first, then tests and words) if the plan needs it.`;
+  sa.decisions.push(`Session lead, 2026-12-04 19:55 UTC ${TAG4}: from post-merge 5 on d639a9e5 (all its checks held; nothing pushed): ${PNC.map((i) => i.id).join(", ")} (never cut, both from 577da5dd) after the never-cut items already here; ${PMINOR.map((i) => i.id).join(", ")} at the end; its evidence added to ${Object.keys(ADD).join(", ")}; F: ${PF.map((i) => i.id).join(", ")}.`);
+  if (sa.problems.length !== sa.items.length) throw new Error(`sk-w8j-carried problems ${sa.problems.length} != items ${sa.items.length}`);
+  for (let k = 0; k < sa.items.length; k++) if (!String(sa.problems[k]).includes(`] ${sa.items[k]}:`)) throw new Error(`order mismatch at ${k}: ${sa.items[k]}`);
+  fs.writeFileSync(SF, JSON.stringify(s, null, 2)); console.log("POSTMERGE: sk-w8j-carried", JSON.stringify(sa.counts), "first:", sa.items.slice(0, 14).join(","));
+  for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
+    const d = JSON.parse(fs.readFileSync(P, "utf8"));
+    const a = d.areas.find((x) => x.key === "w8j-plain-words"); if (!a) throw new Error(`w8j-plain-words missing in ${P}`);
+    a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG4));
+    a.decisions.push(`Session lead, 2026-12-04 19:55 UTC ${TAG4}: post-merge 5 (d639a9e5) held on services, approvals-web, the old store at three rates, the phone through the real state-api on Postgres and the walks; ${[...PNC, ...PMINOR].map((i) => i.id).join(", ")} went to sk-w8j-carried (the first two never cut), its evidence to ${Object.keys(ADD).join(", ")}, and ${PF.map((i) => i.id).join(", ")} to F.`);
+    if (Array.isArray(d.triage)) {
+      d.triage = d.triage.filter((t) => !String(t.note || "").includes(TAG4));
+      d.triage.push(...[...PNC, ...PMINOR].map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "fix", area: "sk-w8j-carried (skills-area-plan.json)", evidence: SRC4, note: `${TAG4}${i.never_cut ? " never cut" : ""}` })));
+      d.triage.push(...PF.map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "final check", area: "F", evidence: SRC4, note: TAG4 })));
+    }
+    if (d.final_check_additions) {
+      if (!Array.isArray(d.final_check_additions.w8j_leftovers)) d.final_check_additions.w8j_leftovers = [];
+      const ids = PF.map((i) => i.id);
+      d.final_check_additions.w8j_leftovers = d.final_check_additions.w8j_leftovers.filter((x) => !ids.includes(x.id));
+      d.final_check_additions.w8j_leftovers.push(...PF);
+    }
+    fs.writeFileSync(P, JSON.stringify(d, null, 2));
+    console.log("POSTMERGE:", P.split("/").pop(), "F leftovers", d.final_check_additions ? d.final_check_additions.w8j_leftovers.length : "-");
+  }
+  const NCF = "/tmp/frbench/w8h-never-cut.json";
+  const n = JSON.parse(fs.readFileSync(NCF, "utf8")); const arr = Array.isArray(n) ? n : n.items;
+  const keep = arr.filter((x) => !String(JSON.stringify(x)).includes(TAG4)); keep.push(...PNC.map((i) => ({ ...i, area: "sk-w8j-carried", note: TAG4 })));
+  fs.writeFileSync(NCF, JSON.stringify(Array.isArray(n) ? keep : { ...n, items: keep }, null, 2)); console.log("POSTMERGE: never-cut list", keep.length);
+}

@@ -1,0 +1,5 @@
+79b214b352dec59874c2caa8c2aad295  skills-area-plan.json
+fc66b52219edb3df1a4dcbe4bf8a0557  wave8-plan.json
+471a7ed787bc2bcbdd3a09ecfd3170f2  phaseE.json
+92316329089005e081971c1a279a3542  w8h-never-cut.json
+66d3d2faf20eb3feb300ecbf52d4d5fc  phaseG-notes.json

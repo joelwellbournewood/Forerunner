@@ -38,5 +38,6 @@
       "hard": false,
       "stopped": "daemon: not running"
     }
-  ]
+  ],
+  "stoppedAt": "2026-12-04T19:46:46.066Z"
 }

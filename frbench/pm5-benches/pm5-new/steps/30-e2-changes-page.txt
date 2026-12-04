@@ -1,0 +1,67 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Changes
+Only what can be undone
+all projects
+Queue check
+Refresh
+
+Every change made here, in chat, by voice or by email: who asked, the words used, what changed, and Undo while it is still reversible.
+
+In the app
+Queue check
+Can be undone
+me · 4 Dec 2026, 19:43
+
+Set the monthly handover test for Queue check from off to on, day 1 at 07:00, up to CHF 5.00: each month a fresh agent runs the seeded change and its stuck places become a docs task.
+
+Undo
+In the app
+Queue check
+Can be undone
+me · 4 Dec 2026, 19:42
+
+Raised the monthly cap from CHF 250.00 to CHF 300.00.
+
+Undo
+In the app
+Queue check
+Can be undone
+me · 4 Dec 2026, 19:40
+
+Raised the monthly cap from CHF 150.00 to CHF 250.00.
+
+Undo
+In the app
+Queue check
+Can be undone
+me · 4 Dec 2026, 19:34
+
+Added "Write the second long note" to Queue check. It runs at your next Start.
+
+Undo
+In the app
+Queue check
+Cannot be undone
+me · 4 Dec 2026, 19:32
+
+Added "Write the long note" to Queue check. It runs at your next Start.
+
+Cannot be undone now: the task "Write the long note" is done; a done task cannot be cancelled, so its creation cannot be undone.
+
+In the app
+Queue check
+Can be undone
+me · 4 Dec 2026, 19:32
+
+Created the project Queue check and made it the active project.
+
+Undo

@@ -810,6 +810,22 @@
       "text": "Money test (never cut; review non-blocking 3): W8i-mb-applied160's test asserts the outcome line ('Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.') but not the stored cap. Add the stored value (CHF set, its USD at the day's rate per ADR 0008 point 2) to the case, at a rate other than 1.",
       "area": "sk-w8j-carried",
       "note": "(w8j-plain-words review rest)"
+    },
+    {
+      "id": "W8j-pm5-phonebiometric",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A false sentence on a money card (never cut; post-merge 5 problem 1, from 577da5dd W8i-mb-phoneraw): on the phone, after the person taps Reject on 'Raise the monthly cap to CHF 250.00?', the fingerprint or face prompt reads 'Confirm: Raise the monthly cap to CHF 250.00?' (apps/ui/src/mobile/store.tsx:1144 at d639a9e5, assertHighRisk(`Confirm: ${(request.title ?? request.why).slice(0, 80)}`); at 9f0d2587, store.tsx:1122, it read 'Confirm: the monthly cap'). The answer sent is still Reject, but the person is asked to confirm the raise they refuse, and one who taps Cancel to block the raise sends nothing. Pass the chosen answer into MobileController.answerRequest and word the prompt by it ('Reject: raise the monthly cap to CHF 250.00' / 'Approve: ...', or 'Send your answer: No, keep CHF 150.00'), on iOS and Android (BiometricPrompt title and subtitle); a phone case per answer that reads the prompt text, at 375 px (shot /tmp/frbench/pm5-benches/pm5-pg/steps/phone-d5a-prompt-after-reject.png).",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words postmerge rest)"
+    },
+    {
+      "id": "W8j-pm5-phoneplan",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "The phone's plan card no longer says what it writes or what it costs (never cut: writing to the person's work, and money; post-merge 5 problem 2, from 577da5dd): at d639a9e5 the phone shows only 'Plan for \"Phone check\": 2 tasks', 'Nothing is written until you approve it.' and 'Approve and start: Writes these 2 tasks and starts working on them now.', with no task, no doc and no estimate, while the desktop card lists both tasks (about CHF 0.11 and 0.12), 'About CHF 0.23 for the 2 tasks.' and the decision; at 9f0d2587 the phone at least showed the why and the steps. Cause: apps/ui/src/mobile/screens/InboxScreen.tsx:116 `const details = request.details ?? request.steps.map(inAppText)`, and the state service's view of a plan card (requestView) has details [] because the desktop draws the plan from changeCard.proposal. Give the phone (and services/state-api's view) the plan's tasks, docs, estimate and decision in words, from the same helper the desktop uses; a phone case at 375 px through the state-api view that reads each task's title, its CHF estimate and the total (shot /tmp/frbench/pm5-benches/pm5-pg/steps/phone-d3-inbox-375-cap-card.png and the GET /requests/:id body).",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words postmerge rest)"
     }
   ]
 }

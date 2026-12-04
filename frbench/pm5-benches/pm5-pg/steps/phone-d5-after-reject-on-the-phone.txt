@@ -1,0 +1,58 @@
+Forerunner
+Phone check
+live
+Inbox
+Refresh
+Needs you (2)
+Phone check
+just now
+
+Plan for "Phone check": 2 tasks
+
+Nothing is written until you approve it.
+
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+just now
+
+Raise the monthly cap to CHF 250.00?
+
+Details
+Change: the monthly cap.
+From CHF 150.00 to CHF 250.00.
+Scope: everything.
+How long: until reverted.
+Risk: high. Spend impact: +CHF 100.00.
+Undo: Say undo or tap Undo in the change log.
+
+This phone asks for your fingerprint or face before it sends your answer.
+
+Approve
+Makes the change now.
+Reject
+Nothing changes.
+Updates
+
+No updates.
+
+Home
+Inbox2
+Chat
+Reviews
+Upload
+Remote
+Settings
+Simulated biometric prompt
+
+Confirm: Raise the monthly cap to CHF 250.00?
+
+Outside the Android shell there is no fingerprint or face prompt; this dialog stands in and is marked as simulated in the signed request.
+
+Cancel
+Confirm (simulated)
+
+Running outside the Android shell: WebCrypto key and browser storage in use.

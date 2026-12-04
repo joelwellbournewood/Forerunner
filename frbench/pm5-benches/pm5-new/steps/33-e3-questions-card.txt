@@ -1,0 +1,56 @@
+Forerunner
+Queue check
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (2)
+Queue check
+Task: Write the asked note
+just now
+
+"Write the asked note": the specialist asks you
+
+The specialist said: "[stand-in model] planted question (FORERUNNER_BENCH_ASK=asked note)"
+
+For "Write the asked note": which option do you prefer, A (simple) or B (complete)?
+Is there anything this must not change?
+Send answers
+The task goes on with your answers; it runs at your next Start.
+Go ahead without
+The specialist decides and says what it assumed; it runs at your next Start.
+Cancel task
+Drops it. Nothing waits on it.
+3 min ago
+
+Raise the monthly cap to CHF 300.00?
+
+Details
+Approve
+Makes the change now.
+Reject
+Nothing changes.
+Updates
+Mark all read (3)
+
+Queue check: did 1 task: "Write the second long note".
+
+Agent · just now
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Write the second long note" is ready again.
+
+Agent · 10 min ago
+Mark read
+
+Queue check: did 1 task: "Write the long note".
+
+Agent · 12 min ago
+Mark read
+Answered (6)

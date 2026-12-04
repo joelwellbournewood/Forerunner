@@ -1,0 +1,46 @@
+Forerunner
+Phone check
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (2)
+Phone check
+just now
+
+Plan for "Phone check": 2 tasks
+
+Nothing is written until you approve it.
+
+Build the page in index.html, styles.css and script.js · coder · about CHF 0.11
+Check that index.html, styles.css and script.js work together · tester · about CHF 0.12 · after "Build the page in index.html, styles.css and script.js"
+
+About CHF 0.23 for the 2 tasks.
+
+Decision: a plain page in three files (index.html, styles.css, script.js), opened straight from the folder; no framework, no build step.
+
+The full decision record
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+just now
+
+Raise the monthly cap to CHF 250.00?
+
+Details
+Approve
+Makes the change now.
+Reject
+Nothing changes.
+Updates
+
+No updates.
