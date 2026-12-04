@@ -2605,7 +2605,11 @@ export const HealthView = z.object({
    */
   closing: z
     .object({
-      finishing: z.enum(["push", "sync"]).nullable(),
+      // w8j-carried-rest (W8j-rvquit-heldwrites): a merge, a new repository, the first plan's
+      // documents and a Take this work out pressed on a Tasks row are waited for too.
+      finishing: z
+        .enum(["push", "merge", "merge_again", "repo", "docs", "take_out", "sync"])
+        .nullable(),
       line: z.string().nullable(),
       quitNow: z.string().nullable(),
     })
@@ -4191,7 +4195,7 @@ export const DAEMON_ROUTES = {
     "GET /kill (KillStateView: whether sessions are stopped, the projects whose sessions Stop all ended (what Continue where it stopped starts again), and, when Continue would start a session there whose project's session budget is above what is left of the month's cap, the one sentence that says the cap pauses its work there; fixup-w8f-start-money, ADR 0118 amended 2026-11-30)",
   resume: "POST /kill/resume",
   shutdown:
-    "POST /shutdown (202 { stopping, finishing, stoppedRuns, killedProcesses, revokedTokens, durationMs, scope }; stops every run, finishes a push to GitHub or a sync with GitHub under way (`finishing`: push | sync | null; GET /health's `closing` says it meanwhile) and lets an approvals sync under way finish (with no word until it reaches GitHub, at most 8 s once nothing counted runs), then the daemon exits 0; 409 when it cannot end its process; the desktop shell's Quit, ADR 0094)",
+    "POST /shutdown (202 { stopping, finishing, stoppedRuns, killedProcesses, revokedTokens, durationMs, scope }; stops every run, finishes a push, a merge, a new repository, the first plan's documents, a Take this work out or a sync with GitHub under way (`finishing`: push | merge | merge_again | repo | docs | take_out | sync | null; GET /health's `closing` says it meanwhile) and lets an approvals sync under way finish (with no word until it reaches GitHub, at most 8 s once nothing counted runs), then the daemon exits 0; 409 when it cannot end its process; the desktop shell's Quit, ADR 0094)",
   inbox:
     "GET /inbox?humanId= (requests with the card's words, an open plan card's planTasks: who does each task here and where it runs, U-078; messages; counts)",
   answerRequest: "POST /requests/:id/answer",

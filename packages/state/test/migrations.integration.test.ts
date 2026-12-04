@@ -248,5 +248,97 @@ describe.skipIf(!PG)(
         await db.close();
       }
     });
+
+    // w8j-carried-rest, wave 8 (W8j-rvchf-pgfill, never cut: money). Migration 0012's data fill
+    // ran on Postgres only as statements that parse (the v1 case above has no budget): its jsonb
+    // paths, numeric casts and ROUND were never run on rows. Each fill path, on Postgres, with
+    // the same figures as the SQLite case in budget-chf.test.ts, plus the rounding edges: the CHF
+    // pair, else the row's stored rate, else 0.80; no budget stays none; version and updated_at
+    // stay; a second run changes nothing; and the store then reads the CHF set at 1.25.
+    it("w8j-carried-rest, wave 8: migrates a v11 database's budgets to the CHF set: the CHF pair, else the stored rate, else 0.80 (W8j-rvchf-pgfill)", async () => {
+      const schema = `fr_migrate_test_${randomBytes(4).toString("hex")}`;
+      const db = await openPostgres(PG as string, { schema });
+      try {
+        const clock = new SimulatedClock("2026-12-04T09:00:00.000Z");
+        const at = "2026-12-01T08:00:00.000Z";
+        const v11 = MIGRATIONS.filter((m) => m.version <= 11);
+        expect((await migrate(db, { clock, migrations: v11 })).version).toBe(11);
+        const project = (id: string, usd: number, settings: object) =>
+          db.query(
+            `INSERT INTO "project" ("id", "created_at", "updated_at", "version", "name", "budget_usd_micro", "settings") VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [id, at, at, 2, `Project ${id}`, usd, JSON.stringify(settings)],
+          );
+        // A: set through budget.set since W8i: the CHF pair (CHF 3.00 set at 0.80) is the figure.
+        await project("pA", 3_750_000, { budget_chf_micro: 3_000_000 });
+        // B: USD only (CHF 20.00 set at 0.80 before W8i).
+        await project("pB", 25_000_000, {});
+        // C: USD only, and a session window set at 1.25 keeps the rate this install ran at.
+        await project("pC", 4_000_000, {
+          session_budget_override: { usd_micro: 1, chf_micro: 1, rate_chf_per_usd: 1.25 },
+        });
+        // D: no budget.
+        await project("pD", 0, { budget_chf_micro: 0 });
+        // E: the stored rate on 2 micro-USD is 2.5: half away from zero, as roundHalfUp.
+        await project("pE", 2, { session_budget_override: { rate_chf_per_usd: 1.25 } });
+        // F: a CHF pair with a fraction (a hand-edited store) rounds to whole micro-CHF.
+        await project("pF", 1_000_000, { budget_chf_micro: 800_000.5 });
+        // G: a CHF pair that is not a number falls through to the stored rate, then 0.80.
+        await project("pG", 10_000_000, { budget_chf_micro: "8000000" });
+        const task = (id: string, usd: number) =>
+          db.query(
+            `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "budget_usd_micro") VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [id, at, at, 3, "pB", `Task ${id}`, usd],
+          );
+        await task("t1", 2_500_000);
+        await task("t2", 0);
+        await task("t3", 1_875_001);
+
+        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13], version: 13 });
+        const read = async () => ({
+          projects: (
+            await db.query(
+              `SELECT "id", "budget_usd_micro", "budget_chf_micro", "version", "updated_at" FROM "project" ORDER BY "id"`,
+            )
+          ).map((r) => [r.id, r.budget_usd_micro, r.budget_chf_micro, r.version, r.updated_at]),
+          tasks: (
+            await db.query(
+              `SELECT "id", "budget_usd_micro", "budget_chf_micro", "version", "updated_at" FROM "task" ORDER BY "id"`,
+            )
+          ).map((r) => [r.id, r.budget_usd_micro, r.budget_chf_micro, r.version, r.updated_at]),
+        });
+        const after = await read();
+        expect(after.projects).toEqual([
+          ["pA", 3_750_000, 3_000_000, 2, at],
+          ["pB", 25_000_000, 20_000_000, 2, at],
+          ["pC", 4_000_000, 5_000_000, 2, at],
+          ["pD", 0, 0, 2, at],
+          ["pE", 2, 3, 2, at],
+          ["pF", 1_000_000, 800_001, 2, at],
+          ["pG", 10_000_000, 8_000_000, 2, at],
+        ]);
+        expect(after.tasks).toEqual([
+          ["t1", 2_500_000, 2_000_000, 3, at],
+          ["t2", 0, 0, 3, at],
+          // 1_875_001 x 0.80 = 1_500_000.8: rounded half away from zero, as roundHalfUp.
+          ["t3", 1_875_001, 1_500_001, 3, at],
+        ]);
+        // Idempotent: the fill statements run again change nothing.
+        for (const sql of MIGRATIONS[11]?.up.postgres.slice(2) ?? []) await db.exec(sql);
+        expect(await read()).toEqual(after);
+        // The store reads the CHF set and builds its USD at the day's rate (1.25).
+        const repos = createRepos(db, clock, () => 1.25);
+        expect(await repos.project.mustGet("pB")).toMatchObject({
+          budget_chf_micro: 20_000_000,
+          budget_usd_micro: 16_000_000,
+        });
+        expect(await repos.task.mustGet("t1")).toMatchObject({
+          budget_chf_micro: 2_000_000,
+          budget_usd_micro: 1_600_000,
+        });
+      } finally {
+        await db.exec(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+        await db.close();
+      }
+    });
   },
 );

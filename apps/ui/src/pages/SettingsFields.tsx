@@ -312,11 +312,13 @@ const MONTH_FIELDS: readonly FieldSpec[] = [
 
 /**
  * A monthly job's run cap as the dialog shows it (CHF, `budget_chf` from the daemon's view)
- * and how many USD one franc is (hidden), so it is sent as `budget_usd` (later #38).
+ * and how many USD one franc is (hidden), so it is sent as `budget_usd` (later #38). With no
+ * figure from the daemon, the job's default CHF (CHF 8.00, CHF 4.00; W8j-chf-jobdefaults) and
+ * its USD at the fill rate 0.80.
  */
-function runChfInitial(c: Record<string, unknown>, defaultUsd: number): FieldValues {
-  const usd = Number(str(c.budget_usd, String(defaultUsd)));
-  const chf = Number(str(c.budget_chf, String(Math.round(usd * 80) / 100)));
+function runChfInitial(c: Record<string, unknown>, defaultChf: number): FieldValues {
+  const chf = Number(str(c.budget_chf, String(defaultChf)));
+  const usd = Number(str(c.budget_usd, String(Math.round((chf / 0.8) * 100) / 100)));
   return {
     budget_chf: chf.toFixed(2),
     usd_per_chf: String(chf > 0 && usd > 0 ? usd / chf : 1.25),
@@ -495,7 +497,7 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
             enabled: c.enabled === false ? "false" : "true",
             day: str(c.day, "1"),
             time: str(c.time, "06:00"),
-            ...runChfInitial(c, 10),
+            ...runChfInitial(c, 8),
             tier: str(c.tier, "1"),
           };
         },
@@ -548,7 +550,7 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
             enabled: h.enabled === true ? "true" : "false",
             day: str(h.day, "1"),
             time: str(h.time, "07:00"),
-            ...runChfInitial(h, 5),
+            ...runChfInitial(h, 4),
             title: str(seed.title, ""),
             outcome: str(seed.outcome, ""),
             criteria: Array.isArray(seed.acceptanceCriteria)

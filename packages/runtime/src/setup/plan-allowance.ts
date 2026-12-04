@@ -1,22 +1,24 @@
 import { ForerunnerError } from "@forerunner/platform";
-import { budgetUsdOfChf } from "@forerunner/state/budget-chf";
+import { BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf } from "@forerunner/state/budget-chf";
 
 /**
  * The subscription's plan allowance (ADR 0044): the estimated API-equivalent usage, in USD per
  * UTC month, that the plan usage share is computed against. The provider reports no plan usage
  * to the Agent SDK, so the daemon estimates the share as the month's "subscription" ledger rows
  * at list price over this allowance, and the caps stop subscription work at `planShareCap` of
- * it (spec I.1, I.5). It is a first-class setup input: `fr setup --plan-usd-monthly`,
- * `FORERUNNER_PLAN_USD_MONTHLY`, the interactive question, or `config.json`'s
- * `subscription.planUsdMonthly`; when nothing says, a conservative default applies so the
- * plan level always exists. The value is never a secret.
+ * it (spec I.1, I.5). It is a first-class setup input: the interactive question and
+ * `fr setup --plan-chf-monthly` (in CHF, kept as `config.json`'s `subscription.planChfMonthly`,
+ * its USD at the day's rate: w8j-carried-rest), Settings (the same), or an operator's explicit
+ * USD (`fr setup --plan-usd-monthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `planUsdMonthly` alone);
+ * when nothing says, a conservative default applies so the plan level always exists. The value
+ * is never a secret.
  */
 export const PLAN_USD_MONTHLY_ENV = "FORERUNNER_PLAN_USD_MONTHLY";
 
 /**
  * The default allowance, USD of API-equivalent usage per month, when no input sets one: the
  * price of a mid plan, deliberately low so an unconfigured install stops subscription work
- * (and asks) early rather than late. Raise it with `fr setup --plan-usd-monthly`.
+ * (and asks) early rather than late. Raise it in Settings or with `fr setup --plan-chf-monthly`.
  */
 export const DEFAULT_PLAN_USD_MONTHLY = 50;
 
@@ -30,8 +32,9 @@ export interface PlanAllowance {
   /**
    * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the CHF the person set in Settings,
    * the value kept (`config.json`'s `subscription.planChfMonthly`, the row's
-   * `limits.planChfMicro`); the USD above is it at the day's rate. Absent for an allowance given
-   * in USD (a flag, the environment, the prompt, the default).
+   * `limits.planChfMicro`); the USD above is it at the day's rate. The setup question and
+   * `--plan-chf-monthly` set it the same way (w8j-carried-rest). Absent for an allowance given in
+   * USD (`--plan-usd-monthly`, the environment, the default).
    */
   chfMicro?: number;
   origin: PlanAllowanceOrigin;
@@ -48,6 +51,49 @@ export function parsePlanUsdMonthly(value: unknown): number | null {
   if (!/^\d+(\.\d+)?$/.test(text)) return null;
   const n = Number(text);
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * w8j-carried-rest (W8j-chf-setupallowance): a positive amount of CHF a month as the person types
+ * it at the setup question or in `fr setup --plan-chf-monthly`: "160", "160.50", "160,50" or
+ * "CHF 160", rounded to the centime as Settings keeps it; null for anything else. Never throws.
+ */
+export function parsePlanChfMonthly(value: unknown): number | null {
+  const text =
+    typeof value === "string"
+      ? value
+          .trim()
+          .replace(/^chf\s*/i, "")
+          .replace(/^(\d+),(\d{1,2})$/, "$1.$2")
+      : value;
+  const n = parsePlanUsdMonthly(text);
+  if (n === null) return null;
+  const chf = Math.round(n * 100) / 100;
+  return chf > 0 ? chf : null;
+}
+
+/** `parsePlanChfMonthly`, or a `validation` error naming the input (never echoing it). */
+export function assertPlanChfMonthly(value: unknown, what: string): number {
+  const n = parsePlanChfMonthly(value);
+  if (n === null) {
+    throw new ForerunnerError(
+      "validation",
+      `${what} must be a positive amount of CHF per month, e.g. 160`,
+    );
+  }
+  return n;
+}
+
+/**
+ * w8j-carried-rest (W8j-chf-setupallowance): the CHF per USD a setup run builds the USD beside a
+ * CHF allowance at, for an earlier version that reads only `planUsdMonthly`:
+ * FORERUNNER_CHF_PER_USD, else 0.80. The daemon starts at the same rate
+ * (`configuredChfPerUsd`) and reads the CHF at its rate of the day, so this USD is never what
+ * the plan share is worked out on.
+ */
+export function chfPerUsdOfEnv(env: Record<string, string | undefined>): number {
+  const fromEnv = Number(env.FORERUNNER_CHF_PER_USD);
+  return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : BUDGET_FILL_CHF_PER_USD;
 }
 
 /** `parsePlanUsdMonthly`, or a `validation` error naming the input (never echoing it). */
@@ -113,14 +159,21 @@ export function resolvePlanAllowance(
   return planAllowanceOf(DEFAULT_PLAN_USD_MONTHLY, "default");
 }
 
-/** One line for a setup summary or a status view: the amount, and where it came from. */
+/**
+ * One line for a setup summary or a status view: the amount, and where it came from. An
+ * allowance set in CHF (the setup question, `--plan-chf-monthly`, Settings) is said in the CHF
+ * set; one given in USD (`--plan-usd-monthly`, the environment, the default) in that USD.
+ */
 export function describePlanAllowance(a: PlanAllowance): string {
-  const amount = `plan allowance USD ${a.usdMonthly}/month`;
+  const amount =
+    a.chfMicro !== undefined
+      ? `plan allowance CHF ${a.chfMicro / 1_000_000}/month`
+      : `plan allowance USD ${a.usdMonthly}/month`;
   switch (a.origin) {
     case "default":
-      return `${amount} (default; set it with fr setup --plan-usd-monthly or ${PLAN_USD_MONTHLY_ENV})`;
+      return `${amount} (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)`;
     case "flag":
-      return `${amount} from --plan-usd-monthly`;
+      return `${amount} from ${a.chfMicro !== undefined ? "--plan-chf-monthly" : "--plan-usd-monthly"}`;
     case "option":
       return `${amount} from the composition`;
     case "env":

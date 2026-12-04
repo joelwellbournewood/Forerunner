@@ -28,8 +28,9 @@ the value), `enabled`, `priority` (lower first within a kind), `limits`
 (`monthlyUsdMicro`, `planShareCap`, `planUsdMicro`, `personalRunner`, `restingUntil`). `planUsdMicro` is a
 subscription's allowance as an estimated API-equivalent per UTC month: the daemon computes the
 plan usage share from the month's "subscription" ledger rows over it, and a share a probe or a
-run reported wins when larger; the daemon always seeds one (`fr setup --plan-usd-monthly`,
-`FORERUNNER_PLAN_USD_MONTHLY`, `config.json`, else USD 50; ADR 0044 item 8), so the plan level
+run reported wins when larger; the daemon always seeds one (`fr setup --plan-chf-monthly` or
+its question in CHF, `fr setup --plan-usd-monthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`,
+else USD 50; ADR 0044 item 8), so the plan level
 is never silently absent. In the app it is Settings → Claude subscription allowance (U-052):
 the person enters CHF a month, `POST /settings/plan-allowance` converts at the day's rate and
 writes USD to `config.json` (`subscription.planUsdMonthly`) and to the subscription row's
@@ -46,8 +47,9 @@ every screen compare against the USD it allows today. `POST /settings/plan-allow
 typed (`config.json` `subscription.planChfMonthly`, the row's `planChfMicro`) beside the USD at the
 rate of the save. A stop on such a limit is keyed by the CHF figure (`limitKey` in policy.ts:
 `chf<micro>`, else the USD), so a rate move does not open a second stop for the same limit. A limit
-with no CHF figure keeps its USD, said at the day's rate (an allowance from
-`FORERUNNER_PLAN_USD_MONTHLY` or the setup question). An earlier version's Settings save is read as
+with no CHF figure keeps its USD, said at the day's rate (an operator's allowance from
+`FORERUNNER_PLAN_USD_MONTHLY` or `fr setup --plan-usd-monthly`; the setup question and
+`--plan-chf-monthly` keep the CHF typed, w8j-carried-rest). An earlier version's Settings save is read as
 the CHF it typed: the daemon's start writes that save's CHF (its audit row) to config.json and the
 row (ADR 0008's amendment of 2026-12-04; runtime `fillPlanChfOfSettingsSave`). No screen writes
 `monthlyChfMicro` yet. Tests: packages/state/test/budget-chf.test.ts ("billing limits set in CHF"),

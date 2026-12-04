@@ -525,10 +525,38 @@ export async function startDaemon({ dir, home, provider, port, extra }) {
   return { pid, nodePid: info.pid, token: info.token, url: info.url };
 }
 
-/** Ask the daemon to quit (POST /shutdown, the app's Quit), then end its process group. */
-export async function stopDaemon(b) {
+/** How long a stop waits for a daemon that is not finishing anything to quit by itself. */
+export const STOP_QUIT_MS = 10_000;
+/** The most a stop waits while the daemon says it is finishing a write on GitHub. */
+export const STOP_FINISHING_MAX_MS = 180_000;
+
+/** The kind of GitHub write `/health` says the closing daemon finishes, or null. */
+async function finishingNow(b) {
+  try {
+    const r = await daemonFetch(b, "GET", "/health");
+    const kind = r.body?.closing?.finishing;
+    return typeof kind === "string" && kind ? kind : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ask the daemon to quit (POST /shutdown, the app's Quit), then end its process group.
+ * w8j-carried-rest (W8j-quit-benchstop): Quit finishes a push, a merge, a new repository, the
+ * plan's documents, a take-out or a sync with GitHub first (`GET /health`'s `closing.finishing`),
+ * as the app's closing window waits for it. The stop waits as long as the daemon says it is
+ * finishing one, up to `maxMs` (STOP_FINISHING_MAX_MS), and STOP_QUIT_MS otherwise; before, the
+ * group was ended 10 s after /shutdown and a slow write was cut. `hard` ends the group at once
+ * without asking (a crash, a power cut), as restart-daemon.mjs --hard does.
+ */
+export async function stopDaemon(b, { hard = false, maxMs = STOP_FINISHING_MAX_MS } = {}) {
   const pid = b.pids?.daemon;
   if (!isAlive(pid)) return "daemon: not running";
+  if (hard) {
+    const ended = await killTree(pid, { hard: true });
+    return `daemon: group ended without asking (${ended ? "gone" : "STILL ALIVE"})`;
+  }
   let asked = "not asked";
   try {
     const r = await daemonFetch(b, "POST", "/shutdown", {});
@@ -536,7 +564,33 @@ export async function stopDaemon(b) {
   } catch (e) {
     asked = `POST /shutdown failed (${e.message})`;
   }
-  const gone = (await waitFor(() => !isAlive(b.daemonNodePid ?? pid), 10_000, 250)) !== null;
+  const start = Date.now();
+  const node = b.daemonNodePid ?? pid;
+  const finished = new Set();
+  let quietSince = start;
+  let gone = false;
+  for (;;) {
+    if (!isAlive(node)) {
+      gone = true;
+      break;
+    }
+    const kind = await finishingNow(b);
+    if (kind) {
+      finished.add(kind);
+      quietSince = Date.now();
+    }
+    if (Date.now() - start >= maxMs) break;
+    if (!kind && Date.now() - quietSince >= STOP_QUIT_MS) break;
+    await sleep(250);
+  }
+  const waited = finished.size
+    ? `; waited ${Math.round((Date.now() - start) / 1000)} s while it finished ${[...finished].join(", ")}`
+    : "";
+  const how = gone
+    ? "quit by itself"
+    : finished.size && Date.now() - start >= maxMs
+      ? `still finishing after ${Math.round(maxMs / 1000)} s`
+      : `did not quit in ${STOP_QUIT_MS / 1000} s`;
   const killed = await killTree(pid);
-  return `daemon: ${asked}; ${gone ? "quit by itself" : "did not quit in 10 s"}; group ${killed ? "ended" : "STILL ALIVE"}`;
+  return `daemon: ${asked}${waited}; ${how}; group ${killed ? "ended" : "STILL ALIVE"}`;
 }

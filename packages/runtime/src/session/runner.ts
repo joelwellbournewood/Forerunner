@@ -483,6 +483,13 @@ export interface TaskExecutionResult {
    */
   workKept?: boolean;
   /**
+   * `failed` or `needs_human` (w8j-carried-rest, W8j-rvquit-failedpush): the run's push was
+   * answered, never cut short: GitHub refused it (no access, a rejected update, a conflict) or
+   * the push guard did. What the run came to stands when the session was stopped meanwhile (Quit,
+   * Stop all, Stop now): the runner takes the refused-push path for it, never "ready again".
+   */
+  pushRefused?: boolean;
+  /**
    * `usage_limit` only (U-078): no credential that may serve the task can now, so it waits for
    * this one (its reset, or a new credential); the session ends with the wait's sentence.
    */
@@ -3441,7 +3448,7 @@ export class SessionRunner {
           // `task.started`: no `task.finished` follows a pass without a run, and the session
           // page, the drawer, the project's header and the chat read the last `task.started` as
           // the task in flight, so they said the reviewed task still ran after its verdict.
-          if (kept)
+          if (kept && this.deps.critic)
             await emit(REVIEW_RESUMED_EVENT, {
               taskId: task.id,
               title: task.title,
@@ -3592,9 +3599,11 @@ export class SessionRunner {
                 ...githubBrief,
                 // w8j-quit-wait (W8i-ma-quitpush): the executor keeps the run's result ahead of
                 // its push (`keepForReview`) and drops it when the push ends in a state of its
-                // own; with no critic there is no review-only pass and nothing is kept.
+                // own. w8j-carried-rest (W8j-rvquit-nocritic, money): with or without a critic;
+                // before, with none nothing was kept and a push Quit cut short was run again
+                // (the specialist paid twice). With no critic the next Start's pass pushes it
+                // and opens its pull request (`reviewOnlyResult`, then `openOrKeepWaiting`).
                 keepResult: async (kept) => {
-                  if (!this.deps.critic) return;
                   if (kept) {
                     keptAheadRun = kept.runId ?? keptAheadRun;
                     await this.keepForReview(task, kept, runItem.specialist);
@@ -3853,6 +3862,26 @@ export class SessionRunner {
           const sessionStopped =
             controller.signal.aborted &&
             (result.outcome === "killed" || (task.status !== "in_progress" && !movedByPerson));
+          // w8j-carried-rest (W8j-rvquit-failedpush, never cut: money): GitHub answered the
+          // run's push with a refusal after the stop gave the task back. What the run came to
+          // stands: the task takes the refused-push path (failed with its card; refused for the
+          // account's access, it waits on its card with the work kept), as with no stop. Before,
+          // it went back to Ready ('... It is ready again.') and the next Start ran the
+          // specialist again, paid twice, for a push GitHub refused again.
+          if (sessionStopped && !movedByPerson && result.pushRefused) {
+            const settled = await this.settleRefusedPush(task, result, session, agent).catch(
+              (e: unknown) => {
+                this.logger.warn("refused push after a stop not recorded", {
+                  taskId: task.id,
+                  error: errorMessage(e),
+                });
+                return null;
+              },
+            );
+            if (settled === "failed") failed.push(task.id);
+            if (settled === "needs_human") needsHuman.push(task.id);
+            if (settled) runningTask = null;
+          }
           if (sessionStopped && !movedByPerson)
             throw new ForerunnerError("killed", "session stopped during task");
           runningTask = null;
@@ -4079,6 +4108,19 @@ export class SessionRunner {
             // below (`keepForReview`), so a verdict never leaves a kept result behind for a Redo.
             if (reviewed) await this.dropKeptForReview(task.id, result);
             if (!reviewed) {
+              // w8j-carried-rest (W8j-rvquit-nocritic): no critic reviews it. Work kept ahead of
+              // a push that Quit cut short is pushed and its pull request opened now, with no
+              // specialist call (GitHub not answering keeps it, as at a Start); what was kept for
+              // it is dropped, so nothing takes it up again later.
+              if (!this.deps.critic) {
+                if (result.reviewOnly && result.prWaitsForGitHub)
+                  await this.openOrKeepWaiting(
+                    await store.task.mustGet(task.id),
+                    { session, token, emit },
+                    "start",
+                  );
+                await this.dropKeptForReview(task.id, result);
+              }
               inReview.push(task.id);
             } else if ("refused" in reviewed) {
               // A limit or a credential refused the review before its verdict (the leftovers of
@@ -5928,6 +5970,68 @@ export class SessionRunner {
   }
 
   /**
+   * w8j-carried-rest (W8j-rvquit-failedpush): a run whose push GitHub refused, read after the
+   * session's stop gave its task back (Ready, no claim): the task takes the refused-push path as
+   * with no stop (`failed` with its card; `needs_human` with its card and the kept work's
+   * branch). Null when the task is no longer as the stop left it (a person or another session
+   * moved it): it stays as it is.
+   */
+  private async settleRefusedPush(
+    task: TaskRow,
+    result: TaskExecutionResult,
+    session: SessionRow,
+    agent: AgentRow,
+  ): Promise<"failed" | "needs_human" | null> {
+    const { store } = this.deps;
+    if (task.status !== "ready" || task.claimed_by) return null;
+    const card = {
+      store,
+      session,
+      humanId: agent.owner_human_id,
+      agentId: agent.id,
+      runId: result.runId ?? null,
+      reason: result.summary,
+    };
+    if (result.outcome === "failed") {
+      const failedTask = await store.task.transition(
+        task.id,
+        task.version,
+        "failed",
+        result.summary.slice(0, 200),
+        { agentId: agent.id },
+      );
+      await fileFailedTaskCard({ ...card, task: failedTask }).catch((e: unknown) =>
+        this.logger.warn("failed-task card not filed", {
+          taskId: task.id,
+          error: errorMessage(e),
+        }),
+      );
+      return "failed";
+    }
+    if (result.outcome === "needs_human") {
+      const waiting = await store.task.transition(
+        task.id,
+        task.version,
+        "needs_human",
+        plainStopReason(result.summary, 200, 1),
+        { agentId: agent.id },
+      );
+      await fileCannotRunCard({
+        ...card,
+        task: waiting,
+        ...(result.branch && result.workKept ? { keptBranch: result.branch } : {}),
+      }).catch((e: unknown) =>
+        this.logger.warn("card of the waiting task not filed", {
+          taskId: task.id,
+          error: errorMessage(e),
+        }),
+      );
+      return "needs_human";
+    }
+    return null;
+  }
+
+  /**
    * W15-27 (TR-15): keeps the result of a run whose review a limit refused on its Run row, for
    * the review-only pass. A failure to keep it only costs the rerun of today.
    */
@@ -6120,7 +6224,10 @@ export class SessionRunner {
    */
   private async reviewOnlyResult(task: TaskRow): Promise<TaskExecutionResult | null> {
     const { store, executor } = this.deps;
-    if (!this.deps.critic || !executor.prepareReview) return null;
+    // w8j-carried-rest (W8j-rvquit-nocritic): also with no critic. Then only the work kept ahead
+    // of its push is kept (`keepResult`): the pass pushes it and opens its pull request, with no
+    // review, as a run with no critic ends (in review, its pull request open).
+    if (!executor.prepareReview) return null;
     try {
       const run = await latestWorkRun(store, task.id);
       const pending = run ? pendingOfRun(run) : null;

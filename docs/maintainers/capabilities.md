@@ -1358,9 +1358,16 @@ again right before `git push` with the head after the rebase.
 The push's end settles it (`settleAhead`):
 - Its pull request opened: the hold goes, and the kept result is written again with the pull
   request. A stop that comes before the runner's own keep still finds it.
-- The session was stopped (`ctx.signal` aborted: Quit, Stop all) and the push did not go
-  through: the run returns `killed` (the log says '"X" was stopped.', never "failed"), and both
-  stay kept.
+- The session was stopped (`ctx.signal` aborted: Quit, Stop all) and the push was cut short
+  (`pushCutShort`: git ended by a signal, its error's `details.signal` from `GitOps.must`; or the
+  connection cut, "the remote end hung up unexpectedly"): the run returns `killed` (the log says
+  '"X" was stopped.', never "failed"), and both stay kept. w8j-carried-rest
+  (W8j-rvquit-failedpush, never cut: money): a push GitHub answered with a refusal (no access, a
+  rejected update, a conflict, a declined hook) is never a cut, stopped or not. Before, any push
+  that failed after a stop was kept as cut: the next Start paid for a critic review and the push
+  was refused again. It takes the refused-push paths below, its result marked `pushRefused`, and
+  the runner applies it although the stop gave the task back (runtime.md, "A push GitHub refused
+  after a stop").
 - GitHub did not answer: `keepUntilGitHubAnswers` rewrites the hold as before.
 - Anything else (a conflict card, an access hold, a failure, nothing to push): the hold
   `keepAhead` wrote goes, and the kept result is dropped (`keepResult(null)`). An access hold
@@ -1373,4 +1380,6 @@ answered". Tests: pr-executor.test.ts "w8j-quit-wait, wave 8: the work is kept a
 push" (a stop with the push not through: `killed`, the hold with `cutShort`, the result kept
 twice and never dropped, then `openWaitingPullRequest` opens it; a failure with no stop: no hold,
 the result dropped; a push that goes through: no hold, the last kept result names the pull
-request); real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short".
+request; a push GitHub refuses after a stop: `failed`, no hold, the result dropped; `pushCutShort`
+on git's words); real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short" (the cut
+there is the push's git ended by a signal; GitHub's refusal after Quit is its own case).

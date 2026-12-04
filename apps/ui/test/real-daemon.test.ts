@@ -78,7 +78,7 @@ import {
 } from "@forerunner/runtime/session/review-pending";
 import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
-import { configPath, SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
+import { configPath, runSetup, SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
@@ -44758,6 +44758,65 @@ describe("w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set"
 });
 
 /**
+ * w8j-carried-rest, wave 8 (W8j-chf-setupallowance, never cut: money; ADR 0008 point 2). The
+ * allowance typed at `fr setup`'s question was asked in USD and kept as that USD only, so the CHF
+ * Settings read moved with the rate until it was saved again there (CHF 160 meant at 0.80, typed
+ * as USD 200, read CHF 250.00 at 1.25). The question asks in CHF and config.json keeps the CHF
+ * typed (`planChfMonthly`), as a Settings save does.
+ */
+describe("w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("CHF 160 a month typed at the setup question at 0.80 reads CHF 160 in Settings at 1.25, 0.70 and 0.80", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-setup-plan-"));
+    homes.push(home);
+    const oauth = ["sk-ant-oat01-", "setupallowance", "8".repeat(40)].join(""); // not-a-secret
+    const asked: string[] = [];
+    await runSetup(new MemoryVault(), {
+      nonInteractive: false,
+      installRecord: false,
+      subscriptionToken: oauth,
+      env: { FORERUNNER_HOME: home },
+      prompt: async (question) => {
+        asked.push(question);
+        return question.trim().startsWith("Plan allowance") ? "160" : "";
+      },
+    });
+    expect(asked.find((q) => q.trim().startsWith("Plan allowance"))).toMatch(
+      /Enter an amount of CHF/,
+    );
+    for (const [rate, usdMonthly] of [
+      ["1.25", 128],
+      ["0.70", 228.57],
+      ["0.80", 200],
+    ] as const) {
+      const day = await composeWithRolePlayer(
+        {},
+        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
+      );
+      try {
+        // Before: the 160 typed at the USD question read CHF 200.00 at 1.25 and 112.00 at 0.70.
+        expect(await day.client.planAllowance()).toMatchObject({
+          chfMonthly: 160,
+          usdMonthly,
+          chfPerUsd: Number(rate),
+          origin: "config",
+        });
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+/**
  * w8j-chf-budgets, wave 8 (W8j-chf-credcap): a monthly job's run cap typed in Settings (the
  * calibration's "Budget for the run (CHF)") is the CHF kept; the run is held to that CHF's USD
  * at the day's rate. Before: stored as USD 10.00 only, it read CHF 12.50 at 1.25 and CHF 7.00
@@ -45109,6 +45168,23 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
 
   it("Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before", async () => {
     const w = await heldPush("quitpush");
+    // w8j-carried-rest (W8j-rvquit-failedpush): the push is cut short, never refused. The task's
+    // git push ends by a signal (its process killed) once the case cuts it, as when the push's
+    // process is ended under Quit; a push GitHub refuses is not kept (the next case).
+    const realPush = GitOps.prototype.push;
+    const cutPush = vi.spyOn(GitOps.prototype, "push").mockImplementation(async function (
+      this: GitOps,
+      ...args: Parameters<GitOps["push"]>
+    ) {
+      try {
+        return await realPush.apply(this, args);
+      } catch (e) {
+        if (!args[0].includes("write-the-notes-page") || !existsSync(join(w.gate, "cut"))) throw e;
+        throw new ForerunnerError("provider_error", `git push ${args[0]} failed: Killed`, {
+          details: { code: null, signal: "SIGKILL" },
+        });
+      }
+    });
     try {
       await w.startHeld();
       // Quit, as the desktop shell asks it.
@@ -45119,7 +45195,7 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
       });
       expect(quit.status).toBe(202);
       expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
-      // GitHub cuts the push short (as Quit now in the closing window does).
+      // The push is cut short: its git ends by a signal before GitHub answered it.
       writeFileSync(join(w.gate, "cut"), "");
       await settleSessions(w.first.rt);
       expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
@@ -45129,6 +45205,7 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
       expect(await w.taskPullRequests()).toEqual([]);
     } finally {
       await w.closeFirst();
+      cutPush.mockRestore();
     }
 
     // Forerunner opens again on the same home; GitHub takes pushes again.
@@ -45141,6 +45218,61 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
     // answered" (GitHub was not what it waited for).
     expect(log).toContain(`"${TITLE}" has its pull request #${prs[0]?.number} now.`);
     expect(log.filter((t) => /GitHub answered/.test(t))).toEqual([]);
+  }, 120_000);
+
+  // w8j-carried-rest, wave 8 (W8j-rvquit-failedpush, never cut: money): a push GitHub refused
+  // after Quit read as cut short: its work and result were kept, so the next Start paid for a
+  // critic review and the push was refused again. GitHub's refusal takes the refused-push path,
+  // as with no Quit: the task fails with what GitHub said and its card (Try again, Mark done
+  // anyway, Cancel task), nothing is kept, and the next Start runs nothing of it.
+  it("w8j-carried-rest: Quit during the push and GitHub refuses it: the task fails with GitHub's words and its card, nothing is kept, nothing says it is ready again, and the next Start pays for nothing of it", async () => {
+    const w = await heldPush("quitrefused");
+    const failedLine = `"${TITLE}" failed: Forerunner could not push the work to o/site: git said "pre-receive hook declined".`;
+    try {
+      await w.startHeld();
+      const { app, token } = createDaemonApp(w.first.rt, { onShutdown: () => undefined });
+      const quit = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(quit.status).toBe(202);
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: true, result: true });
+      // GitHub answers the push with a refusal (its pre-receive hook declines it).
+      writeFileSync(join(w.gate, "cut"), "");
+      await settleSessions(w.first.rt);
+      // Nothing kept for a next Start: no hold, no kept result.
+      expect(await w.keptNow(w.first.rt)).toEqual({ hold: false, result: false });
+      const after = await w.said(w.first.client, [w.ids.sessionId]);
+      expect(after.row?.status).toBe("failed");
+      expect(after.texts).toContain(failedLine);
+      // Never "ready again" or "ready to continue" beside it.
+      expect(after.texts.filter((t) => /ready again|ready to continue/i.test(t))).toEqual([]);
+      expect(after.texts.filter((t) => SAYS_PUSHED.test(t))).toEqual([]);
+      // The failed task's one card, as for a push refused with no Quit.
+      const box = await w.first.client.inbox((await w.first.client.me()).id);
+      expect(box.requests.filter((r) => r.taskId === w.ids.taskId)).toHaveLength(1);
+      expect(await w.taskPullRequests()).toEqual([]);
+    } finally {
+      await w.closeFirst();
+    }
+
+    // Forerunner opens again on the same home; a Start pays for nothing of the refused task.
+    rmSync(join(w.gate, "hold"));
+    const second = await composeWithRolePlayer({}, w.over);
+    try {
+      expect((await second.client.task(w.ids.taskId)).task.status).toBe("failed");
+      await second.client
+        .startSession({ agentId: second.rt.agent.id, projectId: w.ids.projectId })
+        .catch(() => null);
+      await settleSessions(second.rt);
+      expect(second.specialistCalls).toHaveLength(0);
+      expect(second.criticCalls).toHaveLength(0);
+      expect((await second.client.task(w.ids.taskId)).task.status).toBe("failed");
+      expect(await w.taskPullRequests()).toEqual([]);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
   }, 120_000);
 
   it("Quit while the push is under way waits for it: /shutdown and /health say it finishes a push in the closing window's words, the process is asked to end only once the push is through, and the next Start reviews it with no specialist call", async () => {
@@ -45201,6 +45333,88 @@ describe("w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer
     // request.
     rmSync(join(w.gate, "hold"));
     await nextStartFinishes(w);
+  }, 120_000);
+
+  // w8j-carried-rest, wave 8 (W8j-quit-interrupted, never cut): Quit waited for the push, then
+  // the process ended as `fr daemon` ends it (cli/main.ts `shutdown`: the runtime closes at once,
+  // then the process exits). The session Quit stopped must have written its end first, so the
+  // restart reads it as stopped by Quit ("Stopped: Forerunner was closed", design §4.9) on the
+  // Sessions row, in the Last result and in the Inbox, never as interrupted. Before, `/shutdown`
+  // asked the process to end 100 ms after the push was through while the session still wrote
+  // its end; the store closed under it, the row stayed running and the restart's recovery ended
+  // it "Interrupted: Forerunner closed while this session ran." with the Update "Your last
+  // session was interrupted when Forerunner closed."
+  it("w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit before the process ends; the restart says the person quit, never 'Interrupted'", async () => {
+    const w = await heldPush("quitclean");
+    const end: { closed?: Promise<void> } = {};
+    try {
+      await w.startHeld();
+      // The session's own end takes a while to write, as on the bench (a store with more in
+      // it, the end's reads and writes): its end status is written 1.5 s after it is asked.
+      const sessions = w.first.rt.store.session;
+      const setStatus = sessions.setStatus.bind(sessions);
+      sessions.setStatus = (async (...args: Parameters<typeof setStatus>) => {
+        if (args[0] === w.ids.sessionId && args[2] !== "running")
+          await new Promise((r) => setTimeout(r, 1_500));
+        return setStatus(...args);
+      }) as typeof sessions.setStatus;
+      const { app, token } = createDaemonApp(w.first.rt, {
+        // As `fr daemon` ends the process once Quit asks it to: the runtime closes at once.
+        onShutdown: () => {
+          end.closed ??= w.first.rt.close();
+        },
+      });
+      const quit = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(quit.status).toBe(202);
+      expect(await quit.json()).toMatchObject({ stopping: true, finishing: "push" });
+      // GitHub takes the push; Quit then ends the process.
+      writeFileSync(join(w.gate, "release"), "");
+      await eventually(
+        async () => end.closed !== undefined,
+        "Quit to end the process once the push is through",
+        async () => (await w.first.rt.store.session.get(w.ids.sessionId))?.status ?? "no row",
+        30_000,
+      );
+      await end.closed;
+    } finally {
+      if (end.closed) {
+        writeFileSync(join(w.gate, "cut"), "");
+        await end.closed;
+      } else await w.closeFirst();
+    }
+
+    // Forerunner opens again on the same home.
+    rmSync(join(w.gate, "hold"));
+    const second = await composeWithRolePlayer({}, w.over);
+    try {
+      const summary = await second.client.projectSummary(w.ids.projectId);
+      const last = summary.lastSession?.summary ?? "";
+      expect(last).toContain("Stopped: Forerunner was closed.");
+      expect(last).not.toMatch(/Interrupted/);
+      const row = (await second.client.projectSessions(w.ids.projectId)).rows.find(
+        (r) => r.id === w.ids.sessionId,
+      );
+      expect(row?.endedWords).toBe("Stopped: Forerunner was closed");
+      const me = await second.client.me();
+      const box = await second.client.inbox(me.id);
+      // No Update says it was interrupted (your own Quit leaves no Inbox line, as your own Stop).
+      const bodies = box.messages.map((m) => m.body);
+      expect(bodies.filter((b) => /interrupted/i.test(b))).toEqual([]);
+      const lines = (await second.client.sessionEvents(w.ids.sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.filter((t) => /Interrupted/.test(t))).toEqual([]);
+      // The push went through before the process ended: its pull request is there, once.
+      const prs = await w.taskPullRequests();
+      expect(prs).toHaveLength(1);
+      expect((await second.client.task(w.ids.taskId)).task.prUrl).toBe(prs[0]?.htmlUrl);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
   }, 120_000);
 });
 
@@ -46120,5 +46334,338 @@ describe("w8j-start-truth, wave 8: a Start that finds every task done says nothi
     // Before: "Nothing could run: no task is ready." beside the header's Done line.
     expect(last?.summary).toBe("Nothing was left to run.");
     expect(last?.summary).not.toContain("Done");
+  }, 120_000);
+});
+
+/**
+ * w8j-carried-rest, wave 8 (W8j-chf-jobdefaults, never cut: money; ADR 0008 point 2 and the
+ * W8i-chf-sessiondefault rule). When the person set no run cap for the monthly calibration or
+ * the handover test, the default was a USD constant (USD 10 and USD 5), so its CHF moved with
+ * the rate: at 1.25 Settings said "up to about CHF 12.50" and the handover row CHF 6.25, at 0.70
+ * CHF 7.00 and CHF 3.50, beside a set value that stays. The defaults are CHF 8.00 and CHF 4.00
+ * now, the USD built at the day's rate as the session default CHF 5.00 is.
+ */
+describe("w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /settings, the calibration's run and the handover's run say CHF 8.00 and CHF 4.00 at 0.70, 0.80 and 1.25", async () => {
+    for (const rate of ["0.70", "0.80", "1.25"] as const) {
+      const home = mkdtempSync(join(tmpdir(), `fr-ui-real-w8j-jobdef-${rate}-`));
+      homes.push(home);
+      const day = await composeWithRolePlayer(
+        {},
+        {
+          env: {
+            FORERUNNER_HOME: home,
+            ...(rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
+          },
+          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      );
+      try {
+        const project = await day.client.createProject({ name: "Kite club", goal: "The pages" });
+        // The handover test turned on in Settings with no run cap of its own (its dialog's
+        // budget left as it came).
+        const on = await day.client.executeCommands({
+          commands: [
+            {
+              name: "settings.set",
+              params: {
+                key: "handover",
+                project: project.id,
+                value: { enabled: true, day: 2, time: "08:00" },
+              },
+            },
+          ],
+          source: "ui",
+          confirm: "tap",
+        });
+        expect(on.status, JSON.stringify(on)).toBe("done");
+        const rows = await day.client.settings({ scope: "project", scopeId: project.id });
+        const calibration = rows.find((s) => s.key === "human.calibration");
+        // Before: 12.5 at 1.25, 7 at 0.70. The USD beside it is what CHF 8.00 allows today,
+        // so the dialog sends the USD of the CHF typed at the day's rate.
+        expect(calibration?.value, rate).toMatchObject({
+          budget_chf: 8,
+          budget_usd: Math.round((8 / Number(rate)) * 100) / 100,
+        });
+        expect(calibration?.description).toBe(
+          "Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review",
+        );
+        // Before: 6.25 at 1.25, 3.5 at 0.70.
+        const handover = rows.find((s) => s.key === "project.handover");
+        expect(handover?.value, rate).toMatchObject({
+          enabled: true,
+          budget_chf: 4,
+          budget_usd: Math.round((4 / Number(rate)) * 100) / 100,
+        });
+        // The caps the runs are held to: CHF 8.00 and CHF 4.00 at this day's rate.
+        const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
+        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro, rate).toBe(
+          Math.round(8_000_000 / Number(rate)),
+        );
+        const settings = (await day.rt.store.project.mustGet(project.id)).settings;
+        expect(handoverSettingsOf(settings, Number(rate))?.budgetUsdMicro, rate).toBe(
+          Math.round(4_000_000 / Number(rate)),
+        );
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+// w8j-carried-rest, wave 8 (W8j-rvquit-heldwrites, never cut): a Merge pressed in the app runs in
+// the background. Before, Quit neither waited for it nor said so: `/shutdown` answered
+// `finishing: null` and asked the process to end at once, and the daemon's close held the merge
+// at most 8 s and then cut it with no word. Now Quit waits for the merge GitHub is making, and
+// the closing window says what quitting at once leaves: a task's pull request (its approval is on
+// its merge record) is finished by the next start; a docs pull request merged as it is (nothing
+// records it) is merged by pressing Merge again.
+describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const identity = { name: "Alice (Forerunner)", email: "alice@example.test" };
+
+  /** alice/<name> on the fake GitHub and a daemon on a store the next start opens again. */
+  async function world(name: string) {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-merge-"));
+    homes.push(work);
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: identity.email });
+    await host.createRepo({
+      owner: "alice",
+      name,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": `# ${name}\n` },
+    });
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const gitHost = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const homeEnv = { FORERUNNER_HOME: home };
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const start = async () => {
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      return composeWithRolePlayer(
+        {},
+        {
+          env: homeEnv,
+          dirs: appDirs({ env: homeEnv }),
+          stateUrl,
+          gitHost,
+          vault,
+          tryIt: false,
+          config: {
+            version: 1,
+            profile: "default",
+            timezone: "UTC",
+            githubApiBase: host.baseUrl,
+            anthropicApiBase: "http://an.test",
+            repos: [],
+            credentials: { github: true, anthropic: false, anthropicSubscription: false },
+            stateUrl,
+          },
+        },
+      );
+    };
+    return {
+      work,
+      host,
+      token,
+      gitHost,
+      start,
+      full: `alice/${name}`,
+      repo: { owner: "alice", name },
+    };
+  }
+
+  /** GitHub holds the merge call until the case lets it through. */
+  function holdMerges(gitHost: GitHubHost) {
+    let released = false;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = () => {
+        released = true;
+        resolve();
+      };
+    });
+    let entered = false;
+    const real = gitHost.mergePullRequest.bind(gitHost);
+    const spy = vi.spyOn(gitHost, "mergePullRequest").mockImplementation(async (...args) => {
+      entered = true;
+      await gate;
+      return real(...args);
+    });
+    return {
+      entered: () => entered,
+      released: () => released,
+      release,
+      restore: () => {
+        release();
+        spy.mockRestore();
+      },
+    };
+  }
+
+  /** Quit, as the desktop shell asks it: its answer, `/health`, and when it asks the process to end. */
+  async function quit(rt: RuntimeApp, held: { released: () => boolean }) {
+    const ended: { afterRelease: boolean }[] = [];
+    const { app, token: bearer } = createDaemonApp(rt, {
+      onShutdown: () => {
+        if (!ended.length) ended.push({ afterRelease: held.released() });
+      },
+    });
+    const res = await app.request("/shutdown", {
+      method: "POST",
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+    expect(res.status).toBe(202);
+    const health = async () => (await (await app.request("/health")).json()) as HealthView;
+    return { answer: (await res.json()) as { finishing: unknown }, health, ended };
+  }
+
+  it("Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the next start records it merged", async () => {
+    const w = await world("quitmerge");
+    let { rt, client } = await w.start();
+    const held = holdMerges(w.gitHost);
+    try {
+      const project = await client.createProject({
+        name: "Quit merge",
+        goal: "A page",
+        repos: [w.full],
+      });
+      const task = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Add the page",
+        outcome: "The page is there",
+        acceptance_criteria: ["works"],
+        risk_tier: 1,
+        status: "done",
+        priority: 1,
+        depends_on: [],
+        budget_usd_micro: 1_000_000,
+        est_cost_usd_micro: 0,
+        actual_cost_usd_micro: 0,
+        attempt: 0,
+        reason: "critic accepted",
+        author_agent: rt.agent.id,
+      });
+      const dir = join(w.work, `wt-${task.id}`);
+      const git = new GitOps({ cwd: dir, identity, auth: { token: w.token } });
+      await git.clone(w.host.cloneUrl(w.full));
+      await git.createBranch("fr/page", "origin/main");
+      writeFileSync(join(dir, "page.ts"), 'export const page = "page";\n');
+      await git.commitAll("Add page.ts");
+      await git.push("fr/page");
+      const pr = await w.gitHost.createPullRequest(w.repo, {
+        title: "Add the page",
+        body: "",
+        head: "fr/page",
+        base: "main",
+      });
+      await rt.store.task.patch(task.id, { pr_url: pr.htmlUrl, branch: "fr/page" });
+      await rt.store.mergeRecord.pin({
+        task_id: task.id,
+        project_id: project.id,
+        agent_id: rt.agent.id,
+        pr_number: pr.number,
+        pr_url: pr.htmlUrl,
+        reviewed_head_sha: pr.head.sha,
+        author_agent: rt.agent.id,
+      });
+      expect(await client.mergePullRequest(project.id, pr.number)).toMatchObject({
+        state: "queued",
+      });
+      await eventually(
+        async () => held.entered(),
+        "the merge to reach GitHub",
+        async () => JSON.stringify(await rt.store.mergeRecord.forTask(task.id)),
+        30_000,
+      );
+      const q = await quit(rt, held);
+      expect(q.answer).toMatchObject({ stopping: true, finishing: "merge" });
+      expect((await q.health()).closing).toEqual({
+        finishing: "merge",
+        line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops the merge; Forerunner finishes it when it starts.",
+      });
+      await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+      expect(q.ended).toEqual([]);
+      held.release();
+      await eventually(
+        async () => q.ended.length > 0,
+        "Quit to ask the process to end once the merge is through",
+        async () => JSON.stringify((await q.health()).closing),
+        30_000,
+      );
+      expect(q.ended).toEqual([{ afterRelease: true }]);
+      expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
+      expect((await q.health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
+      // The record Quit's stop left waiting is settled by the next start from what GitHub says.
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).not.toBe("merging");
+      await rt.close();
+      ({ rt, client } = await w.start());
+      await rt.merge.retryWaiting();
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
+    } finally {
+      held.restore();
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+
+  it("Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it", async () => {
+    const w = await world("quitdocs");
+    const { rt, client } = await w.start();
+    const held = holdMerges(w.gitHost);
+    try {
+      const project = await client.createProject({
+        name: "Quit docs",
+        goal: "A page",
+        repos: [w.full],
+      });
+      const docs = (await client.projectPullRequests(project.id)).waiting.find(
+        (x) => x.kind === "docs",
+      );
+      expect(docs?.merge).toMatchObject({ canMerge: true });
+      expect(await client.mergePullRequest(project.id, docs?.number ?? 0)).toMatchObject({
+        state: "queued",
+      });
+      await eventually(
+        async () => held.entered(),
+        "the docs merge to reach GitHub",
+        async () => "not yet",
+        30_000,
+      );
+      const q = await quit(rt, held);
+      expect(q.answer).toMatchObject({ stopping: true, finishing: "merge_again" });
+      expect((await q.health()).closing).toEqual({
+        finishing: "merge_again",
+        line: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops the merge: press Merge again once Forerunner has started.",
+      });
+      await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+      expect(q.ended).toEqual([]);
+      held.release();
+      await eventually(
+        async () => q.ended.length > 0,
+        "Quit to ask the process to end once the docs merge is through",
+        async () => JSON.stringify((await q.health()).closing),
+        30_000,
+      );
+      expect(q.ended).toEqual([{ afterRelease: true }]);
+      expect((await w.gitHost.getPullRequest(w.repo, docs?.number ?? 0)).merged).toBe(true);
+    } finally {
+      held.restore();
+      await rt.close();
+      await w.host.stop();
+    }
   }, 120_000);
 });

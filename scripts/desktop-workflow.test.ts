@@ -64,3 +64,91 @@ describe("w8i-redo-tests, wave 8: the Desktop app workflow's unit tests run besi
     expect(unit).toContain("run: pnpm --filter @forerunner/approvals-web test");
   });
 });
+
+/** A job's `needs:` as a sorted list (`needs: build` or `needs: [a, b]`). */
+function needsOf(job: string): string[] {
+  const m = job.match(/^ {4}needs: (.+)$/m);
+  const list = m?.[1];
+  if (!list) return [];
+  return list
+    .replace(/[[\]]/g, "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .sort();
+}
+
+/**
+ * w8j-carried-rest, wave 8 (W8i-rv8-redinstallers, never cut: a false sentence about what the
+ * owner installs). Since W8i-win-jobtime the UI and approvals-web unit tests run in job ui-unit
+ * beside the build, and the build job uploaded `desktop-<os>` itself, so a run whose UI unit tests
+ * failed (or whose window check failed) still carried installers, while docs/setup-guide.md says
+ * "A red run has no installers". The build now leaves its installers under an unchecked name
+ * (`build-<os>`, which the window check installs); only a last job that needs every test job
+ * hands them over as `desktop-<os>`, and a red or cancelled run deletes the unchecked ones.
+ */
+describe("w8j-carried-rest, wave 8: a red Desktop app run has no installers (W8i-rv8-redinstallers)", () => {
+  const yml = readFileSync(join(REPO, ".github", "workflows", "desktop.yml"), "utf8");
+  const build = jobOf(yml, "build");
+  const windowJob = jobOf(yml, "window");
+  const installers = jobOf(yml, "installers");
+  const drop = jobOf(yml, "drop-unchecked");
+
+  it("the build job uploads its installers only under the unchecked name build-<os>", () => {
+    expect(build).toContain(["name: build-$", "{{ matrix.os }}"].join(""));
+    expect(build).not.toMatch(/name: desktop-/);
+    // Every installer kind is still uploaded (and only those).
+    for (const glob of ["msi/*.msi", "nsis/*.exe", "appimage/*.AppImage", "deb/*.deb"]) {
+      expect(build).toContain(`apps/desktop/src-tauri/target/release/bundle/${glob}`);
+    }
+  });
+
+  it("the window check installs the unchecked Windows build", () => {
+    expect(needsOf(windowJob)).toEqual(["build"]);
+    expect(windowJob).toContain("name: build-windows-latest");
+  });
+
+  it("job installers needs build, ui-unit and window, runs only when all passed, and hands over desktop-<os>", () => {
+    expect(installers, "no job installers in desktop.yml").not.toBe("");
+    expect(needsOf(installers)).toEqual(["build", "ui-unit", "window"]);
+    // No `if:` of its own: a job with needs runs only when every one of them succeeded.
+    expect(installers).not.toMatch(/^ {4}if:/m);
+    for (const os of ["ubuntu-22.04", "windows-latest"]) {
+      expect(installers).toContain(`name: desktop-${os}\n`);
+      expect(installers).toContain(`pattern: build-${os}\n`);
+    }
+    expect(installers.match(/uses: actions\/upload-artifact\/merge@v4/g)?.length).toBe(2);
+    expect(installers.match(/delete-merged: true/g)?.length).toBe(2);
+  });
+
+  it("job drop-unchecked deletes the unchecked builds of a run that is red or cancelled", () => {
+    expect(drop, "no job drop-unchecked in desktop.yml").not.toBe("");
+    expect(needsOf(drop)).toEqual(["build", "ui-unit", "window"]);
+    const cond = drop.match(/^ {4}if: (.+)$/m)?.[1] ?? "";
+    expect(cond).toContain("always()");
+    for (const job of ["build", "ui-unit", "window"]) {
+      expect(cond).toContain(`needs.${job}.result != 'success'`);
+    }
+    expect(drop).toContain("actions: write");
+    expect(drop).toContain('startswith("build-")');
+    expect(drop).toContain("-X DELETE");
+  });
+
+  it("no other job uploads an artifact named desktop-<os>", () => {
+    const uploads = [...yml.matchAll(/^ {10}name: (desktop-[^\n]+)$/gm)].map((m) => m[1]);
+    // Only the installers job's two merges and the window check's screenshots.
+    expect(uploads.sort()).toEqual([
+      "desktop-ubuntu-22.04",
+      "desktop-window-check",
+      "desktop-windows-latest",
+    ]);
+  });
+
+  it("the setup guide says what a red run means and names the artifacts the run has", () => {
+    const guide = readFileSync(join(REPO, "docs", "setup-guide.md"), "utf8");
+    expect(guide).toContain("A red run has no installers");
+    expect(guide).toContain("`desktop-windows-latest`");
+    expect(guide).toContain("`desktop-ubuntu-22.04`");
+    expect(guide).not.toContain("`desktop-ubuntu-latest`");
+  });
+});

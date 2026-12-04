@@ -1060,3 +1060,108 @@ describe("w8g-journey-tail, wave 8: a Start whose notice never shows fails the p
     expect(body("press")).toContain("await target.click();");
   });
 });
+
+/**
+ * w8j-carried-rest (W8j-quit-benchstop): stop.mjs (lib.mjs stopDaemon) ended the daemon's group
+ * 10 s after POST /shutdown and never read GET /health's `closing`: a push or merge Quit was
+ * finishing (the app's closing window waits for it) was cut. Now the stop waits while the daemon
+ * says it is finishing one, up to a bound, and `--hard` ends it at once without asking.
+ */
+describe("bench: stop waits while the daemon finishes a write on GitHub (W8j-quit-benchstop)", () => {
+  // A stand-in daemon: /shutdown starts a 12 s "push" (over the stop's 10 s), /health says so
+  // meanwhile; when it is done it writes `finished` and exits by itself.
+  const FAKE = [
+    'import { createServer } from "node:http";',
+    'import { writeFileSync } from "node:fs";',
+    "const [urlFile, doneFile, finishMs] = process.argv.slice(2);",
+    "let closing = null;",
+    "const server = createServer((req, res) => {",
+    "  res.writeHead(200, { 'content-type': 'application/json' });",
+    "  if (req.method === 'POST' && req.url === '/shutdown') {",
+    "    closing = { finishing: 'push', line: 'Finishing a push to GitHub; Forerunner quits when it is done.', quitNow: 'Quitting now stops it.' };",
+    "    setTimeout(() => { writeFileSync(doneFile, 'pushed'); process.exit(0); }, Number(finishMs));",
+    "    res.end(JSON.stringify({ stopping: true, finishing: 'push' }));",
+    "    return;",
+    "  }",
+    "  res.end(JSON.stringify(closing ? { ok: true, closing } : { ok: true }));",
+    "});",
+    'server.listen(0, "127.0.0.1", () => writeFileSync(urlFile, "http://127.0.0.1:" + server.address().port));',
+  ].join("\n");
+
+  async function standIn(finishMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), "fr-bench-stop-"));
+    const script = join(dir, "stand-in-daemon.mjs");
+    const urlFile = join(dir, "url");
+    const doneFile = join(dir, "finished");
+    writeFileSync(script, FAKE);
+    const child = spawn(process.execPath, [script, urlFile, doneFile, String(finishMs)], {
+      detached: true,
+      stdio: "ignore",
+    });
+    child.unref();
+    const end = Date.now() + 20_000;
+    while (!existsSync(urlFile) || !readFileSync(urlFile, "utf8")) {
+      if (Date.now() > end) throw new Error("the stand-in daemon did not start");
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const bench = {
+      pids: { daemon: child.pid },
+      daemonNodePid: child.pid,
+      daemonUrl: readFileSync(urlFile, "utf8"),
+      token: "t",
+    };
+    return { dir, bench, doneFile };
+  }
+
+  // Not spawnSync: the stand-in is this process's child, and a blocked event loop would leave
+  // it unreaped once it exits (alive to `kill -0`), which a real daemon never is to stop.mjs.
+  const stop = (bench: unknown, opts: unknown) =>
+    new Promise<{ status: number | null; stdout: string }>((resolve) => {
+      const lib = pathToFileURL(join(BENCH, "lib.mjs")).href;
+      const script = `import(${JSON.stringify(lib)}).then(async (m) => console.log(await m.stopDaemon(${JSON.stringify(bench)}, ${JSON.stringify(opts)})))`;
+      const p = spawn(process.execPath, ["--input-type=module", "-e", script], {
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let stdout = "";
+      p.stdout.on("data", (d) => {
+        stdout += String(d);
+      });
+      p.on("close", (status) => resolve({ status, stdout }));
+    });
+
+  it("a push the daemon finishes for 12 s: the stop waits for it and says so; the group is not cut", async () => {
+    const { dir, bench, doneFile } = await standIn(12_000);
+    try {
+      const r = await stop(bench, {});
+      expect(r.status).toBe(0);
+      // Before: "did not quit in 10 s" and the group ended with the push unfinished.
+      expect(r.stdout).toMatch(
+        /POST \/shutdown -> 200; waited \d+ s while it finished push; quit by itself/,
+      );
+      expect(readFileSync(doneFile, "utf8")).toBe("pushed");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("--hard ends the group at once without asking: the push is not finished", async () => {
+    const { dir, bench, doneFile } = await standIn(12_000);
+    try {
+      const r = await stop(bench, { hard: true });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(/daemon: group ended without asking \(gone\)/);
+      expect(existsSync(doneFile)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("stop.mjs and restart-daemon.mjs pass --hard (and stop.mjs --max-wait) to it", () => {
+    const stopScript = readFileSync(join(BENCH, "stop.mjs"), "utf8");
+    expect(stopScript).toContain("hard: args.hard === true");
+    expect(stopScript).toContain('args["max-wait"]');
+    expect(readFileSync(join(BENCH, "restart-daemon.mjs"), "utf8")).toContain(
+      "stopDaemon(bench, { hard: args.hard === true })",
+    );
+  });
+});

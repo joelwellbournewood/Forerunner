@@ -687,7 +687,9 @@ describe("plan cutting and approvals", () => {
     expect(await approvals.request(req)).toBe("pending");
     const open = await w.store.humanRequest.open({ humanId: w.human });
     expect(open).toHaveLength(1);
-    await w.store.humanRequest.answer(open[0]!.id, open[0]!.version, "yes", w.human);
+    const card = open[0];
+    if (!card) throw new Error("no open request");
+    await w.store.humanRequest.answer(card.id, card.version, "yes", w.human);
     expect(await approvals.request(req)).toBe("approved");
     expect(isYes("No")).toBe(false);
     expect(isYes({ choice: "approve" })).toBe(true);

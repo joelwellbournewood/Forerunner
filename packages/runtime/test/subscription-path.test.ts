@@ -29,7 +29,9 @@ import { planItemFor, SDK_RUN_PROVIDER, SDK_WEB_SEARCH_LINE } from "../src/sessi
 import {
   DEFAULT_PLAN_USD_MONTHLY,
   describePlanAllowance,
+  parsePlanChfMonthly,
   parsePlanUsdMonthly,
+  planAllowanceOfChf,
   resolvePlanAllowance,
 } from "../src/setup/plan-allowance.ts";
 import { CREDENTIAL_REQUESTS, validateSubscriptionTokenFormat } from "../src/setup/validators.ts";
@@ -1031,12 +1033,26 @@ describe("billing sources from the vault", () => {
         { value: 80, origin: "config" },
       ]),
     ).toEqual({ usdMonthly: 80, usdMicro: 80_000_000, origin: "config" });
+    // w8j-carried-rest (W8j-chf-setupallowance): the default says the CHF ways to set it.
     expect(describePlanAllowance(resolvePlanAllowance([]))).toMatch(
-      /^plan allowance USD 50\/month \(default; set it with fr setup --plan-usd-monthly/,
+      /^plan allowance USD 50\/month \(default; set it with fr setup --plan-chf-monthly or in Settings/,
     );
     expect(describePlanAllowance(resolvePlanAllowance([{ value: "120", origin: "flag" }]))).toBe(
       "plan allowance USD 120/month from --plan-usd-monthly",
     );
+    // w8j-carried-rest (W8j-chf-setupallowance): an allowance typed in CHF is said in that CHF.
+    expect(describePlanAllowance(planAllowanceOfChf(160, 1.25, "flag"))).toBe(
+      "plan allowance CHF 160/month from --plan-chf-monthly",
+    );
+    expect(describePlanAllowance(planAllowanceOfChf(160, 0.8, "prompt"))).toBe(
+      "plan allowance CHF 160/month as entered",
+    );
+    expect(parsePlanChfMonthly("160")).toBe(160);
+    expect(parsePlanChfMonthly(" CHF 160,50 ")).toBe(160.5);
+    expect(parsePlanChfMonthly("chf 99.999")).toBe(100);
+    for (const bad of ["", "abc", "0", "0.001", "-5", "1,2,3", "USD 20", undefined, null]) {
+      expect(parsePlanChfMonthly(bad)).toBeNull();
+    }
   });
 
   it("the plan share after a run follows the allowance, else stays what the pick saw", () => {
@@ -1090,7 +1106,7 @@ describe("fr setup with a subscription token", () => {
     );
     expect(billingSourcesLine(report.sources)).toContain("API key (anthropic_api_key)");
     expect(billingSourcesLine(report.sources)).toContain(
-      "plan allowance USD 50/month (default; set it with fr setup --plan-usd-monthly",
+      "plan allowance USD 50/month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)",
     );
   });
 
@@ -1162,7 +1178,7 @@ describe("fr setup with a subscription token", () => {
       return { asked, prompt };
     };
     // GitHub skipped, Anthropic skipped, the token pasted at the third question, the
-    // allowance at the fourth.
+    // allowance at the fourth (in CHF since w8j-carried-rest: CHF 120 at 0.80 allows USD 150).
     const a = scripted(["", "", OAUTH, "120"]);
     const vaultA = new MemoryVault({});
     const reportA = await runSetup(vaultA, {
@@ -1184,10 +1200,15 @@ describe("fr setup with a subscription token", () => {
     expect(reportA.sources).toEqual({
       subscription: true,
       apiKey: false,
-      planAllowance: { usdMonthly: 120, usdMicro: 120_000_000, origin: "prompt" },
+      planAllowance: {
+        usdMonthly: 150,
+        usdMicro: 150_000_000,
+        chfMicro: 120_000_000,
+        origin: "prompt",
+      },
     });
     expect(reportA.results.planAllowance?.ok).toBe(true);
-    expect(reportA.config.subscription).toEqual({ planUsdMonthly: 120 });
+    expect(reportA.config.subscription).toEqual({ planUsdMonthly: 150, planChfMonthly: 120 });
     // The token pasted at the Anthropic step: validated there, stored once, the token
     // question skipped, the allowance question still asked and left at the default.
     const b = scripted(["", OAUTH, ""]);

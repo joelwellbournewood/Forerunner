@@ -32,6 +32,38 @@ export class HumanRequestRepo extends Repository<HumanRequestRow> {
     );
   }
 
+  /**
+   * w8j-carried-rest (W8i-ma-syncpage): one page of a human's answered `decision` requests, in
+   * the order they were last written (`updated_at`, then `id`), for the pull-request answers sync.
+   * `since` keeps the rows written at or after it (ISO-8601, compared as text as every timestamp
+   * is); `after` is the last row of the page before: keyset paging, so a row written while the
+   * pages are read moves to the end and is read there, where an offset would skip the row after it.
+   */
+  answeredDecisions(
+    humanId: string,
+    opts: {
+      since?: string | null;
+      after?: { updatedAt: string; id: string } | null;
+      limit: number;
+    },
+  ): Promise<HumanRequestRow[]> {
+    const parts = ['"kind" = ?', '"human_id" = ?', '"status" = ?'];
+    const params: unknown[] = ["decision", humanId, "answered"];
+    if (opts.since) {
+      parts.push('"updated_at" >= ?');
+      params.push(opts.since);
+    }
+    if (opts.after) {
+      parts.push('("updated_at" > ? OR ("updated_at" = ? AND "id" > ?))');
+      params.push(opts.after.updatedAt, opts.after.updatedAt, opts.after.id);
+    }
+    params.push(Math.max(1, Math.floor(opts.limit)));
+    return this.rows(
+      `SELECT * FROM ${this.qt} WHERE ${parts.join(" AND ")} ORDER BY "updated_at" ASC, "id" ASC LIMIT ?`,
+      params,
+    );
+  }
+
   async answer(
     id: string,
     expectedVersion: number,

@@ -9,9 +9,10 @@ import {
 import { appDirs, join, run, SimulatedClock } from "@forerunner/platform";
 import type { JsonObject } from "@forerunner/state";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { HealthView } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
-import { createDaemonApp } from "../src/daemon/server.ts";
+import { createDaemonApp, SHUTDOWN_DELAY_MS } from "../src/daemon/server.ts";
 import { requestView } from "../src/daemon/views.ts";
 import {
   PLAN_ESTIMATE_BOUND,
@@ -22,6 +23,7 @@ import { isProjectDocsPr } from "../src/loop/docs.ts";
 import { INTAKE_RUN_SPECIALIST } from "../src/models/ladder.ts";
 import type { StateBrief } from "../src/session/brief.ts";
 import {
+  DOCS_SENDING_KEY,
   docSetWords,
   INTAKE_AUDIT_TOOL,
   INTAKE_BUILTIN_PROMPT_VERSION,
@@ -2199,4 +2201,216 @@ describe("l4-github-link, run L4", () => {
       await w.rt.close();
     }
   }, 60_000);
+});
+
+// w8j-carried-rest (W8j-rvquit-heldwrites, never cut): the first plan's documents go to GitHub
+// after the approval's transaction (the docs pull request). Before, Quit held that write with no
+// word at most 8 s and then cut it, and nothing sent the documents again: the plan was applied and
+// its documents never reached the repository. Now Quit waits for it and its closing window says
+// so; one a Quit now (or a crash) cut short is sent again at the next start, on the same branch and
+// to the pull request it opened if it got that far, never a second one.
+describe("w8j-carried-rest: Quit and the first plan's documents (W8j-rvquit-heldwrites)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const SITE = { owner: "o", name: "site" };
+  /** o/site, a real bare repository behind a memory GitHub; the daemons share its home and store. */
+  const site = async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-intake-w8j-docs-"));
+    homes.push(home);
+    const host = new MemoryGitHost("alice");
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seedDir = join(home, "seed");
+    const seed = new GitOps({
+      cwd: seedDir,
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(seedDir, "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    await host.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    return { home, host };
+  };
+  const daemon = async (
+    s: { home: string; host: MemoryGitHost },
+    replies: ScriptReply[],
+    o: { recoverSessions?: boolean } = {},
+  ) => {
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const env = { FORERUNNER_HOME: join(s.home, "fr") };
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(s.home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider(replies, clock),
+      gitHost: s.host,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.1.0-test",
+      startServices: false,
+      ...(o.recoverSessions ? { recoverSessions: true } : {}),
+    });
+    const { app, token } = createDaemonApp(rt);
+    const req = (path: string, init: RequestInit = {}) =>
+      app.request(path, {
+        ...init,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          ...(init.headers ?? {}),
+        },
+      });
+    const answer = async (requestId: string, value: string) => {
+      const row = await rt.store.humanRequest.mustGet(requestId);
+      const res = await req(`/requests/${requestId}/answer`, {
+        method: "POST",
+        body: JSON.stringify({ version: row.version, answer: value }),
+      });
+      expect(res.status).toBe(200);
+    };
+    return { rt, req, answer };
+  };
+  const cardOf = async (rt: RuntimeApp, id: string) =>
+    (await rt.store.humanRequest.mustGet(id)).change_card as JsonObject;
+
+  it("Quit while the approved plan's documents go to GitHub: /shutdown and /health say it finishes the project's documents in the closing window's words, and the process is asked to end only once their pull request is open", async () => {
+    const s = await site();
+    const d = await daemon(s, [{ text: JSON.stringify(proposal()) }]);
+    let released = false;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = () => {
+        released = true;
+        resolve();
+      };
+    });
+    let entered = false;
+    const real = s.host.createPullRequest.bind(s.host);
+    const spy = vi.spyOn(s.host, "createPullRequest").mockImplementation(async (repo, opts) => {
+      if (opts.head.startsWith("fr/intake-")) {
+        entered = true;
+        await gate;
+      }
+      return real(repo, opts);
+    });
+    let ended: { afterRelease: boolean } | null = null;
+    try {
+      const project = await d.rt.store.project.insert({
+        name: "Site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      const planned = await json(
+        await d.req(`/projects/${project.id}/intake`, { method: "POST", body: "{}" }),
+      );
+      const approving = d.answer(String(planned.requestId), "approve");
+      await vi.waitFor(() => expect(entered).toBe(true), { timeout: 30_000, interval: 20 });
+      // Quit, as the desktop shell asks it, while GitHub opens the documents' pull request.
+      const quitApp = createDaemonApp(d.rt, {
+        onShutdown: () => {
+          ended ??= { afterRelease: released };
+        },
+      });
+      const health = async () =>
+        (await (await quitApp.app.request("/health")).json()) as HealthView;
+      const quit = await quitApp.app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${quitApp.token}` },
+      });
+      expect(quit.status).toBe(202);
+      expect(await quit.json()).toMatchObject({ stopping: true, finishing: "docs" });
+      expect((await health()).closing).toEqual({
+        finishing: "docs",
+        line: "Finishing the project's documents on GitHub; Forerunner quits when it is done.",
+        quitNow: "Quitting now stops it; Forerunner sends the documents again when it starts.",
+      });
+      await new Promise((r) => setTimeout(r, SHUTDOWN_DELAY_MS * 5));
+      expect(ended).toBeNull();
+      release();
+      await approving;
+      await vi.waitFor(() => expect(ended).not.toBeNull(), { timeout: 10_000, interval: 20 });
+      expect(ended).toEqual({ afterRelease: true });
+      expect((await health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
+      const open = await s.host.listPullRequests(SITE, { state: "open" });
+      expect(open.map((p) => p.head.ref)).toEqual([intakeDocsBranch(project)]);
+      const card = await cardOf(d.rt, String(planned.requestId));
+      expect(card[DOCS_SENDING_KEY]).toBeUndefined();
+      expect(card.docs).toMatchObject({ target: "repository", prUrl: open[0]?.htmlUrl });
+    } finally {
+      release();
+      spy.mockRestore();
+      await d.rt.close();
+    }
+  }, 60_000);
+
+  it("a Quit now that cut the documents short after GitHub opened their pull request: the next start sends them again, and the card names that one pull request, never a second one", async () => {
+    const s = await site();
+    const first = await daemon(s, [{ text: JSON.stringify(proposal()) }]);
+    // The first daemon ends while GitHub's answer is on its way: its write never returns.
+    let end: (e: Error) => void = () => undefined;
+    const never = new Promise<never>((_, reject) => {
+      end = reject;
+    });
+    never.catch(() => undefined);
+    let opened = false;
+    const real = s.host.createPullRequest.bind(s.host);
+    const spy = vi.spyOn(s.host, "createPullRequest").mockImplementation(async (repo, opts) => {
+      const pr = await real(repo, opts);
+      if (opts.head.startsWith("fr/intake-") && !opened) {
+        opened = true;
+        await never;
+      }
+      return pr;
+    });
+    let second: Awaited<ReturnType<typeof daemon>> | null = null;
+    let approving: Promise<unknown> = Promise.resolve();
+    try {
+      const project = await first.rt.store.project.insert({
+        name: "Site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      const planned = await json(
+        await first.req(`/projects/${project.id}/intake`, { method: "POST", body: "{}" }),
+      );
+      const id = String(planned.requestId);
+      approving = first.answer(id, "approve").catch(() => undefined);
+      await vi.waitFor(() => expect(opened).toBe(true), { timeout: 30_000, interval: 20 });
+      // What the cut leaves: the plan applied, its documents' write under way, nothing recorded.
+      const cutCard = await cardOf(first.rt, id);
+      expect(cutCard.outcome).toBe("approved");
+      expect(typeof cutCard[DOCS_SENDING_KEY]).toBe("string");
+      expect(cutCard.docs).toBeUndefined();
+      const [pr] = await s.host.listPullRequests(SITE, { state: "open" });
+      expect(pr?.head.ref).toBe(intakeDocsBranch(project));
+
+      // The next start, on the same store and the same computer.
+      second = await daemon(s, [], { recoverSessions: true });
+      const rt2 = second.rt;
+      await vi.waitFor(async () => expect((await cardOf(rt2, id)).docs).toBeDefined(), {
+        timeout: 30_000,
+        interval: 50,
+      });
+      const card = await cardOf(rt2, id);
+      expect(card[DOCS_SENDING_KEY]).toBeUndefined();
+      expect(card.docs).toMatchObject({
+        target: "repository",
+        repo: "o/site",
+        branch: intakeDocsBranch(project),
+        prUrl: pr?.htmlUrl,
+      });
+      const open = await s.host.listPullRequests(SITE, { state: "all" });
+      expect(open.map((p) => p.number)).toEqual([pr?.number]);
+    } finally {
+      await second?.rt.close();
+      end(new Error("the first daemon ended"));
+      spy.mockRestore();
+      await approving;
+      await first.rt.close();
+    }
+  }, 90_000);
 });

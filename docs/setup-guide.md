@@ -167,7 +167,11 @@ subscription allowance** and enter, in CHF a month, how much API-equivalent use 
 covers. Claude does not tell Forerunner how much of your plan it has used, so Forerunner
 estimates it against this amount and stops subscription work at 95% of it (an API key takes
 over when one is saved). The default is USD 50 (about CHF 40), low on purpose: a Max plan
-covers much more, and with the default its work stops early.
+covers much more, and with the default its work stops early. `fr setup` from a source checkout
+asks the same question in CHF (or takes `--plan-chf-monthly 160`) and keeps the CHF you type, so
+it reads the same in Settings whatever the exchange rate. `--plan-usd-monthly` and the
+`FORERUNNER_PLAN_USD_MONTHLY` environment variable are for an operator who wants a fixed USD
+amount.
 
 **Which Claude credential first.** With both saved, Settings → **Claude: which to use first**
 lists them in the order every call uses them, with **Move up** / **Move down**, how each is
@@ -386,9 +390,11 @@ be signed in to GitHub with access to the repository.
    for every pull request; to start one by hand, click **Run workflow**, pick the branch, and
    click the green **Run workflow** button). A run takes about 30 to 45 minutes.
 3. Wait for a green check mark. A red run has no installers: something failed its tests, and
-   nothing from it should be installed.
+   nothing from it should be installed. The installers appear only at the very end of a run,
+   once every test of it has passed.
 4. Open the run and scroll to **Artifacts**. Download `desktop-windows-latest` (the `.msi`) or
-   `desktop-ubuntu-latest` (the `.AppImage` and `.deb`). It is a ZIP; extract it.
+   `desktop-ubuntu-22.04` (the `.AppImage` and `.deb`). It is a ZIP; extract it. Never install
+   from an artifact whose name starts with `build-`: that one has not passed its tests yet.
 5. Quit Forerunner from the tray, then install the MSI over your current version, as for a
    release. Your settings, keys and projects stay.
 
