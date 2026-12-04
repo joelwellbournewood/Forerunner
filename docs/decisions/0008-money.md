@@ -160,7 +160,8 @@ CHF 9.38, CHF 6.25 and CHF 250.00. Project, task, session and monthly-cap figure
 
 The defaults a person never set stay USD amounts said at the day's rate: the calibration's USD 10
 and the handover test's USD 5 per run ("up to about CHF 12.50" at 1.25). The report of
-w8j-chf-budgets lists them.
+w8j-chf-budgets lists them. (Replaced by the amendment "a monthly job's default run cap is CHF"
+below.)
 
 The tests are the "w8j-chf-budgets, wave 8" old-store cases in `apps/ui/test/real-daemon.test.ts`
 (calibration, handover test and allowance at 1.25 and 0.70),
@@ -204,3 +205,29 @@ kept at 0.80 with CHF 8.00 started at 1.25 and 0.70 runs on USD 6.40 and USD 11.
 version's kept USD; a session that waits at its limit across a restart), `packages/state/test/
 budget-chf.test.ts` (migration 0013 and a session reopened at three rates) and the UI cases that
 read the dialog's request (with the fake daemon kept in step).
+
+## Amendment of 2026-12-04: a monthly job's default run cap is CHF (w8j-carried-rest)
+
+The 2026-12-04 old-store amendment left the run caps a person never set as USD amounts said at the
+day's rate: the calibration's USD 10 and the handover test's USD 5 per run. Settings said "up to
+about CHF 12.50" and CHF 6.25 at 1.25, CHF 7.00 and CHF 3.50 at 0.70, beside a cap that was set
+and stayed. Point 2 of the 2026-12-03 amendment ("every budget is the CHF set; one helper builds
+the USD") now covers the defaults too, as the session default CHF 5.00 already did
+(`defaultSessionCapUsdMicro`).
+
+1. **The defaults are CHF.** The calibration run's cap is CHF 8.00
+   (`DEFAULT_CALIBRATION_RUN_CHF`), the handover test run's CHF 4.00 (`DEFAULT_HANDOVER_RUN_CHF`):
+   the CHF the USD defaults stood for at 0.80, so an install at its usual rate runs as before.
+2. **Their USD is built at the day's rate.** `jobDefaultUsdMicro` (`packages/runtime/src/jobs/
+   calibration.ts`, over `budgetUsdOfChf`) gives the USD a default allows at the rate the run
+   starts at: USD 6.40 and USD 3.20 at 1.25, USD 11.43 and USD 5.71 at 0.70. A caller with no
+   rate (one that only schedules) reads it at 0.80.
+3. **Settings shows the CHF.** The calibration's and the handover test's rows carry `budget_chf`
+   8 and 4 with the USD they allow today (`budget_usd`), so the dialog opens at the CHF and sends
+   the USD of the CHF typed at the day's rate. The calibration row's description says "up to
+   about CHF 8.00" at every rate, and the calibration session's figure (`budgetChfMicro`) is the
+   CHF as set, never the USD turned back.
+
+The test is "w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF" in
+`apps/ui/test/real-daemon.test.ts` (Settings and the caps the runs are held to at 0.70, 0.80 and
+1.25), with the Settings dialog's case in `apps/ui/test/settings.test.tsx`.

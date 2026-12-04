@@ -13544,6 +13544,22 @@ Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8: a store an earlier version 
 the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved reads the
 CHF typed".
 
+**A monthly job's default run cap is CHF (w8j-carried-rest, W8j-chf-jobdefaults; ADR 0008's
+amendment "a monthly job's default run cap is CHF").** With no run cap set the calibration ran on
+USD 10 and the handover test on USD 5, so Settings said CHF 12.50 and CHF 6.25 at 1.25. The
+defaults are `DEFAULT_CALIBRATION_RUN_CHF` (8, jobs/calibration.ts) and `DEFAULT_HANDOVER_RUN_CHF`
+(4, jobs/handover.ts); `jobDefaultUsdMicro(chf, rate)` builds their USD at the day's rate (at 0.80
+without one, so `DEFAULT_CALIBRATION_SETTINGS.budgetUsdMicro` is still 10_000_000).
+`calibrationSettingsOf` and `handoverSettingsOf` use it for a value with no cap (the missing-value
+path included). settings-view's `withRunChf(value, defaultChf, rate)` sends `budget_chf` (the
+default when none is set) and `budget_usd` at the rate on both rows, so the dialog
+(`runChfInitial(value, defaultChf)` in apps/ui SettingsFields.tsx) opens at the CHF and sends the
+USD of the CHF typed at the day's rate; the calibration row's description names CHF 8.00 at every
+rate. The calibration session's `budgetChfMicro` is `calibrationRunChfMicro(prefs)`, the CHF as
+set (before, the USD at the rate turned back). Test: real-daemon.test.ts "w8j-carried-rest, wave
+8: the monthly jobs' default run caps are CHF" (0.70, 0.80, 1.25: Settings' rows and description,
+and the caps `calibrationSettingsOf` and `handoverSettingsOf` give).
+
 **The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
 compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
 `sessionCapFromSettings` with the day's rate and, for a project with no session budget,

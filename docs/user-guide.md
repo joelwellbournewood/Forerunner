@@ -1809,7 +1809,10 @@ default autonomy for new projects, the monthly spending cap, quiet hours (a time
 where notifications go, reading urgent notifications aloud, the monthly critic calibration, the
 model watch's evaluations; and per project the autonomy, the project budget, the budget per
 session, the highest model its runs may use, small-project mode, the monthly handover test,
-Opus fast mode, speed or quality, the web pages research may read and, for a project on GitHub, the status pull request. Every
+Opus fast mode, speed or quality, the web pages research may read and, for a project on GitHub, the status pull request. The
+monthly critic calibration may spend up to CHF 8.00 a run and the handover test up to CHF 4.00
+unless you set another amount; like every budget you set, the amount stays in francs whatever the
+day's exchange rate. Every
 change shows the same change card as in chat and is
 listed in Changes. The language is shown but cannot be changed yet: the app works in English.
 **Desktop control: allowed applications** lists the programs your agent may use when desktop

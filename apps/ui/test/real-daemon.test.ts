@@ -46122,3 +46122,84 @@ describe("w8j-start-truth, wave 8: a Start that finds every task done says nothi
     expect(last?.summary).not.toContain("Done");
   }, 120_000);
 });
+
+/**
+ * w8j-carried-rest, wave 8 (W8j-chf-jobdefaults, never cut: money; ADR 0008 point 2 and the
+ * W8i-chf-sessiondefault rule). When the person set no run cap for the monthly calibration or
+ * the handover test, the default was a USD constant (USD 10 and USD 5), so its CHF moved with
+ * the rate: at 1.25 Settings said "up to about CHF 12.50" and the handover row CHF 6.25, at 0.70
+ * CHF 7.00 and CHF 3.50, beside a set value that stays. The defaults are CHF 8.00 and CHF 4.00
+ * now, the USD built at the day's rate as the session default CHF 5.00 is.
+ */
+describe("w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /settings, the calibration's run and the handover's run say CHF 8.00 and CHF 4.00 at 0.70, 0.80 and 1.25", async () => {
+    for (const rate of ["0.70", "0.80", "1.25"] as const) {
+      const home = mkdtempSync(join(tmpdir(), `fr-ui-real-w8j-jobdef-${rate}-`));
+      homes.push(home);
+      const day = await composeWithRolePlayer(
+        {},
+        {
+          env: {
+            FORERUNNER_HOME: home,
+            ...(rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
+          },
+          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      );
+      try {
+        const project = await day.client.createProject({ name: "Kite club", goal: "The pages" });
+        // The handover test turned on in Settings with no run cap of its own (its dialog's
+        // budget left as it came).
+        const on = await day.client.executeCommands({
+          commands: [
+            {
+              name: "settings.set",
+              params: {
+                key: "handover",
+                project: project.id,
+                value: { enabled: true, day: 2, time: "08:00" },
+              },
+            },
+          ],
+          source: "ui",
+          confirm: "tap",
+        });
+        expect(on.status, JSON.stringify(on)).toBe("done");
+        const rows = await day.client.settings({ scope: "project", scopeId: project.id });
+        const calibration = rows.find((s) => s.key === "human.calibration");
+        // Before: 12.5 at 1.25, 7 at 0.70. The USD beside it is what CHF 8.00 allows today,
+        // so the dialog sends the USD of the CHF typed at the day's rate.
+        expect(calibration?.value, rate).toMatchObject({
+          budget_chf: 8,
+          budget_usd: Math.round((8 / Number(rate)) * 100) / 100,
+        });
+        expect(calibration?.description).toBe(
+          "Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 8.00, grading the light review",
+        );
+        // Before: 6.25 at 1.25, 3.5 at 0.70.
+        const handover = rows.find((s) => s.key === "project.handover");
+        expect(handover?.value, rate).toMatchObject({
+          enabled: true,
+          budget_chf: 4,
+          budget_usd: Math.round((4 / Number(rate)) * 100) / 100,
+        });
+        // The caps the runs are held to: CHF 8.00 and CHF 4.00 at this day's rate.
+        const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
+        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro, rate).toBe(
+          Math.round(8_000_000 / Number(rate)),
+        );
+        const settings = (await day.rt.store.project.mustGet(project.id)).settings;
+        expect(handoverSettingsOf(settings, Number(rate))?.budgetUsdMicro, rate).toBe(
+          Math.round(4_000_000 / Number(rate)),
+        );
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});

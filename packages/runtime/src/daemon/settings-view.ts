@@ -18,7 +18,8 @@ import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 // The subpath: the UI's fake daemon bundles this module, and the package root loads node:sqlite.
 import { budgetAt } from "@forerunner/state/budget-chf";
 import type { z } from "zod";
-import { jobRunChf } from "../jobs/calibration.ts";
+import { DEFAULT_CALIBRATION_RUN_CHF, jobRunChf } from "../jobs/calibration.ts";
+import { DEFAULT_HANDOVER_RUN_CHF } from "../jobs/handover.ts";
 import { parseRepoRef } from "../loop/docs.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import {
@@ -77,19 +78,15 @@ const prefOf = (h: HumanRow, key: string): JsonValue | null => h.notify_prefs[ke
  * budget in USD). w8j-chf-budgets: Settings sends the CHF typed as `budget_chf` beside
  * `budget_usd`, and the CHF set is the cap kept (`jobRunChf`: a value an earlier version stored
  * as USD only reads as its CHF at 0.80): shown as set, with `budget_usd` its USD at the day's
- * rate (what the run is held to). Without one, the default USD at the rate.
+ * rate (what the run is held to). Without one, the job's default CHF (CHF 8.00, CHF 4.00) and
+ * its USD at the rate (W8j-chf-jobdefaults: before, a USD default, so its CHF moved with the rate).
  */
-function withRunChf(v: JsonValue | null, defaultUsd: number, rate: number): JsonValue {
+function withRunChf(v: JsonValue | null, defaultChf: number, rate: number): JsonValue {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, JsonValue>) : {};
-  const chf = jobRunChf(o);
-  if (chf !== null && rate > 0)
-    return { ...o, budget_chf: chf, budget_usd: Math.round((chf / rate) * 100) / 100 };
-  return { ...o, budget_chf: Math.round(defaultUsd * rate * 100) / 100 };
-}
-
-/** "CHF 8.00" for an amount in USD micro-units at the day's rate. */
-function chfWords(usdMicro: number, rate: number): string {
-  return `CHF ${(money(usdMicro, rate).chfMicro / 1_000_000).toFixed(2)}`;
+  const chf = jobRunChf(o) ?? defaultChf;
+  return rate > 0
+    ? { ...o, budget_chf: chf, budget_usd: Math.round((chf / rate) * 100) / 100 }
+    : { ...o, budget_chf: chf };
 }
 
 /**
@@ -206,9 +203,10 @@ export function settingsView(input: SettingsViewInput): Row[] {
     human({
       key: "human.calibration",
       label: "Monthly critic calibration",
-      value: withRunChf(prefOf(h, "calibration"), 10, rate),
-      // CHF, never USD (later #38): the run's cap is the CHF set, `budget_usd` its USD today.
-      description: `Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about ${chfWords(10_000_000, rate)}, grading the light review`,
+      value: withRunChf(prefOf(h, "calibration"), DEFAULT_CALIBRATION_RUN_CHF, rate),
+      // CHF, never USD (later #38): the run's cap is the CHF set, `budget_usd` its USD today; the
+      // default CHF 8.00 at every rate (W8j-chf-jobdefaults).
+      description: `Once a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF ${DEFAULT_CALIBRATION_RUN_CHF.toFixed(2)}, grading the light review`,
       risk: "medium",
     }),
     human({
@@ -302,7 +300,7 @@ export function settingsView(input: SettingsViewInput): Row[] {
         project({
           key: "project.handover",
           label: "Monthly handover test",
-          value: withRunChf(p.settings.handover ?? null, 5, rate),
+          value: withRunChf(p.settings.handover ?? null, DEFAULT_HANDOVER_RUN_CHF, rate),
           description: `Once a month a fresh agent makes a set change on ${p.name} from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on`,
           risk: "medium",
         }),

@@ -131,6 +131,7 @@ import { ExtensionRegistry } from "../extensions/registry.ts";
 import {
   CALIBRATION_AGENT_ID,
   CalibrationJob,
+  calibrationRunChfMicro,
   calibrationSettingsOf,
   HandoverJob,
   isCalibrationRequest,
@@ -5429,7 +5430,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     calibration: async (sessionId) => {
       const h = await store.human.get(human.id).catch(() => undefined);
-      const budget = calibrationSettingsOf(h?.notify_prefs, chfPerUsd()).budgetUsdMicro;
       // The credential its calls run on: the one its booked calls used, else the loop's source.
       const paid = (await store.costLedger.sumsBySessionAndSource([sessionId]).catch(() => []))
         .filter((r) => r.sourceKind)
@@ -5437,7 +5437,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const kind =
         paid ?? (await store.billingSource.get(billingSourceId).catch(() => undefined))?.kind;
       return {
-        budgetChfMicro: Math.round(budget * chfPerUsd()),
+        // W8j-chf-jobdefaults: the CHF set (else CHF 8.00) as set, never the USD turned back.
+        budgetChfMicro: calibrationRunChfMicro(h?.notify_prefs),
         onPlan: kind === "subscription",
       };
     },

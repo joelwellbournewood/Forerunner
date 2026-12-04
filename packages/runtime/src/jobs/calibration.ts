@@ -57,11 +57,33 @@ export interface CalibrationSettings {
   specialists: string[] | null;
 }
 
+/**
+ * w8j-carried-rest (W8j-chf-jobdefaults; ADR 0008 point 2, as the session default CHF 5.00): the
+ * calibration run's cap when the person set none is CHF 8.00, its USD built at the day's rate
+ * (`jobDefaultUsdMicro`). Before, a USD 10 constant, so the CHF Settings named moved with the
+ * rate (CHF 12.50 at 1.25, CHF 7.00 at 0.70).
+ */
+export const DEFAULT_CALIBRATION_RUN_CHF = 8;
+
+/**
+ * w8j-carried-rest (W8j-chf-jobdefaults): a monthly job's default run cap, `chf` francs, in USD
+ * micro-units at `chfPerUsd`, the day's rate; at the fill rate (0.80) for a caller with no rate
+ * (one that only schedules).
+ */
+export function jobDefaultUsdMicro(chf: number, chfPerUsd: number | undefined): number {
+  const rate =
+    typeof chfPerUsd === "number" && Number.isFinite(chfPerUsd) && chfPerUsd > 0
+      ? chfPerUsd
+      : BUDGET_FILL_CHF_PER_USD;
+  return budgetUsdOfChf(Math.round(chf * 1_000_000), rate);
+}
+
+/** The defaults with no rate: the run cap is CHF 8.00 at the fill rate (USD 10.00). */
 export const DEFAULT_CALIBRATION_SETTINGS: Readonly<CalibrationSettings> = Object.freeze({
   enabled: true,
   day: 1,
   time: "06:00",
-  budgetUsdMicro: 10_000_000,
+  budgetUsdMicro: jobDefaultUsdMicro(DEFAULT_CALIBRATION_RUN_CHF, undefined),
   tier: 1 as const,
   specialists: null,
 });
@@ -102,14 +124,20 @@ export function jobBudgetUsdMicro(
     : null;
 }
 
-/** `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. */
+/**
+ * `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. The
+ * run cap is the CHF set at `chfPerUsd`, else CHF 8.00 at that rate (W8j-chf-jobdefaults).
+ */
 export function calibrationSettingsOf(
   prefs: JsonObject | null | undefined,
   chfPerUsd?: number,
 ): CalibrationSettings {
-  const d = DEFAULT_CALIBRATION_SETTINGS;
+  const d = {
+    ...DEFAULT_CALIBRATION_SETTINGS,
+    budgetUsdMicro: jobDefaultUsdMicro(DEFAULT_CALIBRATION_RUN_CHF, chfPerUsd),
+  };
   const raw = prefs?.[CALIBRATION_SETTINGS_KEY];
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...d };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return d;
   const s = raw as Record<string, unknown>;
   const tier = s.tier === 1 || s.tier === 2 || s.tier === 3 ? s.tier : d.tier;
   return {
@@ -126,6 +154,20 @@ export function calibrationSettingsOf(
         ? [...(s.specialists as string[])]
         : d.specialists,
   };
+}
+
+/**
+ * w8j-carried-rest (W8j-chf-jobdefaults): the calibration run's cap as the CHF the person set,
+ * else CHF 8.00, in CHF micro-units: the figure the run's screens name, read as set (never the
+ * USD at the rate turned back, which can be a micro off).
+ */
+export function calibrationRunChfMicro(prefs: JsonObject | null | undefined): number {
+  const raw = prefs?.[CALIBRATION_SETTINGS_KEY];
+  const set =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? jobRunChf(raw as Record<string, unknown>)
+      : null;
+  return Math.round((set ?? DEFAULT_CALIBRATION_RUN_CHF) * 1_000_000);
 }
 
 export function scheduleCalibration(
