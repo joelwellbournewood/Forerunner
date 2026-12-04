@@ -311,3 +311,31 @@ this says which reader uses which figure (W8j-rvst-adrread):
    amendment), and its own USD is built at the rate of its own start (point 2).
 
 No code changed; the tests are those of the amendment above.
+
+## Amendment of 2026-12-04: the default plan allowance is CHF 40.00 at every rate (sk-carried-nc)
+
+Point 2 of this ADR says a budget the person is offered is the CHF set. The plan allowance's
+default was not: it was USD 50 (`DEFAULT_PLAN_USD_MONTHLY`) said at the day's rate, so Settings
+read "CHF 40.00 a month (the default)" at 0.80, CHF 62.50 at 1.25 and CHF 35.00 at 0.70, and the
+setup question said "about CHF 40.00 a month at today's rate" (W8j-rvcr-allowdefault).
+
+1. **The default is CHF 40.00 a month, its USD at the day's rate.** `DEFAULT_PLAN_CHF_MONTHLY`
+   is the value; `resolvePlanAllowance` builds its USD at the rate it is given (the daemon's
+   rate at start, the setup run's FORERUNNER_CHF_PER_USD) with `planAllowanceOfChf`, as the job
+   defaults do. The subscription row the daemon seeds keeps `planChfMicro` beside the USD, so
+   the store builds the USD again at the day's rate (`BillingSourceRepo.decode`).
+2. **A row an earlier version seeded with the USD 50 default reads as the CHF default.** A
+   subscription row holding exactly USD 50 and no CHF (`isEarlierDefault`) was the earlier
+   default, not a value the person set, so the next start gives it CHF 40.00 at the day's rate.
+   An allowance the person set in USD (`--plan-usd-monthly`, FORERUNNER_PLAN_USD_MONTHLY) is
+   still that USD.
+3. **One way to say an allowance (W8j-rvcr-allowformat).** The setup question, its summary and
+   Settings say "CHF 40.00 a month" (`chfAMonth`): the question reads "press Enter for the
+   default, CHF 40.00 a month", and an answer of 160 reads "Plan allowance CHF 160.00 a month
+   accepted." This replaces the quoted words of point 1 of the amendment of 2026-12-03 on the
+   setup question.
+
+The tests are "sk-carried-nc, SK: the default allowance is CHF 40.00 at every rate" in
+`packages/runtime/test/plan-allowance-route.test.ts` (0.80, 1.25 and 0.70, an old row, the setup
+question) and "sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate" in
+`apps/ui/test/real-daemon.test.ts` (1.25, across a restart).

@@ -1,3 +1,4 @@
+import { formatChf } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import { BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf } from "@forerunner/state/budget-chf";
 
@@ -16,11 +17,42 @@ import { BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf } from "@forerunner/state/budge
 export const PLAN_USD_MONTHLY_ENV = "FORERUNNER_PLAN_USD_MONTHLY";
 
 /**
- * The default allowance, USD of API-equivalent usage per month, when no input sets one: the
+ * The default allowance, CHF of API-equivalent usage per month, when no input sets one: the
  * price of a mid plan, deliberately low so an unconfigured install stops subscription work
  * (and asks) early rather than late. Raise it in Settings or with `fr setup --plan-chf-monthly`.
+ *
+ * sk-carried-nc (W8j-rvcr-allowdefault; ADR 0008 point 2, amended 2026-12-04): a budget the
+ * person is offered is CHF, so the default is CHF 40.00 at every rate and its USD is built at the
+ * day's rate (`planAllowanceOfChf`), as the job defaults are (`DEFAULT_CALIBRATION_RUN_CHF`).
+ * Before, it was the USD 50 below said at the day's rate: CHF 62.50 at 1.25, CHF 35.00 at 0.70.
+ */
+export const DEFAULT_PLAN_CHF_MONTHLY = 40;
+
+/**
+ * The default an earlier version used, USD per month (CHF 40.00 at the fill rate 0.80): a
+ * subscription row that holds exactly this USD with no CHF beside it was seeded with that default
+ * (`isEarlierDefault`), so the next start gives it the CHF default.
  */
 export const DEFAULT_PLAN_USD_MONTHLY = 50;
+
+/** The row's limits of an earlier version's default allowance: USD 50 and no CHF set. */
+export function isEarlierDefault(limits: {
+  planUsdMicro?: unknown;
+  planChfMicro?: unknown;
+}): boolean {
+  return (
+    limits.planUsdMicro === DEFAULT_PLAN_USD_MONTHLY * 1_000_000 &&
+    limits.planChfMicro === undefined
+  );
+}
+
+/**
+ * "CHF 160.00 a month" (W8j-rvcr-allowformat, design section 5): an allowance in CHF as the setup
+ * question, the setup summary and Settings say it.
+ */
+export function chfAMonth(chfMicro: number): string {
+  return `${formatChf(chfMicro)} a month`;
+}
 
 /** Where the allowance in force came from, most explicit first. */
 export type PlanAllowanceOrigin = "flag" | "option" | "env" | "prompt" | "config" | "default";
@@ -148,6 +180,8 @@ export function configPlanAllowance(
  */
 export function resolvePlanAllowance(
   candidates: readonly ({ value: unknown; origin: PlanAllowanceOrigin } | PlanAllowance | null)[],
+  /** The day's rate the default's USD is built at (sk-carried-nc); the fill rate when absent. */
+  chfPerUsd: number = BUDGET_FILL_CHF_PER_USD,
 ): PlanAllowance {
   for (const c of candidates) {
     if (c === null) continue;
@@ -156,18 +190,23 @@ export function resolvePlanAllowance(
     const n = parsePlanUsdMonthly(c.value);
     if (n !== null) return planAllowanceOf(n, c.origin);
   }
-  return planAllowanceOf(DEFAULT_PLAN_USD_MONTHLY, "default");
+  return planAllowanceOfChf(
+    DEFAULT_PLAN_CHF_MONTHLY,
+    chfPerUsd > 0 ? chfPerUsd : BUDGET_FILL_CHF_PER_USD,
+    "default",
+  );
 }
 
 /**
  * One line for a setup summary or a status view: the amount, and where it came from. An
  * allowance set in CHF (the setup question, `--plan-chf-monthly`, Settings) is said in the CHF
- * set; one given in USD (`--plan-usd-monthly`, the environment, the default) in that USD.
+ * set, as Settings says it ("CHF 160.00 a month"; the default is CHF too, sk-carried-nc); one
+ * given in USD (`--plan-usd-monthly`, the environment) in that USD.
  */
 export function describePlanAllowance(a: PlanAllowance): string {
   const amount =
     a.chfMicro !== undefined
-      ? `plan allowance CHF ${a.chfMicro / 1_000_000}/month`
+      ? `plan allowance ${chfAMonth(a.chfMicro)}`
       : `plan allowance USD ${a.usdMonthly}/month`;
   switch (a.origin) {
     case "default":

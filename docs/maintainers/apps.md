@@ -4492,3 +4492,14 @@ Fixup (review of w8j-plain-words, 2026-12-04):
   count in words (fixup B1)". Changed for the design: mobile-home.test.tsx and
   e2e/mobile-pairing.spec.ts read the badge as 3 (every open card), and mobile-inbox.test.tsx reads
   the cap card's change lines under Details.
+
+## sk-carried-nc (SK, 2026-12-04): W8j leftovers, never-cut items first
+
+- **W8j-rvcr-allowdefault (a money figure).** Settings -> Claude subscription allowance said the
+  default as USD 50 at the day's rate ("CHF 62.50 a month (the default)" at 1.25). The daemon's
+  default is CHF 40.00 at every rate now (runtime.md, sk-carried-nc), and the fake daemon's
+  `allowanceView` mirrors it: the default CHF is 40 and its USD is built at `rateNow()`, as a
+  saved CHF is. `PlanAllowanceSection` needed no change; it says the view's `chfMonthly`. Tests:
+  real-daemon.test.ts "sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's
+  rate" (1.25, across a restart) and the U-052 case reads the default as CHF 40 at the daemon's
+  rate.

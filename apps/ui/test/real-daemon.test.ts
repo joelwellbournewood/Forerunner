@@ -1782,8 +1782,9 @@ describe("the UI client against the real daemon", () => {
 
   it("Settings' subscription allowance: CHF in, USD stored, read back in CHF (U-052)", async () => {
     const before = await client.planAllowance();
-    expect(before).toMatchObject({ usdMonthly: 50, origin: "default", overridden: false });
-    expect(before.chfMonthly).toBeCloseTo(50 * before.chfPerUsd, 2);
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF 40.00, its USD at the day's rate.
+    expect(before).toMatchObject({ chfMonthly: 40, origin: "default", overridden: false });
+    expect(before.usdMonthly).toBeCloseTo(40 / before.chfPerUsd, 2);
     const saved = await client.setPlanAllowance(160);
     expect(saved.origin).toBe("config");
     expect(saved.usdMonthly).toBeCloseTo(160 / saved.chfPerUsd, 2);
@@ -46635,9 +46636,9 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       ({ rt, client } = await w.start());
       // No retry by hand after the restart: what the person reads is the merge.
       expect((await client.task(task.id)).task.reason).toContain(`merged ${pr.htmlUrl} as `);
-      expect((await client.projectPullRequests(project.id)).waiting.map((r) => r.number)).not.toContain(
-        pr.number,
-      );
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
+      ).not.toContain(pr.number);
       expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
     } finally {
       held.restore();
@@ -46986,4 +46987,50 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
       await rt.close();
     }
   }, 120_000);
+});
+
+// sk-carried-nc, SK (W8j-rvcr-allowdefault, never cut: a money figure). The default plan
+// allowance was USD 50 said at the day's rate, so Settings read "CHF 62.50 a month (the default)"
+// at 1.25 and CHF 35.00 at 0.70: the default the person is offered changed with the rate. It is
+// CHF 40.00 at every rate now (ADR 0008 point 2, amended 2026-12-04), its USD built at the day's
+// rate, and it stays so after a restart.
+describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("FORERUNNER_CHF_PER_USD=1.25: GET /settings/plan-allowance says CHF 40.00 (USD 32), the plan share is worked out on it, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-allow-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    const first = await composeWithRolePlayer({}, over);
+    try {
+      const view = await first.client.planAllowance();
+      expect(view).toMatchObject({
+        chfMonthly: 40,
+        usdMonthly: 32,
+        chfPerUsd: 1.25,
+        origin: "default",
+      });
+      expect(first.rt.billing.planAllowance.usdMicro).toBe(32_000_000);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const again = await composeWithRolePlayer({}, over);
+    try {
+      expect(await again.client.planAllowance()).toMatchObject({
+        chfMonthly: 40,
+        usdMonthly: 32,
+        origin: "default",
+      });
+      expect(again.rt.billing.planAllowance.usdMicro).toBe(32_000_000);
+    } finally {
+      await settleSessions(again.rt);
+      await again.rt.close();
+    }
+  });
 });

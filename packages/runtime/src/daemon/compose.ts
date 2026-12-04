@@ -2172,14 +2172,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       return null;
     },
   );
-  let planAllowance = resolvePlanAllowance([
-    { value: opts.billing?.planUsdMonthly, origin: "option" },
-    { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
-    configPlanAllowance(
-      filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
-      lastRate,
-    ),
-  ]);
+  // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF, its USD at the day's rate.
+  let planAllowance = resolvePlanAllowance(
+    [
+      { value: opts.billing?.planUsdMonthly, origin: "option" },
+      { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
+      configPlanAllowance(
+        filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
+        lastRate,
+      ),
+    ],
+    lastRate,
+  );
   const billingRows = await seedBillingSources({
     store,
     vault,

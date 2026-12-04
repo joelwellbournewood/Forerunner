@@ -516,8 +516,8 @@ skipped `unavailable`, so a subscription at its cap and an API key at its limit 
 `ComposeOptions.billing.planUsdMonthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`'s
 `subscription.planChfMonthly` at the day's rate (what Settings, the setup question or
 `fr setup --plan-chf-monthly` kept), else its `subscription.planUsdMonthly` (an operator's
-`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_USD_MONTHLY`
-(USD 50), so the caps' plan level always exists; a human-set value updates the row at the next
+`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_CHF_MONTHLY`
+(CHF 40.00, its USD at the day's rate: sk-carried-nc), so the caps' plan level always exists; a human-set value updates the row at the next
 compose, the default only fills a row that has none; `RuntimeApp.billing.planAllowance` and the
 compose log say which applies (`describePlanAllowance`). `RuntimeApp.billingSourceId` is the
 loop paths' default source (the key when there is one); their calls are booked to the source
@@ -830,8 +830,8 @@ order are the GitHub token, the Anthropic API key, the subscription token
 (`--subscription-token`, `FORERUNNER_SUBSCRIPTION_TOKEN`; skipped when the Anthropic step
 already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 0044) and, once a
 subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
-question asks "Enter an amount of CHF" with the default in CHF at the run's rate,
-`planAllowanceQuestion(chfPerUsd)`, and takes "160", "160,50" or "CHF 160",
+question asks "Enter an amount of CHF" with the default, CHF 40.00 a month at every rate,
+`planAllowanceQuestion()`, and takes "160", "160,50" or "CHF 160",
 `parsePlanChfMonthly`; `--plan-chf-monthly` the same; both kept as the CHF typed,
 `subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
 `chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
@@ -14185,3 +14185,17 @@ process ends. Without `answered` a stopped token throws as before. `DaemonHooks.
 Quit waits for a Merge pressed in the app" (the record and `client.task` reason read merged before
 the process ends and after the restart, with no `retryWaiting` by hand) and hooks.test.ts
 "sk-carried-nc, SK: afterToolCall books an answered call".
+
+**W8j-rvcr-allowdefault, W8j-rvcr-allowformat (never cut: a money figure).** The plan
+allowance's default was `DEFAULT_PLAN_USD_MONTHLY` (USD 50) said at the day's rate, so Settings
+and the setup question offered CHF 62.50 at 1.25 and CHF 35.00 at 0.70. `setup/plan-allowance.ts`
+now has `DEFAULT_PLAN_CHF_MONTHLY` (40): `resolvePlanAllowance(candidates, chfPerUsd)` builds the
+default with `planAllowanceOfChf` at the rate given (compose passes `lastRate`, the Settings
+route its view's rate, the wizard and `wiring/billing-pick.ts` `chfPerUsdOfEnv`), so the seeded
+row keeps `planChfMicro` and the store rebuilds its USD each day. `isEarlierDefault(limits)` (USD
+50, no CHF) marks a row an earlier version seeded with the old default; `billing-pick` does not
+count it as the row's own value, so it gets the CHF default. `chfAMonth(chfMicro)` ("CHF 160.00 a
+month") is the one way the question (`planAllowanceQuestion()`, no rate argument now), the
+accepted and refused summaries and `describePlanAllowance` say an allowance; Settings already
+says it the same way. `DEFAULT_PLAN_USD_MONTHLY` stays for `isEarlierDefault` only. The tests are
+the sk-carried-nc describes in `test/plan-allowance-route.test.ts` and `apps/ui/test/real-daemon.test.ts`.

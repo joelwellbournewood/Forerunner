@@ -1323,7 +1323,7 @@ Escape or Cancel) answers it "no", so no confirmation is left waiting in the Inb
 On a Claude subscription, Settings → **Claude subscription allowance** says how much
 API-equivalent use your plan covers a month, in CHF. Forerunner cannot see your plan's real
 usage, so it estimates against this amount and stops subscription work at 95% of it; an API
-key takes over when you have one. The default (about CHF 40) is low on purpose: enter
+key takes over when you have one. The default, CHF 40.00 a month, is low on purpose: enter
 what your plan covers, or a Max plan's work stops early.
 
 ### One rule for every call (Which Claude does the work)

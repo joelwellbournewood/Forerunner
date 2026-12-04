@@ -10654,25 +10654,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   // Settings -> Claude subscription allowance (U-052), mirroring
   // packages/runtime/src/setup/plan-allowance-routes.ts: the CHF typed is kept (w8j-chf-budgets,
-  // ADR 0008's amendment of 2026-12-03) and its USD is the day's rate's; the USD default at it.
+  // ADR 0008's amendment of 2026-12-03) and its USD is the day's rate's. The default is CHF 40.00
+  // at every rate too (sk-carried-nc, W8j-rvcr-allowdefault), its USD at the day's rate.
   const allowance: {
-    usdMonthly: number;
     chfMonthly: number | null;
     origin: string;
     overridden: boolean;
   } = {
-    usdMonthly: 50,
     chfMonthly: null,
     origin: "default",
     overridden: options.planAllowanceOverridden ?? false,
   };
   const allowanceView = () => {
     const rate = rateNow();
-    const chf = allowance.chfMonthly;
+    const chf = allowance.chfMonthly ?? 40;
     return {
       subscription: setup.credentials.subscription,
-      usdMonthly: chf !== null ? Math.round((chf / rate) * 100) / 100 : allowance.usdMonthly,
-      chfMonthly: chf ?? Math.round(allowance.usdMonthly * rate * 100) / 100,
+      usdMonthly: Math.round((chf / rate) * 100) / 100,
+      chfMonthly: chf,
       chfPerUsd: rate,
       origin: allowance.overridden ? "env" : allowance.origin,
       overridden: allowance.overridden,

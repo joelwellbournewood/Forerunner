@@ -189,3 +189,10 @@ The subscription's share is a credential stop at the pick: under the person's 'w
 task whose next pick meets it waits (until the next month's start, or a raised allowance) instead
 of moving to the API key. The share reached mid-run is still the hooks' plan-level pause (named
 as not built in ADR 0120).
+
+## Amendment 2026-12-04 (sk-carried-nc, [ADR 0008](0008-money.md)'s amendment of the same day)
+
+The default allowance is CHF 40.00 a month (`DEFAULT_PLAN_CHF_MONTHLY`), its USD built at the
+day's rate, not USD 50: a budget the person is offered is the CHF set. A subscription row an
+earlier version seeded with the USD 50 default and no CHF reads as the CHF default at the next
+start (`isEarlierDefault`); an allowance given in USD stays that USD.
