@@ -122,7 +122,10 @@ function withWarning(sentence: string, warning: string | null): string {
  */
 async function refuseBlockedStart(s: StartPlan, ctx: CommandContext): Promise<void> {
   if (s.remote) return;
-  const blocked = await ctx.ports.startBlocked?.(s.resolved.project.id, s.budgetUsd);
+  // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, so the check is the CHF-first one.
+  const blocked = await ctx.ports.startBlocked?.(s.resolved.project.id, s.budgetUsd, {
+    budgetChfMicro: s.budgetChf,
+  });
   if (blocked) throw new ForerunnerError("validation", blocked, { details: { blocked } });
 }
 
@@ -178,7 +181,7 @@ async function keptWhenOf(s: StartPlan, ctx: CommandContext): Promise<string | n
  */
 async function startWarningOf(s: StartPlan, ctx: CommandContext): Promise<string | null> {
   if (s.remote) return null;
-  return (await ctx.ports.startWarning?.(s.resolved.project.id, s.budgetUsd)) ?? null;
+  return (await ctx.ports.startWarning?.(s.resolved.project.id, s.budgetUsd, s.budgetChf)) ?? null;
 }
 
 export const sessionStart: CommandDef<SessionStartParams> = {
@@ -274,7 +277,7 @@ export const sessionStart: CommandDef<SessionStartParams> = {
     // "Start at 15:40" keeps it: no session now (it would only meet the wait), one at the reset
     // by the person; Undo drops it. Before, a session started and ended at once to wait.
     if (s.runner !== "cloud" && ctx.ports.keepStart) {
-      const kept = await ctx.ports.keepStart(s.resolved.project.id, s.budgetUsd);
+      const kept = await ctx.ports.keepStart(s.resolved.project.id, s.budgetUsd, s.budgetChf);
       if (kept)
         return {
           before: { session_id: null, remote_command_id: null },
@@ -301,6 +304,8 @@ export const sessionStart: CommandDef<SessionStartParams> = {
       trigger: ctx.deviceId ? "remote" : "manual",
       reason,
       budgetUsdMicro: s.budgetUsd,
+      // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set is the budget, as POST /sessions has it.
+      budgetChfMicro: s.budgetChf,
       runner: s.runner,
       ...(ctx.deviceId ? { deviceId: ctx.deviceId } : {}),
     });

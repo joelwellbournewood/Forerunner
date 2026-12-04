@@ -2425,7 +2425,8 @@ export function createDaemonApp(
       rt.events.emit("inbox", {});
     };
     if (body.useOtherCredential && body.projectId) {
-      const check = await rt.startCheck(body.projectId, body.budgetUsdMicro);
+      // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, as the Start dialog asks it.
+      const check = await rt.startCheck(body.projectId, body.budgetUsdMicro, body.budgetChfMicro);
       const { offer } = await credentialAtStart(check, body.projectId);
       if (!offer) {
         // Why the dialog offers none: Stop all, nothing to run (its own sentence), or the facts

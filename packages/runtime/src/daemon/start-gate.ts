@@ -98,8 +98,15 @@ export interface StartGateDeps {
   chfPerUsd: () => number;
   /** Tasks paused at a limit the person raised are made ready before anything is read. */
   wakeLimitWaits: () => Promise<unknown>;
-  /** The composed start check (the Start dialog's figures). */
-  startCheck: (projectId: string, budgetUsdMicro?: number) => Promise<StartCheck>;
+  /**
+   * The composed start check (the Start dialog's figures). sk-carried-nc (W8j-rvpw-floorpaths):
+   * with the CHF set beside its USD, so the check's CHF figures are built from that CHF.
+   */
+  startCheck: (
+    projectId: string,
+    budgetUsdMicro?: number,
+    budgetChfMicro?: number,
+  ) => Promise<StartCheck>;
   /** The project's session budget, when the start names none. */
   sessionCapOf: (project: ProjectRow) => number;
   /** The refused credential's sentence for a start of the project, or null. */
@@ -441,7 +448,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // Nothing a session could run (design §3.6, §4.8: nothing runnable means no session).
     let check: StartCheck | null = null;
     if (req.projectId) {
-      check = await deps.startCheck(req.projectId, req.budgetUsdMicro);
+      check = await deps.startCheck(req.projectId, req.budgetUsdMicro, req.budgetChfMicro);
       const found = await blocked(check, req.projectId, req.agentId, {
         ...(opts.evenStopped ? { evenStopped: true } : {}),
       });

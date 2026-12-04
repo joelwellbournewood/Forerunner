@@ -14140,6 +14140,23 @@ the session result's `workBudgetChfMicro` (runner.ts) when the session has a CHF
 8.00 at 0.70 gave a work budget of CHF 6_399_999 micro (the floored USD turned back). The USD the
 work may use is unchanged. Test: real-daemon.test.ts "GET start-check at %s with CHF %i".
 
+sk-carried-nc (2026-12-04, W8j-rvpw-floorpaths, never cut: money): every Start reader goes through
+that one CHF-first check, `startCheckNow(projectId, usd?, chf?)`. Before, only the dialog's route
+passed the CHF; chat's refusal check (`startBlocked`, through the start gate), its larger-task
+warning (`startWarning`, which built its own check with fewer deps), the start gate's
+`deps.startCheck` (every start: POST /sessions, chat, the phone, Approve and start, Continue), the
+kept start's reader (`startKeptWhen`) and POST /sessions' "Use API key" path asked with the USD
+only, so their sentences turned the floored USD back (CHF 6_399_999 micro for CHF 8.00 at 0.70).
+The CHF set now goes with the USD: `CommandPorts.startBlocked` takes `opts.budgetChfMicro`,
+`startWarning` and `keepStart` a third `budgetChfMicro` (chat's `StartPlan.budgetChf`, the CHF
+typed or the project's), `StartGateDeps.startCheck` a third `budgetChfMicro` (the request's), and
+chat's `startSession` request carries `budgetChfMicro` as POST /sessions does, so the session runs
+on the CHF set (`startBudgetAt`) and a kept chat start keeps that CHF, not the USD turned back.
+Test: packages/runtime/test/start-check-chf-readers.test.ts (composed at 0.70, the module's
+`startCheck` wrapped to record each check a reader reads: the dialog, chat with CHF 8 and with
+the default, the gate, POST /sessions and its "Use API key" path each read exactly 6_400_000 and
+4_000_000 micro-CHF; before, the readers other than the dialog read none and fell back to the USD).
+
 **A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
 cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event's missing
 `budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the

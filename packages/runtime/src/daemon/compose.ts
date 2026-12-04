@@ -5387,12 +5387,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
     // w8i-carried-minor (W8i-tc-estlag): whether a kept start has work, as the dialog reads it.
-    await refreshEstimates();
-    const check = await startCheck(
-      { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
-      project.id,
-      sessionCapNow(project.settings),
-    );
+    // sk-carried-nc (W8j-rvpw-floorpaths): through the dialog's own check (`startCheckNow`).
+    const check = await startCheckNow(project.id);
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const when = w.startLabel.replace(/^Start /, "");
     return /^(at|on) \S/.test(when) ? when : null;
@@ -5975,7 +5971,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     agentId: agent.id,
     chfPerUsd,
     wakeLimitWaits,
-    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, the one CHF-first check.
+    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
+      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
@@ -6174,7 +6172,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         let passed: Awaited<ReturnType<StartGate["check"]>>;
         try {
           passed = await startGateNow().check(
-            { agentId: agent.id, projectId, budgetUsdMicro },
+            {
+              agentId: agent.id,
+              projectId,
+              budgetUsdMicro,
+              // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set goes with its USD.
+              ...(opts?.budgetChfMicro ? { budgetChfMicro: opts.budgetChfMicro } : {}),
+            },
             evenStopped,
           );
         } catch (e) {
@@ -6223,14 +6227,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // fixup-l4-starts-carried: the start is kept with its own id, so its Undo drops that start
       // only (never the person's session waiting to go on, or a Start kept later) and is
       // refused once it ran or was cancelled (`CommandLoop`'s `keptStartWaits`).
-      keepStart: async (projectId, budgetUsdMicro) => {
+      keepStart: async (projectId, budgetUsdMicro, budgetChfMicro) => {
         if (!(await startKeptWhen(projectId))) return null;
         const keptId = newId(clock.now());
         const sentence = await continuations.keepStart(projectId, agent.id, {
           // w8j-start-truth (W8j-chf-queuedstart): kept as its CHF at the rate of the press.
-          ...(budgetUsdMicro > 0
-            ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
-            : {}),
+          // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set itself when chat has it.
+          ...(budgetChfMicro && budgetChfMicro > 0
+            ? { budgetChfMicro }
+            : budgetUsdMicro > 0
+              ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
+              : {}),
           id: keptId,
         });
         return sentence ? { sentence, keptId } : null;
@@ -6243,17 +6250,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // D4 (d1109-oversize-start): the chat's start reads back the Start dialog's warning when
       // the session would take a task larger than its work budget; it never refuses it.
       // w8i-carried-minor (W8i-tc-estlag): from the estimates the Start dialog reads.
-      startWarning: async (projectId, budgetUsdMicro) => {
-        await refreshEstimates();
-        return oversizedWarning(
-          await startCheck(
-            { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
-            projectId,
-            budgetUsdMicro,
-          ),
+      // sk-carried-nc (W8j-rvpw-floorpaths, never cut: money): the Start dialog's own check
+      // (`startCheckNow`: its pricing, and its CHF figures from the CHF set), so the warning's
+      // work budget is CHF 6.40 for CHF 8.00 at any rate; before, its own check knew the USD
+      // only and the sentence turned the floored USD back (CHF 6_399_999 micro at 0.70).
+      startWarning: async (projectId, budgetUsdMicro, budgetChfMicro) =>
+        oversizedWarning(
+          await startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
           chfPerUsd(),
-        );
-      },
+        ),
       // An answer by chat, voice, the palette or the phone applies at once, as the inbox
       // route's does (an approved plan starts its follow-up, ADR 0053). The answer stands
       // when the sync fails: the next sync (an answer, the poll, a restart) applies it.
