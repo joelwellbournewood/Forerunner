@@ -37404,7 +37404,18 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       expect(openedRow?.gist).toBe(`"${OFFLINE}" has its pull request now.`);
       const lastResult = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
       const header = (await client.project(site.id)).statusLine?.text ?? "";
-      expect(header).toBe("Done: all 2 tasks. 2 pull requests wait for you to merge.");
+      // sk-carried-nc (W8j-fxpw-docslag): the docs pull request the first session's docs step
+      // opened is open on GitHub beside the two tasks' and is counted as the session ends (before:
+      // "Done: all 2 tasks. 2 pull requests wait for you to merge.", counted only once the
+      // Overview had listed the pull requests).
+      const open = (await memory.listPullRequests({ owner: "o", name: "site" }, { state: "open" }))
+        .map((p) => p.head.ref)
+        .sort();
+      expect(open).toContain("fr/docs-scaffold");
+      expect(open).toHaveLength(3);
+      expect(header).toBe(
+        "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.",
+      );
       expect(lastResult).toContain("This session left 1 reviewed pull request for you to merge.");
       expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);
       expect(calls()).toBe(0);
@@ -39623,7 +39634,19 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       // to merge, and 1 opens at your next Start once GitHub answers.' (108).
       // w8j-start-truth (W8i-ma-donecount): the kept one is not counted as waiting for you
       // (before: "Done: all 2 tasks. 2 pull requests wait for you on the Overview.").
-      const both = "Done: all 2 tasks. 1 pull request waits for you; 1 pull request opens later.";
+      // sk-carried-nc (W8j-fxpw-docslag): the first session's docs step opened the docs pull
+      // request, and it is counted as that session ends (before: counted only once the Overview
+      // listed the pull requests, so this line left it out). With the docs one named, the short
+      // form has no room for "1 pull request opens later"; the Overview's Next names the kept one
+      // (W8j-rvst-opensvague, kept on purpose). Before: "Done: all 2 tasks. 1 pull request waits
+      // for you; 1 pull request opens later."
+      const docsOpen = async () =>
+        (await memory.listPullRequests({ owner: "o", name: "site" }, { state: "open" })).map(
+          (p) => p.head.ref,
+        );
+      expect(await docsOpen()).toContain("fr/docs-scaffold");
+      const both =
+        "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,
@@ -39640,8 +39663,9 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       expect(await rows()).toBe(
         "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · waiting for you to merge",
       );
+      expect(await docsOpen()).toHaveLength(3);
       expect((await client.project(site.id)).statusLine).toMatchObject({
-        text: "Done: all 2 tasks. 2 pull requests wait for you to merge.",
+        text: "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.",
         action: overview,
       });
     } finally {
