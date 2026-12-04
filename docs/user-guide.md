@@ -1930,6 +1930,12 @@ After Quit nothing of Forerunner runs, so you can delete the install folder or i
 version. If you open Forerunner again while it is quitting, it waits until everything has
 stopped and then starts afresh.
 
+When Quit comes while Forerunner pushes a task's work to GitHub (or syncs with GitHub), it
+finishes that first. A small window says so ("Finishing a push to GitHub; Forerunner quits when
+it is done.") and closes when it is done. Its **Quit now** stops the push at once: the work
+stays on this computer, and your next Start pushes it and opens its pull request without
+running the task again. Nothing says the work was pushed until it was.
+
 ## Voice, phone and email
 
 Push-to-talk voice chat with read-back confirmation, the Android app for approvals and remote
@@ -2663,3 +2669,13 @@ is ready)."
 - On the **Docs** tab, the Status row says where your project's status is written before the
   first session, without a "missing" mark, and once it is on GitHub it has **Open on GitHub**,
   which opens the status issue.
+
+### Quit finishes a push first (2026-12-04)
+
+- When you quit while Forerunner pushes a task's work to GitHub, or syncs with GitHub, it
+  finishes that first. A small window says what it waits for ("Finishing a push to GitHub;
+  Forerunner quits when it is done.") and closes when it is done; Forerunner then quits.
+- **Quit now** in that window stops the push at once and says what that leaves: the work stays
+  on this computer, and your next Start pushes it and opens its pull request without running
+  the task again. The Last result, the task's row, the Inbox and Chat never say the work was
+  pushed or its pull request opened until it was.

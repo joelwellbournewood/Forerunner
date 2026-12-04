@@ -13717,3 +13717,27 @@ short" (the push held at a pre-receive hook, `POST /shutdown`, the hold file and
 on disk while it is held, the push cut, a restart on the same home: no task row, Last result,
 Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
 and opens its one pull request).
+
+**Quit finishes a push or a sync first and says so (W8i-cm-quitwait).** `daemon/closing.ts`
+(`createFinishing`, `rt.finishing`) counts what Quit waits for: a push to GitHub (the PR
+executor's `whilePushing` dep wraps a run's push through its pull request, kept work pushed at a
+Start and `openWaitingPullRequest`) and a sync with GitHub (`mirrorSync` and the scheduler's
+mirror runs). `POST /shutdown` calls `beginClosing`, stops every run as before, answers 202 with
+`finishing` (`push`, `sync` or null) and asks the process to end (`onShutdown`, after
+`SHUTDOWN_DELAY_MS`) only once `settled()` resolves (work that begins meanwhile is waited for
+too). While it closes, `GET /health` carries `closing: { finishing, line, quitNow }`:
+`FINISHING_LINE` ("Finishing a push to GitHub; Forerunner quits when it is done.", "Finishing a
+sync with GitHub; ...") and `QUIT_NOW_LINE` ("Quitting now stops the push: your work stays on
+this computer, and your next Start pushes it.", "Quitting now stops the sync; Forerunner syncs
+again when it starts."); all three null once nothing is left. A push wins over a sync. The
+desktop shell's closing window shows them (apps.md, "Quit waits for a push or a sync"). A run
+that comes back after the session's stop with its push through (the stop gave the task back
+while Quit waited) ends the session as stopped (`sessionStopped` in the runner), never "moved
+while it ran"; its pushed result stays kept for the review the stop cut, which the next Start
+runs with no specialist call. The fake daemon answers `POST /shutdown` and carries `closing` the
+same way (`FakeDaemonState.finishing`). Tests: closing.test.ts; shutdown-route.test.ts
+"finishes a sync with GitHub under way first"; apps/ui/test/real-daemon.test.ts "Quit while the
+push is under way waits for it" (the push held at GitHub: `/shutdown`'s answer and `/health`
+say it, the process is asked to end only once GitHub let the push through, the pull request is
+open, nothing says the task moved or failed, and the next Start reviews it with no specialist
+call).
