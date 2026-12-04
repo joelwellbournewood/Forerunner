@@ -12555,6 +12555,22 @@ said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon.test.
 FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
 start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).
 
+The phone's plan card (sk-carried-nc W8j-pm5-phoneplan, 2026-12-04, never cut): the phone reads
+the card from the state service, which has no registry, credentials or learned estimates. When
+the intake files a plan card it keeps each task's figure on it as GET /inbox prices it then
+(`change_card.plan_figures`, task key to micro-USD; `IntakeDeps.planFigures`, wired in compose.ts
+to `planTaskViews` over `planEstimateUsdMicro` with the brief's GitHub sections, the same call
+server.ts makes; `planFiguresOf` leaves out the person's tasks and tasks with no figure). A
+failure keeps none. `storedPlanTaskViews(row, chfPerUsd)` (daemon/plan-tasks.ts) is that card's
+`planTasks` for such a reader: each task's kept figure (0 for the person's questions) with its
+CHF at the reader's rate, who the plan names, and nothing of where it runs or of notes (null). A
+card with no kept figures (filed before) gives null, as an older service. The desktop keeps
+pricing the card now (`planTaskViews`); the two differ only once a task closes between the
+filing and the reading and the learned estimates move. Tests: real-daemon.test.ts
+"sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's
+figure and the total the desktop's card says" (the stand-in's plan: the service view's
+`planTasks` estimates, rows and total equal GET /inbox's; before, the view had no `planTasks`).
+
 ### The stopped bar's kept sentence says what Continue does (W8g-sm2-monthkept, never cut)
 
 `monthKeptAtSentence` (daemon/start-words.ts, `GET /kill`'s `monthPause` for a stopped project

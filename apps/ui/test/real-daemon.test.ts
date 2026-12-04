@@ -104,6 +104,7 @@ import {
   settleSessions,
 } from "../../../packages/runtime/test/helpers.ts";
 import { openSqlite } from "../../../packages/state/src/db/sqlite.ts";
+import { humanRequestViews } from "../../../services/state-api/src/views.ts";
 import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
 import {
   type BenchOptions,
@@ -7129,6 +7130,41 @@ describe("the UI client against the real daemon: what the bench walks (phase E, 
   /** The task titles the plan card shows (the Inbox's own reading of the card). */
   const shownTasks = (card: { changeCard?: unknown } | undefined) =>
     (intakeCardOf(card?.changeCard)?.milestones ?? []).flatMap((m) => m.tasks.map((t) => t.title));
+
+  /**
+   * sk-carried-nc (W8j-pm5-phoneplan): the phone reads the plan card from the state service, which
+   * has no learned estimates. The daemon keeps on the card the figure each task had when it filed
+   * it (`plan_figures`), the one GET /inbox prices it at, and the service's view
+   * (`humanRequestViews`) carries those figures as the desktop's `planTasks` do, so the phone's card
+   * (`intakeCardTotal`, the desktop's own reading) says each task's CHF and the total the desktop's
+   * card says. Before, the service's view had no `planTasks` and the phone listed no task.
+   */
+  it("sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's figure and the total the desktop's card says", async () => {
+    const { card } = await planCard("Phone check");
+    const desk = intakeCardOf(card.changeCard);
+    if (!desk) throw new Error("not a plan card");
+    const deskTasks = card.planTasks ?? [];
+    expect(deskTasks.length).toBeGreaterThan(0);
+    const row = await rt.store.humanRequest.get(card.id);
+    if (!row) throw new Error("no card row");
+    const [phone] = await humanRequestViews(rt.store, [row], rt.chfPerUsd());
+    const tasks = [...desk.milestones.flatMap((m) => m.tasks), ...desk.looseTasks];
+    // Each task's figure, in CHF at the rate, is the desktop's.
+    expect(phone?.planTasks?.map((t) => [t.title, t.estimate])).toEqual(
+      deskTasks.map((t) => [t.title, t.estimate]),
+    );
+    const phoneShown = intakeCardTotal(
+      intakeCardOf(phone?.changeCard) as NonNullable<typeof desk>,
+      phone?.planTasks,
+    );
+    const deskShown = intakeCardTotal(desk, card.planTasks);
+    expect(tasks.map((t) => phoneShown.rowWords(t))).toEqual(
+      tasks.map((t) => deskShown.rowWords(t)),
+    );
+    expect(tasks.some((t) => phoneShown.rowWords(t) !== null)).toBe(true);
+    expect(phoneShown.totalWords).toBe(deskShown.totalWords);
+    expect(phoneShown.totalWords).toMatch(/^About CHF \d+\.\d\d for the \d+ tasks?\.$/);
+  });
 
   it("Change the plan with the stand-in: the new plan card shows the change the person typed", async () => {
     const { project, card, me } = await planCard("Changed by words");

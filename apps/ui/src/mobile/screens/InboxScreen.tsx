@@ -14,8 +14,15 @@ import {
   INPUT_CLASS,
   Loading,
 } from "../../components/ui.tsx";
+import {
+  intakeCardOf,
+  intakeCardTotal,
+  intakeDecisionLine,
+  intakeTotalLine,
+} from "../../lib/intake-card.ts";
 import { inAppText } from "../../lib/plain-words.ts";
 import { unlockChallengeOf } from "../../lib/runner-unlock.ts";
+import { specialistName } from "../../lib/task-actions.ts";
 import { relativeTime } from "../../lib/time.ts";
 import { sortMessages, sortRequests } from "../inbox-sort.ts";
 import { MobileController, needsYouOf, useMobileController, useMobileState } from "../store.tsx";
@@ -98,6 +105,45 @@ function choicesOf(request: HumanRequestView): Choice[] {
  */
 function takesText(request: HumanRequestView): boolean {
   return request.reply ? request.reply !== "none" : true;
+}
+
+/**
+ * sk-carried-nc (W8j-pm5-phoneplan): a plan card's plan, as the desktop's Inbox card reads it
+ * (`lib/intake-card.ts`, one helper for both): each task with who does it and what it costs, the
+ * total line and the decision line. The figures are the state service's `planTasks`, the ones the
+ * daemon priced the card at (`storedPlanTaskViews`). Before, the phone showed "Plan for ...: 2
+ * tasks" and the button, with no task, no figure and no decision.
+ */
+function PlanOfCard({ request }: { request: HumanRequestView }) {
+  const card = intakeCardOf(request.changeCard);
+  if (!card) return null;
+  const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
+  const { rowWords, totalWords } = intakeCardTotal(card, request.planTasks);
+  const decided = intakeDecisionLine(card);
+  return (
+    <section className="mt-2 space-y-1 text-sm" data-testid="m-plan" aria-label="The plan">
+      <ol className="list-decimal space-y-0.5 pl-5">
+        {tasks.map((t) => {
+          const person = t.specialist === "person";
+          const cost = rowWords(t);
+          return (
+            <li key={t.key ?? t.title} data-testid="m-plan-task">
+              {t.title}
+              <span className="text-neutral-600 dark:text-neutral-400">
+                {" · "}
+                {person
+                  ? "you: answer its questions"
+                  : (specialistName(t.specialist) ?? "the agent chooses who")}
+                {person ? "" : cost !== null ? ` · ${cost}` : " · cost not known"}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {totalWords ? <p data-testid="m-plan-total">{intakeTotalLine(card, totalWords)}</p> : null}
+      {decided ? <p data-testid="m-plan-decision">{decided}</p> : null}
+    </section>
+  );
 }
 
 function RequestCard({ request }: { request: HumanRequestView }) {
@@ -190,6 +236,7 @@ function RequestCard({ request }: { request: HumanRequestView }) {
           ))}
         </div>
       ) : null}
+      <PlanOfCard request={request} />
       {challenge ? (
         <UnlockCard
           request={request}

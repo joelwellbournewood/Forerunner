@@ -2007,6 +2007,9 @@ Inbox tab is the same n. A card that changes a setting, such as a higher monthly
 what it changes under **Details**. When the change is one the phone confirms with your
 fingerprint or face, the phone's card says so before you answer, and the prompt names the answer
 it sends, such as "Reject: Raise the monthly cap to CHF 250.00"; Cancel there sends nothing.
+A plan card on the phone lists the plan's tasks as the PC's does, each with who does it and
+about what it costs, then the total ("About CHF 0.23 for the 2 tasks.") and the decision it
+records, so you know what Approve and start writes before you press it.
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.

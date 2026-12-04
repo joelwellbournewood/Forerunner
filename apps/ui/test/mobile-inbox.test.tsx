@@ -15,11 +15,13 @@ import {
   BiometricRefusedError,
   WebCryptoSigner,
 } from "../src/api/state-signing.ts";
+import { intakeCardOf, intakeCardTotal } from "../src/lib/intake-card.ts";
 import { shellBiometric } from "../src/mobile/shell-bridge.ts";
 import { answerPromptText } from "../src/mobile/store.tsx";
 import { FAKE_REQUESTS } from "./fake-state-service.ts";
 import { createHarness, renderApp } from "./helpers.tsx";
 import {
+  ADMIN_TOKEN,
   createMobileHarness,
   type MobileHarness,
   postedCalls,
@@ -830,4 +832,131 @@ describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends
     const long = { ...cap, title: `${"A very long question ".repeat(20)}?` };
     expect(answerPromptText(long, "x".repeat(300)).length).toBeLessThanOrEqual(200);
   });
+});
+
+/**
+ * sk-carried-nc (W8j-pm5-phoneplan, never cut: the phone's plan card no longer said what it writes
+ * or what it costs). At d639a9e5 the phone showed 'Plan for "Phone check": 2 tasks', "Nothing is
+ * written until you approve it." and the button, with no task, no figure and no decision, while
+ * the desktop's card lists each task with its figure, the total and the decision. The phone's card
+ * drew only the view's details, and the state service's view of a plan card has none: the desktop
+ * draws the plan from the change card. The phone now reads the plan with the desktop's helper
+ * (`lib/intake-card.ts`), and the service's view carries each task's figure as the daemon priced
+ * the card when it filed it (`plan_figures`, `storedPlanTaskViews`), never the plan's own guess.
+ */
+describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, the total and the decision (W8j-pm5-phoneplan)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+  });
+
+  const plan: HumanRequestView = {
+    id: "req_plan",
+    projectId: "proj_pharma",
+    projectName: "Phone check",
+    taskId: null,
+    taskTitle: null,
+    sessionId: "sess_plan",
+    kind: "approval",
+    why: 'Intake for "Phone check": 0 milestones, 2 tasks, 2 docs and a first-session plan of 2 tasks.',
+    steps: ["Docs: README.md, docs/decisions/0001-phone-check.md"],
+    options: ["Approve and start", "Change the plan", "Reject"],
+    blocking: true,
+    risk: "medium",
+    changeCard: {
+      key: "intake:proj_pharma",
+      project_id: "proj_pharma",
+      docs_target: "workspace",
+      cost_usd_micro: 12_000,
+      applied_at: null,
+      // What the daemon priced each task at when it filed the card (the desktop's figures then).
+      plan_figures: { check: 137_500, readme: 150_000 },
+      proposal: {
+        plan: {
+          reason: "planned from the brief",
+          milestones: [],
+          tasks: [
+            {
+              key: "check",
+              title: "Check the page loads",
+              outcome: "it loads",
+              acceptanceCriteria: [],
+              priority: "medium",
+              dependsOn: [],
+              specialist: "tester",
+            },
+            {
+              key: "readme",
+              title: "Write the README",
+              outcome: "a README",
+              acceptanceCriteria: [],
+              priority: "low",
+              dependsOn: [],
+              specialist: "writer",
+            },
+          ],
+        },
+        docs: {
+          "README.md": "# Phone check\n",
+          "docs/decisions/0001-phone-check.md":
+            "# 1. Phone check\n\nDecision: Keep the page plain HTML with no build step.\n",
+        },
+        firstSession: {
+          summary: "Check first.",
+          // The plan's own bounded guess: never a figure the card shows (BA-6).
+          items: [
+            { key: "check", estimateUsdMicro: 400_000 },
+            { key: "readme", estimateUsdMicro: 300_000 },
+          ],
+        },
+      },
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-10-20T08:00:00.000Z",
+    version: 1,
+  };
+
+  it("at 375 px: each task's title, who does it and its CHF, the total and the decision, as the desktop's card says them", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const h = await createMobileHarness();
+    h.service.state.requests.unshift(structuredClone(plan));
+    renderMobile("/inbox", h);
+    const cards = await screen.findAllByTestId("m-request");
+    const card = cards.find((c) => c.getAttribute("data-request-id") === "req_plan") as HTMLElement;
+    expect(within(card).getByTestId("m-request-title")).toHaveTextContent(
+      'Plan for "Phone check": 2 tasks',
+    );
+    // The desktop's card at the service's rate (0.80): about CHF 0.11 and 0.12, CHF 0.23 in all.
+    expect(
+      within(card)
+        .getAllByTestId("m-plan-task")
+        .map((t) => t.textContent),
+    ).toEqual([
+      "Check the page loads · tester · about CHF 0.11",
+      "Write the README · writer · about CHF 0.12",
+    ]);
+    expect(within(card).getByTestId("m-plan-total")).toHaveTextContent(
+      "About CHF 0.23 for the 2 tasks.",
+    );
+    expect(within(card).getByTestId("m-plan-decision")).toHaveTextContent(
+      "Decision: Keep the page plain HTML with no build step.",
+    );
+    // The plan's own guess (CHF 0.32 and 0.24) is not a figure the card shows.
+    expect(card.textContent ?? "").not.toMatch(/0\.32|0\.24|0\.56/);
+    // The same tasks and figures the desktop's helper reads from the same view.
+    const view = intakeCardOf(plan.changeCard);
+    const body = (await (
+      await h.service.app.request("/requests/req_plan", {
+        headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      })
+    ).json()) as HumanRequestView;
+    expect(body.planTasks?.map((t) => [t.title, t.estimate?.chfMicro])).toEqual([
+      ["Check the page loads", 110_000],
+      ["Write the README", 120_000],
+    ]);
+    expect(view && intakeCardTotal(view, body.planTasks).totalWords).toBe(
+      "About CHF 0.23 for the 2 tasks.",
+    );
+  }, 20_000);
 });

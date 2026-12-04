@@ -641,6 +641,13 @@ export interface IntakeDeps {
     project: ProjectRow,
   ) => Promise<{ announced: AnnouncedWork[]; merged: MergedWork[] } | null>;
   /**
+   * sk-carried-nc (W8j-pm5-phoneplan): each plan task's figure as the Inbox prices the card
+   * (`planTaskViews` over the learned estimates; `planFiguresOf`), kept on the card as
+   * `plan_figures` so the phone (the state service, which has no learned estimates) shows the
+   * figures the desktop shows. Absent, or a failure: none kept.
+   */
+  planFigures?: (card: JsonObject, project: ProjectRow) => Promise<Record<string, number>>;
+  /**
    * "Approve and start" (design §3.3): the approved plan's first session starts (or queues)
    * through the daemon's scheduler. Absent in a one-shot: the plan is written, nothing starts.
    */
@@ -1999,6 +2006,15 @@ export class IntakeService {
     // W15B-02: the creation's Undo may have come while the model drafted (the call made is not
     // given back): read again right before the card is filed, so a removed project gets none.
     refuseRemoved(await store.project.mustGet(project.id));
+    // sk-carried-nc (W8j-pm5-phoneplan): the figures the desktop's card shows, kept for the phone.
+    const planFigures = this.deps.planFigures
+      ? await this.deps
+          .planFigures(
+            { key: intakeKey(project.id), proposal: proposal as unknown as JsonValue },
+            project,
+          )
+          .catch(() => null)
+      : null;
     const row = await store.humanRequest.insert({
       human_id: this.deps.human.id,
       project_id: project.id,
@@ -2055,6 +2071,7 @@ export class IntakeService {
         // card names no place documents go (the review of the fix: the Inbox said "the docs go to
         // the project's repository as a pull request" for a plan that writes none).
         ...(planOnly ? { plan_only: true } : { docs_target: repo ? "repository" : "workspace" }),
+        ...(planFigures && Object.keys(planFigures).length ? { plan_figures: planFigures } : {}),
         applied_at: null,
       },
       author_agent: this.deps.agent.id,

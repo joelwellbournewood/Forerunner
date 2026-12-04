@@ -1192,3 +1192,101 @@ describe("sk-carried-nc: the phone's Updates say what the desktop's say now (W8j
     expect((await phoneUpdate(crash.id))?.action).toBeUndefined();
   });
 });
+
+/**
+ * sk-carried-nc (W8j-pm5-phoneplan, never cut): the phone's plan card showed a count of tasks and
+ * the button, with no task, no figure and no decision, because the service's view of a plan card
+ * had empty details and no `planTasks` (the desktop draws the plan from the change card, with the
+ * daemon's `planTasks`). The view now carries each task with the figure the daemon priced the card
+ * at when it filed it (`change_card.plan_figures`), in CHF at the service's rate; never the plan's
+ * own bounded guess (BA-6).
+ */
+describe("sk-carried-nc: the state service's plan card carries each task's figure (W8j-pm5-phoneplan)", () => {
+  let h: Harness;
+  let phone: DeviceClient;
+  beforeEach(async () => {
+    h = await harness();
+    phone = await h.pairDevice(h.seed.ada.id);
+  });
+  afterEach(() => h.close());
+
+  const planCard = (figures: Record<string, number> | null) => ({
+    key: `intake:${h.seed.project.id}`,
+    project_id: h.seed.project.id,
+    docs_target: "workspace",
+    applied_at: null,
+    ...(figures ? { plan_figures: figures } : {}),
+    proposal: {
+      plan: {
+        reason: "planned from the brief",
+        milestones: [],
+        tasks: [
+          { key: "check", title: "Check the page loads", specialist: "tester", dependsOn: [] },
+          { key: "readme", title: "Write the README", specialist: "writer", dependsOn: [] },
+          { key: "ask", title: "Answer the questions", specialist: "person", dependsOn: [] },
+        ],
+      },
+      docs: { "docs/decisions/0001-phone-check.md": "Decision: Keep it plain HTML.\n" },
+      firstSession: {
+        summary: "Check first.",
+        items: [
+          { key: "check", estimateUsdMicro: 400_000 },
+          { key: "readme", estimateUsdMicro: 300_000 },
+        ],
+      },
+    },
+  });
+
+  it("GET /requests/:id and GET /inbox at a ledger rate of 1.25: each task's title and its figure in CHF at the rate; the person's costs nothing", async () => {
+    await h.store.costLedger.record({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "api",
+      usd_micro: 100_000,
+      chf_micro: 125_000,
+      rate_chf_per_usd: 1.25,
+      model: "fake-haiku",
+    });
+    const row = await h.store.humanRequest.insert({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "approval",
+      why: 'Intake for "Phone check": 0 milestones, 3 tasks, 1 doc and a first-session plan of 2 tasks.',
+      steps: [],
+      options: ["Approve and start", "Change the plan", "Reject"],
+      blocking: true,
+      risk: "medium",
+      change_card: planCard({ check: 137_500, readme: 150_000 }) as never,
+    });
+    const expected = [
+      ["Check the page loads", { usdMicro: 137_500, chfMicro: 171_875 }],
+      ["Write the README", { usdMicro: 150_000, chfMicro: 187_500 }],
+      ["Answer the questions", { usdMicro: 0, chfMicro: 0 }],
+    ];
+    const one = await json<{ planTasks?: { title: string; estimate: unknown }[] }>(
+      await phone.get(`/requests/${row.id}`),
+    );
+    expect(one.planTasks?.map((t) => [t.title, t.estimate])).toEqual(expected);
+    const inbox = await json<{
+      requests: { id: string; planTasks?: { title: string; estimate: unknown }[] }[];
+    }>(await phone.get("/inbox"));
+    const fromInbox = inbox.requests.find((r) => r.id === row.id);
+    expect(fromInbox?.planTasks?.map((t) => [t.title, t.estimate])).toEqual(expected);
+  });
+
+  it("a plan card filed with no figures (before they were kept) carries no planTasks", async () => {
+    const old = await h.store.humanRequest.insert({
+      human_id: h.seed.ada.id,
+      project_id: h.seed.project.id,
+      kind: "approval",
+      why: "Intake",
+      steps: [],
+      options: ["Approve and start", "Change the plan", "Reject"],
+      blocking: true,
+      risk: "medium",
+      change_card: planCard(null) as never,
+    });
+    const one = await json<{ planTasks?: unknown }>(await phone.get(`/requests/${old.id}`));
+    expect(one.planTasks).toBeUndefined();
+  });
+});

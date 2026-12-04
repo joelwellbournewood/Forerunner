@@ -84,6 +84,7 @@ import {
   REVIEW_VERDICTS,
   type ReviewVerdict,
   type StateStore,
+  type TaskRow,
 } from "@forerunner/state";
 import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import {
@@ -119,7 +120,7 @@ import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcem
 import { KillSwitch } from "../enforcement/killswitch.ts";
 import type { CapDecision, CapScope, CapsBilling, CapsPort } from "../enforcement/ports.ts";
 import { TokenIssuer } from "../enforcement/token.ts";
-import { EstimateModel, githubSectionsTokens } from "../estimates/model.ts";
+import { EstimateModel, githubSectionsTokens, planEstimateUsdMicro } from "../estimates/model.ts";
 import { HumanRequestExtensionApprovals } from "../extensions/approvals.ts";
 import { catalogUrlFromEnv, ExtensionCatalog, loadBuiltinCatalog } from "../extensions/catalog.ts";
 import { ExtensionGate, GatedEnforcementHooks } from "../extensions/gate.ts";
@@ -507,6 +508,7 @@ import {
 } from "./identity.ts";
 import { type JoinDeps, joinRefusal, togetherJoinRefusal } from "./join-preview.ts";
 import { oversizedWarning } from "./oversize-view.ts";
+import { planFiguresOf, planTaskViews } from "./plan-tasks.ts";
 import { isIntakeSession } from "./project-status.ts";
 import { ProjectPullRequests } from "./pull-requests.ts";
 import { changeNotAppliedWords } from "./request-words.ts";
@@ -3797,6 +3799,26 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     projectCeiling: (settings) => criticSettingsOf(settings).ceiling,
     billingSourceId,
     modelConfig: () => modelConfig.get(),
+    // sk-carried-nc (W8j-pm5-phoneplan): each task's figure as GET /inbox prices the card (the
+    // learned estimate with the brief's GitHub sections), kept on the card for the phone, whose
+    // state service has no learned estimates.
+    planFigures: async (card, project) => {
+      await refreshEstimates();
+      return planFiguresOf(
+        await planTaskViews(
+          { change_card: card, project_id: project.id, status: "open" },
+          {
+            has: () => true,
+            forTask: async () => null,
+            estimate: {
+              project,
+              of: (t) =>
+                planEstimateUsdMicro(estimates, t as TaskRow, null, githubTokensNow(project.id)),
+            },
+          },
+        ),
+      );
+    },
     prompt: registry.principals.get("project-manager")?.prompt,
     maxEffort: registry.principals.get("project-manager")?.max_effort,
     promptVersion: registry.principals.get("project-manager")?.promptVersion,

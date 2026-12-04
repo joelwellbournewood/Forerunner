@@ -9,6 +9,7 @@ import type {
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
 import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
+import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
 import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
 import { priorityLevel } from "@forerunner/runtime/priority";
@@ -192,10 +193,17 @@ type RequestContext = Parameters<typeof requestView>[3];
  * (`requestContexts`: the task's status, what waits on it, the record's place). What only the
  * daemon knows (whether a session runs now) is absent, so an option that prepares work is worded
  * as with no session running.
+ *
+ * sk-carried-nc (W8j-pm5-phoneplan): an open plan card carries `planTasks` as the desktop's does,
+ * so the phone lists each task with its figure and the total: the figures the daemon priced the
+ * card at when it filed it (`storedPlanTaskViews`), in CHF at `rate`. Before, the view's details
+ * were empty (the desktop draws the plan from the change card), and the phone showed a count of
+ * tasks with no task, no figure and no decision.
  */
 export async function humanRequestViews(
   store: StateStore,
   rows: readonly HumanRequestRow[],
+  rate: number,
 ): Promise<HumanRequestViewType[]> {
   const contexts = await requestContexts(store, rows);
   return rows.map((r) => {
@@ -203,7 +211,9 @@ export async function humanRequestViews(
       projectName: null,
       taskTitle: null,
     };
-    return humanRequestView(r, projectName, taskTitle, rest);
+    const view = humanRequestView(r, projectName, taskTitle, rest);
+    const planTasks = storedPlanTaskViews(r, rate);
+    return planTasks ? { ...view, planTasks } : view;
   });
 }
 

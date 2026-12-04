@@ -4570,3 +4570,20 @@ Fixup (review of w8j-plain-words, 2026-12-04):
   e2e/mobile-inbox.spec.ts reads "Reject: ..." then "Approve: ..." in the dialog. Changed for the
   design: the two refusal cases ("candidate 1") read "Approve: Raise the monthly cap to CHF
   250.00" where they read "Confirm: ...?".
+
+- **W8j-pm5-phoneplan (the phone's plan card said nothing of what it writes or costs).** The
+  phone's card drew only the view's details, and a plan card has none (the desktop draws the plan
+  from the change card), so it showed 'Plan for "Phone check": 2 tasks', "Nothing is written
+  until you approve it." and the button. The plan card's reading moved from
+  `pages/InboxPage.tsx` to `lib/intake-card.ts` (`intakeCardOf`, `intakeCardTotal`,
+  `intakeTotalLine`, `intakeDecisionLine`, `planTaskOf`, `isDecisionDoc`; InboxPage re-exports
+  the first four for the cases that import them from there). The phone's `RequestCard`
+  (`mobile/screens/InboxScreen.tsx`) renders `PlanOfCard` from it: each task as "title · who ·
+  about CHF x" (`m-plan-task`; "you: answer its questions" for the person's, "cost not known"
+  without a figure), the total line (`m-plan-total`) and the decision line (`m-plan-decision`).
+  The figures are the state service's `planTasks` (state-service.md), the ones the daemon priced
+  the card at. The fake state service gives the same (`storedPlanTaskViews` at its
+  `chfPerUsd`, 0.80 when unset). Tests: test/mobile-inbox.test.tsx "sk-carried-nc: the phone's
+  plan card lists the tasks, their figures, the total and the decision" (at 375 px: two tasks
+  about CHF 0.11 and 0.12, "About CHF 0.23 for the 2 tasks.", the decision line, never the
+  plan's own guess; and GET /requests/:id's `planTasks`).
