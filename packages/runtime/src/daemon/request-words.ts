@@ -1845,6 +1845,36 @@ function genericCard(
   // yes/no answer reads either case (`isYes`, `acceptsAnswer`). Yes says what Yes does: the
   // card's body, the question's second sentence, already says what the change means (W15-76:
   // before, Yes repeated that body cut with "…").
+  // w8j-plain-words (W8i-mb-capbuttons): a high-risk change (the monthly cap, a capability)
+  // waits for an approval in the app (`needs_device`); its stored options "approve on device"
+  // and "reject" showed as buttons in lower case with no line. They say "Approve" and "Reject",
+  // which its readers take (`approvalOf`, the two-option words of `acceptsAnswer`).
+  if (
+    isRecord(r.change_card) &&
+    r.change_card.decision === "needs_device" &&
+    labels.length === 2 &&
+    /^approve on device$/i.test(labels[0] ?? "") &&
+    /^reject$/i.test(labels[1] ?? "")
+  ) {
+    choices.splice(
+      0,
+      2,
+      {
+        label: "Approve",
+        explain: "Makes the change now.",
+        tone: "primary",
+        confirm: null,
+        input: null,
+      },
+      {
+        label: "Reject",
+        explain: "Nothing changes.",
+        tone: "secondary",
+        confirm: null,
+        input: null,
+      },
+    );
+  }
   if (
     ask &&
     labels.length === 2 &&

@@ -46891,3 +46891,74 @@ describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8
     }
   }, 60_000);
 });
+
+/**
+ * w8j-plain-words, wave 8 (W8i-mb-capbuttons; design section 5: plain button words, sentence
+ * case, each saying what it does): the monthly cap raised from Settings waits for an approval in
+ * the app, and its Inbox card showed the stored options as buttons, "approve on device" and
+ * "reject", in lower case with no line. It says "Approve" ("Makes the change now.") and "Reject"
+ * ("Nothing changes."); a click on Approve in the Inbox raises the cap, and Reject on a second
+ * one changes nothing.
+ */
+describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Reject (W8i-mb-capbuttons)", () => {
+  it("POST /commands/execute budget.set month: the Inbox card's buttons are Approve and Reject with their lines; Approve raises the cap, Reject changes nothing", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-capbuttons-"));
+    const env = { FORERUNNER_HOME: home };
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { env, dirs: appDirs({ env }), stateUrl: `sqlite:${join(home, "state.sqlite")}` },
+    );
+    try {
+      const me = await client.me();
+      const card = async (id: string) =>
+        (await client.inbox(me.id)).requests.find((r) => r.id === id);
+      const cap = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 250 } }],
+        wordsUsed: "Settings: Monthly spending cap to 250",
+        source: "ui",
+      });
+      expect(cap).toMatchObject({ status: "pending", decision: "needs_device" });
+      const open = await card(cap.pendingId ?? "");
+      // Before: [{ label: "approve on device", explain: null }, { label: "reject", ... }].
+      expect(
+        (open?.choices ?? []).map((c) => ({ label: c.label, explain: c.explain, tone: c.tone })),
+      ).toEqual([
+        { label: "Approve", explain: "Makes the change now.", tone: "primary" },
+        { label: "Reject", explain: "Nothing changes.", tone: "secondary" },
+      ]);
+      await client.answerRequest(open?.id ?? "", {
+        version: open?.version ?? 0,
+        answer: "Approve",
+      });
+      await eventually(
+        async () =>
+          /^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/.test(
+            (await card(open?.id ?? ""))?.outcome ?? "",
+          ),
+        "the Approve in the Inbox raised the monthly cap",
+        async () => (await card(open?.id ?? ""))?.outcome ?? "(no line)",
+        15_000,
+      );
+
+      const again = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 400 } }],
+        wordsUsed: "Settings: Monthly spending cap to 400",
+        source: "ui",
+      });
+      const second = await card(again.pendingId ?? "");
+      await client.answerRequest(second?.id ?? "", {
+        version: second?.version ?? 0,
+        answer: "Reject",
+      });
+      await eventually(
+        async () => (await card(second?.id ?? ""))?.outcome === "You said no; nothing changed.",
+        "the Reject in the Inbox changed nothing",
+        async () => (await card(second?.id ?? ""))?.outcome ?? "(no line)",
+        15_000,
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

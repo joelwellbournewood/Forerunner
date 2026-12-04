@@ -14080,3 +14080,15 @@ record" (the commit subject), person-questions-daemon.test.ts "w8j-plain-words, 
 ask_person tells the model in words" (the exact text), signoff-answer.test.ts "revise: ...",
 redo-minor-b-w8i.test.ts (no `(request ${` line left in the card modules) and
 tests/e2e/scenarios/phase7-gate.integration.test.ts (the Updates view before and after adopt).
+
+**The monthly cap's Inbox card says Approve and Reject (W8i-mb-capbuttons).** A high-risk change
+from Settings, Chat or the phone (the monthly cap raised, a capability) waits for an approval in
+the app (`needs_device`), and the executor stores its options as "approve on device" and
+"reject". The card's words (`genericCard`, request-words.ts) showed them as the buttons, in lower
+case with no line. They now read "Approve" ("Makes the change now.", primary) and "Reject"
+("Nothing changes."), as a `needs_yes` card's Yes and No do; the stored options are unchanged, and
+the answer "Approve" or "Reject" is read by `approvalOf` (`YES_RE` takes "approve") and by the
+two-option words of `acceptsAnswer`. The phone, which now reads the daemon's `requestView`, shows
+the same buttons. Test: real-daemon.test.ts "w8j-plain-words, wave 8: the monthly cap's card says
+Approve and Reject" (`budget.set` month 250 from Settings: the buttons and lines; Approve raises
+the cap; a second at 400 answered Reject says "You said no; nothing changed.").
