@@ -45471,6 +45471,75 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
       await second.rt.close();
     }
   }, 120_000);
+
+  // fixup-w8j-start-truth (review blocking 1, validation rule 3). The Start dialog asks the start
+  // check with the CHF typed (`GET /projects/:id/start-check?budgetChfMicro=`) each time the
+  // figure changes, and shows the plan, the work left for later and the larger task from the
+  // answer. Through the client against the real daemon at a rate other than 0.80: the session
+  // budget is the CHF typed at today's rate, and the plan is sized with it. A task that fits the
+  // work of CHF 8.00 but not that of the CHF 5.00 default runs only when CHF 8.00 is asked; the
+  // query name or its handling drifting on the daemon would size the dialog with the default.
+  it.each([
+    [1.25, 6_400_000, 4_000_000],
+    [0.7, 11_428_571, 7_142_857],
+  ])(
+    "GET start-check with budgetChfMicro (CHF 8.00) at %s: the session budget is CHF 8.00 (USD %i), and a task larger than the work of the CHF 5.00 default (USD %i) runs in it",
+    async (rate, usd8, usd5) => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-st-chf-check-"));
+      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+      const { rt, client } = await compose(home, clock, rate, []);
+      try {
+        const project = await client.createProject({ name: "Quote page", goal: "A note" });
+        const task = await addReady(client, project.id, "Write the long page");
+        // The project's default (CHF 5.00) and the CHF typed, each at today's rate.
+        const byDefault = await client.startCheck(project.id);
+        expect(byDefault.sessionBudget).toEqual({ usdMicro: usd5, chfMicro: 5_000_000 });
+        const typed = await client.startCheck(project.id, { budgetChfMicro: CHF_8 });
+        expect(typed.sessionBudget).toEqual({ usdMicro: usd8, chfMicro: CHF_8 });
+        const work5 = byDefault.workBudget.usdMicro;
+        const work8 = typed.workBudget.usdMicro;
+        expect(work5).toBeLessThan(work8);
+        // Setup, not under test: the task's own estimate sits between the two work budgets (its
+        // price is that estimate plus its review part, read from the check itself).
+        const priceOf = (check: Awaited<ReturnType<DaemonClient["startCheck"]>>) =>
+          [...check.runnable, ...check.overBudget].find((t) => t.taskId === task.id)?.estimate
+            .usdMicro ??
+          (check.oversized?.taskId === task.id ? check.oversized.estimate.usdMicro : undefined);
+        await rt.store.task.patch(task.id, { est_cost_usd_micro: 1 });
+        const small = priceOf(await client.startCheck(project.id, { budgetChfMicro: CHF_8 }));
+        if (small === undefined) throw new Error("the check does not price the task");
+        const between = Math.floor((work5 + work8) / 2);
+        await rt.store.task.patch(task.id, { est_cost_usd_micro: between - (small - 1) });
+        // With the CHF typed, it is the plan; nothing is left out or larger than the work.
+        const fits = await client.startCheck(project.id, { budgetChfMicro: CHF_8 });
+        const price = priceOf(fits) ?? 0;
+        expect(price, `price ${price} between ${work5} and ${work8}`).toBeGreaterThan(work5);
+        expect(price).toBeLessThanOrEqual(work8);
+        expect(fits.sessionBudget).toEqual({ usdMicro: usd8, chfMicro: CHF_8 });
+        expect(fits.runnable.map((t) => t.title)).toEqual(["Write the long page"]);
+        expect(fits.overBudget).toEqual([]);
+        expect(fits.oversized).toBeNull();
+        // With the default, it is larger than the work: the dialog says so beside its Start.
+        const without = await client.startCheck(project.id);
+        expect(without.sessionBudget).toEqual({ usdMicro: usd5, chfMicro: 5_000_000 });
+        expect(without.runnable).toEqual([]);
+        expect(without.oversized?.taskId).toBe(task.id);
+        // The CHF typed wins over a USD figure an older caller sends beside it.
+        const both = await client.startCheck(project.id, {
+          budgetChfMicro: CHF_8,
+          budgetUsdMicro: 1_000_000,
+        });
+        expect(both.sessionBudget).toEqual({ usdMicro: usd8, chfMicro: CHF_8 });
+        expect(both.runnable.map((t) => t.taskId)).toEqual([task.id]);
+        // Nothing started: a check costs nothing and runs nothing.
+        expect(await rt.store.session.list({ project_id: project.id } as never)).toEqual([]);
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    },
+    60_000,
+  );
 });
 
 // w8j-start-truth, wave 8 (W8i-mb-alldone). A Start pressed while a session runs waits its turn;

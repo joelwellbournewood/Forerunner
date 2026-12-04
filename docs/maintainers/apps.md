@@ -4302,7 +4302,12 @@ boundary:
   d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
   start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session
   runs on USD 4.00 / CHF 5.00), and the browser test e2e/session.spec.ts "start a session from
-  the project page ..." (the typed CHF 4 goes as `budgetChfMicro: 4_000_000`, no USD).
+  the project page ..." (the typed CHF 4 goes as `budgetChfMicro: 4_000_000`, no USD). The start
+  check the dialog asks: start-truth-w8j.test.tsx "the Start dialog sizes its plan with the CHF
+  typed" (at the fake's 1.25 the default shows the larger-task note; with 8 typed the query
+  carries `budgetChfMicro=8000000` and no USD, and the plan runs the task), with its real-daemon
+  twin "GET start-check with budgetChfMicro (CHF 8.00) at …" in real-daemon.test.ts
+  (fixup-w8j-start-truth, validation rule 3).
 - apps/ui/src/pages/project/SummaryTab.tsx and src/lib/use-async.ts `useReloadOnChange`
   (W8i-f3-doubleread): the Overview reads its summary (Last result, Next), its pull request list
   and the 'On GitHub' block once each when it opens. Before, each had an effect that called

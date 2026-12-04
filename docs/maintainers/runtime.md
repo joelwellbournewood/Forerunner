@@ -12964,7 +12964,13 @@ restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
   (daemon/views.ts) give the session view's `budgetCap`, the run bar's `waitBlock.budgetLeft` and
   Continue's `budgetLeft` from the CHF column (the CHF set less the spend at the day's rate).
 - GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
-  the same way. `StartSessionBody.budgetChfMicro` (daemon/api-types.ts) is the new field.
+  the same way (`budgetChfMicro` wins when both come). `StartSessionBody.budgetChfMicro`
+  (daemon/api-types.ts) is the new field. Its real-daemon case (fixup-w8j-start-truth, validation
+  rule 3): real-daemon.test.ts "GET start-check with budgetChfMicro (CHF 8.00) at …", at 1.25 and
+  0.70 through the UI's client: the session budget is CHF 8.00 at the day's rate (USD 6.40 /
+  11.43), a task larger than the work of the CHF 5.00 default is the plan with it and the
+  dialog's larger task without it, and a USD figure sent beside the CHF is ignored. It fails when
+  the route reads another query name.
 Tests (all fail on the base): real-daemon.test.ts "w8j-start-truth, wave 8: a session's budget is
 the CHF typed, at the rate of the day it runs": kept at 0.80 with CHF 8.00, started after a restart
 at 1.25 (row USD 6.40 / CHF 8.00, session view `budgetCap`, started line "CHF 8.00") and then read at
