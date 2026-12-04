@@ -1153,3 +1153,34 @@
 - Saved runW8-W8j-fix-w8j-plain-words.json. Validation in report: check 6925/7 skip, UI 2181, integration 30, e2e 28, Playwright 48, cargo 165.
 - route-w8j-plain-rest.cjs main section (tag "(w8j-plain-words rest)"): sk-w8j-carried now 41 items, 6 never cut (new NC: W8j-fxpw-phoneinbox (phone shows stale Update bodies), W8j-fxpw-docslag (Done line undercounts docs PR ~1 min)); major W8j-fxpw-approvalsraw; 22 carried; 9 new minor. F: W8j-fxpw-opensvague, W8j-fxpw-notes. G: W8j-fxpw-changelog. Never-cut list 100, phaseG 49. Backups *.bak-plainrest; ran twice; md5 identical.
 - merge-5 draft updated: nothingran reachable only via a queued Start (POST /sessions 400 otherwise); stalerun expects RUN_NOT_KNOWN.
+
+## Check-in 110 (17:21 UTC, 4 Dec)
+- Origin unchanged 9f0d2587. review:w8j-plain-words still running (its suites; flock pnpm check at 17:13). WIP empty. Journal copied. No usage reading in the latest events.
+- Security check of the plan-file backup branch (the repository is PUBLIC): scanned the whole backup tree (27985 files) for the real secret values (FORERUNNER_ANTHROPIC_API_KEY, FORERUNNER_TEST_GITHUB_TOKEN, GH_TOKEN, GITHUB_TOKEN; values never printed). Only hit: live2-result.json contains the environment's GH_TOKEN, which is a 14-letter lowercase placeholder word (the proxy injects the real credential), not a token. 17 bench vaults decrypted (counts only): 11 github_token entries, none equal to any real value; all 11 are the stand-in GitHub's own minted tokens (10 match their bench's githost.json, 1 the paired bench's). No real secret in the backup.
+- Hardened backup-plan-files.sh (scratchpad; backup *.bak-guard): refuses to push if a real secret value or a vault key file is staged; no longer copies bench homes, browser profiles or vault files. Test run pushed 45f415b2.
+- 17:45 Plan change: the running W8j workflow (task w1m1c0ioi, script .claude/worktrees/_wf-scripts/forerunner-phase-e6-W8j.js, noMerge false, sequential) runs its own final Merge phase (merge:wave43) in the main checkout after plain-words' review/fixup, as W8i's merge:wave42 did. So NO separate merge-5 (it would collide). merge:wave43 runs check, integration, e2e, live dry runs, injection, unit+UI (CI env), UI suite, Playwright, cargo; not the services' tests, approvals-web, the old-store money check or the walks. Those go to a post-merge check workflow: /tmp/frbench/postmerge-5-draft.js (fill HEAD with merge:wave43's pushed head; scratch worktrees only). merge-5-draft.js is retired.
+- SK plan: skills-area-plan.json (skills-run, skills-find, skills-agents, sk-w8j-carried) + helpers-area-plan.json (helpers-core 12 items/9 never cut, helpers-visible 10) per D10 addenda 2-3. SK sub_run order per helpers plan: skills-run, skills-find, skills-agents, helpers-core, helpers-visible; then sk-w8j-carried. Both plans were made on old bases (e156a1d / be996f5): every line number must be re-found.
+
+## 17:35 UTC, check-in 110 closed
+- review:w8j-plain-words still running (13 started, 11 results). Origin 9f0d2587.
+- Dashboard v246 published (Right-now: wave merges part 5 itself, then post-merge checks; SK being prepared; backup security note). Footer starts "Updated 4 December 2026, 17:35 UTC."
+- Check-in 111 scheduled for 18:13 (trig_01Emdc8wvtAvRr4hoApK2yGV).
+- Next: SK placement script (/tmp/frbench/place-sk-areas.cjs), applying the helpers plan's 19 skills_plan_changes.
+
+## 17:36 UTC, SK prepared (not launched)
+- /tmp/frbench/place-sk-areas.cjs (tag "(SK)", backups *.bak-skplace, run twice, md5 identical): sub_run SK, wave 44 (fix 49660+i, review +10, fixup +20, merge 49690; UI 3260+i), sequential, 7 areas:
+  sk-carried-nc 16 (6 never cut, 1 major, money and Quit), skills-run 13 (6 nc), skills-find 12 (2 nc), skills-agents 10 (1 nc), helpers-core 12 (9 nc), helpers-visible 10, sk-carried-rest 25.
+  Skills areas carry helpers_plan_changes (the helpers plan's 19 amendments, area-specific plus plan-wide). phaseE.json shared_files_sk holds both plans' rules. 98 triage entries tagged (SK).
+- Why sk-carried-nc first: never-cut items first (money: spent CHF rebuilt at today's rate; Merge+Quit false record; a stale sentence on the phone). Why sequential, not parallel: usage is the binding limit (92%), so two streams would only reach the line sooner.
+- Re-run place-sk-areas.cjs after any later routing into sk-w8j-carried (it re-splits automatically).
+- Generator: node /tmp/frbench/build-sk-args.cjs <base sha> "<base note>" -> .claude/worktrees/_wf-scripts/forerunner-phase-e6-SK.js (currently generated with TESTBASE: regenerate before launch).
+- Launch after merge:wave43 and postmerge-5. Merge each SK area myself as soon as its review/fixup is done (with Postgres for skills-agents' migration 0014; injection skill/helper channels; no Docker here).
+
+## 18:25 UTC, check-in 111
+- review:w8j-plain-words: fix-needed (B1 phone nav badge count; B2 phone change card raw block). Saved runW8-W8j-review-w8j-plain-words.json. 18 claims checked (phoneraw false; the rest hold).
+- fixup:w8j-plain-words running: B1 and B2 committed at 96ad2411 (backed up to claude/nifty-knuth-f9udt0-backup/w8j-plain-words-fixup-wip); validation running. WIP patch empty.
+- REVIEW SECTION added to route-w8j-plain-rest.cjs (tag "(w8j-plain-words review rest)"; backups *.bak-plainreview; run twice, md5 identical): never cut into sk-w8j-carried: W8j-rvpw-crashrunning (after a hard crash, header/Last result/task line/'Open running session' still say running), -stalerealcase, -floorpaths (money: three Start readers not on the CHF-first helper), -appliedcap (money test). Minor: -stateapiself, -takeoutopens, -nullproject, -questionsperiod. F: -phonereal, -closexwalk, -prwordwalk, -handoverrow. sk-w8j-carried now 49 items, 10 never cut; never-cut list 104.
+- place-sk-areas.cjs re-run: sk-carried-nc 20 (10 never cut), sk-carried-rest 29. Both scripts together stable (md5).
+- postmerge-5-draft.js: added the fix-up's B1/B2 phone checks through the real state-api, and a record-only look at the hard-crash case.
+- Usage: no newer reading (rate_limit_event page empty).
+- Next: fixup result -> FIXUP SECTION; merge:wave43 -> MERGE SECTION, CI/Desktop, launch postmerge-5; then generate SK with build-sk-args.cjs <head> and launch.

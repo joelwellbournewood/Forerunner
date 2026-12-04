@@ -778,6 +778,38 @@
       "text": "A wrong count for about a minute (never cut; seen on the w8j-plain-words fix bench after hard restarts, new problem 10): right after a session ended, the header Done line read '5 pull requests wait for you to merge.' and about a minute later '5 pull requests and the docs one wait for you to merge.'. docsWaiting lags until the docs read refreshes, so the count the person reads leaves out the docs pull request. Re-read the docs pull request on session.ended (as the pull-requests view is re-read), or build the count from the store's record of the docs pull request until GitHub's answer comes; a real-daemon case that reads the Done line right after the session ends (shots /tmp/frbench/fix-w8j-plain-words-shots/after-2/03-after2-e3-overview-done-line.png then 05-after2-e3b-overview-done-line.png).",
       "area": "sk-w8j-carried",
       "note": "(w8j-plain-words rest)"
+    },
+    {
+      "id": "W8j-rvpw-crashrunning",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "A false sentence after a crash (never cut; review non-blocking 0, bench step 21, daemon hard-killed with the app open): the run bar says 'Not known now: Forerunner's background service does not answer.', but the project header 'The coder works on ...', the Last result 'Running now: Open the session', the task line '...: Running' and the 'Open running session' button still say a session runs. While the service does not answer, every place that says running must say what the run bar says (or nothing): one helper for 'is a run known now', used by the header, Last result, the task line and the button; a case per place, including the hard-crash case (no Quit). Screens: /tmp/frbench/review-w8j-plain-words/steps/ (step 21).",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words review rest)"
+    },
+    {
+      "id": "W8j-rvpw-stalerealcase",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "W8j-fxcr-stalerun's real-daemon case is missing (never cut, a missing test of a false sentence; review non-blocking 1): the fix delivered a fake-daemon UI case only. Add a real-daemon case through the UI client: a run in flight, the service stopped (Quit and a hard kill), the page's run bar, Working now and the items of W8j-rvpw-crashrunning read 'Not known now' or nothing, never running; after the restart they read the true state.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words review rest)"
+    },
+    {
+      "id": "W8j-rvpw-floorpaths",
+      "severity": "minor",
+      "never_cut": true,
+      "text": "Money (never cut; review non-blocking 2): W8j-fxst-floorfirst floors the CHF budget before conversion in start-check, but the chat startWarning (packages/runtime compose.ts, about line 6224), the start gate and POST /sessions' useOtherCredential path still convert through their own floored-USD path. The text is the same after rounding today, but the paths are not one helper, so a later change can make them disagree. Route every Start reader through the one CHF-first helper; a case per reader at 0.70 that reads exactly 6400000 for CHF 8 and 4000000 for CHF 5.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words review rest)"
+    },
+    {
+      "id": "W8j-rvpw-appliedcap",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "Money test (never cut; review non-blocking 3): W8i-mb-applied160's test asserts the outcome line ('Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.') but not the stored cap. Add the stored value (CHF set, its USD at the day's rate per ADR 0008 point 2) to the case, at a rate other than 1.",
+      "area": "sk-w8j-carried",
+      "note": "(w8j-plain-words review rest)"
     }
   ]
 }

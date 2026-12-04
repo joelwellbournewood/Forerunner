@@ -1,0 +1,65 @@
+{
+  "desktop": {
+    "counts": {
+      "blockingCount": 1,
+      "needsYouCount": 2
+    },
+    "cards": [
+      {
+        "id": "01a24231-4b5a-712b-9123-bb8e83f27a33",
+        "title": "Plan for \"Phone check\": 2 tasks",
+        "blocking": true,
+        "risk": "medium"
+      },
+      {
+        "id": "01a24231-7816-76d0-9a35-9088a5e6c251",
+        "title": "Raise the monthly cap to CHF 250.00?",
+        "blocking": false,
+        "risk": "high"
+      }
+    ],
+    "capCardText": "Raise the monthly cap to CHF 250.00?DetailsChange: the monthly cap.From CHF 150.00 to CHF 250.00.Scope: everything.How long: until reverted.Risk: high. Spend impact: +CHF 100.00.Undo: Say undo or tap Undo in the change log.ApproveMakes the change now.RejectNothing changes.",
+    "capDetailsOpen": false,
+    "badge": {
+      "text": "2",
+      "aria": "2 need you"
+    },
+    "heading": "Needs you (2)",
+    "paletteText": "NavigateGo to Inbox2 need you · g i"
+  },
+  "phone": {
+    "heading": "Needs you (4)",
+    "badge": {
+      "text": "4",
+      "aria": "4 need you"
+    },
+    "blocking": [
+      [
+        "req_merge",
+        "true"
+      ],
+      [
+        "req_cap_from_daemon",
+        "false"
+      ],
+      [
+        "req_cap",
+        "false"
+      ],
+      [
+        "req_name",
+        "false"
+      ]
+    ],
+    "capCardText": "Raise the monthly cap to CHF 250.00?DetailsChange: the monthly cap.From CHF 150.00 to CHF 250.00.Scope: everything.How long: until reverted.Risk: high. Spend impact: +CHF 100.00.Undo: Say undo or tap Undo in the change log.ApproveMakes the change now.RejectNothing changes.",
+    "capHasPre": false,
+    "capDetailsOpen": false,
+    "highLine": "This phone asks for your fingerprint or face before it sends your answer.",
+    "sameAsDesktop": true,
+    "afterAnswer": {
+      "heading": "Needs you (3)",
+      "badge": "3",
+      "aria": "3 need you"
+    }
+  }
+}

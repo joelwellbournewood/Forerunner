@@ -103,3 +103,77 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   g.items = g.items.filter((x) => !String(x.note || "").includes(TAG)); g.items.push(...G);
   fs.writeFileSync(GF, JSON.stringify(g, null, 2)); console.log("phaseG notes", g.items.length);
 }
+// ---------------------------------------------------------------------------------------------------------------
+// REVIEW SECTION (session lead, 2026-12-04 18:20 UTC): review:w8j-plain-words, verdict fix-needed (2 blocking: the phone
+// nav badge count, B1; the phone change card's raw block, B2; both go to the fix-up). Its 18 non-blocking notes:
+// 0 crashrunning (never cut, a false sentence), 1 stale real-daemon case (never cut, a missing test of it), 2 floor paths
+// (never cut, money), 3 applied cap stored value (never cut, a missing money test) go first into sk-w8j-carried; 4, 7, 8, 16
+// are minor items there; 5, 6, 15, 17 are F checks; 9, 10, 11, 12 are already routed (answersmarker, gatesdoc,
+// blockinglabel/B1, approvalsraw); 13 needs nothing (the fixer's new problems are routed above); 14 is covered by
+// W8j-fxpw-sdkecho. Tag "(w8j-plain-words review rest)". Idempotent: removes its own entries, then adds them.
+{
+  const TAG2 = "(w8j-plain-words review rest)";
+  const SRC2 = "Source: runW8-W8j-review-w8j-plain-words.json (review of b78c31eb), non_blocking.";
+  const RNC = [
+    { id: "W8j-rvpw-crashrunning", severity: "minor", never_cut: true, text: "A false sentence after a crash (never cut; review non-blocking 0, bench step 21, daemon hard-killed with the app open): the run bar says 'Not known now: Forerunner's background service does not answer.', but the project header 'The coder works on ...', the Last result 'Running now: Open the session', the task line '...: Running' and the 'Open running session' button still say a session runs. While the service does not answer, every place that says running must say what the run bar says (or nothing): one helper for 'is a run known now', used by the header, Last result, the task line and the button; a case per place, including the hard-crash case (no Quit). Screens: /tmp/frbench/review-w8j-plain-words/steps/ (step 21)." },
+    { id: "W8j-rvpw-stalerealcase", severity: "tests", never_cut: true, text: "W8j-fxcr-stalerun's real-daemon case is missing (never cut, a missing test of a false sentence; review non-blocking 1): the fix delivered a fake-daemon UI case only. Add a real-daemon case through the UI client: a run in flight, the service stopped (Quit and a hard kill), the page's run bar, Working now and the items of W8j-rvpw-crashrunning read 'Not known now' or nothing, never running; after the restart they read the true state." },
+    { id: "W8j-rvpw-floorpaths", severity: "minor", never_cut: true, text: "Money (never cut; review non-blocking 2): W8j-fxst-floorfirst floors the CHF budget before conversion in start-check, but the chat startWarning (packages/runtime compose.ts, about line 6224), the start gate and POST /sessions' useOtherCredential path still convert through their own floored-USD path. The text is the same after rounding today, but the paths are not one helper, so a later change can make them disagree. Route every Start reader through the one CHF-first helper; a case per reader at 0.70 that reads exactly 6400000 for CHF 8 and 4000000 for CHF 5." },
+    { id: "W8j-rvpw-appliedcap", severity: "tests", never_cut: true, text: "Money test (never cut; review non-blocking 3): W8i-mb-applied160's test asserts the outcome line ('Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.') but not the stored cap. Add the stored value (CHF set, its USD at the day's rate per ADR 0008 point 2) to the case, at a rate other than 1." },
+  ];
+  const RMINOR = [
+    { id: "W8j-rvpw-stateapiself", severity: "tests", text: "services/state-api's routes test compares requestView with itself, so it cannot catch a wrong view (review non-blocking 4). Compare with the exact words the desktop's case reads (fixed strings)." },
+    { id: "W8j-rvpw-takeoutopens", severity: "words", text: "takeoutdone: the header's short Done form drops 'opens later' (review non-blocking 7), so the person cannot tell from it that a pull request still opens. Say it within 80 characters, or say in the long form and Next only (decide with W8j-fxpw-opensvague, which F reads)." },
+    { id: "W8j-rvpw-nullproject", severity: "minor", text: "replaceOlderUpdates skips Updates whose project is null (review non-blocking 8), so an older project-less Update can stay beside the newer one that replaces it. Replace by task when the project is null; a case." },
+    { id: "W8j-rvpw-questionsperiod", severity: "words", text: "The questions card body has no period between the quoted text and '2 tasks wait on it' (review non-blocking 16; also on the base). One sentence each; a case." },
+  ];
+  const RF = [
+    { id: "W8j-rvpw-phonereal", run: "F-W8-1", never_cut: false, text: "The phone Inbox after-shots of the w8j-plain-words fix came from the fake state service (review non-blocking 5). F reads the phone Inbox through the real services/state-api (and the approvals web app) and compares each card and Update with the desktop's words. " + TAG2 },
+    { id: "W8j-rvpw-closexwalk", run: "F-W8-1", never_cut: false, text: "W8j-rvquit-closex has only a label-mapping cargo test (review non-blocking 6); the owner walks the closing window's X in the Desktop app build (U-entry 'Check in the app'): it quits at once, and what was kept is said at the next start. " + TAG2 },
+    { id: "W8j-rvpw-prwordwalk", run: "F-W8-1", never_cut: false, text: "W8i-mb-prword's kept '#N' Update was not walked on a bench (review non-blocking 15; the session-recovery tests cover it). F walks a kept-work Update and reads that it names the pull request in words. " + TAG2 },
+    { id: "W8j-rvpw-handoverrow", run: "F-W8-1", never_cut: false, text: "W8i-mb-handoverwords: the handover row in Settings, Advanced was not seen on the review bench (collapsed, the change pending a yes; only the read-back 'up to CHF 5.00' was read; review non-blocking 17). F opens Advanced after the yes and reads the row. " + TAG2 },
+  ];
+  const line2 = (i) => `[${i.severity}${i.never_cut ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG2} ${SRC2}`;
+  const SF = "/tmp/frbench/skills-area-plan.json";
+  const s = JSON.parse(fs.readFileSync(SF, "utf8"));
+  const sa = s.areas.find((x) => x.key === "sk-w8j-carried"); if (!sa) throw new Error("sk-w8j-carried missing");
+  const IDS2 = [...RNC, ...RMINOR].map((i) => i.id);
+  sa.problems = sa.problems.filter((p) => !String(p).includes(TAG2)); sa.items = sa.items.filter((x) => !IDS2.includes(x));
+  sa.decisions = sa.decisions.filter((x) => !String(x).includes(TAG2));
+  const ncCount = () => { let pi = 0; while (pi < sa.problems.length && isNc(sa.problems[pi])) pi++; return pi; };
+  const ncIdSet = () => new Set(sa.items.filter((x) => sa.problems.some((p) => isNc(p) && String(p).includes(`] ${x}:`))));
+  const itemsAfter = (pred) => { let ii = 0; while (ii < sa.items.length && pred(sa.items[ii])) ii++; return ii; };
+  for (const i of RNC) {
+    sa.problems.splice(ncCount(), 0, line2(i));
+    const set = ncIdSet(); set.delete(i.id);
+    sa.items.splice(itemsAfter((x) => set.has(x)), 0, i.id);
+  }
+  for (const i of RMINOR) { sa.problems.push(line2(i)); sa.items.push(i.id); }
+  sa.counts = { items: sa.items.length, never_cut: sa.problems.filter(isNc).length };
+  sa.size = `One area, ${sa.items.length} items, ${sa.counts.never_cut} never cut, 1 major. Never-cut items first, then the major item, then as many as room allows in the listed order; say which were reached. Large: split into two SK sub-runs (never-cut + major + money/Quit items first, then tests and words) if the plan needs it.`;
+  sa.decisions.push(`Session lead, 2026-12-04 18:20 UTC ${TAG2}: from w8j-plain-words's review (fix-needed; B1 and B2 went to its fix-up): ${RNC.map((i) => i.id).join(", ")} (never cut) after the never-cut items already here; ${RMINOR.map((i) => i.id).join(", ")} at the end. Its notes 9-12 were already here (W8j-fxpw-answersmarker, W8j-fxpw-gatesdoc, W8j-fxpw-blockinglabel, W8j-fxpw-approvalsraw); note 14 is covered by W8j-fxpw-sdkecho; F checks: ${RF.map((i) => i.id).join(", ")}.`);
+  if (sa.problems.length !== sa.items.length) throw new Error(`sk-w8j-carried problems ${sa.problems.length} != items ${sa.items.length}`);
+  fs.writeFileSync(SF, JSON.stringify(s, null, 2)); console.log("REVIEW: sk-w8j-carried", JSON.stringify(sa.counts), "first:", sa.items.slice(0, 12).join(","));
+  for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
+    const d = JSON.parse(fs.readFileSync(P, "utf8"));
+    const a = d.areas.find((x) => x.key === "w8j-plain-words"); if (!a) throw new Error(`w8j-plain-words missing in ${P}`);
+    a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG2));
+    a.decisions.push(`Session lead, 2026-12-04 18:20 UTC ${TAG2}: the review (fix-needed) sent B1 (phone nav badge count) and B2 (phone change card raw block) to the fix-up; of its 18 non-blocking notes, ${[...RNC, ...RMINOR].map((i) => i.id).join(", ")} went to sk-w8j-carried (the first four never cut) and ${RF.map((i) => i.id).join(", ")} to F; notes 9-12 and 14 were already routed.`);
+    if (Array.isArray(d.triage)) {
+      d.triage = d.triage.filter((t) => !String(t.note || "").includes(TAG2));
+      d.triage.push(...[...RNC, ...RMINOR].map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "fix", area: "sk-w8j-carried (skills-area-plan.json)", evidence: SRC2, note: `${TAG2}${i.never_cut ? " never cut" : ""}` })));
+      d.triage.push(...RF.map((i) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "final check", area: "F", evidence: SRC2, note: TAG2 })));
+    }
+    if (d.final_check_additions) {
+      if (!Array.isArray(d.final_check_additions.w8j_leftovers)) d.final_check_additions.w8j_leftovers = [];
+      const ids = RF.map((i) => i.id);
+      d.final_check_additions.w8j_leftovers = d.final_check_additions.w8j_leftovers.filter((x) => !ids.includes(x.id));
+      d.final_check_additions.w8j_leftovers.push(...RF);
+    }
+    fs.writeFileSync(P, JSON.stringify(d, null, 2));
+    console.log("REVIEW:", P.split("/").pop(), "F leftovers", d.final_check_additions ? d.final_check_additions.w8j_leftovers.length : "-");
+  }
+  const NCF = "/tmp/frbench/w8h-never-cut.json";
+  const n = JSON.parse(fs.readFileSync(NCF, "utf8")); const arr = Array.isArray(n) ? n : n.items;
+  const keep = arr.filter((x) => !String(JSON.stringify(x)).includes(TAG2)); keep.push(...RNC.map((i) => ({ ...i, area: "sk-w8j-carried", note: TAG2 })));
+  fs.writeFileSync(NCF, JSON.stringify(Array.isArray(n) ? keep : { ...n, items: keep }, null, 2)); console.log("REVIEW: never-cut list", keep.length);
+}

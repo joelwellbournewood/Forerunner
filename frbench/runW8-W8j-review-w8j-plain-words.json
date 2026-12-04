@@ -1,0 +1,130 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "Bench \"review-w8j-plain-words\": stand-in provider (--provider bench), daemon on port 49634, UI on port 3234, run from the worktree at b78c31eb. Failure injection used FORERUNNER_CHF_PER_USD=0.7, FORERUNNER_BENCH_DELAY_MS=1200 and FORERUNNER_BENCH_ASK and FORERUNNER_BENCH_LONG set to title substrings. Screenshots and page text are in /tmp/frbench/review-w8j-plain-words/steps/. The walk logs were in /tmp/frbench/review-w8j-plain-words/walk/*.json, but stop.mjs --clean removed them; it kept steps/.\n\nPart 1 (local project, desktop Inbox and cap card):\n- 01-p1-project-planned.\n- 02-p1-start-dialog-chf-8-00-at-0-70: the Start dialog reads CHF 8.00. At rate 0.70, GET /projects/:id/start-check returns a work budget of exactly 6400000 (floorfirst).\n- 03 and 04: the Inbox holds a questions card and the monthly-cap card. The cap card was filed by budget.set with source \"ui\" and wordsUsed, which gives pending, needs_device and an Inbox card.\n- 06-p1-inbox-questions-and-cap-card-desktop: the desktop cap card shows \"Raise the monthly cap to CHF 250.00?\", a collapsed Details and the Approve/Reject buttons, each with its line (\"Makes the change now.\" / \"Nothing changes.\"). It shows no request id and no raw state.\n- 07-p1-cap-card-details-open: Details open.\n- 05 and 08: the desktop app at 375px.\n- 09 and 10-p1-cap-approved: the result reads \"Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.\" (applied160).\n- 11 and 12: the questions were filled and the answers sent.\n- The workspace commit subject for the answers names the task title and no request id (commitid).\n\nPart 2:\n- 13-p2-start-dialog-chf-8-00-startable.\n- 14-p2-s2-session-page-started-line reads \"You started the session with a budget of CHF 8.00.\" (startedline).\n\nPart 3:\n- 15-p3-answers-sent-local-project.\n- 16-p3c-project-page-while-a-session-runs: while a session runs, the project page has no Start button, so the queued Start went through POST /sessions (202 queued), as chat and the CLI do it.\n\nPart 5:\n- 17-p5-queued-session-found-nothing-left: the queued session reads \"Ended: nothing was left to run\". Its log reads \"Ended: nothing was left to run.\" and its summary reads \"Nothing was left to run.\" (nothingran).\n- 18-p5-overview-after-the-queued-session.\n- 19-p5-settings-handover-row: settings.set handover with budget_chf 5 read back \"up to CHF 5.00\" (handoverwords). The row itself was not visible because Advanced was collapsed and the change was pending a yes.\n- 20-p5-run-bar-while-a-task-runs.\n- I then hard-killed the daemon with the app open.\n- 21-p5-project-page-with-the-daemon-gone: the run bar and Last known read \"Not known now: Forerunner's background service does not answer.\" The header line, Last result \"Running now: Open the session\", the task line \"...: Running\" and the \"Open running session\" button still say running (non-blocking, see the list).\n- 22-p5-home-with-the-daemon-gone: the same \"Not known now\" line.\n\nPart 6:\n- The daemon was restarted.\n- 23-p6-inbox-after-the-crash: the Update about the cut session reads in plain words (staleupdate).\n- 24-p6-project-page-while-a-task-runs, then Quit through a graceful POST /shutdown with the app open.\n- 25-p6-project-page-after-quit-app-open: the header reads \"Ready: 1 task. Sessions are stopped.\" Last result reads \"Stopped: Forerunner was closed. ... is ready to continue.\" Run bar and Last known read \"Not known now: ...\". No Stop buttons are shown (stalerun).\n\nPhone Inbox:\n- Checked against the fixer's real 375px after-shot, /tmp/frbench/fix-w8j-plain-words-shots/after-2/08-phone-inbox-375.png and its .txt (fake state service), and against the code and tests.\n- The nav reads \"Inbox1\" beside \"Needs you (3)\".\n- The cap card shows an always-open monospace block of change lines above Details. The desktop (steps 06 and 07) shows only the title, Details and the buttons.\n- This fails \"the phone Inbox says what the desktop Inbox says\" (B1, B2).\n\nSuites on b78c31eb, each under flock with the bench stopped:\n- pnpm check with DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0: exit 0, 6925 passed and 7 skipped. The docs check, link check and secret scan passed.\n- UI vitest: 136 files, 2181 tests passed.\n- pnpm test:integration: 30 passed, 91 skipped (the live gates).\n- pnpm test:e2e: 28 passed, 1 skipped.\n- Playwright with the local config: 48 passed.\n- Desktop shell with CARGO_TARGET_DIR=/tmp/frbench/cargo-target: cargo fmt --check, clippy --all-targets -D warnings and cargo test (165 passed) all passed.\n- git grep found no conflict markers.\n\nClean-up: the bench is stopped and cleaned with stop.mjs --clean (steps/ kept). The branch is unchanged at b78c31eb. Only the untracked apps/ui/playwright.local.config.ts is left in the worktree.",
+  "blocking": [
+    {
+      "issue": "The phone's nav Inbox badge still counts only blocking cards. The new phone heading and the desktop count every open card, so the phone shows two different numbers for the same Inbox and a different number from the desktop.",
+      "where": "apps/ui/src/mobile/MobileApp.tsx:243",
+      "evidence": "- The fixer's own after-shot, /tmp/frbench/fix-w8j-plain-words-shots/after-2/08-phone-inbox-375.txt, reads \"Needs you (3)\" at the top and \"Inbox1\" in the nav.\n- MobileApp.tsx:243-250 renders state.blockingCount with aria-label `${state.blockingCount} blocking`. store.tsx:236 sets it from inbox.blockingCount.\n- The desktop badge (Shell.tsx:391-398, fed by needsYouCountOf in InboxPage.tsx:614-616) uses needsYouCount.\n- On the bench, the real daemon's GET /inbox returned blockingCount 1 and needsYouCount 2, and the desktop badge showed 2. services/state-api/src/routes/inbox.ts:241-243 returns both counts.\n- apps/ui/test/mobile-inbox.test.tsx:47-63 asserts the heading \"Needs you (3)\" and then \"Needs you (2)\", and that m-inbox-badge is absent only after the one blocking card is answered. Before that answer the nav reads 1 beside a heading of 3, and the test locks that mismatch in.\n- On base, the phone heading badge (\"1 blocking\") and the nav badge (1) agreed. This change introduced the mismatch.",
+      "expected": "The phone nav badge counts what the heading and the desktop count (needsYouCount ?? blockingCount, as the desktop does), and its aria-label is in words, for example \"3 need you\". A phone case asserts that the nav badge equals the \"Needs you (N)\" number, with a blocking card and a non-blocking card open at once."
+    },
+    {
+      "issue": "The phone cap/change card still shows the raw renderCard block, always open, above the new Details. The desktop shows the title, the buttons with their lines and a collapsed Details. W8i-mb-phoneraw asks for the same plain sentences and labels the desktop Inbox shows.",
+      "where": "apps/ui/src/mobile/screens/InboxScreen.tsx:206",
+      "evidence": "- InboxScreen.tsx:202-213 renders `<pre data-testid=\"m-request-card\">{renderCard(card)}</pre>` for every card-like request. The new `<details data-testid=\"m-request-details\">` follows it.\n- The fixer's after-shot 08-phone-inbox-375.txt shows these lines under \"Raise the monthly cap to CHF 250.00?\": \"Change: the monthly cap.\", \"From CHF 150.00 to CHF 250.00.\", \"Scope: everything.\", \"How long: until reverted.\", \"Risk: high. Spend impact: +CHF 100.00.\", \"Undo: Say undo or tap Undo in the change log.\". Then \"Details\" follows, which repeats the change facts, then a phone-only \"High risk: answering asks for your fingerprint or face first.\".\n- The desktop on the real daemon (bench steps 06-p1-inbox-questions-and-cap-card-desktop and 07-p1-cap-card-details-open) shows only the title, a collapsed Details and Approve/Reject with \"Makes the change now.\" / \"Nothing changes.\".\n- The phone breaks one place per fact (design section 5) and does not match the desktop.\n- mobile-inbox.test.tsx:74-76 asserts the m-request-card block. The only 375px case (lines 411-512) uses the sign-off card, which is not card-like, so no case covers this layout.",
+      "expected": "The phone change card shows what the desktop shows: the title, the buttons with their one-line results and the change lines under Details, not in an always-open monospace block. Add a phone case at 375px on a card-like change card that checks the visible text against the desktop Inbox's text for the same request."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "Named tests pass on the branch",
+      "holds": true,
+      "note": "Runtime 213, UI 143 and real-daemon 19 passed at b78c31eb."
+    },
+    {
+      "claim": "The most important named tests fail on base",
+      "holds": true,
+      "note": "On base 9f0d2587: real-daemon w8j cases 5 fail, UI 14 fail, runtime 16 fail."
+    },
+    {
+      "claim": "nothingran: a queued Start that finds nothing left says so in plain words",
+      "holds": true,
+      "note": "Bench step 17: \"Ended: nothing was left to run\". The log reads \"Ended: nothing was left to run.\" and the summary \"Nothing was left to run.\"."
+    },
+    {
+      "claim": "floorfirst: the CHF budget is floored before conversion",
+      "holds": true,
+      "note": "start-check with CHF 8.00 at 0.70 gives a work budget of exactly 6400000 (step 02). Chat startWarning, the start gate and the POST /sessions useOtherCredential path still go through the floored USD path. Their text is the same after rounding (non-blocking)."
+    },
+    {
+      "claim": "startedline: the session page says the budget the person started with",
+      "holds": true,
+      "note": "Step 14: \"You started the session with a budget of CHF 8.00.\""
+    },
+    {
+      "claim": "stalerun: the page never says running when the run cannot be known",
+      "holds": true,
+      "note": "After Quit (step 25), every line says Stopped or Not known now and no Stop buttons are shown. After a hard crash (step 21), the run bar says Not known now, but the header, Last result \"Running now\", the task \"Running\" and \"Open running session\" remain. The case is a fake-daemon UI case, not the real-daemon case the item asked for (non-blocking)."
+    },
+    {
+      "claim": "closex: the closing window's X is named in plain words",
+      "holds": true,
+      "note": "Only a pure label-mapping cargo test covers it. The bench cannot run the shell, so the owner must walk it. Cargo fmt, clippy and test are green."
+    },
+    {
+      "claim": "commitid: commit messages carry no request id",
+      "holds": true,
+      "note": "The workspace commit subject for the answers names the task title. The answers marker HTML comment in the decision record still carries the request id (non-blocking)."
+    },
+    {
+      "claim": "modelid: the model-facing ask_person result carries no id",
+      "holds": true,
+      "note": "A unit test covers the words. The result is returned with endRun: true, so the model never reads it in practice."
+    },
+    {
+      "claim": "watchid: no id in the watch line",
+      "holds": true,
+      "note": "The named tests pass now and fail on base. It was not walked on the bench."
+    },
+    {
+      "claim": "phoneraw: the phone Inbox shows the same plain sentences and labels as the desktop",
+      "holds": false,
+      "note": "The heading changed to \"Needs you (N)\" and the badge row was removed. The nav badge still counts only blocking cards (B1), and change cards still show the raw renderCard block above Details (B2)."
+    },
+    {
+      "claim": "capbuttons: the cap card's buttons are Approve/Reject with one-line results",
+      "holds": true,
+      "note": "On the real daemon (steps 06 and 07): \"Makes the change now.\" / \"Nothing changes.\"."
+    },
+    {
+      "claim": "fakeceiling: the fake state service's cap card matches the real one",
+      "holds": true,
+      "note": "The fake card reads \"Raise the monthly cap to CHF 250.00?\" with Approve/Reject and no \"ceiling\" (mobile-inbox.test.tsx:80-95)."
+    },
+    {
+      "claim": "applied160: the applied cap line names both amounts",
+      "holds": true,
+      "note": "Step 10: \"Done: Raised the monthly cap from CHF 150.00 to CHF 250.00.\". The test checks the outcome line, not the stored cap."
+    },
+    {
+      "claim": "handoverwords: the handover row reads in CHF words",
+      "holds": true,
+      "note": "The read-back says \"up to CHF 5.00\". The fixer's row text says \"on, day 1 at 07:00, up to CHF 5.00\". The row was not visible on my bench (Advanced collapsed, change pending a yes)."
+    },
+    {
+      "claim": "staleupdate: the Update after a cut session is plain words",
+      "holds": true,
+      "note": "Step 23. replaceOlderUpdates skips Updates whose project is null (non-blocking)."
+    },
+    {
+      "claim": "calibcode, adrread, spentrate, takeoutdone, oldplural, prword, docsform",
+      "holds": true,
+      "note": "Covered by the named unit and real-daemon tests and the docs check. None were walked on the bench. prword's kept \"#N\" Update is covered by the session-recovery tests."
+    },
+    {
+      "claim": "Full validation is green",
+      "holds": true,
+      "note": "pnpm check exit 0. UI 2181 passed, integration 30 passed with 91 skipped, e2e 28 passed with 1 skipped, Playwright 48 passed, cargo fmt, clippy and test (165) passed."
+    }
+  ],
+  "non_blocking": [
+    "stalerun, crash case (bench step 21, daemon hard-killed with the app open): the run bar says \"Not known now: Forerunner's background service does not answer.\", but the header \"The coder works on...\", Last result \"Running now: Open the session\", the task line \"...: Running\" and the \"Open running session\" button still say running.",
+    "stalerun asked for a real-daemon case. The fixer delivered a fake-daemon UI case only.",
+    "floorfirst: chat startWarning (compose.ts ~6224), the start gate and the POST /sessions useOtherCredential path still go through the floored USD conversion. The text is the same after rounding, but the paths are not one helper.",
+    "applied160: the test asserts the outcome line, not the stored cap value.",
+    "The state-api routes test compares requestView with itself, so it cannot catch a wrong view.",
+    "The phone after-shot comes from the fake state service, not the real one.",
+    "closex has only a pure label-mapping cargo test. The owner needs to walk it in the Desktop app build.",
+    "takeoutdone: the Done short form drops \"opens later\".",
+    "staleupdate: replaceOlderUpdates skips Updates whose project is null, so an older project-less Update can stay beside the new one.",
+    "commitid: the answers marker HTML comment in the decision record still carries the request id.",
+    "docs/status/gates.md still quotes \"(request <id>)\".",
+    "The phone nav badge's aria-label says \"N blocking\" (part of B1).",
+    "approvals-web still shows raw text.",
+    "The fixer listed new problems of its own in its report. They are not re-checked here.",
+    "modelid: the model never reads the ask_person result (endRun: true). The unit test covers its words only.",
+    "prword: the kept \"#N\" Update was not walked on the bench. The session-recovery tests cover it.",
+    "The questions card body has no period between the quoted text and \"2 tasks wait on it\" (also on base).",
+    "handoverwords: the handover row was not visible on the bench, because Advanced was collapsed and the change was pending a yes. Only the read-back was checked."
+  ]
+}

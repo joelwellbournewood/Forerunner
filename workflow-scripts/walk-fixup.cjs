@@ -1,195 +1,165 @@
-// Fixup walk for w8i-words-nc: (1) take-out after a crash left its pull request open,
-// (2) the chat's refused yes on the Inbox card, (3) the default cap after a rate change
-// (run with arg "cap" after restart-daemon clears FORERUNNER_CHF_PER_USD).
+// Fixup walk for w8j-plain-words review B1/B2: desktop on the real daemon (bench), phone at
+// 375 px on the fake state service with the same cap row, both from the bench's UI bundle.
+"use strict";
 const path = require("node:path");
 const fs = require("node:fs");
-const { execFileSync } = require("node:child_process");
-const repoRoot = process.argv[2];
-const phase = process.argv[3];
-const R = require(path.join(repoRoot, "scripts/bench/recorder.cjs"));
-const NAME = "fixup-w8i-words-nc";
-const out = (k, v) => {
-  const file = path.join("/tmp/frbench", NAME, "steps", "walk-fixup.json");
-  const all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-  all[k] = v;
-  fs.writeFileSync(file, JSON.stringify(all, null, 2));
-  console.log(k, JSON.stringify(v));
-};
+const REPO = "/home/user/Forerunner/.claude/worktrees/wf_203c4758-f16-13";
+const rec = require(path.join(REPO, "scripts/bench/recorder.cjs"));
+const NAME = "fixup-w8j-plain-words";
+const STATE = "http://127.0.0.1:49645";
+const ADMIN = { Authorization: "Bearer fixup-phone-walk-admin", "Content-Type": "application/json" };
+const out = { desktop: {}, phone: {} };
+const label = process.argv[2] || "after";
 
-async function main() {
-  const gh = JSON.parse(fs.readFileSync(path.join("/tmp/frbench", NAME, "githost.json"), "utf8"));
-  const ghApi = async (method, route, body) => {
-    const r = await fetch(`${gh.url}${route}`, {
-      method,
-      headers: {
-        authorization: `token ${gh.token}`,
-        "content-type": "application/json",
-        accept: "application/vnd.github+json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const text = await r.text();
-    return { status: r.status, body: text ? JSON.parse(text) : null };
-  };
-  if (phase === "cap") {
-    for (const width of [1280, 375]) {
-      const o = await R.openApp(NAME, { viewport: { width, height: 900 } }); const page = o.page; const close = async () => { await o.context.close(); if (o.browser) await o.browser.close(); };
-      try {
-        await R.skipSetup(page);
-        await page.goto(`${R.bench(NAME).uiUrl}/settings`);
-        await page.waitForTimeout(1500);
-        const text = await page.evaluate(() => document.body.innerText);
-        const m = /Monthly[^\n]*\n?[^\n]*CHF [\d.,]+/i.exec(text);
-        out(`cap-settings-${width}`, m ? m[0] : text.slice(0, 600));
-        await R.step(page, `cap settings after rate change ${width}`);
-      } finally {
-        await close();
-      }
-    }
-    const me = await R.api(NAME, "GET", "/me");
-    out("cap-me", me.monthlyCap);
-    const projects = await R.api(NAME, "GET", "/projects");
-    const p = projects[0];
-    if (p) {
-      const check = await R.api(NAME, "GET", `/projects/${p.id}/start-check`);
-      out("cap-start-check-monthLeft", check.monthLeft);
-      const o = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } }); const page = o.page; const close = async () => { await o.context.close(); if (o.browser) await o.browser.close(); };
-      try {
-        await page.goto(`${R.bench(NAME).uiUrl}/projects/${p.id}`);
-        await page.waitForTimeout(1500);
-        const start = page.getByRole("button", { name: /Start session/ }).first();
-        if (await start.count()) {
-          await start.click();
-          await page.waitForTimeout(1500);
-          const dialog = await page.evaluate(() => document.body.innerText);
-          out("cap-start-dialog", (/Left this month[^\n]*\n?[^\n]*/.exec(dialog) || [""])[0]);
-          await R.step(page, "cap start dialog after rate change");
-        }
-      } finally {
-        await close();
-      }
-    }
-    return;
-  }
-
-  // (1) Take this work out after a crash left its pull request open on GitHub.
-  const project = await R.api(NAME, "POST", "/projects", {
-    name: "Shelf",
-    goal: "A shelf page",
-    repos: ["bench/seeded"],
-  });
-  const task = await R.api(NAME, "POST", `/projects/${project.id}/tasks`, {
-    title: "Write the shelf page in shelf.md",
-    outcome: "shelf.md lists the shelf",
-    riskTier: 1,
-    specialist: "coder",
-  });
-  const taskId = task.task?.id ?? task.id;
-  out("project", { id: project.id, taskId });
-  const started = await R.startSession(NAME, project.id);
-  await R.waitForSession(NAME, started.session.id, 180_000);
-  let row = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
-  out("after-session", { status: row.status, label: row.display?.label, prUrl: row.prUrl });
-  const prNumber = Number(/\/pull\/(\d+)/.exec(row.prUrl || "")?.[1]);
-  const o = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } }); const page = o.page; const close = async () => { await o.context.close(); if (o.browser) await o.browser.close(); };
-  try {
-    await R.skipSetup(page);
-    // Merge on the Overview, as the person does.
-    await page.goto(`${R.bench(NAME).uiUrl}/projects/${project.id}`);
-    await page.waitForTimeout(1500);
-    const merge = page.getByRole("button", { name: /^Merge$/ }).first();
-    out("merge-button", await merge.count());
-    await merge.click();
-    await R.until(
-      async () => {
-        const r = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
-        return r.display?.label === "Merged" ? r : null;
-      },
-      60_000,
-      1000,
-      "the task to read Merged",
-    );
-    await R.step(page, "take-out merged task row", { waitMs: 500 });
-    // What a crash left: the take-out branch and its pull request open on GitHub, no record.
-    const branch = `${(await R.api(NAME, "GET", `/tasks/${taskId}`)).task?.branch ?? row.branch}-take-out`;
-    const work = fs.mkdtempSync("/tmp/frbench/fixup-w8i-words-nc/crash-");
-    const auth = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${gh.token}`).toString("base64")}`;
-    execFileSync("git", ["-c", `http.extraheader=${auth}`, "clone", "-q", `${gh.url}/bench/seeded.git`, work]);
-    execFileSync("git", ["-C", work, "checkout", "-q", "-b", branch]);
-    fs.writeFileSync(path.join(work, "left-by-the-crash.txt"), "the first try's commit\n");
-    execFileSync("git", ["-C", work, "add", "."]);
-    execFileSync("git", ["-C", work, "-c", "user.name=Bench", "-c", "user.email=bench@example.test", "commit", "-q", "-m", "first try"]);
-    execFileSync("git", ["-C", work, "-c", `http.extraheader=${auth}`, "push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
-    fs.rmSync(work, { recursive: true, force: true });
-    const crashed = await ghApi("POST", "/repos/bench/seeded/pulls", {
-      title: "Take out: Write the shelf page in shelf.md",
-      body: "Opened by the first try before the crash.",
-      head: branch,
-      base: "main",
-    });
-    out("crash-left-pr", { status: crashed.status, number: crashed.body?.number, branch });
-    const logFile = path.join("/tmp/frbench", NAME, "githost-requests.jsonl");
-    const before = fs.readFileSync(logFile, "utf8").split("\n").filter(Boolean).length;
-    // The person presses Take this work out on the row.
-    await page.goto(`${R.bench(NAME).uiUrl}/projects/${project.id}/tasks`);
-    await page.waitForTimeout(1500);
-    const take = page.getByRole("button", { name: /Take this work out/ }).first();
-    out("take-out-button", await take.count());
-    await take.click();
-    await page.waitForTimeout(500);
-    const confirm = page.getByRole("button", { name: /Take this work out|Take it out/ });
-    if ((await confirm.count()) > 1) await confirm.last().click();
-    await R.until(
-      async () => {
-        const r = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
-        return /Taken out/.test(r.display?.label || "") ? r : null;
-      },
-      60_000,
-      1000,
-      "the row to read Taken out",
-    );
-    row = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
-    out("after-take-out", { label: row.display?.label, takeOut: row.display?.takeOut });
-    await R.step(page, "take-out row after the crash state", { waitMs: 500 });
-    const lines = fs.readFileSync(logFile, "utf8").split("\n").filter(Boolean).slice(before).map((l) => JSON.parse(l));
-    out("requests-after-press", lines.filter((l) => l.method !== "GET" || /pulls/.test(l.path)).map((l) => `${l.method} ${l.path}?${l.query || ""} ${l.status}`));
-    const pulls = await ghApi("GET", "/repos/bench/seeded/pulls?state=all&per_page=100");
-    out(
-      "take-out-pulls",
-      pulls.body.filter((p) => p.head.ref === branch).map((p) => ({ number: p.number, state: p.state })),
-    );
-    out("task-pr", prNumber);
-
-    // (2) Chat's yes refused: the answered card's line in the Inbox.
-    const first = await R.api(NAME, "POST", "/commands/execute", {
-      commands: [{ name: "settings.set", params: { key: "merge_mode", value: "after_review", project: project.id } }],
-      wordsUsed: "merge Shelf's accepted work by itself after the review",
-      source: "text",
-      projectId: project.id,
-    });
-    const second = await R.api(NAME, "POST", "/commands/execute", {
-      commands: [{ name: "settings.set", params: { key: "merge_mode", value: "after_review", project: project.id } }],
-      wordsUsed: "merge Shelf's accepted work by itself after the review",
-      source: "text",
-      projectId: project.id,
-    });
-    out("cards", { first: first.status, second: second.status });
-    const yes1 = await R.api(NAME, "POST", `/commands/${first.pendingId}/confirm`, { answer: "yes" });
-    const yes2 = await R.api(NAME, "POST", `/commands/${second.pendingId}/confirm`, { answer: "yes" });
-    out("confirms", { first: yes1.status, second: yes2.status, reason: yes2.reason });
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${R.bench(NAME).uiUrl}/inbox`);
-      await page.waitForTimeout(1500);
-      const text = await page.evaluate(() => document.body.innerText);
-      out(`inbox-${width}`, text.split("\n").filter((l) => /applied|Who merges|Done:/.test(l)));
-      await R.step(page, `inbox chat yes refused ${width}`);
-    }
-  } finally {
-    await close();
-  }
+async function cardText(card) {
+  // What a person reads on the card, without its time (each screen reads its own clock).
+  return card.evaluate((el, leave) => {
+    const copy = el.cloneNode(true);
+    for (const n of copy.querySelectorAll("span.ml-auto")) n.remove();
+    for (const id of leave) for (const n of copy.querySelectorAll(`[data-testid="${id}"]`)) n.remove();
+    return copy.textContent;
+  }, ["m-request-high"]);
 }
-main().catch((e) => {
+
+(async () => {
+  // Desktop: a planned project's plan card and a raised monthly cap.
+  const inbox0 = await rec.api(NAME, "GET", "/inbox");
+  if (!inbox0.requests.some((r) => r.status === "open" && /monthly cap/.test(r.title ?? ""))) {
+    const projects = await rec.api(NAME, "GET", "/projects");
+    if (!projects.some((p) => p.name === "Phone check"))
+      await rec.createPlannedProject(NAME, {
+        project: "Phone check",
+        goal: "A small page",
+        brief: "A web page that greets the visitor.\nPlan size: small",
+        approve: false,
+      });
+    const parsed = await rec.api(NAME, "POST", "/commands/parse", {
+      text: "raise the monthly cap to 250 CHF",
+    });
+    out.desktop.parsed = parsed;
+    const r = await rec.api(NAME, "POST", "/commands/execute", {
+      commands: parsed.commands,
+      wordsUsed: "raise the monthly cap to 250 CHF",
+      source: "ui",
+    });
+    out.desktop.capResult = r;
+  }
+  const inbox = await rec.api(NAME, "GET", "/inbox");
+  out.desktop.counts = { blockingCount: inbox.blockingCount, needsYouCount: inbox.needsYouCount };
+  out.desktop.cards = inbox.requests
+    .filter((r) => r.status === "open")
+    .map((r) => ({ id: r.id, title: r.title, blocking: r.blocking, risk: r.risk }));
+  const cap = inbox.requests.find((r) => r.status === "open" && /monthly cap/.test(r.title ?? ""));
+  if (!cap) throw new Error("no monthly cap card on the desktop");
+
+  const { browser, page } = await rec.openApp(NAME, { path: "/inbox", freshProfile: true });
+  if (await rec.skipSetup(page)) {
+    const b0 = JSON.parse(fs.readFileSync(`/tmp/frbench/${NAME}/bench.json`, "utf8"));
+    await page.goto(`${b0.uiUrl}/inbox`);
+  }
+  await page.getByTestId("request").first().waitFor();
+  const deskCard = page.locator(`[data-request-id="${cap.id}"]`);
+  await deskCard.waitFor();
+  out.desktop.capCardText = await cardText(deskCard);
+  out.desktop.capDetailsOpen = await deskCard.locator("details").evaluate((d) => d.open);
+  const badge = page.locator('nav a[href="/inbox"] [role="status"]');
+  out.desktop.badge = {
+    text: await badge.textContent().catch(() => null),
+    aria: await badge.getAttribute("aria-label").catch(() => null),
+  };
+  out.desktop.heading = await page.getByTestId("needs-you-heading").textContent();
+  await rec.step(page, `${label}-d1-desktop-inbox-badge-and-cap-card`);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("inbox");
+  await page.waitForTimeout(500);
+  out.desktop.paletteText = await page.getByRole("dialog").textContent().catch(() => null);
+  await rec.step(page, `${label}-d2-desktop-palette-go-to-inbox`);
+  await page.keyboard.press("Escape");
+  await browser.close();
+
+  // Phone: the same cap row on the fake state service, at 375 px.
+  const reset = await fetch(`${STATE}/__test/reset`, { method: "POST", headers: ADMIN });
+  if (!reset.ok) throw new Error(`reset ${reset.status}`);
+  const added = await fetch(`${STATE}/__test/request`, {
+    method: "POST",
+    headers: ADMIN,
+    body: JSON.stringify({
+      id: "req_cap_from_daemon",
+      projectId: cap.projectId,
+      projectName: cap.projectName,
+      kind: cap.kind,
+      why: cap.why,
+      steps: cap.steps,
+      options: cap.options,
+      blocking: cap.blocking,
+      risk: cap.risk,
+      changeCard: cap.changeCard,
+    }),
+  });
+  if (!added.ok) throw new Error(`add ${added.status}`);
+  const pair = await fetch(`${STATE}/__test/pair`, {
+    method: "POST",
+    headers: ADMIN,
+    body: JSON.stringify({ humanId: "human_j", kind: "phone" }),
+  });
+  const { code } = await pair.json();
+  const { chromium } = require(path.join(require("node:child_process").execSync("npm root -g", { encoding: "utf8" }).trim(), "playwright"));
+  const phoneBrowser = await chromium.launch({ headless: true });
+  const ctx = await phoneBrowser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(({ url }) => {
+    window.__FORERUNNER__ = {
+      platform: "android",
+      stateUrl: url,
+      installId: "fixup-phone",
+      shellVersion: "bench",
+      deviceName: "Bench phone",
+    };
+  }, { url: STATE });
+  const phone = await ctx.newPage();
+  const b = JSON.parse(fs.readFileSync(`/tmp/frbench/${NAME}/bench.json`, "utf8"));
+  await phone.goto(`${b.uiUrl}/m`);
+  await phone.getByTestId("m-pair-code").fill(code);
+  await phone.getByTestId("m-pair-submit").click();
+  await phone.getByRole("heading", { name: "Projects" }).waitFor();
+  await phone.getByTestId("m-nav").getByText("Inbox").click();
+  await phone.getByTestId("m-request").first().waitFor();
+  const pcard = phone.locator('[data-request-id="req_cap_from_daemon"]');
+  await pcard.waitFor();
+  out.phone.heading = await phone.getByTestId("m-needs-you-heading").textContent();
+  const pbadge = phone.getByTestId("m-inbox-badge");
+  out.phone.badge = { text: await pbadge.textContent(), aria: await pbadge.getAttribute("aria-label") };
+  out.phone.blocking = await phone
+    .getByTestId("m-request")
+    .evaluateAll((els) => els.map((e) => [e.getAttribute("data-request-id"), e.getAttribute("data-blocking")]));
+  out.phone.capCardText = await cardText(pcard);
+  out.phone.capHasPre = (await pcard.locator("pre").count()) > 0;
+  out.phone.capDetailsOpen = await pcard.locator("details").evaluate((d) => d.open);
+  out.phone.highLine = await pcard.getByTestId("m-request-high").textContent().catch(() => null);
+  out.phone.sameAsDesktop = out.phone.capCardText === out.desktop.capCardText;
+  const steps = `/tmp/frbench/${NAME}/steps`;
+  await pcard.scrollIntoViewIfNeeded();
+  await phone.screenshot({ path: `${steps}/${label}-p1-phone-inbox-375-cap-card.png`, fullPage: true });
+  fs.writeFileSync(`${steps}/${label}-p1-phone-inbox-375-cap-card.txt`, await phone.locator("body").innerText());
+  await pcard.getByText("Details").click();
+  await phone.screenshot({ path: `${steps}/${label}-p2-phone-cap-card-details-open.png`, fullPage: true });
+  fs.writeFileSync(`${steps}/${label}-p2-phone-cap-card-details-open.txt`, await phone.locator("body").innerText());
+  // Answer the card that does not block (the name question): heading and badge move together.
+  const name = phone.locator('[data-request-id="req_name"]');
+  await name.getByTestId("m-free-text").fill("Harbour");
+  await name.getByTestId("m-send-free-text").click();
+  await phone.getByTestId("m-needs-you-heading").filter({ hasText: "(3)" }).waitFor();
+  out.phone.afterAnswer = {
+    heading: await phone.getByTestId("m-needs-you-heading").textContent(),
+    badge: await pbadge.textContent(),
+    aria: await pbadge.getAttribute("aria-label"),
+  };
+  await phone.screenshot({ path: `${steps}/${label}-p3-phone-after-one-answer.png`, fullPage: true });
+  fs.writeFileSync(`${steps}/${label}-p3-phone-after-one-answer.txt`, await phone.locator("body").innerText());
+  await phoneBrowser.close();
+  fs.writeFileSync(`${steps}/${label}-walk.json`, JSON.stringify(out, null, 2));
+  console.log(JSON.stringify(out, null, 2));
+})().catch((e) => {
   console.error(e);
+  console.log(JSON.stringify(out, null, 2));
   process.exit(1);
 });
