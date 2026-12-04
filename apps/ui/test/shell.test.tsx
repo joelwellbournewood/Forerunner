@@ -487,10 +487,9 @@ describe("w8j-plain-words, wave 8: a run the page cannot see is not said to run 
     // Forerunner is open again: the next answer reads what runs, and the ended session is gone
     // from the bar and Working now (the stream has not reopened yet).
     h.daemon.mode = "up";
-    await waitFor(
-      () => expect(screen.queryByTestId("run-indicator-bar")).not.toBeInTheDocument(),
-      { timeout: 10_000 },
-    );
+    await waitFor(() => expect(screen.queryByTestId("run-indicator-bar")).not.toBeInTheDocument(), {
+      timeout: 10_000,
+    });
     expect(screen.queryByTestId("working-now")).not.toBeInTheDocument();
     expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/);
     expect(document.title).toBe("Forerunner");
