@@ -3437,6 +3437,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(config?.githubApiBase ? { apiBase: config.githubApiBase } : {}),
     ...(opts.gitHost ? {} : { hasToken: async () => !!(await githubTokenNow()) }),
     merge,
+    // w8j-carried-rest (W8j-rvquit-heldwrites, never cut): a Merge pressed in the app is waited
+    // for by Quit and named in its closing window (`merge`, `merge_again`); before, the daemon's
+    // close held it at most 8 s and then cut it with no word.
+    whileMerging: (kind, work) => finishing.around(kind, work),
     agentId: agent.id,
     // d1109-onerepo-link: W15-01's ownership reads this computer's copy's marker too.
     copyMarker: (projectId) => docs.copyMarker(projectId),
@@ -3722,6 +3726,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     store,
     clock,
     tokens,
+    // w8j-carried-rest (W8j-rvquit-heldwrites): Quit waits for the first plan's documents pull
+    // request; one it cut is sent again at the next start (`resumeDocs`).
+    whileWritingDocs: (work) => finishing.around("docs", work),
     driver,
     // R-planningstart: a start asked for while a planning call runs waits for it in the
     // scheduler's queue (the scheduler is made below: a planning call before it exists, while
@@ -6376,6 +6383,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     clock,
     creator: repoCreator,
     commands,
+    // w8j-carried-rest (W8j-rvquit-heldwrites): Quit waits for the repository an answer creates.
+    whileCreating: (work) => finishing.around("repo", work),
     humanId: human.id,
     agentId: agent.id,
     isCodeWork,
@@ -6604,7 +6613,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         clock,
         humanId: human.id,
         agentId: agent.id,
-        merge,
+        // w8j-carried-rest (W8j-rvquit-heldwrites): the Inbox's Merge is waited for by Quit as
+        // the app's Merge is (its approval is on the records: the next start finishes a cut one).
+        merge: {
+          approveInOrder: (chain, humanId) => merge.approveInOrder(chain, humanId),
+          mergeApproved: (records, humanId) =>
+            finishing.around("merge", () => merge.mergeApproved(records, humanId)),
+        },
         // L4-github-112: a merged-through card's Take this work out, as the Tasks row's button.
         // fixup-w8j-quit-wait: its push and pull request are a sync with GitHub Quit waits for.
         takeOut: { takeOut: (taskId) => syncingWithGitHub(() => takeOut.takeOut(taskId)) },
@@ -7341,6 +7356,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // (merged there, closed, or back to waiting for the watcher's retry).
       await merge.resumeAtStart().catch((e: unknown) => {
         logger.warn("merge records not resumed", { error: errorMessage(e) });
+      });
+      // w8j-carried-rest (W8j-rvquit-heldwrites): a first plan's documents a Quit now (or a
+      // crash) cut short are sent again, as its closing window said. GitHub's answer never holds
+      // the start; Quit waits for it as for the approval's write (`whileWritingDocs`).
+      void intake.resumeCutDocs().catch((e: unknown) => {
+        logger.warn("cut plan documents not sent again", { error: errorMessage(e) });
       });
     }
     // Change cards a stopped daemon showed have no closure behind them any more (U-029): they

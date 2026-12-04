@@ -1874,11 +1874,15 @@ export function createDaemonApp(
     const project = await rt.store.project.mustGet(task.project_id);
     if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
       return c.json({ code: "forbidden", message: "not your project" }, 403);
-    // fixup-w8j-quit-wait (the sibling of the Inbox's Take this work out): Quit lets it finish
-    // before the daemon ends, held with no word (`finishing.holding`, at most HELD_AT_MOST_MS):
-    // nothing takes a cut one up again at the next start (the row offers it again), so it is
-    // not "a sync with GitHub" whose Quit now says "Forerunner syncs again when it starts".
-    const answer: TaskTakeOutAnswer = await rt.finishing.holding(() => rt.takeOut.takeOut(task.id));
+    // fixup-w8j-quit-wait (the sibling of the Inbox's Take this work out): nothing takes a cut
+    // one up again at the next start (the row offers it again), so it is not "a sync with
+    // GitHub" whose Quit now says "Forerunner syncs again when it starts".
+    // w8j-carried-rest (W8j-rvquit-heldwrites, never cut): Quit waits for it to the end and its
+    // closing window says so (`take_out`), with Quit now's "press Take this work out again".
+    // Before, it was held with no word (`finishing.holding`) at most 8 s and then cut.
+    const answer: TaskTakeOutAnswer = await rt.finishing.around("take_out", () =>
+      rt.takeOut.takeOut(task.id),
+    );
     rt.events.emit("project", { id: task.project_id });
     if (answer.state === "conflict") rt.events.emit("inbox", {});
     return c.json(answer);

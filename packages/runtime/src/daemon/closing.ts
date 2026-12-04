@@ -15,8 +15,37 @@
  * the approvals sync still ran, so `/health` went quiet and its take-out was cut with no word.
  */
 
-/** What Quit finishes before the daemon ends: a push wins over a sync (its words say more). */
-export type FinishingKind = "push" | "sync";
+/**
+ * What Quit finishes before the daemon ends: a push wins over a sync (its words say more).
+ *
+ * w8j-carried-rest (W8j-rvquit-heldwrites, never cut): four more GitHub writes Quit used to hold
+ * for at most `HELD_AT_MOST_MS` and then cut with no word now count here, each with what quitting
+ * at once leaves: a Merge (`merge`: a task's pull request, whose approval is on its merge record
+ * and which the next start finishes; `merge_again`: a docs or take-out pull request merged as it
+ * is, which nothing records, so the person presses Merge again), a repository the Inbox's answer
+ * creates (`repo`: the answer stays unapplied and the next start finishes it, finding the
+ * repository it made), the first plan's documents pull request (`docs`: the next start sends
+ * them again), and a Take this work out pressed on a Tasks row (`take_out`: pressed again).
+ */
+export type FinishingKind =
+  | "push"
+  | "merge"
+  | "merge_again"
+  | "repo"
+  | "docs"
+  | "take_out"
+  | "sync";
+
+/** Which one `/health` names when several run: the first in this order. */
+export const FINISHING_ORDER: readonly FinishingKind[] = [
+  "push",
+  "merge",
+  "merge_again",
+  "repo",
+  "docs",
+  "take_out",
+  "sync",
+];
 
 /**
  * fixup-w8j-quit-wait: how long Quit waits for work it holds with no word (`holding`) once
@@ -49,6 +78,11 @@ export interface Finishing {
 /** The closing window's line while Quit waits (design section 5: one sentence, what the app does). */
 export const FINISHING_LINE: Record<FinishingKind, string> = {
   push: "Finishing a push to GitHub; Forerunner quits when it is done.",
+  merge: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+  merge_again: "Finishing a merge on GitHub; Forerunner quits when it is done.",
+  repo: "Finishing a new repository on GitHub; Forerunner quits when it is done.",
+  docs: "Finishing the project's documents on GitHub; Forerunner quits when it is done.",
+  take_out: "Finishing taking work out on GitHub; Forerunner quits when it is done.",
   sync: "Finishing a sync with GitHub; Forerunner quits when it is done.",
 };
 
@@ -59,6 +93,11 @@ export const FINISHING_LINE: Record<FinishingKind, string> = {
  */
 export const QUIT_NOW_LINE: Record<FinishingKind, string> = {
   push: "Quitting now stops the push: your work stays on this computer, and your next Start pushes it.",
+  merge: "Quitting now stops the merge; Forerunner finishes it when it starts.",
+  merge_again: "Quitting now stops the merge: press Merge again once Forerunner has started.",
+  repo: "Quitting now stops it; Forerunner finishes the repository when it starts.",
+  docs: "Quitting now stops it; Forerunner sends the documents again when it starts.",
+  take_out: "Quitting now stops it: press Take this work out again once Forerunner has started.",
   sync: "Quitting now stops the sync; Forerunner syncs again when it starts.",
 };
 
@@ -70,7 +109,17 @@ export interface ClosingHealth {
 }
 
 export function createFinishing(): Finishing {
-  const counts = { push: 0, sync: 0, held: 0 };
+  const counts: Record<FinishingKind | "held", number> = {
+    push: 0,
+    merge: 0,
+    merge_again: 0,
+    repo: 0,
+    docs: 0,
+    take_out: 0,
+    sync: 0,
+    held: 0,
+  };
+  const anyCounted = () => FINISHING_ORDER.some((k) => counts[k] > 0);
   /** Each `settled` caller's check: true once it resolved (it is then dropped). */
   const waiters = new Set<() => boolean>();
   let closing = false;
@@ -89,7 +138,7 @@ export function createFinishing(): Finishing {
   return {
     around: (kind, work) => counted(kind, work),
     holding: (work) => counted("held", work),
-    now: () => (counts.push > 0 ? "push" : counts.sync > 0 ? "sync" : null),
+    now: () => FINISHING_ORDER.find((k) => counts[k] > 0) ?? null,
     settled: (o = {}) =>
       new Promise<void>((resolve) => {
         const limit = o.heldAtMostMs;
@@ -97,7 +146,7 @@ export function createFinishing(): Finishing {
         let heldGiven = limit !== undefined && limit <= 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const check = (): boolean => {
-          if (counts.push > 0 || counts.sync > 0 || (counts.held > 0 && !heldGiven)) return false;
+          if (anyCounted() || (counts.held > 0 && !heldGiven)) return false;
           if (timer) clearTimeout(timer);
           resolve();
           return true;
