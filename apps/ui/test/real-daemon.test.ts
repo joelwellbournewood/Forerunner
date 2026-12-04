@@ -47525,3 +47525,105 @@ describe("sk-carried-nc: the service stops while a session runs; the window says
     }
   }, 180_000);
 });
+
+/**
+ * sk-carried-nc (W8j-fxpw-docslag, never cut: a wrong count). Right after a session ended, the
+ * header's Done line left the docs pull request out ("5 pull requests wait for you to merge.")
+ * and about a minute later said it ("5 pull requests and the docs one wait ..."): the docs count
+ * is the last listing's (`docsWaiting`), and nothing listed the pull requests until the
+ * Overview's next read. The session's end now reads them again after its docs step, before
+ * `session.ended` (`docsSettled`), so the Done line the person reads as the session ends counts
+ * the docs pull request. Before: 0 docs pull requests at `session.ended`, and "Done: all 1 task. 1
+ * pull request waits for you to merge." until something listed them.
+ */
+describe("sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("at session.ended the docs pull request is counted, and GET /projects/:id says it with no listing read first", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-docslag-"));
+    homes.push(work);
+    const bare = join(work, "docslag.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(work, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(work, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "docslag" };
+    await host.createRepo({ ...repo, private: true, cloneUrl: bare });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Site",
+        goal: "A small site",
+        repos: ["o/docslag"],
+      });
+      const title = "Write the about page in about.md";
+      await client.createTask(project.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // What the header counts at the moment the session says it ended, and the header the
+      // person's window reads on that event (it reads the project again then).
+      const atEnd: { docs: number; header: Promise<string | undefined> }[] = [];
+      const onSession = (e: { type?: string; projectId?: string | null }) => {
+        if (e.type !== "session.ended" || e.projectId !== project.id) return;
+        atEnd.push({
+          docs: rt.pullRequests.docsWaiting(project.id),
+          header: client.project(project.id).then((p) => p.statusLine?.text),
+        });
+      };
+      rt.events.on("session", onSession);
+      try {
+        const started = await client.startSession({ agentId, projectId: project.id });
+        await eventually(
+          async () => (await client.session(started.session?.id ?? "")).status !== "running",
+          "the session to end",
+          async () =>
+            (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+          60_000,
+        );
+        await settleSessions(rt);
+      } finally {
+        rt.events.off("session", onSession);
+      }
+      // The docs pull request is open on GitHub beside the task's.
+      const refs = (await host.listPullRequests(repo, { state: "open" })).map((p) => p.head.ref);
+      expect(refs).toContain("fr/docs-scaffold");
+      expect(refs).toHaveLength(2);
+      const header = "Done: all 1 task. 1 pull request and the docs one wait for you to merge.";
+      expect(atEnd).toHaveLength(1);
+      // Before: 0, and the header without the docs pull request.
+      expect(atEnd[0]?.docs).toBe(1);
+      expect(await atEnd[0]?.header).toBe(header);
+      // Read again now, still with no listing of the pull requests: the same line.
+      expect((await client.project(project.id)).statusLine?.text).toBe(header);
+      expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
+        header,
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+});

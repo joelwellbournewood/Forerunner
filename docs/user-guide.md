@@ -172,7 +172,8 @@ shared database or server. You meet on GitHub:
    request and the docs one wait for you to merge.'), so its count is the one the Last result
    gives for the session (2026-12-02); it does so in the short form too ('Done: all 4 tasks. 3
    pull requests and the docs one wait for you.', with Next naming the one that opens later)
-   (2026-12-04). When all of that would make the line longer than one
+   (2026-12-04). The docs pull request is counted as soon as the session ends, not only once
+   you open the Overview (2026-12-04). When all of that would make the line longer than one
    short sentence, it gives one count of what waits for you ('Done: all 3 tasks. 2 pull
    requests and 1 task wait for you on the Overview.'), and the Overview names each; a pull
    request that takes work out and waits for your Merge is counted there too (2026-12-03). The

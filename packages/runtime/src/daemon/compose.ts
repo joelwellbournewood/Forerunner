@@ -3335,7 +3335,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     onStateChange: (projectId) => {
       const p = (async () => {
         const project = await store.project.get(projectId);
-        if (project) await docs.refreshGuide(project);
+        if (!project) return;
+        // sk-carried-nc (W8j-fxpw-docslag): a guide that went to a docs pull request is counted.
+        if ((await docs.refreshGuide(project)).changed) await recountDocs(projectId);
       })().catch((e: unknown) =>
         logger.warn("repository guide not refreshed", { projectId, error: errorMessage(e) }),
       );
@@ -3493,6 +3495,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       merged: (p, n) => takeOut.merged(p, n),
     },
   });
+  /**
+   * sk-carried-nc (W8j-fxpw-docslag, never cut: a wrong count): the project's pull requests read
+   * again after Forerunner's own docs work may have opened or updated its docs pull request (a
+   * session's docs step, a guide refresh), so the header's "and the docs one" counts it now: the
+   * listing keeps the count (`docsWaiting`) and tells the screens when it changed
+   * (`docsCounted`). Before, the count waited for the Overview's next listing, about a minute
+   * after the session ended on the bench. A project without a repository reads nothing.
+   */
+  const recountDocs = async (projectId: string): Promise<void> => {
+    const project = await store.project.get(projectId);
+    if (project) await pullRequests.view(project);
+  };
   // merged-actions: "Take this work out" on a merged task (POST /tasks/:id/take-out): a branch
   // from main that reverts its merge by the way it was merged, with a pull request that names
   // the tasks that built on it; the PR executor does the git, in a clone of its own.
@@ -3675,6 +3689,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     critic,
     memory,
     docs,
+    // sk-carried-nc (W8j-fxpw-docslag): after the session's docs step, before `session.ended`.
+    docsSettled: (projectId) => recountDocs(projectId),
     statusBoard,
     // w8-status-read (W8-read-1, -2, -4, -5, -7): the status issue and the merged pull requests
     // read at the session's start and before every task, with the configured host and token only
@@ -6283,7 +6299,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       statusIssueChanged: async (projectId) => {
         const p = (async () => {
           const project = await store.project.get(projectId);
-          if (project) await docs.refreshGuide(project);
+          if (!project) return;
+          // sk-carried-nc (W8j-fxpw-docslag): a guide that went to a docs pull request is counted.
+          if ((await docs.refreshGuide(project)).changed) await recountDocs(projectId);
         })().catch((e: unknown) =>
           logger.warn("repository guide not refreshed", { projectId, error: errorMessage(e) }),
         );

@@ -1083,6 +1083,15 @@ export interface SessionRunnerDeps {
    */
   docs?: ProjectDocsPort;
   /**
+   * sk-carried-nc (W8j-fxpw-docslag, never cut: a wrong count): the docs step of the session's
+   * end is over (the status write and the guide refresh, which may have opened or updated the
+   * project's docs pull request). The daemon reads the project's pull requests again here, before
+   * `session.ended`, so the header's "and the docs one" counts that pull request when the person
+   * reads the Done line. Before, the count waited for the Overview's next listing (about a
+   * minute on the bench). A failure only logs; absent: nothing is read.
+   */
+  docsSettled?: (projectId: string) => Promise<void>;
+  /**
    * The status issue (w8-status-write, ADR 0122): told when a task starts, at each task boundary
    * (a task that ended leaves Working on now) and when the session ends (its Last session line).
    * Nothing waits on it: the writer sends to GitHub on its own, and a failure only logs there.
@@ -5246,6 +5255,18 @@ export class SessionRunner {
           await this.deps.docs.refreshGuide((await store.project.get(project.id)) ?? project);
         } catch (e) {
           this.logger.warn("repository guide not checked", {
+            sessionId: session.id,
+            projectId: project.id,
+            error: errorMessage(e),
+          });
+        }
+      }
+      // sk-carried-nc (W8j-fxpw-docslag): the header's docs count read again now (see the dep).
+      if (this.deps.docsSettled) {
+        try {
+          await this.deps.docsSettled(project.id);
+        } catch (e) {
+          this.logger.warn("docs pull request not counted", {
             sessionId: session.id,
             projectId: project.id,
             error: errorMessage(e),

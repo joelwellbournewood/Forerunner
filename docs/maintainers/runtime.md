@@ -12953,6 +12953,20 @@ within 80 characters" (exact text; every mix up to 99 tasks within 80 with a nou
 real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
 screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
 
+sk-carried-nc (2026-12-04, W8j-fxpw-docslag, never cut: a wrong count): the listing was read only
+when the Overview asked for it, so right after a session ended the header left out a docs pull
+request no listing had seen yet ("5 pull requests wait for you to merge.", then about a minute
+later "5 pull requests and the docs one wait ..."). The session's end now reads the project's pull
+requests again after its docs step (the status write and the guide refresh) and before
+`session.ended`: the runner's `docsSettled(projectId)` dep, which compose wires to `recountDocs`
+(`pullRequests.view(project)`; the listing keeps the count and tells the screens when it changed).
+A guide refresh outside a session (the status issue's state or its switch) that changed the guide
+counts the same way. One listing read per session end of a project with a repository; a failure
+only logs. Test: real-daemon.test.ts "sk-carried-nc: the Done line counts the docs pull request as
+the session ends" (at `session.ended` the count is 1 and `GET /projects/:id` says "Done: all 1
+task. 1 pull request and the docs one wait for you to merge." with no listing read first; before,
+0 and the line without the docs pull request).
+
 w8j-start-truth (2026-12-04, W8i-ma-donecount, never cut: a count that is not true): the one count
 sentence counted the pull requests that had not opened yet (`PR_WAITS_LABEL`,
 `PR_WAITS_THERE_LABEL`) with the ones that wait for the person's Merge, so the bench's header read
