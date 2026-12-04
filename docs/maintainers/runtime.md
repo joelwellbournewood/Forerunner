@@ -14023,3 +14023,39 @@ ended here as stopped by Quit, its task ready with "Forerunner was closed"); rea
 at GitHub, the session's end slowed by 1.5 s, the runtime closed at once on `onShutdown` as `fr
 daemon` does; after the restart the Last result, the Sessions row, the Inbox and the session's
 log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull request is open).
+
+## One sentence for one fact, the CHF as set (w8j-plain-words, 2026-12-04)
+
+**A Start that found every task done says "Ended: nothing was left to run" (W8j-rvst-nothingran,
+never cut).** A Start that waited behind the session doing the project's last task ran nothing.
+Its result line said "Nothing was left to run." (W8i-mb-alldone, `NOTHING_LEFT_TO_RUN`), but its
+status, Sessions row and log's end line said "Ended: nothing could run", the words for open tasks
+that cannot run, so it read as a problem. The runner marks such an end `outcome.nothingLeft`
+(stop reason `nothing_runnable`, no open task left, nothing done, no kept pull request opened or
+waiting) and the `session.ended` event carries `nothingLeft: true`. `endWordsReason` (stop-words.ts)
+turns it into the words-only reason `NOTHING_LEFT_END` ("nothing_left", never stored, like
+`KEPT_PR_STILL_WAITS_END`), whose `sessionStatusText` is "Ended: nothing was left to run"; the
+log's end line (`event-lines.ts`) is that status with no money clause. `endWordsReasonOfHandoff`
+reads it from the handoff, so the session page, its Sessions row and the end line say one thing.
+Test: real-daemon.test.ts "w8j-plain-words, wave 8: ... a Start that found every task done".
+
+**The start check's CHF is built from the CHF (W8j-fxst-floorfirst, never cut: money).**
+`startCheck` takes the session budget's CHF (`sessionBudgetChfMicro`) beside its USD and returns
+`sessionBudgetChfMicro` and `workBudgetChfMicro` (the CHF less `round(CHF × reserve share)`).
+`startCheckNow` (compose.ts) passes the CHF asked, else the project's CHF from its settings
+(`sessionCapFromSettings(...).chfMicro`, new), else the default CHF 5.00; `GET
+/projects/:id/start-check` passes the typed CHF (`startBudgetAt(...).chfMicro`) and builds
+`sessionBudget` and `workBudget` from those CHF figures. The oversize and left-out sentences and
+the chat's oversize warning read the same CHF (`workBudgetChfOf`, oversize-view.ts), and so does
+the session result's `workBudgetChfMicro` (runner.ts) when the session has a CHF cap. Before, CHF
+8.00 at 0.70 gave a work budget of CHF 6_399_999 micro (the floored USD turned back). The USD the
+work may use is unchanged. Test: real-daemon.test.ts "GET start-check at %s with CHF %i".
+
+**A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
+cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event's missing
+`budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the
+row's CHF, and a session's cap never changes after its start). Before, the line turned the USD
+into CHF at the day's rate: a CHF 7.00 session started at 0.80 read "CHF 10.94" at 1.25 beside a
+meter that read CHF 7.00. Test: real-daemon.test.ts "a session an earlier version started (its
+started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
+amendment of 2026-12-04 (w8j-plain-words) records both.

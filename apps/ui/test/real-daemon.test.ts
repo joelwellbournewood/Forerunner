@@ -46669,3 +46669,225 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     }
   }, 120_000);
 });
+
+/**
+ * w8j-plain-words, wave 8: what the person reads says what is true, in CHF as set, with no ids
+ * or raw codes. Never-cut items first: the session page's status of a Start that found every
+ * task done (W8j-rvst-nothingran), the start check's CHF built from the CHF (W8j-fxst-floorfirst)
+ * and the first log line of a session an earlier version started (W8j-mg3-startedline).
+ */
+describe("w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** The daemon on `home` at `rate` CHF per USD (a start of the app on a day at that rate). */
+  async function composeAt(
+    home: string,
+    clock: SimulatedClock,
+    rate: number,
+    script: ConstructorParameters<typeof ScriptedProvider>[0] = [
+      { text: "Wrote it. Lesson: none." },
+    ],
+  ) {
+    if (!homes.includes(home)) homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const provider = new ScriptedProvider(script, clock);
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      chfPerUsd: rate,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new AcceptingCriticProvider(provider),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client, provider };
+  }
+
+  // W8j-rvst-nothingran (never cut; review of w8j-start-truth NB4): a Start that waited for the
+  // session that did the project's last task ran nothing. Its result says "Nothing was left to
+  // run." (W8i-mb-alldone); its session page's status said "Ended: nothing could run", the words
+  // for a project with open tasks that cannot run, so it read as a problem. Before: the badge
+  // "Ended: nothing could run" and the log's end line "Ended: nothing could run: nothing done.".
+  it("a Start that found every task done: the session page, its Sessions row and its log's end line say nothing was left to run", async () => {
+    const run = await composeWithWaitingRun([
+      { ttftMs: 60_000, text: "Wrote it. Lesson: none." },
+      { text: "Wrote it. Lesson: none." },
+    ]);
+    try {
+      const { rt, client, provider } = run;
+      const clock = rt.clock as SimulatedClock;
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({ name: "Last page", goal: "One page" });
+      await client.createTask(project.id, {
+        title: "Write the last page",
+        outcome: "the last page exists",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+      });
+      const first = await client.startSession({ agentId, projectId: project.id });
+      expect(first.result).toBe("started");
+      await eventually(
+        async () => provider.calls.length >= 1,
+        "the running task's model call (at least 10 s of real time)",
+        async () => `${provider.calls.length} model call(s)`,
+        10_000,
+      );
+      const waiting = await client.startSession({ agentId, projectId: project.id });
+      expect(waiting).toMatchObject({ result: "queued", ahead: 0, session: null });
+      await clock.advance(60_000);
+      const sessionsOf = async () => client.sessions({ projectId: project.id });
+      await eventually(
+        async () =>
+          (await sessionsOf()).length === 2 &&
+          (await sessionsOf()).every((s) => !!s.endedAt) &&
+          !rt.scheduler.isActive(agentId),
+        "both sessions to end (at least 20 s of real time)",
+        async () =>
+          `${(await sessionsOf()).map((s) => s.status).join(", ")}; active ${rt.scheduler.isActive(agentId)}`,
+        20_000,
+      );
+      await settleSessions(rt);
+      const second = (await sessionsOf()).find((s) => s.id !== first.session?.id);
+      if (!second) throw new Error("no second session");
+      const page = await client.session(second.id);
+      expect(page.summary).toBe("Nothing was left to run.");
+      expect(page.statusText).toBe("Ended: nothing was left to run");
+      const listed = await client.projectSessions(project.id);
+      const row = listed.rows.find((r) => r.id === second.id);
+      expect(row).toBeDefined();
+      expect(JSON.stringify(row)).not.toMatch(/nothing could run/i);
+      const log = (await client.sessionEvents(second.id))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(log.at(-1)).toBe("Ended: nothing was left to run.");
+      expect(log.join("\n")).not.toMatch(/nothing could run/i);
+      // The session that did the task still reads as it did.
+      expect((await client.session(first.session?.id ?? "")).statusText).toBe("Done");
+    } finally {
+      await closeWaitingRun(run);
+    }
+  }, 120_000);
+
+  // W8j-fxst-floorfirst (never cut: money; the w8j-start-truth fixup on the bench at 0.70 and
+  // merge-3's old-store check). The start check's work budget was the session's USD less the
+  // review reserve, floored, then turned back into CHF: CHF 8.00 at 0.70 gave USD 9_142_856 and
+  // CHF 6_399_999, one micro short of the CHF 6.40 the person's CHF 8.00 leaves. The CHF figures
+  // are now built from the CHF: the budget's CHF less the reserve's CHF.
+  it.each([
+    [0.7, 5_000_000, 4_000_000],
+    [0.7, 8_000_000, 6_400_000],
+    [1.25, 5_000_000, 4_000_000],
+    [1.25, 8_000_000, 6_400_000],
+  ])(
+    "GET start-check at %s with CHF %i: the work budget is exactly CHF %i",
+    async (rate, chfAsked, workChf) => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-pw-floor-"));
+      const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+      const { rt, client } = await composeAt(home, clock, rate);
+      try {
+        const project = await client.createProject({ name: "Quote page", goal: "A note" });
+        await client.createTask(project.id, {
+          title: "Write the page",
+          outcome: "the page exists",
+          acceptanceCriteria: [],
+          riskTier: 0,
+          priority: "medium",
+          status: "ready",
+          dependsOn: [],
+          budgetUsdMicro: 0,
+        });
+        // CHF 5.00 is the project's default: asked without a figure, as the dialog opens.
+        const check =
+          chfAsked === 5_000_000
+            ? await client.startCheck(project.id)
+            : await client.startCheck(project.id, { budgetChfMicro: chfAsked });
+        expect(check.sessionBudget.chfMicro).toBe(chfAsked);
+        expect(check.workBudget.chfMicro).toBe(workChf);
+        // The USD the work may use is still the session's USD less the reserve, never more.
+        expect(check.workBudget.usdMicro).toBe(
+          Math.floor(check.sessionBudget.usdMicro * (1 - 0.2)),
+        );
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    },
+    60_000,
+  );
+
+  // W8j-mg3-startedline (never cut: money and a false sentence; merge-3's old-store check). A
+  // session started before migration 0013 has a `session.started` event with only the USD, so
+  // its first log line turned that USD into CHF at the day's rate: a CHF 7.00 session started at
+  // 0.80 (USD 8.75) read "CHF 10.94" at 1.25 and "CHF 6.13" at 0.70, while its meter beside it
+  // read CHF 7.00 (the row's CHF, filled by 0013). The line reads the row's CHF first.
+  it("a session an earlier version started (its started line USD only) says the CHF it was set to at every rate, after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-pw-started-"));
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    let sessionId = "";
+    for (const rate of [1.25, 0.7]) {
+      const { rt, client } = await composeAt(home, clock, rate);
+      try {
+        if (!sessionId) {
+          const project = await client.createProject({ name: "Notes", goal: "Notes" });
+          // As an earlier version wrote it at 0.80, then migration 0013 filled the row's CHF.
+          const row = await rt.store.session.insert({
+            agent_id: rt.agent.id,
+            project_id: project.id,
+            trigger: "manual",
+            plan: { startedBy: { by: "person" } },
+            reason: "who asked for the session",
+            author_agent: rt.agent.id,
+            budget_cap_usd_micro: 8_750_000,
+            budget_cap_chf_micro: 7_000_000,
+            step_cap: 10,
+            spent_usd_micro: 0,
+            steps: 0,
+          } as never);
+          sessionId = row.id;
+          await rt.store.event.append(row.id, "session.started", {
+            trigger: "manual",
+            by: "person",
+            budgetCapUsdMicro: 8_750_000,
+            stepCap: 10,
+            autonomy: 1,
+          });
+        }
+        const page = await client.session(sessionId);
+        expect(page.budgetCap?.chfMicro).toBe(7_000_000);
+        const started = (await client.sessionEvents(sessionId)).find(
+          (e) => e.type === "session.started",
+        );
+        // Before: "You started the session with a budget of CHF 10.94." at 1.25, "CHF 6.13" at 0.70.
+        expect(started?.text, `at ${rate}`).toBe(
+          "You started the session with a budget of CHF 7.00.",
+        );
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }
+  }, 60_000);
+});

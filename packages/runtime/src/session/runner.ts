@@ -4942,6 +4942,15 @@ export class SessionRunner {
       // W8g-ghw-B3: the pull requests of kept work this start opened, or found still waiting.
       ...(keptPullRequests.opened.length ? { pullRequestsOpened: keptPullRequests.opened } : {}),
       ...(keptPullRequests.waits.length ? { pullRequestsWaiting: keptPullRequests.waits } : {}),
+      // w8j-plain-words (W8j-rvst-nothingran): a Start that found every task done says so in its
+      // badge and end line too ("Ended: nothing was left to run"), as its result says it.
+      ...(stopReason === NOTHING_RUNNABLE &&
+      endState.openTasks === 0 &&
+      !doneNow.length &&
+      !keptPullRequests.opened.length &&
+      !keptPullRequests.waits.length
+        ? { nothingLeft: true }
+        : {}),
       done: doneNow.map(named),
       // w8h-github-words (W8g-ghw2-lastresult): the done ones whose pull request waits for GitHub.
       ...(doneNow.some((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON)
@@ -5105,7 +5114,11 @@ export class SessionRunner {
       sessionCapChfMicro: opts.budgetCapChfMicro ?? usdToChfMicro(opts.budgetCapUsdMicro, rate),
       ...(plan?.workBudgetUsdMicro !== undefined
         ? {
-            workBudgetChfMicro: usdToChfMicro(plan.workBudgetUsdMicro, rate),
+            // w8j-plain-words (W8j-fxst-floorfirst): the CHF set less the reserve's CHF, as the
+            // Start dialog said it (never the floored USD turned back, a micro short).
+            workBudgetChfMicro: opts.budgetCapChfMicro
+              ? opts.budgetCapChfMicro - Math.round(opts.budgetCapChfMicro * reserveShare)
+              : usdToChfMicro(plan.workBudgetUsdMicro, rate),
             // L4-money-102: what was left of it at the end, as the session's budget counts it.
             workLeftChfMicro: usdToChfMicro(budget.workRemainingUsdMicro(), rate),
           }
@@ -5184,7 +5197,7 @@ export class SessionRunner {
         const endedNote = `${endedStatusText(
           status,
           // w8h-words-redo (W8g-sm2-badge): "Ended" for a Start that only waited for GitHub.
-          endWordsReason(stopReason, keptPullRequests.waits.length),
+          endWordsReason(stopReason, keptPullRequests.waits.length, outcome.nothingLeft === true),
           {
             needYou: waits.filter((id) => !pausedIds.has(id)).length,
             paused: waits.filter((id) => pausedIds.has(id) && !reviewIds.has(id)).length,
@@ -5681,6 +5694,8 @@ export class SessionRunner {
       ...(keptPullRequests.waits.length
         ? { pullRequestsWaiting: keptPullRequests.waits.length }
         : {}),
+      // w8j-plain-words (W8j-rvst-nothingran): every task was done, so its end line says that.
+      ...(outcome.nothingLeft ? { nothingLeft: true } : {}),
       inReview: inReview.length,
       failed: failed.length,
       // What needs the person now, as the result says it: a task the person paused is theirs,

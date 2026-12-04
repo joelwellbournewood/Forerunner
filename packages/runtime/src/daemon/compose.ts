@@ -12,6 +12,7 @@ import {
   chfToUsdMicro,
   credentialPolicyOf,
   DEFAULT_CHF_PER_USD,
+  DEFAULT_SESSION_CAP_CHF,
   defaultSessionCapUsdMicro,
   FixedRateSource,
   grantOf,
@@ -967,7 +968,15 @@ export interface RuntimeApp {
    * ones left out for budget and the ones waiting on another task, priced and cut as the
    * runner does, with the cap a start without a budget gets (the project's session cap).
    */
-  startCheck(projectId: string, budgetUsdMicro?: number): Promise<StartCheck>;
+  startCheck(
+    projectId: string,
+    budgetUsdMicro?: number,
+    /**
+     * w8j-plain-words (W8j-fxst-floorfirst): the CHF of `budgetUsdMicro` as the person set it
+     * (the typed CHF), so the check's CHF figures are that CHF and not the USD turned back.
+     */
+    budgetChfMicro?: number,
+  ): Promise<StartCheck>;
   /**
    * w8g-start-tail (W8g-sm2-holdgone): the project's accepted tasks whose work was kept here for
    * GitHub (`PR_WAITS_REASON`) but whose task folder keeps it no more (the executor's
@@ -4522,7 +4531,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * The composed start check, the Start dialog's figures (`RuntimeApp.startCheck`): the cap is
    * the one `runSession` gives a start without a budget; the pricing is the composed planner's.
    */
-  const startCheckNow = async (projectId: string, budgetUsdMicro?: number) => {
+  const startCheckNow = async (
+    projectId: string,
+    budgetUsdMicro?: number,
+    budgetChfMicro?: number,
+  ) => {
     const project = await store.project.mustGet(projectId);
     // w8i-tests-carried (W8h-st5-ba7): every start check (the dialog, POST /sessions, chat, the
     // phone, the bar) prices with the learned state a restart would fold.
@@ -4530,6 +4543,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
     const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
+    // w8j-plain-words (W8j-fxst-floorfirst): the CHF the session's budget is set to, so the
+    // check's CHF figures are built from it (the CHF asked; else the project's CHF, or the
+    // default CHF 5.00), never from the floored USD turned back at the day's rate.
+    const setCap =
+      budgetUsdMicro === undefined
+        ? sessionCapFromSettings(
+            project.settings,
+            clock.now(),
+            defaultSessionCapUsdMicro(chfPerUsd()),
+            chfPerUsd(),
+          )
+        : null;
+    const capChf =
+      budgetUsdMicro !== undefined
+        ? budgetChfMicro
+        : (setCap?.chfMicro ??
+          (setCap?.origin === "default" ? DEFAULT_SESSION_CAP_CHF * 1_000_000 : undefined));
     return startCheck(
       {
         store,
@@ -4563,6 +4593,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       project.id,
       cap,
+      undefined,
+      capChf ?? undefined,
     );
   };
   /**
@@ -5923,7 +5955,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     agentId: agent.id,
     chfPerUsd,
     wakeLimitWaits,
-    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
+      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
@@ -7559,7 +7592,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     runner,
     // The cap is the one `runSession` gives a start without a budget; the pricing is the
     // composed planner's (`StaticPlanner(500_000, estimates)`).
-    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
+      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
     forgetGoneKeptWork: (projectId) => forgetGoneKeptWork(projectId),
     get startGate() {
       return startGateNow();

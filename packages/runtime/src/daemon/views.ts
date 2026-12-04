@@ -910,6 +910,27 @@ export function eventViews(rows: readonly EventRow[], chfPerUsd: number): EventV
   });
 }
 
+/**
+ * w8j-plain-words (W8j-mg3-startedline): a `session.started` event an earlier version wrote
+ * carries only the USD of the session's budget, so its line turned that USD into CHF at the day's
+ * rate ("CHF 10.94" at 1.25 for a CHF 7.00 session started at 0.80) while the meter beside it read
+ * the row's CHF. Its session's row holds the CHF set (migration 0013 fills it, and a session's cap
+ * never changes after its start), so such an event reads that CHF. An event that names its CHF,
+ * and a row without one, read as before.
+ */
+export function withStartedChf(
+  rows: readonly EventRow[],
+  capChfMicro: number | null | undefined,
+): EventRow[] {
+  if (!(typeof capChfMicro === "number" && capChfMicro > 0)) return [...rows];
+  return rows.map((e) => {
+    if (e.type !== "session.started") return e;
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+    if (typeof p.budgetCapChfMicro === "number" && p.budgetCapChfMicro > 0) return e;
+    return { ...e, payload: { ...p, budgetCapChfMicro: capChfMicro } as EventRow["payload"] };
+  });
+}
+
 export function eventView(e: EventRow, chfPerUsd: number): EventView {
   const payload = (e.payload ?? {}) as Record<string, unknown>;
   const level: EventView["level"] = /error|failed/.test(e.type)
