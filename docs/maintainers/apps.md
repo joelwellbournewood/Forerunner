@@ -4301,7 +4301,8 @@ boundary:
   project.test.tsx "starts a session from the dialog ..." (body `budgetChfMicro: 4_000_000`),
   d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
   start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session
-  runs on USD 4.00 / CHF 5.00).
+  runs on USD 4.00 / CHF 5.00), and the browser test e2e/session.spec.ts "start a session from
+  the project page ..." (the typed CHF 4 goes as `budgetChfMicro: 4_000_000`, no USD).
 - apps/ui/src/pages/project/SummaryTab.tsx and src/lib/use-async.ts `useReloadOnChange`
   (W8i-f3-doubleread): the Overview reads its summary (Last result, Next), its pull request list
   and the 'On GitHub' block once each when it opens. Before, each had an effect that called
