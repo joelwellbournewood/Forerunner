@@ -45472,3 +45472,69 @@ describe("w8j-start-truth, wave 8: a session's budget is the CHF typed, at the r
     }
   }, 120_000);
 });
+
+// w8j-start-truth, wave 8 (W8i-mb-alldone). A Start pressed while a session runs waits its turn;
+// when that session does the project's last task, the waiting one finds every task done. Before,
+// the Overview's Last result said "Nothing could run: no task is ready." beside the header's
+// "Done: all 1 task.", as if something were missing; now one sentence says nothing was left.
+describe("w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone)", () => {
+  let run: WaitingRun | undefined;
+  afterEach(async () => {
+    await closeWaitingRun(run);
+    run = undefined;
+  }, 60_000);
+
+  it("a Start that waited for the session that did the last task: Last result says only that nothing was left to run", async () => {
+    // The first model call answers once a simulated minute has passed (the clock moves only
+    // when the case moves it); every later call answers at once.
+    run = await composeWithWaitingRun([
+      { ttftMs: 60_000, text: "Wrote it. Lesson: none." },
+      { text: "Wrote it. Lesson: none." },
+    ]);
+    const { rt, client, provider } = run;
+    const clock = rt.clock as SimulatedClock;
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Last page", goal: "One page" });
+    await client.createTask(project.id, {
+      title: "Write the last page",
+      outcome: "the last page exists",
+      acceptanceCriteria: [],
+      riskTier: 0,
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 0,
+    });
+    const running = await client.startSession({ agentId, projectId: project.id });
+    expect(running.result).toBe("started");
+    await eventually(
+      async () => provider.calls.length >= 1,
+      "the running task's model call (at least 10 s of real time)",
+      async () => `${provider.calls.length} model call(s)`,
+      10_000,
+    );
+    // The person presses Start again while it runs: it waits its turn.
+    const waiting = await client.startSession({ agentId, projectId: project.id });
+    expect(waiting).toMatchObject({ result: "queued", ahead: 0, session: null });
+    // The running session does the last task; the waiting start then runs and finds it done.
+    await clock.advance(60_000);
+    const sessionsOf = async () => client.sessions({ projectId: project.id });
+    await eventually(
+      async () =>
+        (await sessionsOf()).length === 2 &&
+        (await sessionsOf()).every((s) => !!s.endedAt) &&
+        !rt.scheduler.isActive(agentId),
+      "both sessions to end (at least 20 s of real time)",
+      async () =>
+        `${(await sessionsOf()).map((s) => s.status).join(", ")}; active ${rt.scheduler.isActive(agentId)}`,
+      20_000,
+    );
+    await settleSessions(rt);
+    const card = await client.project(project.id);
+    expect(card.statusLine?.text).toBe("Done: all 1 task.");
+    const last = (await client.projectSummary(project.id)).lastSession;
+    // Before: "Nothing could run: no task is ready." beside the header's Done line.
+    expect(last?.summary).toBe("Nothing was left to run.");
+    expect(last?.summary).not.toContain("Done");
+  }, 120_000);
+});

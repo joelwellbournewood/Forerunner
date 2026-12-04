@@ -12973,6 +12973,16 @@ at 1.25 (row USD 6.40 / CHF 8.00, session view `budgetCap`, started line "CHF 8.
 at 1.25, and its continuation runs on CHF 8.00 (USD 6.40). The fake daemon (apps/ui/test/
 fake-daemon.ts) takes `budgetChfMicro` on POST /sessions and on the start check the same way.
 
+w8j-start-truth (2026-12-04, W8i-mb-alldone): a Start that waited for the session that did the
+project's last task finds every task done; its result (session/result.ts, the "nothing could run"
+builder) is `NOTHING_LEFT_TO_RUN`, "Nothing was left to run.", when the project has no open task
+(`ResultFacts.openTasks === 0`). The header's "Done: all 1 task." says the rest once. Before, the
+Overview's Last result said "Nothing could run: no task is ready." beside it. A Start that found
+open tasks none of which could run keeps its sentence. Tests: real-daemon.test.ts "w8j-start-truth,
+wave 8: a Start that finds every task done says nothing was left to run" (a Start queued behind the
+session that does the only task; Last result and the header through the UI client); changed for
+this design: closeout-autonomy.test.ts (a second start bound to a plan whose task is done).
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with

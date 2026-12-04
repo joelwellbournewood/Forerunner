@@ -4302,3 +4302,15 @@ boundary:
   d1109-oversize.test.tsx "the only ready task is larger ..." (`budgetChfMicro: 2_000_000`) and
   start-tail-w8h.test.tsx (a typed CHF 5 at 1.25 is sent as CHF 5.00, and the fake's session
   runs on USD 4.00 / CHF 5.00).
+- apps/ui/src/pages/project/SummaryTab.tsx and src/lib/use-async.ts `useReloadOnChange`
+  (W8i-f3-doubleread): the Overview reads its summary (Last result, Next), its pull request list
+  and the 'On GitHub' block once each when it opens. Before, each had an effect that called
+  `reload()` as it mounted (`if (version) reload()`, `if (project) reload()`), right after
+  `useAsync`'s own read, so each list was read twice. `useReloadOnChange(key, reload)` reads again
+  only when the key changes from one known value to another (not for the key the view opens with,
+  nor for the first one once the project is known; StrictMode's second effect run reads nothing).
+  Test: project-overview.test.tsx "w8j-start-truth, wave 8: the Overview reads each list once as
+  it opens" (one GET each of /summary, /pull-requests and /github; a task done and
+  `project.changed` read them again). Changed for this design: the W8i-win-flake3 case there,
+  whose second read of the list came from the opening; it now sends it with `ON_GITHUB_CHANGED`
+  (the 'On GitHub' block read something new) before it waits for the held read.

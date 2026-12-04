@@ -671,7 +671,11 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // w8i-redo-minor-b (W8i-ma-holdthin): a ready task held by a hold an earlier session said
       // is no "no task is ready": it still waits, short (Next says the whole line).
       const still = stillWaitsLines(o.leftToOthers ?? []);
-      return still.length ? still : ["Nothing could run: no task is ready."];
+      if (still.length) return still;
+      // w8j-start-truth (W8i-mb-alldone): a Start that found every task done (it waited for the
+      // session that did the last one) says that in one sentence; the header's "Done: all 2
+      // tasks." says the rest. Before: "Nothing could run: no task is ready." beside it.
+      return [f.openTasks === 0 ? NOTHING_LEFT_TO_RUN : "Nothing could run: no task is ready."];
     },
   },
   {
@@ -993,6 +997,12 @@ export function sessionResultLines(f: ResultFacts, told?: ToldByCards): string[]
 
 /** The result of a session that did nothing and spent nothing (W8d-left-20; see above). */
 export const NOTHING_RAN = "Nothing ran.";
+
+/**
+ * w8j-start-truth (W8i-mb-alldone): the result of a Start that found every task of its project
+ * done or cancelled (one sentence; the project's Done line is said once, by the header).
+ */
+export const NOTHING_LEFT_TO_RUN = "Nothing was left to run.";
 
 /**
  * w8i-redo-minor-b (W8i-tc-failedresult): how a session that ended on an error says it, with what
