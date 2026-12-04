@@ -149,7 +149,11 @@ export async function billingOrderView(deps: BillingOrderRoutesDeps): Promise<Bi
       restingUntil: blocked === "resting" ? resting : null,
       planShare: kind === "subscription" ? usage.share : null,
       planShareCap: kind === "subscription" ? usage.cap : null,
-      monthSpent: money(usage.monthUsdMicro),
+      // sk-carried-nc (W8j-mg4-loglines): the month's CHF as booked, never at today's rate.
+      monthSpent:
+        usage.monthChfMicro !== undefined
+          ? { usdMicro: usage.monthUsdMicro, chfMicro: usage.monthChfMicro }
+          : money(usage.monthUsdMicro),
       monthlyCap: monthlyCap !== null ? money(monthlyCap) : null,
     });
   }

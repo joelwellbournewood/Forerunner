@@ -14199,3 +14199,23 @@ month") is the one way the question (`planAllowanceQuestion()`, no rate argument
 accepted and refused summaries and `describePlanAllowance` say an allowance; Settings already
 says it the same way. `DEFAULT_PLAN_USD_MONTHLY` stays for `isEarlierDefault` only. The tests are
 the sk-carried-nc describes in `test/plan-allowance-route.test.ts` and `apps/ui/test/real-daemon.test.ts`.
+
+**W8j-mg4-loglines (never cut: a money figure).** ADR 0008 point 2 (amendment of 2026-12-04,
+sk-carried-nc): a figure of what was spent reads the CHF booked with it, never the USD at today's
+rate. `views.ts` has `bookedMoney(sum, rate)` (a ledger sum's `chf_micro` when it has entries;
+the USD at `rate` without any), `bookedRate(sum, rate)` (the sum's CHF over its USD) and
+`bookedRates(store, sessionIds, rate)` (one lookup per session, one query per 500). Readers:
+`projectView` spend, `taskView` spent (`spentChfMicro` beside `spentUsdMicro`, from `byTaskOf`'s
+CHF in `projectTaskViews`), `costView` (totals, buckets, by task and by credential at
+`bookedMoney`, by specialist at the window's `bookedRate`), the task drawer's runs
+(`task-display.ts` `sessionRatesOf`, a copy because task-display may not import views) and
+`GET /projects/:id/runs` (`bookedRates`), `sessionLeftMoney(s, rate, spentChfMicro)` (the
+Continue sentence and the credential wait), `PlanUsage.monthChfMicro` (billing-pick
+`planUsageOf`) for Settings' `monthSpent`, `StartGate.monthLeftMoney` for the start check's
+`monthLeft` and the month sentences (`leftWords` in `start-gate.ts`; `startMissedNow` takes
+`leftChfMicro`). The session page's lines (`GET /sessions/:id/events` and its SSE frames) read at
+`bookedRateOf(sessionId)`: the session's booked rate, else the rate its `session.started` line
+stored (`budgetCapChfMicro` over `budgetCapUsdMicro`), else today's. Stored text (a summary, an
+Update already sent) is never rewritten. Test: real-daemon.test.ts "sk-carried-nc, SK: what was
+spent reads the CHF booked with it at every later rate" (on the base it read CHF 0.02, 0.01,
+0.11, 8400, 19600 and 149980400 at 0.70).

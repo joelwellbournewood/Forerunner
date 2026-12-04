@@ -520,6 +520,9 @@ export async function planUsageOf(
   return {
     share,
     monthUsdMicro: sum.usd_micro,
+    ...(sum.entries > 0 && (sum.chf_micro > 0 || sum.usd_micro === 0)
+      ? { monthChfMicro: sum.chf_micro }
+      : {}),
     allowanceUsdMicro: allowance,
     cap: source.limits.planShareCap ?? policy.planShareCap,
   };

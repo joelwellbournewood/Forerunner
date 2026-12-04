@@ -47034,3 +47034,192 @@ describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daem
     }
   });
 });
+
+// sk-carried-nc, SK (W8j-mg4-loglines, never cut: a money figure). ADR 0008 point 2: each ledger
+// entry keeps its CHF at the rate of its day, so what was spent never changes when the rate
+// moves. The session page's log lines, the task's spent figure, its runs in the drawer, the
+// project's spend, Costs, Settings' month on a credential and "Left this month" read the USD at
+// today's rate: a session booked at 1.25 read "Session over: 1 done. CHF 0.03." and "Critic
+// review ... CHF 0.02." there, and CHF 0.02 and CHF 0.01 at 0.70, beside a meter that kept CHF
+// 0.03. Every one of them reads the CHF booked now; a started line's estimate reads at the rate
+// its session's money was booked at (its start line's, when it booked nothing).
+describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("a session booked at 1.25, read at 1.25 and after a restart at 0.70: every figure of what it spent says the same CHF", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-spent-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    let projectId = "";
+    let sessionId = "";
+    let quietId = "";
+    let taskId = "";
+    try {
+      const project = await first.client.createProject({ name: "Ledger", goal: "A page" });
+      projectId = project.id;
+      const task = await first.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the price page",
+        outcome: "price.md lists the prices",
+        acceptance_criteria: ["it lists the prices"],
+        status: "done",
+        priority: 5,
+        risk_tier: 1,
+        budget_usd_micro: 400_000,
+        reason: "done",
+      } as never);
+      taskId = task.id;
+      // An API key the person added (turned off, so nothing here runs on it): Settings' month
+      // figure is its own.
+      const key = await first.rt.store.billingSource.insert({
+        human_id: first.rt.human.id,
+        kind: "api_key",
+        label: "api_key",
+        credential_ref: "anthropic_api_key",
+        limits: {},
+        enabled: false,
+        priority: 1,
+      });
+      const sessionOf = (spent: number) =>
+        first.rt.store.session.insert({
+          agent_id: first.rt.agent.id,
+          project_id: project.id,
+          trigger: "manual",
+          plan: {},
+          // CHF 5.00 set at 1.25.
+          budget_cap_usd_micro: 4_000_000,
+          budget_cap_chf_micro: 5_000_000,
+          step_cap: 100,
+          spent_usd_micro: spent,
+          steps: 3,
+          status: "completed",
+          ended_at: "2026-12-04T09:05:00.000Z",
+          summary: "",
+          handoff: {},
+          runner: "pc",
+        } as never);
+      // Each start line as the runner writes it: the budget's CHF and its USD at 1.25.
+      const startLine = {
+        trigger: "manual",
+        budgetCapUsdMicro: 4_000_000,
+        budgetCapChfMicro: 5_000_000,
+        stepCap: 100,
+      };
+      const session = await sessionOf(28_000);
+      sessionId = session.id;
+      await first.rt.store.event.append(session.id, "session.started", startLine);
+      const run = await first.rt.store.run.insert({
+        session_id: session.id,
+        task_id: task.id,
+        specialist: "coder",
+        model: "fake",
+        cost_usd_micro: 12_000,
+      } as never);
+      // The work (USD 0.012) and its review (USD 0.016), booked at 1.25: CHF 0.015 and CHF 0.02.
+      for (const [usd, runId] of [
+        [12_000, run.id],
+        [16_000, null],
+      ] as const) {
+        await first.rt.store.costLedger.record({
+          human_id: first.rt.human.id,
+          agent_id: first.rt.agent.id,
+          project_id: project.id,
+          session_id: session.id,
+          task_id: task.id,
+          run_id: runId,
+          billing_source_id: key.id,
+          kind: "api",
+          usd_micro: usd,
+          chf_micro: Math.round(usd * 1.25),
+          rate_chf_per_usd: 1.25,
+          model: "fake",
+          occurred_at: first.rt.clock.nowIso(),
+        } as never);
+      }
+      const started = {
+        taskId: task.id,
+        title: task.title,
+        specialist: "coder",
+        estimateUsdMicro: 160_000,
+      };
+      await first.rt.store.event.append(session.id, "task.started", started);
+      await first.rt.store.event.append(session.id, "critic.review", {
+        taskId: task.id,
+        subject: "price page",
+        tier: 1,
+        verdict: "accept",
+        grade: 90,
+        findings: 0,
+        costUsdMicro: 16_000,
+      });
+      await first.rt.store.event.append(session.id, "session.ended", {
+        status: "completed",
+        completed: 1,
+        spentUsdMicro: 28_000,
+      });
+      // A session that booked nothing: its started line's estimate reads at its budget's rate.
+      const quiet = await sessionOf(0);
+      quietId = quiet.id;
+      await first.rt.store.event.append(quiet.id, "session.started", startLine);
+      await first.rt.store.event.append(quiet.id, "task.started", started);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const about = (lines: string[]) =>
+      lines.map((l) => l.match(/about CHF [\d.]+/)?.[0]).find(Boolean);
+    const read = async (client: DaemonClient) => {
+      const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
+      const spentTask = (await client.tasks(projectId)).find((t) => t.id === taskId)?.spent;
+      const costs = await client.costs({ projectId });
+      return {
+        review: lines.find((l) => l.startsWith("Critic review")),
+        ended: lines.find((l) => l.startsWith("Session over")),
+        estimate: about(lines),
+        quietEstimate: about((await client.sessionEvents(quietId)).map((e) => e.text)),
+        meter: (await client.session(sessionId)).spent.chfMicro,
+        task: spentTask?.chfMicro,
+        run: (await client.task(taskId)).runs.map((r) => r.cost.chfMicro),
+        project: (await client.project(projectId)).spend.chfMicro,
+        costs: [
+          costs.totals.chfMicro,
+          ...costs.byTask.map((b) => b.cost.chfMicro),
+          ...(costs.byCredential ?? []).map((b) => b.cost.chfMicro),
+        ],
+        monthOnKey: (await client.billingOrder()).sources.find((x) => x.kind === "api_key")
+          ?.monthSpent.chfMicro,
+        monthLeft: (await client.startCheck(projectId)).monthLeft?.chfMicro,
+      };
+    };
+    const booked = {
+      review:
+        "Critic review of the price page (a light review): accepted, grade 90, 0 findings, CHF 0.02.",
+      ended: "Session over: 1 done. CHF 0.04.",
+      estimate: "about CHF 0.20",
+      quietEstimate: "about CHF 0.20",
+      meter: 35_000,
+      task: 35_000,
+      run: [15_000],
+      project: 35_000,
+      costs: [35_000, 35_000, 35_000],
+      monthOnKey: 35_000,
+      // CHF 150.00 less the CHF 0.035 booked.
+      monthLeft: 149_965_000,
+    };
+    for (const rate of ["1.25", "0.70"]) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+      try {
+        expect(await read(at.client)).toEqual(booked);
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+});

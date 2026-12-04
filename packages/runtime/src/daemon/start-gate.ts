@@ -150,6 +150,11 @@ function continuesOf(s: { plan: unknown }): string | null {
 export interface StartGate {
   /** What is left of the month's cap, or null without a cap. */
   monthLeftUsdMicro(): Promise<number | null>;
+  /**
+   * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): the same as money: the CHF set less the
+   * CHF booked this month (each entry's own), never the spend at today's rate; null without a cap.
+   */
+  monthLeftMoney?(): Promise<{ usdMicro: number; chfMicro: number } | null>;
   /** The month's cap sentence for a budget above what is left, or null. */
   monthRefusal(budgetUsdMicro: number | undefined): Promise<string | null>;
   /**
@@ -230,11 +235,37 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     ).usd_micro;
     return Math.max(0, cap - spent);
   };
+  const monthLeftMoney = async () => {
+    const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
+    const cap = human ? monthlyCapAt(human, chf()) : null;
+    if (!cap || !(cap.usdMicro > 0)) return null;
+    const spent = await deps.store.costLedger.sum({
+      humanId: deps.humanId,
+      ...monthWindow(deps.clock.now()),
+    });
+    const spentChf =
+      spent.entries > 0 && (spent.chf_micro > 0 || spent.usd_micro === 0)
+        ? spent.chf_micro
+        : Math.round(spent.usd_micro * chf());
+    return {
+      usdMicro: Math.max(0, cap.usdMicro - spent.usd_micro),
+      chfMicro: Math.max(0, cap.chfMicro - spentChf),
+    };
+  };
+  /**
+   * sk-carried-nc (W8j-mg4-loglines): what is left of the month in the words, its CHF as
+   * `monthLeftMoney` reads it (the CHF set less the CHF booked), never the USD left at today's
+   * rate: the sentence says the figure the start check's "Left this month" shows.
+   */
+  const leftWords = async (leftUsd: number) =>
+    formatChf(
+      (await monthLeftMoney().catch(() => null))?.chfMicro ?? usdToChfMicro(leftUsd, chf()),
+    );
   const monthRefusal = async (budgetUsdMicro: number | undefined) => {
     if (budgetUsdMicro === undefined) return null;
     const left = await monthLeftUsdMicro();
     if (left === null || budgetUsdMicro <= left) return null;
-    return monthRefusalSentence(formatChf(usdToChfMicro(left, chf())));
+    return monthRefusalSentence(await leftWords(left));
   };
   const monthPause = async (req: GateRequest) => {
     if (req.budgetUsdMicro !== undefined || !req.projectId) return null;
@@ -242,7 +273,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     if (left === null) return null;
     const budget = await budgetOf(req);
     if (budget === undefined || budget <= left) return null;
-    return monthPauseSentence(formatChf(usdToChfMicro(left, chf())));
+    return monthPauseSentence(await leftWords(left));
   };
   /** fixup-w8f-start-money: `monthPause`'s words for a start kept for a reset, or null. */
   const monthKept = async (req: GateRequest) => {
@@ -250,10 +281,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const left = await monthLeftUsdMicro();
     const budget = await budgetOf(req);
     if (left === null || budget === undefined || budget <= left) return null;
-    return monthKeptSentence(
-      formatChf(usdToChfMicro(budget, chf())),
-      formatChf(usdToChfMicro(left, chf())),
-    );
+    return monthKeptSentence(formatChf(usdToChfMicro(budget, chf())), await leftWords(left));
   };
   /** W8f-left-25: `monthKept`'s words for the stopped bar, before Continue (see the interface). */
   const monthKeptAt = async (req: GateRequest, startLabel: string) => {
@@ -269,7 +297,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       project.name,
       when,
       formatChf(usdToChfMicro(budget, chf())),
-      formatChf(usdToChfMicro(left, chf())),
+      await leftWords(left),
     );
   };
   /** The budget the session would run with: the one asked for, else the project's. */
@@ -440,6 +468,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
   return {
     lapseClaims,
     monthLeftUsdMicro,
+    monthLeftMoney,
     monthRefusal,
     monthPause,
     monthKeptAt,

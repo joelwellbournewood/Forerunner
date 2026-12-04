@@ -2118,6 +2118,21 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   /** What is left of the month's cap now, as the daemon's start gate: the cap less this month's spend. */
   const monthLeftNow = () =>
     options.monthLeftUsdMicro ?? Math.max(0, monthlyCapNow().usdMicro - FAKE_MONTH_SPENT_USD_MICRO);
+  /**
+   * sk-carried-nc (W8j-mg4-loglines), as the daemon's `monthLeftMoney`: the CHF set less the CHF
+   * booked this month. The fixtures' month spend was booked at 0.80, so its CHF does not move
+   * with the rate; a test that names what is left (`monthLeftUsdMicro`) reads it at the rate now.
+   */
+  const monthLeftMoneyNow = () =>
+    options.monthLeftUsdMicro !== undefined
+      ? moneyAtRate(options.monthLeftUsdMicro)
+      : {
+          usdMicro: monthLeftNow(),
+          chfMicro: Math.max(
+            0,
+            monthlyCapNow().chfMicro - Math.round(FAKE_MONTH_SPENT_USD_MICRO * 0.8),
+          ),
+        };
   let counter = 100;
   const nextId = (prefix: string) => `${prefix}_${++counter}`;
 
@@ -4737,7 +4752,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
     // project's and the month's cap pauses its work when that is above what is left.
     // w8f-words-fake (W8h-st5-capshown), as the daemon: what is left at its rate.
-    view.monthLeft = moneyAtRate(monthLeftUsd);
+    view.monthLeft = monthLeftMoneyNow();
     view.monthPause = fakeMonthPause(
       Number.isInteger(raw) && raw > 0 ? raw : undefined,
       view.sessionBudget.usdMicro,

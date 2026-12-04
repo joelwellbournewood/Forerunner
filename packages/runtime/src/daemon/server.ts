@@ -259,6 +259,9 @@ import {
 import { shortTitle } from "./task-words.ts";
 import {
   agentView,
+  bookedMoney,
+  bookedRate,
+  bookedRates,
   commandDefView,
   costView,
   crashContinueOf,
@@ -1261,6 +1264,7 @@ export function createDaemonApp(
     const rate = chf();
     return startMissedNow(missed, {
       leftUsdMicro: await rt.startGate.monthLeftUsdMicro().catch(() => null),
+      leftChfMicro: (await rt.startGate.monthLeftMoney?.().catch(() => null))?.chfMicro ?? null,
       chfPerUsd: rate,
       timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
       nowMs: rt.clock.now(),
@@ -1599,7 +1603,7 @@ export function createDaemonApp(
     const booked = new Map(
       (await rt.store.costLedger.byTaskOf(projectId).catch(() => []))
         .filter((b) => b.key !== null && b.entries > 0)
-        .map((b) => [b.key as string, b.usd_micro]),
+        .map((b) => [b.key as string, bookedMoney(b, chf())]),
     );
     // W8b-left-14: what a task made ready meets now, read once for the project (read-only).
     // W8f-left-6: every world that serves this route wires the port (compose, and the e2e worlds
@@ -1628,7 +1632,13 @@ export function createDaemonApp(
         display,
         runOrder: i,
         check: taskCheck(t, ctx.reviews?.get(t.id)),
-        ...(booked.has(t.id) ? { spentUsdMicro: booked.get(t.id) } : {}),
+        // sk-carried-nc (W8j-mg4-loglines): the CHF booked for it, at each entry's own rate.
+        ...(booked.has(t.id)
+          ? {
+              spentUsdMicro: booked.get(t.id)?.usdMicro,
+              spentChfMicro: booked.get(t.id)?.chfMicro,
+            }
+          : {}),
         ...(display.key === "held" ? {} : { readyClause: readyClauseOf(t) }),
       });
     });
@@ -2183,7 +2193,12 @@ export function createDaemonApp(
       blocked,
       busy,
       planning,
-      monthLeft: monthLeftUsd === null ? null : money(monthLeftUsd, rate),
+      // sk-carried-nc (W8j-mg4-loglines): the CHF set less the CHF booked this month.
+      monthLeft:
+        monthLeftUsd === null
+          ? null
+          : ((await rt.startGate.monthLeftMoney?.().catch(() => null)) ??
+            money(monthLeftUsd, rate)),
       monthPause,
       waiting: r.waiting.map((w) => ({
         taskId: w.taskId,
@@ -2241,12 +2256,18 @@ export function createDaemonApp(
       .filter((r) => r.task_id && byId.has(r.task_id))
       .slice(0, limit);
     const out = [];
+    // sk-carried-nc (W8j-mg4-loglines): each run at the rate its session's money was booked at.
+    const rateOf = await bookedRates(
+      rt.store,
+      runs.map((r) => r.session_id),
+      chf(),
+    );
     for (const r of runs) {
       const review = r.task_id ? await rt.store.review.latestForTask(r.task_id) : undefined;
       out.push(
         runView(
           r,
-          chf(),
+          rateOf(r.session_id),
           r.task_id ? byId.get(r.task_id) : undefined,
           review ? { id: review.id, verdict: review.verdict } : null,
         ),
@@ -2609,7 +2630,11 @@ export function createDaemonApp(
     const names = left.length
       ? `"${shortTitle(left[0]?.title ?? "", 40)}"${left.length > 1 ? ` and ${left.length - 1} more` : ""}`
       : null;
-    const budgetLeft = sessionLeftMoney(s, chf());
+    const budgetLeft = sessionLeftMoney(
+      s,
+      chf(),
+      bookedMoney(await rt.store.costLedger.sum({ sessionId: s.id }), chf()).chfMicro,
+    );
     const wait = await rt.billing.waits.now(projectId).catch(() => null);
     // l4-cred-screens (L4-creds-18, C6L-5): the share's wait offers Change the allowance beside
     // the block's own button, as the bar does (the ask card's Answer comes first while it is open).
@@ -2807,6 +2832,32 @@ export function createDaemonApp(
       }),
     );
   };
+  /**
+   * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): the rate a session's log lines say their
+   * USD at: the rate its ledger booked them at (`bookedRate`), so "Session over: ... CHF 0.03."
+   * and a review's cost read as the meter beside them after the rate moves. Before, every line
+   * read today's rate.
+   */
+  const bookedRateOf = async (sessionId: string) => {
+    const sum = await rt.store.costLedger.sum({ sessionId }).catch(() => ({
+      usd_micro: 0,
+      chf_micro: 0,
+      entries: 0,
+    }));
+    if (sum.entries > 0) return bookedRate(sum, chf());
+    // Nothing booked yet (a session that spent nothing): the rate of the day it started, as its
+    // start line stored it (its budget's CHF over the USD built for it that day), so its started
+    // lines' estimates keep their CHF; the row's USD is rebuilt at today's rate as it is read.
+    const [started] = await rt.store.event
+      .ofTypes(sessionId, ["session.started"], { limit: 1 })
+      .catch(() => []);
+    const p = (started?.payload ?? {}) as Record<string, unknown>;
+    const capUsd = p.budgetCapUsdMicro;
+    const capChf = p.budgetCapChfMicro;
+    return typeof capUsd === "number" && typeof capChf === "number" && capUsd > 0 && capChf > 0
+      ? capChf / capUsd
+      : chf();
+  };
   app.get("/sessions/:id/events", async (c) => {
     const id = c.req.param("id");
     // w8j-plain-words (W8j-mg3-startedline): a start line an earlier version wrote (USD only)
@@ -2820,7 +2871,7 @@ export function createDaemonApp(
     if (!accept.includes("text/event-stream")) {
       const rows = await startedChf(await rt.store.event.list(id, afterSeq, 2000));
       // Lines name their task (design §5): an older line takes it from its task's start line.
-      return c.json(await withUndo(eventViews(rows, chf())));
+      return c.json(await withUndo(eventViews(rows, await bookedRateOf(id))));
     }
     return streamSSE(c, async (stream) => {
       let seq = afterSeq;
@@ -2835,7 +2886,7 @@ export function createDaemonApp(
           seq = e.seq;
           await stream.writeSSE({
             event: "session.event",
-            data: JSON.stringify((await withUndo([eventView(e, chf())]))[0]),
+            data: JSON.stringify((await withUndo([eventView(e, await bookedRateOf(id))]))[0]),
             id: String(e.seq),
           });
         }

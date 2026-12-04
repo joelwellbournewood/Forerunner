@@ -339,3 +339,30 @@ The tests are "sk-carried-nc, SK: the default allowance is CHF 40.00 at every ra
 `packages/runtime/test/plan-allowance-route.test.ts` (0.80, 1.25 and 0.70, an old row, the setup
 question) and "sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate" in
 `apps/ui/test/real-daemon.test.ts` (1.25, across a restart).
+
+## Amendment of 2026-12-04: every figure of what was spent reads the CHF booked with it (sk-carried-nc)
+
+Point 2 says CHF totals never change retroactively because the rate used is stored with each
+entry. The session meter and its result read the ledger's CHF (U-074), but most other figures of
+what was spent read the USD at the reader's rate: a session booked at 1.25 and read at 0.70 said
+"Session over: 1 done. CHF 0.02." beside a meter at CHF 0.03, and a paused task read "CHF 0.11 of
+CHF 0.12" at 1.25 and "CHF 0.06 of CHF 0.12" at 0.70 (W8j-mg4-loglines). The user guide said that
+was intended; it was not.
+
+1. **A sum of what was spent is the sum of the CHF booked.** `bookedMoney` (daemon/views.ts)
+   turns a ledger sum into money: its `chf_micro` when it has entries, else the USD at the
+   reader's rate (an earlier version's counter). The task's spent figure, the project's spend,
+   Costs (the total, each bucket, by task and by credential), Settings' month on a credential
+   (`PlanUsage.monthChfMicro`), "Left this month" in the start check (`monthLeftMoney`: the CHF
+   set less the CHF booked) and the month sentences of the start gate read it.
+2. **A USD a line or a row carries reads at the rate its session booked at.** A log line's amount
+   (a session's end, a review's cost, a started task's estimate), a run's cost in the task drawer
+   and in a project's runs read at `bookedRate`: the session's ledger CHF over its USD. A session
+   that booked nothing reads at the rate of its start line (its budget's CHF over the USD built for
+   it that day); only a session with neither reads at today's rate.
+3. **Budgets are unchanged.** A budget is still the CHF set, its USD at the day's rate
+   (amendment of 2026-12-03); what is left of a budget is that CHF less the CHF booked.
+
+No amendment above says a spent figure moves with the rate. The test is "sk-carried-nc, SK: what
+was spent reads the CHF booked with it at every later rate" in `apps/ui/test/real-daemon.test.ts`
+(booked at 1.25, read at 1.25 and after a restart at 0.70).
