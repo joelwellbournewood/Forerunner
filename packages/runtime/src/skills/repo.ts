@@ -14,7 +14,14 @@ import { promisify } from "node:util";
 import { safeSegment, systemClock } from "@forerunner/platform";
 import { dirname, isAbsolute, join } from "@forerunner/platform/paths";
 import { isSkillName } from "./name.ts";
-import { type LeftOutWhy, readSkill, SKILL_CAPS, SKILL_FILE, type SkillRead } from "./skill.ts";
+import {
+  type LeftOutWhy,
+  readSkill,
+  SKILL_CAPS,
+  SKILL_FILE,
+  type SkillRead,
+  windowsUnsafePaths,
+} from "./skill.ts";
 
 const run = promisify(execFile);
 
@@ -358,8 +365,12 @@ async function materialize(dir: string, head: string, root: string): Promise<voi
       });
       continue;
     }
+    // skills-find (SK-14): a name Windows could not hold is never written here (on Windows a
+    // "name:x" would be written as a hidden stream); readSkill says it was left out.
+    const unsafe = windowsUnsafePaths(entries.map((e) => e.rel).sort());
     const files = entries.filter((e) => {
-      if (e.mode === "120000") leftOut.push({ path: e.rel, why: "link" });
+      if (unsafe.has(e.rel)) leftOut.push({ path: e.rel, why: "windows" });
+      else if (e.mode === "120000") leftOut.push({ path: e.rel, why: "link" });
       else if (e.mode !== "100644" && e.mode !== "100755")
         leftOut.push({ path: e.rel, why: "other" });
       else if (e.rel.split("/").length - 1 > SKILL_CAPS.depth)

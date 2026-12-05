@@ -44,6 +44,8 @@ export interface FetchedSkillConfig {
   sourceFolder: string;
   sourceLabel: string;
   uses: SkillUse[];
+  /** SK-14: files left out at Fetch because Windows could not hold them (never stored). */
+  leftOut: string[];
 }
 
 export interface FetchedRow {
@@ -254,7 +256,14 @@ export class SkillLibrary {
     source: SkillSourceRecord,
     snap: SourceSnapshot,
     folder: string,
-  ): { name: string; description: string; license: string | null; dest: string; files: string[] } {
+  ): {
+    name: string;
+    description: string;
+    license: string | null;
+    dest: string;
+    files: string[];
+    windowsLeftOut: string[];
+  } {
     const root = snap.root as string;
     const path = join(root, ...folder.split("/"));
     if (!isInside(root, path) || !existsSync(path))
@@ -299,6 +308,8 @@ export class SkillLibrary {
       license: read.skill.license,
       dest,
       files: read.skill.files,
+      // SK-14: the files Windows could not hold are not stored; the row says which.
+      windowsLeftOut: read.skill.leftOut.filter((l) => l.why === "windows").map((l) => l.path),
     };
   }
 
@@ -306,7 +317,12 @@ export class SkillLibrary {
     source: SkillSourceRecord,
     snap: SourceSnapshot,
     folder: string,
-    staged: { description: string; license: string | null; dest: string },
+    staged: {
+      description: string;
+      license: string | null;
+      dest: string;
+      windowsLeftOut: string[];
+    },
     uses: SkillUse[],
   ): FetchedSkillConfig {
     const commit = snap.commit as string;
@@ -321,6 +337,7 @@ export class SkillLibrary {
       sourceFolder: folder,
       sourceLabel: sourceLabel(source.locator, source.folder),
       uses,
+      leftOut: staged.windowsLeftOut,
     };
   }
 

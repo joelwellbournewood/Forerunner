@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -16,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { resolveRunSkills } from "../src/skills/index.ts";
+import { readSkill, secretLeftOutLine, windowsUnsafePaths } from "../src/skills/skill.ts";
 import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
 /**
@@ -424,6 +426,122 @@ describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace", 
         usedIn: "Invoices: Coder",
       });
       expect(replaced.json.from).toContain(other);
+    } finally {
+      await settleSessions(two.rt);
+      await two.rt.close();
+    }
+    expect(provider.calls).toHaveLength(0);
+  }, 120_000);
+});
+
+/**
+ * skills-find (SK-14; ADR 0124 amendment 2026-12-05): a skill reads the same on every computer.
+ * A name with a space or letters beyond ASCII is kept; a name Windows cannot hold (':' '?', a
+ * device name, a trailing dot), a name another file has in other capitals and a path too long
+ * for Windows are left out, said in one sentence on the skill's row, and never stored at Fetch.
+ */
+describe("skills-find, SK-14: names Windows cannot hold", () => {
+  const homes: string[] = [];
+  let root = "";
+  const LONG = `deep/${"x".repeat(150)}.md`;
+  const FILES: Record<string, string> = {
+    "tricky/SKILL.md": md("tricky", "Has files with every kind of name."),
+    "tricky/notes with spaces.md": "spaces\n",
+    "tricky/résumé.md": "accents\n",
+    "tricky/README.md": "upper\n",
+    "tricky/readme.md": "lower\n",
+    "tricky/a:b.txt": "colon\n",
+    "tricky/what?.md": "question\n",
+    "tricky/CON.txt": "device\n",
+    "tricky/trail.": "dot\n",
+    [`tricky/${LONG}`]: "long\n",
+  };
+  const WINDOWS_LINE = `CON.txt, a:b.txt, ${LONG}, readme.md, trail. and what?.md are left out because Windows cannot hold them (a name with : ? * < > | or a quote, the same name in other capitals, or a path too long).`;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "fr-skills-windows-"));
+  });
+  afterAll(() => {
+    removeHomes(homes);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("the reader keeps spaces and accents and leaves out the rest with one sentence", () => {
+    const folder = join(root, "read");
+    write(folder, FILES);
+    const read = readSkill(join(folder, "tricky"), "tricky");
+    if (!read.ok) throw new Error(read.problem);
+    expect(read.skill.files).toEqual([
+      "SKILL.md",
+      "README.md",
+      "notes with spaces.md",
+      "résumé.md",
+    ]);
+    expect(read.skill.leftOut).toEqual([
+      { path: "CON.txt", why: "windows" },
+      { path: "a:b.txt", why: "windows" },
+      { path: LONG, why: "windows" },
+      { path: "readme.md", why: "windows" },
+      { path: "trail.", why: "windows" },
+      { path: "what?.md", why: "windows" },
+    ]);
+    expect(secretLeftOutLine(read.skill.leftOut)).toBe(WINDOWS_LINE);
+    expect(windowsUnsafePaths(["a b/ü.md", "A b/x.md", "COM1", "lpt9.txt", "nul.tar.gz"])).toEqual(
+      new Set(["COM1", "lpt9.txt", "nul.tar.gz"]),
+    );
+  });
+
+  it("Fetch stores only what Windows can hold, as files, and the row says what was left out, also after a restart", async () => {
+    const folder = join(root, "plain-source");
+    write(folder, FILES);
+    const home = mkdtempSync(join(tmpdir(), "fr-skills-windows-home-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+    const provider = new ScriptedProvider([{ text: "Done." }], clock);
+    const one = await compose(home, clock, provider);
+    let key = "";
+    let stored = "";
+    try {
+      const added = await one.call("POST", "/skills/sources", { address: folder });
+      expect(added.status).toBe(201);
+      const fetched = await one.call("POST", "/skills/fetch", {
+        sourceId: added.json.id,
+        folder: "tricky",
+        uses: [{ project: "all", agents: "all" }],
+      });
+      expect(fetched.status).toBe(201);
+      key = fetched.json.key as string;
+      expect(fetched.json.note).toBe(WINDOWS_LINE);
+      const row = await one.rt.store.extension.get(key);
+      stored = String(row?.config.folder);
+      const listing = (dir: string, rel = ""): string[] =>
+        readdirSync(join(dir, ...rel.split("/").filter(Boolean)))
+          .sort()
+          .flatMap((n) => {
+            const path = rel ? `${rel}/${n}` : n;
+            const st = lstatSync(join(dir, ...path.split("/")));
+            expect(st.isSymbolicLink()).toBe(false);
+            return st.isDirectory() ? listing(dir, path) : [path];
+          });
+      expect(listing(stored)).toEqual([
+        "README.md",
+        "SKILL.md",
+        "notes with spaces.md",
+        "résumé.md",
+      ]);
+      expect(readFileSync(join(stored, "README.md"), "utf8")).toBe("upper\n");
+    } finally {
+      await settleSessions(one.rt);
+      await one.rt.close();
+    }
+    const two = await compose(home, clock, provider);
+    try {
+      const listed = (await two.call("GET", "/skills")).json.skills as Json[];
+      expect(listed.find((s) => s.key === key)).toMatchObject({
+        name: "tricky",
+        problem: null,
+        note: WINDOWS_LINE,
+      });
     } finally {
       await settleSessions(two.rt);
       await two.rt.close();

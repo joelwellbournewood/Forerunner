@@ -244,7 +244,10 @@ export class SkillCatalog {
           : read && !read.ok
             ? read.problem
             : null,
-        note: read?.ok ? secretLeftOutLine(read.skill.leftOut) : null,
+        // skills-find (SK-14): with the files Windows could not hold, which were never stored.
+        note: read?.ok
+          ? secretLeftOutLine([...read.skill.leftOut, ...storedLeftOut(r.config)])
+          : null,
         source: r.source_url,
       };
     });
@@ -354,4 +357,12 @@ export function sessionSkills(entries: readonly SkillEntry[], projectId: string)
 function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** skills-find (SK-14): a fetched row's files left out at Fetch because Windows could not hold them. */
+function storedLeftOut(config: Record<string, unknown>): { path: string; why: "windows" }[] {
+  const paths = Array.isArray(config.leftOut) ? config.leftOut : [];
+  return paths
+    .filter((p): p is string => typeof p === "string")
+    .map((path) => ({ path, why: "windows" as const }));
 }
