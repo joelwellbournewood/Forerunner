@@ -1,0 +1,343 @@
+// Skills journey (skills-run, ADR 0124, U-089): a skill in the project's own repository is on for
+// that project at once, a task run lists it and reads it, and the person's Use in and switch
+// decide which runs get it. Run on a bench started with --provider bench --githost <port>:
+//   node scripts/bench/journeys/skills.cjs <bench> <label> [--repo bench/seeded]
+// 1. Puts .claude/skills/release-notes/SKILL.md on the repository's default branch (a push to
+//    the git host's bare repository, as the person's own push would).
+// 2. Makes a project with that repository and opens Extensions: release-notes under the project,
+//    On, "Used in: <project>: every agent".
+// 3. Runs a coder task "Write the release notes in NOTES.md": the session log says "Skills for
+//    this run: release-notes (this project's repository, <commit>)." and "Read the release-notes
+//    skill."; the coder's brief lists it under "## Skills you may use" and use_skill is offered.
+// 4. Unticks the coder in Use in (the editor on the Extensions page): the coder's next run names
+//    no skill, its brief lists none and use_skill is not offered.
+// 5. Switches release-notes off: no run names it.
+// Steps are <bench>/steps/NN-<label>-*.png and .txt; the result is <bench>/steps/<label>-skills.json.
+"use strict";
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_85fd8159-b8d-3/scripts/bench/recorder.cjs");
+
+const NAME = process.argv[2] || "skills";
+const LABEL = process.argv[3] || "walk";
+const argOf = (flag) => {
+  const i = process.argv.indexOf(flag);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const REPO = argOf("--repo") ?? "bench/seeded";
+const SKILL = "release-notes";
+const LISTING = "## Skills you may use";
+// A run with no skills: the brief's section says so (brief.ts renderSkillsSection).
+const NONE_LISTED = `${LISTING}\nnone`;
+const SKILL_MD = [
+  "---",
+  `name: ${SKILL}`,
+  "description: Write the release notes for a merged change.",
+  "---",
+  "",
+  "# Release notes",
+  "",
+  "Read CHANGES.md, then write the notes: one line per change, newest first.",
+  "",
+].join("\n");
+
+const result = { label: LABEL, repo: REPO, checks: [], runs: {}, panel: {} };
+const out = (s) => console.log(`[skills ${LABEL}] ${s}`);
+const check = (name, ok, detail = "") => {
+  result.checks.push({ name, ok: !!ok, detail });
+  out(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
+};
+const enc = encodeURIComponent;
+const textOf = (m) =>
+  typeof m.content === "string"
+    ? m.content
+    : (m.content ?? [])
+        .map((b) => (b.type === "text" ? b.text : b.type === "tool_result" ? b.content : ""))
+        .join("\n");
+
+function git(cwd, args) {
+  return execFileSync(
+    "git",
+    ["-c", "user.name=Bench Person", "-c", "user.email=person@bench.invalid", ...args],
+    { cwd, encoding: "utf8" },
+  ).trim();
+}
+
+/** The git host's bare repository for REPO (start.mjs --githost). */
+function bareRepo() {
+  const b = R.bench(NAME);
+  if (!b.githost) throw new Error("the bench has no git host: start it with --githost <port>");
+  const bare = path.join(path.dirname(b.home), "githost", ...REPO.split("/"));
+  return fs.existsSync(bare) ? bare : `${bare}.git`;
+}
+
+/** Push the skill to the default branch; returns the new head commit. */
+function pushSkill() {
+  const bare = bareRepo();
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "frbench-skills-"));
+  try {
+    git(work, ["clone", "-q", bare, "copy"]);
+    const dir = path.join(work, "copy");
+    const base = git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    const folder = path.join(dir, ".claude", "skills", SKILL);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "SKILL.md"), SKILL_MD);
+    fs.writeFileSync(path.join(dir, "CHANGES.md"), "# Changes\n\n- The intro page has a title.\n");
+    git(dir, ["add", "-A"]);
+    // A second walk on the same bench finds the skill already there.
+    if (git(dir, ["status", "--porcelain"])) {
+      git(dir, ["commit", "-q", "-m", "Add the release-notes skill"]);
+      git(dir, ["push", "-q", "origin", `HEAD:${base}`]);
+    }
+    return { base, head: git(dir, ["rev-parse", "HEAD"]) };
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+const sessionsOf = async (projectId) => {
+  const list = await R.api(NAME, "GET", `/sessions?projectId=${enc(projectId)}`);
+  return Array.isArray(list) ? list : (list.sessions ?? []);
+};
+async function waitIdle(projectId, count, ms = 300_000) {
+  await R.until(
+    async () => {
+      const all = await sessionsOf(projectId);
+      return (
+        all.length >= count &&
+        all.every((s) => !["running", "planned", "paused"].includes(s.status))
+      );
+    },
+    ms,
+    1000,
+    "the project's sessions to end",
+  );
+}
+
+/** One coder task in its own session; returns the person's log lines and the coder's briefs. */
+async function runTask(projectId, title, shot, page) {
+  const b = R.bench(NAME);
+  const before = (await sessionsOf(projectId)).map((s) => s.id);
+  const task = await R.api(NAME, "POST", `/projects/${enc(projectId)}/tasks`, {
+    title,
+    outcome: "NOTES.md lists the merged change",
+    acceptanceCriteria: ["NOTES.md exists"],
+    priority: "medium",
+    status: "ready",
+    dependsOn: [],
+    specialist: "coder",
+    riskTier: 1,
+  });
+  await R.startSession(NAME, projectId, `skills walk: ${shot}`);
+  await waitIdle(projectId, before.length + 1);
+  const session = (await sessionsOf(projectId)).find((s) => !before.includes(s.id));
+  const events = session ? await R.api(NAME, "GET", `/sessions/${enc(session.id)}/events`) : [];
+  const person = (Array.isArray(events) ? events : [])
+    .filter((e) => e.audience === "person")
+    .map((e) => e.text ?? "");
+  const calls = R.modelCalls(NAME, "specialist").filter(
+    (c) => c.sessionId === session?.id && (c.label ?? "").includes(title),
+  );
+  const first = calls[0];
+  const brief = textOf((first?.messages ?? []).find((m) => m.role === "user") ?? {});
+  const tools = (first?.tools ?? []).map((t) => t.name ?? t);
+  const rows = await R.api(NAME, "GET", `/projects/${enc(projectId)}/tasks`);
+  const row = rows.find((t) => t.id === task.id);
+  const run = {
+    session: session?.id ?? null,
+    status: session?.status ?? null,
+    task: row?.display?.label ?? row?.status ?? null,
+    skillLines: person.filter((l) => /skill/i.test(l)),
+    listing: brief.includes(LISTING)
+      ? brief.slice(brief.indexOf(LISTING), brief.indexOf("\n\n", brief.indexOf(LISTING)))
+      : null,
+    tools: tools.filter((t) => /skill/i.test(String(t))),
+    calls: calls.length,
+  };
+  result.runs[shot] = run;
+  if (session) {
+    await page.goto(`${b.uiUrl}/sessions/${enc(session.id)}`);
+    await page.waitForTimeout(2500);
+    await R.step(page, `${LABEL} ${shot} session`);
+  }
+  return run;
+}
+
+async function panel(page, projectId, shot) {
+  const b = R.bench(NAME);
+  await page.goto(`${b.uiUrl}/extensions`);
+  const key = `repo:${projectId}:${SKILL}`;
+  const row = page.locator(
+    `[data-testid="skills-project"][data-project-id="${projectId}"] [data-testid="skill"][data-skill-key="${key}"]`,
+  );
+  await row
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .catch(() => undefined);
+  await row
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => undefined);
+  const seen = {
+    rows: await row.count(),
+    enabled: await row
+      .first()
+      .getAttribute("data-enabled")
+      .catch(() => null),
+    from: await row
+      .getByTestId("skill-from")
+      .first()
+      .textContent()
+      .catch(() => ""),
+    usedIn: await row
+      .getByTestId("skill-used-in")
+      .first()
+      .textContent()
+      .catch(() => ""),
+    toggle: await row
+      .getByTestId("skill-toggle")
+      .first()
+      .textContent()
+      .catch(() => ""),
+  };
+  result.panel[shot] = seen;
+  await R.step(page, `${LABEL} extensions ${shot}`);
+  return { row: row.first(), seen };
+}
+
+async function walk(page) {
+  const pushed = pushSkill();
+  result.pushed = pushed;
+  out(`pushed ${SKILL} to ${REPO} ${pushed.base} at ${pushed.head.slice(0, 7)}`);
+  const name = `Skills walk ${new Date().toISOString().slice(11, 19)}`;
+  const project = await R.api(NAME, "POST", "/projects", {
+    name,
+    goal: "Release notes for each merged change",
+    repos: [REPO],
+  });
+  result.project = project.id;
+
+  // Step 2: the skill is on for the project at once, for every agent.
+  const one = await panel(page, project.id, "on");
+  check(
+    "Extensions lists release-notes under the project, On, used in every agent",
+    one.seen.rows === 1 &&
+      one.seen.enabled === "true" &&
+      one.seen.toggle === "On" &&
+      one.seen.usedIn === `Used in: ${name}: every agent`,
+    JSON.stringify(one.seen),
+  );
+
+  // Step 3: a coder run lists and reads it; the log says which.
+  const sha = pushed.head.slice(0, 7);
+  const a = await runTask(project.id, "Write the release notes in NOTES.md", "first", page);
+  check(
+    "the session log says the run's skills with the commit",
+    a.skillLines.includes(`Skills for this run: ${SKILL} (this project's repository, ${sha}).`),
+    JSON.stringify(a.skillLines),
+  );
+  check(
+    "the session log says the coder read the skill",
+    a.skillLines.includes(`Read the ${SKILL} skill.`),
+    JSON.stringify(a.skillLines),
+  );
+  check(
+    "the coder's brief lists only release-notes and use_skill is offered",
+    !!a.listing &&
+      a.listing.includes(`- ${SKILL}: Write the release notes for a merged change.`) &&
+      a.listing.split("\n").filter((l) => l.startsWith("- ")).length === 1 &&
+      a.tools.some((t) => /use_skill$/.test(t)),
+    JSON.stringify({ listing: a.listing, tools: a.tools }),
+  );
+
+  // Step 4: untick the coder in Use in, as the person does.
+  const two = await panel(page, project.id, "before-untick");
+  await two.row.getByTestId("skill-use-in").click();
+  const editor = two.row.getByTestId("skill-use-in-editor");
+  await editor.waitFor({ timeout: 10_000 });
+  await editor.locator('[data-testid="skill-use-in-agent"][data-agent-id="coder"]').uncheck();
+  await R.step(page, `${LABEL} use in editor coder unticked`);
+  await editor.getByTestId("skill-use-in-save").click();
+  await page.waitForTimeout(1500);
+  const three = await panel(page, project.id, "coder-unticked");
+  check(
+    "Used in no longer names the coder",
+    three.seen.enabled === "true" &&
+      /every agent but Coder|but Coder/.test(three.seen.usedIn ?? ""),
+    JSON.stringify(three.seen),
+  );
+  const b2 = await runTask(
+    project.id,
+    "Write the release notes again in NOTES.md",
+    "unticked",
+    page,
+  );
+  check(
+    "the coder's next run names no skill (log, brief, tools)",
+    b2.calls > 0 &&
+      b2.skillLines.length === 0 &&
+      b2.listing === NONE_LISTED &&
+      b2.tools.length === 0,
+    JSON.stringify(b2),
+  );
+
+  // Step 5: switch it off.
+  const back = await panel(page, project.id, "before-off");
+  await back.row.getByTestId("skill-toggle").click();
+  await page.waitForTimeout(1500);
+  const four = await panel(page, project.id, "off");
+  check(
+    "the switch reads Off",
+    four.seen.enabled === "false" && four.seen.toggle === "Off",
+    JSON.stringify(four.seen),
+  );
+  // Give the coder back its tick: only the switch keeps the skill out now.
+  await four.row.getByTestId("skill-use-in").click();
+  const editor2 = four.row.getByTestId("skill-use-in-editor");
+  const opened = await editor2
+    .waitFor({ timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (opened) {
+    await editor2.locator('[data-testid="skill-use-in-agent"][data-agent-id="coder"]').check();
+    await editor2.getByTestId("skill-use-in-save").click();
+    await page.waitForTimeout(1500);
+  }
+  await panel(page, project.id, "off-coder-ticked");
+  const c3 = await runTask(
+    project.id,
+    "Write the release notes once more in NOTES.md",
+    "off",
+    page,
+  );
+  check(
+    "with the skill off no run names it",
+    c3.calls > 0 &&
+      c3.skillLines.length === 0 &&
+      c3.listing === NONE_LISTED &&
+      c3.tools.length === 0,
+    JSON.stringify(c3),
+  );
+}
+
+async function main() {
+  const { browser, page } = await R.openApp(NAME);
+  try {
+    await R.skipSetup(page).catch(() => undefined);
+    await walk(page);
+  } finally {
+    await browser.close();
+  }
+  const file = path.join(R.bench(NAME).steps, `${LABEL}-skills.json`);
+  fs.writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+  const failed = result.checks.filter((c) => !c.ok);
+  out(`${result.checks.length - failed.length}/${result.checks.length} checks passed; ${file}`);
+  if (failed.length) process.exitCode = 1;
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

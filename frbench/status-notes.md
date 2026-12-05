@@ -1263,3 +1263,12 @@
 - Worktree wf_85fd8159-b8d-2 (review, detached e58de070) removed; its local playwright config kept at /tmp/frbench/wip/review-sk-carried-nc.playwright.local.config.ts.
 - Routed problems_left with route-sk-merge-nc.cjs (tag "(sk-carried-nc merge)"; backups *.bak-mergenc; two runs, md5 13ed5d6d/2ef80a77 equal): sk-carried-rest now 59 items, 10 never cut, 3 major, triage 1453 (rows 1394-1452 contiguous). New: NC leftcent, speclimitchf, webplancost (after oversizerate); major mergehang (after phonecontinue); minor roomdrift (end). readyopenpr and eventtext confirmed open (already in the area).
 - CI on 54776bf5: CI run 47466899711 and Desktop app 47466899756 in progress (gitleaks, audit success). Android app workflow runs only on main/dispatch: dispatched run 47467218358 on 54776bf5 (mobile commands.rs changed).
+- 02:24 Plan-file backup pushed (merge pushed, leftovers routed). Dashboard v264. Check-in 123 (02:50) prompt updated: CI 47466899711, Desktop 47466899756, Android 47467218358.
+
+## Check-in 123 (2026-12-05 02:51 UTC)
+- Key test: 401. F stays blocked.
+- CI on 54776bf5: Android app 47467218358 SUCCESS (tauri android build + emulator tests). Desktop app 47466899756: tauri build ubuntu + windows success, desktop window check (windows) success; run still in_progress at 02:51. CI 47466899711 in progress: check (windows) success, UI unit tests (ubuntu) success, gitleaks/audit/sandbox image/full-review sandbox success; check (ubuntu) and UI unit tests (windows) still running.
+- SK: fix:skills-run still running; 13 commits on e58de070 (head 8fed1209: + SK-9/10 run row/log/estimates, SK-13 bench stand-in reads skill, SK-9 use_skill log line, paths via platform helpers, SK-12 injection channel, SK-6 extensions count, SK-13 skills journey, SK-15 ADR 0124 + docs); now on validation. WIP patch 0250 empty (only the local playwright config untracked). Scan clean; backup claude/nifty-knuth-f9udt0-backup/sk-skills-run-wip fast-forwarded 572f02b4..8fed1209.
+- Journals copied.
+- Usage: 70% at 02:47 (seven_day; resets 1796533200 = Sun 6 Dec 05:00 UTC). +4 points since 23:56. Wrap-up at 92%.
+- 02:51 Dashboard v265. Next check-in 124 at 03:32 (trig_01L5ZJKEnoEZpJHPEfGTUZt2).

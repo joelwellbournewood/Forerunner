@@ -1,0 +1,36 @@
+{
+  "name": "fix-skills-run",
+  "daemonUrl": "http://127.0.0.1:49661",
+  "uiUrl": "http://127.0.0.1:3261",
+  "home": "/tmp/frbench/fix-skills-run/home",
+  "token": "oQ7zA2IXADOMizztJu3gSA0e5ObK5RQh",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49661,
+  "uiPort": 3261,
+  "pids": {
+    "daemon": 14572,
+    "ui": 14620,
+    "githost": 14523,
+    "githubProxy": 14551
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49663",
+    "via": "http://127.0.0.1:43875",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 14579,
+  "projectsRoot": "/tmp/frbench/fix-skills-run/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-skills-run/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-skills-run/daemon.log",
+    "ui": "/tmp/frbench/fix-skills-run/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-skills-run/steps",
+  "startedAt": "2026-12-05T02:50:37.685Z"
+}
