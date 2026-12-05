@@ -305,6 +305,13 @@ as items 25 and 26 say; these are added.
     run (`Agent` and `Task` in `disallowedTools`); the ceiling is in the run token, so a helper
     (depth 2) gets only the skills its brief names that its parent holds (item 10). The ceiling's
     `cc:Task` case is dropped: the loader refuses `cc:Task`.
+34. **Not built in this area.** The project manager naming which of a specialist's skills a
+    task gets (a `skills` key on the plan's task, a `task.skills` column, the plan card's and the
+    drawer's "Skills:" line) and the skills port on the cloud runner. Until then a task gets every
+    skill on for its specialist in its project, as item 8 reads it at the run's start, and the
+    resolver's `declared` set is `null` unless a ladder retry moved the task to another
+    specialist (then it is the planned specialist's set). `skillTokens(task)` prices the
+    parent run's listing only; a helper's listing is the helpers areas' to price.
 
 Alternatives considered for this amendment:
 
