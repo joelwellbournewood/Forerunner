@@ -12,3 +12,4 @@ export * from "./skill.ts";
 export * from "./tokens.ts";
 export * from "./tool.ts";
 export * from "./uses.ts";
+export * from "./view.ts";

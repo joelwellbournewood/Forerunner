@@ -333,6 +333,18 @@ import {
   goneComputerWhat,
   runsElsewhereSentence,
 } from "../../../packages/runtime/src/session/recovery.ts";
+import {
+  agentChoices,
+  PutSkillUsesSchema,
+  type SkillUse,
+} from "../../../packages/runtime/src/skills/uses.ts";
+import {
+  REPO_SKILL_ELSEWHERE,
+  repoSkillAgents,
+  type SkillViewEntry,
+  skillUsesRefusal,
+  skillView,
+} from "../../../packages/runtime/src/skills/view.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -374,6 +386,7 @@ import {
   ESTIMATES,
   EVENTS,
   EXTENSIONS,
+  type FakeRepoSkill,
   HEALTH,
   LESSONS,
   ME,
@@ -392,6 +405,7 @@ import {
   PROJECTS,
   PROMOTIONS,
   QUEUE,
+  REPO_SKILLS,
   REQUESTS,
   REVIEW_PROJECTS,
   REVIEWS,
@@ -1166,6 +1180,13 @@ export interface FakeDaemonState {
   listeners: Set<Listener>;
   timers: Set<ReturnType<typeof setTimeout>>;
   extensions: ExtensionView[];
+  /**
+   * skills-run (SK-5, SK-6): each project's repository skills as the daemon reads them from the
+   * default branch's head, with their switch and agents (the project's `repo_skills`); the uses
+   * of a skill added from elsewhere (its extension row's `config.uses`), by row id.
+   */
+  repoSkills: FakeRepoSkill[];
+  skillUses: Record<string, SkillUse[]>;
   /** `GET /voice/status`: which voice providers are in force and what the panel chose. */
   voiceStatus: VoiceStatusView;
   /** The daemon's version as /health reports it; changes after an applied update. */
@@ -2213,6 +2234,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     listeners: new Set(),
     timers: new Set(),
     extensions: clone(EXTENSIONS),
+    repoSkills: clone(REPO_SKILLS),
+    skillUses: {},
     voiceStatus: initialVoiceStatus(options),
     version: HEALTH.version,
     modelWatchReports: clone(MODEL_WATCH_REPORTS),
@@ -2636,6 +2659,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.answering?.release();
     state.answering = null;
     state.extensions = clone(EXTENSIONS);
+    state.repoSkills = clone(REPO_SKILLS);
+    state.skillUses = {};
     state.voiceStatus = initialVoiceStatus(options);
     state.version = HEALTH.version;
     state.modelWatchReports = clone(MODEL_WATCH_REPORTS);
@@ -7664,6 +7689,110 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       emit("inbox.changed", { blockingCount: blockingCount() });
     }
     return c.json(view, view.status === "pending_approval" ? 202 : 201);
+  });
+  // skills-run (SK-5, SK-6; ADR 0124): the panel's Skills group, as the daemon's
+  // createSkillsRoutes answers (the row's words and the checks are the runtime's skills/view.ts).
+  const skillsContext = () => {
+    const projects = state.projects
+      .filter((p) => p.status !== "archived")
+      .map((p) => ({ id: p.id, name: p.name }));
+    const names = new Map(projects.map((p) => [p.id, p.name] as const));
+    const choices = agentChoices(state.modelSettings.specialists.map((x) => x.name));
+    return { projects, projectName: (id: string) => names.get(id) ?? null, choices };
+  };
+  const repoSkillKeyOf = (r: FakeRepoSkill) => `repo:${r.projectId}:${r.name}`;
+  const skillEntries = (): SkillViewEntry[] => {
+    const here = new Set(state.projects.filter((p) => p.status !== "archived").map((p) => p.id));
+    const repo = state.repoSkills
+      .filter((r) => here.has(r.projectId))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((r) => ({
+        key: repoSkillKeyOf(r),
+        name: r.name,
+        description: r.description,
+        version: r.version,
+        origin: "repository" as const,
+        projectId: r.projectId,
+        enabled: r.enabled,
+        uses: [{ project: r.projectId, agents: r.agents }],
+        problem: r.problem,
+        note: null,
+        source: null,
+      }));
+    const fetched = state.extensions
+      .filter((e) => e.kind === "skill")
+      .map((e) => ({
+        key: e.id,
+        name: e.name,
+        description: e.description ?? "",
+        version: e.version ?? "1",
+        origin: "fetched" as const,
+        projectId: null,
+        enabled: e.enabled,
+        uses: state.skillUses[e.id] ?? [],
+        problem: null,
+        note: null,
+        source: e.source ?? null,
+      }));
+    return [...repo, ...fetched];
+  };
+  const skillOf = (key: string) => skillEntries().find((e) => e.key === key) ?? null;
+  app.get("/skills", (c) => {
+    const ctx = skillsContext();
+    return c.json({
+      skills: skillEntries().map((e) => skillView(e, ctx.projectName, ctx.choices)),
+      agents: ctx.choices,
+      projects: ctx.projects,
+    });
+  });
+  app.put("/skills/:key/uses", async (c) => {
+    const key = c.req.param("key");
+    const parsed = PutSkillUsesSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return errorBody(c, 400, "validation", "invalid request body");
+    const ctx = skillsContext();
+    const refusal = skillUsesRefusal(parsed.data.uses, ctx.projectName, ctx.choices);
+    if (refusal) return errorBody(c, 400, "validation", refusal);
+    const entry = skillOf(key);
+    if (!entry) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    const repo = state.repoSkills.find((r) => repoSkillKeyOf(r) === key);
+    if (repo) {
+      const agents = repoSkillAgents(parsed.data.uses, repo.projectId);
+      if (agents === null) return errorBody(c, 400, "validation", REPO_SKILL_ELSEWHERE);
+      repo.agents = agents;
+    } else state.skillUses[key] = parsed.data.uses;
+    const after = skillOf(key);
+    if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    emit("extension.changed", { type: "skills.uses", id: key, name: entry.name });
+    return c.json(skillView(after, ctx.projectName, ctx.choices));
+  });
+  app.post("/skills/:key/toggle", async (c) => {
+    const key = c.req.param("key");
+    const body = (await c.req.json().catch(() => null)) as { enabled?: unknown } | null;
+    if (typeof body?.enabled !== "boolean") return errorBody(c, 400, "validation", "enabled");
+    const ctx = skillsContext();
+    const entry = skillOf(key);
+    if (!entry) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    const repo = state.repoSkills.find((r) => repoSkillKeyOf(r) === key);
+    if (repo) repo.enabled = body.enabled;
+    else {
+      // As the daemon: a skill added from elsewhere is switched by the extension registry.
+      const e = state.extensions.find((x) => x.id === key);
+      if (!e) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+      if (e.status === "pending_approval")
+        return errorBody(c, 403, "approval_required", `${e.name} is waiting for approval`);
+      e.enabled = body.enabled;
+      e.status = body.enabled ? "enabled" : "disabled";
+      e.rowVersion += 1;
+      e.updatedAt = new Date().toISOString();
+    }
+    const after = skillOf(key);
+    if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    emit("extension.changed", {
+      type: body.enabled ? "skills.enable" : "skills.disable",
+      id: key,
+      name: entry.name,
+    });
+    return c.json(skillView(after, ctx.projectName, ctx.choices));
   });
   app.post("/extensions/:id/toggle", async (c) => {
     const e = findExtension(c);

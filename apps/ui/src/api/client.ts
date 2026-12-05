@@ -172,6 +172,11 @@ import {
   type SetupProfileBody,
   type SetupStatusView,
   SetupStatusView as SetupStatusViewSchema,
+  type SkillsView,
+  SkillsView as SkillsViewSchema,
+  type SkillUseView,
+  type SkillView,
+  SkillView as SkillViewSchema,
   type SourceCandidateStatus,
   type SourceCandidateView,
   SourceCandidateView as SourceCandidateViewSchema,
@@ -382,6 +387,9 @@ export type {
   SetupCheckView,
   SetupFinishView,
   SetupStatusView,
+  SkillsView,
+  SkillUseView,
+  SkillView,
   SourceCandidateStatus,
   SourceCandidateView,
   SourceView,
@@ -820,6 +828,16 @@ export interface DaemonClient {
     permissions: UpdatePermissionsInput,
   ): Promise<ExtensionView>;
   removeExtension(id: string): Promise<void>;
+  /**
+   * skills-run (SK-5, SK-6; ADR 0124): the panel's Skills group. Every skill (each project's
+   * repository skills, read now, and the skills added from elsewhere), where each is used, and
+   * the agents and projects the "Use in" editor offers.
+   */
+  skills(signal?: AbortSignal): Promise<SkillsView>;
+  /** Where a skill is used; the answer is the row as it now is ("Used in" in words). */
+  setSkillUses(key: string, uses: SkillUseView[]): Promise<SkillView>;
+  /** A skill's switch; the answer is the row as it now is. */
+  toggleSkill(key: string, enabled: boolean): Promise<SkillView>;
   /**
    * Voice providers (spec O.4): the pair the next voice session uses and what the panel's
    * `voice-*` rows chose, with the reason for every row that is not in force; the conversation
@@ -1330,6 +1348,10 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
     addExtension: (body) => post(routePath("addExtension"), ExtensionViewSchema, body),
     toggleExtension: (id, enabled) =>
       post(routePath("toggleExtension", { id }), ExtensionViewSchema, { enabled }),
+    skills: (signal) => get(routePath("skills"), SkillsViewSchema, undefined, signal),
+    setSkillUses: (key, uses) => put(routePath("skillUses", { key }), SkillViewSchema, { uses }),
+    toggleSkill: (key, enabled) =>
+      post(routePath("toggleSkill", { key }), SkillViewSchema, { enabled }),
     approveExtension: (id, confirmation) =>
       post(routePath("approveExtension", { id }), ExtensionViewSchema, confirmation ?? {}),
     denyExtension: async (id) => {

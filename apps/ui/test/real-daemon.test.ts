@@ -47709,3 +47709,205 @@ describe("sk-carried-nc: the Done line counts the docs pull request as the sessi
     }
   }, 180_000);
 });
+
+describe("the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6)", () => {
+  // A skill in the project's repository (.claude/skills/<name>/SKILL.md on the default
+  // branch) is on for that project at once; a skill only on a task branch is never read.
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+  /** Each case its own repository: a project claims its repository with a marker. */
+  const bares: Record<string, string> = {};
+
+  const skillFile = (root: string, name: string, description: string) => {
+    const folder = join(root, ".claude", "skills", name);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "SKILL.md"),
+      `---\nname: ${name}\ndescription: ${description}\n---\nRead CHANGES.md, then write the notes.\n`,
+    );
+  };
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-"));
+    for (const name of ["skilled", "skilled-run", "skilled-kept"]) {
+      const bare = join(dir, `${name}.git`);
+      bares[name] = bare;
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${name}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${name}\n`);
+      skillFile(work, "release-notes", "Write the release notes for a merged change.");
+      await seed.commitAll("seed");
+      await seed.push("main");
+      // A skill on a task branch only: never on the default branch, never listed or loaded.
+      await run(["git", "checkout", "-b", "fr/task-draft"], { cwd: work });
+      skillFile(work, "draft-only", "A skill that is not merged.");
+      await seed.commitAll("draft skill");
+      await run(["git", "push", "origin", "fr/task-draft"], { cwd: work });
+      await run(["git", "checkout", "main"], { cwd: work });
+      await host.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
+    }
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("GET /skills lists release-notes under the project before any session, on for every agent, and nothing from a task branch; a skill merged later is listed by the next GET", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Skilled",
+        goal: "Release notes",
+        repos: ["o/skilled"],
+      });
+      const view = await client.skills();
+      const ours = view.skills.filter((s) => s.projectId === project.id);
+      expect(ours.map((s) => s.name)).toEqual(["release-notes"]);
+      const row = ours[0];
+      expect(row).toMatchObject({
+        key: `repo:${project.id}:release-notes`,
+        origin: "repository",
+        projectName: "Skilled",
+        enabled: true,
+        uses: [{ project: project.id, agents: "all" }],
+        usedIn: "Skilled: every agent",
+        description: "Write the release notes for a merged change.",
+        problem: null,
+      });
+      expect(row?.from).toMatch(/^From this project's repository, at [0-9a-f]{7}$/);
+      expect(view.skills.some((s) => s.name === "draft-only")).toBe(false);
+      expect(view.projects.map((p) => p.name)).toContain("Skilled");
+      expect(view.agents.map((a) => a.id)).toEqual(
+        expect.arrayContaining(["coder", "planning", "chat", "critic"]),
+      );
+
+      // Merged into main on the host: the next GET reads the default branch's head again.
+      const later = new GitOps({
+        cwd: join(dir, "later"),
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await later.clone(bares.skilled ?? "");
+      skillFile(join(dir, "later"), "changelog", "Keep CHANGES.md up to date.");
+      await later.commitAll("changelog skill");
+      await later.push("main");
+      const again = await client.skills();
+      expect(again.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
+        "changelog",
+        "release-notes",
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("a session's coder is briefed with release-notes once, with use_skill, and nothing named draft-only", async () => {
+    const { rt, client, specialistCalls } = await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Skilled run",
+        goal: "Release notes",
+        repos: ["o/skilled-run"],
+      });
+      const task = await client.createTask(project.id, {
+        title: "Write the release notes in NOTES.md",
+        outcome: "NOTES.md lists the change",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        90_000,
+      );
+      const first = specialistCalls[0];
+      expect(first, "the coder was called").toBeDefined();
+      const text = JSON.stringify(first?.messages ?? []) + JSON.stringify(first?.system ?? "");
+      expect(text).toContain("## Skills you may use");
+      expect(
+        text.split("- release-notes: Write the release notes for a merged change.").length,
+      ).toBe(2);
+      expect(text).not.toContain("draft-only");
+      expect((first?.tools ?? []).map((t) => t.name)).toContain("use_skill");
+      expect((await client.task(task.id)).task.id).toBe(task.id);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("Use in and the switch are kept in the project's settings, read back after the daemon starts again, and the settings route refuses repo_skills", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-home-"));
+    const env = { FORERUNNER_HOME: home };
+    const dirs = appDirs({ env });
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const first = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
+    let projectId = "";
+    try {
+      const project = await first.client.createProject({
+        name: "Kept",
+        goal: "Release notes",
+        repos: ["o/skilled-kept"],
+      });
+      projectId = project.id;
+      const key = `repo:${project.id}:release-notes`;
+      const view = await first.client.skills();
+      const everyBut = view.agents.map((a) => a.id).filter((id) => id !== "critic");
+      const set = await first.client.setSkillUses(key, [{ project: project.id, agents: everyBut }]);
+      expect(set.usedIn).toBe("Kept: every agent but the critic");
+      // A repository skill is used in its own project only; an unknown agent is refused.
+      await expect(
+        first.client.setSkillUses(key, [{ project: "all", agents: "all" }]),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: "A skill from a project's repository is used in that project only.",
+      });
+      await expect(
+        first.client.setSkillUses(key, [{ project: project.id, agents: ["nobody"] }]),
+      ).rejects.toMatchObject({ status: 400, message: "nobody is not one of your agents." });
+      const off = await first.client.toggleSkill(key, false);
+      expect(off.enabled).toBe(false);
+      await expect(first.client.toggleSkill("repo:nope:none", true)).rejects.toMatchObject({
+        status: 404,
+      });
+      // Each write is one audit row.
+      const audit = await first.rt.store.auditLog.list({}, { limit: 100 });
+      expect(audit.filter((a) => a.tool === "skills.uses")).toHaveLength(1);
+      expect(audit.filter((a) => a.tool === "skills.disable")).toHaveLength(1);
+      // The project's settings route does not write the choice past the panel and its audit row.
+      const now = await first.rt.store.project.mustGet(project.id);
+      await expect(
+        first.client.updateProjectSettings(project.id, {
+          version: now.version,
+          settings: { repo_skills: { "release-notes": { enabled: true, agents: "all" } } },
+        }),
+      ).rejects.toMatchObject({
+        status: 403,
+        message: "Which agents use this project's skills is set in Extensions, under Skills.",
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const second = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
+    try {
+      const row = (await second.client.skills()).skills.find(
+        (s) => s.key === `repo:${projectId}:release-notes`,
+      );
+      expect(row).toMatchObject({ enabled: false, usedIn: "Kept: every agent but the critic" });
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});

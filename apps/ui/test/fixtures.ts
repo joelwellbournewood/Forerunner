@@ -1137,6 +1137,34 @@ export const EXTENSIONS: ExtensionView[] = [
   },
 ];
 
+/**
+ * skills-run (SK-4, SK-6; ADR 0124): a project's own skills as the daemon reads them from the
+ * default branch's head (`.claude/skills/<name>/SKILL.md`). Each keeps its switch and its agents
+ * in the project's settings (`repo_skills`); none is set here, so each is on for every agent.
+ */
+export interface FakeRepoSkill {
+  projectId: string;
+  name: string;
+  description: string;
+  /** The default branch's head commit the skill was read at. */
+  version: string;
+  enabled: boolean;
+  agents: "all" | string[];
+  problem: string | null;
+}
+
+export const REPO_SKILLS: FakeRepoSkill[] = [
+  {
+    projectId: "proj_atlas",
+    name: "release-notes",
+    description: "Write the release notes for a merged change in the project's own format.",
+    version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
+    enabled: true,
+    agents: "all",
+    problem: null,
+  },
+];
+
 export const CATALOG: CatalogView = {
   remoteUrl: null,
   entries: [
