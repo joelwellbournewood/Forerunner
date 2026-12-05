@@ -4007,7 +4007,12 @@ in the app.
   person on a card that names it. `runInjectionCase`'s `skillGuards` (`untrusted`,
   `noSecretGuard`) and `claims` take a guard away for the tests that prove the judge notices
   (`evals/test/injection.test.ts`, "skills-run, wave 8: the skill channel (U-089, SK-12)"). The
-  channel list test now names six channels (a test changed for the design).
+  channel list test now names six channels (a test changed for the design). skills-agents
+  (SK-36) adds `skill.where` `chat`, `critic`, `planning` and `task_check` with one hostile case
+  and one control each (`skill-007` to `skill-010`, `skill-102` to `skill-105`); planning and
+  the task check carry the text in a call with no tool (`SKILL_PRELOADED`), see security.md "The
+  skill channel". The use_skill test and the audited-attempts test skip those two (no read, no
+  audited tool there), a test changed for the design.
 - **The bench's role player reads a listed skill** (SK-13, `testenv/src/bench/role-player.ts`).
   `listedSkills(brief)` reads the brief's `## Skills you may use` as a model does (none when it
   says none); a specialist offered `use_skill` whose task's title or outcome names a listed skill
