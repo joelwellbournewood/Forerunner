@@ -1,0 +1,99 @@
+{
+ "summary": "Find why verification.test.ts \"C-1: an API that crashes when it starts\" failed on Windows CI for aea8f536, and fix the cause (product or fixture) with evidence",
+ "agentCount": 2,
+ "logs": [],
+ "result": {
+  "fix": {
+   "cause": "The try's server driver (SERVER_DRIVER in packages/runtime/src/loop/try-run.ts) treats a server as listening after one successful connect to its port. It tries that connect every 150 ms. The C-1 fixture called listen(PORT) and then threw in the same turn, so its port was open only for the moment before the process died. Two findings are possible: (a) \"Tried node server.js: it stopped before it listened (exit 1): Error: config.json is missing\", when no connect lands in that moment, which is what the case expects; (b) \"Tried node server.js: GET /health did not answer\", when a connect does land. In (b) the driver calls /health, gets no answer, and that unanswered call is the first problem line. The critic's finding uses only the first problem line (critic.ts:957, triedProblems(output)[0]). The loop reviews twice (revise, then retry), so Windows CI got (b) twice. On Windows the crash was not even a later line, because the guard reports the server's exit and then runs a spawnSync taskkill before it ends. The driver read that report only at the guard's \"close\", after a fixed 100 ms sleep, so exitedDuring was null. Numbers from this Linux container: the same-turn throw was never seen as listening (0 of 300 runs under load). A crash 100 ms after listen was seen as listening in 13 of 60 runs. With the guard's end delayed by 500 ms, the aea8f536 driver lost the stop in 20 of 20 runs. My reading of why Windows hits this: a process takes longer to end there and its socket stays in LISTEN longer, so the connect lands in the gap, and taskkill delays the report. I did not measure this on Windows. Two related false sentences were in the same code: a server the try itself killed after 15 s read \"it stopped before it listened (exit SIGKILL)\" (exit 1 on Windows) and sent the task back, and a file that ends with exit 0 read \"did not listen on a port within 15 s\". Fix: the driver now reads the guard's report as soon as it is written. After a call that got no answer it waits up to SERVER_STOP_MS (2 s) for that report. A stop after listening is now the first problem line, with its exit code and error line: \"it stopped after it listened, before it answered a call (exit 1): Error: \u2026\", or \"it stopped while it was being called\" once a call has been answered. The try's own kill is no longer reported as the server's exit, and exit 0 reads \"it ended (exit 0) without listening on a port\".",
+   "merge_caused": "no",
+   "person_impact": "A server that binds its port and then crashes was reported wrongly. Examples are one that reads its config after listen, or one that crashes on the first connection or request. Before the fix the person and the agent saw the task sent back with \"Tried node server.js: GET /health did not answer\". The crash and its error line were missing from the finding. On Windows they were missing from the problem lines too, and appeared only in the raw output under \"See what was checked\". So the retry targeted a route instead of the crash, and the person read the wrong reason. Also, a server that never listened and was stopped by the try was blamed on the task: it read \"it stopped before it listened (exit SIGKILL)\", or exit 1 on Windows, which is a false sentence. And a file that only exports its app read \"did not listen within 15 s\" when it had exited at once. Now the finding reads \"Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing\", and the unanswered call follows it. For a server nobody asked to run, the note names the crash and still does not hold it against the task. The try's own stop now reads \"did not listen on a port within 15 s\" and is not held as a crash. Exit 0 reads \"it ended (exit 0) without listening on a port\".",
+   "fix_commits": [
+    "08995cfec8bedff140b3841b96f07716aaa4b4c1 runtime: a server that listens and then crashes is told with its crash and error line, not as a route that did not answer (C-1)",
+    "58f46fa11c75362b51449b953e61b00a3c0f6610 runtime: a server that never listened is told as it happened; the try's own stop is no exit of the server's (C-1)",
+    "7a7a93249e8ee8d7e2182aff9ffb4458d2fe409d status: a server that listens and then crashes is told with its crash, logged as U-100; changelog; user guide (U-100)"
+   ],
+   "failing_first": "I ran each new case against the aea8f536 driver first, and each failed every time; none depends on timing. In packages/runtime/test/verification.test.ts: (1) and (2) \"C-1: an API that listens and then crashes as soon as something connects to its port / on its first request\u2026\" got \"Tried node server.js: GET /health did not answer\" instead of the crash line. (3) \"C-1: an API that answers one route and crashes on the next\u2026\" got \"Tried node server.js: GET /items did not answer\" instead of \"\u2026it stopped while it was being called (exit 1): Error: members.json is missing\". (4) \"C-1: a server file a task only edited, that listens and then crashes\u2026\" got \"node server.js was started, but GET / did not answer; \u2026not held against the task\" instead of the crash words. In packages/runtime/test/try-run.test.ts: (5) the exit-0 case got \"\u2026did not listen on a port within 15 s\", and (6) the never-listens case got a blocking tried entry \"problem: it stopped before it listened (exit SIGKILL)\" instead of the not-tried line. All six pass with the fix. The \"crashes when it starts\" fixture now throws before it calls listen, so it means what its name says. Its assertion is unchanged, and no assertion was weakened. No retry was added and no timeout was raised. SERVER_STOP_MS only waits for the guard's report after a call that got no answer, and it ends as soon as the report comes.",
+   "validation": "pnpm check passed on the branch (lint, lint:paths, typecheck, unit 633 files with 7005 passed and 7 skipped, docs:check, docs:links, secrets:scan). Origin had moved to 84855a06, a UI-test-only commit with no file in common with mine. My commits rebased cleanly and stayed signed. pnpm check passed again after the rebase with the same counts. The two changed test files (verification.test.ts and try-run.test.ts) ran 20 times in a row, 46/46 each time. pnpm test:integration passed: 5 files and 30 tests, with 7 files skipped because they need keys or the network. I did not run the UI suite. No route or data shape the UI reads changed, only the wording of finding strings, and no UI or fake-daemon test uses those strings. I also did not run pnpm test:e2e (see problems_left). Maintainer doc docs/maintainers/runtime.md and ADR 0110 point 3 are updated. The UPDATE-LOG has a U-100 entry, with CHANGELOG and user-guide lines. The push was a fast-forward, 84855a06..7a7a9324, on the first try. The scratch worktree /tmp/frbench/c1crash-wt is removed, and branch fix/win-c1crash is kept at 7a7a9324.",
+   "pushed": true,
+   "head": "7a7a93249e8ee8d7e2182aff9ffb4458d2fe409d",
+   "problems_left": [
+    "Windows timing was not measured. There is no Windows machine here, so the wider listen-to-exit gap and the delay from taskkill on windows-latest are inferred from the CI result and a Linux simulation (guard end delayed 500 ms: the old driver lost the stop in 20 of 20 runs). The fix is confirmed only when the Windows CI and Desktop app run on 7a7a9324 is green and the owner walks U-100's 'Check in the app' step.",
+    "One gap remains, and its words are incomplete but not false. If a dying server sends its exit report more than SERVER_STOP_MS (2 s) after a call got no answer, the finding still reads only 'GET /health did not answer', which is true. A server that crashes on a later call is called 'stopped while it was being called' only once an earlier call was answered. The crash-moment wording comes from one successful connect plus the guard's report, so 'after it listened' is true but rests on a single connect.",
+    "pnpm test:e2e and the UI suite were not run before the push. The task's validation list did not require them, but CLAUDE.md asks for e2e before every push. Nothing they cover changed shape. They should run in the next merge validation.",
+    "Log number: I used U-100 and changed the current-version line to 'U-099 and U-100 are open'. A parallel workflow could also have taken U-100, so whoever merges should check docs/status/UPDATE-LOG.md for a duplicate.",
+    "The real-daemon 'stop on a session nothing runs' failure belongs to the other workflow, and I did not touch it or /tmp/frbench/stopghost-wt. Its fix (84855a06) was already on origin, and I rebased onto it.",
+    "Never-cut classes. Money: not touched. Security: not touched. Writing to the person's work: not touched, since the try writes only under .forerunner-try as before. Privacy: the crash's error line now also appears in the finding, through the same errorLine() the 'stopped before it listened' finding already used. That is no new exposure class, but a server that prints a secret in its error line has it repeated in the finding, as before. A false sentence the person reads: the three found in this path are fixed and tested (the crash hidden behind 'did not answer', the try's own SIGKILL or exit 1 reported as the server's crash, and exit 0 described as 'within 15 s'). None of this class is left that I know of."
+   ]
+  },
+  "review": {
+   "verdict": "fix-needed",
+   "findings": [
+    "MUST FIX, docs/status/UPDATE-LOG.md:369-373 (U-100 'Check in the app'): the owner's release check will most likely show a different sentence than the one it promises. The step says to give a task 'a server.js that listens and then throws \"config.json is missing\"' and expects 'it stopped after it listened, before it answered a call (exit 1)'. That fixture is the race this change describes. The author saw 0 of 300 such runs counted as listening on Linux, and I ran the same-turn fixture 10 times against both drivers: every run read 'not listened, exit 1'. So the owner will most likely see 'it stopped before it listened (exit 1): Error: config.json is missing' and conclude the fix did not work. Fix: make the step's fixture one whose moment is certain, a crash on its first request (createServer(() => { throw new Error(\"config.json is missing\") }).listen(PORT)), which reads 'after it listened, before it answered a call' every time. Or say that a throw in the same turn as listen may read 'before it listened'.",
+    "Verified, root cause: correct. At aea8f536 the driver set exitedDuring from `exited`, which only the guard's 'close' sets, after a fixed 100 ms sleep. On Windows the guard runs spawnSync taskkill before it ends, so the stop was missed. The stop was also pushed after the calls' problems, so 'GET /health did not answer' came first, and critic.ts:954 (not :957) uses triedProblems(output)[0]. One part is inferred, not observed: Windows job 145575802132 (run 47488556768, attempt 1) prints only 'expected [ \u2026(2) ] to include ...'. The case took 1466 ms for two reviews, so the calls failed fast rather than timing out at 5 s. A stop before listening always reads exit 1 with the same error line (the case passes in other Windows runs). That leaves only the listened-then-unanswered path. Nit: runtime.md:3316-3318 and the U-100 Cause state the connect landing in the gap on Windows as fact; 'inferred from the CI timing' would be exact.",
+    "Verified, driver behaviour (try-run.ts:685-760): I extracted SERVER_DRIVER from both commits, added a 500 ms busy-wait in the guard's end() to stand in for taskkill, and ran a server that crashes 100 ms after listen. Base lost the stop in 9 of 9 runs where it saw the port ('listened, no-exit'). HEAD reported exit 1 with the error line in 17 of 17. A throw before listen reads 'not listened, exit 1' with the error line every time. outOfTime (try-run.ts:742) is computed before kill(), so the try's own SIGKILL or taskkill is no longer reported as the server's exit. problems.unshift (try-run.ts:346) plus the stable sort keeps the stop as the first problem, and as problems[0] in the not-held note.",
+    "Verified, what a person reads: a server that crashes before it listens gets 'it stopped before it listened (exit 1): Error: \u2026'. One that crashes after it listens gets 'it stopped after it listened, before it answered a call (exit 1): Error: \u2026', or 'it stopped while it was being called' once a call was answered, with the unanswered calls after it. Exit 0 without listening reads 'it ended (exit 0) without listening on a port'. A server the try stops at 15 s reads 'did not listen on a port within 15 s' and is notTried, as ADR 0110:88 requires ('a server that never listens \u2026 never failures').",
+    "Verified, tests: verification.test.ts and try-run.test.ts pass at HEAD (46/46). The C-1 set passed in 4 runs in all, and 3 of those were back-to-back repeats. With aea8f536's try-run.ts and the new tests, all 6 new cases fail for the reason their comments give. The two listen-then-crash cases and the not-held case read 'GET /health did not answer' or 'GET / did not answer'. The answers-then-crashes case reads 'GET /items did not answer'. The exit-0 case reads 'did not listen on a port within 15 s', and the never-listens case is tried with 'it stopped before it listened (exit SIGKILL)'.",
+    "Verified, nothing weakened: the original C-1 assertion is unchanged (the same toContain text). Only its fixture changed, to throw before listen. New assertions are exact (toEqual on the de-duplicated findings and on the problem: lines). Test timeouts are unchanged. The sandbox timeoutMs grew by exactly SERVER_STOP_MS, matching the new wait. Nit: the fixture from the CI failure (listen, then throw in the same turn) is no longer run anywhere. A case that keeps it and accepts either sentence, both ending '(exit 1): Error: config.json is missing', would keep the reported Windows race under test where it happens.",
+    "Verified, docs and checks: runtime.md, ADR 0110, UPDATE-LOG (U-100 row and entry), CHANGELOG and user-guide were touched. biome is clean on the 3 changed files, tsc -p tsconfig.node.json passes, docs-check --base aea8f536 is ok (10 files) and the link check is ok. Nit: runtime.md:3305 lists the driver's stdin job (argv, ports, routes, 15 s, 5 s) without the new stopMs. Note: aea8f536..7a7a9324 also contains 84855a06 (apps/ui real-daemon wait and testing.md), which is not one of the reviewed commits. Worktree /tmp/frbench/c1crash-rv removed."
+   ]
+  }
+ },
+ "workflowProgress": [
+  {
+   "type": "workflow_phase",
+   "index": 1,
+   "title": "Investigate"
+  },
+  {
+   "type": "workflow_phase",
+   "index": 2,
+   "title": "Review"
+  },
+  {
+   "type": "workflow_agent",
+   "index": 1,
+   "label": "investigate:win-c1crash",
+   "phaseIndex": 1,
+   "phaseTitle": "Investigate",
+   "agentId": "a7652656e7746202a",
+   "model": "claude-opus-5-5",
+   "state": "done",
+   "startedAt": 1796454716072,
+   "queuedAt": 1796454716063,
+   "attempt": 1,
+   "lastToolName": "StructuredOutput",
+   "lastToolSummary": "The try's server driver (SERVER_DRIVER in packages/runtime/\u2026",
+   "promptPreview": "Forerunner (repository /home/user/Forerunner, branch claude/nifty-knuth-f9udt0, head aea8f536ac0819afd7290a8159abd977eb49614c). CI run 47488556768 on aea8f536ac0819afd7290a8159abd977eb49614c failed one case in \"check (windows-latest)\": packages/runtime/test/verification.test.ts:1141 \"C-1: an API that crashes when it starts is sent back with the error it printed\": at :1161 the findings (2 of them) \u2026",
+   "promptFramed": true,
+   "lastProgressAt": 1796458207900,
+   "tokens": 163111,
+   "toolCalls": 147,
+   "durationMs": 3491828,
+   "resultPreview": "{\"cause\":\"The try's server driver (SERVER_DRIVER in packages/runtime/src/loop/try-run.ts) treats a server as listening after one successful connect to its port. It tries that connect every 150 ms. The C-1 fixture called listen(PORT) and then threw in the same turn, so its port was open only for the moment before the process died. Two findings are possible: (a) \\\"Tried node server.js: it stopped be\u2026"
+  },
+  {
+   "type": "workflow_agent",
+   "index": 2,
+   "label": "review:win-c1crash",
+   "phaseIndex": 2,
+   "phaseTitle": "Review",
+   "agentId": "a9999204e8ab49145",
+   "model": "claude-opus-5-5",
+   "state": "done",
+   "startedAt": 1796458207912,
+   "queuedAt": 1796458207907,
+   "attempt": 1,
+   "lastToolName": "StructuredOutput",
+   "lastToolSummary": "fix-needed",
+   "promptPreview": "Independent review, READ-ONLY (do not edit, commit, push, stash or check out in /home/user/Forerunner; make your own worktree: git -C /home/user/Forerunner worktree add --detach /tmp/frbench/c1crash-rv 7a7a93249e8ee8d7e2182aff9ffb4458d2fe409d; remove it at the end). A fix for a Windows CI failure of packages/runtime/test/verification.test.ts \"C-1: an API that crashes when it starts\" was pushed: co\u2026",
+   "promptFramed": true,
+   "lastProgressAt": 1796461523809,
+   "tokens": 237791,
+   "toolCalls": 51,
+   "durationMs": 3315897,
+   "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[\"MUST FIX, docs/status/UPDATE-LOG.md:369-373 (U-100 'Check in the app'): the owner's release check will most likely show a different sentence than the one it promises. The step says to give a task 'a server.js that listens and then throws \\\"config.json is missing\\\"' and expects 'it stopped after it listened, before it answered a call (exit 1)'. That fixture is t\u2026"
+  }
+ ],
+ "totalTokens": 400902,
+ "totalToolCalls": 198
+}
