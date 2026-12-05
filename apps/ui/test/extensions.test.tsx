@@ -1041,3 +1041,54 @@ describe("skills-find, W8j-skrv-panelcommit / W8j-skrv-restartnone: when the rep
     expect(within(missing).queryByTestId("skill-toggle")).toBeNull();
   });
 });
+
+/**
+ * skills-find (SK-25, found on the bench walk): a fetched skill's row says where it came from and
+ * its version, once ("From anthropics/skills, version c0ffee1"), as the user guide says. Before:
+ * the row under "Added from elsewhere" said only "vc0ffee1"; the source was nowhere on the page.
+ */
+describe("skills-find, SK-25: a fetched skill's row says its source and version once", () => {
+  it("a skill fetched in Find skills says From anthropics/skills, version <commit>; the version is not said twice", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await within(group).findByTestId("skill");
+    await user.click(within(group).getByTestId("find-skills"));
+    const dialog = await screen.findByTestId("find-skills-dialog");
+    await within(dialog).findByTestId("skill-source");
+    await user.type(within(dialog).getByTestId("skill-search"), "pdf");
+    await user.click(within(dialog).getByTestId("skill-search-submit"));
+    const results = await within(dialog).findByTestId("skill-results");
+    await user.click(within(results).getByTestId("skill-fetch"));
+    await within(dialog).findByTestId("find-skills-notice");
+    await user.click(within(dialog).getByRole("button", { name: /close/i }));
+    const row = await waitFor(() => {
+      const found = within(screen.getByTestId("extensions-group-skill"))
+        .getAllByTestId("extension")
+        .find((r) => r.textContent?.includes("pdf") && r.dataset.extensionId !== "ext_pdf_skill");
+      if (!found) throw new Error("no fetched pdf row yet");
+      return found;
+    });
+    expect(await within(row).findByTestId("skill-from")).toHaveTextContent(
+      /^From anthropics\/skills, version c0ffee1$/,
+    );
+    expect(row.textContent?.split("c0ffee1").length).toBe(2);
+  });
+
+  it("a skill added by its address says Added here or its catalog, with its version once", async () => {
+    renderApp("/extensions", createHarness());
+    const group = await screen.findByTestId("extensions-group-skill");
+    const row = await waitFor(() => {
+      const found = within(group)
+        .getAllByTestId("extension")
+        .find((r) => r.dataset.extensionId === "ext_pdf_skill");
+      if (!found) throw new Error("no pdf-tools row yet");
+      return found;
+    });
+    expect(await within(row).findByTestId("skill-from")).toHaveTextContent(
+      "From catalog:pdf-tools, version 0.3.0",
+    );
+    expect(row.textContent?.split("0.3.0").length).toBe(2);
+  });
+});

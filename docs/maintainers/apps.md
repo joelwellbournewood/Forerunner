@@ -4632,7 +4632,10 @@ the files left out because they look like they hold a key (`skill-note`) or why 
 agents (`skill-use-in-agent[data-agent-id]`; for a skill added from elsewhere also the projects)
 saved with `PUT /skills/:key/uses` (`skill-use-in-save`, `client.setSkillUses`); a refusal shows
 in the row in the daemon's words. A skill added as an extension row gets the same Used in line and
-editor under its row (`SkillUse`). The page's "N of M enabled" (`extensions-count`) counts the
+editor under its row (`SkillUse`), and above them its `skill-from` line ("From anthropics/skills,
+version c0ffee1", "Added here, version 1.0.0"; skills-find SK-25, found on the bench walk: before,
+the row under "Added from elsewhere" said only "vc0ffee1" and the source was nowhere); the row's
+header then leaves its `v<version>` out, so the version is said once. The page's "N of M enabled" (`extensions-count`) counts the
 repository skills with the extension rows (SK-6), and never one that cannot be used (skills-find,
 W8j-skrv-unusablecount): a skill with a problem has no switch (no `skill-toggle`; a skill added
 from elsewhere has no `extension-toggle`), only its problem sentence, and is counted as off, a

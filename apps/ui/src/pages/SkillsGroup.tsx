@@ -179,6 +179,13 @@ export function SkillUse({
 
   return (
     <div data-testid="skill-use" data-skill-key={s.key}>
+      {s.origin === "fetched" ? (
+        // skills-find (SK-25): where a skill added from elsewhere came from and its version, once
+        // ("From anthropics/skills, version c0ffee1"; the row's header leaves the version out).
+        <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400" data-testid="skill-from">
+          {s.from}
+        </p>
+      ) : null}
       {s.problem ? (
         <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" data-testid="skill-problem">
           {s.problem}

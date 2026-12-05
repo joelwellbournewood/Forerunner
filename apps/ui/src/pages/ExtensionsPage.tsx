@@ -355,7 +355,10 @@ function ExtensionRow({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{e.name}</span>
-        {e.version ? <span className="text-xs text-neutral-500">v{e.version}</span> : null}
+        {/* skills-find (SK-25): a skill's version is in its "From ..., version ..." line. */}
+        {e.version && !skillUse ? (
+          <span className="text-xs text-neutral-500">v{e.version}</span>
+        ) : null}
         <Badge tone={statusTone(e.status)} testId="extension-status">
           {e.status.replace("_", " ")}
         </Badge>

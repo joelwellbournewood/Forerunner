@@ -441,17 +441,28 @@ async function findAndFetch(page, projectId, projectName) {
     !!fetched &&
       fetched.enabled === true &&
       fetched.from === `From ${source.dir}, version ${short}` &&
-      fetched.usedIn === `Used in: ${projectName}: Coder`,
+      fetched.usedIn === `${projectName}: Coder`,
     JSON.stringify(fetched),
   );
-  await page.goto(`${b.uiUrl}/extensions`);
-  await page.waitForTimeout(2000);
-  await page
-    .getByText("pdf", { exact: true })
-    .first()
-    .scrollIntoViewIfNeeded()
-    .catch(() => undefined);
+  // What the person reads on the row (the API's usedIn has no "Used in: ").
+  const seenRow = async () => {
+    await page.goto(`${b.uiUrl}/extensions`);
+    const use = page.locator(`[data-testid="skill-use"][data-skill-key="${fetched?.key}"]`);
+    await use.getByTestId("skill-from").waitFor({ timeout: 30_000 });
+    return {
+      from: (await use.getByTestId("skill-from").textContent())?.trim() ?? null,
+      usedIn: (await use.getByTestId("skill-used-in").textContent())?.trim() ?? null,
+    };
+  };
+  const seen = await seenRow();
+  result.find.seen = seen;
   await R.step(page, `${LABEL} extensions pdf fetched`);
+  check(
+    "Extensions shows the fetched row's source and version and Used in: the project, Coder",
+    seen.from === `From ${source.dir}, version ${short}` &&
+      seen.usedIn === `Used in: ${projectName}: Coder`,
+    JSON.stringify(seen),
+  );
 
   // A coder run in the project has pdf.
   const d = await runTask(
@@ -497,8 +508,16 @@ async function findAndFetch(page, projectId, projectName) {
     "after Update the row's version is the new commit and it is still used by the coder",
     !!after &&
       after.from === `From ${source.dir}, version ${next.slice(0, 7)}` &&
-      after.usedIn === `Used in: ${projectName}: Coder`,
+      after.usedIn === `${projectName}: Coder`,
     JSON.stringify(after),
+  );
+  const seenAfter = await seenRow();
+  result.find.seenAfter = seenAfter;
+  await R.step(page, `${LABEL} extensions pdf updated`);
+  check(
+    "Extensions shows the new version after Update",
+    seenAfter.from === `From ${source.dir}, version ${next.slice(0, 7)}`,
+    JSON.stringify(seenAfter),
   );
 }
 
