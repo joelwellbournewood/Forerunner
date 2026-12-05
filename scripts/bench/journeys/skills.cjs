@@ -18,7 +18,8 @@
 //    the sources list shows anthropics/skills. The bench reads only stand-ins, so the walk removes
 //    it and adds a repository on this computer holding skills/pdf (Add a source). Searches "pdf",
 //    ticks Use in: the project and the coder, and presses Fetch: the row says "From <source>,
-//    version <commit>" and "Used in: <project>: Coder"; a coder run lists pdf.
+//    version <commit>" and "Used in: <project>: Coder"; a coder run lists pdf, a writer's does
+//    not.
 // 7. Changes pdf at its source; Updates, Check for updates: "Skill updates" lists pdf; Update:
 //    the row's version is the new commit.
 // Steps are <bench>/steps/NN-<label>-*.png and .txt; the result is <bench>/steps/<label>-skills.json.
@@ -126,7 +127,7 @@ async function waitIdle(projectId, count, ms = 300_000) {
 }
 
 /** One coder task in its own session; returns the person's log lines and the coder's briefs. */
-async function runTask(projectId, title, shot, page) {
+async function runTask(projectId, title, shot, page, specialist = "coder") {
   const b = R.bench(NAME);
   const before = (await sessionsOf(projectId)).map((s) => s.id);
   const task = await R.api(NAME, "POST", `/projects/${enc(projectId)}/tasks`, {
@@ -136,7 +137,7 @@ async function runTask(projectId, title, shot, page) {
     priority: "medium",
     status: "ready",
     dependsOn: [],
-    specialist: "coder",
+    specialist,
     riskTier: 1,
   });
   await R.startSession(NAME, projectId, `skills walk: ${shot}`);
@@ -480,6 +481,23 @@ async function findAndFetch(page, projectId, projectName) {
       !!d.listing &&
       d.listing.includes("- pdf: Fill and read PDF forms such as invoices."),
     JSON.stringify({ lines: d.skillLines, listing: d.listing }),
+  );
+
+  // The writer's run in the same project does not have it (Use in: the coder only).
+  const w = await runTask(
+    projectId,
+    "Write the invoice note with the pdf skill in NOTES.md",
+    "fetched-writer",
+    page,
+    "writer-marketing",
+  );
+  check(
+    "the writer's run in the same project has no pdf (log, brief, tools)",
+    w.calls > 0 &&
+      !w.skillLines.some((l) => l.startsWith("Skills for this run")) &&
+      w.listing === NONE_LISTED &&
+      w.tools.length === 0,
+    JSON.stringify(w),
   );
 
   // Step 7: the source changes; Check for updates; Update.
