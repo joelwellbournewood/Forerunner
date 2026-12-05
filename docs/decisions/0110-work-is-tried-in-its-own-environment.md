@@ -73,8 +73,10 @@ C-17, L-4, L-5, R-1; `/tmp/frbench/handoffs.json` "verification"):
 3. **What a try finds.** A command that exits with an error (unless expected) or does not finish
    (unless it keeps running by design), a server that stops before it listens, a named route
    whose answer is not the status or error its sentence names ("answered 200, and the brief says
-   it answers 401"), any route that answers 5xx or does not answer, and a server that stops while
-   it is called are problems: `blocking`, so a high finding "Tried <target>: <problem>" that only
+   it answers 401"), any route that answers 5xx or does not answer, and a server that stops after
+   it listened (told first, with its exit code and error line: "it stopped after it listened,
+   before it answered a call (exit 1): …", or "while it was being called" once a call was
+   answered; added 2026-12-05) are problems: `blocking`, so a high finding "Tried <target>: <problem>" that only
    a new try without it resolves (ADR 0104 point 9). A named route that answers 4xx where nothing
    says what it answers is a problem that does not block, a low finding the critic weighs (the
    route may be a later task's); a 401 or 403 on a route the brief calls with a token is no

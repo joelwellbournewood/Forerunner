@@ -3309,14 +3309,25 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   (Stop, a session's end, Quit, the lease's time limit; the process sandbox kills only the
   driver), the pipe closes and the guard kills its group, the server and what it started; when
   the server ends by itself the guard reports how after `@@FR-GUARD@@` and takes the server's
-  children with it (`try-run.test.ts`). A stopped review stops its try: `runTries` throws the
+  children with it (`try-run.test.ts`). The driver reads that report as soon as it is written,
+  not when the guard has ended (on Windows the guard's `taskkill` comes first, and the stop was
+  missed), and after a call that got no answer it waits up to `SERVER_STOP_MS` (2 s) for it.
+  "Listening" is the driver's connect to the port succeeding once; a server that listens and
+  then crashes at once (an app that opens its port before it reads its config) is seen either
+  way, depending on when that connect lands (on Windows CI at aea8f536 it landed in the moment
+  between): before, the second way read "GET /health did not answer" with no word of the crash.
+  Now a stop after it listened is the first problem, with its exit code and error line as a stop
+  before it listened is: "it stopped after it listened, before it answered a call (exit 1):
+  Error: config.json is missing", or "it stopped while it was being called" once a call was
+  answered; the unanswered calls follow it (`verification.test.ts`, the listen-then-crash cases,
+  each with a crash whose moment is certain). A stopped review stops its try: `runTries` throws the
   signal's reason instead of reporting "it exited with code null". `node` is the daemon's
   `process.execPath` in the process sandbox and `node` in the container. The evidence says where
   it ran: "in the task's Docker container, the network off", or for the process sandbox "on this
   computer, not in a container (a program that ignores proxy settings can still reach the
   network)", since that sandbox only points the proxy settings at a refusing proxy (ADR 0007).
   The result is `TriedEvidence` with `kind` "command" or "server", `blocking` on a problem that
-  stops a person (a failing exit, a timeout, a server that stopped before or while it was called,
+  stops a person (a failing exit, a timeout, a server that stopped before or after it listened,
   a named route whose answer is not the status or error its sentence names, any 5xx or no
   answer); a named route that answers 4xx where nothing says what it answers is a problem that
   does not block (a low finding the critic weighs), and a 401 or 403 on a route the brief calls
