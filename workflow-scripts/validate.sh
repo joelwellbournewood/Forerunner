@@ -1,7 +1,22 @@
 #!/bin/bash
-cd /tmp/frbench/statuswrite-rv
-echo "== biome on changed files"; npx biome check packages/runtime/src/session/executor.ts packages/runtime/src/skills/resolve.ts packages/runtime/src/daemon/compose.ts packages/runtime/test/skills-read-once.test.ts packages/runtime/test/skills-module.test.ts 2>&1 | tail -3
-echo "== typecheck node"; npx tsc -p tsconfig.node.json --noEmit > /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/tsc.out 2>&1; echo "tsc exit=$?"; tail -5 /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/tsc.out
-echo "== docs:check"; node scripts/docs-check.mjs 2>&1 | tail -3
-echo "== docs:links"; node scripts/link-check.mjs 2>&1 | tail -3
-echo "== skills tests"; npx vitest run --project unit packages/runtime/test/skills-run.test.ts packages/runtime/test/skills-module.test.ts packages/runtime/test/skills-read-once.test.ts packages/runtime/test/skills-records.test.ts packages/runtime/test/skills-claude-code.test.ts packages/runtime/test/estimates-skills.test.ts packages/runtime/test/brief.test.ts packages/runtime/test/token.test.ts packages/runtime/test/loop-docs.test.ts 2>&1 | grep -E "Test Files|Tests |FAIL|✗|×" | head -20
+# Runs the merge validation one heavy command at a time under the shared lock.
+L=/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/logs
+R=/home/user/Forerunner
+S=$L/summary.txt
+run() { # name, dir, command...
+  local name=$1 dir=$2; shift 2
+  echo "$(date -u +%H:%M:%S) start $name" >> $S
+  ( cd "$dir" && flock /tmp/frbench/heavy.lock "$@" ) > $L/$name.log 2>&1
+  local rc=$?
+  echo "$(date -u +%H:%M:%S) end $name exit $rc" >> $S
+  return $rc
+}
+run check $R env DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check
+run ui-vitest $R/apps/ui npx vitest run --config vitest.config.ts
+cp /tmp/frbench/pw-local.config.template.ts $R/apps/ui/playwright.local.config.ts
+run playwright $R/apps/ui npx playwright test --config playwright.local.config.ts
+rm -f $R/apps/ui/playwright.local.config.ts
+run integration $R pnpm test:integration
+run e2e $R pnpm test:e2e
+run injection $R pnpm test:injection
+echo "$(date -u +%H:%M:%S) all done" >> $S

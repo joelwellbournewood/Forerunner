@@ -5497,7 +5497,9 @@
         "[words] W8j-skfrv-localpath: A local source shows its full path in the run line and the row ('from /tmp/frbench/…/skill-source at 01ef61c'; skills-find review note 11). Show the folder's name (and the full path on hover or in the source list); cases for the run line and the row. (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
         "[minor] W8j-skfrv-ghesource: On GitHub Enterprise an owner/name source resolves to gitRemoteBase or github.com, not the GHE host, unless gitRemoteBase is set (skills-find review note 13; safe: no token goes there). Resolve owner/name to the install's GitHub host, or say in the Add source field which host owner/name means; a case with a GHE base. (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
         "[minor] W8j-skfrv-skillbadge: Extension rows still show the raw 'enabled' status badge and 'cost CHF 0.00' for skills (skills-find review note 15, pre-existing): a skill costs nothing by itself and its on/off is the switch. Leave the badge and the cost out for skill rows (or say what the cost means); UI case. (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
-        "[minor] W8j-sg-docsgitcalls: The docs session end makes about 41 git calls (repeated rev-parse, ls-tree, checkout; statuswrite investigation problem 5, pre-existing), which is why the loop-docs pull-request cases take about 5 s on Windows and grow under runner load. Cut the repeats (read each ref once per end); keep loop-docs.test.ts's assertions and measure the git count before and after with the counting wrapper (/tmp/frbench/sw-measure). (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a)."
+        "[minor] W8j-sg-docsgitcalls: The docs session end makes about 41 git calls (repeated rev-parse, ls-tree, checkout; statuswrite investigation problem 5, pre-existing), which is why the loop-docs pull-request cases take about 5 s on Windows and grow under runner load. Cut the repeats (read each ref once per end); keep loop-docs.test.ts's assertions and measure the git count before and after with the counting wrapper (/tmp/frbench/sw-measure). (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
+        "[tests] W8j-cro-timersheld: The overnight case (services/cloud-runner/test/runner.integration.test.ts:189-203 and :218-220) now holds the SimulatedClock at 01:00:01 while the session works, so the runner's own timers (heartbeat, 30 s inbox poll, 60 s schedule tick, 500 ms command poll, unlock tick) never fire during the session and the 'started before 01:30' and 'ended by 07:30' assertions can no longer fail (cloud-runner review finding 7). Keep the timers firing during the session by moving the clock in small steps (for example 1 simulated second per waitFor poll, each step far below the 30-minute run timeout) instead of holding it, so both assertions can fail again; never raise waitFor's 10 s or a test timeout, never add a retry. Show the case still passes 5/5 with the 300 ms WallTimeProvider and that a session held past 07:30 makes it fail. (cloud-runner review) Source: /tmp/frbench/runW8-SK-cloudrunner.json (investigate + review of 8b003557, verdict ok).",
+        "[docs] W8j-cro-docrerun: docs/maintainers/cloud-runner.md:474-475 says 'its re-run on the same commit passed'; attempt 2 of CI run 47497609655 passed only the Integration step and its check (ubuntu-latest) job ended cancelled at the next step (cloud-runner review nit 8; the commit message says it correctly). Say 'its re-run passed the integration step'. In the same Tests section name the sibling search AGENTS.md rule 8 asks for (review nit 9): no other case moves the clock past a run timeout while a session runs on Postgres; runner.test.ts:206 starts its session in the last minute of its 2 h advance (about 1 simulated minute during the run); the e2e scenario world and email-watch's advanceUntil were read too. (cloud-runner review) Source: /tmp/frbench/runW8-SK-cloudrunner.json (investigate + review of 8b003557, verdict ok)."
       ],
       "decisions": [
         "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
@@ -5516,7 +5518,8 @@
         "Session lead, 2026-12-05 09:00 UTC (win-c1crash): the C-1 Windows failure on aea8f536 was a real wrong sentence, not only timing (a server that listened and then crashed read 'GET /health did not answer'); fixed in 08995cfe, 58f46fa1, 7a7a9324 (U-100). Routed: never cut W8j-c1-errorlinesecret after W8j-mgsk-webplancost; minor W8j-c1-stopgap at the end. The review's findings (U-100 check step fixture, doc nits, same-turn case) are in fixup wf_ceced219-26c.",
         "Session lead, 2026-12-05 10:10 UTC (skills-find fix): skills-find's fix (ee965bf0) found a token sent to the wrong host on import and a missing boundary test of the skill sources' token rule: W8j-skfind-importtoken, W8j-skfind-httptokentest (never cut, after W8j-c1-errorlinesecret); W8j-skfind-benchfeed, W8j-skfind-winheldfile at the end.",
         "Session lead, 2026-12-05 07:25 UTC (win-stopghost): the Windows UI timeout on 38a13a69 was the test's fixed 10 s wait, not the merge (same 8 runs and 153 git calls at 54776bf5, 38a13a69 and 84855a06); fixed in 84855a06 (untilAgentFree, test only; review ok). Routed: W8j-sg-planfigrace, W8j-sg-skillreadwait, W8j-sg-poolmsg, W8j-sg-siblingrecord. W8j-sg-planfigrace, W8j-sg-poolmsg and W8j-sg-siblingrecord are planned as a follow-up fix after the C-1 investigation; if that follow-up lands, they are left out here.",
-        "Session lead, 2026-12-05 11:35 UTC (skills-find review): review:skills-find passed ee965bf0 (no blocking finding). Its notes: W8j-skfrv-updatesempty, W8j-skfrv-changedfiles never cut (false sentences on the Updates page), after W8j-skfind-httptokentest; W8j-skfrv-nofolderline, W8j-skfrv-clonecap, W8j-skfrv-sourcelabel, W8j-skfrv-localpath, W8j-skfrv-ghesource, W8j-skfrv-skillbadge at the end; the shared copy folder note is W8j-skfind-copyshared (skills-agents). The statuswrite investigation (581c5f7a, review ok) left W8j-sg-emptyrestart (check first, after W8j-sg-skillreadwait, whose line now says the double read is done) and W8j-sg-docsgitcalls (end). Its point that a session start and its first run start each read the skills (two fetches seconds apart) is what ADR 0124 points 5 and 8 require: a decision for the owner, not an item."
+        "Session lead, 2026-12-05 11:35 UTC (skills-find review): review:skills-find passed ee965bf0 (no blocking finding). Its notes: W8j-skfrv-updatesempty, W8j-skfrv-changedfiles never cut (false sentences on the Updates page), after W8j-skfind-httptokentest; W8j-skfrv-nofolderline, W8j-skfrv-clonecap, W8j-skfrv-sourcelabel, W8j-skfrv-localpath, W8j-skfrv-ghesource, W8j-skfrv-skillbadge at the end; the shared copy folder note is W8j-skfind-copyshared (skills-agents). The statuswrite investigation (581c5f7a, review ok) left W8j-sg-emptyrestart (check first, after W8j-sg-skillreadwait, whose line now says the double read is done) and W8j-sg-docsgitcalls (end). Its point that a session start and its first run start each read the skills (two fetches seconds apart) is what ADR 0124 points 5 and 8 require: a decision for the owner, not an item.",
+        "Session lead, 2026-12-05 12:30 UTC (cloud-runner review): the cloud-runner overnight failure on 7a7a9324 was the test's own clock driving (it moved the SimulatedClock about 8 simulated hours per real second while a run worked, so the coder's 30-minute run timeout fired after a few hundred ms of real work on a busy runner); not C-1, no person impact, no money. Fix 8b003557 (pushed) and its review (ok) left W8j-cro-timersheld, W8j-cro-docrerun (end of the area; neither is never cut)."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -5528,7 +5531,7 @@
       "depends_on": [],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, 85 items, 15 never cut, 7 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+      "size": "One area, 87 items, 15 never cut, 7 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
       "cut_line": "Never-cut items are never cut; the rest in listed order.",
       "sub_run": "SK",
       "wave": 44,
@@ -5617,16 +5620,18 @@
         "W8j-skfrv-localpath",
         "W8j-skfrv-ghesource",
         "W8j-skfrv-skillbadge",
-        "W8j-sg-docsgitcalls"
+        "W8j-sg-docsgitcalls",
+        "W8j-cro-timersheld",
+        "W8j-cro-docrerun"
       ],
       "counts": {
-        "items": 85,
+        "items": 87,
         "never_cut": 15,
         "major": 7,
         "minor": 44,
         "words": 14,
-        "docs": 4,
-        "tests": 16
+        "docs": 5,
+        "tests": 17
       },
       "plan_file": "/tmp/frbench/skills-area-plan.json",
       "split_from": "sk-w8j-carried"

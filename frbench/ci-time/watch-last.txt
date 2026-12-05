@@ -1,10 +1,10 @@
-check (ubuntu-latest)	in_progress	-	9.9min
-check (windows-latest)	in_progress	-	9.9min
+check (ubuntu-latest)	completed	success	15.9min
+check (windows-latest)	completed	success	10.4min
 gitleaks	completed	success	0.9min
-unit tests 2 of 2 (windows-latest)	in_progress	-	9.9min
-app tests (ubuntu-latest)	in_progress	-	9.9min
-unit tests 1 of 2 (windows-latest)	in_progress	-	9.9min
+unit tests 2 of 2 (windows-latest)	completed	success	26.4min
+app tests (ubuntu-latest)	completed	success	27.6min
+unit tests 1 of 2 (windows-latest)	completed	success	18.3min
 dependency audit	completed	success	0.5min
 sandbox and runner image	completed	success	2.4min
 full-review task in the Docker sandbox	completed	success	1.8min
-run 47518166309: in_progress - (12:20:07)
+run 47518166309: completed success (12:39:53)

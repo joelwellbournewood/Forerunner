@@ -1,0 +1,30 @@
+== check (ubuntu-latest) (145668367874)
+   Run actions/checkout@v4 success 0.7min
+   Lint success 0.3min
+   Typecheck success 1min
+   Unit tests (fake provider, no network) success 10.1min
+   Integration tests (stand-ins) success 0.8min
+   Phase 3 and 4 gate harnesses and the nine scenarios (fake provider) success 1.8min
+   Live harness offline tests (ledger, budget, metered provider, dry run; success 0.4min
+== check (windows-latest) (145668368101)
+   Run actions/checkout@v4 success 0.6min
+   Typecheck success 0.9min
+   Integration tests (stand-ins) success 1.8min
+   Phase 3 and 4 gate harnesses and the nine scenarios (fake provider) success 5.3min
+   Live harness offline tests (ledger, budget, metered provider, dry run; success 0.9min
+== gitleaks (145668368116)
+   Run actions/checkout@v4 success 0.8min
+== unit tests 2 of 2 (windows-latest) (145668368119)
+   Run actions/checkout@v4 success 0.8min
+   Unit tests (fake provider, no network), shard 2 of 2 success 25.1min
+== app tests (ubuntu-latest) (145668368143)
+   Run actions/checkout@v4 success 0.7min
+   App tests (UI and approvals web, jsdom) success 26.6min
+== unit tests 1 of 2 (windows-latest) (145668368252)
+   Run actions/checkout@v4 success 0.9min
+   Unit tests (fake provider, no network), shard 1 of 2 success 16.8min
+== dependency audit (145668368271)
+== sandbox and runner image (145668368311)
+   Build runner image (also the sandbox image) success 2.1min
+== full-review task in the Docker sandbox (145668368329)
+   Build the sandbox image the daemon uses (forerunner-runner:local) success 0.9min
