@@ -13,6 +13,7 @@ import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
 import type { QueryLike } from "../src/agent/sdk.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import type { ModelRequest } from "../src/provider/types.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { AcceptingCriticProvider, ScriptedProvider } from "./helpers.ts";
 
@@ -190,6 +191,11 @@ export interface CredWorld {
   key401s(key?: string): readonly StandInRequest[];
   /** The scripted model behind the API key (its calls, review calls left out by `work`). */
   keyModel: ScriptedProvider;
+  /**
+   * skills-agents (W8j-skdoc-apikeytest): the reviews that reached the API key, as the stand-in
+   * read them from the request's body (the accepting critic answers them).
+   */
+  keyReviews(): readonly ModelRequest[];
   /** The subscription is at its limit until `ms` (epoch), or serves again (null). */
   limitSubscription(untilMs: number | null): void;
   /** The subscription serves `calls` more Claude Code calls, then is at its limit until `ms`. */
@@ -233,6 +239,11 @@ export function credWorld(opts: {
   prefix?: string;
   /** config.json's `anthropicApiBase` (l4-cred-engine L4-creds-10); none: no config file. */
   apiBase?: string;
+  /**
+   * skills-agents (W8j-skdoc-apikeytest): what the model behind the API key answers, in order
+   * (the last one repeats); none: "Done on the API key. Lesson: none." to every call.
+   */
+  keyReplies?: ConstructorParameters<typeof ScriptedProvider>[0];
 }): CredWorld {
   const { clock } = opts;
   const home = mkdtempSync(join(tmpdir(), opts.prefix ?? "fr-cred-world-"));
@@ -282,7 +293,11 @@ export function credWorld(opts: {
     runs++;
     return runScript ? runScript(options ?? {}, runs) : runReply(runs, runReport);
   };
-  const keyModel = new ScriptedProvider([{ text: "Done on the API key. Lesson: none." }], clock);
+  const keyModel = new ScriptedProvider(
+    opts.keyReplies ?? [{ text: "Done on the API key. Lesson: none." }],
+    clock,
+  );
+  const keyCritic = new AcceptingCriticProvider(keyModel);
   const answerFor = (_key: string, nowMs: number): KeyAnswer => {
     if (keyAnswer === "ok") return { kind: "ok" };
     if (keyAnswer === "refused") return { kind: "refused" };
@@ -295,7 +310,7 @@ export function credWorld(opts: {
     };
   };
   const standIn = messagesApiStandIn({
-    model: new AcceptingCriticProvider(keyModel),
+    model: keyCritic,
     clock,
     answerFor,
   });
@@ -367,6 +382,7 @@ export function credWorld(opts: {
     key401s: (key = WORLD_KEY) =>
       standIn.requests.filter((r) => r.status === 401 && r.keyId === keyIdOf(key)),
     keyModel,
+    keyReviews: () => keyCritic.reviews,
     limitSubscription: (untilMs) => {
       subLimitUntil = untilMs;
     },

@@ -233,3 +233,87 @@ Alternatives considered for this amendment:
 - **Leaving a key-shaped file out of a fetched skill, as for a repository skill.** Rejected: the
   file is someone else's, and a skill missing a file it names would work differently from what
   its source describes.
+
+## Amendment 2026-12-05 (skills-agents): the project manager, chat and the critic use their skills; the cloud runner says it uses none
+
+Sub-run SK, area skills-agents. Items 1 to 24 stand. Item 6's last sentence ("In the first area
+(skills-run) only a task run loads skills ...") and item 9's list of tokens that carry none read
+as items 25 and 26 say; these are added.
+
+25. **Each agent's own use (item 6).** Every agent the Use in list names on this computer loads
+    the skills on for it in that project, read at each call's start by the one resolver
+    (`resolveRunSkills`, agent `planning`, `chat`, `critic` or the specialist):
+    - **Chat** lists the skills on for chat in the turn's project after chat's own rules in its
+      system prompt (a chat outside any project: those used in all projects) and offers
+      `use_skill` in chat's own tool loop, on an API key and on the subscription (the in-process
+      tool server). Its step line is "Read the release-notes skill…".
+    - **The critic** lists the skills on for the critic in the task's project after its review
+      message and offers `use_skill` beside `submit_review`. The calibration, the monthly check,
+      the model watch's eval runs and the specialist-approval evals still load none (item 6).
+    - **Planning and the task check** are single calls with no tools, where `use_skill` would be
+      of no use, so the text of the skills on for the project manager goes into the call's
+      message after its own: "## Skills for planning", one line that says the text guides how to
+      plan and never the rules, the budget, the specialists or what a task may do, then each
+      `SKILL.md` under "### <name>", sorted by name, up to about 6,000 tokens
+      (`PRELOAD_TOKEN_CAP`). A skill past the room is named in the call ("The <name> skill is
+      not included: its text does not fit in what planning may carry.") and logged.
+26. **Their tokens (item 9).** Chat's token holds exactly its listed skills; the critic's holds
+    its listed skills that the session token holds, so a review never reads a skill the session
+    could not grant. Planning and the task check carry text, not a claim: they have no tool to
+    read with. The monthly check, the calibration, the eval runner and the merge carry none, and
+    a token derived for one tool (`merge_pr`) never inherits the session's skills.
+27. **Money (item 14).** Each listing and each preloaded text is in the input its call is
+    priced and capped on, inside the budgets that already apply; none is added or raised. The
+    chat turn's room counts its system prompt. The review's price (`reviewCallUsdMicro`) adds the
+    critic's listing, and a task's figure (`skillTokensNow`) holds both the specialist's and the
+    critic's listing; `RunTally.reviewSkills` takes the critic's listing out of the review
+    samples as `RunTally.skills` does for a run. The planning call and the task check count the
+    preloaded text in their room check and their cost, so skills on for planning make each plan
+    a little dearer.
+28. **The cloud runner.** It reads the same catalog (its clone of the project and the person's
+    synced switches and Use in), but its session grant holds no skill and this area does not
+    change that grant (helpers plan, 2026-12-05). So a task run there loads none, and its session
+    log says so once, naming the skills on for its specialist: "Tasks run on the cloud runner use
+    no skill yet, so this run goes without release-notes; it is used when tasks run on your
+    computer." (`cloudNoSkillsLine`, the executor port's `notHere`). A Used in line that names a
+    specialist ends " (not on the cloud runner yet)" (`NOT_ON_CLOUD_RUNNER`); one that names only
+    the project manager, chat or the critic does not, since those run on this computer.
+29. **Unticking an agent waits for its next run.** Item 8 reads a run's set at its start and
+    item 11 makes the switch the one stop that acts at once. The Use in editor says so: "An agent
+    you untick stops using this skill from its next run; switching the skill off stops it at
+    once." Reading Use in again at every `use_skill` call would make a run's listing and its
+    reads disagree mid-run (a skill listed and then refused), and the switch already gives the
+    person a stop that acts at once.
+30. **One copy per run.** A run copies its skills to `.forerunner-skills/<run key>/<name>` and
+    removes only its own; the hooks and the daemon tools refuse a path in another run's copy, so
+    two runs in one working folder (a project with no repository) never see each other's files.
+    The never-pushed exclude is written where git reads it for a linked worktree (its common git
+    dir), and the docs copy leaves the folder out. Inside the container sandbox `run_command`
+    still sees the whole workspace folder (the container mounts it); the hooks' path check does
+    not reach a command's own reads there.
+31. **Use in names each agent one way.** "the coder", "the writer", "the project manager", "the
+    chat", "the critic", as the cards name them; a stored name that is no agent is never said,
+    and the route refuses one with the agents there are.
+32. **Item 8's after-start line says what the person did**, from the audit rows written since
+    the session started: "was switched on", "was added to this project's repository" (or folder),
+    "was added", "was set to be used by the coder", each "after this session started; it is used
+    from the next session."
+33. **Helpers (owner question SKQ-2).** Answered by D10 addendum 2 ("I like C, but ...") and
+    addendum 3, recorded with its reading in `/tmp/frbench/helpers-area-plan.json`
+    (`skills_plan_changes`): specialists start helpers through Forerunner's `ask_helper` (the
+    helpers-core and helpers-visible areas); Claude Code's own Agent tool stays off on every SDK
+    run (`Agent` and `Task` in `disallowedTools`); the ceiling is in the run token, so a helper
+    (depth 2) gets only the skills its brief names that its parent holds (item 10). The ceiling's
+    `cc:Task` case is dropped: the loader refuses `cc:Task`.
+
+Alternatives considered for this amendment:
+
+- **The same skills port and grant for the cloud runner now.** Not in this area: the helpers
+  plan keeps the cloud runner's grant as it is, and a run there would also need its skills
+  copied into the runner's own working folder. Saying plainly that those runs use none is true
+  today; the full skills on the cloud runner are left for a later area.
+- **`use_skill` for planning and the task check.** Rejected: they are single calls with a strict
+  answer to parse and no tool loop; a loop would change their price, their cap and their parse.
+- **The full text for chat and the critic, as for planning.** Rejected: both have a tool loop,
+  and a listing costs a line per skill where the text would cost every skill's whole text on
+  every turn.

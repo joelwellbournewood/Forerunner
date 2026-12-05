@@ -7589,6 +7589,57 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   `task.skill_note` (`SKILL_NOTE_EVENT`: a refused read, a left-out skill) are the person's
   lines; the UI's `session-steps.ts` shows a read and a note as the task's steps.
 
+### Skills for every agent (skills-agents, [ADR 0124](../decisions/0124-agents-use-skills.md) amendment 2026-12-05)
+
+Every agent resolves its set with the one resolver (`resolveRunSkills` over
+`SkillCatalog.forProject`, falling back to `last(projectId)` when the read fails), wired in
+`daemon/compose.ts`:
+
+- **Chat** (`conversation/agent.ts`, `ConversationDeps.skills {forChat, tool, book}`): a turn's
+  `chatSkillsFor(projectId)` (agent `chat`; a chat outside any project gets the skills used in
+  all projects) is rendered by `renderSkillsSection` after `CHAT_TASK_RULES` in the
+  instructions, so both passes and the turn's room (`countRequest` counts the system prompt)
+  include it. `toolsFor` registers `use_skill` (with its step line) only when the set is not
+  empty; `runOf` books the set in `RunSkillBook` under the pass's run id, clears it when the turn
+  ends (`TurnHold.skillRuns`), and puts the names in the turn token's `allowedSkills`. The step
+  line is "Read the release-notes skill…" (`recall-steps.ts`, `stepLine`; a name that fails the
+  name rule reads "Reading a skill…"). The subscription path is `provider/claude-code.ts`, which
+  serves the same tool through the in-process server.
+- **The critic** (`loop/critic.ts`, `CriticLoopDeps.skills {forReview, tool, book}`):
+  `reviewSkillsFor(task)` (public; `null` with no port, no project or an empty set) prepares
+  `ReviewSkills` for `@forerunner/critic` (see critic.md "Skills and the critic"); the critic
+  token's `allowedSkills` is the set filtered by the session token. `reviewCallUsdMicro(tier,
+  settings, skillTokens)` adds the listing to the review's price; `estimates/model.ts`
+  `RunTally.reviewSkills` takes it out of the review samples; compose's `skillTokensNow` adds
+  the critic's listing to a task's figure.
+- **Planning and the task check** (`session/intake.ts`, `session/task-check.ts`,
+  `planningSkills(projectId)`): `skills/preload.ts` `preloadSkills` builds "## Skills for
+  planning" (`PRELOAD_INTRO`, each `SKILL.md` under "### <name>", sorted, up to
+  `PRELOAD_TOKEN_CAP` 6,000 tokens; `preloadOverLine` for a skill past the room, logged once).
+  The section follows the call's own message, so it is inside the call's cap, its room check
+  and its booked cost. No tool, no claim.
+- **The cloud runner** (`ExecutorSkillsPort.notHere`, `skills/agents.ts` `cloudNoSkillsLine`):
+  set only by the cloud runner (cloud-runner.md). `skillsForRun` then resolves the specialist's
+  set only to name it, returns no skill, and the one dropped line becomes the run's
+  `task.skill_note`. `skills/uses.ts` `usedInLine` adds `NOT_ON_CLOUD_RUNNER` (" (not on the
+  cloud runner yet)") when a use names a specialist.
+- **Copies** (`skills/copy-path.ts`): `SkillCopies.copyIn(workDir, skills, runId)` copies to
+  `.forerunner-skills/<runCopyKey(runId)>/<name>` and removes only its own folder;
+  `inOtherRunsCopy(path, runId)` is checked by the hooks for every tool's path fields and by the
+  daemon tools (`list_dir` leaves other runs' copies out).
+- **After-start lines** (`skills/agents.ts`): `afterSessionCause` reads the audit rows since the
+  session started (`skills.enable`/`extensions.enable`, `skills.uses`, else added) and
+  `skillAfterSessionLine(name, cause, {agentLabel, origin})` words it.
+- **Tests on both billing paths** (`test/skills-agents-paths.test.ts`, composed on
+  `cred-world.ts` with no injected provider): on an API key every call goes through the
+  Anthropic provider to testenv's Messages API stand-in (`credWorld({ keyReplies })` scripts
+  the model per request; `keyReviews()` holds the reviews), so the asserts read each request as
+  the stand-in read its body: the task run's brief, chat's system prompt and the review list
+  exactly the run's skills with `use_skill`, `use_skill`'s answer is the `SKILL.md`, and
+  planning carries the text with no tool. On the subscription the same chat, review and
+  planning calls go through the `query()` seam (`setProviderScript`), chat's read included.
+  `ScriptedProvider` also takes a function that answers each request as it reads it.
+
 ### Small fixes in the daemon (U-077)
 
 - `POST /sessions` under Stop all answers 409 with code `killed` and

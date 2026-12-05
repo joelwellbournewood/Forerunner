@@ -2103,13 +2103,26 @@ then the instructions) and any files beside it.
   cannot be switched on; a task that would have had it says so in its session log ("release-notes
   is not in this run: this project's repository cannot be read now, and this computer does not
   keep its files.").
-- **Which agents.** **Use in** opens the agents: untick one and its next task does not have the
-  skill ("Used in: <project>: every agent but Coder"). The switch turns the skill off for every
-  agent: no task reads it from then on, a running task included (what it already read stays in
-  its work). A skill you switch on while a session runs is used from the next session; the
-  session log says so. **Use in** and the switch are kept by your Forerunner: on a project you
-  share, they change only your own tasks. The project manager, the chat and the critic are in
-  the **Use in** list, but they use no skill yet.
+- **Which agents.** **Use in** opens the agents: the project manager, the chat, the critic and
+  each specialist, named as their cards name them ("Used in: <project>: every agent but the
+  writer (not on the cloud runner yet)"). Untick one and it stops using the skill from its next
+  run: a task's skills are read when it starts, so a task already running keeps the ones it
+  started with. The switch is the one that acts at once: switched off, no agent reads the skill
+  from then on, a running task included (what it already read stays in its work). A skill you
+  switch on while a session runs is used from the next session; the session log says so. **Use
+  in** and the switch are kept by your Forerunner: on a project you share, they change only your
+  own tasks.
+- **How each agent uses them.** A task's specialist, the critic reviewing a task's work, and the
+  chat each get the list of skills on for them and read one when the work needs it; in the chat
+  the step line says "Read the release-notes skill…". A chat outside any project uses only the
+  skills used in all projects. The project manager's planning, and its check of each task before
+  the task starts, are single calls that cannot read a skill on the way, so the text of the
+  skills on for the project manager goes into the call itself, up to about 6,000 tokens; a skill
+  past that is left out of the call.
+- **The cloud runner.** Tasks your cloud runner runs use no skill yet. Their session log says so
+  once, naming the skills they go without: "Tasks run on the cloud runner use no skill yet, so this
+  run goes without release-notes; it is used when tasks run on your computer." That is why a
+  skill used by a specialist says "Used in: <project>: every agent (not on the cloud runner yet)".
 - **What you see in a session.** When a task starts with skills, the session log says which, each
   place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
   release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
@@ -2117,22 +2130,24 @@ then the instructions) and any files beside it.
   task card say which and why: "release-notes was switched off while this task ran, so it could
   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
   switched on after the session started is said too: "release-notes was switched on after this
-  session started; it is used from the next session." The same words are used for a skill merged,
-  or ticked for its first agent, after the session started.
+  session started; it is used from the next session." A skill that came in another way says what
+  happened: "release-notes was added to this project's repository after this session started",
+  "pdf was added after this session started" or "release-notes was set to be used by the coder
+  after this session started", each with "; it is used from the next session."
 - **What a skill can do.** Nothing on its own. It is your instructions, so your agent follows it
   as you wrote it, but every action still goes through what the task may do: a skill cannot give
   a tool, a website, a password, money or autonomy, and anything that needs your OK still asks
   you. A file in a skill that looks like it holds a key or password is left out, and the row says
   which. An agent reads only the skills on for it here: never one Claude Code finds by itself on
   this computer or in your Claude account.
-- **Money.** A task's list of skills is part of its estimate and of the Start dialog's figure.
-  Reading a skill is part of the task's own budget; there is no extra charge.
+- **Money.** A task's list of skills is part of its estimate and of the Start dialog's figure,
+  and so is the critic's list for the review of its work. Reading a skill is part of the task's
+  own budget; there is no extra charge. Skills on for planning make each plan a little dearer,
+  since their text is part of every planning call and every check of a task's plan.
 - **A skill with a name a skill cannot have.** If a skill's name was changed on this computer to
   one a skill cannot have, its tasks do not start, and the task and its Inbox card say which and
   what to do: "This task did not start: the skill "Bad_Name" has a name a skill cannot have
   (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again."
-- **For now** only tasks on this computer use skills. Chat, planning, the review of a task's work
-  and tasks your cloud runner runs use none yet.
 
 ### Find and fetch a skill
 
