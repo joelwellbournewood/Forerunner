@@ -1,0 +1,71 @@
+diff --git a/packages/runtime/test/skills-sources.test.ts b/packages/runtime/test/skills-sources.test.ts
+index 43fa095d..8a50eef4 100644
+--- a/packages/runtime/test/skills-sources.test.ts
++++ b/packages/runtime/test/skills-sources.test.ts
+@@ -805,19 +805,19 @@ describe("skills-find, SK-17: the GitHub token goes only to the host it belongs
+     mkdirSync(dirs.config, { recursive: true });
+     const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+     const clock = new SimulatedClock("2026-12-05T09:00:00Z");
++    const baseConfig = {
++      version: 1 as const,
++      profile: "default",
++      timezone: "UTC",
++      anthropicApiBase: "http://an.test",
++      repos: [],
++      credentials: { github: true, anthropic: false, anthropicSubscription: false },
++      stateUrl,
++    };
+     const rt: RuntimeApp = await composeRuntime({
+       env: { FORERUNNER_HOME: home },
+       dirs,
+-      config: {
+-        version: 1,
+-        profile: "default",
+-        timezone: "UTC",
+-        ...(githubApiBase ? { githubApiBase } : {}),
+-        anthropicApiBase: "http://an.test",
+-        repos: [],
+-        credentials: { github: true, anthropic: false, anthropicSubscription: false },
+-        stateUrl,
+-      },
++      config: githubApiBase ? { ...baseConfig, githubApiBase } : baseConfig,
+       clock,
+       stateUrl,
+       vault: new MemoryVault({ [SECRET_NAMES.github]: TOKEN }),
+diff --git a/tests/e2e/src/gate5-daemon.ts b/tests/e2e/src/gate5-daemon.ts
+index aa15a225..f5cf59c7 100644
+--- a/tests/e2e/src/gate5-daemon.ts
++++ b/tests/e2e/src/gate5-daemon.ts
+@@ -338,12 +338,16 @@ export function daemonFor(
+     // skills-run (SK-10, ADR 0124): the scenario world's runner has no skills port, so its runs
+     // load no skill and its start line prices a listing at 0; the plan card, priced through
+     // these two, names the same figure. The Skills group's routes (the catalog and the
+-    // specialists) are outside the week: `absent`.
++    // specialists) are outside the week: `absent`. skills-find (SK-17, SK-22): so are the skill
++    // sources, Find skills and Fetch (the library), the times they show (the time zone), and
++    // the Updates routes that read the library (see ABSENT).
+     skills: {
+       catalog: absent("rt.skills.catalog"),
+       specialists: absent("rt.skills.specialists"),
+       tokens: () => 0,
+       readForPrice: async () => undefined,
++      library: absent("rt.skills.library"),
++      timeZone: absent("rt.skills.timeZone"),
+     },
+     close: async () => undefined,
+   };
+diff --git a/apps/ui/playwright.local.config.ts b/apps/ui/playwright.local.config.ts
+new file mode 100644
+index 00000000..cd5f5337
+--- /dev/null
++++ b/apps/ui/playwright.local.config.ts
+@@ -0,0 +1,9 @@
++// Local-only Playwright config: the repo's apps/ui/playwright.config.ts with the preinstalled
++// Chromium (this machine's browsers match Playwright 1.63, the UI pins 1.64). Copy into apps/ui
++// as playwright.local.config.ts (never commit it) and run:
++//   cd apps/ui && npx playwright test --config playwright.local.config.ts
++import base from "./playwright.config.ts";
++export default {
++  ...base,
++  use: { ...base.use, launchOptions: { executablePath: "/opt/pw-browsers/chromium" } },
++};

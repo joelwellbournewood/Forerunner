@@ -1,0 +1,63 @@
+Forerunner
+Skills walk 07:37:17
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+1 of 2 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Find skills
+Skills walk 07:37:17
+release-notes
+From this project's repository, read 5 December 07:37
+Off
+
+Write the release notes for a merged change.
+
+Used in: Skills walk 07:37:17: every agent
+
+Use in
+Added from elsewhere
+pdf
+enabled
+cost CHF 0.00
+On
+Remove
+
+Fill and read PDF forms such as invoices.
+
+From /tmp/frbench/fix-skills-find/skill-source, version a98642c
+
+Used in: Skills walk 07:37:17: Coder
+
+Use in
+Permissions: no permissions
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.
