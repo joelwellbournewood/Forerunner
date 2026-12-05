@@ -4,6 +4,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -11,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { MemoryGitHost } from "@forerunner/capabilities";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
+import { relative, toPosix } from "@forerunner/platform/paths";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, describe, expect, it } from "vitest";
 import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
@@ -466,15 +468,18 @@ describe("skills-agents: one skills copy per run, never in git status", () => {
       [{ name: "release-notes", folder: notes, files: ["SKILL.md"] }],
       "run-writer",
     );
-    const listAll = (dir: string): string[] =>
-      execFileSync(process.execPath, [
-        "-e",
-        "const fs=require('node:fs');const p=require('node:path');const out=[];const w=(d)=>{for(const e of fs.readdirSync(d)){const f=p.join(d,e);if(fs.statSync(f).isDirectory())w(f);else out.push(p.relative(process.argv[1],f).split(p.sep).join('/'))}};w(process.argv[1]);process.stdout.write(out.sort().join('\\n'))",
-        dir,
-      ])
-        .toString()
-        .split("\n")
-        .filter(Boolean);
+    const listAll = (dir: string): string[] => {
+      const out: string[] = [];
+      const walk = (d: string): void => {
+        for (const e of readdirSync(d, { withFileTypes: true })) {
+          const f = join(d, e.name);
+          if (e.isDirectory()) walk(f);
+          else out.push(toPosix(relative(dir, f)));
+        }
+      };
+      walk(dir);
+      return out.sort();
+    };
     expect(listAll(writer.root)).toEqual(["release-notes/SKILL.md"]);
     expect(listAll(coder.root)).toEqual(["pdf/SKILL.md", "pdf/scripts/hello.sh"]);
     expect(writer.rel).toEqual({ "release-notes": ".forerunner-skills/run-writer/release-notes" });
