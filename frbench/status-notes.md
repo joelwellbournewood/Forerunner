@@ -1233,3 +1233,9 @@
 ## Check-in 119, 2026-12-04 23:58 UTC
 - Key: still 401 authentication_error. Early live check stays stopped; F still blocked.
 - SK (wwfg39fqx): fix:sk-carried-nc finishing its report (validation passed; final typecheck/lint of a test-only commit), head e58de070 (16 commits on d639a9e5). Tree clean. Backup sk-carried-nc-wip 117c637c..e58de070 (scan clean). Review starts next.
+
+## Check-in 120, 2026-12-05 00:41 UTC
+- Key: still 401 authentication_error. Early live check stays stopped; F still blocked.
+- SK fix:sk-carried-nc DONE: branch fix/sk-carried-nc = e58de070 (16 commits). Saved /tmp/frbench/runW8-SK-fix-sk-carried-nc.json. Validation green (check 6944 passed; integration 30; e2e 28; UI 2200/2200 at e58de070). not_done: readyopenpr, fakeoldstore, keepahead, eventtext, mirrorcase, winhook (not started); keycapscreen answered with no code. new_problems include two MONEY items to route after review (never cut): ask card's own startCheck passes no CHF; model-call month cap still compares USD totals, not CHF set less CHF booked. Also: phone Continue is a new session not a true continuation; fake state Update views lack action; docslag siblings; session page not under run-known.
+- Backup branch claude/nifty-knuth-f9udt0-backup/sk-carried-nc = e58de070 (new). Worktree wf_85fd8159-b8d-1 removed (its local playwright config kept in /tmp/frbench/wip/).
+- review:sk-carried-nc running in wf_85fd8159-b8d-2 (detached at e58de070); at bench walk at 00:42.

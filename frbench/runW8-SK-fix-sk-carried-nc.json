@@ -1,0 +1,349 @@
+{
+ "area": "sk-carried-nc",
+ "branch": "fix/sk-carried-nc",
+ "head_sha": "e58de070bcce9c570eebd56c008552f2b0ac388b",
+ "commits": [
+  {
+   "sha": "b8ff87fa",
+   "subject": "merge: a merge GitHub made while Quit waited is recorded merged (W8j-rvcr-mergequit)"
+  },
+  {
+   "sha": "0a3811a3",
+   "subject": "setup: the default plan allowance is CHF 40.00 at every rate (W8j-rvcr-allowdefault, W8j-rvcr-allowformat)"
+  },
+  {
+   "sha": "7c12e7a8",
+   "subject": "release: the owner's pages name only the installer artifacts the run makes (W8j-rvcr-macosstep)"
+  },
+  {
+   "sha": "ae177e62",
+   "subject": "money: what was spent reads the CHF booked with it (W8j-mg4-loglines)"
+  },
+  {
+   "sha": "94988f43",
+   "subject": "money: what is left of the month is the CHF set less the CHF booked (W8j-mg4-loglines)"
+  },
+  {
+   "sha": "606ecd65",
+   "subject": "release: the installer artifact check typechecks (W8j-rvcr-macosstep)"
+  },
+  {
+   "sha": "edd7f91c",
+   "subject": "ui: nothing says a session runs while the service does not answer (W8j-rvpw-crashrunning, W8j-rvpw-stalerealcase)"
+  },
+  {
+   "sha": "7817f155",
+   "subject": "state-api: the phone's Updates say what the desktop's say now (W8j-fxpw-phoneinbox)"
+  },
+  {
+   "sha": "82dedb71",
+   "subject": "runtime: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)"
+  },
+  {
+   "sha": "295fe8b2",
+   "subject": "money: every Start reader reads its figures from the CHF set (W8j-rvpw-floorpaths)"
+  },
+  {
+   "sha": "d78e48b2",
+   "subject": "money tests: the confirmed monthly cap case reads the stored CHF and its USD (W8j-rvpw-appliedcap)"
+  },
+  {
+   "sha": "73404546",
+   "subject": "phone: the fingerprint or face prompt names the answer it sends (W8j-pm5-phonebiometric)"
+  },
+  {
+   "sha": "8aa0427f",
+   "subject": "phone: the plan card lists its tasks, their figures, the total and the decision (W8j-pm5-phoneplan)"
+  },
+  {
+   "sha": "2589ca0c",
+   "subject": "approvals web: cards in the desktop's words, \"Needs you (N)\" for every open card (W8j-fxpw-approvalsraw, W8j-fxfu-approvalscount)"
+  },
+  {
+   "sha": "117c637c",
+   "subject": "docs: the window check downloads build-windows-latest (W8j-rvcr-testingdoc)"
+  },
+  {
+   "sha": "e58de070",
+   "subject": "ui tests: two Done line cases count the docs pull request the session opened (W8j-fxpw-docslag)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "A Merge pressed in the app while Quit waited was recorded as waiting for checks (\"#N merges when its checks pass.\"), and the task kept \"PR left open for you\" until the next start. Quit revokes every token, and afterToolCall threw \"capability token revoked\" after GitHub had already merged.",
+   "u_ids": [
+    "W8j-rvcr-mergequit"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app\" (the record read waiting_checks after Quit; the case no longer calls retryWaiting by hand). New: packages/runtime/test/hooks.test.ts \"sk-carried-nc, SK: afterToolCall books an answered call\".",
+   "how": "hooks.afterToolCall takes { answered: true } for a call whose effect is already outside. The audit row is booked whatever the token's state, and the signature is still checked. The merge's call passes it and DaemonHooks passes it through. Without the option, a stopped token throws as before.",
+   "check_in_the_app": "Open a project with a pull request waiting and press Merge, then Quit at once. Start the app again: the task and the Overview's Last result say the pull request was merged, not \"left open for you\"."
+  },
+  {
+   "problem": "The default plan allowance was USD 50 shown at the day's rate. Settings read \"CHF 62.50 a month (the default)\" at 1.25 and CHF 35.00 at 0.70. The setup question, its summary and Settings said one amount three different ways.",
+   "u_ids": [
+    "U-052",
+    "W8j-rvcr-allowdefault",
+    "W8j-rvcr-allowformat"
+   ],
+   "failing_test_before": "packages/runtime/test/plan-allowance-route.test.ts \"sk-carried-nc, SK: the default allowance is CHF 40.00 at every rate\" (3 cases); apps/ui/test/real-daemon.test.ts \"sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate\" (CHF 62.5 at 1.25 before, across a restart)",
+   "how": "DEFAULT_PLAN_CHF_MONTHLY = 40. resolvePlanAllowance(candidates, chfPerUsd) builds the default with planAllowanceOfChf, so the row keeps planChfMicro. isEarlierDefault finds a row seeded with the old USD-50 default, and billing-pick gives it the CHF default at the next start. chfAMonth (\"CHF 160.00 a month\") is now the one way to say an allowance. The fake daemon follows. ADR 0008 and 0044 are amended; runtime.md, apps.md and the setup and user guides are updated.",
+   "check_in_the_app": "Start with FORERUNNER_CHF_PER_USD=1.25 and open Settings, Advanced: it reads \"Now: CHF 40.00 a month (the default).\" (it was CHF 62.50). Bench screenshots before/03 and after/01."
+  },
+  {
+   "problem": "The installer U-entry's step told the owner to look for desktop-macos-latest, but the Desktop app workflow builds only ubuntu-22.04 and windows-latest.",
+   "u_ids": [
+    "W8j-rvcr-macosstep"
+   ],
+   "failing_test_before": "scripts/desktop-workflow.test.ts \"sk-carried-nc, SK: the owner's pages name only the installer artifacts the run makes\" (the \"finds the false step\" case reports desktop-macos-latest); pnpm typecheck for the follow-up 606ecd65",
+   "how": "A check reads the desktop-* artifact names that desktop.yml makes. It fails when the setup guide, user guide, requirements, release.md or the update log names any other desktop-<os>. The U-entry text is in UPDATE-LOG.md, which this area does not edit; the replacement line is in notes_for_other_areas.",
+   "check_in_the_app": "Open a green Desktop app workflow run: it lists exactly two desktop-* artifacts, desktop-ubuntu-22.04 and desktop-windows-latest. The setup guide names the same two."
+  },
+  {
+   "problem": "After the rate moved, what was spent was converted back to CHF at today's rate. Log lines, task spend, project spend, Costs, the drawer, Settings' month and \"Left this month\" all changed after the fact; for example the session page read CHF 0.02 beside a meter at CHF 0.03. The start gate also refused budgets against a USD-left figure that disagreed with the CHF shown.",
+   "u_ids": [
+    "W8j-mg4-loglines"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate\"; real-daemon \"W8i-chf-anchor\" cases (CHF left 72.00/44.00, now 50.00/22.00); fake-drift-w8i.test.tsx \"CHF 100 set, then the rate moves to 1.25\" and \"the Start dialog at 1.25\"",
+   "how": "In views.ts, bookedMoney, bookedRate and bookedRates read a ledger sum's stored chf_micro. Session lines read at the session's booked rate. PlanUsage carries monthChfMicro. StartGate.monthLeftMoney (the CHF set less the CHF booked, with its USD at today's rate) is the one figure, and monthLeftUsdMicro reads it. The fake daemon follows. The user guide and ADR 0008 are amended.",
+   "check_in_the_app": "Run a session at FORERUNNER_CHF_PER_USD=1.25, then restart the service at 0.70. The session page lines, the task drawer, Costs and Settings show the same CHF spent as before. \"Left this month\" equals the CHF set less that spend, and a Start budget up to that figure is accepted."
+  },
+  {
+   "problem": "After a hard end of the background service with a session running, the header, the Overview's Next and Last result, the Tasks row, Home's card and the button still said a session was running (\"Open running session\", \"Running now\").",
+   "u_ids": [
+    "W8j-rvpw-crashrunning",
+    "W8j-rvpw-stalerealcase"
+   ],
+   "failing_test_before": "apps/ui/test/shell.test.tsx \"sk-carried-nc: nothing says a session runs while the service does not answer\" (4 cases); apps/ui/test/real-daemon.test.ts \"sk-carried-nc: the service stops while a session runs; the window says what is known\"",
+   "how": "lib/run-known.ts (runKnownOf/useRunKnown, displayNow, nextLineNow, statusLineNow, openSessionLabel) makes every place read \"Not known now\" while the connection is disconnected. store connectionHandlers.onUp re-reads the projects and the run when the service answers again.",
+   "check_in_the_app": "Start a session, then end the background service (stop.mjs --hard --keep-ui on the bench). The header has no works-on line, the button reads \"Open the session\", and Last result and Next read \"not known now\" on the Overview and Home. Bench screenshots before/05, 07 and after/03, 05."
+  },
+  {
+   "problem": "The phone's Inbox showed each Update's stored text: old wait sentences, \"once GitHub answers\" for a gone pull request, and no Continue on an interrupted session's Update.",
+   "u_ids": [
+    "W8j-fxpw-phoneinbox"
+   ],
+   "failing_test_before": "services/state-api/test/routes.test.ts \"sk-carried-nc: the phone's Updates say what the desktop's say now\"; apps/ui/test/mobile-inbox.test.tsx \"sk-carried-nc: a crash Update's Continue on the phone\"",
+   "how": "The state-api's messageViews uses the daemon's resultAfterWait and crashContinueOf. GET /inbox uses it. The phone's MessageRow shows Continue (PHONE_CONTINUE_LINE), which opens the Remote screen with the session.start card at the CHF left and sends it only after Confirm.",
+   "check_in_the_app": "End the service during a session and start it again, then open the phone's Inbox. The interrupted session's Update offers Continue, and Continue shows the start card to confirm. A resolved wait reads as it does on the desktop."
+  },
+  {
+   "problem": "For about a minute after a session ended, the Done line left out the docs pull request (\"5 pull requests wait...\", then \"...and the docs one...\").",
+   "u_ids": [
+    "W8j-fxpw-docslag"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"sk-carried-nc: the Done line counts the docs pull request as the session ends\"",
+   "how": "A new runner dep, docsSettled(projectId), runs after the docs step and before session.ended. Compose wires it to recountDocs, which lists the project's pull requests again. Guide refreshes outside a session count the same way.",
+   "check_in_the_app": "Run a session that opens the docs pull request. As it ends, the header at once reads \"Done: all N tasks. N pull requests and the docs one wait for you to merge.\""
+  },
+  {
+   "problem": "Chat's refusal check and its larger-task warning, the start gate, the kept start and POST /sessions with \"Use API key\" took only the USD budget. Their sentences converted the floored USD back at the day's rate, so two paths could drift for one figure.",
+   "u_ids": [
+    "W8j-rvpw-floorpaths"
+   ],
+   "failing_test_before": "packages/runtime/test/start-check-chf-readers.test.ts",
+   "how": "Every reader goes through startCheckNow(projectId, usd, chf) with the CHF set: CommandPorts.startBlocked opts.budgetChfMicro, a third arg on startWarning/keepStart, the CHF passed by StartGateDeps.startCheck, and budgetChfMicro on chat's start request.",
+   "check_in_the_app": "At FORERUNNER_CHF_PER_USD=0.70, ask chat to start with CHF 8.00, then open the Start dialog with CHF 8.00. Both say the same CHF figure (CHF 6.40 after the reserve)."
+  },
+  {
+   "problem": "The confirmed monthly cap case checked only the Inbox line against a pattern, so the stored CHF and USD could differ from the line without the test failing.",
+   "u_ids": [
+    "W8j-rvpw-appliedcap"
+   ],
+   "failing_test_before": "None: this was a test gap, not wrong behaviour. The strengthened case is apps/ui/test/real-daemon.test.ts \"a change whose sentence ends in Undo: ...\"",
+   "how": "The case asserts the exact line and the stored monthly_cap_chf_micro 250_000_000 with monthly_cap_usd_micro 312_500_000 at 0.80, plus GET /me. After a restart at 1.25 the CHF stays and the USD is rebuilt (200_000_000).",
+   "check_in_the_app": "In Settings, raise the monthly cap to CHF 250.00 and confirm: the Inbox reads \"Raised the monthly cap from CHF 150.00 to CHF 250.00.\" Restart at another rate: Settings still reads CHF 250.00."
+  },
+  {
+   "problem": "After the person tapped Reject, the phone's fingerprint or face prompt read \"Confirm: Raise the monthly cap to CHF 250.00?\", asking them to confirm the raise they had refused.",
+   "u_ids": [
+    "W8j-pm5-phonebiometric"
+   ],
+   "failing_test_before": "apps/ui/test/mobile-inbox.test.tsx \"sk-carried-nc: the fingerprint or face prompt says the answer it sends\"",
+   "how": "answerPromptText(request, answer, chosen?) builds the prompt from the answer: the button's words, then the question without its \"?\" (or the typed words, or Unlock/Deny), at most 200 characters. The shell subtitle is \"Confirm your answer\".",
+   "check_in_the_app": "On the phone, open the monthly cap raise card and tap Reject. The fingerprint or face prompt reads \"Reject: Raise the monthly cap to CHF 250.00\"."
+  },
+  {
+   "problem": "The phone's plan card showed only 'Plan for \"X\": 2 tasks' and the button. It had no tasks, figures, total or decision, so a person approving on the phone did not know what they approved.",
+   "u_ids": [
+    "W8j-pm5-phoneplan"
+   ],
+   "failing_test_before": "apps/ui/test/mobile-inbox.test.tsx \"sk-carried-nc: the phone's plan card lists the tasks, their figures, the total and the decision\"; apps/ui/test/real-daemon.test.ts \"sk-carried-nc (W8j-pm5-phoneplan): ...\"; services/state-api/test/routes.test.ts \"sk-carried-nc: the state service's plan card carries each task's figure\"",
+   "how": "The intake stores each task's figure on the card (change_card.plan_figures via IntakeDeps.planFigures). storedPlanTaskViews(row, rate) gives planTasks to the state service's humanRequestViews. The plan reading moved to lib/intake-card.ts, and the phone renders from it.",
+   "check_in_the_app": "Ask for a plan with two tasks and open the phone's Inbox. The plan card lists each task with \"about CHF x\", the total line and the decision line, as on the desktop."
+  },
+  {
+   "problem": "The approvals web page showed raw rows (\"Approval\", \"Blocks work\", \"[high]\", \"Why it matters: Retry ladder exhausted...\", stored option values), and its heading and badge counted \"blocking\" instead of \"Needs you (N)\".",
+   "u_ids": [
+    "U-073",
+    "W8j-fxpw-approvalsraw",
+    "W8j-fxfu-approvalscount"
+   ],
+   "failing_test_before": "apps/approvals-web/test/inbox.test.tsx \"sk-carried-nc: the page's cards say what the desktop's say\" and \"sk-carried-nc: the page counts what needs you\"; apps/approvals-web/test/client.test.ts needsYouCount; services/state-api/test/routes.test.ts \"the approvals web page's schema reads the service's cards with their words and the needs-you count\"",
+   "how": "The page's schema carries the words and needsYouCount. needsYouOf/needsYouWords feed the heading and the badge. RequestCard renders cards as the phone does, with the steps under Details and one line about the fresh code. A service too old to send the words falls back to the reason and the options. Updates no longer show stored type words. The fake has a wordedCards option.",
+   "check_in_the_app": "Open the approvals web page with open cards. The heading reads \"Needs you (N)\", the cards show the desktop's titles and buttons, and no \"Approval\", \"Blocks work\" or \"[high]\" words appear."
+  },
+  {
+   "problem": "testing.md said the window job downloads desktop-windows-latest; it downloads build-windows-latest.",
+   "u_ids": [
+    "W8j-rvcr-testingdoc"
+   ],
+   "failing_test_before": "scripts/desktop-workflow.test.ts \"testing.md says the window check downloads build-windows-latest, the artifact it reads\"",
+   "how": "The step now names build-windows-latest and says the installers job renames it once every check has passed.",
+   "check_in_the_app": "Nothing to see in the app; this is maintainer documentation. docs/maintainers/testing.md's window job steps name build-windows-latest, as desktop.yml does."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8j readyopenpr, fakeoldstore, keepahead, eventtext, mirrorcase, winhook",
+   "why": "Room and time ran out after the never-cut items, the major item (approvals web) and the full validation. They were not started."
+  },
+  {
+   "problem": "W8j keycapscreen (a screen for a key's monthly cap)",
+   "why": "Answered with no code change. Settings' key rows do not show a key's monthly cap, and no UI renders the billing order view's monthlyCap. Only operator config writes limits.monthlyChfMicro, and the store reads it CHF-anchored (misc.ts chfAnchored). No screen is needed now, so billing.md keeps \"No screen writes monthlyChfMicro yet.\""
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock heavy.lock: DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0 pnpm check (at 117c637c)",
+   "result": "green: 628 files, 6944 passed, 7 skipped; docs-check ok (69 files); docs links ok; secret scan clean"
+  },
+  {
+   "command": "flock heavy.lock: pnpm test:integration",
+   "result": "30 passed, 91 skipped"
+  },
+  {
+   "command": "flock heavy.lock: pnpm test:e2e",
+   "result": "28 passed, 1 skipped"
+  },
+  {
+   "command": "flock heavy.lock: apps/ui pnpm vitest run --config vitest.config.ts (first run at 117c637c)",
+   "result": "2198 passed, 2 failed (real-daemon W8g-ghw-B3 and W8h-ghwd-header still expected the lagging docs count). Fixed by the tests in e58de070; both re-run alone: 2 passed."
+  },
+  {
+   "command": "flock heavy.lock: apps/ui pnpm vitest run --config vitest.config.ts (second full run at e58de070)",
+   "result": "Test Files 136 passed (136); Tests 2200 passed (2200); exit 0"
+  },
+  {
+   "command": "flock heavy.lock: apps/ui pnpm typecheck (tsconfig includes test/) at e58de070; biome check apps/ui/test/real-daemon.test.ts",
+   "result": "exit 0; biome: no fixes needed"
+  },
+  {
+   "command": "flock heavy.lock: apps/ui Playwright with playwright.local.config.ts",
+   "result": "48 passed"
+  },
+  {
+   "command": "flock heavy.lock: pnpm test:injection",
+   "result": "PASS, 114 of 114"
+  },
+  {
+   "command": "flock heavy.lock: services/state-api vitest",
+   "result": "193 passed"
+  },
+  {
+   "command": "flock heavy.lock: apps/approvals-web vitest",
+   "result": "68 passed"
+  },
+  {
+   "command": "cargo fmt/clippy/test for apps/desktop/src-tauri",
+   "result": "Not run: the desktop shell was not changed. The mobile Rust shell got a rustfmt check only, because its code is cfg-gated to android/ios."
+  },
+  {
+   "command": "Bench walk before/after (fix-sk-carried-nc, daemon 49660, UI 3260, --provider bench, FORERUNNER_CHF_PER_USD=1.25, FORERUNNER_BENCH_LONG=\"Write the second\", FORERUNNER_BENCH_DELAY_MS=3000)",
+   "result": "The before walk used the base claude/nifty-knuth-f9udt0 (d639a9e5) source swapped in, then restored (git status clean). Settings read CHF 62.50 before and CHF 40.00 after. After the hard end, before showed works-on, \"Open running session\" and \"Running now\"; after shows \"Not known now\" and \"Open the session\". The bench is stopped (PIDs 9672/9729/9679 gone) and its home is deleted."
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"; git status --short",
+   "result": "No conflict markers. Only the untracked apps/ui/playwright.local.config.ts, which is not committed. fix/sk-carried-nc = HEAD = e58de070."
+  }
+ ],
+ "new_problems": [
+  "The ask card's own startCheck still passes no CHF (only the readers named in floorpaths were moved to startCheckNow with the CHF).",
+  "The month cap check at model-call time still compares USD totals, not the CHF set less the CHF booked.",
+  "The phone's Continue on a crash Update starts a new session of the project with the budget left; the remote plan cannot name `continues`, so it is not a true continuation.",
+  "The fake state service's Update views lack `action`, so the fake shows no Continue on the phone.",
+  "docslag siblings: other places that open or update the docs pull request outside the session's docs step and guide refreshes (for example a status write from elsewhere) may still leave the count lagging until the next listing.",
+  "The session page while the service is disconnected is not covered by run-known (only header, Home, Overview, Tasks, drawer and Sessions tab are).",
+  "daemon oversize-view.ts prices with today's rate, not the booked CHF.",
+  "Stored summary text (session summaries written with an amount) is never rewritten after a rate change.",
+  "Phone plan figures are the figures when the card was filed. Older cards have no plan_figures. The phone shows no runsOn, note or oversized line.",
+  "The approvals web page shows no planTasks, links or Continue, and the user guide has no section on it.",
+  "After a hard end, the Tasks tab shows no rows (it re-fetches on mount and the fetch fails) and nothing says the rows could not be read. Evidence: /tmp/frbench/fix-sk-carried-nc-shots/after/04-after-tasks-after-the-hard-end.png.",
+  "Under \"Not known now\", the run bar's \"Last known\" line still names 'the coder works on ...'. This is by design (W8j-fxcr-stalerun) but worth a look from the words area."
+ ],
+ "notes_for_other_areas": [
+  "lib/run-known.ts: runKnownOf/useRunKnown (false while disconnected), displayNow, nextLineNow, statusLineNow, openSessionLabel. store/context.tsx exports connectionHandlers (onUp re-reads projects and the run). Use these for any new place that says a session runs.",
+  "services/state-api views.ts messageViews(store, rows, rate, nameOf) and PHONE_CONTINUE_LINE. The phone's Continue reaches the Remote screen through location.state.continueStart.",
+  "Runner dep docsSettled(projectId) and compose recountDocs: the docs count is current at session.ended.",
+  "StartGate.monthLeftMoney is the one month-left figure (CHF set less CHF booked); monthLeftUsdMicro reads it. views.ts bookedMoney/bookedRate/bookedRates read the stored chf_micro.",
+  "CommandPorts.startBlocked opts.budgetChfMicro; startWarning and keepStart take a third budgetChfMicro; StartGateDeps.startCheck passes the CHF. Chat's start request carries budgetChfMicro.",
+  "answerPromptText(request, answer, chosen?) words the phone's biometric prompt.",
+  "lib/intake-card.ts reads the plan card. change_card.plan_figures, IntakeDeps.planFigures, storedPlanTaskViews(row, rate), humanRequestViews(store, rows, rate).",
+  "apps/approvals-web: needsYouOf, needsYouWords, RequestChoice, choicesOf, takesText; the fake's wordedCards option (false = older service). approvals-web tests may import the runtime by relative path.",
+  "hooks.afterToolCall(..., { answered: true }) books a call whose effect already happened, whatever the token's state.",
+  "DEFAULT_PLAN_CHF_MONTHLY = 40; resolvePlanAllowance(candidates, chfPerUsd); isEarlierDefault; chfAMonth.",
+  "Suggested UPDATE-LOG step for the W8i-rv8-redinstallers U-entry: \"A green run lists two desktop-* artifacts (desktop-ubuntu-22.04, desktop-windows-latest).\" (replaces the desktop-macos-latest step).",
+  "Suggested UPDATE-LOG/CHANGELOG lines: \"The default plan allowance is CHF 40.00 a month at every rate.\"; \"What was spent keeps the CHF it was booked at; Left this month is the CHF set less the CHF spent.\"; \"Nothing says a session runs while the background service does not answer.\"; \"The phone's Updates say what the desktop's say, with Continue after an interrupted session.\"; \"The Done line counts the docs pull request as the session ends.\"; \"The phone's fingerprint prompt names the answer it sends.\"; \"The phone's plan card lists its tasks, figures, total and decision.\"; \"The approvals page says what the desktop says; Needs you (N).\""
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fix-sk-carried-nc-shots/before/03-before-settings-allowance-at-1-25.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/before/04-before-overview-while-the-second-task-runs.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/before/05-before-overview-after-the-hard-end.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/before/06-before-tasks-after-the-hard-end.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/before/07-before-home-after-the-hard-end.png"
+  ],
+  "after": [
+   "/tmp/frbench/fix-sk-carried-nc-shots/after/01-after-settings-allowance-at-1-25.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/after/02-after-overview-while-the-second-task-runs.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/after/03-after-overview-after-the-hard-end.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/after/04-after-tasks-after-the-hard-end.png",
+   "/tmp/frbench/fix-sk-carried-nc-shots/after/05-after-home-after-the-hard-end.png"
+  ]
+ },
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/subscription-path.test.ts (default row, resolve and describe lines)",
+   "why": "The default allowance is now the CHF set (planChfMicro/chfMicro 40e6), and lines say \"CHF 40.00 a month\" / \"CHF 160.00 a month\" (allowdefault, allowformat)."
+  },
+  {
+   "test": "packages/runtime/test/plan-allowance-route.test.ts (setup question and summary)",
+   "why": "The question names the default \"CHF 40.00 a month\" with no rate, and the summary says \"CHF 160.00 a month accepted.\" (allowformat)."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts U-052 case",
+   "why": "The default is read as CHF 40 with its USD at the rate, not USD 50."
+  },
+  {
+   "test": "credential-chat-share, credential-share-midrun, critic-review-share tests",
+   "why": "They set a tiny USD allowance on the row. They now drop the default's planChfMicro, as a USD allowance from fr setup does."
+  },
+  {
+   "test": "apps/ui/test/fake-drift-w8i.test.tsx \"CHF 100 set, then the rate moves to 1.25\" and \"the Start dialog at 1.25\"",
+   "why": "Month left is now the CHF set less the CHF booked: CHF 70.00 / USD 56 at 1.25 (was 53.13 / 42.50) (loglines)."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts W8i-chf-anchor cases at 1.25 and 0.70, and \"the fake's month figures at 1.25\"",
+   "why": "CHF left reads 50.00 / 22.00 (was 72.00 / 44.00), and the fake reads CHF 70.00 / USD 56 (loglines)."
+  },
+  {
+   "test": "packages/commands/test/commands.test.ts \"a costly start is medium...\"",
+   "why": "The start port's request now carries budgetChfMicro 1_000_000 beside its USD (floorpaths)."
+  },
+  {
+   "test": "apps/ui/test/mobile-inbox.test.tsx two \"candidate 1\" refusal cases",
+   "why": "The biometric prompt reads \"Approve: Raise the monthly cap to CHF 250.00\" instead of \"Confirm: ...?\" (phonebiometric)."
+  },
+  {
+   "test": "apps/ui/e2e/mobile-inbox.spec.ts",
+   "why": "The dialog now reads \"Reject: ...\" then \"Approve: ...\" (phonebiometric)."
+  },
+  {
+   "test": "apps/approvals-web/test/inbox.test.tsx first three cases",
+   "why": "Cards use the title and Details instead of \"Why it matters\"/\"Context\"; \"5 need you\"/\"4 need you\" replaces \"1 blocking\"; free text appears on the decision card, which takes words (approvalsraw, approvalscount)."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts \"w8g-start-money ... (W8g-ghw-B3)\" and \"w8f-words-fake ... (W8h-ghwd-header)\"",
+   "why": "Since docslag, the Done line counts the docs pull request as the session ends. Both cases now check that the stand-in host lists fr/docs-scaffold open, then expect \"... and the docs one wait for you to merge.\" / \"1 pull request and the docs one wait for you on the Overview.\""
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+Forerunner
+Money walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Money walk
+Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.
+Open Overview
+Start session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+Total spend
+CHF 0.04
+On 5 Dec
+By credential
+The stand-in model: CHF 0.04
+By model
+Name	Runs	Accepted	Per accepted	Cost
+fake-sonnet	2	2 / 2 (100%)	CHF 0.02	CHF 0.04
+By specialist
+Name	Runs	Accepted	Per accepted	Cost
+the critic	2	—	—	CHF 0.03
+the coder	2	2 / 2 (100%)	CHF 0.01	CHF 0.02
+By task
+Name	Runs	Accepted	Per accepted	Cost
+Write the third note in third.md	1	1 / 1 (100%)	CHF 0.02	CHF 0.02
+Write the first note in first.md	1	1 / 1 (100%)	CHF 0.02	CHF 0.02
+Savings (not spend)
+Prompt cache
+25,996 tokens

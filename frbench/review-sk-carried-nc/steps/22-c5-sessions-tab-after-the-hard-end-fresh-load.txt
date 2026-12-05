@@ -1,0 +1,13 @@
+Forerunner
+▾
+Home
+Inbox
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Forerunner's background service does not answer.
+Retry

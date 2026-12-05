@@ -1,0 +1,53 @@
+{
+  "name": "review-sk-carried-nc",
+  "daemonUrl": "http://127.0.0.1:49670",
+  "uiUrl": "http://127.0.0.1:3270",
+  "home": "/tmp/frbench/review-sk-carried-nc/home",
+  "token": "nTswWqdkfHYohv0sOqUDyeNPjWIe2-g0",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70",
+    "FORERUNNER_BENCH_LONG": "Write the second",
+    "FORERUNNER_BENCH_DELAY_MS": "1500"
+  },
+  "daemonPort": 49670,
+  "uiPort": 3270,
+  "pids": {
+    "daemon": 6832,
+    "ui": 5423,
+    "githost": 5302,
+    "githubProxy": 5339
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49672",
+    "via": "http://127.0.0.1:35969",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 6839,
+  "projectsRoot": "/tmp/frbench/review-sk-carried-nc/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-sk-carried-nc/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-sk-carried-nc/daemon.log",
+    "ui": "/tmp/frbench/review-sk-carried-nc/ui.log"
+  },
+  "steps": "/tmp/frbench/review-sk-carried-nc/steps",
+  "startedAt": "2026-12-05T00:05:56.670Z",
+  "restarts": [
+    {
+      "at": "2026-12-05T00:06:42.049Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-05T00:07:48.294Z",
+      "hard": false,
+      "stopped": "daemon: not running"
+    }
+  ],
+  "stoppedAt": "2026-12-05T00:09:38.613Z"
+}

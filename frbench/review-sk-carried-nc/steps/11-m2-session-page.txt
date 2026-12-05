@@ -1,0 +1,65 @@
+Forerunner
+Money walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Money walk · session at 00:06
+Done
+Agent
+Open the project
+All sessions
+Steps
+20
+Spent of this session's budget
+CHF 0.04 of CHF 5.00 (1%)
+Pull requests
+"Write the first note in first.md" · pull request #3
+Open
+"Write the third note in third.md" · pull request #4
+Open
+Tasks in this session
+"Write the first note in first.md"
+Done
+CHF 0.02
+"Write the third note in third.md"
+Done
+CHF 0.02
+
+Did 2 tasks: "Write the first note in first.md" and "Write the third note in third.md". This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.04.
+
+Read aloud
+Details
+Follow
+00:06
+You started the session with a budget of CHF 5.00.
+00:06
+The coder started "Write the first note in first.md" (about CHF 0.09).
+00:06
+Changed first.md, in pull request #3.
+00:06
+The coder finished "Write the first note in first.md" (CHF 0.01).
+CHF 0.01
+00:06
+The critic accepted "Write the first note in first.md".
+CHF 0.01
+00:06
+Pull request #3 waits for you to merge it: press Merge on the Overview.
+00:06
+The coder started "Write the third note in third.md" (about CHF 0.04).
+00:06
+Changed third.md, in pull request #4.
+00:06
+The coder finished "Write the third note in third.md" (CHF 0.01).
+CHF 0.01
+00:06
+The critic accepted "Write the third note in third.md".
+CHF 0.01
+00:06
+Pull request #4 waits for you to merge it: press Merge on the Overview.
+00:06
+Session over: 2 done. CHF 0.04.

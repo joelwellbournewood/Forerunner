@@ -1,0 +1,56 @@
+Forerunner
+Money walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Money walk
+Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.
+Open Overview
+Start session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the first note in first.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed	
+Redo
+
+Write the third note in third.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed	
+Redo
