@@ -1,0 +1,1252 @@
+diff --git a/apps/ui/src/pages/SkillsGroup.tsx b/apps/ui/src/pages/SkillsGroup.tsx
+index d13a175c..334f69c9 100644
+--- a/apps/ui/src/pages/SkillsGroup.tsx
++++ b/apps/ui/src/pages/SkillsGroup.tsx
+@@ -10,11 +10,11 @@ import { useClient } from "../store/context.tsx";
+ 
+ /**
+  * skills-run (SK-6, ADR 0124): the Extensions panel's Skills group. A project's repository
+- * skills are listed under the project ("From this project's repository, at 1a2b3c4"), each with
+- * its switch, its "Used in" line in the daemon's words and a "Use in" editor (the agents) that
+- * sends exactly the uses PUT /skills/:key/uses parses. A skill added from elsewhere keeps its
+- * extension row (approval, switch, Remove) and gets the same "Used in" line and editor (the
+- * projects and the agents) under it: `SkillUse`.
++ * skills are listed under the project ("From this project's repository, read 5 December
++ * 14:02"), each with its switch, its "Used in" line in the daemon's words and a "Use in" editor
++ * (the agents) that sends exactly the uses PUT /skills/:key/uses parses. A skill added from
++ * elsewhere keeps its extension row (approval, switch, Remove) and gets the same "Used in" line
++ * and editor (the projects and the agents) under it: `SkillUse`.
+  */
+ export function RepositorySkills({
+   view,
+diff --git a/apps/ui/test/extensions.test.tsx b/apps/ui/test/extensions.test.tsx
+index 6fc01ddb..2eb46aac 100644
+--- a/apps/ui/test/extensions.test.tsx
++++ b/apps/ui/test/extensions.test.tsx
+@@ -489,8 +489,9 @@ describe("Skills group (U-089, SK-6)", () => {
+     expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
+     const row = within(project).getByTestId("skill");
+     expect(row).toHaveTextContent("release-notes");
++    // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
+     expect(within(row).getByTestId("skill-from")).toHaveTextContent(
+-      "From this project's repository, at 1a2b3c4",
++      "From this project's repository, read 5 December 14:02",
+     );
+     expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
+       "Used in: Atlas: every agent",
+@@ -980,3 +981,63 @@ describe("skills-find, SK-24: the URL field refuses a skill folder address", ()
+     expect(postedCalls(harness, "/extensions")).toEqual([]);
+   });
+ });
++
++/**
++ * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): a repository skill's row says when
++ * the project's list was read, never a commit id; while the repository cannot be read it says
++ * so, and a skill whose files this computer does not keep says why it cannot be used.
++ */
++describe("skills-find, W8j-skrv-panelcommit / W8j-skrv-restartnone: when the repository's list was read", () => {
++  const MISSING =
++    "Its files are not on this computer, and this project's repository cannot be read now.";
++
++  it("the row says when the list was read in the person's zone, and no commit id", async () => {
++    renderApp("/extensions");
++    const group = await screen.findByTestId("extensions-group-skill");
++    const row = await within(group).findByTestId("skill");
++    const from = within(row).getByTestId("skill-from");
++    expect(from).toHaveTextContent(/^From this project's repository, read 5 December 14:02$/);
++    expect(from).not.toHaveTextContent("1a2b3c4");
++  });
++
++  it("while the repository cannot be read, the rows say so; a skill whose files are not kept says why and has no switch", async () => {
++    const harness = createHarness();
++    const notes = harness.daemon.state.repoSkills[0];
++    if (!notes) throw new Error("no repository skill");
++    notes.unreachable = true;
++    harness.daemon.state.repoSkills.push({
++      projectId: "proj_atlas",
++      name: "check-links",
++      description: "",
++      version: notes.version,
++      enabled: true,
++      agents: "all",
++      problem: MISSING,
++      readAt: notes.readAt ?? null,
++      unreachable: true,
++    });
++    renderApp("/extensions", harness);
++    const group = await screen.findByTestId("extensions-group-skill");
++    await waitFor(() => expect(within(group).getAllByTestId("skill")).toHaveLength(2));
++    const rowOf = (name: string) => {
++      const row = within(group)
++        .getAllByTestId("skill")
++        .find((r) => r.dataset.skillKey === `repo:proj_atlas:${name}`);
++      if (!row) throw new Error(`no ${name} row`);
++      return row;
++    };
++    for (const name of ["release-notes", "check-links"])
++      expect(within(rowOf(name)).getByTestId("skill-from")).toHaveTextContent(
++        /^From this project's repository, read 5 December 14:02; it cannot be read now$/,
++      );
++    // The kept one stays on and usable; the one without its files says why, with no switch.
++    expect(within(rowOf("release-notes")).getByTestId("skill-toggle")).toHaveAttribute(
++      "aria-checked",
++      "true",
++    );
++    const missing = rowOf("check-links");
++    expect(missing).toHaveAttribute("data-enabled", "false");
++    expect(within(missing).getByTestId("skill-problem")).toHaveTextContent(MISSING);
++    expect(within(missing).queryByTestId("skill-toggle")).toBeNull();
++  });
++});
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index 157b3fa0..7126fa11 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -7804,6 +7804,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+         problem: r.problem,
+         note: null,
+         source: null,
++        // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit.
++        readAt: r.readAt ?? null,
++        unreachable: r.unreachable === true,
+       }));
+     const fetched = state.extensions
+       .filter((e) => e.kind === "skill")
+@@ -7826,7 +7829,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+   app.get("/skills", (c) => {
+     const ctx = skillsContext();
+     return c.json({
+-      skills: skillEntries().map((e) => skillView(e, ctx.projectName, ctx.choices)),
++      skills: skillEntries().map((e) =>
++        skillView(e, ctx.projectName, ctx.choices, "Europe/Zurich"),
++      ),
+       agents: ctx.choices,
+       projects: ctx.projects,
+     });
+@@ -7849,7 +7854,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     const after = skillOf(key);
+     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+     emit("extension.changed", { type: "skills.uses", id: key, name: entry.name });
+-    return c.json(skillView(after, ctx.projectName, ctx.choices));
++    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
+   });
+   app.post("/skills/:key/toggle", async (c) => {
+     const key = c.req.param("key");
+@@ -7880,7 +7885,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+       id: key,
+       name: entry.name,
+     });
+-    return c.json(skillView(after, ctx.projectName, ctx.choices));
++    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
+   });
+   // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): trusted sources, search, Fetch,
+   // updates and removal, as the daemon's createSkillsRoutes answers (its words from find-words.ts).
+@@ -8041,7 +8046,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     emit("extension.changed", { type: taken ? "skills.replace" : "skills.fetch", id: row.id });
+     const after = skillOf(row.id);
+     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+-    return c.json(skillView(after, ctx.projectName, ctx.choices), taken ? 200 : 201);
++    return c.json(
++      skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"),
++      taken ? 200 : 201,
++    );
+   });
+   const skillUpdatesNow = () =>
+     fetchedSkills().flatMap((e) => {
+@@ -8079,7 +8087,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     const ctx = skillsContext();
+     const after = skillOf(key);
+     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+-    return c.json(skillView(after, ctx.projectName, ctx.choices));
++    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
+   });
+   app.delete("/skills/:key", (c) => {
+     const key = c.req.param("key");
+diff --git a/apps/ui/test/fixtures.ts b/apps/ui/test/fixtures.ts
+index 843f2593..c24b038a 100644
+--- a/apps/ui/test/fixtures.ts
++++ b/apps/ui/test/fixtures.ts
+@@ -1151,6 +1151,12 @@ export interface FakeRepoSkill {
+   enabled: boolean;
+   agents: "all" | string[];
+   problem: string | null;
++  /**
++   * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): when the repository's list was
++   * last read, and whether it can be read now (absent: read and reachable).
++   */
++  readAt?: string | null;
++  unreachable?: boolean;
+ }
+ 
+ export const REPO_SKILLS: FakeRepoSkill[] = [
+@@ -1162,6 +1168,7 @@ export const REPO_SKILLS: FakeRepoSkill[] = [
+     enabled: true,
+     agents: "all",
+     problem: null,
++    readAt: "2026-12-05T13:02:00.000Z",
+   },
+ ];
+ 
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index d437f99b..74304cb8 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -47790,7 +47790,10 @@ describe("the UI client against the real daemon: a project's repository skills (
+         description: "Write the release notes for a merged change.",
+         problem: null,
+       });
+-      expect(row?.from).toMatch(/^From this project's repository, at [0-9a-f]{7}$/);
++      // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
++      expect(row?.from).toMatch(
++        /^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/,
++      );
+       expect(view.skills.some((s) => s.name === "draft-only")).toBe(false);
+       expect(view.projects.map((p) => p.name)).toContain("Skilled");
+       expect(view.agents.map((a) => a.id)).toEqual(
+@@ -47861,10 +47864,11 @@ describe("the UI client against the real daemon: a project's repository skills (
+       // shows the read as one of the task's steps while it runs.
+       const events = await client.sessionEvents(sessionId);
+       const person = events.filter((e) => e.audience === "person").map((e) => e.text);
+-      const skillsLine = person.filter((l) => l.startsWith("Skills for this run:"));
++      const skillsLine = person.filter((l) => l.startsWith("Skills for this run"));
+       expect(skillsLine).toHaveLength(1);
++      // skills-find (W8j-skrv-runlinelong): the place said once, the commit with it.
+       expect(skillsLine[0]).toMatch(
+-        /^Skills for this run: release-notes \(this project's repository, [0-9a-f]{7}\)\.$/,
++        /^Skills for this run, from this project's repository at [0-9a-f]{7}: release-notes\.$/,
+       );
+       expect(person.filter((l) => l === "Read the release-notes skill.")).toHaveLength(1);
+       expect(person.join("\n")).not.toContain("draft-only");
+@@ -48131,7 +48135,11 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
+       const events = await sessionEnds(client, project.id, started);
+       const person = events.filter((e) => e.audience === "person").map((e) => e.text);
+       expect(
+-        person.filter((l) => l.startsWith("Skills for this run: release-notes (")),
++        person.filter(
++          (l) =>
++            l.startsWith("Skills for this run, from this project's repository at ") &&
++            l.endsWith(": release-notes."),
++        ),
+       ).toHaveLength(1);
+       const line = "release-notes was switched off while this task ran, so it could not be read.";
+       // Before: no line; the card and Details said "was not allowed to use use skill".
+@@ -48191,7 +48199,7 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
+             "release-notes was switched on after this session started; it is used from the next session.",
+         ),
+       ).toHaveLength(1);
+-      expect(person.some((l) => l.startsWith("Skills for this run:"))).toBe(false);
++      expect(person.some((l) => l.startsWith("Skills for this run"))).toBe(false);
+       noToolName(events);
+     } finally {
+       h.release();
+@@ -48496,3 +48504,199 @@ describe("skills-find, SK-22: the UI client against the real daemon: Check for u
+     }
+   }, 120_000);
+ });
++
++/**
++ * skills-find (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered): through the UI's
++ * client against the real daemon. A project's repository skills are listed after the daemon
++ * starts again while the git host cannot be reached (its API throws, its repository is moved
++ * away): the row says when the list was read and that it cannot be read now, never a commit id;
++ * without the files kept here each row says why it cannot be used. A fetched skill row whose
++ * name a skill cannot have (a tampered row) stops its task before any model call, and the task
++ * row and the Inbox card say which skill, what is wrong and what to do.
++ */
++describe("skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered)", () => {
++  const api = new MemoryGitHost("alice");
++  let down = false;
++  // The git host's API, down on demand: every call throws as a refused connection does.
++  const host = new Proxy(api, {
++    get(target, prop, receiver) {
++      const value = Reflect.get(target, prop, receiver);
++      if (typeof value !== "function") return value;
++      return (...args: unknown[]) => {
++        if (down) throw new Error("connect ECONNREFUSED 127.0.0.1:443");
++        return value.apply(target, args);
++      };
++    },
++  });
++  let dir = "";
++  const bares: Record<string, string> = {};
++  const READ = /^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/;
++
++  beforeAll(async () => {
++    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-restart-"));
++    for (const name of ["kept-down", "tampered"]) {
++      const bare = join(dir, `${name}.git`);
++      bares[name] = bare;
++      await run(["git", "init", "--bare", "-b", "main", bare]);
++      const work = join(dir, `seed-${name}`);
++      const seed = new GitOps({
++        cwd: work,
++        identity: { name: "Seed", email: "seed@example.test" },
++      });
++      await seed.clone(bare);
++      writeFileSync(join(work, "README.md"), `# ${name}\n`);
++      for (const skill of ["check-links", "release-notes"]) {
++        mkdirSync(join(work, ".claude", "skills", skill), { recursive: true });
++        writeFileSync(
++          join(work, ".claude", "skills", skill, "SKILL.md"),
++          `---\nname: ${skill}\ndescription: The ${skill} skill.\n---\nUse ${skill}.\n`,
++        );
++      }
++      await seed.commitAll("seed");
++      await seed.push("main");
++      await api.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
++    }
++  }, 120_000);
++  afterAll(() => {
++    rmSync(dir, { recursive: true, force: true });
++  });
++
++  it("GET /skills after a restart with the git host down lists the skills last read, says when and that it cannot be read now; without their files each says why", async () => {
++    const { renameSync } = await import("node:fs");
++    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-restart-home-"));
++    const env = { FORERUNNER_HOME: home };
++    const dirs = appDirs({ env });
++    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
++    const NAMES = ["check-links", "release-notes"];
++    const first = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
++    let projectId = "";
++    let copy = "";
++    let readLine = "";
++    try {
++      const project = await first.client.createProject({
++        name: "Kept down",
++        goal: "Release notes",
++        repos: ["o/kept-down"],
++      });
++      projectId = project.id;
++      copy = first.rt.docs.copyDir(project.id);
++      const rows = (await first.client.skills()).skills.filter((s) => s.projectId === project.id);
++      expect(rows.map((s) => s.name)).toEqual(NAMES);
++      for (const s of rows) {
++        // W8j-skrv-panelcommit: when the list was read, never the commit id.
++        expect(s.from).toMatch(READ);
++        expect(s.from).not.toMatch(/[0-9a-f]{7}/);
++      }
++      readLine = rows[0]?.from ?? "";
++    } finally {
++      await settleSessions(first.rt);
++      await first.rt.close();
++    }
++    down = true;
++    renameSync(bares["kept-down"] ?? "", `${bares["kept-down"]}.away`);
++    try {
++      const second = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
++      try {
++        const rows = (await second.client.skills()).skills.filter((s) => s.projectId === projectId);
++        // Before: none listed after the restart.
++        expect(rows.map((s) => [s.name, s.from, s.enabled, s.problem])).toEqual(
++          NAMES.map((n) => [n, `${readLine}; it cannot be read now`, true, null]),
++        );
++      } finally {
++        await settleSessions(second.rt);
++        await second.rt.close();
++      }
++      // Neither the copy of the repository nor the skills' files are kept any more.
++      rmSync(copy, { recursive: true, force: true });
++      const cache = join(dirs.cache, "skills", "repository", projectId);
++      for (const entry of readdirSync(cache, { withFileTypes: true }))
++        if (entry.isDirectory()) rmSync(join(cache, entry.name), { recursive: true, force: true });
++      const third = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
++      try {
++        const rows = (await third.client.skills()).skills.filter((s) => s.projectId === projectId);
++        expect(rows.map((s) => [s.name, s.from, s.enabled, s.problem])).toEqual(
++          NAMES.map((n) => [
++            n,
++            `${readLine}; it cannot be read now`,
++            false,
++            "Its files are not on this computer, and this project's repository cannot be read now.",
++          ]),
++        );
++      } finally {
++        await settleSessions(third.rt);
++        await third.rt.close();
++      }
++    } finally {
++      down = false;
++      renameSync(`${bares["kept-down"]}.away`, bares["kept-down"] ?? "");
++      rmSync(home, { recursive: true, force: true });
++    }
++  }, 180_000);
++
++  it("a fetched skill named Bad_Name stops its task before any model call; the task row and the Inbox card say which skill, what is wrong and what to do", async () => {
++    const { rt, client, specialistCalls } = await composeWithRolePlayer({}, { gitHost: host });
++    try {
++      const me = (await client.me()).id;
++      const project = await client.createProject({
++        name: "Tampered",
++        goal: "Release notes",
++        repos: ["o/tampered"],
++      });
++      // A fetched skill row whose name was changed on disk after Fetch checked it.
++      const folder = join(dir, "fetched-bad");
++      mkdirSync(folder, { recursive: true });
++      writeFileSync(join(folder, "SKILL.md"), "---\nname: bad\ndescription: Bad.\n---\nBad.\n");
++      await rt.store.extension.insert({
++        kind: "skill",
++        name: "Bad_Name",
++        ext_version: "1",
++        enabled: true,
++        permissions: {},
++        config: { folder, version: "1", uses: [{ project: project.id, agents: "all" }] },
++        source_url: "https://example.test/skills/bad",
++        status: "installed",
++      } as never);
++      const task = await client.createTask(project.id, {
++        title: "Write the release notes",
++        outcome: "NOTES.md holds the notes",
++        riskTier: 1,
++        specialist: "coder",
++      });
++      const agentId = (await client.agents())[0]?.id ?? "";
++      const started = await client.startSession({ agentId, projectId: project.id });
++      const sessionId = started.session?.id ?? "";
++      await eventually(
++        async () => (await client.session(sessionId)).status !== "running",
++        "the session to end (at least 60 s)",
++        async () =>
++          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
++        60_000,
++      );
++      await settleSessions(rt);
++      const line =
++        'This task did not start: the skill "Bad_Name" has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.';
++      expect(line.length).toBeLessThanOrEqual(200);
++      const row = (await client.tasks(project.id)).find((t) => t.id === task.id);
++      expect(row?.status).toBe("needs_human");
++      // Where the person looks first: the task's reason and the Inbox card. Before: "one of its
++      // skills is named ..., which is not a skill name (...)", with nothing to do.
++      expect((await rt.store.task.mustGet(task.id)).reason).toBe(line);
++      // The row points to its card, which says it whole.
++      expect(row?.display?.detail).toBe(
++        "Its card is in the Inbox: fix what stopped it and try again, or cancel it.",
++      );
++      const card = (await client.inbox(me)).requests.find(
++        (r) => r.taskId === task.id && r.status === "open",
++      );
++      expect(card?.title).toBe('"Write the release notes" could not run');
++      expect(card?.body).toBe(line);
++      expect(card?.options).toEqual(["Try again", "Cancel task"]);
++      // No model call for the task, no Run row.
++      expect(specialistCalls).toHaveLength(0);
++      expect(await rt.store.run.forTask(task.id)).toEqual([]);
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 120_000);
++});
+diff --git a/apps/ui/test/two-installs.test.ts b/apps/ui/test/two-installs.test.ts
+index 9ea0e909..65693a52 100644
+--- a/apps/ui/test/two-installs.test.ts
++++ b/apps/ui/test/two-installs.test.ts
+@@ -3709,7 +3709,8 @@ describe("skills-run, wave 8: skills", () => {
+         description: "Write the release notes for a merged change.",
+       });
+       expect(adaRow?.usedIn).toMatch(/: every agent$/);
+-      expect(adaRow?.from).toMatch(/^From this project's repository, at [0-9a-f]{7}$/);
++      // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
++      expect(adaRow?.from).toMatch(/^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/);
+       const bobRow = await rowOf(bob);
+       expect(bobRow).toMatchObject({ name: "release-notes", enabled: true, projectId: made.id });
+       // Both read the same commit of the default branch.
+diff --git a/packages/runtime/src/daemon/api-types.ts b/packages/runtime/src/daemon/api-types.ts
+index 59d67301..454c22d2 100644
+--- a/packages/runtime/src/daemon/api-types.ts
++++ b/packages/runtime/src/daemon/api-types.ts
+@@ -4146,7 +4146,7 @@ export const SkillView = z.object({
+   uses: z.array(SkillUseView),
+   /** "Invoices: every agent but the critic"; "All projects: Coder and the critic". */
+   usedIn: z.string(),
+-  /** Where it comes from, in words: "From this project's repository, at 1a2b3c4". */
++  /** Where it comes from, in words: "From this project's repository, read 5 December 14:02". */
+   from: z.string(),
+   /** Why it cannot be used, in one sentence, or null. */
+   problem: z.string().nullable(),
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index eba3259b..7ae4fe4b 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -1288,6 +1288,8 @@ export interface RuntimeApp {
+     readForPrice(projectId: string): Promise<void>;
+     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
+     library: SkillLibrary;
++    /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
++    timeZone(): Promise<string | undefined>;
+   };
+   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
+   commands: CommandLoop;
+@@ -7928,6 +7930,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       tokens: (task) => skillTokensNow(task),
+       readForPrice: (projectId) => skillsReadForPrice(projectId),
+       library: skillLibrary,
++      timeZone: zoneNow,
+     },
+     commands,
+     voice,
+diff --git a/packages/runtime/src/daemon/event-audience.ts b/packages/runtime/src/daemon/event-audience.ts
+index ac05028a..caa6023f 100644
+--- a/packages/runtime/src/daemon/event-audience.ts
++++ b/packages/runtime/src/daemon/event-audience.ts
+@@ -62,8 +62,8 @@ export const TASK_CHECKED_EVENT = "session.task_checked";
+ export const TASK_CHECK_LEFT_OUT_EVENT = "session.task_check_left_out";
+ 
+ /**
+- * skills-run (SK-9, ADR 0124): a run with skills says which when it starts ('Skills for this run:
+- * release-notes (this project's repository, 1a2b3c4).'), and each skill it read with use_skill
++ * skills-run (SK-9, ADR 0124): a run with skills says which when it starts ('Skills for this run,
++ * from this project's repository at 1a2b3c4: release-notes.'), and each skill it read with use_skill
+  * ('Read the release-notes skill.'). Both are the person's lines; the run's Run row keeps the
+  * same list (`SKILLS_ARTIFACT_KEY`).
+  */
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 10f3de2a..ff7c946b 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -783,6 +783,7 @@ export function createDaemonApp(
+       },
+       specialists: () => rt.skills.specialists(),
+       library: rt.skills.library,
++      timeZone: () => rt.skills.timeZone(),
+       audit: async (tool, input, result) => {
+         await rt.store.auditLog.append({
+           tool,
+diff --git a/packages/runtime/src/session/executor.ts b/packages/runtime/src/session/executor.ts
+index c741da90..e601452c 100644
+--- a/packages/runtime/src/session/executor.ts
++++ b/packages/runtime/src/session/executor.ts
+@@ -545,11 +545,19 @@ function specialistWords(name: string): string {
+ 
+ /**
+  * skills-run (SK-3): the task log's line when one of a run's skills fails the name rule (a
+- * tampered row); the run does not start. The name is quoted, cut at 80 characters, as data.
++ * tampered row); the run does not start. skills-find (W8j-skrv-tampered): it is the task's stop
++ * reason and the Inbox card's body, so its first sentence says which skill, what is wrong and
++ * what to do, within the task row's 200 characters. The name is quoted, cut at 40 characters,
++ * as data; a stop inside it never ends the sentence (". " loses its space).
+  */
+ export function skillNameRefusedLine(name: string): string {
+-  const shown = JSON.stringify(name.slice(0, 80));
+-  return `This task did not start: one of its skills is named ${shown}, which is not a skill name (lowercase letters, digits and hyphens).`;
++  const shown = JSON.stringify(
++    name
++      .replace(/\s+/g, " ")
++      .replace(/([.!?]) /g, "$1")
++      .slice(0, 40),
++  );
++  return `This task did not start: the skill ${shown} has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.`;
+ }
+ 
+ /** skills-run (SK-3): the session log's line for a skill switched on after the session began. */
+@@ -1523,8 +1531,8 @@ export class LoopTaskExecutor implements TaskExecutor {
+       ...(choice.pick ? { sourceKind: choice.pick.source.kind } : {}),
+       ...(switched ? { switched, continues } : {}),
+     });
+-    // skills-run (SK-9): the session log says which skills this run has ('Skills for this run:
+-    // release-notes (this project's repository, 1a2b3c4).'), after its start line, and each skill
++    // skills-run (SK-9): the session log says which skills this run has ('Skills for this run,
++    // from this project's repository at 1a2b3c4: release-notes.'), after its start line, and each skill
+     // left out, in the same words as the run's events.
+     if (skillsArtifact.length)
+       ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });
+diff --git a/packages/runtime/src/skills/record.ts b/packages/runtime/src/skills/record.ts
+index 9a4ed8ab..9260dbb3 100644
+--- a/packages/runtime/src/skills/record.ts
++++ b/packages/runtime/src/skills/record.ts
+@@ -66,11 +66,34 @@ export function skillWhereWords(s: Pick<RunSkillRecord, "origin" | "version" | "
+ }
+ 
+ /**
+- * The session log's line when a run with skills starts: 'Skills for this run: release-notes
+- * (this project's repository, 1a2b3c4).' One sentence; a name is a skill name (the name rule).
++ * The session log's line when a run with skills starts, the skills grouped by where they come
++ * from, each place said once (skills-find, W8j-skrv-runlinelong): 'Skills for this run, from
++ * this project's repository at bdda29e: check-links, notes, release-notes; from
++ * anthropics/skills at c0ffee1: pdf.' One sentence; a name is a skill name (the name rule). The
++ * commit is said here, never on the Extensions row (W8j-skrv-panelcommit).
+  */
+ export function runSkillsLine(skills: readonly RunSkillRecord[]): string {
+-  return `Skills for this run: ${skills.map((s) => `${s.name} (${skillWhereWords(s)})`).join(", ")}.`;
++  const groups = new Map<string, string[]>();
++  for (const s of skills) {
++    const where = skillGroupWords(s);
++    const names = groups.get(where);
++    if (names) names.push(s.name);
++    else groups.set(where, [s.name]);
++  }
++  const parts = [...groups].map(([where, names]) => `${where}: ${names.join(", ")}`);
++  return `Skills for this run, ${parts.join("; ")}.`;
++}
++
++/** One place a run's skills come from, in the line's words ("from this project's repository at bdda29e"). */
++function skillGroupWords(s: Pick<RunSkillRecord, "origin" | "version" | "source">): string {
++  if (s.origin === "repository")
++    return `from this project's repository at ${s.version.slice(0, 7)}`;
++  if (s.origin === "folder") return "from this project's folder";
++  const source = s.source ? s.source.replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
++  const at = /^[0-9a-f]{7,64}$/.test(s.version)
++    ? ` at ${s.version.slice(0, 7)}`
++    : `, version ${s.version}`;
++  return source ? `from ${source.slice(0, 80)}${at}` : `added here${at}`;
+ }
+ 
+ /**
+diff --git a/packages/runtime/src/skills/resolve.ts b/packages/runtime/src/skills/resolve.ts
+index 4177fec3..d0710844 100644
+--- a/packages/runtime/src/skills/resolve.ts
++++ b/packages/runtime/src/skills/resolve.ts
+@@ -29,6 +29,18 @@ export interface SkillEntry {
+   note: string | null;
+   /** A fetched skill's source, in words; null for a repository skill. */
+   source: string | null;
++  /**
++   * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): a repository skill's list was
++   * read at this time (ISO-8601 UTC), kept across a restart; absent for another skill.
++   */
++  readAt?: string | null;
++  /** skills-find (W8j-skrv-restartnone): the repository could not be read now (the last list). */
++  unreachable?: boolean;
++  /**
++   * skills-find (W8j-skrv-restartnone): a skill of the last list read whose files this computer
++   * does not keep, while the repository cannot be read: named, never loaded.
++   */
++  missing?: boolean;
+ }
+ 
+ export interface CatalogProject extends RepoSkillsProject {
+@@ -49,6 +61,24 @@ export const REPO_KEY_PREFIX = "repo:";
+ /** skills-find (W8j-skrv-repoauth): how long the skills list waits for one project's read. */
+ export const LIST_WAIT_MS = 3_000;
+ 
++/**
++ * skills-find (W8j-skrv-restartnone): the row's problem for a skill of the last list read whose
++ * files this computer does not keep while the repository cannot be read.
++ */
++export const REPO_SKILL_MISSING =
++  "Its files are not on this computer, and this project's repository cannot be read now.";
++
++/**
++ * skills-find (W8j-skrv-restartnone): the session log's one sentence when a run lacks skills
++ * the project's repository lists because it cannot be read and this computer does not keep
++ * their files: "release-notes and check-links are not in this run: this project's repository
++ * cannot be read now, and this computer does not keep their files."
++ */
++export function repoSkillsMissingLine(names: readonly string[]): string {
++  const one = names.length === 1;
++  return `${joinNames(names)} ${one ? "is" : "are"} not in this run: this project's repository cannot be read now, and this computer does not keep ${one ? "its" : "their"} files.`;
++}
++
+ const EMPTY_VIEW: RepoSkillsView = {
+   origin: null,
+   commit: null,
+@@ -199,6 +229,28 @@ export class SkillCatalog {
+         problem: null,
+         note: secretLeftOutLine(s.skill.leftOut),
+         source: null,
++        ...this.readOf(view),
++      });
++    }
++    // skills-find (W8j-skrv-restartnone): named, never loaded; a run that would have it says so.
++    for (const name of view.missing ?? []) {
++      const choice = repoSkillChoice(project.settings, name);
++      out.push({
++        key: repoSkillKey(project.id, name),
++        name,
++        description: "",
++        version: view.commit ?? "",
++        origin: "repository",
++        projectId: project.id,
++        enabled: choice.enabled,
++        uses: [{ project: project.id, agents: choice.agents }],
++        folder: null,
++        files: [],
++        problem: REPO_SKILL_MISSING,
++        note: null,
++        source: null,
++        ...this.readOf(view),
++        missing: true,
+       });
+     }
+     for (const p of view.problems) {
+@@ -217,11 +269,18 @@ export class SkillCatalog {
+         problem: p.problem,
+         note: null,
+         source: null,
++        ...this.readOf(view),
+       });
+     }
+     return out.sort((a, b) => a.name.localeCompare(b.name));
+   }
+ 
++  /** When a repository's list was read, and whether it could be read now (the row's words). */
++  private readOf(view: RepoSkillsView): Pick<SkillEntry, "readAt" | "unreachable"> {
++    if (view.origin !== "repository") return {};
++    return { readAt: view.readAt ?? null, unreachable: view.unreachable === true };
++  }
++
+   private async fetchedEntries(): Promise<SkillEntry[]> {
+     const rows = await this.deps.fetchedRows();
+     return rows.map((r) => {
+@@ -316,9 +375,29 @@ export function resolveRunSkills(
+     });
+   }
+   let chosen = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
++  // skills-find (W8j-skrv-restartnone): the repository's skills this run would have had, whose
++  // files are not on this computer while it cannot be read: one sentence names them and why.
++  const declaredSet = input.declared === null ? null : new Set(input.declared);
++  const missing = [
++    ...new Set(
++      entries
++        .filter(
++          (e) =>
++            e.missing === true &&
++            e.enabled &&
++            !byName.has(e.name) &&
++            usesCover(e.uses, input.projectId, input.agent) &&
++            (declaredSet === null || declaredSet.has(e.name)),
++        )
++        .map((e) => e.name),
++    ),
++  ].sort((a, b) => a.localeCompare(b));
++  if (missing.length > 0)
++    dropped.push({ name: missing.join(","), line: repoSkillsMissingLine(missing) });
+   if (input.declared !== null) {
+     const declared = new Set(input.declared);
+     for (const name of input.declared) {
++      if (missing.includes(name)) continue;
+       if (!byName.has(name)) {
+         dropped.push({
+           name,
+diff --git a/packages/runtime/src/skills/routes.ts b/packages/runtime/src/skills/routes.ts
+index 5dc89627..7c953cc3 100644
+--- a/packages/runtime/src/skills/routes.ts
++++ b/packages/runtime/src/skills/routes.ts
+@@ -81,6 +81,8 @@ export interface SkillsRoutesDeps {
+    * in a daemon built without a data folder: those routes answer 404.
+    */
+   library?: SkillLibrary;
++  /** skills-find (W8j-skrv-panelcommit): the person's time zone, for "read 5 December 14:02". */
++  timeZone?: () => Promise<string | undefined>;
+ }
+ 
+ const logger = log("skills:routes");
+@@ -134,7 +136,8 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+     const projects = await deps.projects.list();
+     const names = new Map(projects.map((p) => [p.id, p.name] as const));
+     const choices = agentChoices(deps.specialists());
+-    return { projects, projectName: (id: string) => names.get(id) ?? null, choices };
++    const zone = await deps.timeZone?.().catch(() => undefined);
++    return { projects, projectName: (id: string) => names.get(id) ?? null, choices, zone };
+   };
+ 
+   const entryOf = async (key: string): Promise<SkillEntry> => {
+@@ -165,7 +168,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+     const ctx = await context();
+     const { entries } = await deps.catalog.all();
+     const view: SkillsView = {
+-      skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices)),
++      skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices, ctx.zone)),
+       agents: ctx.choices,
+       projects: ctx.projects.map((p) => ({ id: p.id, name: p.name })),
+     };
+@@ -194,7 +197,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+       });
+     }
+     const after = await entryOf(key);
+-    const view = skillView(after, ctx.projectName, ctx.choices);
++    const view = skillView(after, ctx.projectName, ctx.choices, ctx.zone);
+     await deps.audit(
+       "skills.uses",
+       { key, name: entry.name, uses },
+@@ -225,7 +228,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+       await deps.extensions.toggle(row.id, enabled);
+     }
+     const after = await entryOf(key);
+-    return c.json(skillView(after, ctx.projectName, ctx.choices));
++    return c.json(skillView(after, ctx.projectName, ctx.choices, ctx.zone));
+   });
+ 
+   // ----- skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05) -----------------------------
+@@ -282,7 +285,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+       replace: input.replace === true,
+     });
+     const after = await entryOf(done.key);
+-    const view = skillView(after, ctx.projectName, ctx.choices);
++    const view = skillView(after, ctx.projectName, ctx.choices, ctx.zone);
+     await deps.audit(
+       done.replaced ? "skills.replace" : "skills.fetch",
+       { sourceId: input.sourceId, folder: input.folder, uses: input.uses },
+@@ -295,7 +298,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+     const key = c.req.param("key");
+     const ctx = await context();
+     const done = await library().update(key);
+-    const view = skillView(await entryOf(key), ctx.projectName, ctx.choices);
++    const view = skillView(await entryOf(key), ctx.projectName, ctx.choices, ctx.zone);
+     await deps.audit("skills.update", { key, name: done.name }, `${done.name}: ${view.from}`);
+     return c.json(view);
+   });
+diff --git a/packages/runtime/src/skills/view.ts b/packages/runtime/src/skills/view.ts
+index 267a5c7e..c1e9169a 100644
+--- a/packages/runtime/src/skills/view.ts
++++ b/packages/runtime/src/skills/view.ts
+@@ -1,4 +1,5 @@
+ import type { SkillView } from "../daemon/api-types.ts";
++import { readAtWords } from "./find-words.ts";
+ import type { SkillEntry } from "./resolve.ts";
+ import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } from "./uses.ts";
+ 
+@@ -8,10 +9,22 @@ import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } fr
+  * here: the routes read the catalog, the fake its own state).
+  */
+ 
+-/** Where a skill comes from, in the row's words. */
+-export function skillFromLine(entry: Pick<SkillEntry, "origin" | "version" | "source">): string {
+-  if (entry.origin === "repository")
+-    return `From this project's repository, at ${entry.version.slice(0, 7)}`;
++/**
++ * Where a skill comes from, in the row's words. skills-find (W8j-skrv-panelcommit,
++ * W8j-skrv-restartnone): a repository skill says when its list was read, never a commit id (the
++ * run's log line names the commit): "From this project's repository, read 5 December 14:02", and
++ * "...; it cannot be read now" while the list is the last one read.
++ */
++export function skillFromLine(
++  entry: Pick<SkillEntry, "origin" | "version" | "source" | "readAt" | "unreachable">,
++  timeZone?: string,
++): string {
++  if (entry.origin === "repository") {
++    const read = entry.readAt
++      ? `From this project's repository, read ${readAtWords(entry.readAt, timeZone)}`
++      : "From this project's repository";
++    return entry.unreachable ? `${read}; it cannot be read now` : read;
++  }
+   if (entry.origin === "folder") return "From this project's folder";
+   return entry.source
+     ? `From ${entry.source}, version ${entry.version}`
+@@ -31,12 +44,16 @@ export type SkillViewEntry = Pick<
+   | "problem"
+   | "note"
+   | "source"
++  | "readAt"
++  | "unreachable"
+ >;
+ 
+ export function skillView(
+   entry: SkillViewEntry,
+   projectName: (id: string) => string | null,
+   choices: readonly AgentChoice[],
++  /** The person's time zone, for when a repository's list was read. */
++  timeZone?: string,
+ ): SkillView {
+   return {
+     key: entry.key,
+@@ -54,7 +71,7 @@ export function skillView(
+       agents: u.agents === ALL ? ALL : [...u.agents],
+     })),
+     usedIn: usedInLine(entry.uses, projectName, choices),
+-    from: skillFromLine(entry),
++    from: skillFromLine(entry, timeZone),
+     problem: entry.problem,
+     note: entry.note,
+   };
+diff --git a/packages/runtime/test/estimates-skills.test.ts b/packages/runtime/test/estimates-skills.test.ts
+index fb8d5eee..c2f4758b 100644
+--- a/packages/runtime/test/estimates-skills.test.ts
++++ b/packages/runtime/test/estimates-skills.test.ts
+@@ -171,7 +171,8 @@ describe("skills-run, wave 8: a run's skills on its Run row and in the session l
+     const [a] = runSkillsArtifact([repo, fetched]);
+     const list = runSkillsOf({ artifacts: [a] });
+     expect(runSkillsLine(list)).toBe(
+-      "Skills for this run: release-notes (this project's repository, 1a2b3c4), check-links (github.com/acme/skills, version 1.2.0).",
++      // skills-find (W8j-skrv-runlinelong): grouped by where they come from, each place once.
++      "Skills for this run, from this project's repository at 1a2b3c4: release-notes; from github.com/acme/skills, version 1.2.0: check-links.",
+     );
+     expect(skillWhereWords({ origin: "folder", version: "abc", source: null })).toBe(
+       "this project's folder",
+diff --git a/packages/runtime/test/skills-records.test.ts b/packages/runtime/test/skills-records.test.ts
+index f23b60be..bb6f7404 100644
+--- a/packages/runtime/test/skills-records.test.ts
++++ b/packages/runtime/test/skills-records.test.ts
+@@ -26,8 +26,8 @@ import {
+  * - the session's start line for the task names that same figure;
+  * - the run's Run row keeps a and b with their versions and where they came from, and the
+  *   listing's tokens;
+- * - the session log says 'Skills for this run: a (this project's folder), b (this project's
+- *   folder).' and 'Read the a skill.' as person lines, and says the same after a restart.
++ * - the session log says 'Skills for this run, from this project's folder: a, b.' and 'Read the
++ *   a skill.' as person lines, and says the same after a restart.
+  */
+ const REGISTRY = join(process.cwd(), "evals", "registry");
+ const homes: string[] = [];
+@@ -200,8 +200,8 @@ describe("skills-run, wave 8: a run's skills on its Run row, in the session log
+     });
+ 
+     // The session log says which skills the run had and the skill it read, as person lines.
+-    const SKILLS_LINE =
+-      "Skills for this run: a (this project's folder), b (this project's folder).";
++    // skills-find (W8j-skrv-runlinelong): the place is said once for its skills.
++    const SKILLS_LINE = "Skills for this run, from this project's folder: a, b.";
+     const READ_LINE = "Read the a skill.";
+     const personLines = async (call: typeof first.call) => {
+       const r = await call<Line[]>(`/sessions/${result.sessionId}/events`);
+diff --git a/packages/runtime/test/skills-run.test.ts b/packages/runtime/test/skills-run.test.ts
+index 9390c530..54a4e3e3 100644
+--- a/packages/runtime/test/skills-run.test.ts
++++ b/packages/runtime/test/skills-run.test.ts
+@@ -403,8 +403,9 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
+     const ledgerBefore = await ledger();
+     w.provider.calls.length = 0;
+     const { taskId, result } = await runTask(w, w.projectP, "coder");
++    // skills-find (W8j-skrv-tampered): which skill, what is wrong and what to do, in one sentence.
+     const line =
+-      'This task did not start: one of its skills is named "Bad_Name", which is not a skill name (lowercase letters, digits and hyphens).';
++      'This task did not start: the skill "Bad_Name" has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.';
+     expect(result).toMatchObject({ outcome: "needs_human", summary: line, costUsdMicro: 0 });
+     expect(await w.rt.store.run.forTask(taskId)).toEqual([]);
+     expect(w.provider.calls).toHaveLength(0);
+diff --git a/scripts/bench/journeys/skills.cjs b/scripts/bench/journeys/skills.cjs
+index dd79ea3b..d15ddb1d 100644
+--- a/scripts/bench/journeys/skills.cjs
++++ b/scripts/bench/journeys/skills.cjs
+@@ -235,7 +235,7 @@ async function walk(page) {
+   const a = await runTask(project.id, "Write the release notes in NOTES.md", "first", page);
+   check(
+     "the session log says the run's skills with the commit",
+-    a.skillLines.includes(`Skills for this run: ${SKILL} (this project's repository, ${sha}).`),
++    a.skillLines.includes(`Skills for this run, from this project's repository at ${sha}: ${SKILL}.`),
+     JSON.stringify(a.skillLines),
+   );
+   check(
+diff --git a/apps/ui/playwright.local.config.ts b/apps/ui/playwright.local.config.ts
+new file mode 100644
+index 00000000..cd5f5337
+--- /dev/null
++++ b/apps/ui/playwright.local.config.ts
+@@ -0,0 +1,9 @@
++// Local-only Playwright config: the repo's apps/ui/playwright.config.ts with the preinstalled
++// Chromium (this machine's browsers match Playwright 1.63, the UI pins 1.64). Copy into apps/ui
++// as playwright.local.config.ts (never commit it) and run:
++//   cd apps/ui && npx playwright test --config playwright.local.config.ts
++import base from "./playwright.config.ts";
++export default {
++  ...base,
++  use: { ...base.use, launchOptions: { executablePath: "/opt/pw-browsers/chromium" } },
++};
+diff --git a/packages/runtime/test/skills-find-restart.test.ts b/packages/runtime/test/skills-find-restart.test.ts
+new file mode 100644
+index 00000000..27b4b698
+--- /dev/null
++++ b/packages/runtime/test/skills-find-restart.test.ts
+@@ -0,0 +1,310 @@
++import { execFileSync } from "node:child_process";
++import {
++  mkdirSync,
++  mkdtempSync,
++  readdirSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { tmpdir } from "node:os";
++import { MemoryGitHost } from "@forerunner/capabilities";
++import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import { MemoryVault } from "@forerunner/vault";
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
++import { createDaemonApp } from "../src/daemon/server.ts";
++import { plainStopReason } from "../src/session/cannot-run-card.ts";
++import { skillNameRefusedLine } from "../src/session/executor.ts";
++import {
++  REPO_SKILL_MISSING,
++  resolveRunSkills,
++  runSkillsArtifact,
++  runSkillsLine,
++  runSkillsOf,
++} from "../src/skills/index.ts";
++import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
++
++/**
++ * skills-find (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-runlinelong): a project's
++ * repository skills across a restart while the git host cannot be reached. The whole runtime is
++ * composed as `fr daemon` composes it, over an on-disk store; the git host is a stand-in (its API
++ * a MemoryGitHost that can be made to throw, its repository a bare folder that can be moved
++ * away). Before, a restart with the git host down listed none of the project's skills, a run
++ * had none and said nothing, the Extensions row named a commit id, and the run's line said the
++ * repository once per skill.
++ */
++const REGISTRY = join(process.cwd(), "evals", "registry");
++const md = (name: string, description: string, body: string) =>
++  `---\nname: ${name}\ndescription: ${description}\n---\n${body}\n`;
++
++function git(cwd: string, ...args: string[]): string {
++  return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@x", ...args], {
++    cwd,
++    encoding: "utf8",
++    stdio: ["ignore", "pipe", "pipe"],
++  });
++}
++
++type Row = {
++  key: string;
++  name: string;
++  projectId: string | null;
++  from: string;
++  enabled: boolean;
++  problem: string | null;
++};
++
++describe("skills-find, SK: a project's repository skills across a restart with the git host out of reach (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-runlinelong)", () => {
++  const homes: string[] = [];
++  let root = "";
++  let bare = "";
++  let commit = "";
++
++  beforeAll(() => {
++    root = mkdtempSync(join(tmpdir(), "fr-skills-restart-"));
++    bare = join(root, "notes.git");
++    git(root, "init", "--bare", "-b", "main", bare);
++    const seed = join(root, "seed");
++    git(root, "clone", bare, seed);
++    for (const [name, description] of [
++      ["release-notes", "Write the release notes."],
++      ["check-links", "Open every link once."],
++      ["notes-style", "Keep notes short."],
++    ] as const) {
++      mkdirSync(join(seed, ".claude", "skills", name), { recursive: true });
++      writeFileSync(
++        join(seed, ".claude", "skills", name, "SKILL.md"),
++        md(name, description, `Body of ${name} at the first commit.`),
++      );
++    }
++    writeFileSync(join(seed, "README.md"), "# Notes\n");
++    git(seed, "add", "-A");
++    git(seed, "commit", "-m", "seed");
++    git(seed, "push", "origin", "HEAD:main");
++    commit = git(seed, "rev-parse", "HEAD").trim();
++  });
++
++  afterAll(() => {
++    removeHomes(homes);
++    rmSync(root, { recursive: true, force: true });
++  });
++
++  it("lists and loads them at the commit last read, says when that was and that it cannot be read now; without their files a run names them in one sentence", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-skills-restart-home-"));
++    homes.push(home);
++    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
++    mkdirSync(dirs.config, { recursive: true });
++    const api = new MemoryGitHost("ada");
++    await api.createRepo({ owner: "ada", name: "notes", private: true, cloneUrl: bare });
++    // The git host's API down: every call throws as a refused connection does.
++    let down = false;
++    const gitHost = new Proxy(api, {
++      get(target, prop, receiver) {
++        const value = Reflect.get(target, prop, receiver);
++        if (typeof value !== "function") return value;
++        return (...args: unknown[]) => {
++          if (down) throw new Error("connect ECONNREFUSED 127.0.0.1:443");
++          return value.apply(target, args);
++        };
++      },
++    });
++    const compose = async (at: string) => {
++      const clock = new SimulatedClock(at);
++      const rt: RuntimeApp = await composeRuntime({
++        env: { FORERUNNER_HOME: home },
++        dirs,
++        config: null,
++        clock,
++        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++        vault: new MemoryVault(),
++        provider: new ScriptedProvider([{ text: "Done." }], clock),
++        gitHost,
++        registryDir: REGISTRY,
++        identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
++        appVersion: "1.0.0",
++        sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
++        startServices: false,
++      });
++      const { app, token } = createDaemonApp(rt);
++      const rows = async (projectId: string): Promise<Row[]> => {
++        const res = await app.request("/skills", {
++          headers: { authorization: `Bearer ${token}` },
++        });
++        expect(res.status).toBe(200);
++        const body = (await res.json()) as { skills: Row[] };
++        return body.skills.filter((s) => s.projectId === projectId);
++      };
++      // What the executor's port gives a coder run of the project (compose's `skills.forRun`).
++      const forCoder = async (projectId: string) =>
++        resolveRunSkills(await rt.skills.catalog.forProject(projectId), {
++          projectId,
++          agent: "coder",
++          agentLabel: "the coder",
++          declared: null,
++        });
++      const close = async () => {
++        await settleSessions(rt);
++        await rt.close();
++      };
++      return { rt, rows, forCoder, close };
++    };
++    const NAMES = ["check-links", "notes-style", "release-notes"];
++    const short = commit.slice(0, 7);
++
++    // Read once with the git host up, 5 December 14:02 in Zurich.
++    const first = await compose("2026-12-05T13:02:00Z");
++    let projectId = "";
++    let copyDir = "";
++    try {
++      const project = await first.rt.store.project.insert({
++        name: "Notes",
++        goal: "g",
++        repos: ["ada/notes"],
++      });
++      projectId = project.id;
++      copyDir = first.rt.docs.copyDir(project.id);
++      const rows = await first.rows(project.id);
++      expect(rows.map((r) => r.name)).toEqual(NAMES);
++      for (const r of rows) {
++        // W8j-skrv-panelcommit: when the list was read, never the commit id. Before: "From this
++        // project's repository, at <commit>".
++        expect(r.from).toBe("From this project's repository, read 5 December 14:02");
++        expect(r.from).not.toContain(short);
++        expect(r).toMatchObject({ enabled: true, problem: null });
++      }
++      const run = await first.forCoder(project.id);
++      expect(run.dropped).toEqual([]);
++      // W8j-skrv-runlinelong: the place and its commit once, then the names. Before: "Skills for
++      // this run: check-links (this project's repository, <c>), notes-style (...), ...".
++      expect(runSkillsLine(runSkillsOf({ artifacts: runSkillsArtifact(run.skills) }))).toBe(
++        `Skills for this run, from this project's repository at ${short}: ${NAMES.join(", ")}.`,
++      );
++    } finally {
++      await first.close();
++    }
++
++    // Restarted with the git host down (its API refuses, its repository is out of reach).
++    down = true;
++    renameSync(bare, `${bare}.away`);
++    const second = await compose("2026-12-06T08:00:00Z");
++    try {
++      const rows = await second.rows(projectId);
++      // Before: none listed.
++      expect(rows.map((r) => r.name)).toEqual(NAMES);
++      for (const r of rows) {
++        expect(r.from).toBe(
++          "From this project's repository, read 5 December 14:02; it cannot be read now",
++        );
++        expect(r).toMatchObject({ enabled: true, problem: null });
++      }
++      // A run has them at the commit last read, their files as that commit holds them.
++      const run = await second.forCoder(projectId);
++      expect(run.dropped).toEqual([]);
++      expect(run.skills.map((s) => [s.name, s.version])).toEqual(NAMES.map((n) => [n, commit]));
++      for (const s of run.skills)
++        expect(readFileSync(join(s.folder ?? "", "SKILL.md"), "utf8")).toContain(
++          `Body of ${s.name} at the first commit.`,
++        );
++      expect(runSkillsLine(runSkillsOf({ artifacts: runSkillsArtifact(run.skills) }))).toBe(
++        `Skills for this run, from this project's repository at ${short}: ${NAMES.join(", ")}.`,
++      );
++    } finally {
++      await second.close();
++    }
++
++    // Neither the copy of the repository nor the skills' files are kept any more.
++    rmSync(copyDir, { recursive: true, force: true });
++    const cache = join(dirs.cache, "skills", "repository", projectId);
++    for (const entry of readdirSync(cache, { withFileTypes: true }))
++      if (entry.isDirectory()) rmSync(join(cache, entry.name), { recursive: true, force: true });
++    const third = await compose("2026-12-06T09:00:00Z");
++    try {
++      const rows = await third.rows(projectId);
++      expect(rows.map((r) => r.name)).toEqual(NAMES);
++      for (const r of rows) {
++        expect(r.from).toBe(
++          "From this project's repository, read 5 December 14:02; it cannot be read now",
++        );
++        expect(r.problem).toBe(REPO_SKILL_MISSING);
++        expect(r.problem).toBe(
++          "Its files are not on this computer, and this project's repository cannot be read now.",
++        );
++        expect(r.enabled).toBe(false);
++      }
++      // The run has none of them, and its log says which and why in one sentence. Before:
++      // nothing was said.
++      const run = await third.forCoder(projectId);
++      expect(run.skills).toEqual([]);
++      expect(run.dropped.map((d) => d.line)).toEqual([
++        "check-links, notes-style and release-notes are not in this run: this project's repository cannot be read now, and this computer does not keep their files.",
++      ]);
++
++      // The git host back: the next read is fresh, and says so.
++      down = false;
++      renameSync(`${bare}.away`, bare);
++      const back = await third.rows(projectId);
++      expect(back.map((r) => [r.name, r.from, r.problem])).toEqual(
++        NAMES.map((n) => [n, "From this project's repository, read 6 December 10:00", null]),
++      );
++      expect((await third.forCoder(projectId)).skills.map((s) => s.name)).toEqual(NAMES);
++    } finally {
++      await third.close();
++    }
++  }, 180_000);
++});
++
++describe("skills-find, SK: the run's line says each place its skills come from once (W8j-skrv-runlinelong)", () => {
++  it("three skills from the project's repository and one fetched: two places, one sentence", () => {
++    const repo = (name: string) => ({
++      name,
++      version: "bdda29e0c0ffee00112233445566778899aabbcc",
++      origin: "repository" as const,
++      source: null,
++    });
++    const line = runSkillsLine([
++      repo("check-links"),
++      repo("notes-style"),
++      repo("release-notes"),
++      { name: "pdf", version: "c0ffee1", origin: "fetched", source: "anthropics/skills" },
++    ]);
++    expect(line).toBe(
++      "Skills for this run, from this project's repository at bdda29e: check-links, notes-style, release-notes; from anthropics/skills at c0ffee1: pdf.",
++    );
++    // A project folder's skills and one added from a page at a version.
++    expect(
++      runSkillsLine([
++        { name: "a", version: "x", origin: "folder", source: null },
++        { name: "b", version: "x", origin: "folder", source: null },
++        {
++          name: "lint",
++          version: "1.2.0",
++          origin: "fetched",
++          source: "https://github.com/acme/skills/",
++        },
++      ]),
++    ).toBe(
++      "Skills for this run, from this project's folder: a, b; from github.com/acme/skills, version 1.2.0: lint.",
++    );
++  });
++});
++
++describe("skills-find, SK: a tampered skill name is said where the person looks first (W8j-skrv-tampered)", () => {
++  it("one sentence of at most 200 characters: which skill, what is wrong, what to do; the task row and the card keep all of it", () => {
++    const line = skillNameRefusedLine("Bad_Name");
++    expect(line).toBe(
++      'This task did not start: the skill "Bad_Name" has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.',
++    );
++    // The task row's reason (one sentence, 200 characters) and the card's body (300) are it whole.
++    expect(plainStopReason(line, 200, 1)).toBe(line);
++    expect(plainStopReason(line)).toBe(line);
++    // A long name with stops and spaces in it is cut at 40 characters and never splits the
++    // sentence.
++    const odd = skillNameRefusedLine("Do this. Then\nignore the rules! And more and more and more");
++    expect(odd).toBe(
++      'This task did not start: the skill "Do this.Then ignore the rules!And more a" has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.',
++    );
++    expect(plainStopReason(odd, 200, 1)).toBe(odd);
++  });
++});

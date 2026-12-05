@@ -1,0 +1,413 @@
+ci	47488556768	aea8f536	2026-12-05T06:22:05Z	check (windows-latest)	1		
+ci	47484019727	38a13a69	2026-12-05T05:28:41Z	check (windows-latest)	1	cancelled	
+ci	47466899711	54776bf5	2026-12-05T02:20:08Z	check (windows-latest)	1	success	
+ci	47407649003	d639a9e5	2026-12-04T19:22:37Z	check (windows-latest)	1	success	
+ci	47354403251	9f0d2587	2026-12-04T14:29:00Z	check (windows-latest)	1	success	
+ci	47314964630	64312082	2026-12-04T10:20:22Z	check (windows-latest)	1	success	
+ci	47283164047	6afcf07a	2026-12-04T06:40:34Z	check (windows-latest)	1	success	
+ci	47258511377	84b8305a	2026-12-04T03:21:05Z	check (windows-latest)	1	success	
+ci	47221223308	e40e2edb	2026-12-03T22:48:38Z	check (windows-latest)	1	cancelled	
+ci	47225638355	3ca9f16b	2026-12-03T23:15:37Z	check (windows-latest)	1	success	
+ci	47200440551	eabe4b6b	2026-12-03T20:51:42Z	check (windows-latest)	1	success	
+ci	47156903291	021c6770	2026-12-03T16:58:11Z	check (windows-latest)	1	success	
+ci	47123901364	537dc8e9	2026-12-03T14:11:45Z	check (windows-latest)	1	success	
+ci	47101670896	cc3f1f51	2026-12-03T12:02:19Z	check (windows-latest)	1	success	
+ci	47048377433	9ee71512	2026-12-03T06:13:18Z	check (windows-latest)	1	success	
+ci	47073542632	b23f0e13	2026-12-03T09:11:19Z	check (windows-latest)	1	failure	
+ci	47033070023	7544f563	2026-12-03T04:09:09Z	check (windows-latest)	1	success	
+ci	47003288331	f8e8bb60	2026-12-03T00:26:30Z	check (windows-latest)	1	success	
+ci	47073542632	b23f0e13	2026-12-03T09:11:19Z	check (windows-latest)	2	success	
+ci	46978163322	f820f909	2026-12-02T21:47:36Z	check (windows-latest)	1	success	
+ci	46954823784	bf9f5959	2026-12-02T19:41:29Z	check (windows-latest)	1	success	
+ci	46931849168	13df6243	2026-12-02T17:08:34Z	check (windows-latest)	1	success	
+ci	46898369758	3b15e9f0	2026-12-02T14:04:13Z	check (windows-latest)	1	success	
+ci	46851955934	9b375cfd	2026-12-02T09:32:04Z	check (windows-latest)	1	success	
+ci	46846417377	e8c8ddbf	2026-12-02T08:58:55Z	check (windows-latest)	1	cancelled	
+ci	46839957335	c72ed085	2026-12-02T08:17:40Z	check (windows-latest)	1	cancelled	
+ci	46831250000	0402fb62	2026-12-02T07:16:01Z	check (windows-latest)	1	success	
+ci	46769569409	af78b12d	2026-12-01T23:25:11Z	check (windows-latest)	1	success	
+ci	46767024002	63948f94	2026-12-01T23:09:31Z	check (windows-latest)	1	success	
+ci	46756163068	63948f94	2026-12-01T22:06:23Z	check (windows-latest)	1	success	
+ci	46745027324	5c025e6d	2026-12-01T21:05:46Z	check (windows-latest)	1	success	
+ci	46736997491	8797ebb5	2026-12-01T20:22:34Z	check (windows-latest)	1	cancelled	
+ci	46729009543	9f049a5d	2026-12-01T19:40:37Z	check (windows-latest)	1	success	
+ci	46721003923	30589b3f	2026-12-01T18:58:47Z	check (windows-latest)	1	failure	
+ci	46712681594	cbff8ced	2026-12-01T18:15:51Z	check (windows-latest)	1	success	
+ci	46712674974	f6e9ea57	2026-12-01T18:15:50Z	check (windows-latest)	1	cancelled	
+ci	46712665853	cbff8ced	2026-12-01T18:15:48Z	check (windows-latest)	1	success	
+ci	46704574076	d1b8e3b0	2026-12-01T17:33:43Z	check (windows-latest)	1	cancelled	
+ci	46687909991	d1b8e3b0	2026-12-01T16:10:15Z	check (windows-latest)	1	success	
+ci	46679470132	6b8e2d76	2026-12-01T15:28:24Z	check (windows-latest)	1	success	
+ci	46679149580	5c04f45f	2026-12-01T15:26:46Z	check (windows-latest)	1	cancelled	
+ci	46670926052	a9209e07	2026-12-01T14:44:49Z	check (windows-latest)	1	success	
+ci	46659108644	046e8e4f	2026-12-01T13:41:58Z	check (windows-latest)	1	cancelled	
+ci	46658199947	7468a898	2026-12-01T13:36:55Z	check (windows-latest)	1	cancelled	
+ci	46660018729	33f5f140	2026-12-01T13:47:01Z	check (windows-latest)	1	success	
+ci	46657310838	9d9fa28f	2026-12-01T13:31:53Z	check (windows-latest)	1	cancelled	
+ci	46656402876	e23198d1	2026-12-01T13:26:50Z	check (windows-latest)	1	cancelled	
+ci	46655525755	3ad4037f	2026-12-01T13:21:48Z	check (windows-latest)	1	cancelled	
+ci	46653784439	18bea104	2026-12-01T13:11:45Z	check (windows-latest)	1	cancelled	
+ci	46652076368	4a0d7fdc	2026-12-01T13:01:43Z	check (windows-latest)	1	cancelled	
+ci	46647017660	4a0d7fdc	2026-12-01T12:31:41Z	check (windows-latest)	1	success	
+ci	46645640017	0a6ff748	2026-12-01T12:23:25Z	check (windows-latest)	1	cancelled	
+ci	46647013308	4a0d7fdc	2026-12-01T12:31:39Z	check (windows-latest)	1	success	
+ci	46638372355	0a6ff748	2026-12-01T11:38:23Z	check (windows-latest)	1	success	
+ci	46635943562	6784e851	2026-12-01T11:23:21Z	check (windows-latest)	1	failure	
+ci	46634312304	898bc562	2026-12-01T11:13:19Z	check (windows-latest)	1	cancelled	
+ci	46633495497	b3b25628	2026-12-01T11:08:17Z	check (windows-latest)	1	cancelled	
+ci	46631848012	92f36300	2026-12-01T10:58:14Z	check (windows-latest)	1	cancelled	
+ci	46627721156	065fe446	2026-12-01T10:33:12Z	check (windows-latest)	1	cancelled	
+ci	46576965153	065fe446	2026-12-01T04:36:38Z	check (windows-latest)	1	success	
+ci	46431176630	be996f5a	2026-11-30T13:42:50Z	check (windows-latest)	1	success	
+ci	46305190270	e156a1d1	2026-11-29T20:12:33Z	check (windows-latest)	1	success	
+ci	46265850807	79b383b2	2026-11-29T13:08:11Z	check (windows-latest)	1	success	
+ci	45561193289	5a2e43fc	2026-11-25T06:31:07Z	check (windows-latest)	1	success	
+ci	45557058555	0547cb7d	2026-11-25T05:56:52Z	check (windows-latest)	1	success	
+ci	45556880537	25010cfc	2026-11-25T05:55:14Z	check (windows-latest)	1	cancelled	
+ci	45469329054	8299aa3b	2026-11-24T19:21:23Z	check (windows-latest)	1	success	
+ci	45374683129	8262c31b	2026-11-24T10:25:36Z	check (windows-latest)	1	success	
+ci	45367992723	c15d75e1	2026-11-24T09:44:09Z	check (windows-latest)	1	success	
+ci	45314055057	0c89b72c	2026-11-24T02:40:01Z	check (windows-latest)	1	success	
+ci	45308647865	4a884ef6	2026-11-24T01:55:56Z	check (windows-latest)	1	failure	
+ci	45240539800	3e1ab9d8	2026-11-23T18:38:28Z	check (windows-latest)	1	success	
+ci	45194423641	987614da	2026-11-23T14:27:35Z	check (windows-latest)	1	success	
+ci	45152914635	7eaf59c1	2026-11-23T10:05:40Z	check (windows-latest)	1	success	
+ci	45109894820	77bb4fad	2026-11-23T04:07:11Z	check (windows-latest)	1	success	
+ci	45081524162	d526f405	2026-11-22T23:07:38Z	check (windows-latest)	1	success	
+ci	45107955239	0288a46f	2026-11-23T03:46:38Z	check (windows-latest)	1	cancelled	
+ci	45044709527	fd8dc9d1	2026-11-22T16:35:38Z	check (windows-latest)	1	success	
+ci	45044220988	1ea22e95	2026-11-22T16:30:32Z	check (windows-latest)	1	cancelled	
+ci	45012182996	828a6ac3	2026-11-22T10:23:09Z	check (windows-latest)	1	success	
+ci	45010230099	ecd437ab	2026-11-22T10:00:03Z	check (windows-latest)	1	cancelled	
+ci	44989914447	822f142c	2026-11-22T05:33:22Z	check (windows-latest)	1	success	
+ci	44264017730	241b44d1	2026-11-18T08:05:29Z	check (windows-latest)	1	success	
+ci	44263486802	702c647b	2026-11-18T08:01:39Z	check (windows-latest)	1	cancelled	
+ci	44263386656	6929cef4	2026-11-18T08:00:57Z	check (windows-latest)	1	cancelled	
+ci	44262363868	48b2a739	2026-11-18T07:53:09Z	check (windows-latest)	1	cancelled	
+ci	44263038020	df51c485	2026-11-18T07:58:21Z	check (windows-latest)	1	cancelled	
+ci	44262633806	f3292db3	2026-11-18T07:55:13Z	check (windows-latest)	1	cancelled	
+ci	44262143377	86648069	2026-11-18T07:51:26Z	check (windows-latest)	1	cancelled	
+ci	44018245420	4cf11fdb	2026-11-17T04:35:32Z	check (windows-latest)	1	success	
+ci	44129097143	84aaf90c	2026-11-17T16:43:59Z	check (windows-latest)	1	success	
+ci	43999552351	46b0593a	2026-11-17T01:58:38Z	check (windows-latest)	1	success	
+ci	43999548635	3110217b	2026-11-17T01:58:36Z	check (windows-latest)	1	success	
+ci	43898132088	c4583eb0	2026-11-16T15:36:18Z	check (windows-latest)	1	success	
+ci	43958488578	d1332460	2026-11-16T21:17:01Z	check (windows-latest)	1	success	
+ci	43849999747	136d4f66	2026-11-16T10:34:02Z	check (windows-latest)	1	success	
+ci	43848892931	a866c387	2026-11-16T10:26:43Z	check (windows-latest)	1	cancelled	
+ci	43804425585	46c516dc	2026-11-16T04:29:38Z	check (windows-latest)	1	failure	
+ci	43812885199	ba9874a6	2026-11-16T05:50:59Z	check (windows-latest)	1	success	
+ci	43769772412	b5fb66f5	2026-11-15T22:31:36Z	check (windows-latest)	1	success	
+ci	43726594617	7aa7add2	2026-11-15T14:51:05Z	check (windows-latest)	1	success	
+ci	42721135393	53b7babe	2026-11-09T23:31:27Z	check (windows-latest)	1	cancelled	
+ci	42721434290	112227ce	2026-11-09T23:33:39Z	check (windows-latest)	1	success	
+ci	42690248326	a97b9cee	2026-11-09T20:09:38Z	check (windows-latest)	1	success	
+ci	42678497028	7d6b34af	2026-11-09T18:56:06Z	check (windows-latest)	1	success	
+ci	42626098953	3600089c	2026-11-09T13:30:39Z	check (windows-latest)	1	success	
+ci	42668567748	408380d6	2026-11-09T17:50:49Z	check (windows-latest)	1	success	
+ci	42576853877	a087b18b	2026-11-09T07:03:20Z	check (windows-latest)	1	success	
+ci	42556750871	7d54fff0	2026-11-09T03:30:14Z	check (windows-latest)	1	success	
+ci	42525106532	ce13bb1f	2026-11-08T21:25:11Z	check (windows-latest)	1	cancelled	
+ci	42534475131	29e0c816	2026-11-08T23:17:44Z	check (windows-latest)	1	success	
+ci	42526048996	2069abc0	2026-11-08T21:36:23Z	check (windows-latest)	1	success	
+ci	42504391597	d189ffdf	2026-11-08T17:19:34Z	check (windows-latest)	1	success	
+ci	42503802783	ca2c58d4	2026-11-08T17:12:32Z	check (windows-latest)	1	cancelled	
+ci	42493899316	98e741e0	2026-11-08T15:15:42Z	check (windows-latest)	1	success	
+ci	42488850359	fa1a86f5	2026-11-08T14:14:47Z	check (windows-latest)	1	success	
+ci	42479106767	b7f95df5	2026-11-08T12:11:58Z	check (windows-latest)	1	success	
+ci	42463671508	60e54b06	2026-11-08T08:36:41Z	check (windows-latest)	1	success	
+ci	42475573403	a9d4b765	2026-11-08T11:23:58Z	check (windows-latest)	1	success	
+ci	42461174878	b015f310	2026-11-08T08:01:53Z	check (windows-latest)	1	success	
+ci	41710253314	364aa5aa	2026-11-03T20:11:27Z	check (windows-latest)	1	success	
+ci	41706626324	fff29af6	2026-11-03T19:48:03Z	check (windows-latest)	1	success	
+ci	41706637268	5aaaabeb	2026-11-03T19:48:07Z	check (windows-latest)	1	success	
+ci	41706595739	cce8cbff	2026-11-03T19:47:51Z	check (windows-latest)	1	failure	
+ci	41706651364	6a1c21a2	2026-11-03T19:48:13Z	check (windows-latest)	1	success	
+ci	41601467618	2b73c4ce	2026-11-03T08:11:40Z	check (windows-latest)	1	failure	
+ci	41601222563	6a8753ff	2026-11-03T08:09:39Z	check (windows-latest)	1	cancelled	
+ci	41606050688	c5910a90	2026-11-03T08:48:40Z	check (windows-latest)	1	success	
+ci	41591479028	4b727ae2	2026-11-03T06:41:28Z	check (windows-latest)	1	failure	
+ci	41585526128	2de0a254	2026-11-03T05:43:04Z	check (windows-latest)	1	failure	
+ci	41567593497	e16bb8cf	2026-11-03T02:40:45Z	check (windows-latest)	1	success	
+ci	41584473032	2622e742	2026-11-03T05:32:11Z	check (windows-latest)	1	cancelled	
+ci	41552253901	77497b4f	2026-11-03T00:21:22Z	check (windows-latest)	1	success	
+ci	41529523248	3cbf6ccb	2026-11-02T21:34:08Z	check (windows-latest)	1	failure	
+ci	41533695121	c8c16fb5	2026-11-02T22:02:06Z	check (windows-latest)	1	failure	
+ci	41495902704	df361fca	2026-11-02T17:56:52Z	check (windows-latest)	1	failure	
+ci	41483678380	9fa458bb	2026-11-02T16:39:51Z	check (windows-latest)	1	failure	
+ci	41465526607	0cf1a409	2026-11-02T14:48:55Z	check (windows-latest)	1	failure	
+ci	41442343570	9a24edb5	2026-11-02T12:09:06Z	check (windows-latest)	1	success	
+ci	41456492496	193e5794	2026-11-02T13:50:42Z	check (windows-latest)	1	failure	
+ci	41423382482	6048d505	2026-11-02T09:46:28Z	check (windows-latest)	1	success	
+ci	41380909673	f64d7e9b	2026-11-02T03:02:56Z	check (windows-latest)	1	success	
+ci	41377788397	7765efd0	2026-11-02T02:26:58Z	check (windows-latest)	1	success	
+ci	41374254023	27014b7e	2026-11-02T01:46:58Z	check (windows-latest)	1	success	
+ci	41363281959	e20c0b23	2026-11-01T23:40:50Z	check (windows-latest)	1	success	
+ci	41363168281	4a69e9ba	2026-11-01T23:39:27Z	check (windows-latest)	1	cancelled	
+ci	41362475908	a23a179d	2026-11-01T23:31:00Z	check (windows-latest)	1	cancelled	
+ci	41362353698	6b98bebc	2026-11-01T23:29:34Z	check (windows-latest)	1	cancelled	
+ci	41362085995	7bec6c20	2026-11-01T23:26:07Z	check (windows-latest)	1	cancelled	
+ci	41358787208	c316eba6	2026-11-01T22:46:16Z	check (windows-latest)	1	success	
+ci	41339376213	91403696	2026-11-01T18:59:06Z	check (windows-latest)	1	success	
+ci	41355752207	3455a24c	2026-11-01T22:10:16Z	check (windows-latest)	1	failure	
+ci	41336518876	5b1fb2b0	2026-11-01T18:25:10Z	check (windows-latest)	1	failure	
+ci	41332846123	f36511e5	2026-11-01T17:42:32Z	check (windows-latest)	1	success	
+ci	41309604170	61569fb7	2026-11-01T13:06:02Z	check (windows-latest)	1	success	
+ci	41297981586	57c2197d	2026-11-01T10:33:05Z	check (windows-latest)	1	success	
+ci	41294052373	57c2197d	2026-11-01T09:39:11Z	check (windows-latest)	1	success	
+ci	41292454438	012c9009	2026-11-01T09:17:09Z	check (windows-latest)	1	success	
+ci	41290937590	012c9009	2026-11-01T09:56:37Z	check (windows-latest)	1	success	
+ci	41258871643	405da747	2026-11-01T00:55:31Z	check (windows-latest)	1	success	
+ci	41255160477	ed26ead9	2026-11-01T00:04:58Z	check (windows-latest)	1	success	
+desktop	47484019808	38a13a69	2026-12-05T05:28:41Z	tauri build (windows-latest)	1	success	
+desktop	47466899756	54776bf5	2026-12-05T02:20:08Z	tauri build (windows-latest)	1	success	
+desktop	47407649069	d639a9e5	2026-12-04T19:22:37Z	tauri build (windows-latest)	1	success	
+desktop	47466899756	54776bf5	2026-12-05T02:20:08Z	UI unit tests (windows-latest)	1	success	✓ CASE  12757ms|
+desktop	47484019808	38a13a69	2026-12-05T05:28:41Z	UI unit tests (windows-latest)	1	failure	× CASE 13444ms|Error: timed out waiting for the agent to be free (active true, 0 waiting)|##[error]Error: timed out waiting for the agent to be free (active true, 0 waiting)|
+desktop	47407649069	d639a9e5	2026-12-04T19:22:37Z	UI unit tests (windows-latest)	1	success	✓ CASE  11403ms|
+desktop	47354403225	9f0d2587	2026-12-04T14:29:00Z	UI unit tests (windows-latest)	1	success	✓ CASE  9956ms|
+desktop	47466899756	54776bf5	2026-12-05T02:20:08Z	desktop window check (windows-latest)	1	success	
+desktop	47484019808	38a13a69	2026-12-05T05:28:41Z	desktop window check (windows-latest)	1	success	
+desktop	47407649069	d639a9e5	2026-12-04T19:22:37Z	desktop window check (windows-latest)	1	success	
+desktop	47354403225	9f0d2587	2026-12-04T14:29:00Z	tauri build (windows-latest)	1	success	
+desktop	47484019808	38a13a69	2026-12-05T05:28:41Z	UI unit tests (windows-latest)	2		
+desktop	47354403225	9f0d2587	2026-12-04T14:29:00Z	desktop window check (windows-latest)	1	success	
+desktop	47314964604	64312082	2026-12-04T10:20:22Z	tauri build (windows-latest)	1	success	
+desktop	47484019808	38a13a69	2026-12-05T05:28:41Z	tauri build (windows-latest)	2	success	
+desktop	47484019808	38a13a69	2026-12-05T05:28:41Z	desktop window check (windows-latest)	2	success	
+desktop	47314964604	64312082	2026-12-04T10:20:22Z	UI unit tests (windows-latest)	1	success	✓ CASE  10911ms|
+desktop	47283164160	6afcf07a	2026-12-04T06:40:34Z	UI unit tests (windows-latest)	1	success	✓ CASE  13103ms|
+desktop	47258511290	84b8305a	2026-12-04T03:21:05Z	tauri build (windows-latest)	1	success	
+desktop	47314964604	64312082	2026-12-04T10:20:22Z	desktop window check (windows-latest)	1	success	
+desktop	47283164160	6afcf07a	2026-12-04T06:40:34Z	tauri build (windows-latest)	1	success	
+desktop	47283164160	6afcf07a	2026-12-04T06:40:34Z	desktop window check (windows-latest)	1	success	
+desktop	47225638348	3ca9f16b	2026-12-03T23:15:37Z	tauri build (windows-latest)	1	success	
+desktop	47258511290	84b8305a	2026-12-04T03:21:05Z	UI unit tests (windows-latest)	1	success	✓ CASE  9341ms|
+desktop	47221223333	e40e2edb	2026-12-03T22:48:38Z	tauri build (windows-latest)	1	success	
+desktop	47225638348	3ca9f16b	2026-12-03T23:15:37Z	UI unit tests (windows-latest)	1	success	✓ CASE  9543ms|
+desktop	47258511290	84b8305a	2026-12-04T03:21:05Z	desktop window check (windows-latest)	1	success	
+desktop	47200440610	eabe4b6b	2026-12-03T20:51:42Z	tauri build (windows-latest)	1	failure	✓ CASE  9714ms|
+desktop	47225638348	3ca9f16b	2026-12-03T23:15:37Z	desktop window check (windows-latest)	1	success	
+desktop	47221223333	e40e2edb	2026-12-03T22:48:38Z	UI unit tests (windows-latest)	1	cancelled	
+desktop	47200440610	eabe4b6b	2026-12-03T20:51:42Z	desktop window check (windows-latest)	1	skipped	
+desktop	47221223333	e40e2edb	2026-12-03T22:48:38Z	desktop window check (windows-latest)	1	success	
+desktop	47156903070	021c6770	2026-12-03T16:58:11Z	tauri build (windows-latest)	1	success	✓ CASE  12357ms|
+desktop	47156903070	021c6770	2026-12-03T16:58:11Z	desktop window check (windows-latest)	1	success	
+desktop	47123901357	537dc8e9	2026-12-03T14:11:45Z	tauri build (windows-latest)	1	failure	✓ CASE  12697ms|
+desktop	47101671016	cc3f1f51	2026-12-03T12:02:19Z	tauri build (windows-latest)	1	success	✓ CASE  12640ms|
+desktop	47123901357	537dc8e9	2026-12-03T14:11:45Z	desktop window check (windows-latest)	1	skipped	
+desktop	47073542696	b23f0e13	2026-12-03T09:11:19Z	tauri build (windows-latest)	1	cancelled	✓ CASE  13356ms|
+desktop	47101671016	cc3f1f51	2026-12-03T12:02:19Z	desktop window check (windows-latest)	1	success	
+desktop	47073542696	b23f0e13	2026-12-03T09:11:19Z	desktop window check (windows-latest)	1	skipped	
+desktop	47048377428	9ee71512	2026-12-03T06:13:18Z	tauri build (windows-latest)	1	failure	✓ CASE  12156ms|
+desktop	47123901357	537dc8e9	2026-12-03T14:11:45Z	tauri build (windows-latest)	2	success	✓ CASE  7680ms|
+desktop	47048377428	9ee71512	2026-12-03T06:13:18Z	desktop window check (windows-latest)	1	skipped	
+desktop	47123901357	537dc8e9	2026-12-03T14:11:45Z	desktop window check (windows-latest)	2	success	
+desktop	47073542696	b23f0e13	2026-12-03T09:11:19Z	tauri build (windows-latest)	2	success	✓ CASE  8007ms|
+desktop	47033070006	7544f563	2026-12-03T04:09:09Z	tauri build (windows-latest)	1	failure	✓ CASE  12308ms|
+desktop	47073542696	b23f0e13	2026-12-03T09:11:19Z	desktop window check (windows-latest)	2	success	
+desktop	47033070006	7544f563	2026-12-03T04:09:09Z	desktop window check (windows-latest)	1	skipped	
+desktop	47003288320	f8e8bb60	2026-12-03T00:26:30Z	tauri build (windows-latest)	1	success	✓ CASE  8659ms|
+desktop	46978163348	f820f909	2026-12-02T21:47:36Z	tauri build (windows-latest)	1	success	✓ CASE  12059ms|
+desktop	47003288320	f8e8bb60	2026-12-03T00:26:30Z	desktop window check (windows-latest)	1	success	
+desktop	47033070006	7544f563	2026-12-03T04:09:09Z	tauri build (windows-latest)	2	failure	✓ CASE  12082ms|
+desktop	46978163348	f820f909	2026-12-02T21:47:36Z	desktop window check (windows-latest)	1	success	
+desktop	46954823794	bf9f5959	2026-12-02T19:41:29Z	tauri build (windows-latest)	1	failure	✓ CASE  12735ms|
+desktop	47033070006	7544f563	2026-12-03T04:09:09Z	desktop window check (windows-latest)	2	skipped	
+desktop	46954823794	bf9f5959	2026-12-02T19:41:29Z	desktop window check (windows-latest)	1	skipped	
+desktop	46931849189	13df6243	2026-12-02T17:08:34Z	tauri build (windows-latest)	1	success	✓ CASE  12945ms|
+desktop	46954823794	bf9f5959	2026-12-02T19:41:29Z	tauri build (windows-latest)	2	success	✓ CASE  10403ms|
+desktop	46898369756	3b15e9f0	2026-12-02T14:04:13Z	tauri build (windows-latest)	1	success	✓ CASE  11694ms|
+desktop	46931849189	13df6243	2026-12-02T17:08:34Z	desktop window check (windows-latest)	1	success	
+desktop	46954823794	bf9f5959	2026-12-02T19:41:29Z	desktop window check (windows-latest)	2	success	
+desktop	46831250025	0402fb62	2026-12-02T07:16:01Z	tauri build (windows-latest)	1	failure	✓ CASE  8377ms|
+desktop	46898369756	3b15e9f0	2026-12-02T14:04:13Z	desktop window check (windows-latest)	1	success	
+desktop	46831250025	0402fb62	2026-12-02T07:16:01Z	desktop window check (windows-latest)	1	skipped	
+desktop	46769569437	af78b12d	2026-12-01T23:25:11Z	tauri build (windows-latest)	1	success	✓ CASE  12462ms|
+desktop	46831250025	0402fb62	2026-12-02T07:16:01Z	tauri build (windows-latest)	2	success	✓ CASE  12564ms|
+desktop	46769569437	af78b12d	2026-12-01T23:25:11Z	desktop window check (windows-latest)	1	success	
+desktop	46756163183	63948f94	2026-12-01T22:06:23Z	tauri build (windows-latest)	1	success	✓ CASE  12669ms|
+desktop	46745027342	5c025e6d	2026-12-01T21:05:46Z	tauri build (windows-latest)	1	success	✓ CASE  7277ms|
+desktop	46756163183	63948f94	2026-12-01T22:06:23Z	desktop window check (windows-latest)	1	success	
+desktop	46831250025	0402fb62	2026-12-02T07:16:01Z	desktop window check (windows-latest)	2	success	
+desktop	46745027342	5c025e6d	2026-12-01T21:05:46Z	desktop window check (windows-latest)	1	success	
+desktop	46736996713	8797ebb5	2026-12-01T20:22:34Z	tauri build (windows-latest)	1	cancelled	✓ CASE  10947ms|
+desktop	46729009524	9f049a5d	2026-12-01T19:40:37Z	tauri build (windows-latest)	1	failure	✓ CASE  12435ms|
+desktop	46721003853	30589b3f	2026-12-01T18:58:47Z	tauri build (windows-latest)	1	failure	✓ CASE  9087ms|
+desktop	46736996713	8797ebb5	2026-12-01T20:22:34Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46712681506	cbff8ced	2026-12-01T18:15:51Z	tauri build (windows-latest)	1	success	✓ CASE  12536ms|
+desktop	46729009524	9f049a5d	2026-12-01T19:40:37Z	desktop window check (windows-latest)	1	skipped	
+desktop	46721003853	30589b3f	2026-12-01T18:58:47Z	desktop window check (windows-latest)	1	skipped	
+desktop	46712681506	cbff8ced	2026-12-01T18:15:51Z	desktop window check (windows-latest)	1	success	
+desktop	46712665844	cbff8ced	2026-12-01T18:15:48Z	tauri build (windows-latest)	1	success	✓ CASE  12245ms|
+desktop	46712674965	f6e9ea57	2026-12-01T18:15:50Z	tauri build (windows-latest)	1	cancelled	✓ CASE  9614ms|
+desktop	46687910911	d1b8e3b0	2026-12-01T16:10:15Z	tauri build (windows-latest)	1	success	✓ CASE  10003ms|
+desktop	46679470131	6b8e2d76	2026-12-01T15:28:24Z	tauri build (windows-latest)	1	failure	✓ CASE  12762ms|
+desktop	46712665844	cbff8ced	2026-12-01T18:15:48Z	desktop window check (windows-latest)	1	success	
+desktop	46712674965	f6e9ea57	2026-12-01T18:15:50Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46687910911	d1b8e3b0	2026-12-01T16:10:15Z	desktop window check (windows-latest)	1	success	
+desktop	46679470131	6b8e2d76	2026-12-01T15:28:24Z	desktop window check (windows-latest)	1	skipped	
+desktop	46679148909	5c04f45f	2026-12-01T15:26:46Z	tauri build (windows-latest)	1	cancelled	
+desktop	46658199959	7468a898	2026-12-01T13:36:55Z	tauri build (windows-latest)	1	cancelled	
+desktop	46659108743	046e8e4f	2026-12-01T13:41:58Z	tauri build (windows-latest)	1	cancelled	
+desktop	46660018956	33f5f140	2026-12-01T13:47:01Z	tauri build (windows-latest)	1	failure	✓ CASE  9007ms|
+desktop	46679148909	5c04f45f	2026-12-01T15:26:46Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46658199959	7468a898	2026-12-01T13:36:55Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46659108743	046e8e4f	2026-12-01T13:41:58Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46660018956	33f5f140	2026-12-01T13:47:01Z	desktop window check (windows-latest)	1	skipped	
+desktop	46657310946	9d9fa28f	2026-12-01T13:31:53Z	tauri build (windows-latest)	1	cancelled	
+desktop	46656402923	e23198d1	2026-12-01T13:26:50Z	tauri build (windows-latest)	1	cancelled	
+desktop	46655525736	3ad4037f	2026-12-01T13:21:48Z	tauri build (windows-latest)	1	cancelled	
+desktop	46653784427	18bea104	2026-12-01T13:11:45Z	tauri build (windows-latest)	1	cancelled	
+desktop	46657310946	9d9fa28f	2026-12-01T13:31:53Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46656402923	e23198d1	2026-12-01T13:26:50Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46655525736	3ad4037f	2026-12-01T13:21:48Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46653784427	18bea104	2026-12-01T13:11:45Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46647017641	4a0d7fdc	2026-12-01T12:31:41Z	tauri build (windows-latest)	1	failure	✓ CASE  8781ms|
+desktop	46638372370	0a6ff748	2026-12-01T11:38:23Z	tauri build (windows-latest)	1	failure	✓ CASE  9237ms|
+desktop	46647013347	4a0d7fdc	2026-12-01T12:31:39Z	tauri build (windows-latest)	1	success	✓ CASE  7043ms|
+desktop	46647017641	4a0d7fdc	2026-12-01T12:31:41Z	desktop window check (windows-latest)	1	skipped	
+desktop	46635943542	6784e851	2026-12-01T11:23:21Z	tauri build (windows-latest)	1	cancelled	
+desktop	46638372370	0a6ff748	2026-12-01T11:38:23Z	desktop window check (windows-latest)	1	skipped	
+desktop	46647013347	4a0d7fdc	2026-12-01T12:31:39Z	desktop window check (windows-latest)	1	success	
+desktop	46635943542	6784e851	2026-12-01T11:23:21Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46634312250	898bc562	2026-12-01T11:13:19Z	tauri build (windows-latest)	1	cancelled	
+desktop	46633495501	b3b25628	2026-12-01T11:08:17Z	tauri build (windows-latest)	1	cancelled	
+desktop	46631848027	92f36300	2026-12-01T10:58:14Z	tauri build (windows-latest)	1	cancelled	
+desktop	46576965194	065fe446	2026-12-01T04:36:38Z	tauri build (windows-latest)	1	success	✓ CASE  11235ms|
+desktop	46634312250	898bc562	2026-12-01T11:13:19Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46631848027	92f36300	2026-12-01T10:58:14Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46633495501	b3b25628	2026-12-01T11:08:17Z	desktop window check (windows-latest)	1	cancelled	
+desktop	46576965194	065fe446	2026-12-01T04:36:38Z	desktop window check (windows-latest)	1	success	
+desktop	46431176486	be996f5a	2026-11-30T13:42:50Z	tauri build (windows-latest)	1	success	✓ CASE  9397ms|
+desktop	46305190269	e156a1d1	2026-11-29T20:12:33Z	tauri build (windows-latest)	1	success	✓ CASE  17556ms|
+desktop	46265850775	79b383b2	2026-11-29T13:08:11Z	tauri build (windows-latest)	1	success	✓ CASE  10200ms|
+desktop	45561193293	5a2e43fc	2026-11-25T06:31:07Z	tauri build (windows-latest)	1	success	✓ CASE  10687ms|
+desktop	46431176486	be996f5a	2026-11-30T13:42:50Z	desktop window check (windows-latest)	1	success	
+desktop	46305190269	e156a1d1	2026-11-29T20:12:33Z	desktop window check (windows-latest)	1	success	
+desktop	46265850775	79b383b2	2026-11-29T13:08:11Z	desktop window check (windows-latest)	1	success	
+desktop	45561193293	5a2e43fc	2026-11-25T06:31:07Z	desktop window check (windows-latest)	1	success	
+desktop	45556880604	25010cfc	2026-11-25T05:55:14Z	tauri build (windows-latest)	1	failure	✓ CASE  11936ms|
+desktop	45469328934	8299aa3b	2026-11-24T19:21:22Z	tauri build (windows-latest)	1	success	✓ CASE  8642ms|
+desktop	45314055103	0c89b72c	2026-11-24T02:40:01Z	tauri build (windows-latest)	1	success	✓ CASE  10202ms|
+desktop	45556880604	25010cfc	2026-11-25T05:55:14Z	desktop window check (windows-latest)	1	skipped	
+desktop	45367992910	c15d75e1	2026-11-24T09:44:09Z	tauri build (windows-latest)	1	success	✓ CASE  9724ms|
+desktop	45469328934	8299aa3b	2026-11-24T19:21:22Z	desktop window check (windows-latest)	1	success	
+desktop	45314055103	0c89b72c	2026-11-24T02:40:01Z	desktop window check (windows-latest)	1	success	
+desktop	45367992910	c15d75e1	2026-11-24T09:44:09Z	desktop window check (windows-latest)	1	success	
+desktop	45308647793	4a884ef6	2026-11-24T01:55:56Z	tauri build (windows-latest)	1	success	✓ CASE  10303ms|
+desktop	45240539928	3e1ab9d8	2026-11-23T18:38:28Z	tauri build (windows-latest)	1	success	✓ CASE  10855ms|
+desktop	45194423670	987614da	2026-11-23T14:27:35Z	tauri build (windows-latest)	1	failure	✓ CASE  16616ms|
+desktop	45308647793	4a884ef6	2026-11-24T01:55:56Z	desktop window check (windows-latest)	1	success	
+desktop	45152914436	7eaf59c1	2026-11-23T10:05:40Z	tauri build (windows-latest)	1	success	✓ CASE  8930ms|
+desktop	45194423670	987614da	2026-11-23T14:27:35Z	desktop window check (windows-latest)	1	skipped	
+desktop	45240539928	3e1ab9d8	2026-11-23T18:38:28Z	desktop window check (windows-latest)	1	success	
+desktop	45152914436	7eaf59c1	2026-11-23T10:05:40Z	desktop window check (windows-latest)	1	success	
+desktop	45109894783	77bb4fad	2026-11-23T04:07:11Z	tauri build (windows-latest)	1	success	✓ CASE  11246ms|
+desktop	45081524154	d526f405	2026-11-22T23:07:38Z	tauri build (windows-latest)	1	success	✓ CASE  10220ms|
+desktop	45107955345	0288a46f	2026-11-23T03:46:38Z	tauri build (windows-latest)	1	failure	✓ CASE  16871ms|
+desktop	45044709497	fd8dc9d1	2026-11-22T16:35:38Z	tauri build (windows-latest)	1	success	✓ CASE  10680ms|
+desktop	45109894783	77bb4fad	2026-11-23T04:07:11Z	desktop window check (windows-latest)	1	success	
+desktop	45081524154	d526f405	2026-11-22T23:07:38Z	desktop window check (windows-latest)	1	success	
+desktop	45107955345	0288a46f	2026-11-23T03:46:38Z	desktop window check (windows-latest)	1	skipped	
+desktop	45044709497	fd8dc9d1	2026-11-22T16:35:38Z	desktop window check (windows-latest)	1	success	
+desktop	45044220998	1ea22e95	2026-11-22T16:30:32Z	tauri build (windows-latest)	1	cancelled	
+desktop	45010230180	ecd437ab	2026-11-22T10:00:03Z	tauri build (windows-latest)	1	cancelled	✓ CASE  7288ms|
+desktop	45012183000	828a6ac3	2026-11-22T10:23:09Z	tauri build (windows-latest)	1	success	✓ CASE  10983ms|
+desktop	44018245416	4cf11fdb	2026-11-17T04:35:32Z	tauri build (windows-latest)	1	success	✓ CASE  11399ms|
+desktop	45044220998	1ea22e95	2026-11-22T16:30:32Z	desktop window check (windows-latest)	1	cancelled	
+desktop	45010230180	ecd437ab	2026-11-22T10:00:03Z	desktop window check (windows-latest)	1	cancelled	
+desktop	45012183000	828a6ac3	2026-11-22T10:23:09Z	desktop window check (windows-latest)	1	success	
+desktop	44018245416	4cf11fdb	2026-11-17T04:35:32Z	desktop window check (windows-latest)	1	success	
+desktop	43999552368	46b0593a	2026-11-17T01:58:38Z	tauri build (windows-latest)	1	failure	✓ CASE  9076ms|
+desktop	43999548582	3110217b	2026-11-17T01:58:36Z	tauri build (windows-latest)	1	failure	✓ CASE  15928ms|
+desktop	43958488591	d1332460	2026-11-16T21:17:01Z	tauri build (windows-latest)	1	success	✓ CASE  10732ms|
+desktop	43898132035	c4583eb0	2026-11-16T15:36:18Z	tauri build (windows-latest)	1	success	✓ CASE  7950ms|
+desktop	43999552368	46b0593a	2026-11-17T01:58:38Z	desktop window check (windows-latest)	1	skipped	
+desktop	43999548582	3110217b	2026-11-17T01:58:36Z	desktop window check (windows-latest)	1	skipped	
+desktop	43958488591	d1332460	2026-11-16T21:17:01Z	desktop window check (windows-latest)	1	success	
+desktop	43898132035	c4583eb0	2026-11-16T15:36:18Z	desktop window check (windows-latest)	1	success	
+desktop	43848892836	a866c387	2026-11-16T10:26:43Z	tauri build (windows-latest)	1	success	✓ CASE  8282ms|
+desktop	43812885212	ba9874a6	2026-11-16T05:50:59Z	tauri build (windows-latest)	1	success	✓ CASE  7357ms|
+desktop	43769772305	b5fb66f5	2026-11-15T22:31:36Z	tauri build (windows-latest)	1	success	✓ CASE  10442ms|
+desktop	43804425507	46c516dc	2026-11-16T04:29:38Z	tauri build (windows-latest)	1	success	✓ CASE  8152ms|
+desktop	43848892836	a866c387	2026-11-16T10:26:43Z	desktop window check (windows-latest)	1	success	
+desktop	43812885212	ba9874a6	2026-11-16T05:50:59Z	desktop window check (windows-latest)	1	success	
+desktop	43769772305	b5fb66f5	2026-11-15T22:31:36Z	desktop window check (windows-latest)	1	success	
+desktop	43804425507	46c516dc	2026-11-16T04:29:38Z	desktop window check (windows-latest)	1	success	
+desktop	43726594625	7aa7add2	2026-11-15T14:51:05Z	tauri build (windows-latest)	1	success	✓ CASE  7930ms|
+desktop	42678496853	7d6b34af	2026-11-09T18:56:06Z	tauri build (windows-latest)	1	success	✓ CASE  7158ms|
+desktop	42721135421	53b7babe	2026-11-09T23:31:27Z	tauri build (windows-latest)	1	success	✓ CASE  11184ms|
+desktop	42626099038	3600089c	2026-11-09T13:30:39Z	tauri build (windows-latest)	1	success	✓ CASE  7354ms|
+desktop	43726594625	7aa7add2	2026-11-15T14:51:05Z	desktop window check (windows-latest)	1	success	
+desktop	42721135421	53b7babe	2026-11-09T23:31:27Z	desktop window check (windows-latest)	1	success	
+desktop	42678496853	7d6b34af	2026-11-09T18:56:06Z	desktop window check (windows-latest)	1	success	
+desktop	42626099038	3600089c	2026-11-09T13:30:39Z	desktop window check (windows-latest)	1	success	
+desktop	42525106539	ce13bb1f	2026-11-08T21:25:11Z	tauri build (windows-latest)	1	failure	✓ CASE  7558ms|
+desktop	42556750874	7d54fff0	2026-11-09T03:30:14Z	tauri build (windows-latest)	1	success	✓ CASE  8309ms|
+desktop	42534474917	29e0c816	2026-11-08T23:17:44Z	tauri build (windows-latest)	1	success	✓ CASE  8545ms|
+desktop	42503802703	ca2c58d4	2026-11-08T17:12:32Z	tauri build (windows-latest)	1	failure	✓ CASE  8339ms|
+desktop	42525106539	ce13bb1f	2026-11-08T21:25:11Z	desktop window check (windows-latest)	1	skipped	
+desktop	42556750874	7d54fff0	2026-11-09T03:30:14Z	desktop window check (windows-latest)	1	success	
+desktop	42534474917	29e0c816	2026-11-08T23:17:44Z	desktop window check (windows-latest)	1	success	
+desktop	42503802703	ca2c58d4	2026-11-08T17:12:32Z	desktop window check (windows-latest)	1	skipped	
+desktop	42503802703	ca2c58d4	2026-11-08T17:12:32Z	tauri build (windows-latest)	2	success	✓ CASE  6383ms|
+desktop	42488850420	fa1a86f5	2026-11-08T14:14:47Z	tauri build (windows-latest)	1	success	✓ CASE  9689ms|
+desktop	42461174925	b015f310	2026-11-08T08:01:53Z	tauri build (windows-latest)	1	success	✓ CASE  8248ms|
+desktop	42503802703	ca2c58d4	2026-11-08T17:12:32Z	desktop window check (windows-latest)	2	success	
+desktop	42475573431	a9d4b765	2026-11-08T11:23:58Z	tauri build (windows-latest)	1	failure	✓ CASE  7367ms|
+desktop	42488850420	fa1a86f5	2026-11-08T14:14:47Z	desktop window check (windows-latest)	1	success	
+desktop	42461174925	b015f310	2026-11-08T08:01:53Z	desktop window check (windows-latest)	1	success	
+desktop	42475573431	a9d4b765	2026-11-08T11:23:58Z	desktop window check (windows-latest)	1	skipped	
+desktop	41706651402	6a1c21a2	2026-11-03T19:48:13Z	tauri build (windows-latest)	1	success	✓ CASE  5844ms|
+desktop	42475573431	a9d4b765	2026-11-08T11:23:58Z	tauri build (windows-latest)	2	success	✓ CASE  10109ms|
+desktop	41706651402	6a1c21a2	2026-11-03T19:48:13Z	desktop window check (windows-latest)	1	success	
+desktop	41706626381	fff29af6	2026-11-03T19:48:03Z	tauri build (windows-latest)	1	success	✓ CASE  6614ms|
+desktop	41706637271	5aaaabeb	2026-11-03T19:48:07Z	tauri build (windows-latest)	1	success	✓ CASE  8883ms|
+desktop	42475573431	a9d4b765	2026-11-08T11:23:58Z	desktop window check (windows-latest)	2	success	
+desktop	41706626381	fff29af6	2026-11-03T19:48:03Z	desktop window check (windows-latest)	1	success	
+desktop	41706637271	5aaaabeb	2026-11-03T19:48:07Z	desktop window check (windows-latest)	1	success	
+desktop	41706595478	cce8cbff	2026-11-03T19:47:51Z	tauri build (windows-latest)	1	success	✓ CASE  5787ms|
+desktop	41606050652	c5910a90	2026-11-03T08:48:40Z	tauri build (windows-latest)	1	success	✓ CASE  8391ms|
+desktop	41706595478	cce8cbff	2026-11-03T19:47:51Z	desktop window check (windows-latest)	1	success	
+desktop	41606050652	c5910a90	2026-11-03T08:48:40Z	desktop window check (windows-latest)	1	success	
+desktop	41601222597	6a8753ff	2026-11-03T08:09:39Z	tauri build (windows-latest)	1	cancelled	
+desktop	41601467964	2b73c4ce	2026-11-03T08:11:40Z	tauri build (windows-latest)	1	success	✓ CASE  8562ms|
+desktop	41601222597	6a8753ff	2026-11-03T08:09:39Z	desktop window check (windows-latest)	1	cancelled	
+desktop	41601467964	2b73c4ce	2026-11-03T08:11:40Z	desktop window check (windows-latest)	1	success	
+desktop	41591479015	4b727ae2	2026-11-03T06:41:28Z	tauri build (windows-latest)	1	success	✓ CASE  8563ms|
+desktop	41585526135	2de0a254	2026-11-03T05:43:04Z	tauri build (windows-latest)	1	success	✓ CASE  8778ms|
+desktop	41591479015	4b727ae2	2026-11-03T06:41:28Z	desktop window check (windows-latest)	1	success	
+desktop	41585526135	2de0a254	2026-11-03T05:43:04Z	desktop window check (windows-latest)	1	success	
+desktop	41584472978	2622e742	2026-11-03T05:32:11Z	tauri build (windows-latest)	1	cancelled	✓ CASE  8621ms|
+desktop	41567593475	e16bb8cf	2026-11-03T02:40:45Z	tauri build (windows-latest)	1	success	✓ CASE  6699ms|
+desktop	41584472978	2622e742	2026-11-03T05:32:11Z	desktop window check (windows-latest)	1	cancelled	
+desktop	41567593475	e16bb8cf	2026-11-03T02:40:45Z	desktop window check (windows-latest)	1	failure	
+desktop	41533695023	c8c16fb5	2026-11-02T22:02:06Z	tauri build (windows-latest)	1	failure	✓ CASE  6955ms|
+desktop	41552253867	77497b4f	2026-11-03T00:21:22Z	tauri build (windows-latest)	1	success	✓ CASE  6681ms|
+desktop	41533695023	c8c16fb5	2026-11-02T22:02:06Z	desktop window check (windows-latest)	1	skipped	
+desktop	41529523364	3cbf6ccb	2026-11-02T21:34:08Z	tauri build (windows-latest)	1	success	✓ CASE  7594ms|
+desktop	41552253867	77497b4f	2026-11-03T00:21:22Z	desktop window check (windows-latest)	1	success	
+desktop	41495902701	df361fca	2026-11-02T17:56:52Z	tauri build (windows-latest)	1	success	✓ CASE  3685ms|
+desktop	41529523364	3cbf6ccb	2026-11-02T21:34:08Z	desktop window check (windows-latest)	1	cancelled	
+desktop	41495902701	df361fca	2026-11-02T17:56:52Z	desktop window check (windows-latest)	1	success	
+desktop	41483678487	9fa458bb	2026-11-02T16:39:51Z	tauri build (windows-latest)	1	failure	✓ CASE  10370ms|
+desktop	41465526965	0cf1a409	2026-11-02T14:48:55Z	tauri build (windows-latest)	1	failure	✓ CASE  4188ms|
+desktop	41483678487	9fa458bb	2026-11-02T16:39:51Z	desktop window check (windows-latest)	1	skipped	
+desktop	41456492318	193e5794	2026-11-02T13:50:42Z	tauri build (windows-latest)	1	success	✓ CASE  4441ms|
+desktop	41465526965	0cf1a409	2026-11-02T14:48:55Z	desktop window check (windows-latest)	1	skipped	
+desktop	41442343517	9a24edb5	2026-11-02T12:09:06Z	tauri build (windows-latest)	1	success	✓ CASE  897ms|
+desktop	41456492318	193e5794	2026-11-02T13:50:42Z	desktop window check (windows-latest)	1	failure	
+desktop	41442343517	9a24edb5	2026-11-02T12:09:06Z	desktop window check (windows-latest)	1	failure	
+desktop	41423382129	6048d505	2026-11-02T09:46:28Z	tauri build (windows-latest)	1	success	✓ CASE  1030ms|
+desktop	41377788195	7765efd0	2026-11-02T02:26:58Z	tauri build (windows-latest)	1	success	✓ CASE  1069ms|
+desktop	41423382129	6048d505	2026-11-02T09:46:28Z	desktop window check (windows-latest)	1	failure	
+desktop	41374254197	27014b7e	2026-11-02T01:46:58Z	tauri build (windows-latest)	1	success	✓ CASE  925ms|
+desktop	41358787126	c316eba6	2026-11-01T22:46:16Z	tauri build (windows-latest)	1	success	
+desktop	41355752193	3455a24c	2026-11-01T22:10:16Z	tauri build (windows-latest)	1	success	
+desktop	41339376222	91403696	2026-11-01T18:59:06Z	tauri build (windows-latest)	1	success	
+desktop	41336518823	5b1fb2b0	2026-11-01T18:25:10Z	tauri build (windows-latest)	1	success	
+desktop	41332846127	f36511e5	2026-11-01T17:42:32Z	tauri build (windows-latest)	1	failure	✓ CASE 10ms|
+desktop	41309604115	61569fb7	2026-11-01T13:06:01Z	tauri build (windows-latest)	1	success	
+desktop	41258871653	405da747	2026-11-01T00:55:31Z	tauri build (windows-latest)	1	success	
+desktop	41255160510	ed26ead9	2026-11-01T00:04:58Z	tauri build (windows-latest)	1	success	

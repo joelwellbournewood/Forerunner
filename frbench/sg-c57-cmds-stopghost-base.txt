@@ -1,0 +1,610 @@
+  fork <path>
+  spawn <path> --service=0.28.2 --ping
+  spawn git -C <path> merge --no-ff -m Merge the doc set origin/fr/intake-9125
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=fa
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false add -A
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false add -A
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false clone --no-ta
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false clone --no-ta
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false commit -q -m
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false commit -q -m
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false diff -U0 --binary --full-index --no-color --no-ext-diff --no-re
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false diff -U0 --binary --full-index --no-color --no-ext-diff --no-re
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false diff -U0 --binary --full-index --no-color --no-ext-diff --no-re
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false diff -U0 --binary --full-index --no-color --no-ext-diff --no-re
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false diff -U0 --binary --full-index --no-color --no-ext-diff --no-re
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false diff -U0 --binary --full-index --no-color --no-ext-diff --no-re
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false fetch --prune
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base --is-ancestor 905bb9337ced35c73c73883b054119fef4961a
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base --is-ancestor 905bb9337ced35c73c73883b054119fef4961a
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base --is-ancestor 905bb9337ced35c73c73883b054119fef4961a
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base --is-ancestor 905bb9337ced35c73c73883b054119fef4961a
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base origin/main HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base origin/main HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base origin/main HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base origin/main HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base origin/main HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false merge-base origin/main HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false patch-id --stable
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false patch-id --stable
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false patch-id --stable
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false patch-id --stable
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false patch-id --stable
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false patch-id --stable
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false push -u origi
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false push -u origi
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false push -u origi
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEA
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEA
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false status --porc
+  spawn git -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false status --porc
+  spawn git diff --name-only HEAD
+  spawn git diff --name-only HEAD
+  spawn git diff --name-only HEAD
+  spawn git diff --name-only HEAD
+  spawn git diff --name-only HEAD
+  spawn git diff --name-only HEAD
+  spawn git diff --name-only origin/HEAD...HEAD
+  spawn git diff --name-only origin/HEAD...HEAD
+  spawn git diff --name-only refs/forerunner/deps-base HEAD
+  spawn git diff --name-only refs/forerunner/deps-base HEAD
+  spawn git diff --name-only refs/forerunner/deps-base HEAD
+  spawn git diff --name-only refs/forerunner/deps-base HEAD
+  spawn git diff --no-color --no-ext-diff HEAD
+  spawn git diff --no-color --no-ext-diff HEAD
+  spawn git diff --no-color --no-ext-diff HEAD
+  spawn git diff --no-color --no-ext-diff HEAD
+  spawn git diff --no-color --no-ext-diff HEAD
+  spawn git diff --no-color --no-ext-diff HEAD
+  spawn git diff --no-color --no-ext-diff origin/HEAD...HEAD
+  spawn git diff --no-color --no-ext-diff origin/HEAD...HEAD
+  spawn git diff --no-color --no-ext-diff refs/forerunner/deps-base HEAD
+  spawn git diff --no-color --no-ext-diff refs/forerunner/deps-base HEAD
+  spawn git diff --no-color --no-ext-diff refs/forerunner/deps-base HEAD
+  spawn git diff --no-color --no-ext-diff refs/forerunner/deps-base HEAD
+  spawn git init --bare -b main <path>
+  spawn git init --bare -b main <path>
+  spawn git ls-files --others --exclude-standard
+  spawn git ls-files --others --exclude-standard
+  spawn git ls-files --others --exclude-standard
+  spawn git ls-files --others --exclude-standard
+  spawn git ls-files --others --exclude-standard
+  spawn git ls-files --others --exclude-standard
+  spawn git rev-parse --is-inside-work-tree
+  spawn git rev-parse --is-inside-work-tree
+  spawn git rev-parse --is-inside-work-tree
+  spawn git rev-parse --is-inside-work-tree
+  spawn git rev-parse --is-inside-work-tree
+  spawn git rev-parse --is-inside-work-tree
+  spawn git rev-parse --verify --quiet origin/HEAD
+  spawn git rev-parse --verify --quiet origin/HEAD
+  spawn git rev-parse --verify --quiet origin/HEAD
+  spawn git rev-parse --verify --quiet origin/HEAD
+  spawn git rev-parse --verify --quiet origin/HEAD
+  spawn git rev-parse --verify --quiet origin/HEAD
+  spawn git rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn git rev-parse --verify --quiet refs/forerunner/deps-base^{commit}
+  spawn node --check script.js
+  spawn node --check script.js
+  spawn sh -c command -v "$1" sh gnome-screenshot
+  spawn sh -c command -v "$1" sh import
+  spawn sh -c command -v "$1" sh scrot
+  spawn sh -c command -v "$1" sh wmctrl
+  spawn sh -c command -v "$1" sh xdotool
+  spawn sh -c vitest run --config vitest.config.ts --reporter=verbose test/real-daemon.test.ts -t 'a project made from a brief: after its session the Docs and Files tabs r
