@@ -282,6 +282,13 @@ export class ClaudeCodeProvider implements ModelProvider {
       // No Claude Code tool at all, and none of the offered ones may run inside Claude Code.
       tools: [],
       allowedTools: [],
+      // skills-run (SK-7, ADR 0124): no skill reaches a chat, planning, task-check or critic
+      // call by Claude Code itself (its bundled skills, skills synced to the account,
+      // ~/.claude/skills, a repository's own folder) and no plugin.
+      disallowedTools: ["Skill"],
+      skills: [],
+      plugins: [],
+      settings: { disableSkillShellExecution: true, disableBundledSkills: true },
       permissionMode: "dontAsk",
       mcpServers: server ? { [CLAUDE_CODE_TOOL_SERVER]: server } : {},
       strictMcpConfig: true,

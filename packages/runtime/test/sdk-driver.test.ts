@@ -758,7 +758,8 @@ describe("SdkAgentDriver: the web tools a subscription run needs ('sites')", () 
     // The reader is offered through the tool server; Claude Code's own reader never is.
     expect(served).toEqual([["web_fetch"]]);
     expect(seen[0]?.allowedTools).toEqual(["WebSearch", "mcp__forerunner__web_fetch"]);
-    expect(seen[0]?.disallowedTools).toEqual(["WebFetch"]);
+    // skills-run (SK-7): Claude Code's Skill tool and its sub-agents are off as well.
+    expect(seen[0]?.disallowedTools).toEqual(["WebFetch", "Skill", "Agent", "Task"]);
     expect(warnings).toEqual([
       "Claude Code did not load Forerunner's page reader on this run, so research cannot read web pages here",
       "Claude Code did not offer web search on this run, so research cannot search here",
