@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { ForerunnerError } from "@forerunner/platform";
 import { dirname } from "@forerunner/platform/paths";
 import { z } from "zod";
-import { OWNER_NAME } from "./find-words.ts";
+import { githubFolderOf, OWNER_NAME } from "./find-words.ts";
 
 /**
  * skills-find (SK-16; ADR 0124 amendment 2026-12-05): the person's list of trusted skill
@@ -43,29 +43,6 @@ export function sourceId(locator: SourceLocator, folder: string | null): string 
     .update(`${locator.kind}:${value}#${folder ?? ""}`)
     .digest("hex");
   return `src_${h.slice(0, 12)}`;
-}
-
-/** A GitHub address of a folder in a repository (`…/tree/<branch>/<path>`), or null. */
-export function githubFolderOf(
-  address: string,
-): { owner: string; name: string; path: string | null } | null {
-  let u: URL;
-  try {
-    u = new URL(address.trim());
-  } catch {
-    return null;
-  }
-  if (u.protocol !== "https:" || u.hostname.toLowerCase() !== "github.com") return null;
-  const parts = u.pathname.split("/").filter(Boolean);
-  const [owner, rawName] = parts;
-  if (!owner || !rawName) return null;
-  const name = rawName.replace(/\.git$/, "");
-  if (!OWNER_NAME.test(`${owner}/${name}`)) return null;
-  if (parts[2] === "tree" || parts[2] === "blob") {
-    const path = parts.slice(4).join("/");
-    return { owner, name, path: path || null };
-  }
-  return parts.length === 2 ? { owner, name, path: null } : null;
 }
 
 /** A folder inside a source: posix, no leading or trailing slash, never above the source. */

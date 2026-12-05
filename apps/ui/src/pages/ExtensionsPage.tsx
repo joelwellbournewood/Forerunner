@@ -1,4 +1,5 @@
 import type { StorableSecretName } from "@forerunner/runtime/daemon/api-types";
+import { skillFolderAddressRefusal } from "@forerunner/runtime/skills/find-words";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -30,6 +31,7 @@ import {
 import { formatDateTime } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState } from "../store/context.tsx";
+import { FindSkillsDialog } from "./FindSkillsDialog.tsx";
 import { RepositorySkills, SkillUse } from "./SkillsGroup.tsx";
 
 export const KIND_LABELS: Record<ExtensionKind, string> = {
@@ -427,7 +429,10 @@ function ExtensionRow({
                 variant="danger"
                 onClick={() =>
                   void run(async () => {
-                    await client.removeExtension(e.id);
+                    // skills-find (SK-23): a fetched skill goes with its uses through the skills
+                    // routes; a run that holds its copy keeps it.
+                    if (e.kind === "skill") await client.removeSkill(e.id);
+                    else await client.removeExtension(e.id);
                     onRemoved(e.id);
                     return undefined;
                   })
@@ -583,6 +588,12 @@ function AddExtensionDialog({
 
   const addUrl = (e: FormEvent) => {
     e.preventDefault();
+    // skills-find (SK-24): a skill folder is not an MCP server; Find skills fetches it.
+    const skillFolder = skillFolderAddressRefusal(url.trim());
+    if (skillFolder) {
+      setError(skillFolder);
+      return;
+    }
     if (url.trim()) void add({ url: url.trim() }, "url");
   };
 
@@ -702,6 +713,8 @@ export function ExtensionsPage() {
   // skills-run (SK-6): every skill, each project's repository skills among them (GET /skills).
   const skills = useAsync((signal) => client.skills(signal), [client, version]);
   const [addOpen, setAddOpen] = useState(false);
+  // skills-find (SK-20): the Find skills dialog of the Skills group.
+  const [findOpen, setFindOpen] = useState(false);
   // The note after an Add; one about an approval goes once the extension is no longer waiting
   // (approved here or in the Inbox, denied, removed; U-077: it stayed after Approve).
   const [notice, setNotice] = useState<{ id: string; text: string; waits: boolean } | null>(null);
@@ -739,6 +752,8 @@ export function ExtensionsPage() {
       );
   };
   const drop = (id: string) => {
+    // A removed skill leaves the Skills group's view too (skills-find, SK-23).
+    if ((extensions.data ?? []).some((e) => e.id === id && e.kind === "skill")) skills.reload();
     extensions.setData((prev) => (prev ?? []).filter((e) => e.id !== id));
     // Removing a voice row changes which provider the next session uses, as a toggle does.
     voice.reload();
@@ -822,7 +837,14 @@ export function ExtensionsPage() {
       ) : null}
       {grouped.map((g) => (
         <div key={g.kind} data-testid={`extensions-group-${g.kind}`}>
-          <h2 className="font-semibold">{KIND_LABELS[g.kind]}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">{KIND_LABELS[g.kind]}</h2>
+            {g.kind === "skill" ? (
+              <Button onClick={() => setFindOpen(true)} data-testid="find-skills">
+                Find skills
+              </Button>
+            ) : null}
+          </div>
           {g.kind === "capability" ? (
             <p
               className="mt-1 text-xs text-neutral-600 dark:text-neutral-400"
@@ -894,6 +916,15 @@ export function ExtensionsPage() {
           )}
         </div>
       ))}
+      <FindSkillsDialog
+        open={findOpen}
+        onClose={() => setFindOpen(false)}
+        view={skills.data}
+        onFetched={() => {
+          skills.reload();
+          extensions.reload();
+        }}
+      />
       <AddExtensionDialog
         open={addOpen}
         onClose={() => setAddOpen(false)}

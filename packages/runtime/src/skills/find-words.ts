@@ -7,6 +7,29 @@
 /** `owner/name` on GitHub. */
 export const OWNER_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
+/** A GitHub address of a folder in a repository (`…/tree/<branch>/<path>`), or null. */
+export function githubFolderOf(
+  address: string,
+): { owner: string; name: string; path: string | null } | null {
+  let u: URL;
+  try {
+    u = new URL(address.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname.toLowerCase() !== "github.com") return null;
+  const parts = u.pathname.split("/").filter(Boolean);
+  const [owner, rawName] = parts;
+  if (!owner || !rawName) return null;
+  const name = rawName.replace(/\.git$/, "");
+  if (!OWNER_NAME.test(`${owner}/${name}`)) return null;
+  if (parts[2] === "tree" || parts[2] === "blob") {
+    const path = parts.slice(4).join("/");
+    return { owner, name, path: path || null };
+  }
+  return parts.length === 2 ? { owner, name, path: null } : null;
+}
+
 type Locator = { kind: "git"; url: string } | { kind: "local"; path: string };
 
 /** The source in words, as the dialog and a fetched row's "From …" line say it. */
@@ -73,4 +96,14 @@ export function sourceStatusLine(
     return readAt ? `${line}; the list is from ${readAtWords(readAt, timeZone)}.` : `${line}.`;
   }
   return readAt ? `Read ${readAtWords(readAt, timeZone)}.` : "Not read yet.";
+}
+
+/**
+ * SK-24: the Add dialog's URL field is for an MCP server; a GitHub address of a folder in a
+ * repository is a skill folder, refused with where to add it instead.
+ */
+export function skillFolderAddressRefusal(address: string): string | null {
+  const gh = githubFolderOf(address);
+  if (!gh?.path) return null;
+  return `That is a skill folder: open Find skills and add ${gh.owner}/${gh.name} as a source.`;
 }
