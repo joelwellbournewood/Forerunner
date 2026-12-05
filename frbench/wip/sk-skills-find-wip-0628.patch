@@ -1,0 +1,113 @@
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 4bd6d809..10f3de2a 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -808,6 +808,8 @@ export function createDaemonApp(
+       extensions: rt.store.extension,
+       catalog: new RegistryConnectorCatalog(rt.extensions.catalog),
+       modelWatch: new ModelWatchUpdates(rt.modelWatch),
++      // skills-find (SK-22): Skill updates; Check for updates reads the skill sources again.
++      skills: rt.skills.library,
+       humanId: rt.human.id,
+     }),
+   );
+diff --git a/packages/runtime/src/update/screen.ts b/packages/runtime/src/update/screen.ts
+index 9392eeb1..4e008c35 100644
+--- a/packages/runtime/src/update/screen.ts
++++ b/packages/runtime/src/update/screen.ts
+@@ -9,8 +9,9 @@ import { compareSemver, isSemver } from "./semver.ts";
+ 
+ /**
+  * The updates screen (spec K Settings/Extensions, M): one view with the app update, connector
+- * updates (extension rows whose catalog version is newer) and model updates (the model watch),
+- * plus the Hono sub-app the daemon mounts. Every shape is a zod schema so the UI validates.
++ * updates (extension rows whose catalog version is newer), skill updates (fetched skills whose
++ * folder changed at their source; skills-find SK-22) and model updates (the model watch), plus
++ * the Hono sub-app the daemon mounts. Every shape is a zod schema so the UI validates.
+  */
+ export const APP_UPDATE_STATES = [
+   "up_to_date",
+@@ -68,6 +69,21 @@ export const ConnectorUpdateView = z.object({
+ });
+ export type ConnectorUpdateView = z.infer<typeof ConnectorUpdateView>;
+ 
++/**
++ * skills-find (SK-22; ADR 0124 amendment 2026-12-05): a fetched skill whose folder changed at
++ * its source's last read: the version installed, the one available and the files that changed
++ * (at most 20). A skill from a project's repository is never listed: it follows its branch.
++ */
++export const SkillUpdateView = z.object({
++  key: z.string(),
++  name: z.string(),
++  source: z.string(),
++  installed: z.string(),
++  available: z.string(),
++  changed: z.array(z.string()),
++});
++export type SkillUpdateView = z.infer<typeof SkillUpdateView>;
++
+ export const ModelUpdateView = z.object({
+   model: z.string(),
+   provider: z.string(),
+@@ -82,6 +98,7 @@ export type ModelUpdateView = z.infer<typeof ModelUpdateView>;
+ export const UpdatesView = z.object({
+   app: AppUpdateView,
+   connectors: z.array(ConnectorUpdateView),
++  skills: z.array(SkillUpdateView),
+   models: z.array(ModelUpdateView),
+   generatedAt: z.string(),
+ });
+@@ -93,6 +110,14 @@ export interface UpdatesViewDeps {
+   extensions?: Pick<ExtensionRepo, "list">;
+   catalog?: ExtensionCatalog;
+   modelWatch?: ModelWatchReport;
++  /**
++   * skills-find (SK-22): the fetched skills' updates from their sources' last reads, and the
++   * reading of every source again, which only "Check for updates" asks for (`checkFeed`).
++   */
++  skills?: {
++    updates(): Promise<SkillUpdateView[]>;
++    refresh(): Promise<unknown>;
++  };
+   /**
+    * Ask the release feed. Default false: the view is local state only and shows the result of
+    * the last check, if any (the human's decision of 2026-10-25: checks are manual, ADR 0015).
+@@ -204,6 +229,14 @@ export async function composeUpdatesView(deps: UpdatesViewDeps): Promise<Updates
+     connectors.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+   }
+ 
++  // skills-find (SK-22): Check for updates reads every skill source again first; opening the
++  // screen shows what the last read found. A source that cannot be read keeps its last read.
++  let skills: SkillUpdateView[] = [];
++  if (deps.skills) {
++    if (deps.checkFeed) await deps.skills.refresh().catch(() => undefined);
++    skills = await deps.skills.updates().catch(() => []);
++  }
++
+   const models: ModelUpdateView[] = deps.modelWatch
+     ? (await deps.modelWatch.latest()).map((m) => ({
+         model: m.model,
+@@ -216,7 +249,7 @@ export async function composeUpdatesView(deps: UpdatesViewDeps): Promise<Updates
+       }))
+     : [];
+ 
+-  return UpdatesView.parse({ app, connectors, models, generatedAt: deps.clock.nowIso() });
++  return UpdatesView.parse({ app, connectors, skills, models, generatedAt: deps.clock.nowIso() });
+ }
+ 
+ export const ApplyUpdateBody = z.object({ version: z.string().min(1).optional() });
+diff --git a/apps/ui/playwright.local.config.ts b/apps/ui/playwright.local.config.ts
+new file mode 100644
+index 00000000..cd5f5337
+--- /dev/null
++++ b/apps/ui/playwright.local.config.ts
+@@ -0,0 +1,9 @@
++// Local-only Playwright config: the repo's apps/ui/playwright.config.ts with the preinstalled
++// Chromium (this machine's browsers match Playwright 1.63, the UI pins 1.64). Copy into apps/ui
++// as playwright.local.config.ts (never commit it) and run:
++//   cd apps/ui && npx playwright test --config playwright.local.config.ts
++import base from "./playwright.config.ts";
++export default {
++  ...base,
++  use: { ...base.use, launchOptions: { executablePath: "/opt/pw-browsers/chromium" } },
++};
