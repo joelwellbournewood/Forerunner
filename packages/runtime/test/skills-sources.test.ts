@@ -797,7 +797,7 @@ describe("skills-find, SK-22/SK-23: Skill updates, Update and Remove", () => {
  * does. Before: the daemon's reader sent the token to github.com whatever the configured host.
  */
 describe("skills-find, SK-17: the GitHub token goes only to the host it belongs to", () => {
-  const TOKEN = "standin-token-for-the-skills-reader";
+  const TOKEN = "standin-skills-token";
 
   async function composedReader(home: string, githubApiBase: string | undefined) {
     const { SECRET_NAMES } = await import("../src/setup/wizard.ts");
