@@ -4031,3 +4031,9 @@ in the app.
   `skills/uses.ts` and `skills/view.ts` (the row's words and the checks of a Use in change), so
   `extensions.test.tsx`'s "Skills group" cases and the real daemon (`real-daemon.test.ts` "a
   project's repository skills") check the same rules.
+- **The phase 5 harness** (`tests/e2e/src/gate5-daemon.ts`) assembles its `RuntimeApp` by hand,
+  so the daemon's new `rt.skills` is in it: `tokens` 0 and `readForPrice` a no-op, as the
+  scenario world's runner (no skills port) prices a listing, so the plan card and the start line
+  name one figure; the Skills group's catalog and specialists are `absent`. Without it
+  `createDaemonApp` failed at the Skills mount and the gate's four tests were skipped
+  (`phase5-gate.integration.test.ts`).
