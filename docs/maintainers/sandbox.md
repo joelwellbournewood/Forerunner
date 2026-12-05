@@ -492,7 +492,11 @@ that the sandbox network is internal, a proxied request to an allowed host (a lo
 on the host, allowlisted as `127.0.0.1`) returns 200 and a blocked host 403 with both decisions
 audited, that a direct `fetch` from the container fails, that the host's loopback service is
 unreachable without the proxy, that the proxy answers 407 without the token, and that the
-network and the sidecar are gone after `destroy`. Without an engine or without the image
+network and the sidecar are gone after `destroy`. "skills-find, SK-8" copies a skill (SKILL.md
+and `scripts/fields.sh`) into the worktree's `.forerunner-skills/pdf` with `SkillCopies`, runs
+the script in the container with `--network none` from that folder, checks the skill's store on
+the host is not visible there, and that after `remove` the copy is gone on the host and in the
+container (ADR 0124's skills-find amendment). Without an engine or without the image
 (network policy) the suite skips; on the sidecar route without `host-gateway` the allowlist
 test skips, each with the reason in its name. Linux CI runs it with the Docker service (gateway
 route); the sidecar route is covered by the fake-engine tests and was run by hand against the

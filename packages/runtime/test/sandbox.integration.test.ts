@@ -329,3 +329,68 @@ if (ready.engine === null) {
     it.skip(`skipped: ${ready.reason}`, () => {});
   });
 }
+
+/**
+ * skills-find (SK-8): a run's skills, copied into its working folder (`.forerunner-skills`), are
+ * there inside the real container, whose only mount is that folder; the skill's script runs there
+ * with no network, the skill's store on the host is not visible, and once the run lets go of the
+ * copy it is gone on the host and in the container. Skips with the rest of this file when no
+ * engine is reachable (written in a box without Docker; CI's Linux runner has one).
+ */
+describe.skipIf(ready.engine === null)(
+  `skills-find, SK-8: a run's skill copy in the container sandbox (${ready.engine ?? `skipped: ${ready.reason}`})`,
+  () => {
+    const engine = ready.engine ?? "docker";
+
+    it("the copied script runs in the container from .forerunner-skills and is gone after", async () => {
+      const fs = await import("node:fs");
+      const { SKILLS_COPY_DIR, SkillCopies } = await import("../src/skills/copy-in.ts");
+      const root = await mkdtemp(join(tmpdir(), "fr-int-skill-"));
+      try {
+        const store = join(root, "store", "pdf");
+        fs.mkdirSync(join(store, "scripts"), { recursive: true });
+        fs.writeFileSync(
+          join(store, "SKILL.md"),
+          "---\nname: pdf\ndescription: Fill and read PDF forms.\n---\nRun scripts/fields.sh.\n",
+        );
+        fs.writeFileSync(join(store, "scripts", "fields.sh"), "echo fields: name, total\n");
+        const worktree = join(root, "work");
+        fs.mkdirSync(worktree, { recursive: true });
+        const copies = new SkillCopies({ recordFile: join(root, "data", "skill-copies.json") });
+        const copied = copies.copyIn(worktree, [
+          { name: "pdf", folder: store, files: ["SKILL.md", "scripts/fields.sh"] },
+        ]);
+        expect(copied.rel).toEqual({ pdf: `${SKILLS_COPY_DIR}/pdf` });
+
+        const sb = await ContainerSandbox.create({
+          engine,
+          image: IMAGE,
+          worktree,
+          limits: { cpus: 1, memoryMb: 512, pidsLimit: 128, timeoutMs: 60_000 },
+          network: { mode: "none" },
+          taskId: "int-skill-copy",
+          user: hostUser(),
+        });
+        try {
+          const ran = await sb.run(["sh", `${SKILLS_COPY_DIR}/pdf/scripts/fields.sh`]);
+          expect(ran.code, ran.stderr).toBe(0);
+          expect(ran.stdout.trim()).toBe("fields: name, total");
+          const listed = await sb.run(["ls", `/work/${SKILLS_COPY_DIR}/pdf`]);
+          expect(listed.stdout.split("\n").filter(Boolean).sort()).toEqual(["SKILL.md", "scripts"]);
+          // The store on the host is not mounted: only the copy in the working folder is there.
+          const notMounted = await sb.run(["ls", store]);
+          expect(notMounted.code).not.toBe(0);
+
+          copies.remove(copied);
+          expect(fs.existsSync(join(worktree, SKILLS_COPY_DIR))).toBe(false);
+          const gone = await sb.run(["ls", `/work/${SKILLS_COPY_DIR}`]);
+          expect(gone.code).not.toBe(0);
+        } finally {
+          await sb.destroy();
+        }
+      } finally {
+        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }, 180_000);
+  },
+);
