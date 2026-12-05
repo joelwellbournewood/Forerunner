@@ -1,0 +1,51 @@
+Forerunner
+Cap check
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap check
+Create a repository
+Start session
+
+A one-page site with notes on the birds in the garden
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+Total spend
+CHF 0.05
+On 5 Dec
+By credential
+The stand-in model: CHF 0.05
+By model
+Name	Runs	Accepted	Per accepted	Cost
+fake-sonnet	3	3 / 3 (100%)	CHF 0.02	CHF 0.05
+By specialist
+Name	Runs	Accepted	Per accepted	Cost
+the critic	3	—	—	CHF 0.03
+the coder	3	3 / 3 (100%)	CHF 0.01	CHF 0.02
+planning	1	—	—	less than CHF 0.01
+By task
+Name	Runs	Accepted	Per accepted	Cost
+Write the feeder note	1	1 / 1 (100%)	CHF 0.01	CHF 0.01
+Write the nest note	1	1 / 1 (100%)	CHF 0.01	CHF 0.01
+Write the bird note	1	1 / 1 (100%)	CHF 0.01	CHF 0.01
+Planning and chat	1	—	—	less than CHF 0.01
+Savings (not spend)
+Prompt cache
+42,824 tokens

@@ -1,0 +1,43 @@
+{
+  "name": "merge-sk-walk",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench/merge-sk-walk/home",
+  "token": "0abQx4NzIJqDfTgJfNCvTDbBzIrZTNJr",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 26005,
+    "ui": 25305,
+    "githost": 25208,
+    "githubProxy": 25233
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49619",
+    "via": "http://127.0.0.1:33419",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 26012,
+  "projectsRoot": "/tmp/frbench/merge-sk-walk/home/data/projects",
+  "modelCallLog": "/tmp/frbench/merge-sk-walk/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-sk-walk/daemon.log",
+    "ui": "/tmp/frbench/merge-sk-walk/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-sk-walk/steps",
+  "startedAt": "2026-12-05T02:08:35.722Z",
+  "restarts": [
+    {
+      "at": "2026-12-05T02:08:54.237Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ]
+}

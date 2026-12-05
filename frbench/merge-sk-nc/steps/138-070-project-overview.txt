@@ -1,0 +1,54 @@
+Forerunner
+Cap check
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap check
+Create a repository
+Start session
+
+A one-page site with notes on the birds in the garden
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Plan for "Cap check": 2 tasks
+Answer
+Create a repository for "Cap check"?
+Answer
+Last result
+Read aloud
+
+Did 2 tasks: "Write the nest note" and "Write the feeder note".
+Nothing left. CHF 0.03.
+
+38 min ago · Open the session · All 3 sessions
+
+Next
+"Write the robin note": Ready
+Your files
+/tmp/frbench-merge-sk-home/data/projects/01a243d1-3a8b-7131-86f2-20d7aa9d7aae/workspace
+Copy path
+
+Changed by the last session: notes/coder-write-the-nest-note.md, notes/coder-write-the-feeder-note.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

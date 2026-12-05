@@ -1,0 +1,51 @@
+{
+  "name": "merge-sk-nc",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench-merge-sk-home",
+  "token": "mFVme8wa82IPpq3zf-67c4WnjWYPINJg",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70"
+  },
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 24413,
+    "ui": 22959,
+    "githost": 22868,
+    "githubProxy": 22893
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49619",
+    "via": "http://127.0.0.1:39249",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 24420,
+  "projectsRoot": "/tmp/frbench-merge-sk-home/data/projects",
+  "modelCallLog": "/tmp/frbench-merge-sk-home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-sk-nc/daemon.log",
+    "ui": "/tmp/frbench/merge-sk-nc/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-sk-nc/steps",
+  "startedAt": "2026-12-05T02:03:06.373Z",
+  "restarts": [
+    {
+      "at": "2026-12-05T02:05:20.646Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-05T02:06:58.331Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-05T02:08:08.719Z"
+}

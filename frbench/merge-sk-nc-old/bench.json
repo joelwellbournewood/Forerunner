@@ -1,0 +1,39 @@
+{
+  "name": "merge-sk-nc-old",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench-merge-sk-home",
+  "token": "3yoLxrrjc-wmbfjU-z0KAvMJBBhW-CVb",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.80"
+  },
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 17210,
+    "ui": 17266,
+    "githost": 17109,
+    "githubProxy": 17150
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49619",
+    "via": "http://127.0.0.1:42791",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 17217,
+  "projectsRoot": "/tmp/frbench-merge-sk-home/data/projects",
+  "modelCallLog": "/tmp/frbench-merge-sk-home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-sk-nc-old/daemon.log",
+    "ui": "/tmp/frbench/merge-sk-nc-old/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-sk-nc-old/steps",
+  "startedAt": "2026-12-05T01:27:12.004Z",
+  "stoppedAt": "2026-12-05T01:29:15.928Z"
+}

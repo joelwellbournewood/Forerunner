@@ -1,0 +1,4 @@
+{"at":"2026-12-05T01:27:08.746Z","method":"GET","path":"/user","query":"","status":200,"login":"bench","ifNoneMatch":null}
+{"at":"2026-12-05T01:27:08.763Z","method":"GET","path":"/user/repos","query":"per_page=100&sort=full_name","status":200,"login":"bench","ifNoneMatch":null}
+{"at":"2026-12-05T01:28:45.736Z","method":"GET","path":"/user","query":"","status":200,"login":"bench","ifNoneMatch":null}
+{"at":"2026-12-05T01:28:45.824Z","method":"GET","path":"/user","query":"","status":200,"login":"bench","ifNoneMatch":null}

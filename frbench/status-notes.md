@@ -1246,3 +1246,12 @@
 - Leftovers routed by route-sk-carried-nc-rest.cjs (tag "(sk-carried-nc rest)"): sk-carried-rest now 54 items (7 never cut first: askcardchf, modelcallcap, usd50row, sessionpagerun, guidehome, macosuentry, oversizerate; 2 major), triage 1448; keycapscreen closed. Ran twice, md5 stable.
 - Merge launched: task w9yeiskyp, run wf_84391640-673 (merge:sk-sk-carried-nc onto d639a9e5; benches 49618/49619/49620, 3218/3220). Do not touch the main checkout until it reports.
 - SK: skills-run fix running in worktree -3.
+- 01:27 Usage: no rate_limit_event in 5 pages; last 66% at 23:56. Dashboard v262. Next check-in 122 at 02:08 (trig_01QHHGK5L93YcnEVvU1ZDw9f).
+
+## Check-in 122 (2026-12-05 02:09 UTC)
+- Key test: 401 (authentication_error). F stays blocked.
+- Merge w9yeiskyp (merge:sk-sk-carried-nc) still running: step 0 old store done, merge and suites done (task list), money check at 0.80/1.25/0.70 done at 02:08, now on the Quit walks (bench merge-sk-walk 49618/3218/49619). Not touched.
+- SK wf_85fd8159-b8d: fix:skills-run running in worktree -3, 5 signed commits on e58de070 (head 572f02b4: SK-2/3, SK-4/11/5, SK-7/1, SK-1/3, SK-5/6); now on SK-9/10 records and money. WIP patch /tmp/frbench/wip/sk-skills-run-wip-0208.patch (+ .untracked). Scan clean (0 key-shaped, 0 exact); backed up to claude/nifty-knuth-f9udt0-backup/sk-skills-run-wip = 572f02b4 (new).
+- Journals copied to /tmp/frbench/journals/.
+- Usage: no rate_limit_event in 5 pages; last 66% at 23:56 on 4 Dec.
+- No new push on the work branch (still d639a9e5), so no new CI.

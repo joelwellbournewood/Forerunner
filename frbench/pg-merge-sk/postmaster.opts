@@ -1,0 +1,1 @@
+/usr/lib/postgresql/16/bin/postgres "-D" "/tmp/frbench/pg-merge-sk" "-p" "55640" "-k" "/tmp/frbench/pg-merge-sk-sock" "-h" "127.0.0.1"

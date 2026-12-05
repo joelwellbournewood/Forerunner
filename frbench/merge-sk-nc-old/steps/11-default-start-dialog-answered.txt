@@ -1,0 +1,82 @@
+Forerunner
+Cap check
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap check · plans the session
+just started
+Stop ▾
+Cap check
+Create a repository
+Open running session
+
+A one-page site with notes on the birds in the garden
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Added "Write the feeder note" to Cap check. It runs at your next Start.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the bird note
+Light review · Medium priority
+	Done	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the nest note
+Light review · Medium priority
+	Running
+Agent, just now
+	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Stop
+Cancel
+
+Write the feeder note
+Light review · Medium priority
+	Ready	Agent's choice	
+each run stops at CHF 2.40
+	—	
+Pause
+Cancel
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close
