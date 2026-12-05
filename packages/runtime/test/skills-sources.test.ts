@@ -805,19 +805,21 @@ describe("skills-find, SK-17: the GitHub token goes only to the host it belongs 
     mkdirSync(dirs.config, { recursive: true });
     const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
     const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+    type Config = import("../src/setup/wizard.ts").SetupConfig;
+    const baseConfig: Omit<Config, "githubApiBase"> = {
+      version: 1,
+      profile: "default",
+      timezone: "UTC",
+      anthropicApiBase: "http://an.test",
+      repos: [],
+      credentials: { github: true, anthropic: false, anthropicSubscription: false },
+      stateUrl,
+    };
     const rt: RuntimeApp = await composeRuntime({
       env: { FORERUNNER_HOME: home },
       dirs,
-      config: {
-        version: 1,
-        profile: "default",
-        timezone: "UTC",
-        ...(githubApiBase ? { githubApiBase } : {}),
-        anthropicApiBase: "http://an.test",
-        repos: [],
-        credentials: { github: true, anthropic: false, anthropicSubscription: false },
-        stateUrl,
-      },
+      // No API base: a config.json without the key, as readConfig hands it over unfilled.
+      config: githubApiBase ? { ...baseConfig, githubApiBase } : (baseConfig as Config),
       clock,
       stateUrl,
       vault: new MemoryVault({ [SECRET_NAMES.github]: TOKEN }),
