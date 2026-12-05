@@ -712,7 +712,12 @@ there and slower again under load. Such a case waits on the state it needs, as l
 state still moves, with a message that says what it saw, and leaves nothing running when it
 gives up (`sessionOver` and `settle` in `packages/runtime/test/notifications-hear-once.test.ts`:
 on c8c16fb a session still taking steps every 2 to 4 s outlived a fixed 30 s wait, and the
-runtime was closed under it, "sqlite database is closed").
+runtime was closed under it, "sqlite database is closed"). A case that drives a
+`SimulatedClock` does not move it while work timed on that clock runs on real time: it moves
+the clock to the moment the work is due, lets the work finish with the clock still, then moves
+on. On 7a7a9324 the overnight case in `services/cloud-runner/test/runner.integration.test.ts`
+moved the night in half-hour steps while the session ran, and on a busy CI runner the coder's
+run passed its 30-minute run timeout in simulated time (cloud-runner.md, "Tests").
 
 ### Where test temp files go (`testenv/src/test-tmp.ts`)
 
