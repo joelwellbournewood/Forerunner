@@ -4106,7 +4106,7 @@ in the app.
 
 Desktop app run 47484019808 (UI unit tests, windows-latest, on 38a13a69) failed
 real-daemon.test.ts "stop on a session nothing runs (a dead daemon's)" with "timed out waiting
-for the agent to be free (active true, 0 waiting)", then "Timeout terminating forks worker". The
+for the agent to be free (active true, 0 waiting)". The
 case's last Start also runs the ready tasks the describe's earlier cases left: eight runs and
 about 150 git processes. The case took up to 17.5 s on the Windows runner (104 Desktop app runs
 since 2026-11-01, median 9.5 s, longer as cases before it were added; 12.8 s on 54776bf5, the
@@ -4125,6 +4125,18 @@ task, status words and log length, and its waiting starts), fails after 45 s wit
 itself 120 s. A wait for a Start's whole work uses this, not a fixed bound: how long that work
 takes depends on what earlier cases left and on the runner.
 
+The line `[vitest-pool]: Timeout terminating forks worker for test files .../real-daemon.test.ts.`
+at the end of that run's log is not this case's session (an earlier version of this section said
+so). It is a separate message that was there before, and it shows on passing Windows runs too:
+38a13a69's attempt 2 (job 145577416048, all 2213 tests passed), 54776bf5 (job 145505831423) and
+e156a1d1 on 2026-11-29 (job 141478805802); the root unit tests on Windows show it for
+packages/state/test/sqlite.test.ts (CI run 47493468618). What is known: vitest 4.1.12 prints it
+when a forks worker has not exited `teardownTimeout` after its file finished (the default 10 s;
+apps/ui/vitest.config.ts sets none), and it changes neither the result nor the exit code. In the
+three jobs above real-daemon.test.ts was the last file to finish and the line came 10.9 to 15.6 s
+after it; every Windows test log read for this (13) has one such line after the summary, no Linux
+log (5) has it. Why that worker takes so long to exit on Windows is not known.
+
 The plan-figure case "after three samples of a kind at half the guess ..." (W8j-sg-planfigrace)
 had the same kind of wait. It stopped only sessions that read 'running' and then waited with
 `eventually(..., 30_000)`, 6000 fixed polls. Approve and start answers once the scheduler took
@@ -4137,3 +4149,23 @@ polls. The case now gives Stop now to every session of its project in planned, r
 (as `endWhatRuns` does) and waits with `untilAgentFree`: the stop reaches the session (it ends
 'killed', "Stopped by you"), the wait takes under 0.1 s and the case 3.2 to 3.3 s, with or without
 the slow `git` (10 runs each).
+
+Siblings searched (AGENTS.md, "Fixes: failing test, fix, then the siblings"; validation.md):
+- The same fixed `eventually(..., "the agent to be free", 10_000)` is in three more cases: U-043
+  "Start while a session runs ..." (about line 2416; a daemon per case from
+  `composeWithWaitingRun`), "'Starts after the current session' is true at once ..." (about line
+  2518) and "POST /sessions, the Start dialog and the chat refuse it ..." (about line 7125), each
+  on its own daemon with no earlier case's tasks to run. On the Windows runner (54776bf5,
+  38a13a69 and its attempt 2) they take 1.8 to 2.5 s, 1.5 to 2.2 s and 1.2 to 1.8 s, far inside
+  their 2000 polls; left as they are.
+- The `sessionEnds` cases (the helper near line 355, a 30 s `eventually`), U-003 "start session:
+  answers with the session it started ..." and "start session with a note ..." (design §4.6),
+  take 5.3 to 7.4 s and 5.4 to 7.8 s there against the 20 s case limit: read, no change needed
+  now.
+- The plan-figure case's neighbour "Redo while the task's work is being taken out ..." waits for
+  its take-out's merge with `eventually(..., 30_000)`. With the slow `git` the case takes 33.4 s
+  (1.6 to 2.1 s without) but that wait 8.8 s, 1601 of its 6000 polls: the time is in the git
+  work before it; left as it is.
+- The dead-daemon Stop case still depends on the ready tasks the earlier cases of its describe
+  leave, which make its last Start's eight runs. A daemon per case, as W8h-flake-win gave U-043's
+  describe, would end that.
