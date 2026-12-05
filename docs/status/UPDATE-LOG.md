@@ -38,7 +38,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035 and U-037 to U-088 are open; U-036 is won't fix.
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 are open; U-036 is
+  won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
+  `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
 ## Open and fixed, not released
 
@@ -116,6 +118,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-086 | 2026-11-01, owner (test build) | A failed run cannot be looked into in the app: the session's Raw output has only the session's own events, and a run that ended with an empty reply reads "completed". The owner had to export the audit log to see what the coder did. | Each run keeps its steps (model calls with their stop reason, tool calls with allowed or refused, the final reply) under its task; a run that ends with no report and no change says so in words. | open |
 | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
 | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
+| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Chat, planning, the task check, the critic and task runs on the cloud runner load none yet. The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -327,6 +330,117 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-099 Your agents use the skills you switch on, per project and per agent
+
+- **Found:** 2026-11-30, the owner's decision D10 (ADR 0124): "Of course, agents should be able
+  to use skills, and they should be able to use them as we decide and declare." Its addendum
+  asks to "implement them per project and per agent".
+- **Its number:** the fix's commits, its test names, the bench journey and the maintainer docs
+  that quote those names say U-089. U-089 was already taken by a task larger than one session
+  (the owner's D4, ADR 0115; run C's numbers in `docs/status/handoff/NEXT-SESSION.md`), whose
+  entry is not written yet, so this entry is U-099. A search for U-089 finds both.
+- **Cause:** the Extensions page had a Skills group and the data model a `skill` kind, but no run
+  loaded a skill. The Claude Agent SDK was started with `settingSources: []` and no skill option
+  (`agent/sdk.ts`, `provider/claude-code.ts`), the loop driver had no skill tool, no code read a
+  project's `.claude/skills/`, and neither the run token nor the brief had a skills field.
+- **Fix (ADR 0124, `packages/runtime/src/skills/`):** one mechanism on both billing paths, for
+  the task runs of the Forerunner on this computer.
+  - A project's own skills, `.claude/skills/<name>/SKILL.md` on its default branch, are on for
+    every agent of that project at once. They are read from this computer's copy of the
+    repository after one fetch of the default branch, never from a task branch or a pull
+    request. With GitHub out of reach the copy's last fetch is read, but only once Forerunner
+    has reached GitHub since it started: right after a restart with GitHub out of reach, the
+    Extensions page lists none of the project's skills and its runs have none, and nothing says
+    why. A project linked to a folder reads the folder's own `.claude/skills` as it is on disk
+    (whatever branch is checked out there, uncommitted changes included).
+  - The switch and **Use in** are kept in the project's settings by your Forerunner: on a
+    project you share with someone, they change only your own runs.
+  - A task run's skills are read fresh at its start: switched on, **Use in** covering its project
+    and its agent, and held by the session token, at most 20 (`session/executor.ts`
+    `skillsForRun`, `skills/resolve.ts`). The session token holds every skill that is switched on
+    and used in the project by at least one agent when the session starts. So a **Use in**
+    change to a skill the token holds applies from that agent's next run in the same session,
+    while a skill switched on, given its first agent, or merged to the default branch after the
+    session started is left out of that session's runs: each run of an agent it is used in has
+    the line "<name> was switched on after this session started; it is used from the next
+    session." (the same words in all three cases). Unticking an agent does not take the skill
+    from a run that already has it.
+  - The brief lists them under "## Skills you may use" ("none" for a run without one), and the
+    run reads them with Forerunner's own `use_skill` tool, offered only to a run with a skill: a
+    registry tool for the loop driver (API key), the in-process tool server for Claude Code
+    (subscription). Whether a run reads a listed skill is the model's choice. The hooks admit a
+    read only for a skill the run token holds that is still switched on, checked at every call
+    (`skills/tool.ts`); what a run already read stays in its context.
+  - Claude Code loads no skill of its own on any path that starts it: `skills: []`,
+    `settingSources: []`, `disableSkillShellExecution`, `disableBundledSkills` and its `Skill`
+    tool disallowed; task runs also disallow `Agent` and `Task`.
+  - A skill grants nothing: `allowed-tools`, `model` and every other frontmatter key are kept as
+    text, and everything a skill asks for goes through the run's token and the hooks. A file that
+    looks like it holds a key is left out of the skill, and the skill's row on the Extensions
+    page names it.
+  - Extensions: `GET /skills`, `PUT /skills/:key/uses` and `POST /skills/:key/toggle`; the Skills
+    group lists a project's skills under the project with where each comes from (the default
+    branch's commit Forerunner last read), "Used in", a **Use in** editor and the switch, and the
+    header's count includes them. The editor also offers the project manager, the chat and the
+    critic, and "every agent" includes them, but they load no skill yet. A skill that cannot be
+    used (its row says why) is still counted in the header, and its disabled switch still reads
+    **On**.
+  - The session log says which skills a run had and each one it read; a skill left out of a run
+    and a read the hooks refuse are lines in the log too (the ADR's amendment of 2026-12-05). The
+    Run row keeps each skill with its version, and every estimate prices the listing.
+  - The injection suite has a `skill` channel.
+- **Not in this fix:** skills fetched from elsewhere and a skill's own scripts (the skills-find
+  area); skills for chat, planning, the task check and the critic (the skills-agents area), which
+  load none until then. Task runs on the cloud runner load none either: its task executor is
+  built without the skills port (`services/cloud-runner/src/runner.ts`), so their briefs say
+  "none" and the session log has no skills line.
+- **Tests:** one case per billing path in `packages/runtime/test/skills-run.test.ts`, each
+  asserting that the coder lists a and b, the writer c and a run in another project none, and
+  that `use_skill` returns the skill's SKILL.md: "a task run on an API key lists exactly its
+  skills and reads one with use_skill" (the loop driver, which every API key uses, with a
+  scripted stand-in model; no skills case sends an API key to the Messages API stand-in) and "a
+  task run on a Claude subscription lists exactly its skills and reads one with use_skill" (the
+  Agent SDK driver with a stand-in `query` through its `queryImpl` seam, Forerunner's
+  `use_skill` on the tool server). Also: `skills-run.test.ts` (switched on after the session
+  started, a ladder retry, a tampered name, a refused read), `skills-claude-code.test.ts`,
+  `skills-module.test.ts`, `skills-records.test.ts`, `estimates-skills.test.ts`,
+  `token.test.ts` and `brief.test.ts` in `packages/runtime/test`; `apps/ui/test/extensions.test.tsx`
+  ("Skills group"); `apps/ui/test/real-daemon.test.ts` (the repository's skills through the UI's
+  client, a session's coder briefed and the log's lines, a read refused when the skill is not
+  the run's and when it is switched off while the run waits, a skill switched on while the
+  session runs); `apps/ui/test/two-installs.test.ts` (a shared project's skill: one person's
+  switch changes only their own runs); `evals/test/injection.test.ts` (the `skill` channel);
+  `testenv/test/bench-role-player.test.ts`; and the bench journey
+  `scripts/bench/journeys/skills.cjs` (steps 1 to 5 below, except step 4's run by another agent;
+  it ticks Coder again after pressing the switch instead of before). No test covers the cloud
+  runner. Steps 6 and 7 are not walked on the bench; the refused read in step 7 is checked only
+  by `real-daemon.test.ts`, which holds the coder's first model call while it switches the skill
+  off.
+- **Check in the app:**
+  1. Put `.claude/skills/release-notes/SKILL.md` (with `name: release-notes` and a
+     `description` in its frontmatter) on the default branch of a project's repository.
+  2. More → Extensions: under the project's name, "release-notes", "From this project's
+     repository, at <the first 7 characters of the default branch's latest commit>" (it changes
+     with every merge), **On**, "Used in: <project>: every agent".
+  3. Add a task about the release notes and start a session: the session log says "Skills for
+     this run: release-notes (this project's repository, <the same 7 characters>)." and, if the
+     agent reads it (the model decides), "Read the release-notes skill."
+  4. **Use in** → untick Coder → **Save**: the row says "Used in: <project>: every agent but
+     Coder"; the coder's next run names no skill, and a task another agent runs still lists it.
+     Then **Use in** → tick Coder → **Save**: the row says "every agent" again.
+  5. Press **On**: it reads **Off**, and no run that starts after lists the skill.
+  6. Switched on while a session runs: with the skill **Off**, add two coder tasks and start a
+     session; while the first one runs, press **Off** (it reads **On**). The second task lists
+     no skill and its log says "release-notes was switched on after this session started; it
+     is used from the next session."; a session started after that lists it.
+  7. Switched off while a session runs: with the skill **On**, add two coder tasks and start a
+     session; while the first one runs, press **On** (it reads **Off**). The second task lists
+     no skill. A run that listed it and calls `use_skill` for it after the switch gets
+     "release-notes was switched off while this task ran, so it could not be read." in the
+     session log; that moment cannot be timed by hand, so the line is checked by the test
+     above, not here.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-088 Browsers flag the test installer as malware

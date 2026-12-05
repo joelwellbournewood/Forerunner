@@ -70,6 +70,7 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
 | C.5 | PM can propose a new specialist; it goes live only after human approval and passing its eval set. | 3 | done | packages/runtime/test/specialist-approval.test.ts; packages/runtime/test/specialists-cli.test.ts; packages/runtime/test/registry.test.ts; packages/runtime/test/specialist-propose-tool.test.ts; packages/commands/test/specialist.test.ts |
 | C.6 | Sub-agents can spawn sub-agents, capped by depth (default 2) and by the parent's remaining budget. | 1 | done | packages/runtime/test/token.test.ts; packages/runtime/test/executor.test.ts; packages/runtime/test/closeout-executor.test.ts; packages/runtime/test/closeout-sessions.test.ts |
 | C.7 | Solo mode: one principal agent, no peer. Paired mode: two or more peers. | 1 | done | packages/runtime/test/session.test.ts; packages/capabilities/test/phase2-gate.integration.test.ts; packages/runtime/test/closeout-sessions.test.ts |
+| C.8 | Agents use skills as the person decides and declares (the owner's D10, ADR 0124): a skill in a project's repository is on for every agent of that project; trusted skills from elsewhere can be found and added; for each skill the person chooses the agents that use it, per project, and can switch it off; every agent's run lists and reads only the skills switched on for it, on both billing paths, and an agent that starts another gives it only skills it holds itself; a skill grants no tool, path, domain, secret, budget or autonomy. | 6 | in progress | packages/runtime/test/skills-run.test.ts; packages/runtime/test/skills-claude-code.test.ts; packages/runtime/test/skills-module.test.ts; packages/runtime/test/skills-records.test.ts; packages/runtime/test/token.test.ts; apps/ui/test/real-daemon.test.ts; apps/ui/test/two-installs.test.ts (task runs on this computer use a project's repository skills, U-099. Not built yet: finding and adding skills from elsewhere, and skills for chat, planning, the task check, the critic and task runs on the cloud runner) |
 
 ## D. Models: selection, configuration, monitoring
 
@@ -180,7 +181,7 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
 | K.3 | Live session view: readable event stream, current task and specialist, step count, running cost vs cap, escalations highlighted. Raw output behind a toggle. | 1 | done | apps/ui/test/session.test.tsx |
 | K.4 | Inbox: human requests and agent messages, sorted by blocking first. | 2 | done | apps/ui/test/inbox.test.tsx; packages/runtime/test/daemon.test.ts; packages/state/test/suite.ts |
 | K.5 | Memory: separate views for Alice, Bob, Critic and Shared lessons. Search, edit, delete, pin. | 4 | done | packages/runtime/test/loop-memory.test.ts; packages/runtime/test/loop-routes.test.ts; apps/ui/test/memory.test.tsx |
-| K.6 | Extensions panel: every connector, MCP server, skill, specialist, capability and model provider. Status, permissions, cost, version, toggle, remove, add from catalog or URL. | 6 | done | packages/runtime/test/extensions-routes.test.ts; packages/runtime/test/extensions-registry.test.ts; apps/ui/test/extensions.test.tsx |
+| K.6 | Extensions panel: every connector, MCP server, skill, specialist, capability and model provider. Status, permissions, cost, version, toggle, remove, add from catalog or URL. | 6 | done | packages/runtime/test/extensions-routes.test.ts; packages/runtime/test/extensions-registry.test.ts; apps/ui/test/extensions.test.tsx; apps/ui/test/real-daemon.test.ts (a project's repository skills listed under the project with where each is used, Use in and the switch, through GET /skills, PUT /skills/:key/uses and POST /skills/:key/toggle, U-099, ADR 0124) |
 | K.7 | Settings: global, per human, per agent, per project. Every setting shows its scope. | 1 | done | apps/ui/test/settings.test.tsx; packages/runtime/test/daemon.test.ts |
 | K.8 | QoL: command palette, keyboard shortcuts, dark mode, desktop notifications, tray menu, Android app (module R) plus a web fallback for approvals. Active project always shown in the header. | 5 | in progress | apps/ui/test/shell.test.tsx; apps/approvals-web/test/shell.test.tsx; apps/approvals-web/test/app.test.tsx; apps/desktop/src-tauri/src/state.rs; apps/desktop/src-tauri/src/sse.rs; apps/desktop/src-tauri/src/dirs.rs; packages/runtime/test/notifications.test.ts; packages/runtime/test/notifications-channels.test.ts; packages/runtime/test/notifications-wiring.test.ts; services/state-api/test/push.test.ts; apps/ui/test/hotkey.test.tsx; packages/runtime/test/shutdown-route.test.ts and apps/desktop/src-tauri/src/supervisor.rs (tray Quit stops the background service, U-018, ADR 0094) (the Android app clause waits for R.1, R.5 and R.6, BLOCKERS K.8) |
 
@@ -377,14 +378,14 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
 
 ## Counts
 
-Status on 2026-10-31 (counted by `pnpm gates:verify` from the tables above): 213 done, 13 in
-progress, 3 todo of 229.
+Status on 2026-12-05 (counted by `pnpm gates:verify` from the tables above): 213 done, 14 in
+progress, 3 todo of 230.
 
 | Module | Area | Count |
 | --- | --- | --- |
 | A | Projects and onboarding | 6 |
 | B | Tasks, milestones and workflow | 7 |
-| C | Agents and specialists | 7 |
+| C | Agents and specialists | 8 |
 | D | Models: selection, configuration, monitoring | 21 |
 | E | Sessions | 5 |
 | F | Collaboration, messaging and sync | 7 |
@@ -404,4 +405,4 @@ progress, 3 todo of 229.
 | T | Email commands | 14 |
 | U | Data model | 19 |
 | V | Release 1.0 criteria | 9 |
-| **Total** | | **229** |
+| **Total** | | **230** |

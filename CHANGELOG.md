@@ -35,6 +35,18 @@ Problems and their status, released or not, are tracked in
   pairing a phone needs (U-052, U-054, U-055, U-060).
 - Task dependencies can be edited and are shown by name; the Start dialog says which ready task
   waits on what (U-040).
+- **Your agents use the skills you switch on**: a skill in your project's repository
+  (`.claude/skills/` on its default branch) is on for every agent of that project, and on the
+  Extensions page you choose which agents use it (Use in) or switch it off; both are kept by your
+  Forerunner, so on a shared project they change only your own runs. Every task run on this
+  computer, on your Claude subscription or an API key, lists the skills switched on for its
+  project and its agent and can read them through Forerunner. A skill switched on while a
+  session runs is used from the next session, and so is one merged to the default branch or
+  ticked for its first agent then; any other Use in change applies from the agent's next run,
+  and a skill switched off is not read again. The session log says which skills a run had and
+  which it read. A skill grants no tool, path, domain, secret, budget or autonomy. Chat,
+  planning, the task check, the critic and task runs on the cloud runner use no skill yet
+  (U-099, ADR 0124).
 
 ### Changed
 

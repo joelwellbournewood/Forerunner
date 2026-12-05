@@ -2091,21 +2091,25 @@ then the instructions) and any files beside it.
   project's default branch (for example `.claude/skills/release-notes/SKILL.md`). Extensions →
   **Skills** lists it under the project's name at once, "From this project's repository, at
   1a2b3c4", **On**, "Used in: <project>: every agent". Forerunner reads the default branch only:
-  never a task's branch, a pull request that is not merged, or a fork. A change you merge is used
-  from the next task that starts. A project that is a folder on this computer reads the folder's
-  own `.claude/skills`.
+  never a task's branch, a pull request that is not merged, or a fork. A change you merge to a
+  skill is used from the next task that starts; a new skill merged while a session runs is used
+  from the next session. A project that is a folder on this computer reads the folder's own
+  `.claude/skills` as it is on disk, whatever branch is checked out there.
 - **Which agents.** **Use in** opens the agents: untick one and its next task does not have the
   skill ("Used in: <project>: every agent but Coder"). The switch turns the skill off for every
   agent: no task reads it from then on, a running task included (what it already read stays in
   its work). A skill you switch on while a session runs is used from the next session; the
-  session log says so.
+  session log says so. **Use in** and the switch are kept by your Forerunner: on a project you
+  share, they change only your own tasks. The project manager, the chat and the critic are in
+  the **Use in** list, but they use no skill yet.
 - **What you see in a session.** When a task starts with skills, the session log says which:
   "Skills for this run: release-notes (this project's repository, 1a2b3c4)." Each time the agent
   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current
   task card say which and why: "release-notes was switched off while this task ran, so it could
   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
   switched on after the session started is said too: "release-notes was switched on after this
-  session started; it is used from the next session."
+  session started; it is used from the next session." The same words are used for a skill merged,
+  or ticked for its first agent, after the session started.
 - **What a skill can do.** Nothing on its own. It is your instructions, so your agent follows it
   as you wrote it, but every action still goes through what the task may do: a skill cannot give
   a tool, a website, a password, money or autonomy, and anything that needs your OK still asks
@@ -2114,7 +2118,10 @@ then the instructions) and any files beside it.
   this computer or in your Claude account.
 - **Money.** A task's list of skills is part of its estimate and of the Start dialog's figure.
   Reading a skill is part of the task's own budget; there is no extra charge.
-- **For now** only tasks use skills. Chat, planning and the review of a task's work use none yet.
+- **For now** only tasks on this computer use skills. Chat, planning, the review of a task's work
+  and tasks your cloud runner runs use none yet. If Forerunner starts while GitHub cannot be
+  reached, a repository's skills are not listed and its tasks have none until GitHub answers
+  again; nothing says so.
 
 ## Your agent's name
 

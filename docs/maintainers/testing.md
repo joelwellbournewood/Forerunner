@@ -4017,7 +4017,7 @@ in the app.
   `testenv/test/bench-role-player.test.ts` "skills-run, wave 8: the stand-in reads the skill
   its task names".
 - **The skills journey** (`scripts/bench/journeys/skills.cjs <bench> <label> [--repo
-  bench/seeded]`, U-089's "Check in the app" on `--provider bench`): it pushes
+  bench/seeded]`, U-099's "Check in the app" on `--provider bench`): it pushes
   `.claude/skills/release-notes/SKILL.md` to the stand-in GitHub's default branch, makes a project
   on that repository, checks the Extensions page lists release-notes under the project, on for
   every agent, runs a coder task and reads the session log ("Skills for this run: release-notes
