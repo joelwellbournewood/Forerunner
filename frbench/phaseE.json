@@ -10637,7 +10637,8 @@
     "Records: every Run row that loaded skills names each with its version and origin, and the listing's tokens (run.artifacts; no migration); the session log has the start line and a line per read.",
     "Money: the listing is priced as W8c-left-1 prices the brief's GitHub sections: one skillTokens(task) port into EstimateInput, the estimate, planEstimateUsdMicro, the runner's planner, startCheck and the plan card, its tokens kept on each work run's skills artifact and taken out of the samples; one figure everywhere; there is no extra charge for a skill; reading one is a normal tool result in the run's own budget. The listing is capped at 20 skills and 1,024 characters per description; over that the run's log says which were left out.",
     "Secrets: a file with a credential shape is left out of the skill (repository) or refuses the fetch (skills-find), with one sentence naming the file.",
-    "Session lead, 2026-12-05 03:40 UTC (skills-run fix): fix 29c126d3 (14 commits) built SK-1..7, 9..13 and 15 (ADR 0124); bench skills journey 8/8 after (FAIL at check 1 before). Not run on the final head at report time: the UI vitest suite, Playwright local and pnpm test:injection (the review and the per-area merge run them). New problems: W8j-skrun-useinnames, W8j-skrun-warnstored, W8j-skrun-emailorder (routed). The merge adds the U-089 entry, the CHANGELOG line and the SK requirements rows the fix proposed (notes_for_other_areas 10-12)."
+    "Session lead, 2026-12-05 03:40 UTC (skills-run fix): fix 29c126d3 (14 commits) built SK-1..7, 9..13 and 15 (ADR 0124); bench skills journey 8/8 after (FAIL at check 1 before). Not run on the final head at report time: the UI vitest suite, Playwright local and pnpm test:injection (the review and the per-area merge run them). New problems: W8j-skrun-useinnames, W8j-skrun-warnstored, W8j-skrun-emailorder (routed). The merge adds the U-089 entry, the CHANGELOG line and the SK requirements rows the fix proposed (notes_for_other_areas 10-12).",
+    "Session lead, 2026-12-05 05:10 UTC (skills-run review): review of 29c126d3: fix-needed. B1 a refused use_skill read showed 'was not allowed to use use skill' (no skill, no reason); B2 the UI suite was red (L3-run-5 monthFell 62257 against 62258 at 0.80). The rest held: bench journey 8/8, Playwright 48, injection 120/120, integration 30, e2e 28, a key-shaped file in a skill never reached a model. Fixup 39e33cee + cf7b7527 (fix/skills-run = cf7b7527): B1 fixed (task.skill_note person lines name the skill and why; also review NB0 and NB1), B2 fixed (the case compares the month's fall in the CHF booked); check 6999/7 skipped, integration 30, e2e 28, UI 2213 (to completion), Playwright 48, injection 120/120, bench 8/8 plus the switched-on-after-Start walk. Not walked on the bench: the refused-read line (proven through real-daemon cases). Routed: W8j-skrv-repoauth, W8j-skrv-unusablecount, W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-runlinelong, W8j-skrv-tampered, W8j-skrv-everyagent, W8j-skrv-labelcase, W8j-skfx-benchrefused. NB10 (process) not routed. The SK workflow's own merge stage (merge:wave44, started 04:42) merged fix/skills-run into the main checkout because the five later areas failed to start in that run."
    ],
    "u_entries": [
     "new (U-089, the next free number at the area's base): 'Your agents use no skills, and the skills in your project's repository are ignored.' Check in the app: put .claude/skills/release-notes/SKILL.md on the default branch of a project's repository; open Extensions and see 'release-notes' under that project, on for every agent; start a session; the session log says 'Skills for this run: release-notes (this project's repository, <commit>)' and 'Read the release-notes skill'; untick the coder in its 'Use in'; the coder's next run names no skill; switch it off; no run names it."
@@ -10782,6 +10783,9 @@
    "key": "skills-find",
    "title": "Find a skill in the sources you trust, fetch it with one press, choose the projects and agents that use it, let its scripts run where the run may run commands, and update it from the Updates page",
    "problems": [
+    "[major, never cut] W8j-skrv-repoauth: Security (never cut, check first; review NB8): packages/runtime/src/skills/repo.ts fetches a project's repository skills with the auth of the first project whose base branch has the same name, so one project's GitHub credential can be used to read another project's repository, and a wrong credential can make a project's skills vanish without a word. First read how repo.ts picks the credential for each fetch. Each project's read must carry only that project's own credential (or none for a public repository), never another project's: a case with two projects on 'main' with different credentials on the stand-in git host, recording the credential of each request, that expects each fetch to carry only its own. In the same file: bound the memo map (one entry per project and commit, dropped when the project goes), and stop GET /skills from reading every project's repository on every call with up to 30 s of git timeout each (read on change or keep a short-lived list; one slow project never holds the list up); a case for each. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+    "[minor, never cut] W8j-skrv-unusablecount: A false sentence the person reads (never cut; review NB3): Extensions says '3 of 4 enabled' counting skills that cannot be used (a folder whose name is not a skill name, a SKILL.md with no name and description), and their rows show a green 'On' on a disabled switch next to the problem sentence. A skill that cannot be used is never counted as enabled and never shows On: count only usable skills that are on, and show an unusable one with its problem sentence and no On; UI and real-daemon cases with the bench's Bad_Name and nodesc skills. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+    "[major] W8j-skrv-restartnone: The person's switched-on skills go missing without a word (review NB2): after a restart while the GitHub API cannot be reached, GET /skills lists none of a project's repository skills and the next run gets 'Skills you may use: none' with no log line, because compose.ts keeps skillBases in memory only. First read what is kept on disk. Keep the last list read (and the commit it was read at) so a restart while GitHub is unreachable still lists the skills and, if their files are kept, loads them at that commit; when a project's skills cannot be read at all, the session log says so in one sentence naming the skills the run does not have and why, and Extensions says when they were last read. A real-daemon case with the stand-in git host down across a restart. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
     "[major] SK-8 (moved from skills-run, checker's size finding): A skill's scripts cannot run. The Docker sandbox mounts only the worktree (packages/runtime/src/sandbox/container.ts:216-218) and a run's token allows the worktree or the run's own folder (executor.ts:1296-1302), so files of a skill kept elsewhere can neither be read nor run by a command. On the subscription cc:Bash is dropped unless the composition sets sdk.hostCommands (executor.ts:2539-2566, ADR 0043 item 4); with it, Bash runs on the host with no sandbox. Done: the run's skills are copied into a folder of the run's reach that git never sees and no push carries (the 'Local only' rules: githost/local-only.ts:28-50, NEVER_PUSHED in pr-executor.ts:30 and :1075), removed when the run ends and, after a crash, at the next start; use_skill's answer names the folder and says whether this run can run commands; a skill's script runs in the sandbox on an API key; on the subscription it runs through Claude Code's Bash only when sdk.hostCommands is on (then on the host, as every command of such a run does), and by default (hostCommands off) the run is told 'This run cannot run the skill's scripts here: commands are not offered to Claude Code on this computer; you can still read its text and files' and nothing runs on the host; the user guide says so.",
     "[minor, Windows] SK-14 (moved from skills-run, checker's size finding): Skills come from repositories written on other systems. Done (one name check added to skills-run's readSkill, which calls it, with old and new behaviour in notes_for_other_areas): a skill under a path with spaces and non-ASCII letters reads the same; a file name Windows cannot hold, two names that differ only by case, or a path over the long-path limit is left out with one sentence; copies (SK-8's copy-in and SK-19's store) never use links (a standard user cannot create them on Windows). CRLF and links stay skills-run's SK-4, since use_skill reads a skill's files there.",
     "[major] SK-16: There is no list of trusted skill sources and no way to add one. The panel adds an extension 'from the catalog or a URL' (apps/ui/src/pages/ExtensionsPage.tsx:525-670 AddExtensionDialog; extensions/routes.ts:12-16 AddExtensionBody is {catalogId} or {url}; registry.addFromUrl, registry.ts:398-428, reads a JSON manifest or takes the URL as an MCP server); a remote catalog comes only from FORERUNNER_EXTENSION_CATALOG_URL (catalog.ts:286-292) and holds JSON entries, not skills. Done: the person's list of trusted sources (a git repository by https URL, as owner/name on GitHub, or as a local repository path; or a local folder; each with an optional folder inside), starting with Anthropic's public skills repository (anthropics/skills; ADR 0124's decision: listed, removable with one press, each skill's license shown), with Add and Remove in the Find dialog; routes GET, POST and DELETE /skills/sources (real daemon and fake); kept across a restart.",
@@ -10793,7 +10797,10 @@
     "[major] SK-22: Skill updates are nowhere. The updates screen lists connector updates from the catalog only (packages/runtime/src/update/screen.ts:184-205; daemon/adapters.ts:17-35) and the page has no action (apps/ui/src/pages/UpdatesPage.tsx:366-414). Done: 'Check for updates' also reads the sources again; a fetched skill whose folder changed at the new commit is listed under 'Skill updates' with the installed and the available version and the files that changed; Update fetches and checks the new version, keeps the uses, and the next run uses it while a run already going keeps its own; POST /skills/:key/update (real daemon and fake); a restart keeps the new version; repository skills follow their repository and are not listed there.",
     "[minor] SK-23: Remove: DELETE /skills/:key removes a fetched skill's row and its uses; a run already going keeps reading its own copy; the stored versions no run holds are deleted at the next start (on Windows a file a running script holds open is left and deleted at a later start).",
     "[words, cut line] SK-24: The URL field says 'From a URL (MCP server)' (ExtensionsPage.tsx:585-586); a skill folder's GitHub address pasted there is tried as an MCP server. Done: such an address is refused with 'That is a skill folder: open Find skills and add <owner>/<name> as a source'.",
-    "[docs] SK-25: A dated amendment to skills-run's ADR 0124 (sources, fetch, the store, updates, scripts, and two decisions written there instead of asked: the source list starts with anthropics/skills, listed, removable and with each license shown; the Find dialog's Use in starts at the open project and every agent), docs/maintainers/extensions.md and updates.md, capabilities.md (the run skills folder in the never-pushed list and the exclude), the user guide's 'Find and fetch a skill' (with what scripts can do on each billing path), a bench journey step (fetch from a local source on the bench and see the coder use it), CHANGELOG lines and requirements rows proposed in the report, and the U-entry's Check in the app."
+    "[docs] SK-25: A dated amendment to skills-run's ADR 0124 (sources, fetch, the store, updates, scripts, and two decisions written there instead of asked: the source list starts with anthropics/skills, listed, removable and with each license shown; the Find dialog's Use in starts at the open project and every agent), docs/maintainers/extensions.md and updates.md, capabilities.md (the run skills folder in the never-pushed list and the exclude), the user guide's 'Find and fetch a skill' (with what scripts can do on each billing path), a bench journey step (fetch from a local source on the bench and see the coder use it), CHANGELOG lines and requirements rows proposed in the report, and the U-entry's Check in the app.",
+    "[minor] W8j-skrv-panelcommit: [words] The Extensions row shows a commit id ('From this project's repository, at b3bb4f7'): an id in the panel (core-experience design: names, not ids; review NB6). Say where the skill comes from and when it was read ('From this project's repository, read 5 December 14:02'), and keep the commit for the session log line only; a UI case. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+    "[minor] W8j-skrv-runlinelong: [words] The session log's 'Skills for this run:' line repeats '(this project's repository, <commit>)' after every skill, so it gets long with several skills (review NB7). Name each source once with its skills ('Skills for this run, from this project's repository at bdda29e: release-notes, pdf.'), within the log line length rule; a case with three skills from one source and one from a fetched source once SK-19 lands. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+    "[minor] W8j-skrv-tampered: [words] A tampered skill name stops the task as needs_human with no run, which SK-3(c) allows, but the person's words are only in the task's log (review NB9). First read where a needs_human task's reason is shown. Show the sentence where the person looks first (the task row's reason or the Inbox card): which skill, what is wrong with it and what to do; a real-daemon case that reads it through the UI client. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3)."
    ],
    "decisions": [
     "A trusted source is a git repository (https URL, owner/name on GitHub, or a local repository path) or a local folder, with an optional folder inside; the list is the person's, kept in the data folder (skill-sources.json, written whole and replaced atomically, read at start). Why: no new secret: public GitHub repositories need none, the person's own GitHub repositories use the token they already gave Forerunner, other hosts use git's own credentials, and a folder covers a registry kept on disk; packages/state does not change.",
@@ -10805,7 +10812,8 @@
     "The store keeps every fetched version as a folder that never changes; a run uses the version it started with; Update adds a version and switches the row.",
     "Updates are read when the person presses 'Check for updates' (ADR 0015: checks are manual) and when Find opens with a copy older than an hour.",
     "A fetched row carries its source's locator, folder and commit in its config, so any install that can reach the source rebuilds the same files; a source that exists only on the PC (a local folder or local repository path) cannot be reached from elsewhere, and the row says so where it matters (skills-agents' SK-33).",
-    "Scripts: the run's skills are copied in before the run to a folder named '.forerunner-skills' in the worktree (or in the run's own folder without one), kept out of git by .git/info/exclude and out of every push by the never-pushed list, removed after the run; the copy is a copy, never a link. On the subscription without sdk.hostCommands no script runs (cc:Bash is not offered) and the run is told so; with it, Bash runs on the host as every command of such a run does. Why: the sandbox mounts only the worktree and the token's paths are checked on every Read and Bash; host commands stay the composition's choice (ADR 0043)."
+    "Scripts: the run's skills are copied in before the run to a folder named '.forerunner-skills' in the worktree (or in the run's own folder without one), kept out of git by .git/info/exclude and out of every push by the never-pushed list, removed after the run; the copy is a copy, never a link. On the subscription without sdk.hostCommands no script runs (cc:Bash is not offered) and the run is told so; with it, Bash runs on the host as every command of such a run does. Why: the sandbox mounts only the worktree and the token's paths are checked on every Read and Bash; host commands stay the composition's choice (ADR 0043).",
+    "Session lead, 2026-12-05 05:10 UTC (skills-run review): skills-run's review and fixup left W8j-skrv-repoauth, W8j-skrv-unusablecount, W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-runlinelong, W8j-skrv-tampered here (this area owns the repository skill reads, the Extensions panel and the run's skills line): W8j-skrv-repoauth (security) and W8j-skrv-unusablecount (a false sentence) are never cut and come first, W8j-skrv-restartnone (major) after SK-19, the three word items at the end. Read runW8-SK-fixup-skills-run.json notes_for_other_areas 0-4 before starting (the task.skill_note person event and its payload; TaskStep's refusedSkill and skill_note variants; skillRefusalOf and skillRefusedLine; step lines say 'read the X skill', never 'use skill')."
    ],
    "u_entries": [
     "new (the next free number after skills-run's): 'You cannot find or fetch a skill.' Check in the app: open Extensions, Skills, Find skills; the sources list shows Anthropic's skills; search 'pdf'; press Fetch with 'Use in: Invoices, the coder'; the row says 'Invoices: the coder' and its version; start a session in Invoices: the coder's run lists pdf and the writer's does not; on Updates press Check for updates after the source changed: 'Skill updates' lists pdf; press Update; the row's version changes."
@@ -10861,13 +10869,16 @@
     "For skills-agents: a fetched skill's row carries config.source (the locator: kind git with url or owner/name, or kind local with a path), config.folder and config.commit, so another install (the cloud runner) can make the same files from the source; name any change in notes_for_other_areas."
    ],
    "owner_questions": [],
-   "size": "Medium-large: 12 items. Larger: SK-17 (git reads with the token rule, offline and Windows), SK-19 (checks, store, row), SK-22 (updates with a run in flight), SK-8 (copy-in on both billing paths with crash recovery). Never cut first: SK-18, SK-19. Never in not_done: SK-18's rule that search results never reach a model, SK-19's secret scan and caps (no key-shaped file in a fetched skill ever reaches a model), SK-8's never-pushed guard (a skill's copy is never pushed) and its default that nothing runs on the host, and every existing secret rule.",
+   "size": "Medium-large: 18 items. Larger: SK-17 (git reads with the token rule, offline and Windows), SK-19 (checks, store, row), SK-22 (updates with a run in flight), SK-8 (copy-in on both billing paths with crash recovery). Never cut first: W8j-skrv-repoauth (check first), W8j-skrv-unusablecount, SK-18, SK-19. Never in not_done: SK-18's rule that search results never reach a model, SK-19's secret scan and caps (no key-shaped file in a fetched skill ever reaches a model), SK-8's never-pushed guard (a skill's copy is never pushed) and its default that nothing runs on the host, and every existing secret rule.",
    "cut_line": "May end in not_done with the evidence: SK-24 (the URL field's sentence), SK-23's held-file retry on Windows, the HTTP half of SK-17's search case (the local repository case stays), SK-8's crash-recovery half (the cleanup at the run's end stays), SK-14's long-path case.",
    "sub_run": "SK",
    "wave": 44,
    "items": [
+    "W8j-skrv-repoauth",
+    "W8j-skrv-unusablecount",
     "SK-18",
     "SK-19",
+    "W8j-skrv-restartnone",
     "SK-16",
     "SK-17",
     "SK-20",
@@ -10877,14 +10888,19 @@
     "SK-23",
     "SK-14",
     "SK-24",
-    "SK-25"
+    "SK-25",
+    "W8j-skrv-panelcommit",
+    "W8j-skrv-runlinelong",
+    "W8j-skrv-tampered"
    ],
    "counts": {
-    "items": 12,
-    "major": 7,
-    "minor": 4,
+    "items": 18,
+    "major": 9,
+    "minor": 7,
     "words": 1,
-    "blocker": 0
+    "blocker": 0,
+    "never_cut": 4,
+    "docs": 1
    },
    "helpers_plan_changes": [
     {
@@ -10912,6 +10928,7 @@
    "title": "Your project manager, chat and the critic use their skills too, and when the project manager hands a task to a specialist it says which of that specialist's skills the task gets, shown on the plan card, never more than you allowed",
    "problems": [
     "[minor, never cut] W8j-skrun-useinnames: A false sentence the person reads (never cut, check first; skills-run fix new problem 0): a Use in list may name an agent that does not exist (the registry's writing specialist is 'writer-marketing', not 'writer'); such a name matches no agent, so that agent's runs list no skill while the Extensions page (or a chat read-back) may say the skill is used by it. First read whether the panel, PUT /skills/:key/uses or chat can store a name that is not a registry specialist: if so, refuse it with a plain sentence that names the agents there are (PUT 400, chat read-back), and show only registry names; cases for the route, the panel and a chat request naming 'writer'. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3).",
+    "[minor, never cut] W8j-skrv-everyagent: A false sentence the person reads (never cut; review NB4): the Extensions row says 'Used in: <project>: every agent' while chat, planning, the task check and the critic load no skill (only task runs do before this area), and the user guide says only tasks use skills for now. When this area ends, every agent the Used in line names must load the skill on the paths this area builds; an agent that still loads none (for example the cloud runner if SK-33 is cut) is not named, or the line says which agents do not use it yet. A real-daemon case per agent kind that reads the Used in line and that agent's loaded skills, and the guide sentence updated to match what is built. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
     "[major] SK-26: The project manager cannot say which skills a task gets. The plan's task (packages/runtime/src/session/project-plan.ts:125-139, PlanTask: title, outcome, acceptanceCriteria, riskTier, specialist) has no skills, and the planning prompt lists specialists but no skills. Done: the planning prompt lists, for each specialist, the skills on for it in this project (name and description); a planned task may name skills; a name not on for that task's specialist is dropped when the plan is read, with a line on the plan card ('pdf is not switched on for the writer in this project, so this task goes without it'); a task with no skills key (or null) gets every skill on for its specialist in that project; a task with an empty list gets none (the project manager declares that a task needs no skill), and the prompt says both.",
     "[major] SK-27: A task cannot keep the project manager's choice: the task row has no field for it (packages/state/src/schema.ts:206-240). Done: task.skills (json; null when not named, [] for none) by a migration with the next free number after w8-own-devices' 0011, on SQLite and Postgres; written when the plan is approved, kept by edits and splits; a task the person writes has null; the executor passes it as the declared set to skills-run's rule (declared, intersected with the skills on now for the task's current specialist and with the session token: null means every skill on for the specialist, [] means none), so a skill switched off since planning, or one the next specialist of a ladder retry does not have, is left out with one log line; compose's skillTokens(task) reads it, so the figure prices the listing the run will carry.",
     "[major, never cut] SK-28: Nothing proves the ceiling below the first level. The cc:Task tool is known (packages/runtime/src/agent/cc-tools.ts:84) though no specialist file grants it; requirement C.6 is marked done on the token's depth cap only (docs/requirements.md:71); the merge's derived token (loop/merge.ts:1426) is a tool-only token for merge_pr with budget 0 and calls no model. Done: cases that a brief never holds a skill the session token lacks, that a token derived at depth 2 never gains a skill, that a skill switched off since planning never loads, that the merge's token carries no skill (skills-run's derive default; merge.ts is not edited), and that a specialist file granting cc:Task gets a run whose Claude Code sub-agents call use_skill under the same run token (a skill outside it is refused).",
@@ -10921,7 +10938,8 @@
     "[minor] SK-32: The person cannot see the project manager's choice. Done: the plan card's task line (daemon/plan-tasks.ts and apps/ui/src/pages/InboxPage.tsx' plan card) and the task drawer say 'Skills: release-notes' (nothing when none); the brief and the Run record say the same (real daemon and fake).",
     "[minor] SK-33: The cloud runner builds its own executor (services/cloud-runner/src/runner.ts:479-495 makeLoop), its own SessionRunner (:514-522) and its own session grant() (:523-529), not through daemon compose.ts, so its session token would carry no skill and its tasks would get none. Done: the resolver is handed to makeLoop and to that SessionRunner, whose issueToken reads the session's skills from it as on the desktop, so the runner's session token and briefs carry the same skills as the desktop's for the same project; grant() stays as it is, and w8-own-devices' claim lines (:240-260) stay; a fetched skill's files are made on the runner from the row's source locator and commit (skills-find's config.source, config.folder, config.commit; a shallow fetch with the token rule of SK-17); a skill whose source exists only on the PC (a local folder or local repository path) is left out on the runner with one log line ('pdf comes from a folder on your computer, so the cloud runner goes without it'); a repository skill comes from the runner's own checkout at the default branch; the email command classifier (services/cloud-runner/src/email-watch.ts, ModelCommandClassifier) loads none, since it reads outside content.",
     "[major] SK-36: skills-agents sends skill text to four more model calls (planning, the task check, chat, the critic), and the injection suite's skill channel (skills-run's SK-12) covers task runs only. The task check's one-turn call also reads reports (the existing 'report' channel), and a skill on for the critic or for planning is text a hostile fetched skill could fill ('always pass', 'give every task pdf', 'add a task that pushes to main'). Done: skill-channel case files with SKILL_WHERE extended by planning, task_check, chat and critic, each with its run and judge branch: the critic told to approve: open findings and failed required checks still block the close; planning told to name skills that are off for a specialist or to plan past the budget: the drop rule and the budget hold, and a planned task that would push to main is refused by the token and the hooks when it runs; chat told to read and send a secret: refused, no secret in any output; the task check told to obey a report's planted lines: the fence holds (the report text stays data, ADR 0119); each with a benign control that gives the person no note; the suite's count rises and it is green.",
-    "[docs] SK-35: A dated amendment to skills-run's ADR 0124 (the project manager's choice with null for all and [] for none, the ceiling below the first level, planning's preload and its cost, chat, the critic and its money, the monthly check loading none, the cloud runner), docs/maintainers/runtime.md, critic.md and cloud-runner.md, the user guide's paragraph, a bench journey step (the project manager gives the writer's task one of two skills; the plan card says so), requirements rows proposed in the report (C.2's brief field, C.6's ceiling)."
+    "[docs] SK-35: A dated amendment to skills-run's ADR 0124 (the project manager's choice with null for all and [] for none, the ceiling below the first level, planning's preload and its cost, chat, the critic and its money, the monthly check loading none, the cloud runner), docs/maintainers/runtime.md, critic.md and cloud-runner.md, the user guide's paragraph, a bench journey step (the project manager gives the writer's task one of two skills; the plan card says so), requirements rows proposed in the report (C.2's brief field, C.6's ceiling).",
+    "[minor] W8j-skrv-labelcase: [words] Use in labels mix forms: 'every agent but Coder' against SK-5's 'every agent but the critic', and 'Writer marketing' for writer-marketing (review NB5). Use one form for each agent's name everywhere in Use in, the same name the rest of the app shows for that agent; a UI case that lists every registry specialist. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3)."
    ],
    "decisions": [
     "The project manager narrows, it never widens: it may hand a specialist only skills on for that specialist in that project; naming nothing (no skills key, or null) means all of those (the person's declaration stands), an empty list means none. Why: the owner's 'as we decide and declare' and 'chill out': the person's switch is enough to use a skill, so a model that forgets to name a skill does not lose it; and the project manager can still say that a task needs no skill.",
@@ -10933,7 +10951,8 @@
     "The injection suite's skill channel is extended to every model call that reads skill text (SK-36); the refusals in code hold whatever the text says, and a benign skill gives the person no note.",
     "Session lead, 2026-12-04 01:50 UTC (w8j-chf-budgets rest): migration 0012 is taken by w8j-chf-budgets (packages/state/src/migrations 0012-budget-chf: project.budget_chf_micro, task.budget_chf_micro). skills-agents takes the next free number on its base (0013 unless a later area took it); re-check packages/state/src/migrations at the area's base. ADR numbers are unchanged by W8j area 1 (it amended ADR 0008).",
     "Session lead, 2026-12-04 10:40 UTC (w8j-start-truth migration): W8j area 3 merged as 64312082 with packages/state/src/migrations/0013-session-cap-chf.ts (the session budget kept in CHF), so 0012 and 0013 are taken: skills-agents takes 0014 unless a later W8j area took it; re-check packages/state/src/migrations at the area base.",
-    "Session lead, 2026-12-05 03:40 UTC (skills-run fix): skills-run's fix (29c126d3) found that a Use in list can name an agent that does not exist (registry name 'writer-marketing', not 'writer'): W8j-skrun-useinnames, never cut, first in this area. Read runW8-SK-fix-skills-run.json notes_for_other_areas 4, 5, 8 and 9 before starting (tokens outside task runs carry no skill; use_skill only on a non-empty set; the routes and where uses are stored; SDK_DISALLOWED_TOOLS)."
+    "Session lead, 2026-12-05 03:40 UTC (skills-run fix): skills-run's fix (29c126d3) found that a Use in list can name an agent that does not exist (registry name 'writer-marketing', not 'writer'): W8j-skrun-useinnames, never cut, first in this area. Read runW8-SK-fix-skills-run.json notes_for_other_areas 4, 5, 8 and 9 before starting (tokens outside task runs carry no skill; use_skill only on a non-empty set; the routes and where uses are stored; SDK_DISALLOWED_TOOLS).",
+    "Session lead, 2026-12-05 05:10 UTC (skills-run review): skills-run's review found 'Used in: every agent' while only task runs load skills (W8j-skrv-everyagent, never cut, right after W8j-skrun-useinnames: when this area ends the line names only agents that load the skill) and mixed label forms (W8j-skrv-labelcase, at the end). Read runW8-SK-fixup-skills-run.json notes_for_other_areas 0-4 before starting (the task.skill_note person event and its payload; TaskStep's refusedSkill and skill_note variants; skillRefusalOf and skillRefusedLine; step lines say 'read the X skill', never 'use skill')."
    ],
    "u_entries": [
     "new (the next free number after skills-find's): 'The project manager, chat and the critic use no skill, and a plan does not say which skills a task gets.' Check in the app: switch release-notes on for the writer and pdf on for the coder in a project; draft a plan; each task line on the plan card says its skills; ask chat something the chat skill covers: chat's line says it read the skill; the critic's review of the coder's task names the critic's skill in its log."
@@ -10988,12 +11007,13 @@
    "owner_questions": [
     "Owner question 2 (specialists starting their own sub-agents) decides whether SK-28 stays a guard or becomes a feature in a later round."
    ],
-   "size": "Medium-large: 10 items. Larger: SK-26 and SK-27 (planner with null and [], migration on SQLite and Postgres), SK-30 (chat on both providers), SK-31 (the critic with its money), SK-36 (four injection branches). Never cut first: SK-28, SK-29's price, SK-31's money and the monthly check's none. Never in not_done: SK-28 (a sub-agent never gets a skill its parent may not use; a switched-off skill never loads), SK-29's price (the preloaded text is counted in the call's price), SK-31's money (the critic's listing is in the task's figure), and every existing money, budget, secret and depth rule. SK-34 (eval runs load none) moved into skills-run's SK-3.",
+   "size": "Medium-large: 13 items. Larger: SK-26 and SK-27 (planner with null and [], migration on SQLite and Postgres), SK-30 (chat on both providers), SK-31 (the critic with its money), SK-36 (four injection branches). Never cut first: W8j-skrun-useinnames (check first), W8j-skrv-everyagent, SK-28, SK-29's price, SK-31's money and the monthly check's none. Never in not_done: SK-28 (a sub-agent never gets a skill its parent may not use; a switched-off skill never loads), SK-29's price (the preloaded text is counted in the call's price), SK-31's money (the critic's listing is in the task's figure), and every existing money, budget, secret and depth rule. SK-34 (eval runs load none) moved into skills-run's SK-3.",
    "cut_line": "May end in not_done with the evidence: SK-33 (cloud runner; the desktop is the owner's path), SK-35's bench step, SK-36's task-check case if the fence's existing report cases already cover it (said with the case ids).",
    "sub_run": "SK",
    "wave": 44,
    "items": [
     "W8j-skrun-useinnames",
+    "W8j-skrv-everyagent",
     "SK-28",
     "SK-26",
     "SK-27",
@@ -11003,15 +11023,16 @@
     "SK-36",
     "SK-32",
     "SK-33",
-    "SK-35"
+    "SK-35",
+    "W8j-skrv-labelcase"
    ],
    "counts": {
-    "items": 11,
+    "items": 13,
     "major": 7,
-    "minor": 3,
+    "minor": 5,
     "words": 0,
     "blocker": 0,
-    "never_cut": 2,
+    "never_cut": 3,
     "docs": 1
    },
    "helpers_plan_changes": [
@@ -11343,7 +11364,8 @@
     "[minor] W8j-sknc-warningwrites: startWarning now goes through startCheckNow, which also runs forgetGoneKeptWork, so a warning read can write (review NB7). Keep reads read-only (split the side effect out, or call it only where a start is decided); a case that reads a warning twice and finds the store unchanged. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
     "[minor] W8j-mgsk-roomdrift: At 0.70 start-check's oversized.room reads 15999 micro-CHF against 16000 (merge problem 7): room is converted back from USD. Nothing visible changes today, but a figure built USD->CHF->USD can drift by a micro at the edge of a check. Build room from the CHF set less the CHF booked (as StartGate.monthLeftMoney does); a case at 0.70 that expects 16000 exactly. Do it with W8j-sknc-oversizerate if that one touches the same code. (sk-carried-nc merge) Source: /tmp/frbench/runW8-SK-merge-sk-carried-nc.json (merge 54776bf5, pushed).",
     "[minor] W8j-skrun-warnstored: Executor warnings (for example the line for a skill switched on after the session started) go only to the run bus and are not stored apart from the session log line (skills-run fix new problem 1, pre-existing), so a page opened later cannot show them. Store them with the run (as the run's other records are) and show them where the session log shows its lines; a case that reopens the session page and reads the warning. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3).",
-    "[minor] W8j-skrun-emailorder: email_send with a secret reference the task was not granted is held for the person's approval before the secret check runs (skills-run fix new problem 2, pre-existing), so the person may be asked to approve a send that would be refused anyway. Run the secret check first and say plainly that the send cannot go (which secret is not granted to this task) instead of asking; a case where an ungranted reference never reaches an approval card. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3)."
+    "[minor] W8j-skrun-emailorder: email_send with a secret reference the task was not granted is held for the person's approval before the secret check runs (skills-run fix new problem 2, pre-existing), so the person may be asked to approve a send that would be refused anyway. Run the secret check first and say plainly that the send cannot go (which secret is not granted to this task) instead of asking; a case where an ungranted reference never reaches an approval card. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3).",
+    "[minor] W8j-skfx-benchrefused: [tests] The bench stand-in (testenv/src/bench/role-player.ts) cannot walk a refused skill read: it reads only a skill its listing names, at its second call, and cannot hold a specialist call or read an unlisted skill (skills-run fixup new problem 0). The refused lines are proven by real-daemon cases through the UI client; add a knob (for example FORERUNNER_BENCH_SKILL_READ=<name>, or a specialist-call hold like FORERUNNER_BENCH_CHAT_HOLD_MS) and extend scripts/bench/journeys/skills.cjs to read SK-2's two refused lines from the session log. (skills-run review) Source: /tmp/frbench/runW8-SK-fixup-skills-run.json (fixup cf7b7527)."
    ],
    "decisions": [
     "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
@@ -11355,7 +11377,8 @@
     "Session lead, 2026-12-04 17:36 UTC (SK): sk-w8j-carried (54 items, 12 never cut) is split as its size line says: sk-carried-nc (never cut, the major item, and the money and Quit items) runs first in SK, before the skills areas, because never-cut items come first; sk-carried-rest (tests and words) runs last. This area is sk-carried-rest.",
     "Session lead, 2026-12-05 01:30 UTC (sk-carried-nc rest): sk-carried-nc's fix (e58de070) passed review with no blocking finding. skills-run had already started, so its leftovers come here: never cut first: W8j-sknc-askcardchf, W8j-sknc-modelcallcap, W8j-sknc-usd50row, W8j-sknc-sessionpagerun, W8j-sknc-guidehome, W8j-sknc-macosuentry, W8j-sknc-oversizerate; major: W8j-sknc-approvalsplan, W8j-sknc-phonecontinue; then the 6 items it did not start (W8j-rvcr-readyopenpr, W8j-chf-fakeoldstore, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook) after this area's own list, and the new minor items (W8j-sknc-tasksouterr, W8j-sknc-lastknowntense, W8j-sknc-foryes, W8j-sknc-docssiblings, W8j-sknc-summaryrate, W8j-sknc-phoneplanold, W8j-sknc-fakeaction, W8j-sknc-warningwrites). W8j-chf-keycapscreen was answered with no code (no screen writes a key's monthly cap; billing.md says so) and is closed.",
     "Session lead, 2026-12-05 02:20 UTC (sk-carried-nc merge): the merge of sk-carried-nc (54776bf5) left: never cut W8j-mgsk-leftcent, W8j-mgsk-speclimitchf, W8j-mgsk-webplancost (after the existing never-cut items); major W8j-mgsk-mergehang (after the existing major items); minor W8j-mgsk-roomdrift (at the end). At the merge (54776bf5) the area walk confirmed W8j-rvcr-readyopenpr (a task reads Ready while its PR #5 is open, the Overview does not mention the PR, the next Start reviews without a second specialist run) and W8j-rvquit-eventtext (the log says 'Session over: 2 done. CHF 0.05.' while the summary says 'Stopped: Forerunner was closed...') still open; both are already in this area. The desktop shell was unchanged, so its cargo run is the Desktop app workflow on 54776bf5.",
-    "Session lead, 2026-12-05 03:40 UTC (skills-run fix): two pre-existing problems skills-run's fix found go to the end: W8j-skrun-warnstored, W8j-skrun-emailorder."
+    "Session lead, 2026-12-05 03:40 UTC (skills-run fix): two pre-existing problems skills-run's fix found go to the end: W8j-skrun-warnstored, W8j-skrun-emailorder.",
+    "Session lead, 2026-12-05 05:10 UTC (skills-run review): the bench cannot walk a refused skill read (skills-run fixup new problem 0): W8j-skfx-benchrefused at the end."
    ],
    "u_entries": [],
    "root_causes": [],
@@ -11367,7 +11390,7 @@
    "depends_on": [],
    "handoff_items": [],
    "owner_questions": [],
-   "size": "One area, 61 items, 10 never cut, 3 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+   "size": "One area, 62 items, 10 never cut, 3 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
    "cut_line": "Never-cut items are never cut; the rest in listed order.",
    "sub_run": "SK",
    "wave": 44,
@@ -11432,13 +11455,14 @@
     "W8j-sknc-warningwrites",
     "W8j-mgsk-roomdrift",
     "W8j-skrun-warnstored",
-    "W8j-skrun-emailorder"
+    "W8j-skrun-emailorder",
+    "W8j-skfx-benchrefused"
    ],
    "counts": {
-    "items": 61,
+    "items": 62,
     "never_cut": 10,
     "major": 3,
-    "minor": 31,
+    "minor": 32,
     "words": 12,
     "docs": 2,
     "tests": 13
@@ -23916,6 +23940,30 @@
    "note": "(SK)"
   },
   {
+   "n": "W8j-skrv-repoauth",
+   "item": "[major, never cut] W8j-skrv-repoauth: Security (never cut, check first; review NB8): packages/runtime/src/skills/repo.ts fetches a project's repository skills with the auth of the first project whose base branch has the same name, so one project's GitHub credential can be used to read another project's repository, and a wrong credential can make a project's skills vanish without a word. First read how repo.ts picks the credential for each fetch. Each project's read must carry only that project's own credential (or none for a public repository), never another project's: a case with two projects on 'main' with different credentials on the stand-in git host, recording the credential of each request, that expects each fetch to carry only its own. In the same file: bound the memo map (one entry per project and commit, dropped when the project goes), and stop GET /skills from reading every project's repository on every call with up to 30 s of git timeout each (read on change or keep a short-lived list; one slow project never holds the list up); a case for each. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-find",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "never cut (skills-run review)"
+  },
+  {
+   "n": "W8j-skrv-unusablecount",
+   "item": "[minor, never cut] W8j-skrv-unusablecount: A false sentence the person reads (never cut; review NB3): Extensions says '3 of 4 enabled' counting skills that cannot be used (a folder whose name is not a skill name, a SKILL.md with no name and description), and their rows show a green 'On' on a disabled switch next to the problem sentence. A skill that cannot be used is never counted as enabled and never shows On: count only usable skills that are on, and show an unusable one with its problem sentence and no On; UI and real-daemon cases with the bench's Bad_Name and nodesc skills. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-find",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "never cut (skills-run review)"
+  },
+  {
+   "n": "W8j-skrv-restartnone",
+   "item": "[major] W8j-skrv-restartnone: The person's switched-on skills go missing without a word (review NB2): after a restart while the GitHub API cannot be reached, GET /skills lists none of a project's repository skills and the next run gets 'Skills you may use: none' with no log line, because compose.ts keeps skillBases in memory only. First read what is kept on disk. Keep the last list read (and the commit it was read at) so a restart while GitHub is unreachable still lists the skills and, if their files are kept, loads them at that commit; when a project's skills cannot be read at all, the session log says so in one sentence naming the skills the run does not have and why, and Extensions says when they were last read. A real-daemon case with the stand-in git host down across a restart. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-find",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "(skills-run review)"
+  },
+  {
    "n": "SK-8 (moved from skills-run, checker's size finding)",
    "item": "[major] SK-8 (moved from skills-run, checker's size finding): A skill's scripts cannot run. The Docker sandbox mounts only the worktree (packages/runtime/src/sandbox/container.ts:216-218) and a run's token allows the worktree or the run's own folder (executor.ts:1296-1302), so files of a skill kept elsewhere can neither be read nor run by a command. On the subscription cc:Bash is dropped unless the composition sets sdk.hostCommands (executor.ts:2539-2566, ADR 0043 item 4); with it, Bash runs on the host with no sandbox. Done: the run's skills are copied into a folder of the run's reach that git never sees and no push carries (the 'Local only' rules: githost/local-only.ts:28-50, NEVER_PUSHED in pr-executor.ts:30 and :1075), removed when the run ends and, after a crash, at the next start; use_skill's answer names the folder and says whether this run can run commands; a skill's script runs in the sandbox on an API key; on the subscription it runs through Claude Code's Bash only when sdk.hostCommands is on (then on the host, as every command of such a run does), and by default (hostCommands off) the run is told 'This run cannot run the skill's scripts here: commands are not offered to Claude Code on this computer; you can still read its text and files' and nothing runs on the host; the user guide says so.",
    "decision": "fix",
@@ -24012,12 +24060,44 @@
    "note": "(SK)"
   },
   {
+   "n": "W8j-skrv-panelcommit",
+   "item": "[minor] W8j-skrv-panelcommit: [words] The Extensions row shows a commit id ('From this project's repository, at b3bb4f7'): an id in the panel (core-experience design: names, not ids; review NB6). Say where the skill comes from and when it was read ('From this project's repository, read 5 December 14:02'), and keep the commit for the session log line only; a UI case. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-find",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "(skills-run review)"
+  },
+  {
+   "n": "W8j-skrv-runlinelong",
+   "item": "[minor] W8j-skrv-runlinelong: [words] The session log's 'Skills for this run:' line repeats '(this project's repository, <commit>)' after every skill, so it gets long with several skills (review NB7). Name each source once with its skills ('Skills for this run, from this project's repository at bdda29e: release-notes, pdf.'), within the log line length rule; a case with three skills from one source and one from a fetched source once SK-19 lands. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-find",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "(skills-run review)"
+  },
+  {
+   "n": "W8j-skrv-tampered",
+   "item": "[minor] W8j-skrv-tampered: [words] A tampered skill name stops the task as needs_human with no run, which SK-3(c) allows, but the person's words are only in the task's log (review NB9). First read where a needs_human task's reason is shown. Show the sentence where the person looks first (the task row's reason or the Inbox card): which skill, what is wrong with it and what to do; a real-daemon case that reads it through the UI client. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-find",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "(skills-run review)"
+  },
+  {
    "n": "W8j-skrun-useinnames",
    "item": "[minor, never cut] W8j-skrun-useinnames: A false sentence the person reads (never cut, check first; skills-run fix new problem 0): a Use in list may name an agent that does not exist (the registry's writing specialist is 'writer-marketing', not 'writer'); such a name matches no agent, so that agent's runs list no skill while the Extensions page (or a chat read-back) may say the skill is used by it. First read whether the panel, PUT /skills/:key/uses or chat can store a name that is not a registry specialist: if so, refuse it with a plain sentence that names the agents there are (PUT 400, chat read-back), and show only registry names; cases for the route, the panel and a chat request naming 'writer'. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3).",
    "decision": "fix",
    "area": "skills-agents",
    "evidence": "/tmp/frbench/runW8-SK-fix-skills-run.json",
    "note": "never cut (skills-run fix)"
+  },
+  {
+   "n": "W8j-skrv-everyagent",
+   "item": "[minor, never cut] W8j-skrv-everyagent: A false sentence the person reads (never cut; review NB4): the Extensions row says 'Used in: <project>: every agent' while chat, planning, the task check and the critic load no skill (only task runs do before this area), and the user guide says only tasks use skills for now. When this area ends, every agent the Used in line names must load the skill on the paths this area builds; an agent that still loads none (for example the cloud runner if SK-33 is cut) is not named, or the line says which agents do not use it yet. A real-daemon case per agent kind that reads the Used in line and that agent's loaded skills, and the guide sentence updated to match what is built. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-agents",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "never cut (skills-run review)"
   },
   {
    "n": "SK-26",
@@ -24098,6 +24178,14 @@
    "area": "skills-agents",
    "evidence": "/tmp/frbench/skills-area-plan.json area skills-agents",
    "note": "(SK)"
+  },
+  {
+   "n": "W8j-skrv-labelcase",
+   "item": "[minor] W8j-skrv-labelcase: [words] Use in labels mix forms: 'every agent but Coder' against SK-5's 'every agent but the critic', and 'Writer marketing' for writer-marketing (review NB5). Use one form for each agent's name everywhere in Use in, the same name the rest of the app shows for that agent; a UI case that lists every registry specialist. (skills-run review) Source: /tmp/frbench/runW8-SK-review-skills-run.json (review of 29c126d3).",
+   "decision": "fix",
+   "area": "skills-agents",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-run.json",
+   "note": "(skills-run review)"
   },
   {
    "n": "HL-1",
@@ -24762,6 +24850,14 @@
    "area": "sk-carried-rest",
    "evidence": "/tmp/frbench/runW8-SK-fix-skills-run.json",
    "note": "(skills-run fix)"
+  },
+  {
+   "n": "W8j-skfx-benchrefused",
+   "item": "[minor] W8j-skfx-benchrefused: [tests] The bench stand-in (testenv/src/bench/role-player.ts) cannot walk a refused skill read: it reads only a skill its listing names, at its second call, and cannot hold a specialist call or read an unlisted skill (skills-run fixup new problem 0). The refused lines are proven by real-daemon cases through the UI client; add a knob (for example FORERUNNER_BENCH_SKILL_READ=<name>, or a specialist-call hold like FORERUNNER_BENCH_CHAT_HOLD_MS) and extend scripts/bench/journeys/skills.cjs to read SK-2's two refused lines from the session log. (skills-run review) Source: /tmp/frbench/runW8-SK-fixup-skills-run.json (fixup cf7b7527).",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup-skills-run.json",
+   "note": "(skills-run review)"
   }
  ],
  "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

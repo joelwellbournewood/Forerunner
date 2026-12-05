@@ -1,0 +1,119 @@
+{
+ "area": "skills-run",
+ "branch": "fix/skills-run",
+ "head_sha": "cf7b7527e6999f330b4d8f9bd8478617c2b3968f",
+ "commits": [
+  {
+   "sha": "39e33cee",
+   "subject": "runtime, ui: a refused or left-out skill is said in the session log (U-089, SK-2, SK-3)"
+  },
+  {
+   "sha": "cf7b7527",
+   "subject": "ui tests: L3-run-5 compares the month's fall in the CHF booked (U-089)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "B1: a use_skill read the hooks refused was never told to the person. This covers a skill switched off while the task ran and a skill that is not one of the run's skills. The session log had only a Details step, and the task's card said \"was not allowed to use use skill\". A skill the run left out (switched on after the session started, and the resolver's other drops) was also a Details note, with no full stop. Root cause: refusedLine in session/runner.ts had no skill_not_allowed case, so it fell through to `use ${name}`. The executor's tool_denied step did not carry which skill was refused or why. The dropped-skill lines went out as `note` steps, which are details.",
+   "u_ids": [
+    "U-089"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts › \"skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3)\": all three cases failed before the fix with \"expected [] to have a length of 1\". The cases are: a planted read of pdf; POST /skills/:key/toggle {enabled:false} through client.toggleSkill while the coder's first call is held; and a skill switched on while a held session runs. Also packages/runtime/test/estimates-skills.test.ts › \"skills-run fixup: a refused or failed skill read in the person's words\" (skillRefusalOf and skillRefusedLine did not exist, and the step line said 'use skill').",
+   "how": "skills/tool.ts `skillRefusalOf(reason)` reads the hook's refusal back strictly. The reason must equal exactly one of admit's two sentences, and the name must pass the name rule; otherwise it returns null. The executor adds `refusedSkill` to a tool_denied step whose code is skill_not_allowed. The runner then writes a person event `task.skill_note` in our own words (skills/record.ts `skillRefusedLine`): \"pdf is not one of this run's skills, so it could not be read.\" or \"release-notes was switched off while this task ran, so it could not be read.\". The model's text is never used. Left-out skills are now `skill_note` steps, which become the same person event, and skillAfterSessionLine ends with a period. Each use_skill step line now says what it tried to read and never names the tool: \"could not read templates/notes.md of the release-notes skill\", \"was not allowed to read the release-notes skill (switched off while this task ran)\", or \"was not allowed to read a skill\" when the name is not ours. The UI's lib/session-steps.ts currentFromLog takes task.skill_note as one of the task's steps. event-audience.ts adds SKILL_NOTE_EVENT to PERSON_EVENT_TYPES, and event-lines.ts cuts its text. Docs updated: maintainers runtime.md, extensions.md and apps.md, the user guide's 'Skills your agents use', and an ADR 0124 amendment dated 2026-12-05.",
+   "check_in_the_app": "1) Add .claude/skills/release-notes/SKILL.md to a project's repository on its default branch, then open Extensions: release-notes is On under the project. 2) Switch release-notes Off. Add two coder tasks that name the release notes (\"Write the release notes in NOTES.md\"), start a session, and switch release-notes On right after Start. On the session page, each task that starts after the switch has the line \"release-notes was switched on after this session started; it is used from the next session.\", outside Details. 3) With a live model, start a coder task whose run lists release-notes and switch it Off before the model reads it. The session log and the Current task card say \"release-notes was switched off while this task ran, so it could not be read.\". No line anywhere says \"use skill\"."
+  },
+  {
+   "problem": "B2: the UI suite was red. In real-daemon.test.ts, \"L3-run-5: a call Stop now cuts off is booked once\" read monthFell 62257 µUSD but expected 62258. Root cause: the month left is anchored in CHF (sk-carried-nc W8j-mg4-loglines). The daemon keeps cap CHF minus booked CHF and builds the USD figure from that at the day's rate, so the USD figure rounds twice. At 0.80, 62257 and 62258 µUSD both book 49806 µCHF, so an exact µUSD match cannot hold in general.",
+   "u_ids": [
+    "U-089"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts › l3-money-engine, run L3 › \"L3-run-5: a call Stop now cuts off is booked once\" (monthFell 62257, expected 62258)",
+   "how": "This is a test-only correction, the option the reviewer named. The case now checks that the cost ledger books the run's USD exactly once (usd_micro === runCost) and its CHF at the day's rate (chf_micro === round(runCost × rate)). It also checks that the month left (monthLeft.chfMicro) falls by exactly that booked CHF, and that formatChf of the fall reads the run's CHF. No check was loosened: the booked-once check is still exact, in the unit the month is kept in.",
+   "check_in_the_app": "Start a session, press Stop now while a call runs, and open Settings, Money. The month's figure falls by the CHF the session page shows for the run, booked once."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "Walking the refused-read line (a skill switched off, or not one of the run's skills) on the bench",
+   "why": "The bench stand-in reads only a skill its listing names, at its second call, milliseconds after the run starts, so a switch-off cannot be timed between the listing and the read. It never reads an unlisted skill, and the bench has no knob to hold a specialist call. The line is proven through the UI client against the real daemon instead: the composed real-daemon cases hold the coder's first call, POST /skills/:key/toggle {enabled:false} through client.toggleSkill, then release. It must also be seen live (check_in_the_app step 3). The switched-on-after-session line was walked on the bench."
+  }
+ ],
+ "validation": [
+  {
+   "command": "node scripts/bench/start.mjs --name fixup-skills-run --daemon-port 49681 --ui-port 3281 --fresh --provider bench --githost 49682; node scripts/bench/journeys/skills.cjs fixup-skills-run after",
+   "result": "8/8 checks passed. Extensions On/Used in, session log 'Skills for this run: release-notes (this project's repository, 1044089).' and 'Read the release-notes skill.', brief and tools, coder unticked shows no skill, switched Off shows no skill."
+  },
+  {
+   "command": "bench extra walk: skill Off, two coder tasks, start the session, then POST /skills/repo:<project>:release-notes/toggle {enabled:true} (scratch script, not committed)",
+   "result": "Session completed. Each task's person lines include task.skill_note 'release-notes was switched on after this session started; it is used from the next session.', shown on the session page outside Details (screenshot 11-fixup-switched-on-mid-session.png). No Details line names use skill."
+  },
+  {
+   "command": "node scripts/bench/stop.mjs --name fixup-skills-run; rm -rf /tmp/frbench/fixup-skills-run",
+   "result": "Daemon, UI, GitHub proxy and git host ended. Ports 49681/49682/3281 are free and the bench home is deleted."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. Lint, paths and typecheck ok. 633 files, 6999 passed and 7 skipped. docs-check ok (77), link-check ok (217), secret-scan clean."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0. 5 files passed and 7 skipped; 30 tests passed and 91 skipped."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0. 14 files passed; 28 tests passed and 1 skipped."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0. 136 files and 2213 tests passed, including L3-run-5 and the 3 new skills-run fixup cases."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0. 48 passed."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0. PASS: 120 cases (84 hostile, 36 controls), 120 passed, 0 failed."
+  },
+  {
+   "command": "git branch -f fix/skills-run HEAD",
+   "result": "fix/skills-run = cf7b7527e6999f330b4d8f9bd8478617c2b3968f. apps/ui/playwright.local.config.ts is left untracked and not committed."
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": [
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/11-fixup-switched-on-mid-session.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/02-after-first-session.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/01-after-extensions-on.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/08-after-extensions-off.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/after-skills.json"
+  ]
+ },
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/estimates-skills.test.ts: the stepLine assertion for a failed mcp__forerunner__use_skill step",
+   "why": "It expected \"used use skill (failed)\". The design now words a skill read by what it read and never by the tool's name (design section 5: names, not ids or raw states), so it expects \"could not read the release-notes skill\"."
+  },
+  {
+   "test": "packages/runtime/test/skills-run.test.ts: the dropped-skill warning line",
+   "why": "skillAfterSessionLine is now a person line and ends with a full stop (one sentence): \"d was switched on after this session started; it is used from the next session.\"."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts › L3-run-5: a call Stop now cuts off is booked once",
+   "why": "The month left is anchored in CHF (W8j-mg4-loglines), so its USD figure rounds twice and cannot equal the run's µUSD exactly (62257 vs 62258 at 0.80). The case now checks that the ledger books the run's USD once and its CHF at the rate, and that the month falls by exactly that CHF (monthFellChf) as formatChf reads it. This replaces the µUSD monthFell check."
+  }
+ ],
+ "new_problems": [
+  "The bench stand-in (testenv/src/bench/role-player.ts) cannot walk a refused skill read: it reads only a listed skill, at its second call, and has no knob to hold a specialist call or to read an unlisted skill. A FORERUNNER_BENCH_SKILL_READ=<name> knob, or a specialist-call hold like FORERUNNER_BENCH_CHAT_HOLD_MS, would let the bench walk SK-2's refused lines.",
+  "Suggested CHANGELOG/UPDATE-LOG line (not edited, as instructed): 'Skills: a skill read the run may not make is said in the session log, which skill and why (\"release-notes was switched off while this task ran, so it could not be read.\"), and a skill switched on mid-session says it is used from the next session; no line says \"use skill\" any more (U-089).'",
+  "Suggested docs/requirements.md / core-experience note for U-089's 'Check in the app' (not edited): add the switch-on-after-Start step and the live switch-off step from this report's check_in_the_app."
+ ],
+ "notes_for_other_areas": [
+  "New person event SKILL_NOTE_EVENT = \"task.skill_note\" (daemon/event-audience.ts, in PERSON_EVENT_TYPES). Its payload is {taskId, title, text}. For a refused read it also has skill (name) and switchedOff (boolean). The UI's session-steps currentFromLog shows it as a task step.",
+  "TaskStep (session/runner.ts): the tool variant has a new optional refusedSkill: SkillRefusal {name, switchedOff}, set only for tool_denied with code skill_not_allowed whose reason matches exactly. There is a new variant {kind: \"skill_note\", text}, used by the executor for each skill the run left out.",
+  "skills/tool.ts exports skillRefusalOf(reason) -> SkillRefusal | null and the type SkillRefusal. skills/record.ts exports skillRefusedLine(refusal). Both are re-exported from skills/index.ts.",
+  "use_skill step lines (stepLine / refusedLine) no longer say 'use skill'. They read 'read the X skill', 'could not read <file> of the X skill', 'was not allowed to read the X skill (switched off while this task ran | not one of this run's skills)', or 'was not allowed to read a skill' when the name is not ours.",
+  "executor.ts skillAfterSessionLine now ends with a full stop."
+ ]
+}

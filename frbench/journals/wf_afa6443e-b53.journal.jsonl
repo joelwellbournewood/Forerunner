@@ -1,0 +1,3 @@
+{"type":"launched"}
+{"type":"started","key":"v2:c1bc7d40dcf9a1debeab6bcb6c1ec5b459fb3bf21a96479c3c4aca64ab377f05","agentId":"a33c6c88323cd8cd9","label":"probe:worktree","phase":"Probe"}
+{"type":"result","key":"v2:c1bc7d40dcf9a1debeab6bcb6c1ec5b459fb3bf21a96479c3c4aca64ab377f05","agentId":"a33c6c88323cd8cd9","result":"/home/user/Forerunner/.claude/worktrees/wf_afa6443e-b53-1\n892912fa Merge branch 'fix/skills-run' into claude/nifty-knuth-f9udt0\n0","remoteControlDeviceReport":false,"toolsUsed":["Bash","SubagentHandback"],"sessionId":"9d17d664-b8c3-5e0d-8f13-1f917f72dcc2"}
