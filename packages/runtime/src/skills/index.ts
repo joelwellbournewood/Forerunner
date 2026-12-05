@@ -8,6 +8,7 @@
  */
 export * from "./agents.ts";
 export * from "./copy-in.ts";
+export { inOtherRunsCopy, runCopyKey } from "./copy-path.ts";
 export * from "./fetch.ts";
 export * from "./find-words.ts";
 export * from "./name.ts";

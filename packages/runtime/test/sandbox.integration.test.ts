@@ -357,10 +357,13 @@ describe.skipIf(ready.engine === null)(
         const worktree = join(root, "work");
         fs.mkdirSync(worktree, { recursive: true });
         const copies = new SkillCopies({ recordFile: join(root, "data", "skill-copies.json") });
-        const copied = copies.copyIn(worktree, [
-          { name: "pdf", folder: store, files: ["SKILL.md", "scripts/fields.sh"] },
-        ]);
-        expect(copied.rel).toEqual({ pdf: `${SKILLS_COPY_DIR}/pdf` });
+        // skills-agents (W8j-skfind-copyshared): the run's own folder under .forerunner-skills.
+        const copied = copies.copyIn(
+          worktree,
+          [{ name: "pdf", folder: store, files: ["SKILL.md", "scripts/fields.sh"] }],
+          "run-int",
+        );
+        expect(copied.rel).toEqual({ pdf: `${SKILLS_COPY_DIR}/run-int/pdf` });
 
         const sb = await ContainerSandbox.create({
           engine,
@@ -372,10 +375,10 @@ describe.skipIf(ready.engine === null)(
           user: hostUser(),
         });
         try {
-          const ran = await sb.run(["sh", `${SKILLS_COPY_DIR}/pdf/scripts/fields.sh`]);
+          const ran = await sb.run(["sh", `${SKILLS_COPY_DIR}/run-int/pdf/scripts/fields.sh`]);
           expect(ran.code, ran.stderr).toBe(0);
           expect(ran.stdout.trim()).toBe("fields: name, total");
-          const listed = await sb.run(["ls", `/work/${SKILLS_COPY_DIR}/pdf`]);
+          const listed = await sb.run(["ls", `/work/${SKILLS_COPY_DIR}/run-int/pdf`]);
           expect(listed.stdout.split("\n").filter(Boolean).sort()).toEqual(["SKILL.md", "scripts"]);
           // The store on the host is not mounted: only the copy in the working folder is there.
           const notMounted = await sb.run(["ls", store]);

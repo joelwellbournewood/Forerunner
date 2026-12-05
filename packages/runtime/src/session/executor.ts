@@ -1782,9 +1782,11 @@ export class LoopTaskExecutor implements TaskExecutor {
     const searchSeen: SearchSeen[] = [];
     // skills-find (SK-8): where the run may run commands (in the sandbox on an API key; through
     // Claude Code's Bash on a subscription only with sdk.hostCommands on), its skills are copied
-    // into .forerunner-skills in its working folder, never as links; otherwise use_skill says
+    // into its own .forerunner-skills/<run key> in its working folder (skills-agents,
+    // W8j-skfind-copyshared: never another run's), never as links; otherwise use_skill says
     // their scripts cannot run here and nothing of them runs on this computer.
     const skillCopy = this.copySkillsIn(runSkills.skills, {
+      runId,
       driver: choice.driver,
       workDir: worktree ?? sdkCwd,
       commands:
@@ -2395,6 +2397,7 @@ export class LoopTaskExecutor implements TaskExecutor {
   private copySkillsIn(
     skills: RunSkillsResult["skills"],
     at: {
+      runId: string;
       driver: "sdk" | "loop";
       workDir: string | undefined;
       commands: boolean;
@@ -2410,6 +2413,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       copied = copies.copyIn(
         at.workDir,
         skills.map((s) => ({ name: s.name, folder: s.folder as string, files: s.files })),
+        at.runId,
       );
     } catch (e) {
       at.onEvent({

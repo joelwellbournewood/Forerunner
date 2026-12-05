@@ -22,6 +22,7 @@ import {
   isInside,
   join,
   log,
+  resolve,
 } from "@forerunner/platform";
 import type { GitOps } from "./git.ts";
 
@@ -95,9 +96,34 @@ function gitDirOf(dir: string): string | null {
 }
 
 /**
+ * The git folder whose `info/exclude` git reads for the work at `dir`: its `.git` folder, or for
+ * a linked worktree (a `.git` file, `gitdir: <path>`) its repository's common folder, where git
+ * reads `info/` for every worktree (skills-agents, W8j-skfind-gitexclude). Null with no git.
+ */
+function excludeGitDirOf(dir: string): string | null {
+  const own = gitDirOf(dir);
+  if (own) return own;
+  const file = join(dir, ".git");
+  try {
+    if (!statSync(file).isFile()) return null;
+    const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(file, "utf8"));
+    if (!m?.[1]) return null;
+    const linked = resolve(dir, m[1]);
+    const common = join(linked, "commondir");
+    const dirOf = existsSync(common)
+      ? resolve(linked, readFileSync(common, "utf8").trim())
+      : linked;
+    return statSync(dirOf).isDirectory() ? dirOf : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The folders in `folders` kept out of git in the clone at `dir`, through its
  * `.git/info/exclude` (whatever `.gitignore` the project has, and without changing it): `git
- * add -A` then never stages them. Idempotent; false when the clone has no `.git` folder.
+ * add -A` then never stages them. Idempotent; false when the clone has no git. A linked
+ * worktree's lines go in its repository's `info/exclude`, which git reads there.
  *
  * With `dropOthers` (a task's worktree), Forerunner's line for a never-pushed folder that is not
  * in `folders` any more is removed (R-exclude, leftovers7-merge): a reused task worktree kept
@@ -111,7 +137,7 @@ export function excludeNeverPushed(
   folders: readonly string[] = NEVER_PUSHED,
   opts: { dropOthers?: boolean } = {},
 ): boolean {
-  const gitDir = gitDirOf(dir);
+  const gitDir = excludeGitDirOf(dir);
   if (!gitDir) return false;
   const info = join(gitDir, "info");
   mkdirSync(info, { recursive: true });

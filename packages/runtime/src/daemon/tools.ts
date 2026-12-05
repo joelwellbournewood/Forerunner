@@ -2,15 +2,22 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { ForerunnerError, isInside, join, resolve, run } from "@forerunner/platform";
 import { z } from "zod";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
+import { inOtherRunsCopy } from "../skills/copy-path.ts";
 
 /**
  * Forerunner's built-in tools for in-process specialists: files inside the worktree and a
  * command runner pinned to it. Paths are checked by the hooks (pathFields) and again here.
  */
-function inside(ctx: { cwd?: string; allowedPaths: readonly string[] }, p: string): string {
+function inside(
+  ctx: { cwd?: string; allowedPaths: readonly string[]; runId: string },
+  p: string,
+): string {
   const abs = resolve(ctx.cwd ?? ".", p);
   if (!ctx.allowedPaths.some((root) => isInside(root, abs))) {
     throw new ForerunnerError("path_not_allowed", `path outside the worktree: ${p}`);
+  }
+  if (inOtherRunsCopy(abs, ctx.runId)) {
+    throw new ForerunnerError("path_not_allowed", `path in another run's skills copy: ${p}`);
   }
   return abs;
 }
@@ -63,6 +70,8 @@ export function fileTools(): ToolRegistry {
         for (const e of readdirSync(dir)) {
           if (e === ".git" || e === "node_modules") continue;
           const p = join(dir, e);
+          // skills-agents (W8j-skfind-copyshared): another run's skills copy is never listed.
+          if (inOtherRunsCopy(p, ctx.runId)) continue;
           const isDir = statSync(p).isDirectory();
           out.push(`${prefix}${e}${isDir ? "/" : ""}`);
           if (isDir && depth > 1) walk(p, depth - 1, `${prefix}${e}/`);
