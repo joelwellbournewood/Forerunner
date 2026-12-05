@@ -1272,3 +1272,13 @@
 - Journals copied.
 - Usage: 70% at 02:47 (seven_day; resets 1796533200 = Sun 6 Dec 05:00 UTC). +4 points since 23:56. Wrap-up at 92%.
 - 02:51 Dashboard v265. Next check-in 124 at 03:32 (trig_01L5ZJKEnoEZpJHPEfGTUZt2).
+- 02:51 Plan-file backup for check-in 123: backup: pushed 2e6eff5de5d57cb3e5008c11d56ef646c3ffac2b
+
+## Check-in 124 (2026-12-05 03:34 UTC)
+- Key test: 401. F stays blocked.
+- CI on 54776bf5 ALL GREEN: CI 47466899711 success (check ubuntu+windows, UI unit ubuntu+windows, gitleaks, audit, sandbox image, full-review sandbox), Desktop app 47466899756 success (tauri build ubuntu+windows, desktop window check windows, installers (every test job passed) success; no-installers-from-red skipped), Android app 47467218358 success.
+- SK: fix:skills-run DONE: fix/skills-run 29c126d3, 14 commits, all 9 problem groups fixed (SK-1..7, 9..13, 15; ADR 0124); check 6997 passed/7 skipped, integration 30, e2e 28 (after the gate5 harness fix 29c126d3); bench skills journey FAIL before / 8/8 after. NOT run on the final head: UI vitest, Playwright local, test:injection (review and merge run them). Saved runW8-SK-fix-skills-run.json. review:skills-run started ~03:22.
+- Routed the fix's new problems with route-sk-skillsrun-fix.cjs (tag "(skills-run fix)"; backups *.bak-skrunfix; two runs md5 90bd435c/49ee9ead equal): W8j-skrun-useinnames (never cut, check first) first in skills-agents (11 items); W8j-skrun-warnstored and W8j-skrun-emailorder at the end of sk-carried-rest (61 items, 10 never cut, 3 major). Triage 1456.
+- For the skills-run merge: add the U-089 entry, the CHANGELOG line and the SK requirements rows the fix proposed (notes_for_other_areas 10-12) as a signed commit; run the UI suite, Playwright and injection.
+- Backup: claude/nifty-knuth-f9udt0-backup/sk-skills-run = 29c126d3 (new; scan clean). Journals copied.
+- Usage: no newer reading than 70% at 02:47 (2 pages).

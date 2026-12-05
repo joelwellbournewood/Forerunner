@@ -1,0 +1,71 @@
+Forerunner
+Skills walk 03:23:32
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+3 of 4 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Skills walk 03:23:32
+Bad_Name
+From this project's repository, at b3bb4f7
+On
+
+Its folder's name is not a skill name (lowercase letters, digits and hyphens).
+
+keyed
+From this project's repository, at b3bb4f7
+On
+
+Keep a changelog of keys.
+
+Used in: Skills walk 03:23:32: every agent
+
+Use in
+
+notes.md is left out because it looks like it holds a key.
+
+nodesc
+From this project's repository, at b3bb4f7
+On
+
+Its SKILL.md does not start with a name and a description, so it cannot be used.
+
+release-notes
+From this project's repository, at b3bb4f7
+Off
+
+Write the release notes for a merged change.
+
+Used in: Skills walk 03:23:32: every agent
+
+Use in
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.

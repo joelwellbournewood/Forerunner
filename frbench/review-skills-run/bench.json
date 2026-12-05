@@ -1,0 +1,51 @@
+{
+  "name": "review-skills-run",
+  "daemonUrl": "http://127.0.0.1:49671",
+  "uiUrl": "http://127.0.0.1:3271",
+  "home": "/tmp/frbench/review-skills-run/home",
+  "token": "nkqZLd-gNgVI3zqNj6zYIqMrNwf94jAE",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_DELAY_MS": "6000"
+  },
+  "daemonPort": 49671,
+  "uiPort": 3271,
+  "pids": {
+    "daemon": 29879,
+    "ui": 25323,
+    "githost": 25199,
+    "githubProxy": 25235
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49673",
+    "via": "http://127.0.0.1:37255",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 29886,
+  "projectsRoot": "/tmp/frbench/review-skills-run/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-skills-run/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-skills-run/daemon.log",
+    "ui": "/tmp/frbench/review-skills-run/ui.log"
+  },
+  "steps": "/tmp/frbench/review-skills-run/steps",
+  "startedAt": "2026-12-05T03:23:09.680Z",
+  "restarts": [
+    {
+      "at": "2026-12-05T03:25:56.205Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-05T03:28:31.201Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-05T03:31:42.341Z"
+}

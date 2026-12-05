@@ -4724,7 +4724,8 @@
         "Trust: use_skill's result is the person's chosen text: it is not wrapped or scanned as untrusted and raises no injection note, and it still passes the secret output guard. The same file read through read_file or cc:Read stays repo_file data (daemon/tools.ts:31). security.md's threat-model row and 'Injection test suite' section are amended to say so. Why: the owner: 'we don't need to worry that much about a repository's files because they're our repositories. So chill out'; the refusals in code (token, hooks) hold whatever the text says, and the injection suite's skill channel proves it.",
         "Records: every Run row that loaded skills names each with its version and origin, and the listing's tokens (run.artifacts; no migration); the session log has the start line and a line per read.",
         "Money: the listing is priced as W8c-left-1 prices the brief's GitHub sections: one skillTokens(task) port into EstimateInput, the estimate, planEstimateUsdMicro, the runner's planner, startCheck and the plan card, its tokens kept on each work run's skills artifact and taken out of the samples; one figure everywhere; there is no extra charge for a skill; reading one is a normal tool result in the run's own budget. The listing is capped at 20 skills and 1,024 characters per description; over that the run's log says which were left out.",
-        "Secrets: a file with a credential shape is left out of the skill (repository) or refuses the fetch (skills-find), with one sentence naming the file."
+        "Secrets: a file with a credential shape is left out of the skill (repository) or refuses the fetch (skills-find), with one sentence naming the file.",
+        "Session lead, 2026-12-05 03:40 UTC (skills-run fix): fix 29c126d3 (14 commits) built SK-1..7, 9..13 and 15 (ADR 0124); bench skills journey 8/8 after (FAIL at check 1 before). Not run on the final head at report time: the UI vitest suite, Playwright local and pnpm test:injection (the review and the per-area merge run them). New problems: W8j-skrun-useinnames, W8j-skrun-warnstored, W8j-skrun-emailorder (routed). The merge adds the U-089 entry, the CHANGELOG line and the SK requirements rows the fix proposed (notes_for_other_areas 10-12)."
       ],
       "u_entries": [
         "new (U-089, the next free number at the area's base): 'Your agents use no skills, and the skills in your project's repository are ignored.' Check in the app: put .claude/skills/release-notes/SKILL.md on the default branch of a project's repository; open Extensions and see 'release-notes' under that project, on for every agent; start a session; the session log says 'Skills for this run: release-notes (this project's repository, <commit>)' and 'Read the release-notes skill'; untick the coder in its 'Use in'; the coder's next run names no skill; switch it off; no run names it."
@@ -4998,6 +4999,7 @@
       "key": "skills-agents",
       "title": "Your project manager, chat and the critic use their skills too, and when the project manager hands a task to a specialist it says which of that specialist's skills the task gets, shown on the plan card, never more than you allowed",
       "problems": [
+        "[minor, never cut] W8j-skrun-useinnames: A false sentence the person reads (never cut, check first; skills-run fix new problem 0): a Use in list may name an agent that does not exist (the registry's writing specialist is 'writer-marketing', not 'writer'); such a name matches no agent, so that agent's runs list no skill while the Extensions page (or a chat read-back) may say the skill is used by it. First read whether the panel, PUT /skills/:key/uses or chat can store a name that is not a registry specialist: if so, refuse it with a plain sentence that names the agents there are (PUT 400, chat read-back), and show only registry names; cases for the route, the panel and a chat request naming 'writer'. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3).",
         "[major] SK-26: The project manager cannot say which skills a task gets. The plan's task (packages/runtime/src/session/project-plan.ts:125-139, PlanTask: title, outcome, acceptanceCriteria, riskTier, specialist) has no skills, and the planning prompt lists specialists but no skills. Done: the planning prompt lists, for each specialist, the skills on for it in this project (name and description); a planned task may name skills; a name not on for that task's specialist is dropped when the plan is read, with a line on the plan card ('pdf is not switched on for the writer in this project, so this task goes without it'); a task with no skills key (or null) gets every skill on for its specialist in that project; a task with an empty list gets none (the project manager declares that a task needs no skill), and the prompt says both.",
         "[major] SK-27: A task cannot keep the project manager's choice: the task row has no field for it (packages/state/src/schema.ts:206-240). Done: task.skills (json; null when not named, [] for none) by a migration with the next free number after w8-own-devices' 0011, on SQLite and Postgres; written when the plan is approved, kept by edits and splits; a task the person writes has null; the executor passes it as the declared set to skills-run's rule (declared, intersected with the skills on now for the task's current specialist and with the session token: null means every skill on for the specialist, [] means none), so a skill switched off since planning, or one the next specialist of a ladder retry does not have, is left out with one log line; compose's skillTokens(task) reads it, so the figure prices the listing the run will carry.",
         "[major, never cut] SK-28: Nothing proves the ceiling below the first level. The cc:Task tool is known (packages/runtime/src/agent/cc-tools.ts:84) though no specialist file grants it; requirement C.6 is marked done on the token's depth cap only (docs/requirements.md:71); the merge's derived token (loop/merge.ts:1426) is a tool-only token for merge_pr with budget 0 and calls no model. Done: cases that a brief never holds a skill the session token lacks, that a token derived at depth 2 never gains a skill, that a skill switched off since planning never loads, that the merge's token carries no skill (skills-run's derive default; merge.ts is not edited), and that a specialist file granting cc:Task gets a run whose Claude Code sub-agents call use_skill under the same run token (a skill outside it is refused).",
@@ -5018,7 +5020,8 @@
         "The critic's listing is part of the review's price and of the task's figure (d1116: a task's budget counts the critic's reviews), priced and folded as the worker's listing is.",
         "The injection suite's skill channel is extended to every model call that reads skill text (SK-36); the refusals in code hold whatever the text says, and a benign skill gives the person no note.",
         "Session lead, 2026-12-04 01:50 UTC (w8j-chf-budgets rest): migration 0012 is taken by w8j-chf-budgets (packages/state/src/migrations 0012-budget-chf: project.budget_chf_micro, task.budget_chf_micro). skills-agents takes the next free number on its base (0013 unless a later area took it); re-check packages/state/src/migrations at the area's base. ADR numbers are unchanged by W8j area 1 (it amended ADR 0008).",
-        "Session lead, 2026-12-04 10:40 UTC (w8j-start-truth migration): W8j area 3 merged as 64312082 with packages/state/src/migrations/0013-session-cap-chf.ts (the session budget kept in CHF), so 0012 and 0013 are taken: skills-agents takes 0014 unless a later W8j area took it; re-check packages/state/src/migrations at the area base."
+        "Session lead, 2026-12-04 10:40 UTC (w8j-start-truth migration): W8j area 3 merged as 64312082 with packages/state/src/migrations/0013-session-cap-chf.ts (the session budget kept in CHF), so 0012 and 0013 are taken: skills-agents takes 0014 unless a later W8j area took it; re-check packages/state/src/migrations at the area base.",
+        "Session lead, 2026-12-05 03:40 UTC (skills-run fix): skills-run's fix (29c126d3) found that a Use in list can name an agent that does not exist (registry name 'writer-marketing', not 'writer'): W8j-skrun-useinnames, never cut, first in this area. Read runW8-SK-fix-skills-run.json notes_for_other_areas 4, 5, 8 and 9 before starting (tokens outside task runs carry no skill; use_skill only on a non-empty set; the routes and where uses are stored; SDK_DISALLOWED_TOOLS)."
       ],
       "u_entries": [
         "new (the next free number after skills-find's): 'The project manager, chat and the critic use no skill, and a plan does not say which skills a task gets.' Check in the app: switch release-notes on for the writer and pdf on for the coder in a project; draft a plan; each task line on the plan card says its skills; ask chat something the chat skill covers: chat's line says it read the skill; the critic's review of the coder's task names the critic's skill in its log."
@@ -5078,6 +5081,7 @@
       "sub_run": "SK",
       "wave": 44,
       "items": [
+        "W8j-skrun-useinnames",
         "SK-28",
         "SK-26",
         "SK-27",
@@ -5090,11 +5094,13 @@
         "SK-35"
       ],
       "counts": {
-        "items": 10,
+        "items": 11,
         "major": 7,
         "minor": 3,
         "words": 0,
-        "blocker": 0
+        "blocker": 0,
+        "never_cut": 2,
+        "docs": 1
       },
       "helpers_plan_changes": [
         {
@@ -5423,7 +5429,9 @@
         "[minor] W8j-sknc-phoneplanold: Phone plan cards: figures are those at filing (acceptable for estimates under ADR 0008, review NB9); older cards have no plan_figures; the phone shows no runsOn, note or oversized line (fix new problem 8). Older cards say plainly that figures are on the computer; add runsOn, note and the oversized line as the desktop shows them; a state-api case. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
         "[tests] W8j-sknc-fakeaction: The fake state service's Update views lack `action`, so the fake shows no Continue on the phone (fix new problem 3). Add it so UI cases see what the real state-api serves; a drift case. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
         "[minor] W8j-sknc-warningwrites: startWarning now goes through startCheckNow, which also runs forgetGoneKeptWork, so a warning read can write (review NB7). Keep reads read-only (split the side effect out, or call it only where a start is decided); a case that reads a warning twice and finds the store unchanged. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
-        "[minor] W8j-mgsk-roomdrift: At 0.70 start-check's oversized.room reads 15999 micro-CHF against 16000 (merge problem 7): room is converted back from USD. Nothing visible changes today, but a figure built USD->CHF->USD can drift by a micro at the edge of a check. Build room from the CHF set less the CHF booked (as StartGate.monthLeftMoney does); a case at 0.70 that expects 16000 exactly. Do it with W8j-sknc-oversizerate if that one touches the same code. (sk-carried-nc merge) Source: /tmp/frbench/runW8-SK-merge-sk-carried-nc.json (merge 54776bf5, pushed)."
+        "[minor] W8j-mgsk-roomdrift: At 0.70 start-check's oversized.room reads 15999 micro-CHF against 16000 (merge problem 7): room is converted back from USD. Nothing visible changes today, but a figure built USD->CHF->USD can drift by a micro at the edge of a check. Build room from the CHF set less the CHF booked (as StartGate.monthLeftMoney does); a case at 0.70 that expects 16000 exactly. Do it with W8j-sknc-oversizerate if that one touches the same code. (sk-carried-nc merge) Source: /tmp/frbench/runW8-SK-merge-sk-carried-nc.json (merge 54776bf5, pushed).",
+        "[minor] W8j-skrun-warnstored: Executor warnings (for example the line for a skill switched on after the session started) go only to the run bus and are not stored apart from the session log line (skills-run fix new problem 1, pre-existing), so a page opened later cannot show them. Store them with the run (as the run's other records are) and show them where the session log shows its lines; a case that reopens the session page and reads the warning. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3).",
+        "[minor] W8j-skrun-emailorder: email_send with a secret reference the task was not granted is held for the person's approval before the secret check runs (skills-run fix new problem 2, pre-existing), so the person may be asked to approve a send that would be refused anyway. Run the secret check first and say plainly that the send cannot go (which secret is not granted to this task) instead of asking; a case where an ungranted reference never reaches an approval card. (skills-run fix) Source: /tmp/frbench/runW8-SK-fix-skills-run.json (29c126d3)."
       ],
       "decisions": [
         "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
@@ -5434,7 +5442,8 @@
         "Session lead, 2026-12-04 19:55 UTC (w8j-plain-words postmerge rest): from post-merge 5 on d639a9e5 (all its checks held; nothing pushed): W8j-pm5-phonebiometric, W8j-pm5-phoneplan (never cut, both from 577da5dd) after the never-cut items already here; W8j-pm5-staledialog at the end; its evidence added to W8j-rvpw-crashrunning, W8j-mg4-loglines, W8j-fxpw-nothingrefused; F: W8j-pm5-startedusd, W8j-pm5-done.",
         "Session lead, 2026-12-04 17:36 UTC (SK): sk-w8j-carried (54 items, 12 never cut) is split as its size line says: sk-carried-nc (never cut, the major item, and the money and Quit items) runs first in SK, before the skills areas, because never-cut items come first; sk-carried-rest (tests and words) runs last. This area is sk-carried-rest.",
         "Session lead, 2026-12-05 01:30 UTC (sk-carried-nc rest): sk-carried-nc's fix (e58de070) passed review with no blocking finding. skills-run had already started, so its leftovers come here: never cut first: W8j-sknc-askcardchf, W8j-sknc-modelcallcap, W8j-sknc-usd50row, W8j-sknc-sessionpagerun, W8j-sknc-guidehome, W8j-sknc-macosuentry, W8j-sknc-oversizerate; major: W8j-sknc-approvalsplan, W8j-sknc-phonecontinue; then the 6 items it did not start (W8j-rvcr-readyopenpr, W8j-chf-fakeoldstore, W8j-rvquit-keepahead, W8j-rvquit-eventtext, W8j-rvquit-mirrorcase, W8j-rvquit-winhook) after this area's own list, and the new minor items (W8j-sknc-tasksouterr, W8j-sknc-lastknowntense, W8j-sknc-foryes, W8j-sknc-docssiblings, W8j-sknc-summaryrate, W8j-sknc-phoneplanold, W8j-sknc-fakeaction, W8j-sknc-warningwrites). W8j-chf-keycapscreen was answered with no code (no screen writes a key's monthly cap; billing.md says so) and is closed.",
-        "Session lead, 2026-12-05 02:20 UTC (sk-carried-nc merge): the merge of sk-carried-nc (54776bf5) left: never cut W8j-mgsk-leftcent, W8j-mgsk-speclimitchf, W8j-mgsk-webplancost (after the existing never-cut items); major W8j-mgsk-mergehang (after the existing major items); minor W8j-mgsk-roomdrift (at the end). At the merge (54776bf5) the area walk confirmed W8j-rvcr-readyopenpr (a task reads Ready while its PR #5 is open, the Overview does not mention the PR, the next Start reviews without a second specialist run) and W8j-rvquit-eventtext (the log says 'Session over: 2 done. CHF 0.05.' while the summary says 'Stopped: Forerunner was closed...') still open; both are already in this area. The desktop shell was unchanged, so its cargo run is the Desktop app workflow on 54776bf5."
+        "Session lead, 2026-12-05 02:20 UTC (sk-carried-nc merge): the merge of sk-carried-nc (54776bf5) left: never cut W8j-mgsk-leftcent, W8j-mgsk-speclimitchf, W8j-mgsk-webplancost (after the existing never-cut items); major W8j-mgsk-mergehang (after the existing major items); minor W8j-mgsk-roomdrift (at the end). At the merge (54776bf5) the area walk confirmed W8j-rvcr-readyopenpr (a task reads Ready while its PR #5 is open, the Overview does not mention the PR, the next Start reviews without a second specialist run) and W8j-rvquit-eventtext (the log says 'Session over: 2 done. CHF 0.05.' while the summary says 'Stopped: Forerunner was closed...') still open; both are already in this area. The desktop shell was unchanged, so its cargo run is the Desktop app workflow on 54776bf5.",
+        "Session lead, 2026-12-05 03:40 UTC (skills-run fix): two pre-existing problems skills-run's fix found go to the end: W8j-skrun-warnstored, W8j-skrun-emailorder."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -5446,7 +5455,7 @@
       "depends_on": [],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "One area, 59 items, 10 never cut, 3 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+      "size": "One area, 61 items, 10 never cut, 3 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
       "cut_line": "Never-cut items are never cut; the rest in listed order.",
       "sub_run": "SK",
       "wave": 44,
@@ -5509,12 +5518,18 @@
         "W8j-sknc-phoneplanold",
         "W8j-sknc-fakeaction",
         "W8j-sknc-warningwrites",
-        "W8j-mgsk-roomdrift"
+        "W8j-mgsk-roomdrift",
+        "W8j-skrun-warnstored",
+        "W8j-skrun-emailorder"
       ],
       "counts": {
-        "items": 59,
+        "items": 61,
         "never_cut": 10,
-        "major": 3
+        "major": 3,
+        "minor": 31,
+        "words": 12,
+        "docs": 2,
+        "tests": 13
       },
       "plan_file": "/tmp/frbench/skills-area-plan.json",
       "split_from": "sk-w8j-carried"

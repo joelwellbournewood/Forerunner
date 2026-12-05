@@ -1,0 +1,44 @@
+Forerunner
+Skills walk 03:23:32
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Skills walk 03:23:32 · the coder works on "Use the keyed skill to write…"
+just started
+Stop ▾
+Skills walk 03:23:32 · session at 03:28
+Working
+Agent
+Open the project
+All sessions
+Live
+Stop after this task
+Stop now
+Current task
+"Use the keyed skill to write KEYS3.md" · coder
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+looked at the folder
+was not allowed to use use skill
+Steps
+4
+Spent of this session's budget
+less than CHF 0.01 of CHF 5.00 (0%)
+Tasks in this session
+"Use the keyed skill to write KEYS3.md"
+Running
+less than CHF 0.01
+Details
+Follow
+03:28
+You started the session with a budget of CHF 5.00.
+03:28
+GitHub answered: "Use the keyed skill to write KEYS2.md" has its pull request #7 now.
+03:28
+The coder started "Use the keyed skill to write KEYS3.md" (about CHF 0.02).
+03:28
+Skills for this run: keyed (this project's repository, 5017538), later (this project's repository, 5017538).
