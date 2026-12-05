@@ -10,7 +10,13 @@ import { type StreamOptions, subscribeSessionEvents } from "../api/sse.ts";
  * so both screens read the log.
  */
 
-/** One step line of a task's run (`task.step`). */
+/**
+ * skills-run (SK-9, ADR 0124): a skill the run read with use_skill ('Read the release-notes
+ * skill.') is one of its steps too (the runtime's SKILL_READ_EVENT).
+ */
+const SKILL_READ_STEP = "task.skill_read";
+
+/** One step line of a task's run (`task.step`, or a skill it read). */
 export interface StepLine {
   seq: number;
   text: string;
@@ -41,7 +47,7 @@ export function currentFromLog(events: readonly EventView[], max = 8): TaskInFli
         specialist: typeof p.specialist === "string" ? p.specialist : null,
         steps: [],
       };
-    } else if (e.type === "task.step" && current) {
+    } else if ((e.type === "task.step" || e.type === SKILL_READ_STEP) && current) {
       const text = typeof p.text === "string" && p.text ? p.text : e.text;
       current.steps = [...current.steps, { seq: e.seq, text }].slice(-max);
     } else if (e.type === "task.finished" || e.type === "session.ended") {

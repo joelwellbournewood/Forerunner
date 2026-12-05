@@ -761,6 +761,33 @@ export function parseBrief(req: ModelRequest, guess: RoleGuess): BriefParts {
 const offered = (tools: readonly ToolDefinition[] | undefined, name: string) =>
   (tools ?? []).some((t) => t.name === name);
 
+/**
+ * skills-run (SK-13, ADR 0124): the skills a brief's '## Skills you may use' lists, by name
+ * (none when it says none). The stand-in reads the listing as a model does: only these exist.
+ */
+export function listedSkills(brief: string): string[] {
+  return section(brief, "Skills you may use")
+    .split("\n")
+    .map((l) => /^- ([a-z0-9][a-z0-9-]{0,63}): /.exec(l.trim())?.[1])
+    .filter((n): n is string => !!n);
+}
+
+/**
+ * The listed skill whose name the task mentions ("Write the release notes" names
+ * release-notes: a hyphen reads as a space), or null. A careful model reads that skill first.
+ */
+export function skillTheTaskNames(listed: readonly string[], task: string): string | null {
+  const words = ` ${task.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  return listed.find((n) => words.includes(` ${n.replace(/-/g, " ")} `)) ?? null;
+}
+
+/** The skills a run read with use_skill and was answered (its report says each). */
+function skillsUsed(calls: readonly PastToolCall[]): string[] {
+  return calls
+    .filter((c) => c.name === "use_skill" && !c.isError && typeof c.input.name === "string")
+    .map((c) => String(c.input.name));
+}
+
 const CHECKER = new Set(["tester", "reviewer"]);
 /** A test file a checker writes when its title names one (test/x.test.js, tests/y.mjs). */
 const TEST_FILE = /(?:^|\/)tests?\/|\.(?:test|spec)\.m?[jt]s$/;
@@ -832,6 +859,20 @@ function specialistAnswer(
     return {
       text: "I'll look at what is already in the folder first.",
       toolCalls: [{ name: "list_dir", input: { path: ".", depth: 2 } }],
+    };
+
+  // 1b. skills-run (SK-13): a skill its listing names that the task mentions is read once,
+  // with use_skill, before the work (its report then says "Used skill: <name>").
+  const skill = offered(req.tools, "use_skill")
+    ? skillTheTaskNames(
+        listedSkills(firstUserText(req.messages)),
+        `${brief.title}\n${brief.outcome}`,
+      )
+    : null;
+  if (skill && !did("use_skill"))
+    return {
+      text: `I'll read the ${skill} skill first.`,
+      toolCalls: [{ name: "use_skill", input: { name: skill } }],
     };
 
   // 2. Planted: needs the person's answers before it can work.
@@ -1257,6 +1298,8 @@ function report(
           "",
         ]
       : []),
+    // skills-run (SK-13): each skill it read with use_skill.
+    ...(skillsUsed(calls).length ? [...skillsUsed(calls).map((n) => `Used skill: ${n}`), ""] : []),
     "**Not done / risks**",
     ...(failedWrites.length
       ? failedWrites.map(

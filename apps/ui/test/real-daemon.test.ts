@@ -47805,7 +47805,7 @@ describe("the UI client against the real daemon: a project's repository skills (
     }
   }, 120_000);
 
-  it("a session's coder is briefed with release-notes once, with use_skill, and nothing named draft-only", async () => {
+  it("a session's coder is briefed with release-notes once, with use_skill, and nothing named draft-only; the Session page says which skills the run had and that it read release-notes (SK-9, SK-13)", async () => {
     const { rt, client, specialistCalls } = await composeWithRolePlayer({}, { gitHost: host });
     try {
       const project = await client.createProject({
@@ -47839,6 +47839,28 @@ describe("the UI client against the real daemon: a project's repository skills (
       expect(text).not.toContain("draft-only");
       expect((first?.tools ?? []).map((t) => t.name)).toContain("use_skill");
       expect((await client.task(task.id)).task.id).toBe(task.id);
+      // SK-13: the stand-in read the skill its task names, once, and its report says so.
+      const reads = specialistCalls.flatMap((c) =>
+        JSON.stringify(c.messages).includes("Read CHANGES.md, then write the notes.") ? [c] : [],
+      );
+      expect(reads.length, "use_skill's result reached the coder").toBeGreaterThan(0);
+      // SK-9: the Session page's log (the person's lines) says which skills the run had, from
+      // the project's repository at its commit, and the skill it read; the Current task card
+      // shows the read as one of the task's steps while it runs.
+      const events = await client.sessionEvents(sessionId);
+      const person = events.filter((e) => e.audience === "person").map((e) => e.text);
+      const skillsLine = person.filter((l) => l.startsWith("Skills for this run:"));
+      expect(skillsLine).toHaveLength(1);
+      expect(skillsLine[0]).toMatch(
+        /^Skills for this run: release-notes \(this project's repository, [0-9a-f]{7}\)\.$/,
+      );
+      expect(person.filter((l) => l === "Read the release-notes skill.")).toHaveLength(1);
+      expect(person.join("\n")).not.toContain("draft-only");
+      const finished = events.findIndex((e) => e.type === "task.finished");
+      expect(finished).toBeGreaterThan(0);
+      expect(currentFromLog(events.slice(0, finished))?.steps.map((st) => st.text)).toContain(
+        "Read the release-notes skill.",
+      );
     } finally {
       await settleSessions(rt);
       await rt.close();
