@@ -1255,3 +1255,11 @@
 - Journals copied to /tmp/frbench/journals/.
 - Usage: no rate_limit_event in 5 pages; last 66% at 23:56 on 4 Dec.
 - No new push on the work branch (still d639a9e5), so no new CI.
+- Verified merge suites from its transcript: check 6944 passed/7 skipped, UI 2200, Playwright 48, state-api 193, approvals-web 68, integration 30, e2e 28, injection 0 failed, mobile cargo fmt/clippy/test 32. Dashboard v263. Next check-in 123 at 02:50 (trig_01TqN6WcsPf7HVTrbCNmm6b4).
+- 02:11 Plan-file backup for check-in 122 pushed 9876ea45. Main checkout has 17 local commits (merge 54776bf5) awaiting the merge workflow's own push after its walks; not pushed by hand.
+
+## Merge sk-carried-nc reported (2026-12-05 02:23 UTC)
+- w9yeiskyp done: PUSHED 54776bf5 (ff from d639a9e5; 17 commits signed, GitHub verified=true). Suites: check 6944/7 skipped, UI 2200, Playwright 48, state-api 193, approvals-web 68, integration 30, e2e 28, injection 114/114, mobile cargo fmt/clippy/test 32; no migration; audit 0 high. Money at 0.80/1.25/0.70: spent figures fixed, start-check 8000000->6400000 and 5000000->4000000 exact, allowance CHF 40.00 default / CHF 160.00 kept, no USD. Walks: mergequit PASS, Quit push PASS, crash PASS, phone/approvals counts match. Smoke 25/25. Saved runW8-SK-merge-sk-carried-nc.json.
+- Worktree wf_85fd8159-b8d-2 (review, detached e58de070) removed; its local playwright config kept at /tmp/frbench/wip/review-sk-carried-nc.playwright.local.config.ts.
+- Routed problems_left with route-sk-merge-nc.cjs (tag "(sk-carried-nc merge)"; backups *.bak-mergenc; two runs, md5 13ed5d6d/2ef80a77 equal): sk-carried-rest now 59 items, 10 never cut, 3 major, triage 1453 (rows 1394-1452 contiguous). New: NC leftcent, speclimitchf, webplancost (after oversizerate); major mergehang (after phonecontinue); minor roomdrift (end). readyopenpr and eventtext confirmed open (already in the area).
+- CI on 54776bf5: CI run 47466899711 and Desktop app 47466899756 in progress (gitleaks, audit success). Android app workflow runs only on main/dispatch: dispatched run 47467218358 on 54776bf5 (mobile commands.rs changed).

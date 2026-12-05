@@ -1,0 +1,47 @@
+Forerunner
+Crash walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Crash walk
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Interrupted: Forerunner closed while this session ran. "Write the second long note in second.md" is ready again.
+
+just now · Open the session
+
+Next
+"Write the second long note in second.md": Ready
+Your files
+/tmp/frbench/merge-sk-pg/home/data/projects/01a243fb-60e9-7642-b4ad-e0c4a3f40c6c/workspace
+Copy path
+
+Changed by the last session: first.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

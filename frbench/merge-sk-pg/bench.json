@@ -1,0 +1,39 @@
+{
+  "name": "merge-sk-pg",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench/merge-sk-pg/home",
+  "token": "VjaLcSqYGHpbE7P3aUPdUYGBsWamKM__",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70",
+    "FORERUNNER_STATE_URL": "postgres://postgres@127.0.0.1:55640/postgres",
+    "FORERUNNER_STATE_API_URL": "http://127.0.0.1:49617",
+    "FORERUNNER_BENCH_LONG": "Write the second",
+    "FORERUNNER_BENCH_DELAY_MS": "3000"
+  },
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 3771,
+    "ui": 3387
+  },
+  "daemonNodePid": 3778,
+  "projectsRoot": "/tmp/frbench/merge-sk-pg/home/data/projects",
+  "modelCallLog": "/tmp/frbench/merge-sk-pg/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-sk-pg/daemon.log",
+    "ui": "/tmp/frbench/merge-sk-pg/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-sk-pg/steps",
+  "startedAt": "2026-12-05T02:14:32.528Z",
+  "restarts": [
+    {
+      "at": "2026-12-05T02:15:06.710Z",
+      "hard": false,
+      "stopped": "daemon: not running"
+    }
+  ],
+  "stoppedAt": "2026-12-05T02:18:31.933Z"
+}

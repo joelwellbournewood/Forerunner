@@ -1,0 +1,51 @@
+Forerunner
+Crash walk
+▾
+Home
+Inbox
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+
+Not known now: Forerunner's background service does not answer.
+
+Crash walk · the coder works on "Write the second long note in second.md"
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Crash walk
+Create a repository
+Open the session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last known
+
+Not known now: Forerunner's background service does not answer.
+
+Crash walk · the coder works on "Write the second long note in second.md"
+Last result
+
+Not known now: Open the session
+
+Next
+"Write the second long note in second.md": not known now
+Your files
+/tmp/frbench/merge-sk-pg/home/data/projects/01a243fb-60e9-7642-b4ad-e0c4a3f40c6c/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

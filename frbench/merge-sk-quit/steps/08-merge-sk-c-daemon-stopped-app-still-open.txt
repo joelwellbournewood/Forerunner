@@ -1,0 +1,68 @@
+Forerunner
+Notes site two
+▾
+Home
+Inbox
+More ▾
+not connected
+Retry
+Talk
+Ctrl+K
+⚙
+
+Not known now: Forerunner's background service does not answer.
+
+Notes site two · picks the next task
+Not connected. Forerunner's background service does not answer. The app tries again every few seconds. Retry now
+Notes site two
+Ready: 1 task. Sessions are stopped.
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last known
+
+Not known now: Forerunner's background service does not answer.
+
+Notes site two · picks the next task
+Last result
+Read aloud
+
+Stopped: Forerunner was closed. "Create the page skeleton in index.html" is ready to continue. 4 tasks wait on other tasks. CHF 0.01.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Create the page skeleton in index.html": Ready
+"Add the page behaviour in script.js": Waiting for "Create the page skeleton in index.html"
+"Style the page in styles.css": Waiting for "Create the page skeleton in index.html"
+and 2 more
+Your files
+
+On GitHub: bench/empty
+
+Merging: you press Merge · Change
+
+No pull request waits for you.
+
+Changed by the last session: index.html
+
+Research reads: any public website · Change
+Decisions
+The plan for Notes site two: Approved. (you, 5 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small notes site with a home page and a notes page.
+1 min ago
+Dismiss

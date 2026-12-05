@@ -1,0 +1,58 @@
+Forerunner
+Crash walk
+live
+Inbox
+Refresh
+Needs you (2)
+Phone check
+just now
+
+Plan for "Phone check": 2 tasks
+
+Nothing is written until you approve it.
+
+Build the page in index.html, styles.css and script.js · coder · about CHF 0.05
+Check that index.html, styles.css and script.js work together · tester · about CHF 0.12
+
+About CHF 0.17 for the 2 tasks.
+
+Decision: a plain page in three files (index.html, styles.css, script.js), opened straight from the folder; no framework, no build step.
+
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+just now
+
+Raise the monthly cap to CHF 250.00?
+
+Details
+
+This phone asks for your fingerprint or face before it sends your answer.
+
+Approve
+Makes the change now.
+Reject
+Nothing changes.
+Updates
+Agent
+2 min ago
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Write the second long note in second.md" is ready again.
+
+Continue
+
+Shows a start on your computer with what is left of that session's budget, for your yes.
+
+Home
+Inbox2
+Chat
+Reviews
+Upload
+Remote
+Settings
+
+Running outside the Android shell: WebCrypto key and browser storage in use.

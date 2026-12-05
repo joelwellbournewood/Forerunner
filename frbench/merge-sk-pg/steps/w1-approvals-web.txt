@@ -1,0 +1,38 @@
+Forerunner
+Project
+Crash walk
+Phone check
+Inbox 2 need you
+Chat
+live
+Kill switch
+Sign out
+Needs you (2)
+Phone check
+
+Plan for "Phone check": 2 tasks
+
+Nothing is written until you approve it.
+
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+
+Raise the monthly cap to CHF 250.00?
+
+Details
+
+This page asks for a fresh code before it sends your answer.
+
+Approve
+Makes the change now.
+Reject
+Nothing changes.
+Updates
+Agent
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Write the second long note in second.md" is ready again.

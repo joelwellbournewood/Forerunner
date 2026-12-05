@@ -1,0 +1,52 @@
+Forerunner
+Merge quit
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Merge quit
+Done: all 1 task. The docs pull request waits for you to merge.
+Open Overview
+Start session
+
+One note
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the merge note in merge.md
+Light review · Medium priority · PR
+	Merged	coder	CHF 0.01	Reviewed	
+Redo
+Take this work out

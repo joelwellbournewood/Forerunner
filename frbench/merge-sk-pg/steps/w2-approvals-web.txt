@@ -1,0 +1,27 @@
+Forerunner
+Project
+Crash walk
+Phone check
+Inbox 1 needs you
+Chat
+live
+Kill switch
+Sign out
+Needs you (1)
+Phone check
+
+Plan for "Phone check": 2 tasks
+
+Nothing is written until you approve it.
+
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+Updates
+Agent
+Mark read
+
+Your last session was interrupted when Forerunner closed. "Write the second long note in second.md" is ready again.

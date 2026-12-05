@@ -1,0 +1,36 @@
+Forerunner
+Crash walk
+live
+Remote control
+Crash walk
+Change log
+Say what to change
+e.g. "switch to the game, give it 15 francs until tomorrow and start a session on my PC"
+Show the change card
+Or use the controls
+Change card
+medium risk
+Change: a session on Crash walk on your PC.
+From no session to running with a budget of CHF 4.98.
+Scope: this session (Crash walk).
+How long: until reverted.
+Risk: medium. Spend impact: +CHF 4.98.
+Undo: Tap Undo in the change log.
+
+Commands: session.start
+
+Confirm
+Cancel
+Running sessions
+
+None running.
+
+Home
+Inbox2
+Chat
+Reviews
+Upload
+Remote
+Settings
+
+Running outside the Android shell: WebCrypto key and browser storage in use.

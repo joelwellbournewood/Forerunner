@@ -1,0 +1,67 @@
+Forerunner
+Merge quit
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Merge quit
+Done: all 1 task. 1 pull request and the docs one wait for you to merge.
+Open Overview
+Start session
+
+One note
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the merge note in merge.md".
+This session left 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.
+
+3 min ago · Open the session
+
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Merging #3.
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the merge note in merge.md" · pull request #3
+Open
+Merging…
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: merge.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

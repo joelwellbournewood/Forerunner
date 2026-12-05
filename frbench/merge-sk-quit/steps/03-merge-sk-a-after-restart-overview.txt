@@ -1,0 +1,71 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site
+Ready: 2 tasks wait for your Start
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 2 tasks: "Create the page skeleton in index.html" and "Add the page behaviour in script.js".
+Stopped: Forerunner was closed. "Style the page in styles.css" and "Write the README: what the page does and how to open it" are ready to continue. This session left 2 reviewed pull requests for you to merge. 1 task waits on other tasks. CHF 0.05.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Style the page in styles.css": Ready
+"Write the README: what the page does and how to open it": Ready
+"Check that index.html, styles.css and script.js work…": Waiting for "Style the page in styles.css"
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Create the page skeleton in index.html" · pull request #3
+Open
+Merge
+Open this version
+"Add the page behaviour in script.js" · pull request #4
+Open
+Merge
+Merges #3 first.
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's docs from the plan" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: index.html, script.js, styles.css
+
+Research reads: any public website · Change
+Decisions
+The plan for Notes site: Approved. (you, 5 Dec)
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
