@@ -808,6 +808,8 @@ export function createDaemonApp(
       extensions: rt.store.extension,
       catalog: new RegistryConnectorCatalog(rt.extensions.catalog),
       modelWatch: new ModelWatchUpdates(rt.modelWatch),
+      // skills-find (SK-22): Skill updates; Check for updates reads the skill sources again.
+      skills: rt.skills.library,
       humanId: rt.human.id,
     }),
   );

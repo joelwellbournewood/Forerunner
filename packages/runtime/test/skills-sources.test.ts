@@ -549,3 +549,242 @@ describe("skills-find, SK-14: names Windows cannot hold", () => {
     expect(provider.calls).toHaveLength(0);
   }, 120_000);
 });
+
+/**
+ * skills-find (SK-22, SK-23; ADR 0124 amendment 2026-12-05): Check for updates reads every skill
+ * source again and "Skill updates" lists each fetched skill whose folder changed there, with the
+ * version installed, the one available and the files that changed. Update gives the row the new
+ * version and keeps where it is used; a run that started before keeps reading the version it
+ * started with; the next start keeps the new version and deletes the stored versions no row
+ * holds. Remove takes the row and its uses at once. A skill from a project's own folder follows
+ * that folder and is never listed. No model is asked for any of it.
+ */
+describe("skills-find, SK-22/SK-23: Skill updates, Update and Remove", () => {
+  const homes: string[] = [];
+  let root = "";
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "fr-skills-update-"));
+  });
+  afterAll(() => {
+    removeHomes(homes);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const pdfFor = (entries: Parameters<typeof resolveRunSkills>[0], projectId: string) =>
+    resolveRunSkills(entries, {
+      projectId,
+      agent: "coder",
+      agentLabel: "the coder",
+      declared: null,
+    }).skills.find((s) => s.name === "pdf");
+
+  it("Check for updates reads the source again and lists pdf with what changed; Update keeps its uses, a run that started keeps the old version, and the next start keeps the new one and deletes the old", async () => {
+    const src = makeSource(root, "update-skills", {
+      "skills/pdf/SKILL.md": md("pdf", "Fill and read PDF forms."),
+      "skills/pdf/scripts/hello.sh": "echo hello\n",
+    });
+    const club = join(root, "club-site");
+    write(club, {
+      ".claude/skills/release-notes/SKILL.md": md("release-notes", "Write release notes."),
+    });
+    const home = mkdtempSync(join(tmpdir(), "fr-skills-update-home-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+    const provider = new ScriptedProvider([{ text: "Done." }], clock);
+    const first = src.head();
+    let second = "";
+    let key = "";
+    let invoicesId = "";
+    let oldFolder = "";
+    let newFolder = "";
+    const one = await compose(home, clock, provider);
+    try {
+      // A project whose own folder holds a skill: it follows that folder, never listed here.
+      await one.rt.store.project.insert({
+        name: "Club site",
+        goal: "g",
+        repos: [club],
+        settings: { repo_skills: { "release-notes": { enabled: true, agents: "all" } } },
+      });
+      const invoices = await one.rt.store.project.insert({
+        name: "Invoices",
+        goal: "g",
+        repos: [],
+      });
+      invoicesId = invoices.id;
+      const added = await one.call("POST", "/skills/sources", {
+        address: src.bare,
+        folder: "skills",
+      });
+      const fetched = await one.call("POST", "/skills/fetch", {
+        sourceId: added.json.id,
+        folder: "pdf",
+        uses: [{ project: invoices.id, agents: ["coder"] }],
+      });
+      expect(fetched.status).toBe(201);
+      key = fetched.json.key as string;
+      oldFolder = join(one.dirs.data, "skills", "pdf", first);
+      expect((await one.call("GET", "/updates")).json.skills).toEqual([]);
+
+      // The source changes (and so does the project's own skill).
+      second = src.commit(
+        {
+          "skills/pdf/SKILL.md": md("pdf", "Fill, read and merge PDF forms."),
+          "skills/pdf/scripts/fill.py": "print('fill')\n",
+        },
+        "pdf: merge",
+      );
+      write(club, {
+        ".claude/skills/release-notes/SKILL.md": md("release-notes", "Shorter release notes."),
+      });
+      // Opening the screen reads no source: it shows what the last read found.
+      expect((await one.call("GET", "/updates")).json.skills).toEqual([]);
+      expect((await one.call("GET", "/skills/updates")).json.updates).toEqual([]);
+      // Check for updates reads every source again.
+      const checked = await one.call("POST", "/updates/check", {});
+      expect(checked.status).toBe(200);
+      const listed = {
+        key,
+        name: "pdf",
+        source: `${src.bare}, folder skills`,
+        installed: first.slice(0, 7),
+        available: second.slice(0, 7),
+        changed: ["SKILL.md", "scripts/fill.py"],
+      };
+      expect(checked.json.skills).toEqual([listed]);
+      expect((await one.call("GET", "/updates")).json.skills).toEqual([listed]);
+      expect((await one.call("GET", "/skills/updates")).json.updates).toEqual([listed]);
+
+      // A run of the coder that started now holds the version it started with.
+      const running = pdfFor(await one.rt.skills.catalog.forProject(invoices.id), invoices.id);
+      expect(running?.folder).toBe(oldFolder);
+
+      const updated = await one.call("POST", `/skills/${key}/update`);
+      expect(updated.status).toBe(200);
+      expect(updated.json).toMatchObject({
+        key,
+        name: "pdf",
+        version: second.slice(0, 7),
+        description: "Fill, read and merge PDF forms.",
+        uses: [{ project: invoices.id, agents: ["coder"] }],
+        usedIn: "Invoices: Coder",
+      });
+      newFolder = join(one.dirs.data, "skills", "pdf", second);
+      expect((await one.rt.store.extension.get(key))?.config).toMatchObject({
+        folder: newFolder,
+        commit: second,
+      });
+      expect(readFileSync(join(newFolder, "scripts", "fill.py"), "utf8")).toBe("print('fill')\n");
+      // The run already going keeps reading its version, unchanged.
+      expect(readFileSync(join(oldFolder, "SKILL.md"), "utf8")).toContain(
+        "Fill and read PDF forms.",
+      );
+      expect(existsSync(join(oldFolder, "scripts", "fill.py"))).toBe(false);
+      // The next run gets the new one.
+      const next = pdfFor(await one.rt.skills.catalog.forProject(invoices.id), invoices.id);
+      expect(next?.folder).toBe(newFolder);
+      // Nothing left to update; a second Update says so in one sentence.
+      expect((await one.call("POST", "/updates/check", {})).json.skills).toEqual([]);
+      const again = await one.call("POST", `/skills/${key}/update`);
+      expect(again.status).toBe(400);
+      expect(again.json.message).toBe("pdf is already the newest version.");
+    } finally {
+      await settleSessions(one.rt);
+      await one.rt.close();
+    }
+
+    // A restart keeps the new version and its uses; the old version no run holds is deleted.
+    const two = await compose(home, clock, provider);
+    try {
+      const pdf = ((await two.call("GET", "/skills")).json.skills as Json[]).find(
+        (s) => s.key === key,
+      );
+      expect(pdf).toMatchObject({
+        version: second.slice(0, 7),
+        usedIn: "Invoices: Coder",
+        problem: null,
+      });
+      expect(existsSync(join(newFolder, "SKILL.md"))).toBe(true);
+      expect(existsSync(oldFolder)).toBe(false);
+      expect(pdfFor(await two.rt.skills.catalog.forProject(invoicesId), invoicesId)?.folder).toBe(
+        newFolder,
+      );
+      expect((await two.call("GET", "/updates")).json.skills).toEqual([]);
+    } finally {
+      await settleSessions(two.rt);
+      await two.rt.close();
+    }
+    expect(provider.calls).toHaveLength(0);
+  }, 120_000);
+
+  it("Remove takes the row and its uses at once; a run that started keeps its version until the next start deletes it; a repository skill is refused in words", async () => {
+    const src = makeSource(root, "remove-skills", {
+      "skills/pdf/SKILL.md": md("pdf", "Fill and read PDF forms."),
+    });
+    const home = mkdtempSync(join(tmpdir(), "fr-skills-remove-home-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+    const provider = new ScriptedProvider([{ text: "Done." }], clock);
+    let stored = "";
+    const one = await compose(home, clock, provider);
+    try {
+      const invoices = await one.rt.store.project.insert({
+        name: "Invoices",
+        goal: "g",
+        repos: [],
+      });
+      const added = await one.call("POST", "/skills/sources", {
+        address: src.bare,
+        folder: "skills",
+      });
+      const fetched = await one.call("POST", "/skills/fetch", {
+        sourceId: added.json.id,
+        folder: "pdf",
+        uses: [{ project: invoices.id, agents: ["coder"] }],
+      });
+      const key = fetched.json.key as string;
+      stored = join(one.dirs.data, "skills", "pdf", src.head());
+      const running = pdfFor(await one.rt.skills.catalog.forProject(invoices.id), invoices.id);
+      expect(running?.folder).toBe(stored);
+
+      const removed = await one.call("DELETE", `/skills/${key}`);
+      expect(removed.status).toBe(200);
+      expect(removed.json).toEqual({ removed: "pdf" });
+      // The row and its uses are gone at once: listed nowhere, booked for no new run.
+      expect(await one.rt.store.extension.get(key)).toBeUndefined();
+      expect(
+        ((await one.call("GET", "/skills")).json.skills as Json[]).some((s) => s.name === "pdf"),
+      ).toBe(false);
+      expect(pdfFor(await one.rt.skills.catalog.forProject(invoices.id), invoices.id)).toBe(
+        undefined,
+      );
+      const search = await one.call("GET", "/skills/search?q=pdf");
+      expect(search.json.results).toEqual([expect.objectContaining({ fetchedKey: null })]);
+      // The run already going keeps reading its version.
+      expect(readFileSync(join(stored, "SKILL.md"), "utf8")).toContain("Fill and read PDF forms.");
+      // A skill from a project's repository is removed in the repository.
+      const repo = await one.call("DELETE", `/skills/${encodeURIComponent("repo:p1:notes")}`);
+      expect(repo.status).toBe(400);
+      expect(repo.json.message).toBe(
+        "A skill from a project's repository is removed in the repository; switch it off here.",
+      );
+      const gone = await one.call("DELETE", `/skills/${key}`);
+      expect(gone.status).toBe(404);
+      expect(gone.json.message).toBe("That skill is not here any more.");
+    } finally {
+      await settleSessions(one.rt);
+      await one.rt.close();
+    }
+    // The next start deletes the stored version no row holds.
+    const two = await compose(home, clock, provider);
+    try {
+      expect(existsSync(stored)).toBe(false);
+      expect(existsSync(join(two.dirs.data, "skills", "pdf"))).toBe(false);
+    } finally {
+      await settleSessions(two.rt);
+      await two.rt.close();
+    }
+    expect(provider.calls).toHaveLength(0);
+  }, 120_000);
+});

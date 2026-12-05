@@ -8227,6 +8227,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       base.app.available.artifactName = options.updateArtifact.name;
       base.app.available.artifactUrl = options.updateArtifact.url;
     }
+    // skills-find (SK-22): Skill updates, as GET /skills/updates finds them.
+    base.skills = skillUpdatesNow();
     return base;
   };
   // Like the daemon: opening reads local state; POST /updates/check asks the "feed" and the

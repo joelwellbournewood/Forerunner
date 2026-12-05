@@ -117,6 +117,15 @@ export function UpdatesPage() {
 
   const view = checked ?? loaded.data;
   const app = view?.app;
+  // skills-find (SK-22): Update takes a skill to its source's version; its row leaves the list.
+  const [updatedSkills, setUpdatedSkills] = useState<ReadonlySet<string>>(new Set());
+  const skillUpdates = (view?.skills ?? []).filter((s) => !updatedSkills.has(s.key));
+  const updateSkill = (key: string) =>
+    act(`skill-${key}`, async () => {
+      const done = await client.updateSkill(key);
+      setUpdatedSkills((prev) => new Set([...prev, key]));
+      return `${done.name} is now version ${done.version}; a run already going keeps the version it started with.`;
+    });
   const report = watch.data?.report ?? null;
   const health = watch.data?.health ?? null;
   const recommendations = report?.recommendations ?? [];
@@ -423,6 +432,76 @@ export function UpdatesPage() {
           )}
           <p className="text-xs text-neutral-500">
             Connector versions change through the Extensions panel (remove and add the newer entry).
+          </p>
+        </div>
+      ) : null}
+
+      {view ? (
+        <div data-testid="skill-updates">
+          <h2 className="font-semibold">Skill updates</h2>
+          {skillUpdates.length === 0 ? (
+            <p className="text-sm text-neutral-500">
+              Every fetched skill is on its source's newest version.
+            </p>
+          ) : (
+            <table className="mt-1 w-full text-sm">
+              <thead className="text-left text-xs text-neutral-500">
+                <tr>
+                  <th className="py-1 pr-2">Skill</th>
+                  <th className="py-1 pr-2">Installed</th>
+                  <th className="py-1 pr-2">Available</th>
+                  <th className="py-1 pr-2">Changed files</th>
+                  <th className="py-1">
+                    <span className="sr-only">Update</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {skillUpdates.map((s) => (
+                  <tr
+                    key={s.key}
+                    className="border-t border-neutral-100 dark:border-neutral-800"
+                    data-testid="skill-update"
+                  >
+                    <td className="py-1 pr-2">
+                      <Link
+                        to="/extensions"
+                        className="text-blue-700 hover:underline dark:text-blue-300"
+                      >
+                        {s.name}
+                      </Link>
+                      <span
+                        className="block text-xs text-neutral-500"
+                        data-testid="skill-update-source"
+                      >
+                        From {s.source}
+                      </span>
+                    </td>
+                    <td className="py-1 pr-2 font-mono text-xs">{s.installed}</td>
+                    <td className="py-1 pr-2 font-mono text-xs">{s.available}</td>
+                    <td
+                      className="py-1 pr-2 text-neutral-600 dark:text-neutral-400"
+                      data-testid="skill-update-changed"
+                    >
+                      {s.changed.join(", ")}
+                    </td>
+                    <td className="py-1">
+                      <Button
+                        onClick={() => void updateSkill(s.key)}
+                        disabled={busy !== null}
+                        aria-label={`Update ${s.name}`}
+                        data-testid="skill-update-apply"
+                      >
+                        {busy === `skill-${s.key}` ? "Updating…" : "Update"}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="text-xs text-neutral-500">
+            Check for updates reads every skill source again; Update keeps where the skill is used.
           </p>
         </div>
       ) : null}

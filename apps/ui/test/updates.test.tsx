@@ -305,3 +305,72 @@ describe("Updates asks first (U-076)", () => {
     );
   });
 });
+
+// skills-find (SK-22): Check for updates re-reads the skill sources, "Skill updates" lists each
+// fetched skill whose folder changed, after Connector updates, and Update takes it to the new
+// version and keeps where it is used.
+describe("skills-find, SK-22: Skill updates on the Updates screen", () => {
+  const NEW_COMMIT = "fade0ff1234567890abcdef1234567890abcdef1";
+
+  async function fetchedPdf() {
+    const harness = createHarness();
+    const view = await harness.client.fetchSkill({
+      sourceId: "src_anthropic",
+      folder: "skills/pdf",
+      uses: [{ project: "proj_atlas", agents: ["coder"] }],
+    });
+    return { harness, key: view.key };
+  }
+
+  it("lists nothing while every fetched skill is on its source's newest version", async () => {
+    const user = userEvent.setup();
+    const { harness } = await fetchedPdf();
+    renderApp("/updates", harness);
+    await user.click(await screen.findByTestId("updates-check"));
+    const block = await screen.findByTestId("skill-updates");
+    expect(block).toHaveTextContent("Every fetched skill is on its source's newest version.");
+    expect(within(block).queryByTestId("skill-update")).toBeNull();
+  });
+
+  it("after the source changed, Check for updates lists pdf after Connector updates; Update takes it and keeps its uses", async () => {
+    const user = userEvent.setup();
+    const { harness, key } = await fetchedPdf();
+    const pdf = harness.daemon.state.skillSources[0]?.skills.find((s) => s.name === "pdf");
+    if (!pdf) throw new Error("fixture");
+    pdf.commit = NEW_COMMIT;
+    pdf.changed = ["SKILL.md", "scripts/fill.py"];
+    renderApp("/updates", harness);
+    await user.click(await screen.findByTestId("updates-check"));
+    const block = await screen.findByTestId("skill-updates");
+    expect(block).toHaveTextContent("Skill updates");
+    // After "Connector updates" in the page's order.
+    const connectors = screen.getByTestId("connector-updates");
+    expect(
+      connectors.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const row = await within(block).findByTestId("skill-update");
+    expect(row).toHaveTextContent("pdf");
+    expect(within(row).getByTestId("skill-update-source")).toHaveTextContent(
+      "From anthropics/skills",
+    );
+    expect(row).toHaveTextContent("c0ffee1");
+    expect(row).toHaveTextContent("fade0ff");
+    expect(within(row).getByTestId("skill-update-changed")).toHaveTextContent(
+      "SKILL.md, scripts/fill.py",
+    );
+    expect(within(block).getByRole("link", { name: "pdf" })).toHaveAttribute("href", "/extensions");
+    const usesBefore = harness.daemon.state.skillUses[key];
+    await user.click(within(row).getByRole("button", { name: "Update pdf" }));
+    expect(await screen.findByTestId("updates-note")).toHaveTextContent(
+      "pdf is now version fade0ff; a run already going keeps the version it started with.",
+    );
+    expect(postedCalls(harness, `/skills/${key}/update`)).toHaveLength(1);
+    await waitFor(() => expect(within(block).queryByTestId("skill-update")).toBeNull());
+    const row2 = harness.daemon.state.extensions.find((e) => e.id === key);
+    expect(row2?.version).toBe("fade0ff");
+    expect(harness.daemon.state.skillUses[key]).toEqual(usesBefore);
+    expect(harness.daemon.state.skillUses[key]).toEqual([
+      { project: "proj_atlas", agents: ["coder"] },
+    ]);
+  });
+});

@@ -48418,3 +48418,81 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
     }
   }, 120_000);
 });
+
+/**
+ * skills-find (SK-22; ADR 0124 amendment 2026-12-05): the Updates screen through the UI client
+ * against the real daemon: opening it (GET /updates) reads no skill source; Check for updates
+ * (POST /updates/check) reads every source again and "Skill updates" lists the fetched skill
+ * whose folder changed, with the files that changed; Update takes it and the list is empty again.
+ */
+describe("skills-find, SK-22: the UI client against the real daemon: Check for updates lists a fetched skill whose source changed", () => {
+  let dir = "";
+  let bare = "";
+  let seed: GitOps;
+  let work = "";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skill-updates-"));
+    bare = join(dir, "team-skills.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    work = join(dir, "seed");
+    seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
+    await seed.clone(bare);
+    mkdirSync(join(work, "skills", "pdf"), { recursive: true });
+    writeFileSync(
+      join(work, "skills", "pdf", "SKILL.md"),
+      "---\nname: pdf\ndescription: Fill and read PDF forms.\n---\nUse pdf.\n",
+    );
+    await seed.commitAll("skills");
+    await seed.push("main");
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("Check for updates after the source changed lists pdf in Skill updates; Update empties the list", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { data: { gitRemoteBase: "http://127.0.0.1:9" } },
+    );
+    try {
+      const invoices = await client.createProject({ name: "Invoices", goal: "Bills" });
+      const added = await client.addSkillSource(bare, "skills");
+      const fetched = await client.fetchSkill({
+        sourceId: added.id,
+        folder: "pdf",
+        uses: [{ project: invoices.id, agents: ["coder"] }],
+      });
+      expect((await client.updates()).skills).toEqual([]);
+
+      mkdirSync(join(work, "skills", "pdf", "scripts"), { recursive: true });
+      writeFileSync(join(work, "skills", "pdf", "scripts", "fill.py"), "print('fill')\n");
+      await seed.commitAll("pdf: fill");
+      await seed.push("main");
+      // Opening the screen reads no source.
+      expect((await client.updates()).skills).toEqual([]);
+      const checked = await client.checkUpdates();
+      expect(checked.skills).toEqual([
+        {
+          key: fetched.key,
+          name: "pdf",
+          source: `${bare}, folder skills`,
+          installed: fetched.version,
+          available: expect.stringMatching(/^[0-9a-f]{7}$/),
+          changed: ["scripts/fill.py"],
+        },
+      ]);
+      expect(checked.skills[0]?.available).not.toBe(fetched.version);
+      expect((await client.updates()).skills).toEqual(checked.skills);
+      const updated = await client.updateSkill(fetched.key);
+      expect(updated).toMatchObject({
+        version: checked.skills[0]?.available,
+        usedIn: "Invoices: Coder",
+      });
+      expect((await client.checkUpdates()).skills).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

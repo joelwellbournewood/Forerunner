@@ -1260,6 +1260,7 @@ export const UPDATES_STATUS: UpdatesView = {
       notes: "Adds release asset uploads.",
     },
   ],
+  skills: [],
   models: [],
   generatedAt: "2026-10-20T08:00:00.000Z",
 };
