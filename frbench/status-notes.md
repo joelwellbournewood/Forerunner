@@ -1239,3 +1239,10 @@
 - SK fix:sk-carried-nc DONE: branch fix/sk-carried-nc = e58de070 (16 commits). Saved /tmp/frbench/runW8-SK-fix-sk-carried-nc.json. Validation green (check 6944 passed; integration 30; e2e 28; UI 2200/2200 at e58de070). not_done: readyopenpr, fakeoldstore, keepahead, eventtext, mirrorcase, winhook (not started); keycapscreen answered with no code. new_problems include two MONEY items to route after review (never cut): ask card's own startCheck passes no CHF; model-call month cap still compares USD totals, not CHF set less CHF booked. Also: phone Continue is a new session not a true continuation; fake state Update views lack action; docslag siblings; session page not under run-known.
 - Backup branch claude/nifty-knuth-f9udt0-backup/sk-carried-nc = e58de070 (new). Worktree wf_85fd8159-b8d-1 removed (its local playwright config kept in /tmp/frbench/wip/).
 - review:sk-carried-nc running in wf_85fd8159-b8d-2 (detached at e58de070); at bench walk at 00:42.
+
+## Check-in 121 (2026-12-05 01:26 UTC)
+- Key test: 401 (still refused). Live check stays stopped; report /tmp/frbench/live-early-report.json.
+- review:sk-carried-nc PASS (0 blocking, 11 non-blocking); no fixup. Report saved runW8-SK-review-sk-carried-nc.json.
+- Leftovers routed by route-sk-carried-nc-rest.cjs (tag "(sk-carried-nc rest)"): sk-carried-rest now 54 items (7 never cut first: askcardchf, modelcallcap, usd50row, sessionpagerun, guidehome, macosuentry, oversizerate; 2 major), triage 1448; keycapscreen closed. Ran twice, md5 stable.
+- Merge launched: task w9yeiskyp, run wf_84391640-673 (merge:sk-sk-carried-nc onto d639a9e5; benches 49618/49619/49620, 3218/3220). Do not touch the main checkout until it reports.
+- SK: skills-run fix running in worktree -3.
