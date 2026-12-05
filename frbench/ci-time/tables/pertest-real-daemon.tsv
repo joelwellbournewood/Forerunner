@@ -1,0 +1,535 @@
+test	a	b1	b2	c	max/min
+Take this work out answered in the Inbox, then Quit: the daemon waits for that answer's sync; while its take-out pushes, /health says it finishes a sync with GitHub in the closing window's words; the process is asked to end only once the take-out is through, and its one pull request is open	28380	29589	40268	44175	1.56
+Take this work out pressed in the Inbox for a task whose change reached main through another pull request: one take-out pull request that removes only that task's change; after a restart the card, the row and the Overview say the same, the start's sync opens no second one, and Merge on the Overview takes only that change out of main	21788	25593	34340	37312	1.71
+L4-github-122: the rebuild card filed before a restart, its pull request merged on GitHub after it, and Merge pressed in the Inbox with no poll between: the card says '#B was merged on GitHub already.', the record says merged on GitHub, the row reads Merged, and all of it reads the same after the daemon starts again	21117	23089	31529	36478	1.73
+L4-github-116: a task moved by Make one project reads its own run and accept on the kept project's Costs (runs 1, accepted 1); redone there and run again it reads 2 and 2, its CHF figure is its two runs' and the closed project's ledger keeps its own; the same after the daemon starts again	19811	18714	29942	35318	1.89
+after three samples of a kind at half the guess, each plan task's figure equals what the Start dialog prices for the task it writes	31212	31239	31431	31520	1.01
+(b) failed, Try again (the Inbox), done: the figures are the same before and after each restart, for a task that failed its tries and one whose model call failed	15430	14530	23501	25995	1.79
+L4-github-112, L4-github-117: A closed and B merged on GitHub: the Inbox card says A reached main through #B with Take this work out and Keep it, the Tasks row reads merged through #B, Keep it answers it; a 'changed after the review' card closes with 'Closed: #N was closed on GitHub.' once its pull request is closed there, also after the daemon starts again	25844	15918	24612	19040	1.62
+a cancelled task's pull request merged on GitHub: the watcher's poll records it merged on GitHub once, the Last result says 'Since then: merged #N.', chat is told it was merged, and after the daemon starts again its first poll reads it as it was and says nothing new	13025	13271	19535	22812	1.75
+L4-github-130 (the owner's decision of 2026-11-18): Close on a cancelled task's pull request still open on GitHub, pressed through the client, closes exactly that pull request on GitHub (one PATCH, no branch deleted); the row is gone once GitHub answered, its record says closed, a second press and a press on a task that is not cancelled are refused in one sentence, and the daemon started again lists it nowhere	12512	13501	19664	18390	1.57
+(c) done with its pull request, then merged on GitHub and read by the watcher: the figures are the same before and after each restart	11577	12365	17868	18943	1.64
+/events alone (a run bar, Home or the Overview left open): within its next heartbeat, run.changed in the gone words and the project's project.changed	16483	16426	17566	17514	1.07
+L3-github-1, L3-github-2, L3-github-7: A closed on GitHub, Merge pressed on B before any poll: refused with the rebuilt-without sentence, nothing reaches main, one card with a rebuild's Details; B merged on GitHub closes the card ('Closed: #B was merged.'), also after the daemon starts again, and the chat is no longer told it was not merged	7060	13495	12272	17394	2.46
+GET /projects/:id, GET /projects and GET /projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later	11221	13410	16390	17330	1.54
+W15B-01: the Tasks row's Redo of a done task with a commit the person made in its folder holds it before any run: the commit stays, nothing is pushed, the row and the Inbox card say why with Try again; after a restart, pushed, the card's Try again goes on from the branch that holds it	8388	11421	10613	16452	1.96
+L3-github-3 fix-up: A squash-merged on GitHub, Merge pressed on B before any poll: the press answers 'Merging #B.' and B is merged (rebuilt onto main first), never refused as changed after the review; no card	11397	12129	13724	16182	1.42
+L4-github-118: a check that failed on GitHub after Forerunner's last look: Merge answers the refusal at once, nothing merges; L4-chat-110: a cancelled task's pull request closed on GitHub reads 'Closed without merging' in what the chat model is told	16095	9524	12922	11951	1.69
+switched on through the UI's client while the session runs: the next coder task leaves it out, and the person's lines say it is used from the next session	10302	10484	15803	15900	1.54
+GET /projects/:id/start-check with a ready task and a kept one: the plan names both, and the Start opens both	9215	11045	13627	14840	1.61
+fixup-l4-github-merge (L4-github-124 (a)): A closed on GitHub, Merge pressed on B before any poll: the press is refused as L3-github-1 says, and A's Tasks row reads its pull request closed right after the press, with no poll; also after the daemon starts again	10246	12423	14577	14126	1.42
+OJ-03: Kite club's open task pull requests (a chain of two) are listed on Site's Overview after the join and merge from there in order; a pull request another project opened on the repository is never pushed to or commented on; the same list after the daemon starts again	8711	12018	11351	14285	1.64
+L4-github-113, -114, -115, -116, -125, L4-creds-28: Make one project of two on one repository: the dialog names the status issue's switch and counts a pull request closed on GitHub as not open; after the join no status pull request is listed (w8-status-write: none is opened), Costs reads the moved task's own run, and the closed project's page has no docs-clone folder and says where its tasks went; the same after the daemon starts again	10737	10832	13961	13970	1.30
+after one poll and before any press the row says why with the folder and offers no Merge; Merge answers that sentence and is kept; the same after the daemon starts again; once the folder is clean the next poll rebuilds and merges it	9707	13252	12636	12966	1.37
+holdgone, two computers: a session her desk runs for other work leaves the work her laptop kept for GitHub waiting: no gone mark and no line about it in the desk's log, its row still says it opens on her other computer, and the laptop's next Start opens it	7489	8482	13052	12466	1.74
+W15B-01 (review of fix/w15-tail): the failed card's Try again of a task whose run opened no pull request, with a commit the person made in its folder, holds it before any run: the commit stays, the card says why; after a restart, kept on another branch, the card's Try again does the task again from main	8331	9067	9486	12080	1.45
+a hard kill, then Forerunner again; Quit, then Forerunner again: never 'runs' while it does not answer, the truth after	7060	6686	10880	11492	1.72
+Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the app's own record says merged before it ends and after the restart	6942	7134	10087	11054	1.59
+chat's 'start a session' then 'yes' right after a Redo: the start line promises the task's fresh figure	5939	4984	8975	10993	2.21
+after the daemon starts again: the row still reads 'Taken out in #N (waiting for you to merge)', the Overview lists the take-out with Merge and the waiting pull request with its folder; Merge and a merge on GitHub then finish the take-outs, and the preview goes once its pull request is merged	7159	9617	8614	10744	1.50
+at session.ended the docs pull request is counted, and GET /projects/:id says it with no listing read first	6586	7172	10031	10489	1.59
+a session's coder is briefed with release-notes once, with use_skill, and nothing named draft-only; the Session page says which skills the run had and that it read release-notes (SK-9, SK-13)	6386	6464	9991	10429	1.63
+(d) failed its tries, then cancelled in the Inbox: the figures are the same before and after each restart	6216	6288	9345	10237	1.65
+a read of a skill the run was not given is refused, and the person's lines and the Current task card say 'pdf is not one of this run's skills'	6692	6245	10043	10100	1.62
+(a) done, Redo, done: the Start dialog's and the plan card's figures are the same before and after each restart	5974	5738	9101	10049	1.75
+the phone's Start right after a Redo: its start check passes and the start line promises the task's fresh figure	5019	4903	8215	9971	2.03
+holdgone, two computers: work the laptop kept for GitHub is not gone for her desk (one store, its own folders): the desk's start check promises nothing and refuses its Start, its row, drawer, Next and Last result say the pull request opens on her other computer, and the laptop's next Start opens it	5795	6436	9950	9876	1.72
+holdgone: a session that finds the kept work gone first (a start nobody pressed, another task ready) says it once in its log, and the row says the same	5738	6978	9849	9111	1.72
+one store: a one-shot without its device row reads the laptop's work kept for GitHub (the Tasks list, the summary, the Start dialog's check): it is never called gone, nothing is promised there, and the laptop's next Start opens its pull request	5708	6299	9804	9022	1.72
+POST /sessions right after a Redo: the start line promises the task's fresh figure, not the one its first run taught	5261	4686	8251	9771	2.09
+switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say 'release-notes was switched off while this task ran'	6204	6327	9504	9644	1.55
+GET /projects/:id/start-check: blocked null and pullRequestsWaiting with the kept task, before and after a restart; POST /sessions starts; with GitHub away the log says it still waits; once GitHub answers it opens with no model call, and the check is refused again	5675	6105	9555	9107	1.68
+a conflict that goes away on main leaves the reviewed version as it was: the card closes, the row offers Merge again, and pressing it merges the pull request (R-conflict fix-up)	6720	8533	8460	9488	1.41
+Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before	5613	6559	8061	9479	1.69
+Quit while the push is under way waits for it: /shutdown and /health say it finishes a push in the closing window's words, the process is asked to end only once the push is through, and the next Start reviews it with no specialist call	5464	6344	7858	9291	1.70
+a project made from a brief: after its session the Docs and Files tabs read the repository as merged, and a merge on the host shows after the next session (C-57)	5744	7326	8129	9255	1.61
+L3-github-3: Merge on a pull request whose branch got a commit on GitHub is refused at once with the head-moved sentence; nothing is merged, the row offers no Merge, one card says it changed after the review	5778	6914	7145	8906	1.54
+two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same (B's promise in Next, its Last result shorter)	5582	6642	7884	8741	1.57
+GET /projects/:id and GET /projects: one opened, one that opens once GitHub answers; after the Start that opens it, two wait for your merge	4884	5123	8612	8285	1.76
+Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it	5672	6054	7872	8356	1.47
+'Keep the tasks' changes nothing; a newer suggestion replaces the older card; a change that no longer applies is left out and named	6663	5896	8169	8297	1.41
+prupdate: GitHub answers and the person's Start opens the waiting pull request and nothing else: the session ends completed and posts one Inbox Update, 'Kept site: GitHub answered: "..." has its pull request #N now.'	4656	6117	8092	8020	1.74
+holdgone: the hold file removed, GitHub answering again: GET /projects/:id/start-check promises nothing and POST /sessions is refused in its sentence; the row and drawer say the kept work is gone in one line; Next no longer promises it; the same after a restart; no model call	4664	5122	8015	7719	1.72
+GET /projects/:id/tasks and /summary: 'Waiting for GitHub' and 'Accepted · pull request opens once GitHub answers', each with its one line and its Next line, exact text, before and after a restart; never 'Failed', an address or an error code	4907	5186	7935	7790	1.62
+L3-github-10: a cancelled task's pull request still open on GitHub stays listed (GET pull-requests: its own kind, no Merge), the cancel's read-back and Yes line name it, and the chat's file facts name it	5200	6029	6843	7868	1.51
+OJ-03 (w8-status-write): after Make one project Site's Overview lists Kite club's scaffold pull request as its own; neither project opens a status pull request, before or after the join, whatever an earlier version's setting said; the same after the daemon starts again	4373	6890	7031	7656	1.75
+w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit before the process ends; the restart says the person quit, never 'Interrupted'	5340	5809	6913	7632	1.43
+a pull request squash-merged on GitHub: Take this work out reverts the squash (main's tree after its merge equals main's before the squash); an unknown shape and a conflict are said in words	4593	7460	6883	6675	1.62
+after a Redo, GET /costs/estimates no longer counts the task's sample, before any other screen is read; after it is done again it counts it once	4243	3889	6571	7249	1.86
+a conflict the person resolves on GitHub with a commit of their own: the row still offers no Merge and says the pull request changed after the review, and the one card says so too (R-conflict fix-up)	4484	6126	5712	6977	1.56
+w8j-carried-rest: Quit during the push and GitHub refuses it: the task fails with GitHub's words and its card, nothing is kept, nothing says it is ready again, and the next Start pays for nothing of it	4055	5139	5925	6938	1.71
+S-9: GET /inbox's Try again says what pressing it does now (no session, the project's session running, the hands-off setting on), and the answer does that	5314	5339	5096	6934	1.36
+W8d-left-20: GET /projects/:id/summary after a session whose only task waited on the access hold: Last result says what needs the person and no CHF 0.00	3930	3875	6516	6814	1.76
+an old store's caps read the same way after the upgrade: an earlier version's default mark, a cap it stored with its CHF figure, and a cap with no CHF figure (kept once at the upgrade's rate)	3969	4687	6222	6763	1.70
+a session started at 0.80 with CHF 8.00 that ended to wait: after a restart at 1.25 its page, Continue's figure and the session that goes on at the reset all hold CHF 8.00	4125	4177	6119	6661	1.61
+Take this work out on a merged task of a chain: a pull request that reverts its merge, naming the task that built on it; main untouched; the row and the Overview say so; Merge in the app takes it out	4254	5974	6127	5840	1.44
+GET /projects/:id: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), within 80 characters (fixup-w8h-words-redo), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)	3543	3661	5912	5646	1.67
+subscribeSessionEvents on the real daemon: live, no frame while the computer is seen; 31 minutes later the page gets the session in the gone words	4737	4654	5533	5749	1.24
+two projects on one repository (a pair made before the rule): the second never writes into, comments on or lists the first one's scaffold pull request; neither opens a status pull request (w8-status-write); each Overview lists only its own; the same after the daemon starts again (W15-01)	3628	4614	4708	5680	1.57
+L4a-left-5 (fixup): the Undo of a start kept from chat drops only that start, after a restart too, and once it ran or was cancelled the Undo is refused in words	3905	3534	5606	5609	1.59
+learned estimate: Approve and start's start line reads 'It promised N tasks, about CHF X.' with the plan card's tasks and figure as the card shows them, read through GET /inbox and GET /sessions/:id/events (w8g-start-money, W8f-left-24)	3381	3187	5282	5508	1.73
+Open this version on a waiting PR: its version in a folder on this computer, as merging would give it, under the copy's lock; the row says so; the folder goes once the PR is merged	3379	4796	5213	5486	1.62
+Redo while the task's work is being taken out is refused in words; the take-out stays listed and the task stays as it was (R-pin)	3407	4571	4828	5442	1.60
+after a Redo of the only done task while the subscription rests, chat's start is kept for the reset ('at 11:40'), nothing starts	3149	2962	5138	5368	1.81
+a Start that found every task done: the session page, its Sessions row and its log's end line say nothing was left to run	3197	2916	4829	5363	1.84
+a pull request that builds on a task not accepted yet offers no Merge and says so; after an in-app Merge, Files lists the merged file with no watcher poll (R-testpaths)	3434	4263	4356	5334	1.55
+after a Redo, 'start a session' in chat reads back the larger-task warning the redone task's figure now needs, as the Start dialog says it	2953	2748	4651	5295	1.93
+L4-money-202: GET /inbox's questions card says under Send answers and Go ahead without what pressing does now, and the answer does that	3960	3991	5247	5290	1.34
+a session at 1.25 under a project budget of CHF 0.06 set at 0.80 stops at CHF 0.06: nothing past it is spent, the result says CHF 0.06, and the caps hook holds USD 0.048	2992	3054	4442	5253	1.76
+L4f-left-2: a session finishes the task the set names between the read-back and the Yes, and the Yes says the tasks changed and changes nothing	3751	3228	5233	4804	1.62
+a Merge on a chain whose first PR's checks still run: the one after it says it waits its turn (no row and no task in flight), and both merge in order once the checks pass	3422	4828	5145	5077	1.50
+POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at 1.25: the session runs on CHF 8.00 (USD 6400000); its page and its meter say CHF 8.00, also after a restart at 0.7	2890	3414	4347	5135	1.78
+a Start that waited for the session that did the last task: Last result says only that nothing was left to run	3242	3313	4738	5077	1.57
+POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at 0.7: the session runs on CHF 8.00 (USD 11428571); its page and its meter say CHF 8.00, also after a restart at 1.25	3032	2997	4537	4760	1.59
+CS-3: under 'ask', the session that ended to wait goes on now with Use API key: its line, the grant by the person's start, the card closed with its Done line; composed again the key still serves until 11:40	4299	3717	4562	4756	1.28
+ada's merged pull request #7 did the same work: the row, Next, header and start check say so; mark_done of another ready task is 409; mark_done closes it as done, before and after a restart	2914	2673	4741	4547	1.77
+Merge on the dependent PR of a chain is answered at once and merges both in order, each a merge commit with two parents, no force-push; GET lists none after	2999	3704	4343	4550	1.52
+L4a-left-5: chat's start while the subscription rests is kept for its reset with its own read-back, Undo drops it, and kept again it starts once at the reset	3162	2909	4343	4519	1.55
+CHF 20.00 for the project, CHF 2.00 for a task (New task) and CHF 8.00 per session, set at 0.80; the daemon started again at 1.25, 0.70 and 0.80: Settings, the project page and card, the task row and the start check say CHF 20.00, 2.00 and 8.00, and the caps enforced are those CHF at the day's rate	2611	2378	3954	4462	1.88
+the Undo of a lowered cap puts CHF 150 back (USD 187.50); started at 0.70 every screen says CHF 150.00, also when the store kept the mark through the change (an earlier version's) (W8i-chf-anchor)	2579	2540	3978	4367	1.72
+a Start an earlier version kept with USD 10.00 only is read at 0.80 (CHF 8.00) and runs on CHF 8.00 at 1.25 (USD 6.40)	2453	2800	3726	4342	1.77
+FORERUNNER_CHF_PER_USD=1.25: the card's rows and total as the card shows them (GET /inbox) and Approve and start's start line (GET /sessions/:id/events) say one CHF figure	2472	2401	4279	3807	1.78
+Local only: listed in Files with its line, in the task's folder during its run, and never on GitHub, in the PR or in the review	2763	4189	3953	3806	1.52
+L4-github-110: Approve and start on a plan of two tasks, the second waiting on the first: the session's Details state its size once, as its promise, and the brief it used is never a note 'for the next session'	2479	3171	4178	3757	1.69
+L4-money-102: POST /sessions: the task after a larger one runs with what its wrap-up left; no session, row or line says the budget is used	2723	3366	4156	4007	1.53
+a Merge that waited for its checks and merged later by the retry pass is one Update in GET /inbox (R-mergeretry)	2108	3312	3390	4102	1.95
+CE-7, CE-13: 'Subscription first, then ask me' set with a yes; one ask card per stop; Use API key, as the card shows it, runs the waiting work on the key	3213	3340	3832	4098	1.28
+a start that names no budget: the start check without a budget, POST /sessions' answer and the phone's plain start row say the cap pauses the work; none is refused	2515	2448	4024	4094	1.67
+two open pull requests on one file, one merged on GitHub: one conflict card after one poll, none more at the next; the Overview no longer offers Merge on the conflicted row (R-conflict)	2815	3639	3773	4077	1.45
+L4-money-112: a task sent back once and then accepted over its estimate: the session review's line says what it noted, never 'sent back'	2776	3226	4072	3545	1.47
+a Merge that waited for its checks and was merged later by the retry pass raises one notification beside its Update (leftovers7-merge2)	2308	3125	3213	3979	1.72
+POST /chat/turns/:id/answer-now during 'think it through': the answer comes with no ask line and no Go ahead in the conversation view	3539	3603	3581	3834	1.08
+L4-money-201: a person's Start that stopped at once to wait for a new API key is listed and counted while it waits and after a restart	2740	2704	3503	3769	1.39
+SL-4, SL-8, SL-10: the list of a project's sessions, newest first, a page at a time, the same after a restart	3030	1936	3080	3762	1.94
+L4-selftasks-112 (d): the suggestion card quotes the agent's own entry at its request and says what an edit changes to	2620	2687	3625	3762	1.44
+local project: the laptop that ran the work prices the kept review at its review part; her desk (same store, its own folders) prices the whole task in GET /projects/:id/start-check, also after a restart, and its session's start line says the same figure while the coder runs again	2305	2466	3735	3472	1.62
+OP-0: GET start-check names the task before the larger one and the one after it; POST /sessions runs them in that order, B with what the larger one leaves	2761	2822	3098	3701	1.34
+a session booked at 1.25, read at 1.25 and after a restart at 0.70: every figure of what it spent says the same CHF	2367	2179	3327	3665	1.68
+a code task whose project test always fails: every review runs the test, also after a run that changed nothing, and the task is never Done	2762	3515	3211	3599	1.30
+the session's page open (no /events): its stream's frame pokes the run indicator, so run.changed and the project's change follow at once	2544	2571	3555	3576	1.41
+the pause is a commit on the task's branch (nothing pushed); Continue (CHF N more) starts a session at once whose brief starts where it stopped; after main moved the run goes on from the branch, is reviewed once and files no new card	2361	3555	3006	3141	1.51
+L4f-left-2: a session finishes a task the set does not name between the read-back and the Yes, and the set applies	2369	2286	3546	3436	1.55
+a Merge whose checks still run is answered at once and waits on the record; the watcher's retry merges it once they pass, with no session	2315	2858	3382	3544	1.53
+a project's session budget set at CHF 8.00 at 0.80, started at 1.25: the Start dialog and the session both say CHF 8.00, its USD at the day's rate	2228	2573	3532	3543	1.59
+GET /inbox: the paused task's card says how many replies were cut and what they cost, before what it left	2053	2156	3379	3500	1.70
+SL-9: the session page lists the tasks it worked on, what each did there and what it is now, each with its CHF from the ledger	2531	2006	2254	3482	1.74
+L4-money-207: once a later session of the project began, the crash Update offers no Continue, and a Continue sent after it gets only what is left	2483	2710	3442	3218	1.39
+the card in the Inbox names the project, what showed it and each change; 'Make these changes' after a restart changes the tasks as one change with one Undo, and no session starts	2641	2763	3312	3432	1.30
+POST /chat 'what did the session on Club site do?': recall's hit and its opened record say 'Club site · on your other computer, last seen at 08:00', never 'works on' or 'working'	1860	1809	2842	3393	1.88
+GET /settings, the calibration's run and the handover's run say CHF 8.00 and CHF 4.00 at 0.70, 0.80 and 1.25	2216	2415	3213	3388	1.53
+L4-money-208: while a session works, the project's line is the bar's words with the count, and nothing has ended yet	2276	2523	3226	3310	1.45
+L4-creds-1: the share reached mid-run waits under 'then wait'; raising the allowance says the session goes on, and it does	2519	2583	3294	2432	1.35
+two tasks titled 'Write the guide' created together get two pull requests, each with its own work (R-branch)	2019	2782	2753	3276	1.62
+L4-money-103 (review): with its review's room kept inside the project's budget, the run's start line through the client is whole, every figure in it	2344	2532	3258	2721	1.39
+B starts from A's open pull request; B's PR targets main and names A's; B's files and review are its own	2176	2816	3241	3027	1.49
+an old store (before migration 0012: the project budget CHF 20.00 set with its CHF pair, another project's budget and a task's in USD alone) upgraded at 0.80 shows what it showed, and the CHF holds at 1.25 and 0.70	1739	1666	2633	3225	1.94
+Use in and the switch are kept in the project's settings, read back after the daemon starts again, and the settings route refuses repo_skills	2087	2041	3191	3068	1.56
+L4-selftasks-111: a project with no plan at Assisted: the card names the writer as a person does, and no plan it never had	2224	2354	3167	3051	1.42
+the calibration's CHF 8.00 set at 0.80 reads CHF 8.00 at 1.25, 0.70 and 0.80, and the run's cap is its USD at each day's rate	1707	2218	2488	3115	1.82
+GET /kill names the project Stop all stopped and says the cap pauses its work before Continue; Continue's start answers the same and is not refused; with room left nothing is said	1849	1735	2948	3105	1.79
+a cap set at CHF 100.00 at 0.80, started at 1.25 and at 0.70: every screen says CHF 100.00, the spend it allows is CHF 100.00, and a start that would pass it in CHF is refused	1957	1727	2801	3080	1.78
+GET /running offers Stop all alone with where it runs; GET /sessions/:id says where it runs, and once its computer is gone when it was last seen	1738	1716	3067	3012	1.79
+GET /projects/:id/tasks, /projects/:id/summary, /sessions/:id/tasks, /projects/:id/sessions, chat's facts and /health say what is known of it	1709	1676	2980	3040	1.81
+GET /projects/:id: 'Goes on after the session on "Quote page"' with Cancel, for the continuation that waits behind it; gone once it is cancelled	1725	2147	2877	3018	1.75
+L4-creds-18: 'Start on 1 Apr' at the share's stop keeps the start (no session row); at the month's start exactly one session starts, after composing again	2414	2265	2928	3016	1.33
+a copy that cannot follow a merge says so on GET /projects/:id/files, with the reason and the file; it follows again once the change is moved away (R-copystuck)	1992	2572	2746	3003	1.51
+at 1.25: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate	1900	1946	2807	2972	1.56
+CHF 160 a month set at 0.70 reads CHF 160 at 1.25, 0.80 and 0.70 in Settings, with its USD at each day's rate	1811	1737	2569	2968	1.71
+at 0.80: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate	1729	1892	2821	2952	1.71
+the no-pull-request line offers Try again; a push GitHub refuses is refused in one sentence and keeps the line; once the push works, Try again opens one pull request on this project's own branch while another project's docs pull request stays open on fr/docs-scaffold (W8a-left-22), never touches main, the other project's branch or its pull request, and the line is gone, also after the daemon starts again	1850	2178	2946	2535	1.59
+L4-creds-17: key first with the key resting: the dialog's line names the key's limit and the subscription, and Start runs on the subscription	1587	1909	2934	2530	1.85
+Merge pressed while a rebuild is owed for a task folder holding changes nobody committed: the Overview row and the Tasks row say why it waits and what to do, never 'Merging…', and nothing merges (TM-4)	1942	2897	2461	2504	1.49
+at 0.70: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate	1702	2037	2821	2890	1.70
+a pull request and a docs PR merged on GitHub: after one watcher poll and no session, Files and Docs show them with when the copy was updated	1925	2781	2868	2771	1.49
+L4-money-103: under a project budget of CHF 0.06 the session's log through the client names what is left of it as the run's figure, and nothing passes the budget	2154	2003	2867	2594	1.43
+Merge in the app on Forerunner's docs pull request: Files lists the docs right after, with no watcher poll and no session (merge-in-app with merged-copy)	1872	2463	2842	2839	1.52
+a collaborator commits a file into Local only on GitHub: after one watcher poll the person's own file is still in Files as '(yours)', and the line says so (review of merged-copy)	1638	2186	2424	2808	1.71
+GET /running and /health.running say what a session does now, in the daemon's words, from its first task to its end	2149	2319	2761	2586	1.28
+L4-other-1 (D-4): a reviewer task with no criteria is briefed and reviewed against its report; a coder task keeps 'not only the report'	2027	2086	2685	2630	1.32
+L4-selftasks-104: a change the fence refuses is a Details line on the session page that says what and why	2139	1579	2344	2655	1.68
+GET start-check with budgetChfMicro (CHF 8.00) at 0.7: the session budget is CHF 8.00 (USD 11428571), and a task larger than the work of the CHF 5.00 default (USD 7142857) runs in it	1419	1504	2191	2623	1.85
+past the claim's TTL the run bar, the Sessions row and Stop say when it was last seen; seen lately it keeps running	1480	1435	2395	2617	1.82
+a pull request with no record merges as it is on GitHub now, and the answer says so	1688	2132	2614	2370	1.55
+L4-money-213: a Sessions row of a session that ended on questions says what still waits once, beside what needed the person	1761	1826	2579	2604	1.48
+GET /projects/:id and /summary name what is left now; raised in Settings, the line goes and Next keeps the fact with no figure; the next start clears it	1569	1518	2602	2571	1.71
+SC-6: a session's change lines carry their change and its Undo, after a restart too; the Undo is POST /changes/:id/undo	2035	1823	2590	2262	1.42
+four accepted tasks whose kept work is gone and a draft: the start check and POST /sessions say one line within 100 characters with drafts 1; the same after a restart; with the draft cancelled, no drafts	1510	1579	2522	2555	1.69
+L4-github-101: after Take it over and the Undo of that creation, New project on the same repository gets the offer again (409 naming "Kite club", Work together and Take it over), and a project whose copy names Kite club has the Overview's line; the same after the daemon starts again	1879	1197	2539	1446	2.12
+the calibration's CHF 6.00, the handover test's CHF 4.00 and the allowance's CHF 160 set in an earlier version at 0.80 read CHF 6.00, 4.00 and 160 at 1.25 and 0.70, and the run caps are those CHF at each day's rate	1478	1757	2134	2532	1.71
+CS-7: GET /running shows the waiting session under 'ask' with Answer opening the card and Cancel; GET /sessions/:id's wait block says the time with Answer; the share's wait reads its time with Change the allowance	2008	2273	2484	2530	1.26
+a take-over typed as a web address: a refused push names o/kite, GitHub not answering says so, and a project that took nothing over or has no repository is told that; a docs pull request that names no project is listed without Merge	1624	1982	2522	2119	1.55
+L4g-left-2: chat's read-back of Make ready on a draft larger than the running session's budget says it runs at your next Start, as the press does	1781	1744	2520	2322	1.44
+L4-money-209: a start waiting behind another project's session is one start, said on its project, and Cancel drops it	1801	1663	2488	2389	1.50
+L4-selftasks-103: a check that changes nothing quotes the line it left out on the session page, as a person line	1804	1365	1994	2486	1.82
+a run that went past the budget: the result, the badge, the task rows, the Sessions row, the card and the log say 'at' it	1576	1684	2484	2386	1.58
+goes on: the wait with Cancel; after Cancel: stopped, with Continue and the budget left; Continue keeps a Start for the reset: starts again, with Cancel	1986	1772	2478	2227	1.40
+the person sets the cap back to CHF 150 at the rate the default was stored at (CHF 100, then CHF 150, at 0.80); started at 0.70 every screen says CHF 150.00 (W8i-chf-anchor)	1360	1631	2124	2461	1.81
+POST /requests/:id/answer yes, then GET /inbox: the answered line is the change's sentence; a no says nothing changed; also after the daemon starts again	1416	1428	2353	2453	1.73
+GET start-check with budgetChfMicro (CHF 8.00) at 1.25: the session budget is CHF 8.00 (USD 6400000), and a task larger than the work of the CHF 5.00 default (USD 4000000) runs in it	1394	1441	2157	2452	1.76
+the session log names the specialist that runs: after two failed attempts '… takes over … from the tester', and the finished line and the drawer name the same one (later #75, U-044)	738	2444	1100	1147	3.31
+the cloud runner's running session stays running on the desktop's restart, and Stop and Stop after this task say where it runs	1428	1465	2412	2385	1.69
+the critic's monthly check reads 'Forerunner · the critic's monthly check on known examples' with Stop now and Stop all and what it is for; Stop now stops it	2259	2255	2316	2343	1.04
+the default CHF 150.00, made at 0.80, started at 1.25 and at 0.70: every screen says CHF 150.00 and its USD follows the day's rate	1327	1404	2082	2302	1.73
+CHF 160 a month typed at the setup question at 0.80 reads CHF 160 in Settings at 1.25, 0.70 and 0.80	1303	1456	1832	2291	1.76
+reads 'waiting until 11:40, then it goes on' with Cancel and no Stop, names the end of the quiet hours when later, keeps it after a restart, and is gone after Cancel	1888	1652	2281	2025	1.38
+the other computer's running session stays running when this desktop starts, and Stop says it runs there	1360	1365	2151	2274	1.67
+a fresh install whose person never named themselves (setup skipped; the account name is JSmith): the agent stays 'Agent' across restarts; the legacy 'Alice' becomes 'Agent'; a name from the profile step is kept	1362	1378	2242	2257	1.66
+POST /chat 'run it now' with a CHF 1.00 session budget reads back 'up to CHF 1.00', its yes says it, and the Changes row too	2035	1905	2153	2254	1.18
+L4-creds-15: the ask card's figure and the Start dialog's Use API key say the same, A and its follower B with their review parts; the dialog still names both	1440	1630	2250	2110	1.56
+after its retries: one card naming the task, the specialist's words and what waits; Try again prepares it for the person's Start; Mark done anyway is accepted without review	1675	1864	2106	2226	1.33
+L4f-left-1: every close of a chat read-back (the Inbox's No and Yes, a chat No, a refused Yes) tells the screens: inbox.changed, project.changed, its conversation once when no turn of it runs, and the header and the Inbox count follow	1410	1430	2140	2197	1.56
+L4-creds-3: the ask card's notification says its title and its reset in the person's zone (TZ Europe/Zurich)	1135	914	1591	2169	2.37
+merge L4e (L4-github-102 with pull-requests.ts): the take-over's docs pull request on fr/docs-scaffold-kite-flyers is listed on the Overview as "The project's standard docs", also after the daemon starts again	1442	960	2144	1070	2.23
+POST /sessions, the store fails the first read: GET /projects/:id/summary says the error, what to do and the ready line; the same after a restart	1194	1214	2014	2111	1.77
+Forerunner's docs pull request merges on the click, as it is on GitHub now	1180	1377	2093	1786	1.77
+a cap the person set (CHF 100 at 0.80), then the rate changed to 1.25 and 0.70: Settings, GET /me and the start check all say CHF 100.00, its USD at the day's rate (W8i-chf-anchor)	1378	1169	1960	2072	1.77
+with 'Push unfinished work to GitHub' on (Settings), a pause pushes its branch; Cancel names the stuck task, sets the work aside and deletes the branch there; Undo brings the work back	1363	1824	1809	2059	1.51
+CS-4 (fix-up): with a yes standing for the stop, no task line of the plan card says it waits; the foot line says the yes	1677	1590	2057	1616	1.29
+a daemon closed while the plan of an Add to brief is drafted: after a restart, twice, the page says it was not drafted and Try again drafts it from the same brief	1370	1225	2047	1818	1.67
+GET /skills lists release-notes under the project before any session, on for every agent, and nothing from a task branch; a skill merged later is listed by the next GET	1276	1511	1995	2042	1.60
+a store whose default was made at 1.25, started with no rate set (0.80): Settings, GET /me and the start check say CHF 150.00, enforced at USD 187.50, also after another restart	1220	1151	1880	2034	1.77
+a refused API key: one card with where to save a new one, planning and tasks wait (none failed), Settings says Refused, and the key saved in the setup assistant starts both by itself	1475	1552	1889	2022	1.37
+POST /projects/:id/intake/close through the client: the status says closed, also after the daemon starts again; a later nothing-new brief is not closed	1376	1245	1988	2007	1.61
+L4-creds-17: key first with the key resting and work only the key can do: the dialog says only that nothing can run until the key is back	1547	1281	1979	1998	1.56
+L3-run-2: the session page's Details set the work against the plan's figure the person saw, after the critic sent the task back once	1617	1514	1988	1935	1.31
+an old store's default (no mark: made before this version), started at 0.70: Settings, GET /me and the start check say CHF 150.00, its USD at the day's rate, also after another restart (W8i-chf-anchor)	1192	1128	1810	1970	1.75
+a session's page stops saying '1 task needs you' once the person answered its card (L-21)	1671	1760	1816	1940	1.16
+her own computer from before the record, on its own store, renames her; her laptop that ran there later does not	1252	1304	1936	1933	1.55
+a branch rule that needs an approving review: the row says so instead of Merge, the click is refused with the sentence, and nothing merges	1230	1460	1930	1783	1.57
+POST /projects/:id/intake through the client: the planner, told the block holds the work, plans no task; the answer is the sentence (no card, no failure); the status, the Sessions list and Add to it in the background say it, also after the daemon starts again	1114	1004	1726	1919	1.91
+L4-money-203: Make ready on a draft larger than the running session's budget says it runs at your next Start, and the session never runs it	1377	1394	1912	1798	1.39
+L4-github-104: a first plan whose reply has no docs is asked once for its decision record with the exact problem line, and the plan card in the Inbox reads its Decision line, also after the daemon starts again; Add to it's plan-only reply without docs is taken with one call and its card has no decision line	1281	859	1854	927	2.16
+a change whose sentence ends in Undo: the Inbox's Yes and this PC's confirm say the change without 'Undo.' as text; also after the daemon starts again	1241	1112	1801	1848	1.66
+the same work in ada's pull request #7 that waits for her Merge: the row and the drawer say it in Next's words, with no readyClause, before and after a restart	1115	1277	1838	1827	1.65
+a session an earlier version started (its started line USD only) says the CHF it was set to at every rate, after a restart	1031	970	1557	1837	1.89
+stop on a session nothing runs (a dead daemon's): it ends, its task is ready, the next Start works (design §4.10)	1388	1669	1763	1816	1.31
+L4-creds-16: a task only the resting API key can do says why it waits on GET /projects/:id/tasks, the status line and GET /running, the same after composing again	933	1813	1622	1574	1.94
+SL-5: one figure per session, the ledger's as booked, read when shown: a rate change, a late booking and a restart change no screen apart	1440	951	1040	1810	1.90
+Add to it through the UI client on a project with tasks: 202 with no docs target; its plan card is plan-only and its total names no documents, also after the daemon starts again; a second brief while it waits is refused in words; Approve and start writes the tasks and no doc set, decision file or docs pull request (OR-08)	1800	1239	1634	1722	1.45
+L4-creds-18: the share's wait offers Change the allowance on the status line and the session page's wait block	1175	1181	1790	1469	1.52
+a reopened task whose paused run wrote its file says Cancel sets it aside; one whose run wrote nothing, and one that never ran, do not	1264	1313	1562	1781	1.41
+a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and the start check say CHF 150.00, enforced at USD 120, also after another restart	1095	1144	1632	1779	1.62
+GET /inbox with two open plan cards and GET /kill with two stopped projects each refresh once; the next GET refreshes again	1053	1016	1730	1778	1.75
+'Merge automatically after review': an accepted task whose merge has not run reads the same on the Tasks tab and the Overview, and neither says it waits for you (R-queuedwords)	996	1561	1603	1744	1.75
+W15B-14: after the waiting review's verdict, while its session ends, the session page, the drawer and the header say no task runs	1277	1021	1719	1148	1.68
+under the default 'Wait': the tasks wait (none on the API key), the screens say until when, and the start at the reset runs them	1143	1266	1462	1706	1.49
+the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent at 0.80, started at 1.25: GET /me {USD 80, CHF 100}, CHF 70.00 left, and the same refusal the fake gives	1013	1028	1611	1703	1.68
+S-1: with quiet hours on now POST /sessions starts at once and its session says the person asked; a hands_off start is held	1329	1315	1130	1702	1.51
+two accepted tasks kept for GitHub, one with a long title whose cut ends on a dot: GET /projects/:id/summary's Last result reads 'Their pull requests wait for GitHub.', Next names each; the same after a restart	1004	1049	1643	1699	1.69
+CS-3: one line under the plan per preset, none with one credential; under 'then API key' with the subscription out, the run-out line	979	884	1671	1356	1.89
+revoked from her laptop in Settings > Devices, her desk's first row: the desk still renames her, also after a restart	1073	1141	1671	1636	1.56
+L4-github-102: Take it over whose docs pull request GitHub refuses (the push is refused): the project is made, and its Overview says GitHub still names "Kite club" because that pull request could not be opened; the same after the daemon starts again	1402	1205	1650	1039	1.59
+OS-6: 'start a session' in the chat reads the warning back with its question, and Yes starts the session (never refused)	1061	717	1408	1633	2.28
+w8-status-write (W8-write-6, -10): after Work together on o/kite, GET /settings has the Status issue on GitHub row for the project (on; no Status pull request row); settings.set status_issue=false acts with its sentence and its change row, and the row and the Docs Status row say the status stays in the app; the setting survives the daemon starting again; status_pull_request is no setting any more	1200	940	1633	853	1.91
+L4-creds-3: the ask card's notification says its title and its reset in the person's zone (TZ unset)	1455	937	1626	1601	1.74
+L4-selftasks-130 (real daemon): the Overview's Last result names what waits on the decision right after it	1079	1198	1427	1626	1.51
+L3-run-3: while the second run works after a review, the row's spent, actual and the ledger agree and its budget line is 'of CHF 0.20 budget'; that run's 'This run may spend' stays within what is left	1270	1047	1624	1364	1.55
+POST /chat at Assisted: a task in the person's own words is added at once; one whose description the model wrote is read back first and added only on the yes	1137	1081	1616	1390	1.49
+a stored '"Fix the "Save" button" waits for your answer' after Use API key: GET /projects/:id/summary's Last result says the whole sentence anew; the same after a restart	942	993	1550	1616	1.72
+OP-0 continue next time: GET /inbox and the task row say the next Start takes it; GET start-check counts it; a plain POST /sessions runs it and closes its card; a pause at its own budget is not taken	1342	1464	1357	1599	1.19
+a stored '"Fix the "Save" button" waits for your answer' after Wait: GET /projects/:id/summary's Last result says the whole sentence anew; the same after a restart	916	1044	1561	1593	1.74
+POST /tasks/:id/dependencies and chat: 'It is yours to do once it is done.', with 'Start a session by itself' on too; a session's task keeps its line	955	858	1408	1591	1.85
+an Add to brief whose plan failed, and a new project's plan cut off by a Quit, are each drafted again from their own brief by Try again	994	945	1527	1586	1.68
+GET /projects/:id/summary: a task the session left for the person reads what it is now once it moved on (C-54)	925	1287	1560	1152	1.69
+a done task whose pull request waits for GitHub and a stored 'Did 1 task' result: the summary's Last result is short, Next says when it opens; the same after a restart	905	1089	1521	1549	1.71
+L4-creds-3: the ask card's notification says its title and its reset in the person's zone (TZ UTC)	1154	1062	1545	1261	1.45
+L4h-left-1: POST /chat: the person's own words as a pause's note are not read back, the Yes says 'Your note' and the note is theirs; a note the model made up is read back, 'The note' and the agent's	1235	1150	1519	1524	1.33
+POST /commands/execute budget.set month: the Inbox card's buttons are Approve and Reject with their lines; Approve raises the cap, Reject changes nothing	896	786	1361	1506	1.92
+FORERUNNER_CHF_PER_USD=1.25: GET /settings/plan-allowance says CHF 40.00 (USD 32), the plan share is worked out on it, also after a restart	922	846	1498	1506	1.78
+OJ-05, OJ-02, OJ-06, OJ-04: the dialog's facts with the kept project's differing settings; Make one project through POST /commands moves Kite club's work into Site, Kite club reads 'Joined into "Site" on 5 Mar.' with Open it and leaves Home, Site says it includes it, Site's creation cannot be undone; after the daemon starts again Undo from Changes puts it back	889	1492	1211	1366	1.68
+W15B-10: a session that paused two tasks at their budget reads 'Ended: 2 paused', also after a restart	1172	1314	1481	1103	1.34
+after a hand-over, the stand-in's own failed attempt is told as the stand-in's: its 'could not do' line names who ran it (U-044, review of later #75)	1016	1344	1453	1405	1.43
+its row, drawer and Inbox card say Drops it., never 'its work so far is kept' or 'set aside'; a paused task that wrote files keeps the set-aside line	1301	1166	1453	1092	1.33
+a coder's task the retry ladder retries stays the coder's at the level it is stored and run at: never a migration's full review and sign-off on the host (phase E review, C-2)	1127	1295	1387	1447	1.28
+Cancel while the task runs: the reply says its work is removed, its file leaves the folder, Undo brings it back (ADR 0105)	1253	1289	1428	1439	1.15
+GET /inbox: 'The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.'	883	760	1434	1418	1.89
+POST /projects/:id/intake through the client: the plan holds the guide only, its card shows it, the status is pending with no note; the block quoted the project's tasks	875	790	1380	1431	1.81
+SL-11: how a session ended and why it started, as the row and the page say it (rows seeded as the engine and older installs write them)	1351	1164	880	1426	1.62
+POST /projects/:id/take-over/retry: every branch the docs pull request can use on o/kite holds a pull request another account opened: the answer says they are not this project's and to ask whoever opened them; nothing is closed, deleted, pushed or commented	875	1038	1426	1259	1.63
+GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said	995	775	1413	1425	1.84
+POST /chat: ordinary 'add a task to …' lines add at once; only 'there' with two projects asks, and the option pressed adds there with no model call, also after a restart	1276	974	1358	1421	1.46
+Add to it with brief B, then Reject, then Draft a new plan: the planning call carries B, never the first brief, also after the daemon starts again	824	787	1267	1418	1.80
+the default lowered as the person lowers it (CHF 1.60 at 0.80, where start-gate's cases once set USD 2.00 alone), then started at another rate: every screen says CHF 1.60, its USD at the day's rate (W8i-chf-anchor)	836	839	1296	1409	1.69
+FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and GET /projects/:id/start-check say CHF 150.00, also after a restart	960	834	1407	1346	1.69
+a session that ended on an error before any task: the Overview's Last result says it stopped on an error and its task is ready to continue, no CHF; its Sessions row names no amount	810	721	1265	1407	1.95
+a token without Administration: write, in an organization and on the account: the token's sentence; nothing is linked	866	748	1302	1404	1.88
+Try again with a note on the review-failed card queues the note as the bound human's, across two restarts	847	808	1362	1386	1.72
+L4f-left-5: after the Inbox answers the chat's card the header names the question that still waits; a Settings card that lapses tells the screens	1054	827	1381	1361	1.67
+project_create with together true is read back once with the repository's name, nothing made and nothing on GitHub; No makes nothing; Yes makes the repository's project with its id and writes nothing to GitHub; it stays after the daemon starts again	944	965	1345	1381	1.46
+names what waits for the key and gives no figure for it	818	765	1377	1143	1.80
+CS-3 (fix-up): under 'ask', 'Start at 11:40' is the person's Wait for this stop: one start kept and no ask card, also after a restart	1020	1087	1167	1374	1.35
+a token that may create but not push: the first-push sentence in words, with no raw error; nothing is linked	850	731	1142	1372	1.88
+SL-9 while a task runs: its CHF is the ledger's for the session and the task as each model call is booked, the figure the session's spend shows	701	1014	690	1362	1.97
+the only ready task is larger than the work budget: the check warns and is not blocked, POST /sessions starts a session that takes it and says so once	955	698	1338	1351	1.94
+C4-left-7: a suggestion card a crash left between its mark and its apply is applied once at the next start, as GET /inbox and Changes show it; never 'Making the changes…'	936	1271	1350	1278	1.44
+a start that names a budget or is measured at the project's is refused in one sentence: the Start dialog, chat's start, the phone's own Start and Continue on a budget card	846	757	1336	1343	1.77
+the merge mode is a setting per repository project: 'Merge automatically after review' asks a yes and the GET says the mode	932	1152	1339	1319	1.44
+L4-creds-26: under 'ask' the header names the stop and the ask; after Start at 11:40 the dialog reads when it starts, with Cancel	972	917	1313	1322	1.44
+Start runs the task on a branch, the critic accepts it, and its pull request waits for the person with its link	1048	1187	1318	1289	1.26
+GET start-check at 0.7 with CHF 8000000: the work budget is exactly CHF 6400000	789	700	1315	1313	1.88
+L4a-left-1/2: a refused sign-in with the session kept: POST /sessions says the dialog's sentence (400 validation); the kept wait names the step	911	1016	1238	1308	1.44
+POST /chat/stream on a reply from recall's hit line (no recall_open): reply.sources holds the card, and GET /projects/:id/conversation keeps it after a restart	914	1004	1284	1304	1.43
+an install from before the default name: its agent 'Alice' (no rename record) becomes '<first>'s agent' when the daemon starts, and at the next profile Save; FORERUNNER_AGENT_NAME's name is never replaced	807	850	1303	1251	1.61
+POST /chat 'summary' and the chat model's facts read a cancelled wait's result as '...; then it runs at your next Start.', also after a restart	843	983	1295	1255	1.54
+FORERUNNER_CHF_PER_USD=1.25: the drawer's Edit sends the CHF typed; the line says it, Undo puts back the CHF it had, and the chat's task.update with budget_chf_micro keeps the CHF said	723	784	1097	1279	1.77
+GET start-check at 0.7 with CHF 5000000: the work budget is exactly CHF 4000000	788	723	1190	1272	1.76
+GET start-check at 1.25 with CHF 8000000: the work budget is exactly CHF 6400000	752	705	1209	1263	1.79
+GET start-check at 1.25 with CHF 5000000: the work budget is exactly CHF 4000000	926	840	1193	1260	1.50
+composed twice: 'Interrupted: Forerunner closed while this session ran. "Write the menu" is ready again.', the end line and the row with no CHF	682	870	1033	1256	1.84
+start session: answers with the session it started, which the dialog opens (U-003)	851	936	1234	1058	1.45
+two first-plan requests at once make one model call and one card; a plan filed before a restart is the one card after it	777	710	1230	1100	1.73
+L3-run-4: each booked call moves the task's spend and its run's cost on the routes the drawer's re-read key follows, and never the task's version	913	819	1051	1210	1.48
+POST /commands/:id/confirm (chat's yes) refused: the answered card in GET /inbox says the Yes was not applied, the same line; no Update; also after the daemon starts again	762	823	1146	1198	1.57
+Add to it with brief B, then Change the plan: the planning call carries B, never the first brief, also after the daemon starts again	794	819	1189	1196	1.51
+L4g-left-1 (fixup): the Start check marks a held task's blocker and words each waiting dependency by what holds it, never 'needs your answer' without a card	818	879	1189	1192	1.46
+L4-creds-19: with two held questions, the press on the newest reaches the model with no hold reply in its history, after composing again too	808	530	1191	661	2.25
+L3-run-5: a call Stop now cuts off is booked once: the task, the session, Costs and the month say one figure, also after a restart	1052	941	1159	1190	1.26
+GET /projects/:id/start-check prices only the free task, and names a held only task with no Start; POST /sessions refuses in the same sentence	720	628	1128	1189	1.89
+a cap the person set (CHF 100 at 0.80, lowered: no device needed) stays CHF 100.00 when the store is opened at 1.25 (W8i-chf-anchor: its USD at the day's rate)	648	649	1038	1188	1.83
+L4-other-1 (D-5): GET /settings/models names the file the typed words ask for in the reviewer's line, and keeps the plain line for words that only read a file	899	722	1175	1175	1.63
+the second computer's new name is refused in words; the first computer's is saved	827	751	1171	1160	1.56
+OJ-06: a joined project takes no new work: New task, a note for the next session, a setting and a task from its chat are refused with '"Kite club" joined "Site", so its work runs there.' and write nothing; the same after the daemon starts again	803	1168	829	865	1.45
+a session this desktop left running when it died is still ended as interrupted	697	732	1168	1155	1.68
+POST /tasks/:id/dependencies with two long undone titles beside a done one: '... It runs after those tasks are done, at your next Start.'	687	613	1167	1156	1.90
+GET /projects/:id/join-preview?together=1 and POST /commands project.join {keep: {together: true}}: the dialog's facts read from GitHub, the press makes the repository's project with its id and name, moves Site's tasks and closes only Site's own old status pull request; after the daemon starts again Undo puts Site back	805	775	1164	1120	1.50
+S-10: Continue on an ended session (POST /sessions with continues) goes on with the rest of its budget, and is refused in words when none is left	854	1003	1159	1096	1.36
+a researcher task searches, opens two of the three results, writes its notes citing only those, and the review is told which it never opened	738	907	886	1149	1.56
+Mark done and Redo on a ready task: 409 'conflict', cause 'validation', reason 'not_offered', the task as it is now	597	583	971	1149	1.97
+Approve and start above the month's cap writes the tasks and starts nothing; the plan card's answered line says why in the start check's words	630	575	1148	1064	2.00
+CS-3: no Use API key while the key is refused or the month's cap has no room; Use API key with a budget above what is left this month is refused and writes no yes	771	674	1006	1143	1.70
+L4d-left-2: with the API key refused and no session kept, POST /sessions is refused with the Start dialog's sentence and starts nothing	793	843	1142	1097	1.44
+L3-run-8: a session whose only task asked the person questions says the work waits for their answers	924	678	1133	896	1.67
+New project with a one-line brief, Approve and start: the coder builds, then the critic reviews, before the task is done	892	1019	1067	1130	1.27
+W8b-left-22: an open budget card stored with the old 'at' title while part of the budget is left reads 'paused before ... ran out' after the next start, in GET /inbox	834	731	1115	1089	1.53
+start session with a note: the session keeps it for every task's brief (design §4.6)	731	872	1113	911	1.52
+POST /chat: a forged 'The app did:' line is never in the reply or the conversation, also after a restart	552	691	1107	811	2.01
+a project whose copy of its repository names a project that is not on this computer: the Overview's line, with Take it over only without another account's activity in 14 days; the press runs repo.take_over (one Changes row) and the line goes; after the daemon starts again Undo is refused while its docs pull request is open and once it merged, and takes it back once it is closed; a together project's line (OR-07)	773	586	950	1094	1.87
+GET /projects/:id: 'Not started at HH:MM: raise this month's cap in Settings' with Open Settings; with a failed task another waits on, the Stuck line, and Next still says the missed fact first	666	585	1079	1092	1.87
+L4g-left-1: with a task paused at the project's budget and no room, the Start check and chat's start say the limit and that Settings changes it	689	613	1021	1088	1.77
+POST /agents/:id/rename to 'Alice', then Settings' Save of the name (POST /setup/profile {name}): the agent stays 'Alice', after a restart too; GET /setup shows 'Alice'; the same for 'Agent'	684	756	1064	1073	1.57
+C4-left-7: a card a crash left after its changes were made and before its outcome was written is not applied twice: the next start finds its one change	712	707	1072	1044	1.52
+(e) the creation's Undo while a session of that project runs is refused with its sentence and changes nothing; once it ended, the Undo goes through	1019	988	974	1066	1.09
+fixup-l4-github-merge (L4-money-301): Costs reads a run that paused and the run a Continue started as one try, for the task, its specialist and its model; no CHF figure moves	831	825	1016	1063	1.29
+POST /chat in Notes' Chat tab: 'add a task to Site: …' adds to Site; after 'switch to Site', 'add a task there: …' adds to Site too; nothing lands in Notes and no title starts 'There:'	483	799	1040	1058	2.19
+L4-selftasks-117 (review): a read-back whose task was cancelled before a restart still waits after it; its Yes says what changed, changes nothing, and no Update says the card was lost	758	752	1002	1057	1.41
+CS-3, C3-left-9: under 'wait' with the subscription out, 'Start at 11:40' first; it keeps one person start (no key request), also after a restart	654	734	1054	978	1.61
+GET /projects/:id/start-check: a repository project last read a minute ago is read again; a second check at once is not	553	532	1051	998	1.98
+a task keeps only its latest review's screenshots: a review sent back and tried again replaces the first try's (phase E, C-20)	612	737	770	1050	1.72
+Talk: the second request's history says what the first turn changed; a claimed yes with no command is nudged once and the Yes/No read-back comes; nothing widens before Yes, also after a restart (L3-run-1, L3-run-9)	678	540	840	1040	1.93
+a session stopped for the plan's approval and one a later session continues are listed, before and after a restart	625	604	1003	1033	1.71
+POST /chat on the stand-in's 'answers without looking' mode: 'what happened to the README task?' is looked up after one nudge and answered from the record, never 'There is no record'	597	756	828	1031	1.73
+Settings' 'Use the other one' is stored after a yes, and the stopped task goes on at once on the API key	743	837	908	1029	1.38
+W15-14: a researcher at Budget 0.19 that hears the wrap-up and lists only 'Nothing for the acceptance criteria.' and an optional extra is Done and reviewed, with no budget card	1025	746	881	924	1.37
+the organization's 404: 'Your GitHub account cannot create repositories in the organization team. ...'; nothing is linked, nothing is created	616	593	958	1024	1.73
+L4-creds-19: chat's one-off Use API key answers the held question in its place: it shows once, after composing again too, and reaches the model once	927	512	1022	666	2.00
+L4-selftasks-117 (real daemon): after a restart, the Yes of a read-back whose task was changed elsewhere says what changed and changes nothing	860	681	955	1016	1.49
+W15-20, W15-21: a running task's spend follows each call, the row and the drawer show what Costs shows, reviews included, and booking never moves the task's version	867	700	1012	918	1.45
+POST /chat: Go ahead under 'use a stronger model:' runs Sonnet once, and again after cheap stronger answers, with no ask line said twice	827	699	766	1012	1.45
+a done task whose dependency was reopened, 'Start a session by itself' on: GET /projects/:id/tasks says it runs once that is done, and its Redo starts no session; a task with nothing to wait for keeps the hands-off words	764	666	882	1007	1.51
+'switch to Site' in Notes' own Chat tab says the tab stays on Notes and links Site (its page); 'open Site' and a plain answer carry no link	620	660	920	1006	1.62
+at Assisted it is ONE read-back with one card in the Inbox; the Yes after a restart makes the set with no second check	832	759	1003	730	1.37
+W15-21: the person's Stop, sent with the version the Tasks tab read before any call was booked, stops the run without a version_conflict	735	620	1002	749	1.62
+Take it over on o/kite, whose marker still names Kite club: Settings' Status issue row and the Docs tab's Status row say the take-over's sentence, also after the daemon starts again; nothing is written on GitHub for the status	654	596	993	890	1.67
+"try X again" in the chat on a task whose failed card is open answers that card, read back in its words; Yes is its Try again (phase E review)	716	762	930	990	1.38
+L4f-left-2: a task added to the list (the list's membership) still makes the Yes say the tasks changed, also after a restart	723	670	989	971	1.48
+a refused Claude sign-in under the default 'Wait': the task waits for a new sign-in (nothing on the API key); under 'use the other one' the card says the API key costs money (U-078)	776	892	957	985	1.27
+POST /chat on the stand-in's answer-alone mode: 'make a plan for the next two sessions' gets the app's ask line with Go ahead (no thorough call before it); Go ahead runs Sonnet once; 'what is left?' gets no ask	782	682	750	985	1.44
+each run carries its own report and files; the critic's entry is the review, with none of them	808	878	981	971	1.21
+GET /costs?projectId: each chat turn on the project grows its 'Planning and chat' row	543	700	653	979	1.80
+C2-left-10: New project on a repository while GitHub never answers is made after the wait (as when GitHub refuses), and Work together is refused in words	797	747	978	978	1.31
+W15-19: after Approve and start and Stop now during the first task's run, the Start dialog gives each task the plan card's figure, and the same after a restart	742	586	961	976	1.67
+FORERUNNER_CHF_PER_USD=1.25, a project with no budget: GET /projects/:id carries the rate; New task's CHF 1 is stored as USD 0.80 and read back as CHF 1.00, and Edit's CHF 2 as USD 1.60	569	509	957	973	1.91
+GET /inbox: a run that wrote its note names the cut under 'Where it stopped', after the note	574	573	948	973	1.70
+POST /shutdown while the plan of an Add to brief is drafted: after the start the banner and the project's line say 'Forerunner closed before the plan from your brief was drafted', never 'Planning was stopped', with Try again	756	667	970	943	1.45
+GET /setup and POST /setup/profile: the agent is 'Agent' until the person names themselves, then '<first name>'s agent' with the GitHub line, the same after a restart; a name the person gives is kept by a later name change; one the rename refuses is 400 and changes nothing	602	732	969	922	1.61
+Talk: the reply agrees with its own Yes/No card and with the change it made, and 'I've changed nothing' reaches the person as said (L3-run-1, review)	669	512	837	968	1.89
+GET /projects/:id/start-check prices a task whose kept result waits for its review at its review part	500	465	822	968	2.08
+POST /tasks/:id/dependencies while the person's session waits to go on: 'It runs after it is done, when your session goes on if it fits, else your next Start.'	579	531	968	965	1.82
+the plan card and GET /projects/:id/start-check count the brief's GitHub sections from the last status read, one figure on both	713	673	949	961	1.43
+POST /chat/stream: 'what did I answer about the opening hours?' looks the card up and names the answer and its date; GET /projects/:id/conversation keeps the card as the turn's source, also after a restart	830	573	579	959	1.67
+/health carries the refusal with what to set; with FORERUNNER_HUMAN set her project opens	617	577	958	958	1.66
+OJ-10: after the join Site's Sessions list ends with '"Kite club" had 3 sessions before it joined.' while Kite club's list keeps its 3 rows with their CHF; in Site's chat recall finds Kite club's answered card, named as Kite club's; the same after the daemon starts again	516	643	956	869	1.85
+CS-3 (fix-up): Use API key is offered only for a start that runs something; a start refused for nothing to run or for Stop all writes no yes	720	732	956	650	1.47
+a tiny HTTP API: it is started and the route the brief names is called; the reply is the evidence	852	848	926	954	1.12
+w8f-start-money (W8e-left-13): POST /chat and POST /tasks/:id/dependencies with 'Start a session by itself' on: the line promises no start for a task ready already and names what does start	651	718	951	842	1.46
+pull requests all older than 14 days: with only this account's status comment and a note by someone who may only read, Take it over is offered second; with bob's status comment 2 days ago, Work together only, naming his day, also after the daemon starts again; an issue GitHub does not answer for leaves the pull requests' rule	628	547	946	898	1.73
+another write to the card's row between the sync's list and its mark: the answer's outcome and GET /inbox say the change is made, once	578	572	923	945	1.65
+CS-1: GET /settings/credential-policy answers the fake's shape; the default is shown as used until you pick; picking it stores it with no yes; a widening asks first; composed again, the same preset is selected	587	572	765	938	1.64
+L4-selftasks-117 (review): a chat No, and a Yes refused because the task changed, tell the screens at once (inbox.changed, project.changed)	708	677	926	929	1.37
+a researcher task fetches the page, writes docs/research.md citing it, and the critic is shown the page	768	846	926	904	1.21
+the working row says it goes on with the person's earlier session, exact text	469	401	727	923	2.30
+POST /chat: a yes asked in words is nudged and put right (never a question without a card); the typed yes after it gets 'Yes to what?' with its next step and no model call	524	830	922	812	1.76
+a data task whose input file is missing, answered Go ahead without: it ends waiting for you with a card that asks for the file, never Done	632	703	829	921	1.46
+OJ-01: two projects on one repository made before the rule: each card names the other with the Overview's line; a project alone has none; the same after the daemon starts again	490	875	847	921	1.88
+L4-selftasks-117 (real daemon, fake clock): a priority change read back in chat still waits after 10.5 minutes and after a restart, and its Yes makes it	625	852	812	918	1.47
+a second project on the same repository lists only its own docs pull requests, never the first one's scaffold (L-16)	611	634	803	917	1.50
+GET /inbox: a person task's card body names its decision record and, on a repository project, that it is kept in the app on this computer, not in the repository; the same after a restart; the answers open from Decisions	604	845	917	871	1.52
+a name the account already has: the name's sentence (choose another), never the token's	562	511	850	914	1.79
+W15B-79: a specialist that asked reads 'has questions for you' in the session log (the executor's sentence, as it is)	866	811	911	693	1.31
+L4-creds-15: the plan card's foot line under 'ask' with the subscription out says the plan's figure, its tasks' figures within the work budget	405	596	820	910	2.25
+CS-1 (fix-up): a preset's Undo works after a restart; the section shows the earlier preset again	653	696	659	909	1.39
+POST /chat and POST /tasks/:id/dependencies: a dependency change says when the task runs; removing the last one says it runs at the next Start	618	572	801	909	1.59
+GET /tasks/:id: each run names its session, its files open on the Files tab, its step lines are in that session's log, a research run names the pages it read (later #46, C-72)	692	761	908	882	1.31
+L4-selftasks-113: at Assisted the fix read-back's footer is the cost line alone; at Standard a change to the person's task says why it asks first	783	621	903	782	1.45
+POST /sessions above the month's cap and the phone's start with the same budget refuse in one sentence; nothing runs	521	490	876	901	1.84
+no plan yet and Close on no nothing-new line answer closed: false with note and wait null; Retry answers drafting with them	535	554	896	900	1.68
+L4-selftasks-117 (real daemon): after a restart, a 'fix the tasks' Yes whose list changed since the check says so and changes nothing	673	634	860	899	1.42
+a task paused at its budget: one card in CHF that the session's result and the Tasks tab agree with; Continue runs it to done (live walk 2, B2; budget-resume)	663	730	861	892	1.35
+with the only key refused and two ready tasks, start-check says they wait for a new key, with where to save one	642	708	887	861	1.38
+a 300-character item whole; a 700-character one at its last whole sentence within 400, never inside a word	530	498	805	886	1.78
+W8f-left-10: an app start named by FORERUNNER_HUMAN where she had no desktop row registers its row first, and Settings > Your name saves	681	491	871	878	1.79
+GET /projects/:id carries the one Overview line while the guide's last run found every scaffold branch someone else's, after the daemon starts again too; none once a run got through, and none on a closed project	584	546	869	835	1.59
+every project route, POST /sessions and the commands answer in words	523	459	855	854	1.86
+POST /commands/execute: 'atlas' is Atlas; 'Kite' matches two for each command; none named and none open	489	461	817	850	1.84
+C4b-left-5: GET /projects/:id/start-check names a task whose own budget may leave too little for its review; a roomy one is not named	500	381	382	848	2.23
+L4-selftasks-117 (real daemon, fake clock): a 'fix the tasks' read-back still waits after 10.5 minutes and after a restart, and its Yes makes the set	655	681	846	848	1.29
+PUT /tasks/:id with the drawer's body and no budgetUsdMicro, the daemon at 1.25: the planner's USD 1.50 stays, and the line says the title only	483	431	844	835	1.96
+POST /requests/:id/answer and GET /inbox: the card's line says the Yes was not applied; no Update says it again	513	460	774	841	1.83
+W15-51: GET /tasks/:id serves the ruled summary: an accept the report's questions turned into 'needs you' never reads 'Accepted:'	401	544	800	840	2.09
+C2-left-13, W8a-left-4: GET /projects/:id/docs of a project made with Work together lists the ten rows, the guide first and the status last, and says who writes each doc it does not have (notWrittenHere), never 'not written yet'; its card is together; the same after the daemon starts again	619	835	706	683	1.35
+L4h-left-1: POST /chat: the person's own words to try a failed task again answer its card's Try again with their note, which is not read back to them, and reach the next brief	562	542	814	831	1.53
+after the New project row's Undo, Changes names the removed project in words with no Undo, and the name can be used again, also after a restart (W15-36)	472	381	464	828	2.17
+fixup-l4-chat-final: POST /chat: the person's own words to mark a failed task done anyway answer its card's Mark done anyway; the read-back says their note is not kept	589	694	826	817	1.40
+GET /inbox: the follow-up of a late answer names the task cut to 60 characters, in two sentences	472	411	755	821	2.00
+the task reads Ready, the Update says its work is kept for the next Start, which reviews it without running it again	645	702	760	820	1.27
+W8b-left-14: GET /projects/:id/tasks: each row says what a task made ready meets now; with no session running, the next Start	371	340	802	530	2.36
+Stop on a held turn: {stopped: true}, the reply says what it cost; another person's Stop is 403; a finished turn's Stop is {stopped: false}; a dropped stream does not stop a turn; the view's answering and /events' conversation.changed follow it	721	643	577	799	1.38
+a word-count tool: Done · Reviewed and tried, the drawer's evidence shows the command, its sample file and its output, also after a restart	687	692	767	798	1.16
+S-10: the person's session that waited goes on once at the reset unless Cancel (POST /projects/:id/continuation/cancel) dropped it	513	596	630	798	1.56
+POST /chat in Notes' Chat tab: after 'switch to Site' here and a header switch to Shop, 'add a task there: …' adds to Site, the project this conversation named	573	528	795	769	1.51
+Stop now while the critic reviews: the task is Ready again with its file and no review, and the next session reviews it (design §4.9, phase C review)	652	615	758	788	1.28
+L4-creds-21: POST /sessions with nothing to run answers 400 validation with the dialog's sentence	569	518	782	787	1.52
+a task with a pull request: the chat's read-back says its pull request stays open, as the Yes line and the row's Cancel do	666	583	637	785	1.35
+the client reads the refusal from /health and meets the same sentence on the setup routes	476	454	761	785	1.73
+fixup-l4-selftasks-carried: chat's Try again on a failed task's card carries the note the model passed, read back, stored with the choice and queued for the next brief	578	523	773	741	1.48
+W8b-left-10: GET /tasks/:id: the drawer's stopped review says the session stopped at the project's budget once its spend reached it, and ended before it ran out otherwise	456	375	718	761	2.03
+GET /projects/:id/summary: 'Since then: #12 was closed without merging.', beside one merged since	467	429	720	760	1.77
+POST /voice/sessions for a project this computer does not have answers 404 with the sentence; for a known project it gets past that check	495	466	735	753	1.62
+a page task reads 'Reviewed and tried', with its evidence and its screenshot, after the daemon starts again on the same home	568	752	652	610	1.32
+POST /chat: project_create's definition names no command and only tools the model has; the system part holds the rule against naming tools	387	502	641	750	1.94
+GET /projects/:id/start-check with only a task the person paused names it: 'Nothing can run: "X", which you paused.' with Open Tasks	490	465	740	730	1.59
+a session Approve and start began: Working now while it runs, then 'Ended: 1 task needs you', the files it changed, and the plan and its record among the decisions (rule 3)	608	642	724	737	1.21
+L4-money-204: right after a raise in Settings the Start dialog's check runs the paused task, its card is closed, and the change says so	535	473	737	690	1.56
+'start a session' in the chat waits for the run and links the session it started	464	736	631	649	1.59
+Costs name the specialist as the log does, and a model's accepted runs compare with its work runs (later #91)	619	619	736	588	1.25
+Work together adopts the repository's project id read at the press and writes nothing to GitHub; a together request naming another id, or with GitHub unreachable, is refused; Undo then Work together brings the same row back (OR-15)	721	460	733	736	1.60
+CS-4: the plan card's foot line says what happens if the first choice runs out, its run-out form while it is out, and follows a preset change without a restart	634	487	618	735	1.51
+a session a dead process left is ended at the start, and GET /running is empty after the restart	587	563	729	689	1.29
+GET /changes: a session start whose session ended is not undoable and says why, before anyone tries (later #36)	498	410	659	728	1.78
+a task being reviewed says whether its review goes on here; the chat's read-back and the line follow it	619	517	610	726	1.40
+a full-review task's tool is tried in the task's container when Docker is ready (the engine is a stand-in; CI's sandbox-full-review job runs the real one)	569	562	720	718	1.28
+GET /projects/:id/conversation: a model turn whose command made a change offers no Think it through; the quick answer after it does	417	707	541	720	1.73
+a task whose budget is a few times its run's reserve hears the wrap-up and pauses: its words say so, no critic reviews it, its report is kept	525	676	648	719	1.37
+POST /projects/:id/intake with background answers 'drafting' at once; the card comes after; a second brief meanwhile is a 409 and no failure; without background the route answers as before	449	397	719	653	1.81
+without Claude, 'fix the tasks' answers 'Fixing the tasks needs Claude: ...' with the link 'Open Settings' to /settings#accounts, in the answer and the conversation kept	478	460	665	716	1.56
+POST /projects/:closed/plan and the Data tab's Add and Import on a joined project: 409 with the joined sentence, nothing written	432	385	714	558	1.85
+POST /commands/execute: back with no project before, a request nobody has open, a device nobody paired, one name two devices match	371	349	564	712	2.04
+POST /chat/stream: a line that reads the last session gets the turn frame first, then the step 'Reading the last session…', then the tokens and the reply; a client that ignores step frames still gets its reply	640	448	393	705	1.79
+L4-money-302 and L4-selftasks-112 (a): GET /inbox's questions card quotes why the specialist asks, from the live reports	541	619	702	615	1.30
+POST /commands/execute cannot borrow a session's rules: the 'session' source is refused, and a planFix in the body changes nothing	359	452	554	701	1.95
+BA-9: a task Make one project moved keeps its whole figure: the row's spent equals its actual and its Costs > By task figure, while the Costs total stays the project's own; the same after the daemon starts again	658	506	619	700	1.38
+L4-selftasks-117 (review): a settings-screen card whose ten minutes passed while Forerunner was closed leaves one Update that says it lapsed, with its values	500	666	700	692	1.40
+the badge, the counts and the end words say the review waits for room	570	413	700	670	1.69
+a marker whose name carries an instruction: the read-back quotes no instruction ('another Forerunner project') and nothing moves without the Yes	448	430	699	598	1.63
+Cancel on the running task: that task's run stops and the session goes on with the next (U-039)	560	568	650	694	1.24
+L4i-left-45: POST /requests/:id/answer: the note given with Try again on a failed task's card is queued as the person's, not the agent's	437	394	688	575	1.75
+GET /inbox: a task whose account lost push access waits on its could-not-run card; Try again reads 'Tries again once you can push to o/kite on GitHub; ...', with the work kept '...; your next Start pushes the work already done, or does it again if this computer no longer has it.', and its Done line after the press says the same; never 'with Edit'	452	458	687	671	1.52
+a plan with a writer's task and a coder's task: the subscription does the writer's work meanwhile, and the line names the tasks that wait for the key	507	431	586	685	1.59
+L4-selftasks-114: Costs names a project's only task-less spend, the task check, as checking the task list; a project with an intake still reads planning	499	424	680	585	1.60
+GET /projects/:id/sessions: no amount for the session that spent nothing; the figure for one that spent	415	382	609	676	1.77
+CS-4, CS-10: under 'then API key' with the subscription out, no task's line says it waits; under 'then wait' it does	593	606	672	556	1.21
+the session page, its result, its log and the Inbox Update say this month's cap, not the session's budget	496	579	615	671	1.35
+a repository whose marker names a project that is not on this computer: Work together first, Take it over only without another account's activity in 14 days, by its pull requests in any state; the take-over holds after the daemon starts again (OR-06)	509	397	575	668	1.68
+a session the person undid is not started again: POST /kill/resume names only what Stop all stopped (review of later #60)	534	580	628	655	1.23
+L4-creds-25: GET /costs' By credential reads 'Your API key: less than CHF 0.01' for three small rows, and no CHF 0.00 for an amount above zero	396	396	653	452	1.65
+SC-8: the task view of a task the agent added or split says what the agent did (GET /projects/:id/tasks and GET /tasks/:id); a plan task it did not change says nothing	427	526	652	474	1.53
+New project on a repository another project uses is refused with the offer, nothing written; the same after the daemon starts again; a folder inside a linked folder gets the folder sentence; a URL on another host is refused (OR-02, OR-11)	499	386	588	650	1.68
+CS-1: with a yes standing the now line names it; Stop using it ends the grant and the next pick waits; the grant survives a restart until then	619	561	569	647	1.15
+the block is empty with no other Forerunner, an unknown project is a 404, and the route itself makes no GitHub call	398	368	646	635	1.76
+POST /kill/resume names the projects whose sessions Stop all ended, in this process and after a restart	529	631	602	645	1.22
+no marker and open pull requests marked with two unknown projects: 'other Forerunner projects', no Work together; the take-over records both; a marker naming a project removed here frees the repository; a name with instructions in it is never quoted (OR-06 d, e)	393		527	639	1.63
+repo.take_over from chat: refused while another account worked on it within 14 days, the answer quoting the marker as data; otherwise read back with Yes and No, and the yes takes it over (OR-07)	569	389	546	639	1.64
+the Data tab's routes for a project this computer does not have answer 404 with the sentence, no id	379	361	608	639	1.77
+an install without web access says so for the researcher, and its task still runs from the project's files	506	519	621	636	1.26
+GET /settings: 'Chat asks first' is CHF 0.10 unset; settings.set chat_ask_above 0.05 acts at once, 1.00 is read back, and the value is the same after the daemon composes again	435	437	391	634	1.62
+GET /inbox reads one start check for an open plan card	383	372	621	630	1.69
+OJ-08: in chat project_join's definition is the model's exact text, the join is read back with one question and waits for the yes; Yes makes one project	493	602	629	625	1.28
+New task's runs-on line, the Start check and the project's line say the wait and what Start does, also after a restart	612	474	626	599	1.32
+L4i-left-45 (sibling): the note given with Continue on a budget card is queued as the person's	416	416	626	599	1.50
+a plan of code tasks only: the work waits for the key	455	415	619	581	1.49
+GET /projects/:id/github: unreadLine with since when while the last read failed, after a restart's file too; none once a read works	371	351	619	599	1.76
+CS-8: POST /chat's hold reply carries Use API key; the one-off flag answers that question on the key with its note, once	615	403	554	556	1.53
+at Standard 'fix the tasks' makes each change at once as the agent's, each with its Undo on Changes, and files nothing in the Inbox	417	509	613	423	1.47
+L4-selftasks-101: GET /inbox's plan card warns under a task whose own budget may leave too little for its review; a task with room says nothing	497	390	475	609	1.56
+another person's agent and an unknown agent id are 403 in words; nothing starts	346	463	582	609	1.76
+a task the person stopped is Paused by you, not 'needs your decision': the result and the Inbox do not echo the click (design §2, §5.11)	411	504	500	608	1.48
+the Tasks row's Redo of a done task with a conflict notice says the card closed and the redo is from main; its Undo, after the daemon starts again, puts the task back to done and the same card back in the Inbox, without the Redo's mark (W15-04 fix-up)	430	603	440	548	1.40
+a failed task's card answered Try again from the chat: one card, and Yes tries the task again	405	379	601	579	1.59
+S-6: GET /projects/:id/start-check promises what the work budget holds: a follower it does not hold is in laterBeyond, not later	427	408	399	600	1.50
+POST /commands/execute: several projects match, no project named (Make one project), no project open	384	408	537	596	1.55
+the failed task is a card, not 'Nothing waits on you'; Cancel task names what will be stuck	485	538	559	593	1.22
+a task waiting for Docker that the person pauses reads Paused by you and can be resumed: its Docker card asks nothing of the task	470	563	571	592	1.26
+window A saves a new name and zone through POST /setup/profile; window B, live on /events, reads /me again and shows both without a reload	399	382	590	585	1.54
+GET /settings: the project's row description, exact text	362	309	582	570	1.88
+a line Forerunner closed on before answering reads as interrupted after the daemon composes again on the same home	506	492	450	578	1.28
+L4-selftasks-116: a change the model reads back on the person's line, confirmed with yes, is the person's on GET /changes and is no GET /inbox Update	436	445	546	570	1.31
+POST /projects {together} and GET /projects/:id/join-preview?together=1: an account that can only read o/kite is told 'You can read o/kite but not push to it. Ask its owner to add you on GitHub.', one that cannot see it 'Your GitHub key cannot see o/kite. Ask its owner to add you, then check the key's repositories in Settings.', never 'GitHub did not answer'; nothing is made and nothing written	355	405	568	532	1.60
+'stop' in the chat is Stop now of the running session: 'Stopped by you', nothing frozen (design §3.9, §4.9)	414	434	464	567	1.37
+the review stops at once: no critic call after the Cancel, its files leave the folder, the line is true	415	511	531	561	1.35
+L4-money-109: GET /settings: the project's review reserve row says it is kept for the critic's reviews		481	483	560	1.16
+(b) POST /sessions on a removed project is refused in one sentence before any session row, also after a restart; the chat's start says the same	423	554	457	451	1.31
+'Web pages research may read' ('sites'): PUT's old block list becomes the one never list, settings.set changes the next page read, and the Overview carries the line	456	475	531	553	1.21
+a task only the person can do: Send answers closes it, and the task waiting on it runs at the person's next Start	440	459	549	551	1.25
+says the work waits for the key when only it can do the plan's tasks	409	462	534	542	1.33
+Talk: a claim the model makes again after the nudge reaches the person as what is true; no card, nothing in the Inbox, the rule stays (L3-run-1)	446	304	469	537	1.77
+the Data tab's import of a repository another project uses answers the sentence and clones nothing; Sources' accept of a covered candidate names the project without an id, and of a marked one offers Work together, made through together on accept (OR-04, OR-05)	371		515	532	1.43
+answers every screen's read call in the shape the screen parses	470	463	518	521	1.13
+GET /tasks/:id: a review stopped by Stop now says so and who stopped it (C-41)	419	429	470	520	1.24
+the Chat tab and Talk read the same turns; a waiting card stays after another line; the turns and the card survive a restart	397	519	420	453	1.31
+(c) a removed project's kept credential wait: the wake starts nothing of it and drops the wait from the key, after a restart	517	451	478	478	1.15
+a page task the planner put at tier 0: the critic reviews it, the page is tried, the task says Reviewed and tried, and the drawer opens the evidence	411	444	482	510	1.24
+a project made from a brief has its copy while its plan waits, with no watcher poll: the draft makes it (W6-25)		509	432	457	1.18
+(d) a removed project's handover schedule goes at the next tick, and a start from any trigger (its handover job, a credential's return) is refused with no session row, also after a restart	506	473	437	458	1.16
+with two tasks that fit first, the warning says what they leave; a second larger task comes after it	353		355	502	1.42
+a Stop all said in the chat is remembered as the header's: after a restart, POST /kill/resume names the project it stopped (answers + screens, later #60)	385	421	449	495	1.29
+chat's project.create on a used repository is refused before any read-back: the model's definition and the tool answer it receives are exact, as data; on a repository whose project is not on this computer the answer says where to work on it together (OR-03)	437		492	482	1.13
+BA-10: the real start check prices a task as the fake daemon does: its own estimate and its review part, within what is left of its budget	306	328	487	391	1.59
+L4-selftasks-127 (real daemon, no Claude credential): 'fix the tasks' says what to do, and nothing is spent	367	455	474	487	1.33
+settings.set chat_ask_above 0, then 0.10 with its tap: GET /changes reads the amounts alone; 0 says what it means after them	378	422	343	484	1.41
+read back as a cancel; Yes cancels it with the line the row's Cancel gives	469	442	480	470	1.09
+POST /chat 'think it through: …' on a project whose budget leaves under the pass's floor: the project's cap line, a quick answer, no longer call	313	435	477	478	1.53
+(a) the creation's Undo while the plan from the brief is being drafted: the plan is never filed for the removed project, also after a restart	449	455	461	475	1.06
+GET /projects/:id, its conversation and its sessions answer 404 with the sentence, no id; the client's banner text is the sentence			459	472	1.03
+W15-18: the Start dialog prices a four-file task with tests above a one-line change, near what it cost live, and the same after a restart	470	359	427	432	1.31
+Stop on the running task: the row says Running with the agent's name; Stop ends that run and it is Paused by you (design §3.5)	362	428	469	466	1.30
+another person's project is 403 and nothing is tried; an unknown project is 404 on the retry, merge, preview and close routes			468	468	1.00
+C2-left-2: with only a paused task whose card asks, the start check names it and opens the Inbox	363	316	308	467	1.52
+a plan being drafted is no running session: GET /running is empty and /health counts none	428		455	466	1.09
+the session log: person lines by default with names and no type names, the internals under Details (design §3.7)	358	371	461	424	1.29
+the header's Stop all is the person's Stop all, not an error: the session, its task, its log and its result say so (design §4.9)	362	381	458	454	1.27
+L4-other-1: GET /settings/models says the reviewer writes no file (D-2, D-3), null for every specialist with a write tool	344	319	450	457	1.43
+with FORERUNNER_STATE_URL set and no config.json store, /health names that store	401		450	454	1.13
+the plan card answered from the chat: its read-back is the chat's, the Inbox keeps one card, and Yes approves the plan from that card	386	385	355	453	1.28
+POST /chat/stream: a reply that claims a change no command made is followed by the step 'Checking what changed…' with reset before the nudge, and nothing streams after it; the reply is the true line	396	430	336	449	1.34
+L4f-left-4: GET /changes names both who asked for a merged card's set (byYouAndAgent), the agent alone for its own fix, the person alone for theirs	323	383	449	415	1.39
+Start while a session runs: each waiting start says how many wait before it; none is replaced (U-043)	313	335	400	444	1.42
+New project writes one Changes row; its Undo removes the project and makes the previous one active again, also after a restart (W15-36)	398	370	326	436	1.34
+SL-10: a planning call that failed reads the words the project page showed, after a restart too; it lists no tasks	408	435	343	360	1.27
+Talk changes the site rule: a narrowing acts at once with no card, a widening asks Yes/No, and the Overview's line follows each (W15-29)			433	367	1.18
+CS-2: POST /settings/billing-order still answers and is stored as the policy the order maps onto (the rule kept), in Changes	367		320	411	1.28
+a task the run refused at once: one card that says why, the Tasks tab offers no Resume, Cancel task cancels it (live walk 4)		355	366	408	1.15
+L4-selftasks-117: a settings-screen card that still lapses after 10 minutes leaves one Update, an inbox event and a conversation event			366	407	1.11
+an empty repository gets the doc set as its first commit; the card names the repository, not a folder	312	384	399	398	1.28
+CS-9: GET /costs carries By credential: the key's CHF, the subscription's estimate and share, adding up to the total			330	388	1.18
+TR-2: looking at the Start check while the only key rests records nothing; Start keeps the wait and that work starts at the reset (d1109-starts-engine S-10: the Start itself is kept, 'Start at 09:30')	326	304	377	332	1.24
+the PRs that wait for the person: the done task's and the docs scaffold's, each with its link; the Docs tab names the PR a doc waits in			349	377	1.08
+TR-12: while a planning call holds the agent the Start check says so; a Start queues behind it			369		1.00
+OS-5: GET /inbox: the plan card notes a task above the project's session work budget; a task that fits has none				367	1.00
+CS-1: an earlier API-key-first order reads as its preset (use_other) or as 'your earlier choice' (wait), with no new change			310	354	1.14
+a deploy or a migration is stored at the full review however it is made: New task, chat, an edit (phase C leftover C-2)			345	347	1.01
+both credentials, the subscription first: the plan card, New task and Settings say the same words				346	1.00
+'Starts after the current session' is true at once: the waiting start begins when the running one ends, with no scheduler tick	312		308	344	1.12
+(e, stopping after its task) the creation's Undo while a session of that project stops after its task says so; stopped now, the Undo goes through (review of fix/w15-tail)			344	302	1.14
+GET /projects/:id/tasks: a closed pull request, a rebuild conflict and a merge GitHub did not answer each have their own label and the record's sentence, never 'waiting for you to merge'		317	326		1.03
+an undo confirmation left on Changes reads in words on Home and the Inbox (W15-34, W15-77, W15-76)				322	1.00
+POST /sessions, the Start dialog and the chat refuse it in the start check's words; no session is queued for it				305	1.00

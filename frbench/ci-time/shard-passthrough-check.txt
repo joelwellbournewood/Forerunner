@@ -1,0 +1,3 @@
+== shard 1/2 (verbose): scripts/check-paths.test.ts, scripts/docs-check.test.ts (2 files)
+== shard 2/2 (verbose): scripts/secret-scan.test.ts, scripts/update-log.test.ts (2 files)
+The two halves of 4 named files are disjoint and complete: pnpm test:unit passes --shard=N/2 to vitest.

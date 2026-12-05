@@ -1,0 +1,160 @@
+diff --git a/docs/maintainers/cloud-runner.md b/docs/maintainers/cloud-runner.md
+index 01af71c5..f82a27cd 100644
+--- a/docs/maintainers/cloud-runner.md
++++ b/docs/maintainers/cloud-runner.md
+@@ -463,7 +463,17 @@ skipped visibly without it): `runner.integration.test.ts` unlocks the real blob
+ challenge the "device" answers in the shared Postgres, advances eight simulated hours with no
+ desktop device registered, and asserts the 02:00 schedule ran one cloud session that completed
+ two tasks on the fake provider, with every run and ledger row on the human's API-key source
+-(the subscription skipped on a shared runner) and the key absent from the shared state; then a
++(the subscription skipped on a shared runner) and the key absent from the shared state. The
++clock moves to the schedule, a second at a time from 01:00 UTC until the scheduler has started
++the session, stands still while the session works, and then moves on to 07:30; the fake model
++answers after 300 ms of real time (`WallTimeProvider`), as on a busy runner. Up to 7a7a9324
++the case moved the clock in half-hour steps while the session ran, about 8 simulated hours per
++real second, so a run whose real work (its database writes, its model call) took a few hundred
++milliseconds passed the coder's 30-minute run timeout in simulated time: the task failed with
++"run timeout", its failed-task card asked the human (`request_blocking`) and no session
++completed. CI run 47497609655 failed so (the notice about 1 s into the night); its re-run on
++the same commit passed. A session on the real clock has 30 real minutes per run, so a person
++never saw this. Then a
+ kill enqueued from a paired phone stops a running session within 2 s of simulated and wall
+ time and the task's claim is released.
+ 
+diff --git a/docs/maintainers/testing.md b/docs/maintainers/testing.md
+index b9e84320..064e67bb 100644
+--- a/docs/maintainers/testing.md
++++ b/docs/maintainers/testing.md
+@@ -712,7 +712,12 @@ there and slower again under load. Such a case waits on the state it needs, as l
+ state still moves, with a message that says what it saw, and leaves nothing running when it
+ gives up (`sessionOver` and `settle` in `packages/runtime/test/notifications-hear-once.test.ts`:
+ on c8c16fb a session still taking steps every 2 to 4 s outlived a fixed 30 s wait, and the
+-runtime was closed under it, "sqlite database is closed").
++runtime was closed under it, "sqlite database is closed"). A case that drives a
++`SimulatedClock` does not move it while work timed on that clock runs on real time: it moves
++the clock to the moment the work is due, lets the work finish with the clock still, then moves
++on. On 7a7a9324 the overnight case in `services/cloud-runner/test/runner.integration.test.ts`
++moved the night in half-hour steps while the session ran, and on a busy CI runner the coder's
++run passed its 30-minute run timeout in simulated time (cloud-runner.md, "Tests").
+ 
+ ### Where test temp files go (`testenv/src/test-tmp.ts`)
+ 
+diff --git a/services/cloud-runner/test/runner.integration.test.ts b/services/cloud-runner/test/runner.integration.test.ts
+index 94cc6510..6ec3a192 100644
+--- a/services/cloud-runner/test/runner.integration.test.ts
++++ b/services/cloud-runner/test/runner.integration.test.ts
+@@ -13,6 +13,7 @@ import {
+ } from "../src/vault-unlock.ts";
+ import {
+   addReadyTask,
++  advanceUntil,
+   flush,
+   type Seed,
+   seedWorld,
+@@ -26,8 +27,9 @@ import {
+  * a real Postgres (FORERUNNER_TEST_PG). The runner unlocks its encrypted vault blob with a key
+  * the human's device releases through the shared state, runs a nightly schedule with no PC
+  * daemon registered while the clock advances eight simulated hours, completes two tasks on the
+- * fake provider and bills them to the human's own source. A second runner shows that a kill
+- * enqueued from a paired phone stops a running cloud session within 2 s.
++ * fake provider and bills them to the human's own source; the clock stands still while the
++ * session works (`WallTimeProvider`). A second runner shows that a kill enqueued from a paired
++ * phone stops a running cloud session within 2 s.
+  */
+ const PG = process.env.FORERUNNER_TEST_PG;
+ const REGISTRY = join(process.cwd(), "evals", "registry");
+@@ -37,6 +39,28 @@ const tables = Object.values(ENTITIES)
+   .map((e) => `"${e.table}"`)
+   .join(", ");
+ const SCRYPT = { N: 1024, r: 8, p: 1 };
++/** Real time each answer of the overnight case's model takes, as on a busy CI runner. */
++const MODEL_WALL_MS = 300;
++
++/**
++ * The fake model, answering after `wallMs` of real time and no simulated time, as a run's work
++ * takes real time on a busy runner. A test that moved the night along meanwhile would take the
++ * run past the coder's 30-minute run timeout in simulated time: the task fails with "run
++ * timeout", its card asks the human and no session completes (CI run 47497609655 on 7a7a9324).
++ */
++class WallTimeProvider extends FakeProvider {
++  constructor(
++    opts: ConstructorParameters<typeof FakeProvider>[0],
++    private readonly wallMs: number,
++  ) {
++    super(opts);
++  }
++
++  override async *stream(req: Parameters<FakeProvider["stream"]>[0]) {
++    await new Promise((r) => setTimeout(r, this.wallMs));
++    yield* super.stream(req);
++  }
++}
+ 
+ describe.skipIf(!PG)(
+   PG
+@@ -135,7 +159,10 @@ describe.skipIf(!PG)(
+     }
+ 
+     it("completes an overnight session with no PC daemon registered, billed to the human's own source", async () => {
+-      const provider = new FakeProvider({ clock, latency: "none", replies: [], onNoMatch: "echo" });
++      const provider = new WallTimeProvider(
++        { clock, latency: "none", replies: [], onNoMatch: "echo" },
++        MODEL_WALL_MS,
++      );
+       await addReadyTask(store, seed.project.id, "Write the readme");
+       await addReadyTask(store, seed.project.id, "Add the changelog");
+       const runner = await boot({ provider });
+@@ -146,22 +173,46 @@ describe.skipIf(!PG)(
+         expect(await store.device.list({ kind: "desktop" })).toHaveLength(0);
+         expect(runner.scheduler.list()).toHaveLength(1);
+ 
+-        // 23:30 UTC to 07:30 UTC in half-hour steps; the schedule is due at 01:00 UTC.
+-        for (let i = 0; i < 16; i++) {
+-          await clock.advance(30 * 60_000);
++        // 23:30 UTC to 07:30 UTC; the schedule is due at 01:00 UTC (02:00 in Zurich). Nothing is
++        // due before it, so the clock moves there in half-hour steps, then a second at a time (one
++        // per 50 ms of real time) until the scheduler has started the session.
++        const due = Date.parse("2026-03-03T01:00:00Z");
++        const morning = Date.parse("2026-03-03T07:30:00Z");
++        while (clock.now() < due) {
++          await clock.advance(Math.min(30 * 60_000, due - clock.now()));
+           await flush();
+         }
+-        const session = await waitFor(async () => {
++        const scheduled = () =>
++          runner.scheduler.log.find((e) => e.req.trigger === "schedule" && e.result === "started");
++        await advanceUntil(clock, () => scheduled() !== undefined, 5 * 60_000);
++        expect(scheduled(), "the 01:00 UTC schedule started a session").toBeDefined();
++        // The clock stands still while the session works. Its model calls take real time here
++        // (`WallTimeProvider`); a night that moved on under them would pass the coder's 30-minute
++        // run timeout in simulated time, which no session on the real clock does.
++        const sessionsSeen = async () => {
+           const rows = await store.session.list({ agent_id: seed.agent.id });
+-          return rows.find((s) => s.status === "completed");
+-        });
++          const tasks = await store.task.list({ project_id: seed.project.id });
++          return `sessions ${JSON.stringify(rows.map((s) => s.status))}, tasks ${JSON.stringify(tasks.map((t) => t.status))}, at ${clock.nowIso()}`;
++        };
++        const session = await waitFor(
++          async () => {
++            const rows = await store.session.list({ agent_id: seed.agent.id });
++            return rows.find((s) => s.status === "completed");
++          },
++          { saw: sessionsSeen },
++        );
++        // Then the rest of the night in half-hour steps: nothing else starts.
++        while (clock.now() < morning) {
++          await clock.advance(Math.min(30 * 60_000, morning - clock.now()));
++          await flush();
++        }
+         expect(session).toMatchObject({
+           runner: "cloud",
+           trigger: "schedule",
+           device_id: runner.device.id,
+           project_id: seed.project.id,
+         });
+-        // Due at 01:00 UTC; the simulated clock keeps moving while the real database answers.
++        // Due at 01:00 UTC; the clock moved a second at a time until the start was asked.
+         const startedAt = Date.parse(session.started_at ?? "");
+         expect(startedAt).toBeGreaterThanOrEqual(Date.parse("2026-03-03T01:00:00Z"));
+         expect(startedAt).toBeLessThan(Date.parse("2026-03-03T01:30:00Z"));

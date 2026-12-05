@@ -1,0 +1,9 @@
+test	a	b1	b2	c	max/min
+a push the daemon finishes for 12 s: the stop waits for it and says so; the group is not cut	12341	12326	12337	12356	1.00
+a daemon that exits during its start ends the wait at once with its log (before: 120 s)	5564	5048	6061	6066	1.20
+--githost: the stand-in for GitHub serves an empty and a seeded repository with its token	1109	610	1115	1112	1.83
+exit 86 with a restart request: started again, the request removed, bench.json gets the new token and pid	836	803	932	845	1.16
+any other exit, or 86 without a request, ends it with the daemon's code; a daemon that keeps asking is started again once	869	842	871	904	1.07
+cut.mjs: GitHub off for one bench refuses its connections while the other bench still reaches GitHub; on again, it answers	607	533	554	595	1.14
+--hard ends the group at once without asking: the push is not finished	363	340	355	392	1.15
+start.mjs refuses GitHub options that do not fit, before it starts anything			335	301	1.11

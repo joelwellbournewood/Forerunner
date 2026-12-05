@@ -1,0 +1,16 @@
+test	a	b1	b2	c	max/min
+falls back to element.click() in the page, with a printed line, when the tap misses too; cdp.click_missed stays the error when even that fails	2146	2130	2139	2171	1.02
+keeps the guard up until the click of a missed press arrives, so late release events never reach the page (review finding 1)	1448	1429	1450	1454	1.02
+reports a click whose mouse events never reached the page	1378	1357	1382	1383	1.02
+taps the way a phone does when the box is stable and the mouse events keep landing on another element with no offset to learn	1089	1058	1068	1067	1.03
+corrects a constant offset between the dispatched point and where the page saw the events, through the mouse path (android.yml run 40013402240)	1077	1071	1075	1079	1.01
+a click with a key held that keeps missing fails after the shifted mouse click, never as a tap or element.click() that would drop the key	1067	1066	1068	1077	1.01
+holds the given keys through every mouse event of a click (a Ctrl+click), and refuses an unknown key before sending anything	1029	1016	1036	1039	1.02
+waits for the layout to settle (box, page height and DOM mutations quiet) before the one click, when the page keeps growing after the click starts	849	837	848	850	1.02
+never lets a click land on what moved under the point after it was measured (android.yml run 40000764444)	724	708	725	730	1.03
+clicks at the centre of the element with CDP mouse events after scrolling it into view	712	689	710	724	1.05
+clicks where the element settles when its box still moves after scrollIntoView	668	660	679	668	1.03
+refuses an ambiguous click at once and reports an element that intercepts the click	535	512	531	526	1.04
+fails naming what got the click when the element keeps moving away from the point	433	421	424	437	1.04
+counts a click that replaced the document as landed, not lost (review finding 2)	374	364	377	373	1.04
+waitFor resolves once the element is visible and times out naming the locator	354	331	348	351	1.07

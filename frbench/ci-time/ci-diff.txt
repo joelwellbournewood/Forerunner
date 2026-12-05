@@ -1,0 +1,239 @@
+#### before: workflow env {'FORCE_COLOR': 1, 'PNPM_VERSION': '10.28.0'}
+- job check-linux / 'check (ubuntu-latest)' on ubuntu-latest, timeout-minutes 45, services ['postgres'], env ['FORERUNNER_TEST_PG'], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * Lint
+        run: pnpm lint && pnpm lint:paths
+    * Typecheck
+        run: pnpm typecheck
+    * Unit tests (fake provider, no network)
+        run: pnpm test:unit
+    * App tests (UI and approvals web, jsdom)
+        run: pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test
+    * Integration tests (stand-ins)
+        run: pnpm test:integration
+    * Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
+        run: pnpm exec vitest run --project e2e tests/e2e/scenarios
+    * Live harness offline tests (ledger, budget, metered provider, dry run; live cases skip)
+        run: pnpm --filter @forerunner/live test
+    * Prompt-injection suite (browser and email paths)
+        run: pnpm test:injection
+    * Secret scan (repo and test logs)
+        run: pnpm secrets:scan && pnpm secrets:scan --logs
+    * Docs check [if github.event_name == 'pull_request']
+        run: pnpm docs:check --base origin/${{ github.base_ref }}
+    * Link check
+        run: pnpm docs:links
+    * Schema doc is current
+        run: pnpm docs:schema
+git diff --exit-code -- docs/maintainers/data-model.md || (echo "::error::docs/maintainers/data-model.md is stale; run pnpm docs:schema" && exit 1)
+    * Upload test logs [if always()] [artifact test-logs-ubuntu]
+- job check-windows / 'check (windows-latest)' on windows-latest, timeout-minutes 60, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * Start preinstalled PostgreSQL
+        run: $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+if ($svc) { Set-Service -Name $svc.Name -StartupType Manual; Start-Service -Name $svc.Name }
+else { & "$env:PGBIN\pg_ctl.exe" -D "$env:PGDATA" -w start }
+$env:PGPASSWORD = "root"
+& "$env:PGBIN\psql.exe" -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE forerunner_test;" -c "ALTER USER postgres PASSWORD 'forerunner';" postgres
+"FORERUNNER_TEST_PG=postgres://postgres:forerunner@localhost:5432/forerunner_test" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+    * Typecheck
+        run: pnpm typecheck
+    * Unit tests (fake provider, no network)
+        run: pnpm test:unit
+    * Integration tests (stand-ins)
+        run: pnpm test:integration
+    * Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
+        run: pnpm exec vitest run --project e2e tests/e2e/scenarios
+    * Live harness offline tests (ledger, budget, metered provider, dry run; live cases skip)
+        run: pnpm --filter @forerunner/live test
+    * Prompt-injection suite (browser and email paths)
+        run: pnpm test:injection
+    * Secret scan (repo and test logs)
+        run: pnpm secrets:scan && pnpm secrets:scan --logs
+    * Upload test logs [if always()] [artifact test-logs-windows]
+- job gitleaks / 'gitleaks' on ubuntu-latest, timeout-minutes 10, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * gitleaks/gitleaks-action@v2
+- job dependency-audit / 'dependency audit' on ubuntu-latest, timeout-minutes 10, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * 
+        run: pnpm install --frozen-lockfile
+    * pnpm audit (high and critical fail)
+        run: pnpm audit --audit-level high
+- job sandbox-image / 'sandbox and runner image' on ubuntu-latest, timeout-minutes 30, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * docker/setup-buildx-action@v3
+    * Build runner image (also the sandbox image)
+    * Smoke-test the image
+        run: docker run --rm forerunner-runner:ci node -e "console.log('runner image ok', process.version)"
+- job sandbox-full-review / 'full-review task in the Docker sandbox' on ubuntu-latest, timeout-minutes 30, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * docker/setup-buildx-action@v3
+    * Build the sandbox image the daemon uses (forerunner-runner:local)
+    * A full-review task in the sandbox (scripts/sandbox-full-review.mjs)
+        run: node scripts/sandbox-full-review.mjs --home "$RUNNER_TEMP/sandbox-home" --out "$RUNNER_TEMP/sandbox-check"
+    * Upload the check's result and logs [if always()] [artifact sandbox-full-review]
+#### after: workflow env {'FORCE_COLOR': 1, 'PNPM_VERSION': '10.28.0'}
+- job check-linux / 'check (ubuntu-latest)' on ubuntu-latest, timeout-minutes 45, services ['postgres'], env ['FORERUNNER_TEST_PG'], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * Lint
+        run: pnpm lint && pnpm lint:paths
+    * Typecheck
+        run: pnpm typecheck
+    * Unit tests (fake provider, no network)
+        run: pnpm test:unit
+    * Integration tests (stand-ins)
+        run: pnpm test:integration
+    * Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
+        run: pnpm exec vitest run --project e2e tests/e2e/scenarios
+    * Live harness offline tests (ledger, budget, metered provider, dry run; live cases skip)
+        run: pnpm --filter @forerunner/live test
+    * Prompt-injection suite (browser and email paths)
+        run: pnpm test:injection
+    * Secret scan (repo and test logs)
+        run: pnpm secrets:scan && pnpm secrets:scan --logs
+    * Docs check [if github.event_name == 'pull_request']
+        run: pnpm docs:check --base origin/${{ github.base_ref }}
+    * Link check
+        run: pnpm docs:links
+    * Schema doc is current
+        run: pnpm docs:schema
+git diff --exit-code -- docs/maintainers/data-model.md || (echo "::error::docs/maintainers/data-model.md is stale; run pnpm docs:schema" && exit 1)
+    * Upload test logs [if always()] [artifact test-logs-ubuntu]
+- job app-tests-linux / 'app tests (ubuntu-latest)' on ubuntu-latest, timeout-minutes 45, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * App tests (UI and approvals web, jsdom)
+        run: pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test
+    * Secret scan (test logs)
+        run: pnpm secrets:scan --logs
+    * Upload test logs [if always()] [artifact test-logs-ubuntu-app-tests]
+- job check-windows / 'check (windows-latest)' on windows-latest, timeout-minutes 60, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * Start preinstalled PostgreSQL
+        run: $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+if ($svc) { Set-Service -Name $svc.Name -StartupType Manual; Start-Service -Name $svc.Name }
+else { & "$env:PGBIN\pg_ctl.exe" -D "$env:PGDATA" -w start }
+$env:PGPASSWORD = "root"
+& "$env:PGBIN\psql.exe" -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE forerunner_test;" -c "ALTER USER postgres PASSWORD 'forerunner';" postgres
+"FORERUNNER_TEST_PG=postgres://postgres:forerunner@localhost:5432/forerunner_test" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+    * Typecheck
+        run: pnpm typecheck
+    * Integration tests (stand-ins)
+        run: pnpm test:integration
+    * Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
+        run: pnpm exec vitest run --project e2e tests/e2e/scenarios
+    * Live harness offline tests (ledger, budget, metered provider, dry run; live cases skip)
+        run: pnpm --filter @forerunner/live test
+    * Prompt-injection suite (browser and email paths)
+        run: pnpm test:injection
+    * Secret scan (repo and test logs)
+        run: pnpm secrets:scan && pnpm secrets:scan --logs
+    * Upload test logs [if always()] [artifact test-logs-windows]
+- job unit-windows / 'unit tests 1 of 2 (windows-latest)' on windows-latest, timeout-minutes 60, services [], env [], fail-fast False
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * Unit tests (fake provider, no network), shard 1 of 2
+        run: pnpm test:unit --shard=1/2
+    * Secret scan (test logs)
+        run: pnpm secrets:scan --logs
+    * Upload test logs [if always()] [artifact test-logs-windows-unit-1]
+- job unit-windows / 'unit tests 2 of 2 (windows-latest)' on windows-latest, timeout-minutes 60, services [], env [], fail-fast False
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * Unit tests (fake provider, no network), shard 2 of 2
+        run: pnpm test:unit --shard=2/2
+    * Secret scan (test logs)
+        run: pnpm secrets:scan --logs
+    * Upload test logs [if always()] [artifact test-logs-windows-unit-2]
+- job gitleaks / 'gitleaks' on ubuntu-latest, timeout-minutes 10, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * gitleaks/gitleaks-action@v2
+- job dependency-audit / 'dependency audit' on ubuntu-latest, timeout-minutes 10, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * 
+        run: pnpm install --frozen-lockfile
+    * pnpm audit (high and critical fail)
+        run: pnpm audit --audit-level high
+- job sandbox-image / 'sandbox and runner image' on ubuntu-latest, timeout-minutes 30, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * docker/setup-buildx-action@v3
+    * Build runner image (also the sandbox image)
+    * Smoke-test the image
+        run: docker run --rm forerunner-runner:ci node -e "console.log('runner image ok', process.version)"
+- job sandbox-full-review / 'full-review task in the Docker sandbox' on ubuntu-latest, timeout-minutes 30, services [], env [], fail-fast None
+    * actions/checkout@v4
+    * pnpm/action-setup@v4
+    * actions/setup-node@v4
+    * Install
+        run: pnpm install --frozen-lockfile
+    * docker/setup-buildx-action@v3
+    * Build the sandbox image the daemon uses (forerunner-runner:local)
+    * A full-review task in the sandbox (scripts/sandbox-full-review.mjs)
+        run: node scripts/sandbox-full-review.mjs --home "$RUNNER_TEMP/sandbox-home" --out "$RUNNER_TEMP/sandbox-check"
+    * Upload the check's result and logs [if always()] [artifact sandbox-full-review]
+#### run commands on ubuntu
+  same: before 1 after 1: docker run --rm forerunner-runner:ci node -e "console.log('runner image ok', process.version)"
+  same: before 1 after 1: node scripts/sandbox-full-review.mjs --home "$RUNNER_TEMP/sandbox-home" --out "$RUNNER_TEMP/sandbox-check"
+  same: before 1 after 1: pnpm --filter @forerunner/live test
+  same: before 1 after 1: pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test
+  same: before 1 after 1: pnpm audit --audit-level high
+  same: before 1 after 1: pnpm docs:check --base origin/${{ github.base_ref }}
+  same: before 1 after 1: pnpm docs:links
+  same: before 1 after 1: pnpm docs:schema
+  same: before 1 after 1: pnpm exec vitest run --project e2e tests/e2e/scenarios
+  CHANGED: before 3 after 4: pnpm install --frozen-lockfile
+  same: before 1 after 1: pnpm lint && pnpm lint:paths
+  same: before 1 after 1: pnpm secrets:scan && pnpm secrets:scan --logs
+  CHANGED: before 0 after 1: pnpm secrets:scan --logs
+  same: before 1 after 1: pnpm test:injection
+  same: before 1 after 1: pnpm test:integration
+  same: before 1 after 1: pnpm test:unit
+  same: before 1 after 1: pnpm typecheck
+#### run commands on windows
+  same: before 1 after 1: $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+  same: before 1 after 1: pnpm --filter @forerunner/live test
+  same: before 1 after 1: pnpm exec vitest run --project e2e tests/e2e/scenarios
+  CHANGED: before 1 after 3: pnpm install --frozen-lockfile
+  same: before 1 after 1: pnpm secrets:scan && pnpm secrets:scan --logs
+  CHANGED: before 0 after 2: pnpm secrets:scan --logs
+  same: before 1 after 1: pnpm test:injection
+  same: before 1 after 1: pnpm test:integration
+  CHANGED: before 1 after 0: pnpm test:unit
+  CHANGED: before 0 after 1: pnpm test:unit --shard=1/2
+  CHANGED: before 0 after 1: pnpm test:unit --shard=2/2
+  same: before 1 after 1: pnpm typecheck
+#### upload artifact names after: ['test-logs-ubuntu', 'test-logs-ubuntu-app-tests', 'test-logs-windows', 'test-logs-windows-unit-1', 'test-logs-windows-unit-2', 'sandbox-full-review'] distinct

@@ -1,0 +1,6 @@
+test	a	b1	b2	c	max/min
+stands down with the mode-off reason when commands stay on at off (a row from before the rule) under a running poll-only watcher	3335	3324	3352	3351	1.01
+FORERUNNER_RUNNER_MAIL_PUSH=false polls only, even when the host offers push	3321	3324	3331	3338	1.01
+acknowledges a valid command within 60 s and starts a capped cloud session	445	419	522	550	1.31
+completion summaries are threaded under the original command	429	407	437	437	1.07
+delivers through the poll loop when the host has no push	305				1.00
