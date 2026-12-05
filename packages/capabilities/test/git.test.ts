@@ -802,3 +802,42 @@ describe("GitOps", { timeout: 120_000 }, () => {
     expect((await sh(["status"])).stdout).toContain("rebase in progress");
   });
 });
+
+/**
+ * skills-find (SK-8; ADR 0124 amendment 2026-12-05): a run's skills copied into its worktree
+ * (`.forerunner-skills`) are never committed and never uploaded, as the try folder: excluded from
+ * `git add -A`, and a forced add is refused at the push with one sentence naming what it is.
+ */
+describe("skills-find, SK-8: a run's copied skills never leave this computer", {
+  timeout: 120_000,
+}, () => {
+  it("excludes .forerunner-skills from a commit and refuses a push that carries it", async () => {
+    expect(NEVER_PUSHED).toContain(".forerunner-skills");
+    const { url, bare } = await bareRepo();
+    const root = mkdtempSync(join(tmpdir(), "fr-wt-skills-"));
+    const dir = join(root, "a");
+    const a = new GitOps({ cwd: dir, identity, neverPush: NEVER_PUSHED });
+    await a.clone(url);
+    expect(excludeNeverPushed(dir, [".forerunner-skills"])).toBe(true);
+    expect(readFileSync(join(dir, ".git", "info", "exclude"), "utf8")).toContain(
+      "/.forerunner-skills/",
+    );
+    await a.createBranch("fr/task");
+    mkdirSync(join(dir, ".forerunner-skills", "pdf", "scripts"), { recursive: true });
+    writeFileSync(join(dir, ".forerunner-skills", "pdf", "SKILL.md"), "---\nname: pdf\n---\n");
+    writeFileSync(join(dir, ".forerunner-skills", "pdf", "scripts", "fill.py"), "print(1)\n");
+    writeFileSync(join(dir, "page.html"), "<h1>work</h1>\n");
+    await a.commitAll("work");
+    expect(await a.changedFiles("origin/main")).toEqual(["page.html"]);
+    await a.push("fr/task", { defaultBranch: "main" });
+    await run(["git", "add", "-f", ".forerunner-skills/pdf/scripts/fill.py"], { cwd: dir });
+    await a.commitAll("forced");
+    const refused = await a.push("fr/task", { defaultBranch: "main" }).catch((e: unknown) => e);
+    expect(isNeverPushed(refused)).toBe(true);
+    expect((refused as Error).message).toBe(
+      "Forerunner did not upload the branch fr/task: it holds \".forerunner-skills/pdf/scripts/fill.py\", Forerunner's copy of a run's skills. Press Try again to redo the work without them.",
+    );
+    const onHost = await run(["git", "--git-dir", bare, "ls-tree", "-r", "--name-only", "fr/task"]);
+    expect(onHost.stdout.trim().split(/\r?\n/)).toEqual(["README.md", "page.html"]);
+  });
+});

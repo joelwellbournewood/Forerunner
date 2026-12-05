@@ -782,6 +782,8 @@ export function createDaemonApp(
         toggle: (id, enabled) => rt.extensions.toggle(id, enabled, { humanId: rt.human.id }),
       },
       specialists: () => rt.skills.specialists(),
+      library: rt.skills.library,
+      timeZone: () => rt.skills.timeZone(),
       audit: async (tool, input, result) => {
         await rt.store.auditLog.append({
           tool,
@@ -807,6 +809,8 @@ export function createDaemonApp(
       extensions: rt.store.extension,
       catalog: new RegistryConnectorCatalog(rt.extensions.catalog),
       modelWatch: new ModelWatchUpdates(rt.modelWatch),
+      // skills-find (SK-22): Skill updates; Check for updates reads the skill sources again.
+      skills: rt.skills.library,
       humanId: rt.human.id,
     }),
   );

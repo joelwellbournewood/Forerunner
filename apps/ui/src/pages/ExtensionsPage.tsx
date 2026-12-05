@@ -1,4 +1,5 @@
 import type { StorableSecretName } from "@forerunner/runtime/daemon/api-types";
+import { skillFolderAddressRefusal } from "@forerunner/runtime/skills/find-words";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -30,6 +31,7 @@ import {
 import { formatDateTime } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState } from "../store/context.tsx";
+import { FindSkillsDialog } from "./FindSkillsDialog.tsx";
 import { RepositorySkills, SkillUse } from "./SkillsGroup.tsx";
 
 export const KIND_LABELS: Record<ExtensionKind, string> = {
@@ -302,10 +304,16 @@ function ExtensionRow({
   onRemoved,
   onApprove,
   skillUse,
+  unusable = false,
 }: {
   extension: ExtensionView;
   /** skills-run (SK-6): a skill's "Used in" line and "Use in" editor, under its row. */
   skillUse?: ReactNode;
+  /**
+   * skills-find (W8j-skrv-unusablecount): a skill added from elsewhere that cannot be used (its
+   * problem under the row says why) has no switch, so it never shows On.
+   */
+  unusable?: boolean;
   /** The daemon's voice status, for the `voice-*` rows' "in force" badges. */
   voice: VoiceStatusView | null;
   onChange: (next: ExtensionView) => void;
@@ -347,7 +355,10 @@ function ExtensionRow({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{e.name}</span>
-        {e.version ? <span className="text-xs text-neutral-500">v{e.version}</span> : null}
+        {/* skills-find (SK-25): a skill's version is in its "From ..., version ..." line. */}
+        {e.version && !skillUse ? (
+          <span className="text-xs text-neutral-500">v{e.version}</span>
+        ) : null}
         <Badge tone={statusTone(e.status)} testId="extension-status">
           {e.status.replace("_", " ")}
         </Badge>
@@ -397,7 +408,7 @@ function ExtensionRow({
                 Deny
               </Button>
             </>
-          ) : (
+          ) : unusable ? null : (
             <button
               type="button"
               role="switch"
@@ -421,7 +432,10 @@ function ExtensionRow({
                 variant="danger"
                 onClick={() =>
                   void run(async () => {
-                    await client.removeExtension(e.id);
+                    // skills-find (SK-23): a fetched skill goes with its uses through the skills
+                    // routes; a run that holds its copy keeps it.
+                    if (e.kind === "skill") await client.removeSkill(e.id);
+                    else await client.removeExtension(e.id);
                     onRemoved(e.id);
                     return undefined;
                   })
@@ -577,6 +591,12 @@ function AddExtensionDialog({
 
   const addUrl = (e: FormEvent) => {
     e.preventDefault();
+    // skills-find (SK-24): a skill folder is not an MCP server; Find skills fetches it.
+    const skillFolder = skillFolderAddressRefusal(url.trim());
+    if (skillFolder) {
+      setError(skillFolder);
+      return;
+    }
     if (url.trim()) void add({ url: url.trim() }, "url");
   };
 
@@ -696,6 +716,8 @@ export function ExtensionsPage() {
   // skills-run (SK-6): every skill, each project's repository skills among them (GET /skills).
   const skills = useAsync((signal) => client.skills(signal), [client, version]);
   const [addOpen, setAddOpen] = useState(false);
+  // skills-find (SK-20): the Find skills dialog of the Skills group.
+  const [findOpen, setFindOpen] = useState(false);
   // The note after an Add; one about an approval goes once the extension is no longer waiting
   // (approved here or in the Inbox, denied, removed; U-077: it stayed after Approve).
   const [notice, setNotice] = useState<{ id: string; text: string; waits: boolean } | null>(null);
@@ -733,6 +755,8 @@ export function ExtensionsPage() {
       );
   };
   const drop = (id: string) => {
+    // A removed skill leaves the Skills group's view too (skills-find, SK-23).
+    if ((extensions.data ?? []).some((e) => e.id === id && e.kind === "skill")) skills.reload();
     extensions.setData((prev) => (prev ?? []).filter((e) => e.id !== id));
     // Removing a voice row changes which provider the next session uses, as a toggle does.
     voice.reload();
@@ -743,6 +767,15 @@ export function ExtensionsPage() {
   // A project's own repository skills are listed under Skills with a switch of their own, so the
   // header counts them with the rows (skills-run, SK-6).
   const repoSkills = (skills.data?.skills ?? []).filter((s) => s.projectId !== null);
+  // A skill that cannot be used is never counted as enabled (skills-find,
+  // W8j-skrv-unusablecount): the daemon's view says it is off, and a skill added from elsewhere
+  // is counted by that view, not by its extension row's switch.
+  const skillByKey = new Map((skills.data?.skills ?? []).map((s) => [s.key, s] as const));
+  const unusableSkill = (e: ExtensionView) =>
+    e.kind === "skill" && (skillByKey.get(e.id)?.problem ?? null) !== null;
+  const enabledCount =
+    rows.filter((e) => e.enabled && !unusableSkill(e)).length +
+    repoSkills.filter((s) => s.enabled && s.problem === null).length;
   /** A skill added from elsewhere: where it is used, under its extension row (not while waiting). */
   const skillUseOf = (e: ExtensionView): ReactNode => {
     if (e.kind !== "skill" || e.status === "pending_approval" || !skills.data) return null;
@@ -768,8 +801,7 @@ export function ExtensionsPage() {
           Extensions
         </h1>
         <Badge testId="extensions-count">
-          {rows.filter((e) => e.enabled).length + repoSkills.filter((s) => s.enabled).length} of{" "}
-          {rows.length + repoSkills.length} enabled
+          {enabledCount} of {rows.length + repoSkills.length} enabled
         </Badge>
         {pending > 0 ? (
           <Badge tone="warn" testId="extensions-pending">
@@ -808,7 +840,14 @@ export function ExtensionsPage() {
       ) : null}
       {grouped.map((g) => (
         <div key={g.kind} data-testid={`extensions-group-${g.kind}`}>
-          <h2 className="font-semibold">{KIND_LABELS[g.kind]}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">{KIND_LABELS[g.kind]}</h2>
+            {g.kind === "skill" ? (
+              <Button onClick={() => setFindOpen(true)} data-testid="find-skills">
+                Find skills
+              </Button>
+            ) : null}
+          </div>
           {g.kind === "capability" ? (
             <p
               className="mt-1 text-xs text-neutral-600 dark:text-neutral-400"
@@ -873,12 +912,22 @@ export function ExtensionsPage() {
                   onRemoved={drop}
                   onApprove={(view) => setConfirming({ extension: view, fromAdd: false })}
                   skillUse={skillUseOf(e)}
+                  unusable={unusableSkill(e)}
                 />
               ))}
             </ul>
           )}
         </div>
       ))}
+      <FindSkillsDialog
+        open={findOpen}
+        onClose={() => setFindOpen(false)}
+        view={skills.data}
+        onFetched={() => {
+          skills.reload();
+          extensions.reload();
+        }}
+      />
       <AddExtensionDialog
         open={addOpen}
         onClose={() => setAddOpen(false)}

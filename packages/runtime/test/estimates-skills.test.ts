@@ -171,7 +171,8 @@ describe("skills-run, wave 8: a run's skills on its Run row and in the session l
     const [a] = runSkillsArtifact([repo, fetched]);
     const list = runSkillsOf({ artifacts: [a] });
     expect(runSkillsLine(list)).toBe(
-      "Skills for this run: release-notes (this project's repository, 1a2b3c4), check-links (github.com/acme/skills, version 1.2.0).",
+      // skills-find (W8j-skrv-runlinelong): grouped by where they come from, each place once.
+      "Skills for this run, from this project's repository at 1a2b3c4: release-notes; from github.com/acme/skills, version 1.2.0: check-links.",
     );
     expect(skillWhereWords({ origin: "folder", version: "abc", source: null })).toBe(
       "this project's folder",

@@ -73,6 +73,7 @@ import {
   ErrorBody,
   type EventView,
   EventView as EventViewSchema,
+  type FetchSkillBody,
   type HealthView,
   HealthView as HealthViewSchema,
   type HumanRequestView,
@@ -172,8 +173,16 @@ import {
   type SetupProfileBody,
   type SetupStatusView,
   SetupStatusView as SetupStatusViewSchema,
+  type SkillSearchView,
+  SkillSearchView as SkillSearchViewSchema,
+  type SkillSourcesView,
+  SkillSourcesView as SkillSourcesViewSchema,
+  type SkillSourceView,
+  SkillSourceView as SkillSourceViewSchema,
   type SkillsView,
   SkillsView as SkillsViewSchema,
+  type SkillUpdatesView,
+  SkillUpdatesView as SkillUpdatesViewSchema,
   type SkillUseView,
   type SkillView,
   SkillView as SkillViewSchema,
@@ -331,6 +340,7 @@ export type {
   EstimateAccuracyView,
   EventView,
   ExtensionView,
+  FetchSkillBody,
   HealthView,
   HumanRequestView,
   ImportResultView,
@@ -387,7 +397,11 @@ export type {
   SetupCheckView,
   SetupFinishView,
   SetupStatusView,
+  SkillSearchView,
+  SkillSourcesView,
+  SkillSourceView,
   SkillsView,
+  SkillUpdatesView,
   SkillUseView,
   SkillView,
   SourceCandidateStatus,
@@ -838,6 +852,19 @@ export interface DaemonClient {
   setSkillUses(key: string, uses: SkillUseView[]): Promise<SkillView>;
   /** A skill's switch; the answer is the row as it now is. */
   toggleSkill(key: string, enabled: boolean): Promise<SkillView>;
+  /**
+   * skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the trusted skill sources, the
+   * search over them, Fetch with one press, updates and removal. Nothing of these reaches a model.
+   */
+  skillSources(signal?: AbortSignal): Promise<SkillSourcesView>;
+  addSkillSource(address: string, folder?: string | null): Promise<SkillSourceView>;
+  removeSkillSource(id: string): Promise<{ removed: string }>;
+  refreshSkillSources(): Promise<SkillSourcesView>;
+  searchSkills(q: string, signal?: AbortSignal): Promise<SkillSearchView>;
+  fetchSkill(body: FetchSkillBody): Promise<SkillView>;
+  skillUpdates(signal?: AbortSignal): Promise<SkillUpdatesView>;
+  updateSkill(key: string): Promise<SkillView>;
+  removeSkill(key: string): Promise<{ removed: string }>;
   /**
    * Voice providers (spec O.4): the pair the next voice session uses and what the panel's
    * `voice-*` rows chose, with the reason for every row that is not in force; the conversation
@@ -1352,6 +1379,23 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
     setSkillUses: (key, uses) => put(routePath("skillUses", { key }), SkillViewSchema, { uses }),
     toggleSkill: (key, enabled) =>
       post(routePath("toggleSkill", { key }), SkillViewSchema, { enabled }),
+    skillSources: (signal) =>
+      get(routePath("skillSources"), SkillSourcesViewSchema, undefined, signal),
+    addSkillSource: (address, folder) =>
+      post(routePath("addSkillSource"), SkillSourceViewSchema, {
+        address,
+        ...(folder ? { folder } : {}),
+      }),
+    removeSkillSource: (id) =>
+      del(routePath("removeSkillSource", { id }), z.object({ removed: z.string() })),
+    refreshSkillSources: () => post(routePath("refreshSkillSources"), SkillSourcesViewSchema),
+    searchSkills: (q, signal) =>
+      get(routePath("searchSkills"), SkillSearchViewSchema, { q }, signal),
+    fetchSkill: (body) => post(routePath("fetchSkill"), SkillViewSchema, body),
+    skillUpdates: (signal) =>
+      get(routePath("skillUpdates"), SkillUpdatesViewSchema, undefined, signal),
+    updateSkill: (key) => post(routePath("updateSkill", { key }), SkillViewSchema),
+    removeSkill: (key) => del(routePath("removeSkill", { key }), z.object({ removed: z.string() })),
     approveExtension: (id, confirmation) =>
       post(routePath("approveExtension", { id }), ExtensionViewSchema, confirmation ?? {}),
     denyExtension: async (id) => {

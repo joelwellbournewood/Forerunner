@@ -66,11 +66,34 @@ export function skillWhereWords(s: Pick<RunSkillRecord, "origin" | "version" | "
 }
 
 /**
- * The session log's line when a run with skills starts: 'Skills for this run: release-notes
- * (this project's repository, 1a2b3c4).' One sentence; a name is a skill name (the name rule).
+ * The session log's line when a run with skills starts, the skills grouped by where they come
+ * from, each place said once (skills-find, W8j-skrv-runlinelong): 'Skills for this run, from
+ * this project's repository at bdda29e: check-links, notes, release-notes; from
+ * anthropics/skills at c0ffee1: pdf.' One sentence; a name is a skill name (the name rule). The
+ * commit is said here, never on the Extensions row (W8j-skrv-panelcommit).
  */
 export function runSkillsLine(skills: readonly RunSkillRecord[]): string {
-  return `Skills for this run: ${skills.map((s) => `${s.name} (${skillWhereWords(s)})`).join(", ")}.`;
+  const groups = new Map<string, string[]>();
+  for (const s of skills) {
+    const where = skillGroupWords(s);
+    const names = groups.get(where);
+    if (names) names.push(s.name);
+    else groups.set(where, [s.name]);
+  }
+  const parts = [...groups].map(([where, names]) => `${where}: ${names.join(", ")}`);
+  return `Skills for this run, ${parts.join("; ")}.`;
+}
+
+/** One place a run's skills come from, in the line's words ("from this project's repository at bdda29e"). */
+function skillGroupWords(s: Pick<RunSkillRecord, "origin" | "version" | "source">): string {
+  if (s.origin === "repository")
+    return `from this project's repository at ${s.version.slice(0, 7)}`;
+  if (s.origin === "folder") return "from this project's folder";
+  const source = s.source ? s.source.replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
+  const at = /^[0-9a-f]{7,64}$/.test(s.version)
+    ? ` at ${s.version.slice(0, 7)}`
+    : `, version ${s.version}`;
+  return source ? `from ${source.slice(0, 80)}${at}` : `added here${at}`;
 }
 
 /**

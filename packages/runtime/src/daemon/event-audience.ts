@@ -62,8 +62,8 @@ export const TASK_CHECKED_EVENT = "session.task_checked";
 export const TASK_CHECK_LEFT_OUT_EVENT = "session.task_check_left_out";
 
 /**
- * skills-run (SK-9, ADR 0124): a run with skills says which when it starts ('Skills for this run:
- * release-notes (this project's repository, 1a2b3c4).'), and each skill it read with use_skill
+ * skills-run (SK-9, ADR 0124): a run with skills says which when it starts ('Skills for this run,
+ * from this project's repository at 1a2b3c4: release-notes.'), and each skill it read with use_skill
  * ('Read the release-notes skill.'). Both are the person's lines; the run's Run row keeps the
  * same list (`SKILLS_ARTIFACT_KEY`).
  */

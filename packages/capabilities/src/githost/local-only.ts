@@ -66,8 +66,18 @@ export const LOCAL_ONLY_TRACKED_LINE =
  */
 export const TRY_DIR = ".forerunner-try";
 
+/**
+ * skills-find (SK-8; ADR 0124 amendment 2026-12-05): a run's skills copied into its worktree so
+ * their scripts can run there (`packages/runtime/src/skills/copy-in.ts`). Removed when the run
+ * ends; never committed or pushed either.
+ */
+export const SKILLS_DIR = ".forerunner-skills";
+
 /** The folders no task branch carries to the host (`GitOpsOptions.neverPush`). */
-export const NEVER_PUSHED: readonly string[] = [LOCAL_ONLY_DIR, TRY_DIR];
+export const NEVER_PUSHED: readonly string[] = [LOCAL_ONLY_DIR, TRY_DIR, SKILLS_DIR];
+
+/** Forerunner's own never-pushed folders: every one but Local only (a repository may track that). */
+export const FORERUNNER_OWN_DIRS: readonly string[] = [TRY_DIR, SKILLS_DIR];
 
 /** Where the copy in is recorded, inside the worktree's `.git` (never in the work). */
 export const LOCAL_ONLY_MARKER = "forerunner-local-only.json";
@@ -149,7 +159,9 @@ export function neverPushedWords(branch: string, paths: readonly string[]): stri
   const more = paths.length > 1 ? ` and ${paths.length - 1} more` : "";
   const what = first.startsWith(`${TRY_DIR}/`)
     ? "Forerunner's own files of a review"
-    : "files of Local only, which never leave this computer";
+    : first.startsWith(`${SKILLS_DIR}/`)
+      ? "Forerunner's copy of a run's skills"
+      : "files of Local only, which never leave this computer";
   return `Forerunner did not upload the branch ${branchWords(branch)}: it holds "${first}"${more}, ${what}. Press Try again to redo the work without them.`;
 }
 

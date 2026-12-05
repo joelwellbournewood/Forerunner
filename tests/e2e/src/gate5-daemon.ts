@@ -338,12 +338,16 @@ export function daemonFor(
     // skills-run (SK-10, ADR 0124): the scenario world's runner has no skills port, so its runs
     // load no skill and its start line prices a listing at 0; the plan card, priced through
     // these two, names the same figure. The Skills group's routes (the catalog and the
-    // specialists) are outside the week: `absent`.
+    // specialists) are outside the week: `absent`. skills-find (SK-17, SK-22): so are the skill
+    // sources, Find skills and Fetch (the library), the times they show (the time zone), and
+    // the Updates routes that read the library (see ABSENT).
     skills: {
       catalog: absent("rt.skills.catalog"),
       specialists: absent("rt.skills.specialists"),
       tokens: () => 0,
       readForPrice: async () => undefined,
+      library: absent("rt.skills.library"),
+      timeZone: absent("rt.skills.timeZone"),
     },
     close: async () => undefined,
   };

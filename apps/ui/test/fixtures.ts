@@ -1151,6 +1151,12 @@ export interface FakeRepoSkill {
   enabled: boolean;
   agents: "all" | string[];
   problem: string | null;
+  /**
+   * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): when the repository's list was
+   * last read, and whether it can be read now (absent: read and reachable).
+   */
+  readAt?: string | null;
+  unreachable?: boolean;
 }
 
 export const REPO_SKILLS: FakeRepoSkill[] = [
@@ -1162,6 +1168,7 @@ export const REPO_SKILLS: FakeRepoSkill[] = [
     enabled: true,
     agents: "all",
     problem: null,
+    readAt: "2026-12-05T13:02:00.000Z",
   },
 ];
 
@@ -1260,6 +1267,7 @@ export const UPDATES_STATUS: UpdatesView = {
       notes: "Adds release asset uploads.",
     },
   ],
+  skills: [],
   models: [],
   generatedAt: "2026-10-20T08:00:00.000Z",
 };

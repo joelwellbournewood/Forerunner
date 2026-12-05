@@ -403,8 +403,9 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     const ledgerBefore = await ledger();
     w.provider.calls.length = 0;
     const { taskId, result } = await runTask(w, w.projectP, "coder");
+    // skills-find (W8j-skrv-tampered): which skill, what is wrong and what to do, in one sentence.
     const line =
-      'This task did not start: one of its skills is named "Bad_Name", which is not a skill name (lowercase letters, digits and hyphens).';
+      'This task did not start: the skill "Bad_Name" has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.';
     expect(result).toMatchObject({ outcome: "needs_human", summary: line, costUsdMicro: 0 });
     expect(await w.rt.store.run.forTask(taskId)).toEqual([]);
     expect(w.provider.calls).toHaveLength(0);

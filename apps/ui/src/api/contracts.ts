@@ -7,6 +7,7 @@ import {
   QUEUE_ITEM_KINDS,
   QUEUE_ITEM_STATUSES,
   QueueItemView,
+  SkillUpdateView,
 } from "@forerunner/runtime/daemon/api-types";
 import {
   IMPORT_SOURCES as DAEMON_IMPORT_SOURCES,
@@ -241,6 +242,8 @@ export type ModelUpdateView = z.infer<typeof ModelUpdateView>;
 export const UpdatesView = z.object({
   app: AppUpdateView,
   connectors: z.array(ConnectorUpdateView),
+  /** skills-find (SK-22): fetched skills whose folder changed at their source's last read. */
+  skills: z.array(SkillUpdateView),
   models: z.array(ModelUpdateView),
   generatedAt: z.string(),
 });

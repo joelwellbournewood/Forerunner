@@ -41,6 +41,11 @@ export interface BookedSkill {
   version: string;
   folder: string;
   files: readonly string[];
+  /**
+   * skills-find (SK-8): the sentence after its SKILL.md saying where its files are in the run's
+   * working folder and whether its scripts can run there (`copy-in.ts`); absent: none is said.
+   */
+  scripts?: string;
 }
 
 /** The skills each running run read at its start, by run id (the executor books and clears). */
@@ -140,9 +145,12 @@ export function useSkillTool(deps: {
       if (text.length > MAX_TEXT) text = `${text.slice(0, MAX_TEXT)}\n(cut at 200 KB)`;
       if (file !== SKILL_FILE) return { content: text };
       const others = skill.files.filter((f) => f !== SKILL_FILE);
+      // skills-find (SK-8): a skill with files beyond its SKILL.md says where they are and
+      // whether its scripts can run on this run.
+      const scripts = others.length && skill.scripts ? `\n\n${skill.scripts}` : "";
       return {
         content: others.length
-          ? `${text}\n\nFiles in this skill:\n${others.map((f) => `- ${f}`).join("\n")}`
+          ? `${text}\n\nFiles in this skill:\n${others.map((f) => `- ${f}`).join("\n")}${scripts}`
           : text,
       };
     },

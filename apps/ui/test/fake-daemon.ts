@@ -48,6 +48,7 @@ import type {
   SessionTaskView,
   SessionView,
   SetupStatusView,
+  SkillSourceView,
   SourceCandidateView,
   SourceView,
   TaskView,
@@ -334,6 +335,10 @@ import {
   runsElsewhereSentence,
 } from "../../../packages/runtime/src/session/recovery.ts";
 import {
+  nameTakenLine,
+  sourceStatusLine,
+} from "../../../packages/runtime/src/skills/find-words.ts";
+import {
   agentChoices,
   PutSkillUsesSchema,
   type SkillUse,
@@ -342,6 +347,7 @@ import {
   REPO_SKILL_ELSEWHERE,
   repoSkillAgents,
   type SkillViewEntry,
+  skillCannotBeSwitchedOn,
   skillUsesRefusal,
   skillView,
 } from "../../../packages/runtime/src/skills/view.ts";
@@ -662,6 +668,68 @@ export function fakeSandboxView(
 }
 
 type Listener = (event: string, data: unknown) => void;
+
+/** skills-find: a trusted skill source in the fake daemon (SK-16..SK-22). */
+export interface FakeSkillSkill {
+  name: string;
+  description: string;
+  license: string | null;
+  folder: string;
+  commit: string;
+  /** Fetch refuses it with this sentence (a key-shaped file, over a cap). */
+  refusal?: string;
+  /** The files an update changes (Updates' "Skill updates" line). */
+  changed?: string[];
+}
+export interface FakeSkillSource {
+  view: SkillSourceView;
+  /** The list the last read gave. */
+  skills: FakeSkillSkill[];
+  /** What a read now gives; null when the source cannot be reached. */
+  upstream: FakeSkillSkill[] | null;
+  /** Why the last read did not work, or null. */
+  problem: string | null;
+}
+const ANTHROPIC_SKILLS: FakeSkillSkill[] = [
+  {
+    name: "docx",
+    description: "Create and edit Word documents with tracked changes and comments.",
+    license: "Proprietary. LICENSE.txt has complete terms",
+    folder: "skills/docx",
+    commit: "c0ffee1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
+  },
+  {
+    name: "pdf",
+    description: "Extract text and tables from PDF files, fill PDF forms and merge documents.",
+    license: "Proprietary. LICENSE.txt has complete terms",
+    folder: "skills/pdf",
+    commit: "c0ffee1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
+  },
+  {
+    name: "skill-creator",
+    description: "Guide for creating skills that extend what an agent can do.",
+    license: "Apache-2.0",
+    folder: "skills/skill-creator",
+    commit: "c0ffee1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
+  },
+];
+export const FAKE_SKILL_SOURCES: FakeSkillSource[] = [
+  {
+    view: {
+      id: "src_anthropic",
+      label: "anthropics/skills",
+      locator: { kind: "git", url: "anthropics/skills" },
+      folder: null,
+      local: false,
+      readAt: "2026-12-05T13:02:00.000Z",
+      status: "",
+      skills: null,
+    },
+    skills: ANTHROPIC_SKILLS,
+    upstream: ANTHROPIC_SKILLS,
+    problem: null,
+  },
+];
 
 export interface FakeDaemonState {
   /**
@@ -1187,6 +1255,18 @@ export interface FakeDaemonState {
    */
   repoSkills: FakeRepoSkill[];
   skillUses: Record<string, SkillUse[]>;
+  /**
+   * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
+   * files not on this computer, its SKILL.md unreadable), by row id, as the daemon's reader says.
+   */
+  skillProblems: Record<string, string>;
+  /**
+   * skills-find (SK-16..SK-23): the trusted skill sources, each with the list its last read
+   * gave and what a read now would give (`upstream`; null when it cannot be reached), and where
+   * each fetched skill came from, by row id.
+   */
+  skillSources: FakeSkillSource[];
+  skillOrigins: Record<string, { sourceId: string; folder: string; commit: string }>;
   /** `GET /voice/status`: which voice providers are in force and what the panel chose. */
   voiceStatus: VoiceStatusView;
   /** The daemon's version as /health reports it; changes after an applied update. */
@@ -2236,6 +2316,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     extensions: clone(EXTENSIONS),
     repoSkills: clone(REPO_SKILLS),
     skillUses: {},
+    skillProblems: {},
+    skillSources: clone(FAKE_SKILL_SOURCES),
+    skillOrigins: {},
     voiceStatus: initialVoiceStatus(options),
     version: HEALTH.version,
     modelWatchReports: clone(MODEL_WATCH_REPORTS),
@@ -2661,6 +2744,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.extensions = clone(EXTENSIONS);
     state.repoSkills = clone(REPO_SKILLS);
     state.skillUses = {};
+    state.skillProblems = {};
+    state.skillSources = clone(FAKE_SKILL_SOURCES);
+    state.skillOrigins = {};
     state.voiceStatus = initialVoiceStatus(options);
     state.version = HEALTH.version;
     state.modelWatchReports = clone(MODEL_WATCH_REPORTS);
@@ -7718,6 +7804,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         problem: r.problem,
         note: null,
         source: null,
+        // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit.
+        readAt: r.readAt ?? null,
+        unreachable: r.unreachable === true,
       }));
     const fetched = state.extensions
       .filter((e) => e.kind === "skill")
@@ -7730,7 +7819,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         projectId: null,
         enabled: e.enabled,
         uses: state.skillUses[e.id] ?? [],
-        problem: null,
+        problem: state.skillProblems[e.id] ?? null,
         note: null,
         source: e.source ?? null,
       }));
@@ -7740,7 +7829,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/skills", (c) => {
     const ctx = skillsContext();
     return c.json({
-      skills: skillEntries().map((e) => skillView(e, ctx.projectName, ctx.choices)),
+      skills: skillEntries().map((e) =>
+        skillView(e, ctx.projectName, ctx.choices, "Europe/Zurich"),
+      ),
       agents: ctx.choices,
       projects: ctx.projects,
     });
@@ -7763,7 +7854,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const after = skillOf(key);
     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
     emit("extension.changed", { type: "skills.uses", id: key, name: entry.name });
-    return c.json(skillView(after, ctx.projectName, ctx.choices));
+    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
   });
   app.post("/skills/:key/toggle", async (c) => {
     const key = c.req.param("key");
@@ -7772,6 +7863,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const ctx = skillsContext();
     const entry = skillOf(key);
     if (!entry) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    if (body.enabled && entry.problem !== null)
+      return errorBody(c, 400, "validation", skillCannotBeSwitchedOn(entry.name));
     const repo = state.repoSkills.find((r) => repoSkillKeyOf(r) === key);
     if (repo) repo.enabled = body.enabled;
     else {
@@ -7792,7 +7885,227 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       id: key,
       name: entry.name,
     });
-    return c.json(skillView(after, ctx.projectName, ctx.choices));
+    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
+  });
+  // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): trusted sources, search, Fetch,
+  // updates and removal, as the daemon's createSkillsRoutes answers (its words from find-words.ts).
+  const sourceViewOf = (src: FakeSkillSource) => ({
+    ...src.view,
+    status: sourceStatusLine(src.view.label, src.view.readAt, src.problem, "Europe/Zurich"),
+    skills: src.view.readAt ? src.skills.length : null,
+  });
+  const readSource = (src: FakeSkillSource) => {
+    if (src.upstream === null) {
+      src.problem = "it could not be reached";
+      return;
+    }
+    src.skills = clone(src.upstream);
+    src.problem = null;
+    src.view.readAt = new Date().toISOString();
+  };
+  app.get("/skills/sources", (c) => c.json({ sources: state.skillSources.map(sourceViewOf) }));
+  app.post("/skills/sources", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      address?: unknown;
+      folder?: unknown;
+    } | null;
+    const address = typeof body?.address === "string" ? body.address.trim() : "";
+    const folder = typeof body?.folder === "string" && body.folder ? body.folder : null;
+    if (!address)
+      return errorBody(
+        c,
+        400,
+        "validation",
+        "Give a GitHub repository as owner/name, an https address or a folder on this computer.",
+      );
+    const label = folder ? `${address}, folder ${folder}` : address;
+    if (state.skillSources.some((x) => x.view.label === label))
+      return errorBody(c, 400, "validation", "That source is already in the list.");
+    const local = address.startsWith("/") || /^[A-Za-z]:[\\/]/.test(address);
+    const src: FakeSkillSource = {
+      view: {
+        id: `src_${state.skillSources.length + 1}_${Date.now().toString(36)}`,
+        label,
+        locator: local ? { kind: "local", path: address } : { kind: "git", url: address },
+        folder,
+        local,
+        readAt: null,
+        status: "",
+        skills: null,
+      },
+      skills: [],
+      upstream: [],
+      problem: null,
+    };
+    readSource(src);
+    state.skillSources.push(src);
+    return c.json(sourceViewOf(src), 201);
+  });
+  app.post("/skills/sources/refresh", (c) => {
+    for (const src of state.skillSources) readSource(src);
+    return c.json({ sources: state.skillSources.map(sourceViewOf) });
+  });
+  app.delete("/skills/sources/:id", (c) => {
+    const i = state.skillSources.findIndex((x) => x.view.id === c.req.param("id"));
+    const gone = state.skillSources[i];
+    if (!gone) return errorBody(c, 404, "not_found", "That source is not in the list any more.");
+    state.skillSources.splice(i, 1);
+    return c.json({ removed: gone.view.label });
+  });
+  const fetchedSkills = () => state.extensions.filter((e) => e.kind === "skill");
+  app.get("/skills/search", (c) => {
+    const words = (c.req.query("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    const results = [];
+    for (const src of state.skillSources)
+      for (const sk of src.skills) {
+        const hay = `${sk.name} ${sk.description}`.toLowerCase();
+        if (!words.every((w) => hay.includes(w))) continue;
+        const same = fetchedSkills().filter((e) => e.name === sk.name);
+        const mine = same.find((e) => {
+          const o = state.skillOrigins[e.id];
+          return o?.sourceId === src.view.id && o.folder === sk.folder;
+        });
+        const other = same.find((e) => e !== mine);
+        results.push({
+          sourceId: src.view.id,
+          source: src.view.label,
+          name: sk.name,
+          description: sk.description,
+          license: sk.license,
+          folder: sk.folder,
+          fetchedKey: mine?.id ?? null,
+          takenFrom: other ? (other.source ?? "another source") : null,
+        });
+      }
+    results.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
+    return c.json({ results, sources: state.skillSources.map(sourceViewOf) });
+  });
+  app.post("/skills/fetch", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      sourceId?: unknown;
+      folder?: unknown;
+      uses?: unknown;
+      replace?: unknown;
+    } | null;
+    const uses = PutSkillUsesSchema.safeParse({ uses: body?.uses });
+    if (typeof body?.sourceId !== "string" || typeof body.folder !== "string" || !uses.success)
+      return errorBody(c, 400, "validation", "invalid request body");
+    const ctx = skillsContext();
+    const refusal = skillUsesRefusal(uses.data.uses, ctx.projectName, ctx.choices);
+    if (refusal) return errorBody(c, 400, "validation", refusal);
+    const src = state.skillSources.find((x) => x.view.id === body.sourceId);
+    if (!src) return errorBody(c, 404, "not_found", "That source is not in the list any more.");
+    const sk = src.skills.find((x) => x.folder === body.folder);
+    if (!sk)
+      return errorBody(
+        c,
+        404,
+        "not_found",
+        `${src.view.label} has no skill in ${body.folder} now.`,
+      );
+    const taken = fetchedSkills().find((e) => e.name === sk.name);
+    if (taken && body.replace !== true) {
+      const from = taken.source ?? "another source";
+      return c.json(
+        {
+          code: "version_conflict",
+          message: nameTakenLine(sk.name, from),
+          details: { takenFrom: from, key: taken.id },
+        },
+        409,
+      );
+    }
+    if (sk.refusal) return errorBody(c, 400, "validation", sk.refusal);
+    const now = new Date().toISOString();
+    let row = taken;
+    if (row) {
+      row.version = sk.commit.slice(0, 7);
+      row.description = sk.description;
+      row.source = src.view.label;
+      row.rowVersion += 1;
+      row.updatedAt = now;
+    } else {
+      row = {
+        ...clone(EXTENSIONS.find((e) => e.kind === "skill") as ExtensionView),
+        id: `ext_skill_${sk.name}_${state.extensions.length + 1}`,
+        name: sk.name,
+        status: "enabled",
+        enabled: true,
+        description: sk.description,
+        version: sk.commit.slice(0, 7),
+        source: src.view.label,
+        installedAt: now,
+        updatedAt: now,
+        rowVersion: 1,
+      };
+      state.extensions.push(row);
+      state.skillUses[row.id] = uses.data.uses;
+    }
+    state.skillOrigins[row.id] = { sourceId: src.view.id, folder: sk.folder, commit: sk.commit };
+    delete state.skillProblems[row.id];
+    emit("extension.changed", { type: taken ? "skills.replace" : "skills.fetch", id: row.id });
+    const after = skillOf(row.id);
+    if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    return c.json(
+      skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"),
+      taken ? 200 : 201,
+    );
+  });
+  const skillUpdatesNow = () =>
+    fetchedSkills().flatMap((e) => {
+      const o = state.skillOrigins[e.id];
+      const src = o ? state.skillSources.find((x) => x.view.id === o.sourceId) : undefined;
+      const now = src?.skills.find((x) => x.folder === o?.folder);
+      if (!o || !src || !now || now.commit === o.commit) return [];
+      return [
+        {
+          key: e.id,
+          name: e.name,
+          source: src.view.label,
+          installed: o.commit.slice(0, 7),
+          available: now.commit.slice(0, 7),
+          changed: now.changed ?? ["SKILL.md"],
+        },
+      ];
+    });
+  app.get("/skills/updates", (c) => c.json({ updates: skillUpdatesNow() }));
+  app.post("/skills/:key/update", (c) => {
+    const key = c.req.param("key");
+    const up = skillUpdatesNow().find((u) => u.key === key);
+    const row = state.extensions.find((e) => e.id === key);
+    const o = state.skillOrigins[key];
+    if (!row || !o) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    if (!up) return errorBody(c, 400, "validation", `${row.name} is already the newest version.`);
+    const src = state.skillSources.find((x) => x.view.id === o.sourceId);
+    const now = src?.skills.find((x) => x.folder === o.folder);
+    if (!now) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    row.version = now.commit.slice(0, 7);
+    row.description = now.description;
+    row.rowVersion += 1;
+    o.commit = now.commit;
+    emit("extension.changed", { type: "skills.update", id: key });
+    const ctx = skillsContext();
+    const after = skillOf(key);
+    if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
+  });
+  app.delete("/skills/:key", (c) => {
+    const key = c.req.param("key");
+    if (key.startsWith("repo:"))
+      return errorBody(
+        c,
+        400,
+        "validation",
+        "A skill from a project's repository is removed in the repository; switch it off here.",
+      );
+    const i = state.extensions.findIndex((e) => e.id === key && e.kind === "skill");
+    const row = state.extensions[i];
+    if (!row) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    state.extensions.splice(i, 1);
+    delete state.skillUses[key];
+    delete state.skillOrigins[key];
+    emit("extension.changed", { type: "skills.remove", id: key, name: row.name });
+    return c.json({ removed: row.name });
   });
   app.post("/extensions/:id/toggle", async (c) => {
     const e = findExtension(c);
@@ -7922,6 +8235,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       base.app.available.artifactName = options.updateArtifact.name;
       base.app.available.artifactUrl = options.updateArtifact.url;
     }
+    // skills-find (SK-22): Skill updates, as GET /skills/updates finds them.
+    base.skills = skillUpdatesNow();
     return base;
   };
   // Like the daemon: opening reads local state; POST /updates/check asks the "feed" and the
