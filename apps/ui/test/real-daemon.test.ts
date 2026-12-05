@@ -17241,7 +17241,13 @@ describe("l3-money-engine, run L3", () => {
       const card = (await client.inbox(me.id)).requests.find(
         (r) => r.projectId === project.id && r.status === "open",
       );
-      const monthBefore = (await client.startCheck(project.id)).monthLeft?.usdMicro ?? 0;
+      // "Left this month" is the CHF the person set less the CHF booked with each ledger entry
+      // (sk-carried-nc, W8j-mg4-loglines; ADR 0008 point 2), its USD that CHF at the day's rate.
+      // So the month falls by the CHF the cut-off call was booked at, to the centime the person
+      // reads and to the micro-franc; its USD fall is that CHF at the rate, which can differ by
+      // one micro-dollar from the run's USD (two roundings: skills-run fixup, review blocking
+      // item 2, at 62,258 micro-dollars it fell by 62,257).
+      const monthBefore = (await client.startCheck(project.id)).monthLeft?.chfMicro ?? 0;
       expect(monthBefore).toBeGreaterThan(0);
       const costsBefore = (await client.costs({ projectId: project.id })).totals.usdMicro;
       // Approve and start: the session's first specialist call is held after its message_start.
@@ -17261,8 +17267,12 @@ describe("l3-money-engine, run L3", () => {
       const taskId = run?.task_id ?? "";
       const runCost = run?.cost_usd_micro ?? 0;
       expect(runCost).toBeGreaterThan(0);
-      // The ledger's rows for the session are the run's cost: the cut-off call is on it once.
-      expect((await rt.store.costLedger.sum({ sessionId })).usd_micro).toBe(runCost);
+      // The ledger's rows for the session are the run's cost: the cut-off call is on it once,
+      // booked in CHF at the day's rate.
+      const booked = await rt.store.costLedger.sum({ sessionId });
+      expect(booked.usd_micro).toBe(runCost);
+      const bookedChf = booked.chf_micro;
+      expect(bookedChf).toBe(Math.round(runCost * rt.chfPerUsd()));
 
       const read = async (c: DaemonClient) => {
         const task = (await c.task(taskId)).task;
@@ -17275,7 +17285,7 @@ describe("l3-money-engine, run L3", () => {
           sessionRow: row?.spent.usdMicro ?? null,
           byTask: costs.byTask.find((b) => b.key === taskId)?.cost.usdMicro ?? null,
           costs: costs.totals.usdMicro - costsBefore,
-          monthFell: monthBefore - ((await c.startCheck(project.id)).monthLeft?.usdMicro ?? 0),
+          monthFellChf: monthBefore - ((await c.startCheck(project.id)).monthLeft?.chfMicro ?? 0),
           sessionWords: chfIn(s.summary),
           rowWords: chfIn(row?.spentWords ?? ""),
         };
@@ -17290,10 +17300,12 @@ describe("l3-money-engine, run L3", () => {
         sessionRow: runCost,
         byTask: runCost,
         costs: runCost,
-        monthFell: runCost,
+        monthFellChf: bookedChf,
         sessionWords: chf,
         rowWords: chf,
       });
+      // The month's fall is the figure the row and the session say, in the person's CHF.
+      expect(formatChf(seen.monthFellChf)).toBe(`CHF ${chf}`);
       // The session's result names that figure ("Stopped by you. … CHF 0.04.").
       expect(session.summary).toMatch(/^Stopped by you\b/);
       expect(session.summary).toContain(`CHF ${chf}`);
