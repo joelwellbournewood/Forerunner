@@ -1,0 +1,287 @@
+import type { RepoSkills, RepoSkillsProject, RepoSkillsView } from "./repo.ts";
+import { readSkill, secretLeftOutLine } from "./skill.ts";
+import { repoSkillChoice, rowUses, type SkillUse, usedInProject, usesCover } from "./uses.ts";
+
+/**
+ * skills-run (SK-1, SK-4, SK-5; ADR 0124): every skill this Forerunner knows, and the one way a
+ * run's set is decided. A run's set is: switched on, a use covering this project and this agent,
+ * (for a run another agent started) named in its brief, and inside the session token; read
+ * fresh at each run's start.
+ */
+export interface SkillEntry {
+  /** `repo:<project id>:<name>` for a repository skill, the extension row's id for a fetched one. */
+  key: string;
+  name: string;
+  description: string;
+  version: string;
+  origin: "repository" | "folder" | "fetched";
+  /** A repository skill's project, else null. */
+  projectId: string | null;
+  enabled: boolean;
+  uses: SkillUse[];
+  /** Where use_skill reads the skill's files; null for one that cannot be used. */
+  folder: string | null;
+  files: string[];
+  /** Why the skill cannot be used, in one sentence, or null. */
+  problem: string | null;
+  /** SK-11: the files left out because they look like they hold a key, in one sentence. */
+  note: string | null;
+  /** A fetched skill's source, in words; null for a repository skill. */
+  source: string | null;
+}
+
+export interface CatalogProject extends RepoSkillsProject {
+  name: string;
+  settings: unknown;
+}
+
+export interface FetchedSkillRow {
+  id: string;
+  name: string;
+  enabled: boolean;
+  config: Record<string, unknown>;
+  source_url: string | null;
+}
+
+export const REPO_KEY_PREFIX = "repo:";
+
+export function repoSkillKey(projectId: string, name: string): string {
+  return `${REPO_KEY_PREFIX}${projectId}:${name}`;
+}
+
+export function parseRepoSkillKey(key: string): { projectId: string; name: string } | null {
+  if (!key.startsWith(REPO_KEY_PREFIX)) return null;
+  const rest = key.slice(REPO_KEY_PREFIX.length);
+  const at = rest.lastIndexOf(":");
+  if (at <= 0) return null;
+  return { projectId: rest.slice(0, at), name: rest.slice(at + 1) };
+}
+
+export class SkillCatalog {
+  private readonly lastEntries = new Map<string, SkillEntry[]>();
+
+  constructor(
+    private readonly deps: {
+      repo: RepoSkills;
+      project(id: string): Promise<CatalogProject | null>;
+      projects(): Promise<CatalogProject[]>;
+      /** Extension rows of kind `skill` (fetched by skills-find). */
+      fetchedRows(): Promise<FetchedSkillRow[]>;
+    },
+  ) {}
+
+  /** One project's repository skills (read now) and every fetched skill. */
+  async forProject(projectId: string | null): Promise<SkillEntry[]> {
+    const project = projectId ? await this.deps.project(projectId) : null;
+    const repo = project ? await this.repoEntries(project) : [];
+    const entries = [...repo, ...(await this.fetchedEntries())];
+    if (projectId) this.lastEntries.set(projectId, entries);
+    return entries;
+  }
+
+  /** Every project's repository skills and every fetched skill (GET /skills). */
+  async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[] }> {
+    const projects = await this.deps.projects();
+    const fetched = await this.fetchedEntries();
+    const entries: SkillEntry[] = [];
+    for (const p of projects) {
+      const repo = await this.repoEntries(p);
+      this.lastEntries.set(p.id, [...repo, ...fetched]);
+      entries.push(...repo);
+    }
+    return { entries: [...entries, ...fetched], projects };
+  }
+
+  /** What the last read found for the project, without reading again (the price port). */
+  last(projectId: string): SkillEntry[] {
+    return this.lastEntries.get(projectId) ?? [];
+  }
+
+  /** The entry for a key now (a repository skill's project is read again). */
+  async byKey(key: string): Promise<SkillEntry | null> {
+    const repo = parseRepoSkillKey(key);
+    if (repo) {
+      const entries = await this.forProject(repo.projectId);
+      return entries.find((e) => e.key === key) ?? null;
+    }
+    return (await this.fetchedEntries()).find((e) => e.key === key) ?? null;
+  }
+
+  /**
+   * Whether a skill a run holds is still switched on (use_skill reads it at every call). A
+   * repository skill's switch is the project's `repo_skills` choice; a fetched one's, its row.
+   */
+  async switchedOn(projectId: string | undefined, name: string): Promise<boolean> {
+    const project = projectId ? await this.deps.project(projectId) : null;
+    if (project) {
+      const view = this.deps.repo.last(project.id);
+      if (view?.skills.some((s) => s.name === name)) {
+        return repoSkillChoice(project.settings, name).enabled;
+      }
+    }
+    const rows = await this.deps.fetchedRows();
+    return rows.some((r) => r.name === name && r.enabled);
+  }
+
+  private async repoEntries(project: CatalogProject): Promise<SkillEntry[]> {
+    const view: RepoSkillsView = await this.deps.repo.read(project);
+    const out: SkillEntry[] = [];
+    for (const s of view.skills) {
+      const choice = repoSkillChoice(project.settings, s.name);
+      out.push({
+        key: repoSkillKey(project.id, s.name),
+        name: s.name,
+        description: s.description,
+        version: s.version,
+        origin: s.origin,
+        projectId: project.id,
+        enabled: choice.enabled,
+        uses: [{ project: project.id, agents: choice.agents }],
+        folder: s.folder,
+        files: s.skill.files,
+        problem: null,
+        note: secretLeftOutLine(s.skill.leftOut),
+        source: null,
+      });
+    }
+    for (const p of view.problems) {
+      const choice = repoSkillChoice(project.settings, p.name);
+      out.push({
+        key: repoSkillKey(project.id, p.name),
+        name: p.name,
+        description: "",
+        version: view.commit ?? "",
+        origin: view.origin ?? "repository",
+        projectId: project.id,
+        enabled: choice.enabled,
+        uses: [{ project: project.id, agents: choice.agents }],
+        folder: null,
+        files: [],
+        problem: p.problem,
+        note: null,
+        source: null,
+      });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private async fetchedEntries(): Promise<SkillEntry[]> {
+    const rows = await this.deps.fetchedRows();
+    return rows.map((r) => {
+      const folder = typeof r.config.folder === "string" ? r.config.folder : null;
+      const version = typeof r.config.version === "string" ? r.config.version : "1";
+      const read = folder ? readSkill(folder, r.name) : null;
+      return {
+        key: r.id,
+        name: r.name,
+        description: read?.ok ? read.skill.description : String(r.config.description ?? ""),
+        version,
+        origin: "fetched" as const,
+        projectId: null,
+        enabled: r.enabled,
+        uses: rowUses(r.config),
+        folder: read?.ok ? folder : null,
+        files: read?.ok ? read.skill.files : [],
+        problem: !folder
+          ? "Its files are not on this computer."
+          : read && !read.ok
+            ? read.problem
+            : null,
+        note: read?.ok ? secretLeftOutLine(read.skill.leftOut) : null,
+        source: r.source_url,
+      };
+    });
+  }
+}
+
+/** The listing's cap (ADR 0124): at most 20 skills in one run. */
+export const RUN_SKILLS_CAP = 20;
+
+export interface RunSkillsResult {
+  skills: SkillEntry[];
+  /** One log line for each skill left out, saying why and what follows. */
+  dropped: { name: string; line: string }[];
+}
+
+/**
+ * A run's exact set (SK-1): usable, switched on, used in this project by this agent; `declared`
+ * null means every such skill, [] none, a list those names only (a name not on for this agent
+ * is left out with the agent's name). A repository skill wins over a fetched one of the same
+ * name. At most 20, by name.
+ */
+export function resolveRunSkills(
+  entries: readonly SkillEntry[],
+  input: {
+    projectId: string | null;
+    agent: string;
+    /** The agent's words in a drop line ("the tester"). */
+    agentLabel: string;
+    declared: readonly string[] | null;
+  },
+): RunSkillsResult {
+  const dropped: { name: string; line: string }[] = [];
+  const on = entries.filter(
+    (e) =>
+      e.problem === null &&
+      e.folder !== null &&
+      e.enabled &&
+      usesCover(e.uses, input.projectId, input.agent),
+  );
+  const byName = new Map<string, SkillEntry>();
+  for (const e of on) {
+    const held = byName.get(e.name);
+    if (!held) {
+      byName.set(e.name, e);
+      continue;
+    }
+    const keep = held.origin !== "fetched" ? held : e;
+    const left = keep === held ? e : held;
+    byName.set(e.name, keep);
+    dropped.push({
+      name: e.name,
+      line: `The ${e.name} skill you added${left.source ? ` from ${left.source}` : ""} is left out: this project's repository has its own ${e.name} skill.`,
+    });
+  }
+  let chosen = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  if (input.declared !== null) {
+    const declared = new Set(input.declared);
+    for (const name of input.declared) {
+      if (!byName.has(name)) {
+        dropped.push({
+          name,
+          line: `${name} is not switched on for ${input.agentLabel}, which this task now goes to.`,
+        });
+      }
+    }
+    chosen = chosen.filter((e) => declared.has(e.name));
+  }
+  if (chosen.length > RUN_SKILLS_CAP) {
+    const over = chosen.slice(RUN_SKILLS_CAP);
+    chosen = chosen.slice(0, RUN_SKILLS_CAP);
+    dropped.push({
+      name: over.map((o) => o.name).join(","),
+      line: `${joinNames(over.map((o) => o.name))} ${over.length === 1 ? "is" : "are"} left out of this run: a run lists at most ${RUN_SKILLS_CAP} skills.`,
+    });
+  }
+  return { skills: chosen, dropped };
+}
+
+/**
+ * The session token's set (ADR 0124): every usable skill switched on in this project for any
+ * agent, the project manager's authority to delegate (not its own use).
+ */
+export function sessionSkills(entries: readonly SkillEntry[], projectId: string): SkillEntry[] {
+  const byName = new Map<string, SkillEntry>();
+  for (const e of entries) {
+    if (e.problem !== null || e.folder === null || !e.enabled) continue;
+    if (!usedInProject(e.uses, projectId)) continue;
+    const held = byName.get(e.name);
+    if (!held || held.origin === "fetched") byName.set(e.name, e);
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}

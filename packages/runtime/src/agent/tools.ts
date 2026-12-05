@@ -73,6 +73,16 @@ export interface ToolSpec<I = unknown> {
    * path; a tool that is not a registry command keeps the hooks' always-human rule.
    */
   gate?: "hooks" | "registry";
+  /**
+   * skills-run (SK-2, ADR 0124): the tool's own check against the run's verified claims, run
+   * by the hooks after the allowlist, schema, path and domain checks and before autonomy; a
+   * refusal is a denial like theirs (an audit row, a `tool_denied` event with the code). It
+   * can only refuse: it never widens what the checks above decided.
+   */
+  admit?(
+    input: I,
+    claims: import("../enforcement/token.ts").CapabilityClaims,
+  ): Promise<{ code: import("@forerunner/platform").ErrorCode; message: string } | null>;
   execute(input: I, ctx: ToolExecutionContext): Promise<ToolResult>;
 }
 

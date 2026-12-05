@@ -73,20 +73,35 @@ export function renderBrief(b: DelegationBrief): string {
     `- Budget: USD ${(b.budgetUsdMicro / 1_000_000).toFixed(2)} (hard cap, enforced)`,
     `- Risk tier: ${b.riskTier}`,
     b.timeoutMs ? `- Timeout: ${Math.round(b.timeoutMs / 1000)} s` : "",
-    `## Skills you may use`,
-    ...(b.skills.length === 0
-      ? ["none"]
-      : [
-          "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
-          ...b.skills.map((s) => `- ${s.name}: ${oneLine(s.description)}`),
-        ]),
+    renderSkillsSection(b.skills),
   ]
     .filter((l) => l !== "")
     .join("\n");
 }
 
-/** A description on one line, at most 300 characters, so it cannot open a section of its own. */
-function oneLine(text: string): string {
+/**
+ * skills-run (SK-1, SK-3): the brief's '## Skills you may use' section, the run's only listing
+ * of its skills (its tokens are what SK-10's price counts, `skills/tokens.ts`).
+ */
+export function renderSkillsSection(
+  skills: readonly { name: string; description: string }[],
+): string {
+  return [
+    `## Skills you may use`,
+    ...(skills.length === 0
+      ? ["none"]
+      : [
+          "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+          ...skills.map((s) => `- ${s.name}: ${oneLine(s.description)}`),
+        ]),
+  ].join("\n");
+}
+
+/**
+ * A description on one line, at most 1,024 characters (the listing's cap, ADR 0124), so it
+ * cannot open a section of its own.
+ */
+export function oneLine(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > 300 ? `${flat.slice(0, 299)}…` : flat;
+  return flat.length > 1024 ? `${flat.slice(0, 1023)}…` : flat;
 }
