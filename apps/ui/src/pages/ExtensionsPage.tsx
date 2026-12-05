@@ -740,6 +740,9 @@ export function ExtensionsPage() {
 
   const rows = extensions.data ?? [];
   const pending = rows.filter((e) => e.status === "pending_approval").length;
+  // A project's own repository skills are listed under Skills with a switch of their own, so the
+  // header counts them with the rows (skills-run, SK-6).
+  const repoSkills = (skills.data?.skills ?? []).filter((s) => s.projectId !== null);
   /** A skill added from elsewhere: where it is used, under its extension row (not while waiting). */
   const skillUseOf = (e: ExtensionView): ReactNode => {
     if (e.kind !== "skill" || e.status === "pending_approval" || !skills.data) return null;
@@ -765,7 +768,8 @@ export function ExtensionsPage() {
           Extensions
         </h1>
         <Badge testId="extensions-count">
-          {rows.filter((e) => e.enabled).length} of {rows.length} enabled
+          {rows.filter((e) => e.enabled).length + repoSkills.filter((s) => s.enabled).length} of{" "}
+          {rows.length + repoSkills.length} enabled
         </Badge>
         {pending > 0 ? (
           <Badge tone="warn" testId="extensions-pending">

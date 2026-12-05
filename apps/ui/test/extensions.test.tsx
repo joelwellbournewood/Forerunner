@@ -561,6 +561,25 @@ describe("Skills group (U-089, SK-6)", () => {
     expect(calls.map((c) => c.body)).toEqual([{ enabled: false }]);
   });
 
+  it("the header's count includes the project's repository skill and follows its switch", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const row = await screen.findByTestId("skill");
+    const count = screen.getByTestId("extensions-count");
+    const read = () => {
+      const m = /^(\d+) of (\d+) enabled$/.exec(count.textContent ?? "");
+      if (!m) throw new Error(`count reads "${count.textContent}"`);
+      return { on: Number(m[1]), all: Number(m[2]) };
+    };
+    const extensionRows = screen.getAllByTestId("extension").length;
+    await waitFor(() => expect(read().all).toBe(extensionRows + 1));
+    const before = read();
+    await user.click(within(row).getByTestId("skill-toggle"));
+    await waitFor(() => expect(row).toHaveAttribute("data-enabled", "false"));
+    expect(read()).toEqual({ on: before.on - 1, all: before.all });
+  });
+
   it("a skill added from elsewhere gets Used in and a Use in editor with the projects under its row", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
