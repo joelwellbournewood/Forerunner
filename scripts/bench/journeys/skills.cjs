@@ -18,7 +18,7 @@
 //    the sources list shows anthropics/skills. The bench reads only stand-ins, so the walk removes
 //    it and adds a repository on this computer holding skills/pdf (Add a source). Searches "pdf",
 //    ticks Use in: the project and the coder, and presses Fetch: the row says "From <source>,
-//    version <commit>" and "Used in: <project>: Coder"; a coder run lists pdf, a writer's does
+//    version <commit>" and "Used in: <project>: the coder"; a coder run lists pdf, a writer's does
 //    not.
 // 7. Changes pdf at its source; Updates, Check for updates: "Skill updates" lists pdf; Update:
 //    the row's version is the new commit.
@@ -276,8 +276,7 @@ async function walk(page) {
   const three = await panel(page, project.id, "coder-unticked");
   check(
     "Used in no longer names the coder",
-    three.seen.enabled === "true" &&
-      /every agent but Coder|but Coder/.test(three.seen.usedIn ?? ""),
+    three.seen.enabled === "true" && /every agent but the coder/.test(three.seen.usedIn ?? ""),
     JSON.stringify(three.seen),
   );
   const b2 = await runTask(
@@ -442,7 +441,7 @@ async function findAndFetch(page, projectId, projectName) {
     !!fetched &&
       fetched.enabled === true &&
       fetched.from === `From ${source.dir}, version ${short}` &&
-      fetched.usedIn === `${projectName}: Coder`,
+      fetched.usedIn === `${projectName}: the coder`,
     JSON.stringify(fetched),
   );
   // What the person reads on the row (the API's usedIn has no "Used in: ").
@@ -459,9 +458,9 @@ async function findAndFetch(page, projectId, projectName) {
   result.find.seen = seen;
   await R.step(page, `${LABEL} extensions pdf fetched`);
   check(
-    "Extensions shows the fetched row's source and version and Used in: the project, Coder",
+    "Extensions shows the fetched row's source and version and Used in: the project, the coder",
     seen.from === `From ${source.dir}, version ${short}` &&
-      seen.usedIn === `Used in: ${projectName}: Coder`,
+      seen.usedIn === `Used in: ${projectName}: the coder`,
     JSON.stringify(seen),
   );
 
@@ -526,7 +525,7 @@ async function findAndFetch(page, projectId, projectName) {
     "after Update the row's version is the new commit and it is still used by the coder",
     !!after &&
       after.from === `From ${source.dir}, version ${next.slice(0, 7)}` &&
-      after.usedIn === `${projectName}: Coder`,
+      after.usedIn === `${projectName}: the coder`,
     JSON.stringify(after),
   );
   const seenAfter = await seenRow();

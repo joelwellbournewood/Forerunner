@@ -206,6 +206,21 @@ function listingOf(text: string): string {
   return (end < 0 ? rest : rest.slice(0, end)).trim();
 }
 
+/** The audit row the panel's switch writes when the person switches a skill of P on. */
+async function switchedOnRow(w: World, name: string): Promise<void> {
+  await w.rt.store.auditLog.append({
+    tool: "skills.enable",
+    allowed: true,
+    human_id: w.rt.human.id,
+    agent_id: null,
+    input_summary: JSON.stringify({ key: `repo:${w.projectP}:${name}`, name }),
+    result_summary: `${name} is on`,
+    occurred_at: w.clock.nowIso(),
+    author_human: w.rt.human.id,
+    author_agent: null,
+  } as never);
+}
+
 const LISTED_AB = [
   "## Skills you may use",
   "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
@@ -326,7 +341,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     // The session starts with d off: its grant holds a, b and c.
     const grant = await w.rt.sessionGrant(w.projectP);
     expect(grant?.allowedSkills?.map((s) => s.split("@")[0])).toEqual(["a", "b", "c"]);
-    // The person switches d on while the session runs.
+    // The person switches d on while the session runs (the panel's switch writes its audit row).
     const project = await w.rt.store.project.mustGet(w.projectP);
     await w.rt.store.project.update(w.projectP, project.version, {
       settings: {
@@ -334,6 +349,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
         repo_skills: { ...CODER_AB, d: { enabled: true, agents: ["coder"] } },
       },
     });
+    await switchedOnRow(w, "d");
     w.provider.calls.length = 0;
     await runTask(w, w.projectP, "coder", { grant });
     const first = w.provider.calls[0]?.messages[0]?.content;
@@ -347,6 +363,54 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     const next = w.provider.calls[0]?.messages[0]?.content;
     expect(listingOf(typeof next === "string" ? next : "")).toBe(
       [LISTED_AB, "- d: Skill d."].join("\n"),
+    );
+  });
+
+  it("skills-agents (W8j-skdoc-untickmidrun): unticking the coder in Use in while its run waits does not stop that run's reads (ADR 0124 item 8: the set is read at each run's start); its next run lists none, and the switch still stops a read at once", async () => {
+    const w = await world({
+      script: [
+        { tools: [{ name: "use_skill", input: { name: "a" } }] },
+        { text: "Done. Lesson: none." },
+      ],
+    });
+    // The coder's run has started with a and b; before its first model call the person unticks
+    // the coder for a (a is now used by no agent).
+    const stream = w.provider.stream.bind(w.provider);
+    let unticked = false;
+    w.provider.stream = (req) => {
+      const tick = async function* () {
+        if (!unticked) {
+          unticked = true;
+          const project = await w.rt.store.project.mustGet(w.projectP);
+          await w.rt.store.project.update(w.projectP, project.version, {
+            settings: {
+              ...project.settings,
+              repo_skills: { ...CODER_AB, a: { enabled: true, agents: [] } },
+            },
+          });
+        }
+        yield* stream(req);
+      };
+      return tick();
+    };
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "coder");
+    expect(unticked).toBe(true);
+    // The read of a was let through and its text reached the model.
+    expect(w.denied.filter((d) => d.name === "use_skill")).toEqual([]);
+    expect(JSON.stringify(w.provider.calls[1]?.messages ?? [])).toContain(
+      "Skill a: list each change in one line.",
+    );
+    // The coder's next run lists b only.
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "coder");
+    const next = w.provider.calls[0]?.messages[0]?.content;
+    expect(listingOf(typeof next === "string" ? next : "")).toBe(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- b: Check links.",
+      ].join("\n"),
     );
   });
 

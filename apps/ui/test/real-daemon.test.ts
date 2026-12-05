@@ -47909,9 +47909,18 @@ describe("the UI client against the real daemon: a project's repository skills (
         status: 400,
         message: "A skill from a project's repository is used in that project only.",
       });
+      // skills-agents (W8j-skrun-useinnames): the registry's writing specialist is
+      // writer-marketing; "writer" is refused with the agents there are, by the names the app
+      // shows (before: "writer is not one of your agents.", and nothing said who they are).
+      const labels = view.agents.map((a) => a.label);
+      expect(view.agents.find((a) => a.id === "writer-marketing")?.label).toBe("the writer");
+      for (const l of labels) expect(l).toMatch(/^the [a-z][a-z ]*$/);
       await expect(
-        first.client.setSkillUses(key, [{ project: project.id, agents: ["nobody"] }]),
-      ).rejects.toMatchObject({ status: 400, message: "nobody is not one of your agents." });
+        first.client.setSkillUses(key, [{ project: project.id, agents: ["writer"] }]),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: `"writer" is not one of your agents; they are ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}.`,
+      });
       const off = await first.client.toggleSkill(key, false);
       expect(off.enabled).toBe(false);
       await expect(first.client.toggleSkill("repo:nope:none", true)).rejects.toMatchObject({
@@ -47976,7 +47985,13 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-refused-"));
-    for (const name of ["refused-pdf", "refused-off", "refused-on"]) {
+    for (const name of [
+      "refused-pdf",
+      "refused-off",
+      "refused-on",
+      "refused-agent",
+      "refused-added",
+    ]) {
       const bare = join(dir, `${name}.git`);
       await run(["git", "init", "--bare", "-b", "main", bare]);
       const work = join(dir, `seed-${name}`);
@@ -48207,6 +48222,107 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
       await rt.close();
     }
   }, 120_000);
+
+  /**
+   * skills-agents (W8j-skdoc-afterstartline, never cut): the session log's line says what the
+   * person did. Before, a skill ticked for its first agent, or merged to the project's
+   * repository, after the session started was said to be "switched on" when nobody switched
+   * anything. Two coder tasks; the change is made while the first one's call waits.
+   */
+  const afterStart = async (
+    repo: string,
+    before: (client: DaemonClient, key: string, projectId: string) => Promise<void>,
+    during: (client: DaemonClient, key: string, projectId: string) => Promise<void>,
+  ) => {
+    const { h, first } = hold();
+    const provider = standIn(first);
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
+    try {
+      const project = await client.createProject({
+        name: repo,
+        goal: "Notes",
+        repos: [`o/${repo}`],
+      });
+      const key = `repo:${project.id}:release-notes`;
+      await before(client, key, project.id);
+      for (const title of [
+        "Write the release notes in NOTES.md",
+        "Write the change list in CHANGES.md",
+      ])
+        await client.createTask(project.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = client.startSession({ agentId, projectId: project.id });
+      await eventually(
+        async () => h.reached,
+        "the first coder call",
+        async () => "",
+        30_000,
+      );
+      await during(client, key, project.id);
+      h.release();
+      const events = await sessionEnds(client, project.id, started);
+      expect(events.filter((e) => e.type === "task.started")).toHaveLength(2);
+      noToolName(events);
+      return events.filter((e) => e.audience === "person").map((e) => e.text);
+    } finally {
+      h.release();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  };
+
+  it("skills-agents (W8j-skdoc-afterstartline): a skill on with no agent, ticked for the coder in Use in while the session runs, is said to be set to be used by the coder, not switched on", async () => {
+    const person = await afterStart(
+      "refused-agent",
+      async (client, key, projectId) => {
+        const none = await client.setSkillUses(key, [{ project: projectId, agents: [] }]);
+        expect(none.usedIn).toBe("refused-agent: no agent");
+      },
+      async (client, key, projectId) => {
+        const set = await client.setSkillUses(key, [{ project: projectId, agents: ["coder"] }]);
+        expect(set.usedIn).toBe("refused-agent: the coder");
+      },
+    );
+    expect(
+      person.filter(
+        (l) =>
+          l ===
+          "release-notes was set to be used by the coder after this session started; it is used from the next session.",
+      ),
+    ).toHaveLength(1);
+    expect(person.some((l) => l.includes("was switched on after"))).toBe(false);
+  }, 120_000);
+
+  it("skills-agents (W8j-skdoc-afterstartline): a skill merged to the project's repository while the session runs is said to be added to the repository, not switched on", async () => {
+    const person = await afterStart(
+      "refused-added",
+      async () => {},
+      async () => {
+        // The person's change lands on the default branch: a second skill, check-links.
+        const work = join(dir, "seed-refused-added");
+        const seed = new GitOps({
+          cwd: work,
+          identity: { name: "Seed", email: "seed@example.test" },
+        });
+        skillFile(work, "check-links", "Check every link of a page before it ships.");
+        await seed.commitAll("Add check-links");
+        await seed.push("main");
+      },
+    );
+    expect(
+      person.filter(
+        (l) =>
+          l ===
+          "check-links was added to this project's repository after this session started; it is used from the next session.",
+      ),
+    ).toHaveLength(1);
+    expect(person.some((l) => l.includes("was switched on after"))).toBe(false);
+  }, 120_000);
 });
 
 /**
@@ -48372,7 +48488,7 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
         name: "pdf",
         origin: "fetched",
         enabled: true,
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder",
         problem: null,
       });
       expect(fetched.version).toMatch(/^[0-9a-f]{7}$/);
@@ -48414,7 +48530,7 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
         key: fetched.key,
         version: updates[0]?.available,
         description: "Fill, read and merge PDF forms.",
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder",
       });
       expect((await client.skillUpdates()).updates).toEqual([]);
 
@@ -48495,7 +48611,7 @@ describe("skills-find, SK-22: the UI client against the real daemon: Check for u
       const updated = await client.updateSkill(fetched.key);
       expect(updated).toMatchObject({
         version: checked.skills[0]?.available,
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder",
       });
       expect((await client.checkUpdates()).skills).toEqual([]);
     } finally {

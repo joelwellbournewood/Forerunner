@@ -1,12 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { saidByName } from "@forerunner/critic";
 import { dirname, join } from "@forerunner/platform/paths";
 import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error: the repository's secret scan is a plain module without types
 import { PATTERNS } from "../../../scripts/secret-scan.mjs";
 import type { RunContext } from "../src/enforcement/hooks.ts";
 import {
+  afterSessionCauseOf,
   agentChoices,
   listingTokens,
   parseSkillFrontmatter,
@@ -17,6 +19,8 @@ import {
   SKILL_SECRET_SHAPES,
   type SkillEntry,
   sessionSkills,
+  skillAfterSessionLine,
+  skillUsesRefusal,
   USE_SKILL_DESCRIPTION,
   usedInLine,
   useSkillTool,
@@ -246,7 +250,7 @@ describe("skills-run, SK: Use in and a run's set (SK-1, SK-5)", () => {
       ),
     ).toBe("Invoices: every agent but the critic");
     expect(usedInLine([{ project: "all", agents: ["coder", "critic"] }], name, choices)).toBe(
-      "All projects: Coder and the critic",
+      "All projects: the coder and the critic",
     );
     expect(usedInLine([], name, choices)).toBe("Not used by any agent yet.");
   });
@@ -333,6 +337,99 @@ describe("skills-run, SK: Use in and a run's set (SK-1, SK-5)", () => {
   it("the listing's tokens are 0 for none and the section's count otherwise", () => {
     expect(listingTokens([])).toBe(0);
     expect(listingTokens([{ name: "a", description: "x".repeat(400) }])).toBeGreaterThan(100);
+  });
+});
+
+/**
+ * skills-agents (W8j-skrun-useinnames, W8j-skrv-labelcase, W8j-skdoc-afterstartline): Use in
+ * names each agent one way, the way the rest of the app does; a name that is no agent is
+ * refused with the agents there are and is never said to use a skill; and the session log says
+ * what the person did to a skill a session did not hold at its start.
+ */
+describe("skills-agents, SK: Use in's names and the after-start line (W8j-skrun-useinnames, W8j-skrv-labelcase, W8j-skdoc-afterstartline)", () => {
+  const registry = readdirSync(join(process.cwd(), "evals", "registry", "specialists"));
+  const choices = agentChoices(registry);
+  const name = (id: string) => (id === "p1" ? "Invoices" : null);
+
+  it("every registry specialist is named as the cards name it, one form ('the coder', 'the writer'), then the project manager, the chat and the critic", () => {
+    expect(registry).toContain("writer-marketing");
+    expect(choices.map((c) => c.label)).toEqual([
+      ...[...registry].sort().map((s) => `the ${saidByName(s)}`),
+      "the project manager",
+      "the chat",
+      "the critic",
+    ]);
+    expect(choices.find((c) => c.id === "writer-marketing")?.label).toBe("the writer");
+    expect(choices.find((c) => c.id === "ops-deploy")?.label).toBe("the deployment specialist");
+    // Before: "Coder", "Writer marketing" beside "the critic".
+    for (const c of choices) expect(c.label).toMatch(/^the [a-z][a-z ]*$/);
+    const all = choices.map((c) => c.id);
+    expect(
+      usedInLine([{ project: "p1", agents: all.filter((id) => id !== "coder") }], name, choices),
+    ).toBe("Invoices: every agent but the coder");
+    expect(
+      usedInLine([{ project: "p1", agents: ["writer-marketing", "critic"] }], name, choices),
+    ).toBe("Invoices: the writer and the critic");
+  });
+
+  it("a name that is no agent ('writer') is refused with the agents there are, and a stored one is never said", () => {
+    const two = agentChoices(["coder", "writer-marketing"]);
+    expect(skillUsesRefusal([{ project: "p1", agents: ["writer"] }], name, two)).toBe(
+      '"writer" is not one of your agents; they are the coder, the writer, the project manager, the chat and the critic.',
+    );
+    expect(
+      skillUsesRefusal([{ project: "p1", agents: ["coder", "writer-marketing"] }], name, two),
+    ).toBeNull();
+    // A row stored before the check (or a specialist since removed): its name is not an agent,
+    // so no run uses it and the line never says it does.
+    expect(usedInLine([{ project: "p1", agents: ["writer"] }], name, two)).toBe(
+      "Invoices: no agent",
+    );
+    expect(usedInLine([{ project: "p1", agents: ["writer", "coder"] }], name, two)).toBe(
+      "Invoices: the coder",
+    );
+  });
+
+  it("the after-start line says what the person did: switched on, added to the repository or the folder, added from elsewhere, or set to be used by the agent", () => {
+    const row = (tool: string, input: Record<string, unknown>) => ({
+      tool,
+      input_summary: JSON.stringify(input),
+    });
+    const key = "repo:p1:release-notes";
+    expect(afterSessionCauseOf([], key)).toBe("added");
+    expect(afterSessionCauseOf([row("skills.uses", { key, name: "release-notes" })], key)).toBe(
+      "agent",
+    );
+    expect(
+      afterSessionCauseOf(
+        [
+          row("skills.uses", { key, name: "release-notes" }),
+          row("skills.enable", { key, name: "release-notes" }),
+        ],
+        key,
+      ),
+    ).toBe("switched_on");
+    expect(afterSessionCauseOf([row("extensions.enable", { extensionId: "ext-1" })], "ext-1")).toBe(
+      "switched_on",
+    );
+    // Another skill's rows say nothing about this one.
+    expect(afterSessionCauseOf([row("skills.enable", { key: "repo:p1:pdf" })], key)).toBe("added");
+    const tail = "after this session started; it is used from the next session.";
+    expect(skillAfterSessionLine("release-notes", "switched_on")).toBe(
+      `release-notes was switched on ${tail}`,
+    );
+    expect(skillAfterSessionLine("check-links", "added", { origin: "repository" })).toBe(
+      `check-links was added to this project's repository ${tail}`,
+    );
+    expect(skillAfterSessionLine("check-links", "added", { origin: "folder" })).toBe(
+      `check-links was added to this project's folder ${tail}`,
+    );
+    expect(skillAfterSessionLine("pdf", "added", { origin: "fetched" })).toBe(
+      `pdf was added ${tail}`,
+    );
+    expect(skillAfterSessionLine("pdf", "agent", { agentLabel: "the coder" })).toBe(
+      `pdf was set to be used by the coder ${tail}`,
+    );
   });
 });
 

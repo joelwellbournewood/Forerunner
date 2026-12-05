@@ -393,6 +393,7 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  afterSessionCauseOf,
   githubTokenHome,
   listingTokens,
   RepoSkills,
@@ -3138,6 +3139,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           ),
         book: skillBook,
         copies: skillCopies,
+        // skills-agents (W8j-skdoc-afterstartline): what the person did to a skill since the
+        // session started, from the audit rows the skills routes and the registry write.
+        afterSessionCause: async ({ key, since }) =>
+          afterSessionCauseOf(
+            (
+              await Promise.all(
+                ["skills.enable", "extensions.enable", "skills.uses"].map((tool) =>
+                  store.auditLog.list({ tool, from: since }, { limit: 500 }),
+                ),
+              )
+            ).flat(),
+            key,
+          ),
       },
       tools,
       toolsFor: toolsForRun,

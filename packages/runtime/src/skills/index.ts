@@ -6,6 +6,7 @@
  * (`sources.ts`), their reader (`source-git.ts`), the search index (`search-index.ts`) and the
  * library of fetched skills (`fetch.ts`). See docs/maintainers/extensions.md "Skills".
  */
+export * from "./agents.ts";
 export * from "./copy-in.ts";
 export * from "./fetch.ts";
 export * from "./find-words.ts";
