@@ -1176,6 +1176,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       budgetUsdMicro: Math.max(1, runCapUsdMicro),
       riskTier: task.risk_tier as 0 | 1 | 2 | 3,
       specialist: defaultSpec.name,
+      skills: [],
       timeoutMs,
       taskId: task.id,
       projectId: task.project_id,

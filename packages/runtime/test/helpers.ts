@@ -159,6 +159,7 @@ export function issue(h: Harness, over: Partial<CapabilityClaims> = {}): SignedT
     autonomy: over.autonomy ?? 2,
     planApproved: over.planApproved ?? false,
     expiresAt: over.expiresAt ?? new Date(h.clock.now() + 3_600_000).toISOString(),
+    ...(over.allowedSkills ? { allowedSkills: over.allowedSkills } : {}),
   });
 }
 

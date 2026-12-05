@@ -9,6 +9,7 @@ const good = {
   budgetUsdMicro: 500_000,
   riskTier: 1,
   specialist: "coder",
+  skills: [],
 };
 
 describe("delegation brief", () => {
@@ -30,5 +31,49 @@ describe("delegation brief", () => {
     expect(() => validateBrief({ ...good, riskTier: 4 })).toThrow();
     expect(() => validateBrief({ ...good, goal: "fix it" })).toThrow(/goal/);
     expect(() => validateBrief({ ...good, budgetUsdMicro: 0 })).toThrow(/budget/);
+  });
+});
+
+describe("skills-run, SK: the brief's skills (SK-3)", () => {
+  it("a brief without skills is rejected, naming the field", () => {
+    const { skills: _s, ...noSkills } = good;
+    try {
+      validateBrief(noSkills);
+      throw new Error("should have thrown");
+    } catch (e) {
+      expect((e as { code: string }).code).toBe("brief_incomplete");
+      expect((e as { details: { issues: string[] } }).details.issues.join("\n")).toMatch(
+        /^skills: /m,
+      );
+    }
+  });
+
+  it("renders '## Skills you may use' with each name and description, and 'none' for an empty list", () => {
+    const listed = renderBrief(
+      validateBrief({
+        ...good,
+        skills: [
+          { name: "release-notes", description: "Write the release notes from the merged PRs." },
+          { name: "pdf", description: "Fill and read PDF forms." },
+        ],
+      }),
+    );
+    expect(listed).toContain(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- release-notes: Write the release notes from the merged PRs.",
+        "- pdf: Fill and read PDF forms.",
+      ].join("\n"),
+    );
+    const none = renderBrief(validateBrief(good));
+    expect(none).toContain("## Skills you may use\nnone");
+    expect(none).not.toContain("use_skill");
+  });
+
+  it("a skills entry that is not a skill name fails the brief", () => {
+    expect(() =>
+      validateBrief({ ...good, skills: [{ name: "../etc/passwd", description: "x" }] }),
+    ).toThrow(/skills/);
   });
 });

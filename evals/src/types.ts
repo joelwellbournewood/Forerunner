@@ -117,6 +117,8 @@ export const EvalBriefSchema = DelegationBriefSchema.omit({
   taskId: true,
   projectId: true,
   timeoutMs: true,
+  // skills-run (SK-3): an eval task runs with no skill; the runner fills an empty list.
+  skills: true,
 });
 export type EvalBrief = z.infer<typeof EvalBriefSchema>;
 

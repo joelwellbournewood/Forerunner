@@ -141,7 +141,7 @@ export function loadEvalSet(dir: string): EvalTask[] {
 
 /** The brief a driver hands to the specialist (spec C: the enforced template). */
 export function toDelegationBrief(task: EvalTask): DelegationBrief {
-  return { ...task.brief, specialist: task.specialist, taskId: task.id };
+  return { ...task.brief, specialist: task.specialist, taskId: task.id, skills: [] };
 }
 
 export interface EvalDriverInput {

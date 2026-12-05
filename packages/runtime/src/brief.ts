@@ -1,5 +1,16 @@
 import { ForerunnerError } from "@forerunner/platform";
 import { z } from "zod";
+import { isSkillName } from "./skills/name.ts";
+
+/**
+ * skills-run (SK-3, ADR 0124): a skill the run may read, as its brief lists it. The name follows
+ * the skill name rule (no path, no space); the description is the skill's own one line, data the
+ * model reads to choose, never an instruction of the runtime.
+ */
+export const BriefSkillSchema = z.object({
+  name: z.string().refine(isSkillName, "a skill name is lowercase letters, digits and hyphens"),
+  description: z.string(),
+});
 
 /**
  * Delegation brief (spec C). The runtime rejects briefs missing any field, so a principal agent
@@ -19,6 +30,11 @@ export const DelegationBriefSchema = z.object({
   budgetUsdMicro: z.number().int().positive("budget must be a positive amount"),
   riskTier: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   specialist: z.string().trim().min(1),
+  /**
+   * The skills this run may use (SK-3): exactly the run token's `allowedSkills`, empty when
+   * none. Required, so no brief is built without saying which.
+   */
+  skills: z.array(BriefSkillSchema),
   timeoutMs: z.number().int().positive().optional(),
   taskId: z.string().optional(),
   projectId: z.string().optional(),
@@ -57,7 +73,20 @@ export function renderBrief(b: DelegationBrief): string {
     `- Budget: USD ${(b.budgetUsdMicro / 1_000_000).toFixed(2)} (hard cap, enforced)`,
     `- Risk tier: ${b.riskTier}`,
     b.timeoutMs ? `- Timeout: ${Math.round(b.timeoutMs / 1000)} s` : "",
+    `## Skills you may use`,
+    ...(b.skills.length === 0
+      ? ["none"]
+      : [
+          "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+          ...b.skills.map((s) => `- ${s.name}: ${oneLine(s.description)}`),
+        ]),
   ]
     .filter((l) => l !== "")
     .join("\n");
+}
+
+/** A description on one line, at most 300 characters, so it cannot open a section of its own. */
+function oneLine(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 300 ? `${flat.slice(0, 299)}…` : flat;
 }
