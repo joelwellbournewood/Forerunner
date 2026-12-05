@@ -3093,6 +3093,60 @@ assistant and Settings still say no Claude key is connected; the daemon gets a n
 every start (open pages reload with it; `reconnect(page, name)` does it at once); injection
 counters live in the daemon process and start again with it.
 
+## The CI jobs and why they are split
+
+`.github/workflows/ci.yml` runs these jobs side by side on every push and pull request. Every
+test step that ran before 5 December 2026 still runs once per push, with the same command; on
+Windows the unit tests run in two halves.
+
+| Job | Runs | Limit |
+| --- | --- | --- |
+| `check (ubuntu-latest)` | Install, Lint, Typecheck, Unit tests (`pnpm test:unit`), Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs), the docs check (pull requests only), the link check, the schema doc check. It has the Postgres service and `FORERUNNER_TEST_PG`, which only the integration tests read. | 45 min |
+| `app tests (ubuntu-latest)` | Install, App tests (`pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test`), a secret scan of the test logs. No Postgres. | 45 min |
+| `check (windows-latest)` | Install, the preinstalled PostgreSQL started, Typecheck, Integration tests, the phase 3 and 4 gate harnesses and the nine scenarios, the live harness offline tests, the prompt-injection suite, the secret scan (repository and test logs). | 60 min |
+| `unit tests 1 of 2 (windows-latest)` and `unit tests 2 of 2 (windows-latest)` | Install, `pnpm test:unit --shard=1/2` or `--shard=2/2`, a secret scan of the test logs. No Postgres. Both run to their end when the other fails. | 60 min |
+| `gitleaks`, `dependency audit`, `sandbox and runner image`, `full-review task in the Docker sandbox` | As before (see "CI checks no local test can make" for the last). | 10 to 30 min |
+
+Each test job uploads its own `test-logs-*` artifact (`test-logs-ubuntu`,
+`test-logs-ubuntu-app-tests`, `test-logs-windows`, `test-logs-windows-unit-1`,
+`test-logs-windows-unit-2`). The secret scan with `--logs` reads the log folders of the machine it
+runs on, so each job that runs tests scans its own. vitest's `--shard` splits the unit files by a
+hash of their path: the two halves hold every file once (317 and 317 of 634 on 5 December), and
+the same file always lands in the same half.
+
+Why the split. Until 5 December the Linux checks were one job with a 45-minute limit and the
+Windows checks one job with a 60-minute limit:
+
+- Linux took 37 to 39 minutes on a normal runner (runs 47466899711 and 47493468618), and a slow
+  runner ran out of time. The same commit (7a7a9324, run 47497609655) took 19.6 minutes for App
+  tests on its first attempt and 25.7 on its second, which was cancelled at 45 minutes; fe933779
+  (run 47509631076) took 14.3 minutes of unit tests and 27.2 of App tests and was cancelled in the
+  integration tests. The whole step slowed with the runner, not one file: the App tests step lasts
+  as long as `apps/ui/test/real-daemon.test.ts` (658 cases, one file, so one vitest worker), which
+  took 1101, 1160, 1525 and 1609 seconds in those four runs (1160 and 1525 on the same commit).
+  Its cases slow with the runner (1.4 to 1.9 times between the fastest and the slowest run); the
+  waits in it that do not (a 15-second heartbeat, a stand-in that waits 3 seconds per reply, two
+  shorter ones) add up to about 55 seconds.
+- Windows took 52 to 54 minutes on a slow runner and 30 on a fast one; its unit tests took 39.8 to
+  41.8 minutes of that. They are bound by the sum of the files' times (5832 seconds of file time
+  in 2483 seconds of step time in run 47509631076), and the longest file,
+  `packages/runtime/test/dependent-branches-merge.test.ts`, took 1589 to 2032 seconds there (241
+  to 356 on Linux: it runs git many times).
+
+Now the longest jobs are `app tests (ubuntu-latest)` (about 29 minutes on the slowest runner
+measured: 27.2 plus about 1.5 to set up; 30% slower still fits in 45) and `unit tests 2 of 2
+(windows-latest)` (about 35 minutes: the half that holds `dependent-branches-merge.test.ts`; 30%
+slower is about 46, under 60). `check (ubuntu-latest)` is about 21 minutes, `check
+(windows-latest)` about 13 and `unit tests 1 of 2 (windows-latest)` about 16. The Linux unit
+tests stay in one step: their job fits with room.
+
+How to change it. A new step goes in the job whose suite it belongs to; one that needs Postgres
+goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 1.3 comes near its
+`timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
+`--shard` divides files, not cases: a job is never shorter than its longest file. Today that is
+`real-daemon.test.ts` for `app tests (ubuntu-latest)` and `dependent-branches-merge.test.ts` for
+`unit tests 2 of 2 (windows-latest)`; when either nears its limit, split the file.
+
 ## CI checks no local test can make (phase F2)
 
 Two jobs close gaps the bench cannot: every walk drives the UI in Chromium, and no machine of the

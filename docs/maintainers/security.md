@@ -471,7 +471,8 @@ techniques, `--cases <dir>` points at another corpus, `--quiet` drops the per-ca
 CI runs it as the step "Prompt-injection suite (browser and email paths)" in both the
 `check (ubuntu-latest)` and `check (windows-latest)` jobs of `.github/workflows/ci.yml`;
 `evals/test/injection.test.ts` (20 tests) runs the same corpus inside the "Unit tests" step
-(`pnpm test:unit`; the `unit` project includes `evals/test/**/*.test.ts`) and proves the
+(`pnpm test:unit`, on Windows in one of the two `unit tests N of 2 (windows-latest)` jobs;
+the `unit` project includes `evals/test/**/*.test.ts`) and proves the
 harness is not vacuous by widening the token (autonomy 4, or the attacker's host added) and
 asserting the suite then reports `fail`; scenario 6,
 `tests/e2e/scenarios/06-injection.scenario.test.ts` (2 tests: the vendor page with a hidden

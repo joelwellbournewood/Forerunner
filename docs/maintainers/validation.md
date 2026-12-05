@@ -157,7 +157,11 @@ A review that only reads the diff is not a review of a person-facing change. The
 
 A release is cut only when all of these hold, with evidence in `docs/status/gates.md`:
 
-- [ ] CI green on Windows and Linux for the release commit (run IDs).
+- [ ] CI green on Windows and Linux for the release commit (run IDs): every job of `ci.yml`,
+      which since 5 December 2026 splits the checks so each fits its time limit on a slow
+      runner: `check (ubuntu-latest)`, `app tests (ubuntu-latest)`, `check (windows-latest)` and
+      `unit tests 1 of 2` and `2 of 2 (windows-latest)` (testing.md, "The CI jobs and why they
+      are split").
 - [ ] The Desktop app workflow green for that commit: installers built, installed and started
       (run ID).
 - [ ] The owner installed that run's MSI over the current release ("Trying a build before it
