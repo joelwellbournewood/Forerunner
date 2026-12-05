@@ -1,0 +1,248 @@
+diff --git a/docs/decisions/0110-work-is-tried-in-its-own-environment.md b/docs/decisions/0110-work-is-tried-in-its-own-environment.md
+index 604831fc..a8423b5a 100644
+--- a/docs/decisions/0110-work-is-tried-in-its-own-environment.md
++++ b/docs/decisions/0110-work-is-tried-in-its-own-environment.md
+@@ -74,9 +74,12 @@ C-17, L-4, L-5, R-1; `/tmp/frbench/handoffs.json` "verification"):
+    (unless it keeps running by design), a server that stops before it listens, a named route
+    whose answer is not the status or error its sentence names ("answered 200, and the brief says
+    it answers 401"), any route that answers 5xx or does not answer, and a server that stops after
+-   it listened (told first, with its exit code and error line: "it stopped after it listened,
+-   before it answered a call (exit 1): …", or "while it was being called" once a call was
+-   answered; added 2026-12-05) are problems: `blocking`, so a high finding "Tried <target>: <problem>" that only
++   the try saw it listen (one connect to its port; told first once the try hears of the stop,
++   which it waits up to 2 s for after a call with no answer, with its exit code and error line:
++   "it stopped after it listened, before it answered a call (exit 1): …", or "while it was being
++   called" once a call was answered; a server that throws in the same turn as it listens is
++   open only while it dies, and reads either this or "it stopped before it listened (exit 1):
++   …", by whether that connect landed; added 2026-12-05) are problems: `blocking`, so a high finding "Tried <target>: <problem>" that only
+    a new try without it resolves (ADR 0104 point 9). A named route that answers 4xx where nothing
+    says what it answers is a problem that does not block, a low finding the critic weighs (the
+    route may be a later task's); a 401 or 403 on a route the brief calls with a token is no
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index e2a7cd39..d04c4168 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -3303,24 +3303,34 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
+   `FORCE_COLOR`, which CI and some people set: before, on CI at c8c16fb, `console.log(9)`
+   reached "See what was checked" and the critic as `\x1b[33m9\x1b[39m`); a server
+   through `SERVER_DRIVER` (`.forerunner-try/serve.cjs`, input on stdin: argv with `$NODE`, ports,
+-  routes, 15 s to listen, 5 s a call), which prints its result after `@@FR-TRY@@`. The driver
++  routes, 15 s to listen, 5 s a call, and up to 2 s after a call that got no answer to hear
++  whether the server stopped: `startMs`, `callMs`, `stopMs`, from `SERVER_START_MS`,
++  `SERVER_CALL_MS`, `SERVER_STOP_MS`), which prints its result after `@@FR-TRY@@`. The driver
+   starts the server through a guard (the same file with `--guard`), which leads a process group
+   of its own and reads a pipe from the driver that is never written: however the driver ends
+   (Stop, a session's end, Quit, the lease's time limit; the process sandbox kills only the
+   driver), the pipe closes and the guard kills its group, the server and what it started; when
+   the server ends by itself the guard reports how after `@@FR-GUARD@@` and takes the server's
+   children with it (`try-run.test.ts`). The driver reads that report as soon as it is written,
+-  not when the guard has ended (on Windows the guard's `taskkill` comes first, and the stop was
+-  missed), and after a call that got no answer it waits up to `SERVER_STOP_MS` (2 s) for it.
++  not when the guard has ended (on Windows the guard runs a `taskkill` before it ends, so a
++  driver that waited for its end could miss the stop), and after a call that got no answer it
++  waits up to `SERVER_STOP_MS` (2 s) for it.
+   "Listening" is the driver's connect to the port succeeding once; a server that listens and
+   then crashes at once (an app that opens its port before it reads its config) is seen either
+-  way, depending on when that connect lands (on Windows CI at aea8f536 it landed in the moment
+-  between): before, the second way read "GET /health did not answer" with no word of the crash.
+-  Now a stop after it listened is the first problem, with its exit code and error line as a stop
+-  before it listened is: "it stopped after it listened, before it answered a call (exit 1):
+-  Error: config.json is missing", or "it stopped while it was being called" once a call was
+-  answered; the unanswered calls follow it (`verification.test.ts`, the listen-then-crash cases,
+-  each with a crash whose moment is certain). A server that never listened says what happened: one that
++  way, depending on when that connect lands: before, the second way read "GET /health did not
++  answer" with no word of the crash. That on Windows CI at aea8f536 the connect landed in the
++  moment between is inferred, not measured on Windows: from that run (two findings, neither the
++  stop, 1466 ms for two reviews, so the calls failed at once rather than after their 5 s) and
++  from Linux runs of the aea8f536 driver with that fixture: with the guard's end delayed 500 ms
++  and the dying server's port kept open 300 ms, 10 of 10 read only "GET /health did not
++  answer". Now a stop after it listened is the first problem, with its exit code and error line
++  as a stop before it listened is: "it stopped after it listened, before it answered a call
++  (exit 1): Error: config.json is missing", or "it stopped while it was being called" once a
++  call was answered; the unanswered calls follow it (`verification.test.ts`, the listen-then-crash cases, each with a crash whose
++  moment is certain). A server that throws in the same turn as it listens still reads either
++  stop, "it stopped before it listened (exit 1): …" or "it stopped after it listened, before it
++  answered a call (exit 1): …", by when the connect lands; both name the crash and its error
++  line, and the case with the CI failure's own fixture accepts either and nothing else. A server that never listened says what happened: one that
+   ends with exit 0 (a file that only exports its app) "ended (exit 0) without listening on a
+   port", one the try stops after its 15 s "did not listen on a port within 15 s"; the try's own
+   stop is no exit of the server's (before, that read "it stopped before it listened (exit
+diff --git a/docs/status/UPDATE-LOG.md b/docs/status/UPDATE-LOG.md
+index a676c533..473e9f37 100644
+--- a/docs/status/UPDATE-LOG.md
++++ b/docs/status/UPDATE-LOG.md
+@@ -343,34 +343,56 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+   one connect to its port succeeds, every 150 ms. A server that opens its port and then crashes
+   at once is seen either way, by when that connect lands. When it landed in between, the calls
+   got no answer and the first problem, the one the finding names, was "GET /health did not
+-  answer"; the crash was only a later line, and on Windows not even that: the guard reports the
+-  server's stop and only then ends (after a `taskkill`), and the driver read the report when the
+-  guard had ended, 100 ms after the calls, so it missed the stop. On Linux the moment is about a
+-  millisecond and the connects never landed in it (0 of 300 runs under load); a crash 100 ms
+-  after listening was seen as listening in 13 of 60 runs, and with the guard's end delayed by
+-  500 ms the driver at aea8f536 lost the stop in 20 of 20. In the same function: a server the
+-  try stopped after its 15 s read "it stopped before it listened (exit SIGKILL)" (exit 1 on
+-  Windows), a problem that sent the task back for a stop the try made, and a file that ends at
+-  once with exit 0 read "did not listen on a port within 15 s".
++  answer"; the crash was only a later line, or not even that when the guard ended late: the
++  guard reports the server's stop and only then ends (on Windows after a `taskkill`), and the
++  driver read the report when the guard had ended, 100 ms after the calls, so it could miss the
++  stop. That this is what happened on Windows is inferred, not measured there (no Windows
++  machine was at hand): the run read two findings, neither the stop, in 1466 ms for both
++  reviews, so its calls failed at once rather than after their 5 s, which leaves a connect that
++  landed in between; and on Linux the driver at aea8f536 reads just that for this fixture once a
++  dying server keeps its port open 300 ms and the guard's end is delayed 500 ms (10 of 10 tries
++  read only "GET /health did not answer"; with the guard's delay alone, 10 of 10 read "it
++  stopped before it listened"). On Linux the moment is about a millisecond and the connects
++  never landed in it (0 of 300 runs under load); a crash 100 ms after listening was seen as
++  listening in 13 of 60 runs, and with the guard's end delayed by 500 ms the driver at aea8f536
++  lost the stop in 20 of 20. In the same function: a server the try stopped after its 15 s read
++  "it stopped before it listened (exit SIGKILL)" (exit 1 on Windows), a problem that sent the
++  task back for a stop the try made, and a file that ends at once with exit 0 read "did not
++  listen on a port within 15 s".
+ - **Fix:** the driver reads the guard's report as soon as it is written and, after a call that
+   got no answer, waits up to 2 s for it (`SERVER_STOP_MS`). A stop after it listened is the
+   first problem, with its exit code and error line: "it stopped after it listened, before it
+   answered a call (exit 1): Error: config.json is missing", or "it stopped while it was being
+   called" once a call was answered; the unanswered calls follow it, and the note on a server
+-  nobody asked to run names it too. The try's own stop is no exit of the server's: it reads "did
+-  not listen on a port within 15 s", not held against the task; an exit 0 without listening
+-  reads "it ended (exit 0) without listening on a port".
++  nobody asked to run names it too. A server that throws in the same turn as it listens, as the
++  CI case did, is open only while it dies, so which of the two stops it reads still depends on
++  when the connect lands: "it stopped before it listened (exit 1): Error: config.json is
++  missing" or "it stopped after it listened, before it answered a call (exit 1): Error:
++  config.json is missing"; both name the crash and its error line. The try's own stop is no exit
++  of the server's: it reads "did not listen on a port within 15 s", not held against the task;
++  an exit 0 without listening reads "it ended (exit 0) without listening on a port".
+ - **Tests:** `runtime/test/verification.test.ts`: servers that listen and then crash at a
+   certain moment (on the try's connect, on the first request, on the second route, and one
+   nobody asked to run) read the crash in the finding and in "See what was checked"; all four
+   failed before the fix. The "crashes when it starts" case now throws before it listens, as it
+-  says. `runtime/test/try-run.test.ts`: a server that never listens and one that ends with exit
+-  0; both failed before the fix.
+-- **Check in the app:** give a task a server.js that listens and then throws "config.json is
+-  missing" (or crashes on its first request), with "GET /health answers 200" as a criterion: the
+-  task is sent back and its finding reads "Tried node server.js: it stopped after it listened,
+-  before it answered a call (exit 1): Error: config.json is missing"; **See what was checked**
+-  shows the call with no answer under it.
++  says, and the CI failure's own fixture (listen, then throw in the same turn) has a case of its
++  own that accepts either stop, each ending "(exit 1): Error: config.json is missing", and
++  nothing else, so a finding of an unanswered call alone fails it: it passed 20 runs in a row,
++  and with the driver at aea8f536 under the delays above it failed 3 of 3 runs on the finding
++  "Tried node server.js: GET /health did not answer", a finding without the stop, as the CI
++  case's two findings were. `runtime/test/try-run.test.ts`: a server that never listens and one
++  that ends with exit 0; both failed before the fix. The check below's own server.js, run
++  through the try 10 times, read "it stopped after it listened, before it answered a call (exit 1): Error:
++  config.json is missing" then "GET /health did not answer" each time (and 5 of 5 under the
++  delays above).
++- **Check in the app:** give a task a server.js that listens and crashes on its first request,
++  `require("http").createServer(() => { throw new Error("config.json is missing"); }).listen(process.env.PORT);`,
++  with "GET /health answers 200" as a criterion: the task is sent back and its finding reads
++  "Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error:
++  config.json is missing"; **See what was checked** shows that it listened, the call to GET
++  /health with no answer, the error it printed, and the crash as the first problem with "GET
++  /health did not answer" under it. (A server.js that throws in the same turn as it listens is
++  not this check: it may read "it stopped before it listened (exit 1): …" instead.)
+ - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+ 
+ ### U-099 Your agents use the skills you switch on, per project and per agent
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 996efd11..e5cffda3 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -487,8 +487,8 @@ them as you left them; an open file or task stays on its own tab.
+   with **See what was checked** (the project's checks with their output, each page tried with
+   what it showed and its screenshots, each command run with its sample input and output, each
+   server started with the calls and replies, and how it stopped if it crashed, with the error it
+-  printed ("it stopped after it listened, before it answered a call (exit 1): Error: config.json
+-  is missing"), and anything that could not be run or tried, and
++  printed, for example "it stopped after it listened, before it answered a call (exit 1): Error:
++  config.json is missing", and anything that could not be run or tried, and
+   why, for example "the project's Python tests were not run: pytest is not installed where the
+   checks run"; the screenshots are kept in Forerunner's data folder under `evidence`, only those
+   of the task's latest review: a new review replaces them),
+diff --git a/packages/runtime/src/loop/try-run.ts b/packages/runtime/src/loop/try-run.ts
+index 3c09397d..227cb76e 100644
+--- a/packages/runtime/src/loop/try-run.ts
++++ b/packages/runtime/src/loop/try-run.ts
+@@ -338,8 +338,9 @@ async function tryServer(
+   // A server that stopped once it listened: the stop is told first, with its exit code and error
+   // line as a stop before it listened is, since the calls it left unanswered follow from it. An
+   // app that opens its port and then fails to read its config stops before any call is answered
+-  // (on Windows CI the try's look at the port often lands in that moment): that is not "while it
+-  // was being called", and "GET /health did not answer" alone hid the crash.
++  // (on Windows CI at aea8f536 the try's look at the port is inferred to have landed in that
++  // moment; not measured on Windows): that is not "while it was being called", and "GET /health
++  // did not answer" alone hid the crash.
+   if (d.exitedDuring) {
+     const err = errorLine(log);
+     const answered = (d.calls ?? []).some((c) => !c.error);
+diff --git a/packages/runtime/test/verification.test.ts b/packages/runtime/test/verification.test.ts
+index 9c0b27c6..0ee104d8 100644
+--- a/packages/runtime/test/verification.test.ts
++++ b/packages/runtime/test/verification.test.ts
+@@ -1139,8 +1139,9 @@ describe("verification: a command line tool, an API and a Python project are tri
+ 
+   it("C-1: an API that crashes when it starts is sent back with the error it printed", async () => {
+     // It throws before it listens. (It used to listen first and throw in the same turn: whether
+-    // the try's port check landed in that moment decided which of two true sentences it read,
+-    // and on Windows CI at aea8f536 it did. Listening and then crashing is the next case.)
++    // the try's port check landed in that moment decided which of two sentences it read. That
++    // fixture is the next case, which accepts either; listening and then crashing at a certain
++    // moment are the cases after it.)
+     const root = taskFolder({
+       "server.js":
+         'throw new Error("config.json is missing");\nrequire("http").createServer(() => {}).listen(process.env.PORT);\n',
+@@ -1167,6 +1168,51 @@ describe("verification: a command line tool, an API and a Python project are tri
+     await w.close();
+   }, 30_000);
+ 
++  // The fixture of the Windows CI failure at aea8f536, kept so that race stays under test where it
++  // happens: it listens and throws in the same turn, so its port is open only while it dies.
++  // Whether the try's connect lands in that moment decides which sentence it reads, and both name
++  // the crash, its exit code and its error line. At aea8f536 a connect that landed there read only
++  // "GET /health did not answer" once the guard's report came after the driver stopped looking;
++  // that must never be all it reads.
++  it("C-1: an API that listens and throws in the same turn (the Windows CI failure at aea8f536) is sent back with its crash and the error it printed, whichever moment the try saw", async () => {
++    const root = taskFolder({
++      "server.js":
++        'require("http").createServer(() => {}).listen(process.env.PORT);\nthrow new Error("config.json is missing");\n',
++    });
++    const w = await loopWorld({
++      diff: null,
++      replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
++      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
++    });
++    const task = await w.addTask("Write server.js", {
++      acceptance_criteria: ["GET /health answers 200"],
++    });
++    const r = await w.start(
++      w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
++      { budgetCapUsdMicro: 1_000_000 },
++    );
++    expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
++    const before = "it stopped before it listened (exit 1): Error: config.json is missing";
++    const after =
++      "it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing";
++    const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
++      (f) => f.description,
++    );
++    expect(found.length).toBeGreaterThan(0);
++    // Each review's finding is one of the two (the loop reviews more than once, and each review
++    // may land either way).
++    for (const f of new Set(found))
++      expect([`Tried node server.js: ${before}`, `Tried node server.js: ${after}`]).toContain(f);
++    // "See what was checked": the crash is the first problem, and the call it left unanswered
++    // follows it only when the try saw it listen.
++    const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
++    expect([
++      [`problem: ${before}`],
++      [`problem: ${after}`, "problem: GET /health did not answer"],
++    ]).toContainEqual(output.split("\n").filter((l) => l.startsWith("problem: ")));
++    await w.close();
++  }, 30_000);
++
+   // A server that listens and then crashes at once (an app that opens its port before it reads
+   // its config) was read as "GET /health did not answer", with no word of the crash: the try had
+   // seen the port open, and the route's empty answer was the first problem. Each fixture makes

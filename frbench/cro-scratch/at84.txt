@@ -1,1 +1,7 @@
 diag84 1:       Tests  1 passed (1)
+diag84 2:       Tests  1 passed (1)
+diag84 3:       Tests  1 passed (1)
+diag84 slow300: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed (1)
+real84 1:       Tests  2 passed (2)
+real84 2:       Tests  2 passed (2)

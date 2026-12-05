@@ -1,0 +1,749 @@
+{
+  "now": "2026-03-03T07:30:00.500Z",
+  "logs": [
+    "2026-12-05T10:18:00.006Z sim=2026-03-02T23:30:00.000Z info [cloud-runner] runner starting {\"runnerId\":\"runner-test\",\"stateUrl\":\"postgres://[REDACTED]@localhost:5432/forerunner_test?options=-c%20search_path%3Dfr_runner_efc39bdc\",\"stateSchema\":\"fr_runner_efc39bdc\",\"human\":\"(the store's only human)\",\"agent\":\"(first principal)\",\"vaultPath\":\"/tmp/frt-tpkhxv/fr-runner-pg-KSsrlI/config/vault.runner.json\",\"unlock\":{\"policy\":\"ask\",\"timeoutMs\":600000,\"pollMs\":500,\"challengeTtlMs\":600000,\"tickMs\":30000,\"idleLockMs\":0},\"personal\":false,\"mail\":{\"checkIntervalMs\":60000,\"push\":true,\"verifier\":\"header\",\"trustedAuthservIds\":[\"mx.example.test\"]},\"health\":{\"host\":\"127.0.0.1\",\"port\":0,\"readyFile\":\"/tm",
+    "2026-12-05T10:18:00.028Z sim=2026-03-02T23:30:00.000Z info [cloud-runner:unlock] vault unlock requested {\"requestId\":\"019cb0e3-1cc0-7166-ab7c-11a509d18363\",\"challengeId\":\"b2f76ce2-9def-4a96-9f67-4f58f01106da\",\"expiresAt\":\"2026-03-02T23:40:00.000Z\"}",
+    "2026-12-05T10:18:00.041Z sim=2026-03-02T23:30:00.500Z info [vault:file] vault unlocked {\"path\":\"/tmp/frt-tpkhxv/fr-runner-pg-KSsrlI/config/vault.runner.json\",\"mode\":\"device-key\"}",
+    "2026-12-05T10:18:00.043Z sim=2026-03-02T23:30:00.500Z info [cloud-runner:unlock] vault unlocked by the human's device {\"requestId\":\"019cb0e3-1cc0-7166-ab7c-11a509d18363\",\"unlockedUntil\":null}",
+    "2026-12-05T10:18:00.043Z sim=2026-03-02T23:30:00.500Z info [cloud-runner] vault ready {\"via\":\"human\",\"unlockedUntil\":null}",
+    "2026-12-05T10:18:00.077Z sim=2026-03-02T23:30:00.500Z info [compose] install identity {\"humanId\":\"019cb0e3-1cc0-715e-9772-b115e0a12329\",\"source\":\"option\"}",
+    "2026-12-05T10:18:00.127Z sim=2026-03-02T23:30:00.500Z info [sandbox:readiness] sandbox readiness {\"state\":\"not_installed\",\"image\":\"forerunner-runner:local\",\"engine\":\"none\",\"reason\":\"test\"}",
+    "2026-12-05T10:18:00.202Z sim=2026-03-02T23:30:00.500Z info [compose] runtime composed {\"stateUrl\":\"postgres://[REDACTED]@localhost:5432/forerunner_test?options=-c%20search_path%3Dfr_runner_efc39bdc\",\"vault\":\"file\",\"provider\":\"fake\",\"registry\":\"/tmp/frbench/cro-wt/evals/registry\",\"human\":\"J\",\"agent\":\"J's agent\",\"critic\":\"Critic\",\"sandbox\":\"not_installed (none, forerunner-runner:local)\",\"browser\":\"static\",\"email\":\"off\",\"billingSources\":[\"subscription\",\"api_key\"],\"planAllowance\":\"plan allowance CHF 40.00 a month (default; set it with fr setup --plan-chf-monthly or in Settings, Claude subscription allowance)\",\"sdkHostCommands\":false,\"bridgedTools\":0,\"mirrors\":0,\"calibration\":\"month",
+    "2026-12-05T10:18:00.204Z sim=2026-03-02T23:30:00.500Z info [cloud-runner:billing] billing source chosen {\"sourceId\":\"019cb0e3-1cc0-7162-8934-654f0e12e017\",\"kind\":\"api_key\",\"reason\":\"api_key \\\"Console key\\\" for session work on the cloud runner; skipped subscription 019cb0e3-1cc0-7161-b99b-8fa888011cc5: subscriptions are not used on a shared cloud runner (shared runner)\"}",
+    "2026-12-05T10:18:00.207Z sim=2026-03-02T23:30:00.500Z info [cloud-runner:health] health route listening {\"url\":\"http://127.0.0.1:35077\"}",
+    "2026-12-05T10:18:00.212Z sim=2026-03-02T23:30:00.500Z warn [cloud-runner:email] email watch not started {\"reason\":\"email commands are off for this agent\"}",
+    "2026-12-05T10:18:00.212Z sim=2026-03-02T23:30:00.500Z info [cloud-runner] runner ready {\"runnerId\":\"runner-test\",\"human\":\"J\",\"agent\":\"Alice\",\"deviceId\":\"019cb0e3-1cc0-7165-8ec1-c946d315a202\",\"billing\":\"api_key\",\"provider\":\"fake\",\"schedules\":1,\"email\":\"disabled\",\"inbox\":\"every 30000 ms\",\"health\":\"http://127.0.0.1:35077\"}",
+    "2026-12-05T10:18:00.214Z sim=2026-03-02T23:30:00.500Z TEST advance loop starts",
+    "2026-12-05T10:18:00.424Z sim=2026-03-03T01:04:15.500Z EVENT session.started {\"trigger\":\"schedule\",\"by\":\"schedule\",\"budgetCapUsdMicro\":6250000,\"budgetCapChfMicro\":5000000,\"stepCap\":200,\"autonomy\":2}",
+    "2026-12-05T10:18:00.439Z sim=2026-03-03T01:06:57.500Z EVENT session.brief {\"tokensApprox\":176,\"warnings\":[],\"unread\":0,\"ready\":2,\"memoryTokens\":0}",
+    "2026-12-05T10:18:00.441Z sim=2026-03-03T01:07:05.000Z EVENT peers.feed {\"peers\":[]}",
+    "2026-12-05T10:18:00.451Z sim=2026-03-03T01:11:00.500Z EVENT session.planned {\"items\":2,\"promised\":2,\"estimateUsdMicro\":860000,\"summary\":\"2 ready tasks in priority order\"}",
+    "2026-12-05T10:18:00.452Z sim=2026-03-03T01:11:57.500Z EVENT session.promised {\"taskIds\":[\"019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3\",\"019cb0e3-1cc0-7164-b32c-c45669c79938\"],\"estimateUsdMicro\":860000}",
+    "2026-12-05T10:18:00.469Z sim=2026-03-03T01:12:48.000Z EVENT task.started {\"taskId\":\"019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3\",\"title\":\"Write the readme\",\"specialist\":\"coder\",\"estimateUsdMicro\":430000}",
+    "2026-12-05T10:18:00.476Z sim=2026-03-03T01:13:00.500Z CALL start fake-sonnet # Coder You are the coder specialist of Forerunne",
+    "2026-12-05T10:18:00.477Z sim=2026-03-03T01:13:17.500Z EVENT task.step {\"taskId\":\"019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3\",\"title\":\"Write the readme\",\"ok\":true,\"text\":\"This run may spend CHF 0.80: before a step that could take it past CHF 0.64 it is told to wrap up, keeping a reserve of CHF 0.16 to finish.\"}",
+    "2026-12-05T10:18:00.776Z sim=2026-03-03T03:56:31.500Z CALL end fake-sonnet # Coder You are the coder specialist of Forerunne",
+    "2026-12-05T10:18:00.780Z sim=2026-03-03T03:58:00.500Z EVENT task.finished {\"taskId\":\"019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3\",\"title\":\"Write the readme\",\"specialist\":\"coder\",\"outcome\":\"timeout\",\"costUsdMicro\":0,\"summary\":\"run timeout\"}",
+    "2026-12-05T10:18:00.788Z sim=2026-03-03T03:58:46.500Z warn [notify] not delivered {\"kind\":\"request_blocking\",\"humanId\":\"019cb0e3-1cc0-715e-9772-b115e0a12329\",\"outcome\":\"no_channel\",\"reasons\":[\"telegram: no Telegram chat id\",\"signal: no Signal sender account configured\",\"email: no email sender: enable the agent email capability\"]}",
+    "2026-12-05T10:18:00.795Z sim=2026-03-03T04:01:00.500Z EVENT task.started {\"taskId\":\"019cb0e3-1cc0-7164-b32c-c45669c79938\",\"title\":\"Add the changelog\",\"specialist\":\"coder\",\"estimateUsdMicro\":430000}",
+    "2026-12-05T10:18:00.800Z sim=2026-03-03T04:01:54.000Z CALL start fake-sonnet # Coder You are the coder specialist of Forerunne",
+    "2026-12-05T10:18:00.801Z sim=2026-03-03T04:02:21.500Z EVENT task.step {\"taskId\":\"019cb0e3-1cc0-7164-b32c-c45669c79938\",\"title\":\"Add the changelog\",\"ok\":true,\"text\":\"This run may spend CHF 0.80: before a step that could take it past CHF 0.64 it is told to wrap up, keeping a reserve of CHF 0.16 to finish.\"}",
+    "2026-12-05T10:18:01.100Z sim=2026-03-03T07:13:00.500Z CALL end fake-sonnet # Coder You are the coder specialist of Forerunne",
+    "2026-12-05T10:18:01.105Z sim=2026-03-03T07:16:47.000Z EVENT task.finished {\"taskId\":\"019cb0e3-1cc0-7164-b32c-c45669c79938\",\"title\":\"Add the changelog\",\"specialist\":\"coder\",\"outcome\":\"timeout\",\"costUsdMicro\":0,\"summary\":\"run timeout\"}",
+    "2026-12-05T10:18:01.110Z sim=2026-03-03T07:18:00.500Z warn [notify] not delivered {\"kind\":\"request_blocking\",\"humanId\":\"019cb0e3-1cc0-715e-9772-b115e0a12329\",\"outcome\":\"no_channel\",\"reasons\":[\"telegram: no Telegram chat id\",\"signal: no Signal sender account configured\",\"email: no email sender: enable the agent email capability\"]}",
+    "2026-12-05T10:18:01.112Z sim=2026-03-03T07:18:53.000Z EVENT session.error {\"code\":\"timeout\",\"message\":\"session wall-clock cap reached\"}",
+    "2026-12-05T10:18:01.123Z sim=2026-03-03T07:23:56.500Z EVENT session.ended {\"status\":\"stopped\",\"stopReason\":\"timeout\",\"spentUsdMicro\":0,\"completed\":0,\"inReview\":0,\"failed\":2,\"needsHuman\":0,\"paused\":0,\"reviewWaits\":0,\"cancelled\":0,\"reviewFailed\":0,\"skipped\":0,\"retried\":0,\"blockedByFindings\":0,\"lessonsRecorded\":0,\"sessionReviewGrade\":null,\"compressionSavedTokens\":0,\"headroom",
+    "2026-12-05T10:18:01.131Z sim=2026-03-03T07:30:00.500Z TEST advance loop ends"
+  ],
+  "calls": 2,
+  "sessions": [
+    {
+      "id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "created_at": "2026-03-03T01:01:28.500Z",
+      "updated_at": "2026-03-03T07:22:01.500Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 5,
+      "agent_id": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "project_id": "019cb0e3-1cc0-7160-a954-25f7e9a3750b",
+      "trigger": "schedule",
+      "plan": {
+        "items": [
+          {
+            "title": "Write the readme",
+            "taskId": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+            "specialist": "coder",
+            "estimateUsdMicro": 430000
+          },
+          {
+            "title": "Add the changelog",
+            "taskId": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+            "specialist": "coder",
+            "estimateUsdMicro": 430000
+          }
+        ],
+        "counts": "all",
+        "promise": {
+          "taskIds": [
+            "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+            "019cb0e3-1cc0-7164-b32c-c45669c79938"
+          ],
+          "estimateUsdMicro": 860000
+        },
+        "summary": "2 ready tasks in priority order",
+        "startedBy": {
+          "by": "schedule"
+        },
+        "estimateUsdMicro": 860000
+      },
+      "budget_cap_usd_micro": 6250000,
+      "step_cap": 200,
+      "spent_usd_micro": 0,
+      "steps": 2,
+      "started_at": "2026-03-03T01:01:28.500Z",
+      "ended_at": "2026-03-03T07:22:01.500Z",
+      "status": "stopped",
+      "summary": "\"Write the readme\" and \"Add the changelog\" failed.\nThe session's time limit was reached.",
+      "handoff": {
+        "done": [],
+        "next": [],
+        "heard": [],
+        "merges": [],
+        "paused": [],
+        "blocked": [
+          "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+          "019cb0e3-1cc0-7164-b32c-c45669c79938"
+        ],
+        "outcome": {
+          "done": [],
+          "failed": [
+            {
+              "id": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+              "title": "Write the readme",
+              "reason": "run timeout"
+            },
+            {
+              "id": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+              "title": "Add the changelog",
+              "reason": "run timeout"
+            }
+          ],
+          "waiting": [],
+          "leftOver": [],
+          "needsYou": [],
+          "stopReason": "timeout",
+          "spentChfMicro": 0,
+          "waitingForDocker": []
+        },
+        "reviews": [],
+        "cancelled": [],
+        "in_flight": [],
+        "sent_back": [],
+        "stop_reason": "timeout",
+        "review_waits": [],
+        "review_failed": [],
+        "in_flight_files": {},
+        "spent_usd_micro": 0,
+        "blocked_by_findings": [],
+        "moved_while_running": []
+      },
+      "runner": "cloud",
+      "device_id": "019cb0e3-1cc0-7165-8ec1-c946d315a202",
+      "headroom_saved_tokens": 0,
+      "reason": "2 ready tasks in priority order",
+      "budget_cap_chf_micro": 5000000
+    }
+  ],
+  "tasks": [
+    {
+      "id": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+      "created_at": "2026-03-02T23:30:00.000Z",
+      "updated_at": "2026-03-03T03:58:02.500Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 36,
+      "project_id": "019cb0e3-1cc0-7160-a954-25f7e9a3750b",
+      "milestone_id": null,
+      "title": "Write the readme",
+      "outcome": "Write the readme is done",
+      "acceptance_criteria": [
+        "it works"
+      ],
+      "risk_tier": 0,
+      "status": "failed",
+      "priority": 5,
+      "claimed_by": null,
+      "claim_expires": null,
+      "depends_on": [],
+      "budget_usd_micro": 1000000,
+      "est_cost_usd_micro": 400000,
+      "actual_cost_usd_micro": 0,
+      "owner_agent_id": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "specialist": "coder",
+      "attempt": 0,
+      "pr_url": null,
+      "branch": null,
+      "reason": "run timeout",
+      "claimed_device": null,
+      "budget_chf_micro": 800000
+    },
+    {
+      "id": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+      "created_at": "2026-03-02T23:30:00.000Z",
+      "updated_at": "2026-03-03T07:16:48.500Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 42,
+      "project_id": "019cb0e3-1cc0-7160-a954-25f7e9a3750b",
+      "milestone_id": null,
+      "title": "Add the changelog",
+      "outcome": "Add the changelog is done",
+      "acceptance_criteria": [
+        "it works"
+      ],
+      "risk_tier": 0,
+      "status": "failed",
+      "priority": 5,
+      "claimed_by": null,
+      "claim_expires": null,
+      "depends_on": [],
+      "budget_usd_micro": 1000000,
+      "est_cost_usd_micro": 400000,
+      "actual_cost_usd_micro": 0,
+      "owner_agent_id": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "specialist": "coder",
+      "attempt": 0,
+      "pr_url": null,
+      "branch": null,
+      "reason": "run timeout",
+      "claimed_device": null,
+      "budget_chf_micro": 800000
+    }
+  ],
+  "requests": [
+    {
+      "id": "019cb0e3-1cc0-7166-ab7c-11a509d18363",
+      "created_at": "2026-03-02T23:30:00.000Z",
+      "updated_at": "2026-03-02T23:30:00.000Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+      "version": 2,
+      "human_id": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+      "project_id": null,
+      "task_id": null,
+      "session_id": null,
+      "kind": "credential",
+      "why": "Cloud runner \"runner-test\" needs the vault key to start (runner start). The key is wrapped to a one-time runner key and never stored.",
+      "steps": [
+        "Confirm on a paired device (biometric on the phone).",
+        "The challenge expires at 2026-03-02T23:40:00.000Z.",
+        "Optionally set an auto-unlock window so the runner can re-unlock without asking until then."
+      ],
+      "options": [
+        "unlock",
+        "deny"
+      ],
+      "blocking": true,
+      "answer": {
+        "iv": "thUQtbrlCPoG9sOx",
+        "tag": "8UIDehkQZCRG0Qn1uUTDUQ==",
+        "ciphertext": "B0pyBI3XvDIf9vhrzUX4musOc4L6a9hfEc92q34B+m8=",
+        "challengeId": "b2f76ce2-9def-4a96-9f67-4f58f01106da",
+        "devicePublicKey": "W1+RYka6wO9IcddXYKkdCfRvHZurzvCVVEM7PzS2sBk="
+      },
+      "answered_at": "2026-03-02T23:30:00.000Z",
+      "answered_by": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+      "status": "answered",
+      "risk": "high",
+      "change_card": {
+        "kind": "runner_vault_unlock",
+        "nonce": "DlPADOs8YAlpPGJ2hS7ASGYdEZ4aA0wR6Heu4qPZa6M=",
+        "version": 1,
+        "runnerId": "runner-test",
+        "expiresAt": "2026-03-02T23:40:00.000Z",
+        "challengeId": "b2f76ce2-9def-4a96-9f67-4f58f01106da",
+        "runnerPublicKey": "jV7/9l11FUXR30YyneWRz1bIgbcH4emey/ZFda0zN0c="
+      }
+    },
+    {
+      "id": "019cb1d8-ea88-7171-82b4-31ef30adebf9",
+      "created_at": "2026-03-03T03:58:29.000Z",
+      "updated_at": "2026-03-03T03:58:29.000Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 1,
+      "human_id": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+      "project_id": "019cb0e3-1cc0-7160-a954-25f7e9a3750b",
+      "task_id": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "kind": "approval",
+      "why": "\"Write the readme\" failed: run timeout",
+      "steps": [],
+      "options": [
+        "Try again",
+        "Mark done anyway",
+        "Cancel task"
+      ],
+      "blocking": true,
+      "answer": null,
+      "answered_at": null,
+      "answered_by": null,
+      "status": "open",
+      "risk": "medium",
+      "change_card": {
+        "key": "critic:signoff",
+        "said": "run timeout",
+        "title": "\"Write the readme\" failed",
+        "reason": "failed",
+        "run_id": "019cb140-d108-75b5-a2e8-9eb713c7625d",
+        "task_id": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+        "review_id": null,
+        "applied_at": null,
+        "finding_ids": []
+      }
+    },
+    {
+      "id": "019cb28e-b78c-757a-9891-fa385cc944be",
+      "created_at": "2026-03-03T07:17:03.500Z",
+      "updated_at": "2026-03-03T07:17:03.500Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 1,
+      "human_id": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+      "project_id": "019cb0e3-1cc0-7160-a954-25f7e9a3750b",
+      "task_id": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "kind": "approval",
+      "why": "\"Add the changelog\" failed: run timeout",
+      "steps": [],
+      "options": [
+        "Try again",
+        "Mark done anyway",
+        "Cancel task"
+      ],
+      "blocking": true,
+      "answer": null,
+      "answered_at": null,
+      "answered_by": null,
+      "status": "open",
+      "risk": "medium",
+      "change_card": {
+        "key": "critic:signoff",
+        "said": "run timeout",
+        "title": "\"Add the changelog\" failed",
+        "reason": "failed",
+        "run_id": "019cb1db-078c-7313-b892-ac7b5d55c502",
+        "task_id": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+        "review_id": null,
+        "applied_at": null,
+        "finding_ids": []
+      }
+    }
+  ],
+  "findings": [],
+  "runs": [
+    {
+      "id": "019cb140-d108-75b5-a2e8-9eb713c7625d",
+      "created_at": "2026-03-03T01:12:21.500Z",
+      "updated_at": "2026-03-03T03:56:31.500Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 2,
+      "task_id": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "specialist": "coder",
+      "model": "fake-sonnet",
+      "provider": "fake",
+      "effort": "medium",
+      "prompt_version": "coder@1.0.0+f9c5c46f",
+      "billing_source_id": "019cb0e3-1cc0-7162-8934-654f0e12e017",
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cost_usd_micro": 0,
+      "cost_chf_micro": 0,
+      "ttft_ms": null,
+      "duration_ms": 9812500,
+      "outcome": "timeout",
+      "artifacts": [
+        {
+          "error": "The run took longer than its time limit."
+        }
+      ],
+      "depth": 1,
+      "parent_run_id": null,
+      "timed_out": true,
+      "tokens_before_compression": 0,
+      "tokens_after_compression": 0,
+      "context_transforms": [],
+      "headroom_used": false
+    },
+    {
+      "id": "019cb1db-078c-7313-b892-ac7b5d55c502",
+      "created_at": "2026-03-03T04:00:48.500Z",
+      "updated_at": "2026-03-03T07:13:09.000Z",
+      "author_agent": "019cb0e3-1cc0-715f-b07e-58aac950e554",
+      "author_human": null,
+      "version": 2,
+      "task_id": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "specialist": "coder",
+      "model": "fake-sonnet",
+      "provider": "fake",
+      "effort": "medium",
+      "prompt_version": "coder@1.0.0+f9c5c46f",
+      "billing_source_id": "019cb0e3-1cc0-7162-8934-654f0e12e017",
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cost_usd_micro": 0,
+      "cost_chf_micro": 0,
+      "ttft_ms": null,
+      "duration_ms": 11481500,
+      "outcome": "timeout",
+      "artifacts": [
+        {
+          "error": "The run took longer than its time limit."
+        }
+      ],
+      "depth": 1,
+      "parent_run_id": null,
+      "timed_out": true,
+      "tokens_before_compression": 0,
+      "tokens_after_compression": 0,
+      "context_transforms": [],
+      "headroom_used": false
+    }
+  ],
+  "events": [
+    {
+      "id": "019cb138-f35c-76de-b203-65f0273881b2",
+      "created_at": "2026-03-03T01:03:45.500Z",
+      "updated_at": "2026-03-03T01:03:45.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 1,
+      "type": "session.started",
+      "payload": {
+        "by": "schedule",
+        "stepCap": 200,
+        "trigger": "schedule",
+        "autonomy": 2,
+        "budgetCapChfMicro": 5000000,
+        "budgetCapUsdMicro": 6250000
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb13b-933c-74ef-981f-7937d64ac38e",
+      "created_at": "2026-03-03T01:06:37.500Z",
+      "updated_at": "2026-03-03T01:06:37.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 2,
+      "type": "session.brief",
+      "payload": {
+        "ready": 2,
+        "unread": 0,
+        "warnings": [],
+        "memoryTokens": 0,
+        "tokensApprox": 176
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb13b-e92c-70f7-b992-24c0dd36f017",
+      "created_at": "2026-03-03T01:06:59.500Z",
+      "updated_at": "2026-03-03T01:06:59.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 3,
+      "type": "peers.feed",
+      "payload": {
+        "peers": []
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb13f-2d1c-709d-beac-654e759fc67d",
+      "created_at": "2026-03-03T01:10:33.500Z",
+      "updated_at": "2026-03-03T01:10:33.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 4,
+      "type": "session.planned",
+      "payload": {
+        "items": 2,
+        "summary": "2 ready tasks in priority order",
+        "promised": 2,
+        "estimateUsdMicro": 860000
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb13f-e6a8-75ba-a39a-0bcdca25ac82",
+      "created_at": "2026-03-03T01:11:21.000Z",
+      "updated_at": "2026-03-03T01:11:21.000Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 5,
+      "type": "session.promised",
+      "payload": {
+        "taskIds": [
+          "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+          "019cb0e3-1cc0-7164-b32c-c45669c79938"
+        ],
+        "estimateUsdMicro": 860000
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb141-32b0-769b-931e-59a35d11bdad",
+      "created_at": "2026-03-03T01:12:46.000Z",
+      "updated_at": "2026-03-03T01:12:46.000Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 6,
+      "type": "task.started",
+      "payload": {
+        "title": "Write the readme",
+        "taskId": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+        "specialist": "coder",
+        "estimateUsdMicro": 430000
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb141-6f3c-762a-8dfd-552006c79da3",
+      "created_at": "2026-03-03T01:13:01.500Z",
+      "updated_at": "2026-03-03T01:13:01.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 7,
+      "type": "task.step",
+      "payload": {
+        "ok": true,
+        "text": "This run may spend CHF 0.80: before a step that could take it past CHF 0.64 it is told to wrap up, keeping a reserve of CHF 0.16 to finish.",
+        "title": "Write the readme",
+        "taskId": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3"
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb1d8-409c-74d6-a8ff-e2f73a51acbd",
+      "created_at": "2026-03-03T03:57:45.500Z",
+      "updated_at": "2026-03-03T03:57:45.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 8,
+      "type": "task.finished",
+      "payload": {
+        "title": "Write the readme",
+        "taskId": "019cb0e3-1cc0-7163-9f3e-bbfea03cf6e3",
+        "outcome": "timeout",
+        "summary": "run timeout",
+        "specialist": "coder",
+        "costUsdMicro": 0
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb1d9-4e24-7182-b54e-ae129c1a8f01",
+      "created_at": "2026-03-03T03:58:54.500Z",
+      "updated_at": "2026-03-03T03:58:54.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 9,
+      "type": "notification",
+      "payload": {
+        "id": "019cb1d9-2ee4-7a15-9f0e-0713d046f72a",
+        "kind": "request_blocking",
+        "title": "Sample: \"Write the readme\" failed",
+        "humanId": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+        "outcome": "no_channel",
+        "urgency": "urgent",
+        "deliveries": [
+          {
+            "reason": "no Telegram chat id",
+            "status": "skipped",
+            "channel": "telegram",
+            "attempts": 0
+          },
+          {
+            "reason": "no Signal sender account configured",
+            "status": "skipped",
+            "channel": "signal",
+            "attempts": 0
+          },
+          {
+            "reason": "no email sender: enable the agent email capability",
+            "status": "skipped",
+            "channel": "email",
+            "attempts": 0
+          }
+        ]
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb1db-3860-705d-a3a5-1d38401d3680",
+      "created_at": "2026-03-03T04:01:00.000Z",
+      "updated_at": "2026-03-03T04:01:00.000Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 10,
+      "type": "task.started",
+      "payload": {
+        "title": "Add the changelog",
+        "taskId": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+        "specialist": "coder",
+        "estimateUsdMicro": 430000
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb1dc-24b4-7094-b9a0-6bc90fd22087",
+      "created_at": "2026-03-03T04:02:00.500Z",
+      "updated_at": "2026-03-03T04:02:00.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 11,
+      "type": "task.step",
+      "payload": {
+        "ok": true,
+        "text": "This run may spend CHF 0.80: before a step that could take it past CHF 0.64 it is told to wrap up, keeping a reserve of CHF 0.16 to finish.",
+        "title": "Add the changelog",
+        "taskId": "019cb0e3-1cc0-7164-b32c-c45669c79938"
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb28d-abf8-7330-acd7-f01817e0b06b",
+      "created_at": "2026-03-03T07:15:55.000Z",
+      "updated_at": "2026-03-03T07:15:55.000Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 12,
+      "type": "task.finished",
+      "payload": {
+        "title": "Add the changelog",
+        "taskId": "019cb0e3-1cc0-7164-b32c-c45669c79938",
+        "outcome": "timeout",
+        "summary": "run timeout",
+        "specialist": "coder",
+        "costUsdMicro": 0
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb28f-9828-726c-8a81-3ef6350c9361",
+      "created_at": "2026-03-03T07:18:01.000Z",
+      "updated_at": "2026-03-03T07:18:01.000Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 13,
+      "type": "session.error",
+      "payload": {
+        "code": "timeout",
+        "message": "session wall-clock cap reached"
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb290-653c-76d4-80ef-1683478c69e0",
+      "created_at": "2026-03-03T07:18:53.500Z",
+      "updated_at": "2026-03-03T07:18:53.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 14,
+      "type": "notification",
+      "payload": {
+        "id": "019cb28f-9634-7388-b8c7-c30db4a11b1f",
+        "kind": "request_blocking",
+        "title": "Sample: \"Add the changelog\" failed",
+        "humanId": "019cb0e3-1cc0-715e-9772-b115e0a12329",
+        "outcome": "no_channel",
+        "urgency": "urgent",
+        "deliveries": [
+          {
+            "reason": "no Telegram chat id",
+            "status": "skipped",
+            "channel": "telegram",
+            "attempts": 0
+          },
+          {
+            "reason": "no Signal sender account configured",
+            "status": "skipped",
+            "channel": "signal",
+            "attempts": 0
+          },
+          {
+            "reason": "no email sender: enable the agent email capability",
+            "status": "skipped",
+            "channel": "email",
+            "attempts": 0
+          }
+        ]
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    },
+    {
+      "id": "019cb294-2a14-7597-b468-9e1dc4a1db54",
+      "created_at": "2026-03-03T07:23:00.500Z",
+      "updated_at": "2026-03-03T07:23:00.500Z",
+      "author_agent": null,
+      "author_human": null,
+      "version": 1,
+      "session_id": "019cb136-dc34-7686-ab31-5fc0b5ee405d",
+      "seq": 15,
+      "type": "session.ended",
+      "payload": {
+        "failed": 2,
+        "paused": 0,
+        "status": "stopped",
+        "retried": 0,
+        "skipped": 0,
+        "inReview": 0,
+        "cancelled": 0,
+        "completed": 0,
+        "needsHuman": 0,
+        "stopReason": "timeout",
+        "reviewWaits": 0,
+        "headroomUsed": false,
+        "reviewFailed": 0,
+        "spentUsdMicro": 0,
+        "lessonsRecorded": 0,
+        "blockedByFindings": 0,
+        "sessionReviewGrade": null,
+        "headroomSavedTokens": 0,
+        "compressionSavedTokens": 0
+      },
+      "cost_usd_micro": 0,
+      "redacted": false
+    }
+  ]
+}
