@@ -213,7 +213,7 @@ export function evidenceFor(
     .sort((a, b) => a.path.localeCompare(b.path));
   const diff = workDir ? renderFilesAsDiff(workDir, changedFiles) : undefined;
   return {
-    brief: renderBrief({ ...task.brief, specialist: task.specialist, taskId: task.id }),
+    brief: renderBrief({ ...task.brief, specialist: task.specialist, taskId: task.id, skills: [] }),
     acceptanceCriteria: [...task.brief.acceptanceCriteria, ...rubric],
     changedFiles,
     inputFiles,

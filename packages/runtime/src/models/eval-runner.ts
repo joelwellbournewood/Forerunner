@@ -277,6 +277,8 @@ export class LoopEvalRunner implements EvalRunnerPort {
           budgetUsdMicro: task.brief.budgetUsdMicro,
           riskTier: task.brief.riskTier,
           specialist: spec.name,
+          // skills-run (SK-3): an eval run has no skill switched on for it.
+          skills: [],
           timeoutMs,
         });
         // The specialist's tools only (the loop driver's equivalents of its `cc:` names, ADR

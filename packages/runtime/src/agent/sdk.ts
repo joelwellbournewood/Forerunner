@@ -169,8 +169,23 @@ export const SDK_TOOL_SERVER = "forerunner";
  * The Forerunner tools a subscription run is offered through the tool server ('sites'): the page
  * reader, so research reads pages under Forerunner's own rules on both credentials. Claude Code's
  * own WebFetch is switched off (`disallowedTools`, `CLAUDE_CODE_DISABLE_WEB_FETCH`).
+ * skills-run (SK-1, ADR 0124): `use_skill`, offered only to a run whose token holds it (the
+ * executor names it only for a run with a skill); Claude Code's own skill loading is off.
  */
-export const SDK_SERVER_TOOLS: ReadonlySet<string> = new Set(["web_fetch"]);
+export const SDK_SERVER_TOOLS: ReadonlySet<string> = new Set(["web_fetch", "use_skill"]);
+
+/**
+ * skills-run (SK-7, ADR 0124): Claude Code's own skills, its sub-agents and its page reader stay
+ * off on every task run: a run loads exactly the skills switched on for it (through use_skill),
+ * nothing Claude Code finds by itself (its bundled skills, skills synced to the person's account,
+ * ~/.claude/skills, a repository's raw .claude/skills) and no skill's inline shell commands, and
+ * Claude Code starts no sub-agent outside Forerunner's tokens (helpers plan).
+ */
+export const SDK_DISALLOWED_TOOLS: readonly string[] = ["WebFetch", "Skill", "Agent", "Task"];
+export const SDK_SKILL_SETTINGS = {
+  disableSkillShellExecution: true,
+  disableBundledSkills: true,
+} as const;
 
 // A structural subset of the SDK's query() so tests can inject a fake without the real module.
 // The real one returns a `Query`, whose `close()` ends the Claude Code process at once.
@@ -578,7 +593,13 @@ export class SdkAgentDriver {
         systemPrompt: { type: "custom", prompt: req.systemPrompt },
         allowedTools: [...ccTools, ...mcpTools.map((t) => `mcp__${SDK_TOOL_SERVER}__${t}`)],
         // 'sites': Claude Code's own page reader is never offered (Forerunner's is, below).
-        disallowedTools: ["WebFetch"],
+        // skills-run (SK-7): nor its Skill tool or its sub-agents (Agent, Task).
+        disallowedTools: [...SDK_DISALLOWED_TOOLS],
+        // SK-7: no skill of Claude Code's own (none listed, none bundled, no inline shell
+        // commands) and no plugin; the run's skills come through use_skill only.
+        skills: [],
+        plugins: [],
+        settings: { ...SDK_SKILL_SETTINGS },
         ...(server ? { mcpServers: { [SDK_TOOL_SERVER]: server } } : {}),
         permissionMode: "dontAsk",
         maxTurns: req.maxTurns ?? 60,
@@ -988,8 +1009,12 @@ export class SdkAgentDriver {
       // What came from outside the run is data (spec S.2): a page or search result (Forerunner's
       // page reader through the tool server too, 'sites'), and a repository file the subprocess
       // read (the loop driver's read_file marks the same).
-      const untrusted =
-        isExternalCcTool(toolName) || isServerWebTool(toolName)
+      // skills-run (SK-12, ADR 0124): a skill read through use_skill is the person's chosen
+      // text, not data from outside: neither wrapped nor scanned (the secret guard still runs in
+      // afterToolCall). The same file read with Read stays repo_file data below.
+      const untrusted = isServerSkillTool(toolName)
+        ? undefined
+        : isExternalCcTool(toolName) || isServerWebTool(toolName)
           ? ({ source: "web_page", origin: String(toolInput?.url ?? toolName) } as const)
           : isRepoReadCcTool(toolName)
             ? ({
@@ -1152,6 +1177,11 @@ function isExternalCcTool(name: string): boolean {
 /** Forerunner's page reader as Claude Code names it on the tool server ('sites'). */
 function isServerWebTool(name: string): boolean {
   return name === `mcp__${SDK_TOOL_SERVER}__web_fetch`;
+}
+
+/** skills-run (SK-12): use_skill as Claude Code names it on the tool server. */
+function isServerSkillTool(name: string): boolean {
+  return name === `mcp__${SDK_TOOL_SERVER}__use_skill`;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { PutSkillUsesSchema } from "../../../packages/runtime/src/skills/uses.ts";
 import type { VoiceStatusView } from "../src/api/client.ts";
 import { summarizePermissions, voiceBadges } from "../src/pages/ExtensionsPage.tsx";
 import { EXTENSIONS, VOICE_STATUS } from "./fixtures.ts";
@@ -466,5 +467,166 @@ describe("Extensions panel", () => {
     await user.click(link);
     expect(await screen.findByTestId("email-intro")).toBeInTheDocument();
     expect(postedCalls(harness, "/extensions/ext_email_alice/toggle")).toEqual([]);
+  });
+});
+
+/**
+ * skills-run (U-089, SK-6; ADR 0124): the Skills group lists a project's repository skills under
+ * the project and a skill added from elsewhere under its row, each with a "Used in" line and a
+ * "Use in" editor that sends exactly the body PUT /skills/:key/uses parses.
+ */
+describe("Skills group (U-089, SK-6)", () => {
+  const usesCalls = (harness: ReturnType<typeof createHarness>, key: string) =>
+    harness.daemon.state.calls.filter(
+      (c) => c.method === "PUT" && decodeURIComponent(c.path) === `/skills/${key}/uses`,
+    );
+
+  it("lists the project's repository skill under the project, on for every agent", async () => {
+    renderApp("/extensions");
+    const group = await screen.findByTestId("extensions-group-skill");
+    const project = await within(group).findByTestId("skills-project");
+    expect(project).toHaveAttribute("data-project-id", "proj_atlas");
+    expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
+    const row = within(project).getByTestId("skill");
+    expect(row).toHaveTextContent("release-notes");
+    expect(within(row).getByTestId("skill-from")).toHaveTextContent(
+      "From this project's repository, at 1a2b3c4",
+    );
+    expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
+      "Used in: Atlas: every agent",
+    );
+    expect(within(row).getByTestId("skill-toggle")).toHaveAttribute("aria-checked", "true");
+    expect(group).not.toHaveTextContent("None installed");
+  });
+
+  it("unticking the critic in Use in sends the uses the route parses and the row says so", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const row = await screen.findByTestId("skill");
+    await user.click(within(row).getByTestId("skill-use-in"));
+    const editor = within(row).getByTestId("skill-use-in-editor");
+    // A repository skill is used in its own project only: the editor offers agents, no projects.
+    expect(within(editor).queryByTestId("skill-use-in-project")).toBeNull();
+    const ticks = within(editor).getAllByTestId("skill-use-in-agent");
+    expect(ticks.map((t) => t.dataset.agentId)).toEqual([
+      "coder",
+      "researcher",
+      "reviewer",
+      "planning",
+      "chat",
+      "critic",
+    ]);
+    for (const t of ticks) expect(t).toBeChecked();
+    const critic = ticks.find((t) => t.dataset.agentId === "critic");
+    if (!critic) throw new Error("no critic tick");
+    await user.click(critic);
+    await user.click(within(editor).getByTestId("skill-use-in-save"));
+    await waitFor(() =>
+      expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
+        "Used in: Atlas: every agent but the critic",
+      ),
+    );
+    const calls = usesCalls(harness, "repo:proj_atlas:release-notes");
+    expect(calls).toHaveLength(1);
+    const parsed = PutSkillUsesSchema.safeParse(calls[0]?.body);
+    expect(parsed.success).toBe(true);
+    expect(calls[0]?.body).toEqual({
+      uses: [
+        { project: "proj_atlas", agents: ["coder", "researcher", "reviewer", "planning", "chat"] },
+      ],
+    });
+    expect(within(row).queryByTestId("skill-use-in-editor")).toBeNull();
+    // The choice is the daemon's now: a second look reads it back.
+    expect(harness.daemon.state.repoSkills[0]?.agents).toEqual([
+      "coder",
+      "researcher",
+      "reviewer",
+      "planning",
+      "chat",
+    ]);
+  });
+
+  it("switching a repository skill off sends its toggle and the row reads Off", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const row = await screen.findByTestId("skill");
+    await user.click(within(row).getByTestId("skill-toggle"));
+    await waitFor(() => expect(row).toHaveAttribute("data-enabled", "false"));
+    expect(within(row).getByTestId("skill-toggle")).toHaveTextContent("Off");
+    const calls = harness.daemon.state.calls.filter(
+      (c) => decodeURIComponent(c.path) === "/skills/repo:proj_atlas:release-notes/toggle",
+    );
+    expect(calls.map((c) => c.body)).toEqual([{ enabled: false }]);
+  });
+
+  it("the header's count includes the project's repository skill and follows its switch", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const row = await screen.findByTestId("skill");
+    const count = screen.getByTestId("extensions-count");
+    const read = () => {
+      const m = /^(\d+) of (\d+) enabled$/.exec(count.textContent ?? "");
+      if (!m) throw new Error(`count reads "${count.textContent}"`);
+      return { on: Number(m[1]), all: Number(m[2]) };
+    };
+    const extensionRows = screen.getAllByTestId("extension").length;
+    await waitFor(() => expect(read().all).toBe(extensionRows + 1));
+    const before = read();
+    await user.click(within(row).getByTestId("skill-toggle"));
+    await waitFor(() => expect(row).toHaveAttribute("data-enabled", "false"));
+    expect(read()).toEqual({ on: before.on - 1, all: before.all });
+  });
+
+  it("a skill added from elsewhere gets Used in and a Use in editor with the projects under its row", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const rows = await screen.findAllByTestId("extension");
+    const pdf = rows.find((r) => r.dataset.extensionId === "ext_pdf_skill");
+    if (!pdf) throw new Error("no pdf-tools row");
+    const use = await within(pdf).findByTestId("skill-use");
+    expect(within(use).getByTestId("skill-used-in")).toHaveTextContent(
+      "Used in: Not used by any agent yet.",
+    );
+    await user.click(within(use).getByTestId("skill-use-in"));
+    const editor = within(use).getByTestId("skill-use-in-editor");
+    const projects = within(editor).getAllByTestId("skill-use-in-project");
+    expect(projects.map((p) => p.dataset.projectId)).toEqual(
+      harness.daemon.state.projects.filter((p) => p.status !== "archived").map((p) => p.id),
+    );
+    const atlas = projects.find((p) => p.dataset.projectId === "proj_atlas");
+    if (!atlas) throw new Error("no Atlas tick");
+    await user.click(atlas);
+    for (const t of within(editor).getAllByTestId("skill-use-in-agent")) {
+      if (t.dataset.agentId === "coder" || t.dataset.agentId === "critic") await user.click(t);
+    }
+    await user.click(within(editor).getByTestId("skill-use-in-save"));
+    await waitFor(() =>
+      expect(within(use).getByTestId("skill-used-in")).toHaveTextContent(
+        "Used in: Atlas: Coder and the critic",
+      ),
+    );
+    const calls = usesCalls(harness, "ext_pdf_skill");
+    expect(calls.map((c) => c.body)).toEqual([
+      { uses: [{ project: "proj_atlas", agents: ["coder", "critic"] }] },
+    ]);
+    expect(PutSkillUsesSchema.safeParse(calls[0]?.body).success).toBe(true);
+  });
+
+  it("with no skill at all the group says where one comes from", async () => {
+    const harness = createHarness();
+    harness.daemon.state.repoSkills = [];
+    harness.daemon.state.extensions = harness.daemon.state.extensions.filter(
+      (e) => e.kind !== "skill",
+    );
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    expect(await within(group).findByTestId("skills-none")).toHaveTextContent(
+      "A skill in a project's repository (.claude/skills/ on its default branch) shows here under the project",
+    );
+    expect(group).not.toHaveTextContent("None installed");
   });
 });

@@ -1,0 +1,429 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { MemoryGitHost } from "@forerunner/capabilities";
+import { appDirs, join, SimulatedClock } from "@forerunner/platform";
+import { MemoryVault } from "@forerunner/vault";
+import { afterAll, describe, expect, it } from "vitest";
+import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
+import type { RunEvent } from "../src/agent/loop.ts";
+import type { QueryLike, SdkServerTool, SdkToolServerFactory } from "../src/agent/sdk.ts";
+import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
+import { SessionBudget } from "../src/enforcement/budget.ts";
+import { planItemFor } from "../src/session/executor.ts";
+import { SECRET_NAMES } from "../src/setup/wizard.ts";
+import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
+
+/**
+ * skills-run (U-089, SK-1, SK-2, SK-3; ADR 0124): every task run, on an API key (the loop driver)
+ * and on a Claude subscription (the Agent SDK driver), lists exactly the skills switched on for
+ * its project and its specialist in the brief's '## Skills you may use', and is offered
+ * use_skill to read them; a run of another project lists none. Project P is linked to a folder
+ * whose .claude/skills holds a, b and c; the person's choices put a and b on for the coder only
+ * and c on for the writer (the registry's writer-marketing) only. The stand-in model is a ScriptedProvider (loop) or a fake
+ * `query` with the tool server (SDK); nothing is spawned.
+ */
+const REGISTRY = join(process.cwd(), "evals", "registry");
+const OAUTH = ["sk-ant-oat01-", "skillsrun", "0".repeat(40)].join(""); // not-a-secret
+const homes: string[] = [];
+const runtimes: RuntimeApp[] = [];
+
+afterAll(async () => {
+  for (const rt of runtimes) {
+    await settleSessions(rt);
+    await rt.close();
+  }
+  removeHomes(homes);
+});
+
+function skillFolder(root: string, name: string, description: string, body: string): void {
+  const dir = join(root, ".claude", "skills", name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "SKILL.md"),
+    `---\nname: ${name}\ndescription: ${description}\n---\n${body}\n`,
+  );
+}
+
+const CODER_AB = {
+  a: { enabled: true, agents: ["coder"] },
+  b: { enabled: true, agents: ["coder"] },
+  c: { enabled: true, agents: ["writer-marketing"] },
+};
+
+async function world(
+  over: {
+    sdkQuery?: QueryLike;
+    toolServer?: SdkToolServerFactory;
+    script?: ConstructorParameters<typeof ScriptedProvider>[0];
+    repoSkills?: Record<string, { enabled: boolean; agents: "all" | string[] }>;
+    /** More skill folders in P's .claude/skills, beside a, b and c. */
+    more?: string[];
+  } = {},
+) {
+  const clock = new SimulatedClock("2026-12-01T09:00:00Z");
+  const home = mkdtempSync(join(tmpdir(), "fr-skills-run-"));
+  homes.push(home);
+  const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+  mkdirSync(dirs.config, { recursive: true });
+  const provider = new ScriptedProvider(
+    over.script ?? [
+      { tools: [{ name: "use_skill", input: { name: "a" } }] },
+      { text: "Done. Lesson: none." },
+    ],
+    clock,
+  );
+  const rt = await composeRuntime({
+    env: { FORERUNNER_HOME: home, FORERUNNER_PLAN_USD_MONTHLY: "100" },
+    dirs,
+    config: null,
+    clock,
+    stateUrl: "sqlite::memory:",
+    vault: new MemoryVault(over.sdkQuery ? { [SECRET_NAMES.anthropicOauth]: OAUTH } : {}),
+    provider,
+    gitHost: new MemoryGitHost("alice"),
+    registryDir: REGISTRY,
+    identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+    appVersion: "1.0.0",
+    sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+    startServices: false,
+    ...(over.sdkQuery ? { sdkQuery: over.sdkQuery } : {}),
+    ...(over.toolServer ? { sdkToolServer: over.toolServer } : {}),
+  });
+  runtimes.push(rt);
+  // Project P: a folder with three skills; a and b for the coder, c for the writer.
+  const folder = join(home, "club-site");
+  skillFolder(folder, "a", "Write release notes.", "Skill a: list each change in one line.");
+  skillFolder(folder, "b", "Check links.", "Skill b: open every link once.");
+  skillFolder(folder, "c", "Edit prose.", "Skill c: short sentences.");
+  for (const name of over.more ?? []) skillFolder(folder, name, `Skill ${name}.`, `Body ${name}.`);
+  const p = await rt.store.project.insert({
+    name: "Club site",
+    goal: "g",
+    repos: [folder],
+    settings: { repo_skills: over.repoSkills ?? CODER_AB },
+  });
+  const q = await rt.store.project.insert({ name: "Notes", goal: "g", repos: [] });
+  // What the run said in the task's log (the executor's warning lines) and the tools it was
+  // refused, as the session page reads them from the run events.
+  const warnings: string[] = [];
+  const denied: { name: string; code: string; reason: string }[] = [];
+  rt.events.on("run", (e: { taskId: string; ev: RunEvent }) => {
+    if (e.ev.type === "warning") warnings.push(e.ev.message);
+    if (e.ev.type === "tool_denied")
+      denied.push({ name: e.ev.name, code: e.ev.code, reason: e.ev.reason });
+  });
+  return { rt, clock, provider, projectP: p.id, projectQ: q.id, folder, warnings, denied };
+}
+
+type World = Awaited<ReturnType<typeof world>>;
+type Grant = Awaited<ReturnType<RuntimeApp["sessionGrant"]>>;
+
+async function runTask(
+  w: World,
+  projectId: string,
+  specialist: string,
+  opts: {
+    /** The session's grant, read when the session started (default: now). */
+    grant?: Grant;
+    /** The task's failed attempts and who ran them (the retry ladder's second rung). */
+    attempt?: number;
+    ranBy?: string[];
+  } = {},
+): Promise<{ taskId: string; result: Awaited<ReturnType<RuntimeApp["executor"]["execute"]>> }> {
+  const { rt, clock } = w;
+  const task = await rt.store.task.insert({
+    project_id: projectId,
+    title: `A ${specialist} task`,
+    outcome: "the change is in",
+    acceptance_criteria: ["the change is in"],
+    risk_tier: 1,
+    status: "in_progress",
+    priority: 5,
+    specialist,
+    budget_usd_micro: 500_000,
+    reason: "seed",
+    ...(opts.attempt !== undefined ? { attempt: opts.attempt } : {}),
+  });
+  const session = await rt.store.session.insert({
+    agent_id: rt.agent.id,
+    project_id: projectId,
+    trigger: "manual",
+    status: "running",
+    runner: "pc",
+  });
+  for (const s of opts.ranBy ?? [])
+    await rt.store.run.insert({
+      task_id: task.id,
+      session_id: session.id,
+      specialist: s,
+      model: "fake-sonnet",
+      provider: "fake",
+      outcome: "failed",
+      author_agent: rt.agent.id,
+    } as never);
+  const grant = opts.grant !== undefined ? opts.grant : await rt.sessionGrant(projectId);
+  const token = rt.tokens.issue({
+    runId: `run-session-${task.id}`,
+    sessionId: session.id,
+    agentId: rt.agent.id,
+    ownerHumanId: rt.human.id,
+    projectId,
+    allowedTools: [...rt.toolsForRun().names(), ...claudeCodeToolNames()],
+    allowedPaths: grant?.allowedPaths ?? [],
+    allowedDomains: [],
+    grantedSecrets: [],
+    allowedSkills: grant?.allowedSkills ?? [],
+    budgetUsdMicro: 2_000_000,
+    depth: 0,
+    maxDepth: 2,
+    autonomy: 3,
+    planApproved: true,
+    expiresAt: new Date(clock.now() + 60_000).toISOString(),
+  });
+  const result = await rt.executor.execute({
+    task,
+    session,
+    token,
+    budget: new SessionBudget({
+      sessionId: session.id,
+      budgetUsdMicro: 2_000_000,
+      stepCap: 50,
+      deadlineMs: clock.now() + 60_000,
+      reserveShare: 0,
+    }),
+    item: planItemFor(task, specialist),
+    signal: new AbortController().signal,
+  });
+  return { taskId: task.id, result };
+}
+
+/** The listing in a brief, as the model reads it. */
+function listingOf(text: string): string {
+  const at = text.indexOf("## Skills you may use");
+  if (at < 0) return "(no section)";
+  const rest = text.slice(at);
+  const end = rest.indexOf("\n## ", 3);
+  return (end < 0 ? rest : rest.slice(0, end)).trim();
+}
+
+const LISTED_AB = [
+  "## Skills you may use",
+  "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+  "- a: Write release notes.",
+  "- b: Check links.",
+].join("\n");
+
+describe("skills-run: a task run on an API key lists exactly its skills and reads one with use_skill (U-089, SK-1)", () => {
+  it("the coder lists a and b, the writer c, a run in another project none; use_skill('a') returns a's SKILL.md", async () => {
+    const w = await world();
+    const brief = () => {
+      const call = w.provider.calls.at(-1);
+      const first = call?.messages[0];
+      return typeof first?.content === "string" ? first.content : JSON.stringify(first?.content);
+    };
+    // The session token holds every skill on in P for any agent.
+    expect(
+      (await w.rt.sessionGrant(w.projectP))?.allowedSkills?.map((s) => s.split("@")[0]),
+    ).toEqual(["a", "b", "c"]);
+    const before = w.provider.calls.length;
+    await runTask(w, w.projectP, "coder");
+    const coder = w.provider.calls.slice(before);
+    const first = coder[0];
+    const text =
+      typeof first?.messages[0]?.content === "string"
+        ? first.messages[0].content
+        : JSON.stringify(first?.messages[0]?.content);
+    expect(listingOf(text)).toBe(LISTED_AB);
+    expect(text.split("## Skills you may use")).toHaveLength(2);
+    expect(first?.tools?.map((t) => t.name)).toContain("use_skill");
+    // The second call carries use_skill's result: a's SKILL.md, as it is.
+    const second = JSON.stringify(coder[1]?.messages ?? []);
+    expect(second).toContain("Skill a: list each change in one line.");
+
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "writer");
+    expect(listingOf(brief())).toBe(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- c: Edit prose.",
+      ].join("\n"),
+    );
+
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectQ, "coder");
+    expect(listingOf(brief())).toBe("## Skills you may use\nnone");
+    expect(w.provider.calls[0]?.tools?.map((t) => t.name)).not.toContain("use_skill");
+  });
+});
+
+describe("skills-run: a task run on a Claude subscription lists exactly its skills and reads one with use_skill (U-089, SK-1, SK-7)", () => {
+  it("the coder lists a and b with use_skill on the tool server, the writer c, another project none", async () => {
+    const calls: { prompt: string; options: Record<string, unknown> }[] = [];
+    const served: SdkServerTool[][] = [];
+    const reads: string[] = [];
+    const toolServer: SdkToolServerFactory = async (name, tools) => {
+      served.push(tools);
+      return { name };
+    };
+    const q: QueryLike = ({ prompt, options }) => {
+      calls.push({ prompt, options: options ?? {} });
+      const tools = served.at(-1) ?? [];
+      return (async function* () {
+        yield { type: "system", subtype: "init", session_id: "sdk-1" };
+        const skill = tools.find((t) => t.name === "use_skill");
+        const offered = (options?.allowedTools as string[] | undefined) ?? [];
+        if (skill && offered.includes("mcp__forerunner__use_skill")) {
+          const out = await skill.handler({ name: "a" });
+          reads.push(out.content[0]?.text ?? "");
+        }
+        yield {
+          type: "assistant",
+          message: {
+            content: [{ type: "text", text: "Done. Lesson: none." }],
+            usage: { input_tokens: 100, output_tokens: 20 },
+          },
+        };
+        yield {
+          type: "result",
+          subtype: "success",
+          is_error: false,
+          result: "Done. Lesson: none.",
+          total_cost_usd: 0.001,
+        };
+      })();
+    };
+    const w = await world({ sdkQuery: q, toolServer });
+    await runTask(w, w.projectP, "coder");
+    const coder = calls.at(-1);
+    expect(listingOf(coder?.prompt ?? "")).toBe(LISTED_AB);
+    expect(coder?.options.allowedTools).toContain("mcp__forerunner__use_skill");
+    expect(coder?.options.skills).toEqual([]);
+    expect(coder?.options.disallowedTools).toEqual(["WebFetch", "Skill", "Agent", "Task"]);
+    expect(reads.at(-1)).toContain("Skill a: list each change in one line.");
+
+    await runTask(w, w.projectP, "writer");
+    expect(listingOf(calls.at(-1)?.prompt ?? "")).toBe(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- c: Edit prose.",
+      ].join("\n"),
+    );
+
+    await runTask(w, w.projectQ, "coder");
+    expect(listingOf(calls.at(-1)?.prompt ?? "")).toBe("## Skills you may use\nnone");
+    expect(calls.at(-1)?.options.allowedTools).not.toContain("mcp__forerunner__use_skill");
+  });
+});
+
+describe("skills-run: what a run lists follows the session's grant, the specialist that runs it and the name rule (U-089, SK-3)", () => {
+  it("a skill switched on after the session started is not listed, the log says when it is used, and the next session's run lists it", async () => {
+    const w = await world({
+      repoSkills: { ...CODER_AB, d: { enabled: false, agents: ["coder"] } },
+      more: ["d"],
+    });
+    // The session starts with d off: its grant holds a, b and c.
+    const grant = await w.rt.sessionGrant(w.projectP);
+    expect(grant?.allowedSkills?.map((s) => s.split("@")[0])).toEqual(["a", "b", "c"]);
+    // The person switches d on while the session runs.
+    const project = await w.rt.store.project.mustGet(w.projectP);
+    await w.rt.store.project.update(w.projectP, project.version, {
+      settings: {
+        ...project.settings,
+        repo_skills: { ...CODER_AB, d: { enabled: true, agents: ["coder"] } },
+      },
+    });
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "coder", { grant });
+    const first = w.provider.calls[0]?.messages[0]?.content;
+    expect(listingOf(typeof first === "string" ? first : "")).toBe(LISTED_AB);
+    expect(w.warnings).toContain(
+      "d was switched on after this session started; it is used from the next session.",
+    );
+    // The next session's grant holds d, and its coder run lists it.
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "coder");
+    const next = w.provider.calls[0]?.messages[0]?.content;
+    expect(listingOf(typeof next === "string" ? next : "")).toBe(
+      [LISTED_AB, "- d: Skill d."].join("\n"),
+    );
+  });
+
+  it("a ladder retry that hands the tester's task to the coder lists only the skills on for the coder, with a drop line for the tester's other one", async () => {
+    // a is on for every agent, b for the tester only.
+    const w = await world({
+      repoSkills: {
+        a: { enabled: true, agents: "all" },
+        b: { enabled: true, agents: ["tester"] },
+        c: { enabled: false, agents: "all" },
+      },
+    });
+    w.provider.calls.length = 0;
+    const { taskId } = await runTask(w, w.projectP, "tester", {
+      attempt: 2,
+      ranBy: ["tester", "tester"],
+    });
+    // After two failed attempts by the tester, the retry ladder hands the task to the coder.
+    expect((await w.rt.store.run.forTask(taskId)).map((r) => r.specialist)).toContain("coder");
+    const brief = w.provider.calls[0]?.messages[0]?.content;
+    expect(listingOf(typeof brief === "string" ? brief : "")).toBe(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- a: Write release notes.",
+      ].join("\n"),
+    );
+    expect(w.warnings).toContain(
+      "b is not switched on for the coder, which this task now goes to.",
+    );
+  });
+
+  it("a fetched skill row whose name fails the name rule (a tampered row) starts no run: no Run row, no cost, and the log says which name and why", async () => {
+    const w = await world();
+    const fetched = join(w.folder, "fetched");
+    skillFolder(fetched, "bad", "Bad.", "Bad body.");
+    await w.rt.store.extension.insert({
+      kind: "skill",
+      name: "Bad_Name",
+      ext_version: "1",
+      enabled: true,
+      permissions: {},
+      config: {
+        folder: join(fetched, ".claude", "skills", "bad"),
+        version: "1",
+        uses: [{ project: w.projectP, agents: "all" }],
+      },
+      source_url: "https://example.test/skills/bad",
+      status: "installed",
+    } as never);
+    const ledger = async () =>
+      (await w.rt.store.costLedger.list({ human_id: w.rt.human.id } as never, { limit: 1000 }))
+        .length;
+    const ledgerBefore = await ledger();
+    w.provider.calls.length = 0;
+    const { taskId, result } = await runTask(w, w.projectP, "coder");
+    const line =
+      'This task did not start: one of its skills is named "Bad_Name", which is not a skill name (lowercase letters, digits and hyphens).';
+    expect(result).toMatchObject({ outcome: "needs_human", summary: line, costUsdMicro: 0 });
+    expect(await w.rt.store.run.forTask(taskId)).toEqual([]);
+    expect(w.provider.calls).toHaveLength(0);
+    expect(await ledger()).toBe(ledgerBefore);
+    expect(w.warnings).toContain(line);
+  });
+
+  it("a run that asks for a skill it was not given is refused with skill_not_allowed, and the log names the skill", async () => {
+    const w = await world({
+      script: [
+        { tools: [{ name: "use_skill", input: { name: "c" } }] },
+        { text: "Done. Lesson: none." },
+      ],
+    });
+    await runTask(w, w.projectP, "coder");
+    expect(w.denied).toContainEqual({
+      name: "use_skill",
+      code: "skill_not_allowed",
+      reason: "c is not one of this run's skills",
+    });
+  });
+});

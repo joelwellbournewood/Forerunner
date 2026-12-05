@@ -1,0 +1,87 @@
+import type { SkillView } from "../daemon/api-types.ts";
+import type { SkillEntry } from "./resolve.ts";
+import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } from "./uses.ts";
+
+/**
+ * skills-run (SK-5, SK-6; ADR 0124): a skill's row in the Extensions panel and the checks of a
+ * "Use in" change, in one place for the daemon's routes and the UI tests' fake daemon (no I/O
+ * here: the routes read the catalog, the fake its own state).
+ */
+
+/** Where a skill comes from, in the row's words. */
+export function skillFromLine(entry: Pick<SkillEntry, "origin" | "version" | "source">): string {
+  if (entry.origin === "repository")
+    return `From this project's repository, at ${entry.version.slice(0, 7)}`;
+  if (entry.origin === "folder") return "From this project's folder";
+  return entry.source
+    ? `From ${entry.source}, version ${entry.version}`
+    : `Added here, version ${entry.version}`;
+}
+
+export type SkillViewEntry = Pick<
+  SkillEntry,
+  | "key"
+  | "name"
+  | "description"
+  | "version"
+  | "origin"
+  | "projectId"
+  | "enabled"
+  | "uses"
+  | "problem"
+  | "note"
+  | "source"
+>;
+
+export function skillView(
+  entry: SkillViewEntry,
+  projectName: (id: string) => string | null,
+  choices: readonly AgentChoice[],
+): SkillView {
+  return {
+    key: entry.key,
+    name: entry.name,
+    description: entry.description,
+    version: entry.version,
+    origin: entry.origin,
+    projectId: entry.projectId,
+    projectName: entry.projectId ? projectName(entry.projectId) : null,
+    enabled: entry.enabled,
+    uses: entry.uses.map((u) => ({
+      project: u.project,
+      agents: u.agents === ALL ? ALL : [...u.agents],
+    })),
+    usedIn: usedInLine(entry.uses, projectName, choices),
+    from: skillFromLine(entry),
+    problem: entry.problem,
+    note: entry.note,
+  };
+}
+
+/** Why these uses cannot be set (a project not here, an agent that is not one), or null. */
+export function skillUsesRefusal(
+  uses: readonly SkillUse[],
+  projectName: (id: string) => string | null,
+  choices: readonly AgentChoice[],
+): string | null {
+  const agentIds = new Set(choices.map((c) => c.id));
+  for (const u of uses) {
+    if (u.project !== ALL && !projectName(u.project))
+      return "One of those projects is not on this computer.";
+    if (u.agents !== ALL)
+      for (const a of u.agents)
+        if (!agentIds.has(a)) return `${a.slice(0, 64)} is not one of your agents.`;
+  }
+  return null;
+}
+
+/** A repository skill is used in its own project only. */
+export const REPO_SKILL_ELSEWHERE =
+  "A skill from a project's repository is used in that project only.";
+
+/** A repository skill's agents from the uses the editor sent, or null when one names another project. */
+export function repoSkillAgents(uses: readonly SkillUse[], projectId: string): SkillAgents | null {
+  if (uses.some((u) => u.project !== projectId)) return null;
+  if (uses.some((u) => u.agents === ALL)) return ALL;
+  return [...new Set(uses.flatMap((u) => (u.agents === ALL ? [] : u.agents)))];
+}

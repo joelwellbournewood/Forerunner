@@ -4615,3 +4615,31 @@ Fixup (review of w8j-plain-words, 2026-12-04):
   free text typed on the decision card, which takes words, since the info card answers with Got
   it). Not done: the page shows no plan card's tasks (`planTasks`), no links and no Continue on
   an Update; the user guide has no section on this page, since nothing issues its link yet.
+
+## The Skills group and the session's skill lines (skills-run, 2026-12-05, [ADR 0124](../decisions/0124-agents-use-skills.md))
+
+`/extensions`' Skills group (`pages/SkillsGroup.tsx`, rendered by `ExtensionsPage.tsx` from
+`GET /skills`, `client.skills()`): each project's repository skills under the project's name
+(`skills-project[data-project-id]`), each a `skill` row (`data-skill-key`, `data-enabled`) with
+its "From this project's repository, at 1a2b3c4" line (`skill-from`), the description, an
+On / Off switch (`skill-toggle`, `POST /skills/:key/toggle`, `client.toggleSkill`), its "Used in:
+<project>: every agent" line (`skill-used-in`, the daemon's words, names never ids), a note of
+the files left out because they look like they hold a key (`skill-note`) or why it cannot be used
+(`skill-problem`), and **Use in** (`skill-use-in`), an editor (`skill-use-in-editor`) of the
+agents (`skill-use-in-agent[data-agent-id]`; for a skill added from elsewhere also the projects)
+saved with `PUT /skills/:key/uses` (`skill-use-in-save`, `client.setSkillUses`); a refusal shows
+in the row in the daemon's words. A skill added as an extension row gets the same Used in line and
+editor under its row (`SkillUse`). The page's "N of M enabled" (`extensions-count`) counts the
+repository skills with the extension rows (SK-6). The session page and the Home card's step list
+(`lib/session-steps.ts`, `currentFromLog`) take a `task.skill_read` event ("Read the
+release-notes skill.") as one of the task's steps, and a `task.skill_note` event (a read the
+hooks refused: "release-notes was switched off while this task ran, so it could not be read.";
+a skill the run left out) too (skills-run fixup; before, the card said "was not allowed to use
+use skill"). Tests: `test/extensions.test.tsx` "Skills
+group (U-089, SK-6)" on the fake daemon's `/skills` routes (which use the runtime's
+`skills/uses.ts` and `skills/view.ts`), `test/real-daemon.test.ts` "a project's repository
+skills" and "skills-run fixup, SK: a skill read the run may not make is told in the session
+log" (the coder's first call held while `client.toggleSkill` switches the skill off or on, or
+planted to read a skill the run was not given) and `test/two-installs.test.ts` "skills-run,
+wave 8: skills".
+

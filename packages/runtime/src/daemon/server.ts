@@ -92,6 +92,7 @@ import { startBudgetAt, startByOf } from "../session/triggers.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
 import { createSetupRoutes } from "../setup/routes.ts";
+import { createSkillsRoutes } from "../skills/routes.ts";
 import { isLinkRefusal, isLinkRefusalCause, type LinkCheck } from "../sources/repository-use.ts";
 import { createSourcesRoutes } from "../sources/routes.ts";
 import { createUpdateRoutes } from "../update/screen.ts";
@@ -759,6 +760,42 @@ export function createDaemonApp(
       // Add in the panel is confirmed there (U-026, ADR 0096) at the bar of every high-risk
       // change on this PC: the command registry's policy on a paired device row.
       confirmOnDevice: (answer, extension) => confirmGrantOnDevice(rt, answer, extension),
+    }),
+  );
+  // skills-run (SK-5, SK-6; ADR 0124): the panel's Skills group. A repository skill's choice
+  // is written into its project's settings, another skill's into its row; one audit row each.
+  app.route(
+    "/",
+    createSkillsRoutes({
+      catalog: rt.skills.catalog,
+      projects: {
+        get: (id) => rt.store.project.get(id),
+        update: (id, version, patch) => rt.store.project.update(id, version, patch),
+        list: async () =>
+          (await rt.store.project.list({}, { limit: 1000 }))
+            .filter((p) => p.status !== "archived")
+            .map((p) => ({ id: p.id, name: p.name })),
+      },
+      extensions: {
+        get: (id) => rt.store.extension.get(id),
+        update: (id, version, patch) => rt.store.extension.update(id, version, patch),
+        toggle: (id, enabled) => rt.extensions.toggle(id, enabled, { humanId: rt.human.id }),
+      },
+      specialists: () => rt.skills.specialists(),
+      audit: async (tool, input, result) => {
+        await rt.store.auditLog.append({
+          tool,
+          allowed: true,
+          denied_reason: null,
+          agent_id: rt.agent.id,
+          human_id: rt.human.id,
+          input_summary: JSON.stringify(input),
+          result_summary: result,
+          cost_usd_micro: 0,
+          occurred_at: rt.clock.nowIso(),
+          author_agent: rt.agent.id,
+        });
+      },
     }),
   );
   app.route(
@@ -3229,8 +3266,15 @@ export function createDaemonApp(
       return batch({ ...input, on: "plan" });
     };
     // d1116-budget-all (BA-7): an open plan card prices with what the Start dialog learns from.
-    if (requests.some((r) => r.status === "open" && isRecordWithProposal(r.change_card)))
+    // skills-run (SK-10): with the skills on in each plan's project now (no fetch on a poll).
+    const openPlans = requests.filter(
+      (r) => r.status === "open" && isRecordWithProposal(r.change_card),
+    );
+    if (openPlans.length) {
       await refreshEstimates();
+      const planProjects = new Set(openPlans.map((r) => r.project_id).filter((p) => !!p));
+      for (const id of planProjects) await rt.skills.readForPrice(id as string);
+    }
     for (const [i, row] of requests.entries()) {
       // The figure each plan task shows is the one the Start dialog shows once it is written
       // (the learned estimate over the plan's guess; the leftovers of wave 7).
@@ -3271,6 +3315,8 @@ export function createDaemonApp(
                     t as TaskRow,
                     null,
                     rt.githubBriefTokens(planProject.id),
+                    // skills-run (SK-10): with the skill listing, as the runner prices it.
+                    rt.skills.tokens(t as TaskRow),
                   ),
               },
               // D4 (d1109-oversize-start): the project's session work budget, as the Start

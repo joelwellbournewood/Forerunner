@@ -3666,3 +3666,66 @@ describe("w8i-carried-minor, wave 8: a joined project's docs pull request is lis
     }
   }, 300_000);
 });
+
+describe("skills-run, wave 8: skills", () => {
+  const SKILL_MD =
+    "---\nname: release-notes\ndescription: Write the release notes for a merged change.\n---\nRead CHANGES.md, then write the notes.\n";
+
+  it("http: a skill on team/shared's default branch is listed by Ada's and Bob's Forerunners under the together project, on for every agent; Bob switching it off changes his only; reading skills writes nothing to GitHub (U-089, SK-4)", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await seedBranch(
+        two,
+        "main",
+        { ".claude/skills/release-notes/SKILL.md": SKILL_MD },
+        "release-notes skill",
+      );
+      const together = await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      expect(together.id).toBe(made.id);
+      const key = `repo:${made.id}:release-notes`;
+      const writes = { ada: two.writesBy("ada").length, bob: two.writesBy("bob").length };
+
+      const rowOf = async (home: Home) =>
+        (await home.client.skills()).skills.find((s) => s.key === key);
+      const adaRow = await rowOf(ada);
+      expect(adaRow).toMatchObject({
+        name: "release-notes",
+        origin: "repository",
+        projectId: made.id,
+        enabled: true,
+        uses: [{ project: made.id, agents: "all" }],
+        description: "Write the release notes for a merged change.",
+      });
+      expect(adaRow?.usedIn).toMatch(/: every agent$/);
+      expect(adaRow?.from).toMatch(/^From this project's repository, at [0-9a-f]{7}$/);
+      const bobRow = await rowOf(bob);
+      expect(bobRow).toMatchObject({ name: "release-notes", enabled: true, projectId: made.id });
+      // Both read the same commit of the default branch.
+      expect(bobRow?.version).toBe(adaRow?.version);
+
+      // Bob's choice is his own Forerunner's: Ada's stays on.
+      const off = await bob.client.toggleSkill(key, false);
+      expect(off.enabled).toBe(false);
+      expect((await rowOf(bob))?.enabled).toBe(false);
+      expect((await rowOf(ada))?.enabled).toBe(true);
+
+      // Reading and choosing skills writes nothing to GitHub.
+      expect(two.writesBy("ada").length).toBe(writes.ada);
+      expect(two.writesBy("bob").length).toBe(writes.bob);
+    } finally {
+      await two.close();
+    }
+  }, 180_000);
+});

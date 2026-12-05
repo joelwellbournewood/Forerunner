@@ -12,7 +12,9 @@
  * loop, the command loop, the conversation agent, the notifier, the shells counter, the event
  * bus, the identity, the app version, `syncApprovals` (the blocked-findings and memory halves,
  * the two the week can reach), `refreshMirrorSchedules` (no mirror settings: nothing to
- * schedule) and `preparedContext` (the install's, as compose wires it: W8e-left-49). What the week never opens (the Extensions panel, updates, the model watch, the
+ * schedule) and `preparedContext` (the install's, as compose wires it: W8e-left-49); the plan
+ * card's skill listing is priced at 0, as the world's runner prices it (skills-run). What the
+ * week never opens (the Extensions panel and its Skills group, updates, the model watch, the
  * Cloudflare panel, desktop control, the Data tab, costs, the mirror, the sandbox, the schema
  * sync gate, the vault, source discovery, the project docs port, shared secrets and the email
  * settings page's capability ports) is an `absent` stand-in: a route that reaches it fails with a clear
@@ -333,6 +335,16 @@ export function daemonFor(
     // w8f-journey (W8e-left-49): what prepared work meets now (a TaskView's readyClause, an
     // open card's options), as compose wires the port.
     preparedContext: install.preparedContext,
+    // skills-run (SK-10, ADR 0124): the scenario world's runner has no skills port, so its runs
+    // load no skill and its start line prices a listing at 0; the plan card, priced through
+    // these two, names the same figure. The Skills group's routes (the catalog and the
+    // specialists) are outside the week: `absent`.
+    skills: {
+      catalog: absent("rt.skills.catalog"),
+      specialists: absent("rt.skills.specialists"),
+      tokens: () => 0,
+      readForPrice: async () => undefined,
+    },
     close: async () => undefined,
   };
   const ABSENT = [

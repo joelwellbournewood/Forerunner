@@ -60,6 +60,13 @@ export interface EstimateInput {
    * tokens of the task (`githubSectionsUsdMicro`) on top of its work and review parts. Absent: 0.
    */
   githubTokens?: number;
+  /**
+   * skills-run (SK-10, ADR 0124): the tokens of the brief's '## Skills you may use' listing the
+   * task's run would be given now (its project's skills on for its specialist, `listingTokens`),
+   * priced as input tokens of the task like the GitHub sections (`skillListingUsdMicro`). Absent
+   * or 0: a run with no skill, whose 'none' every sample already paid for.
+   */
+  skillTokens?: number;
 }
 
 /**
@@ -97,6 +104,32 @@ export function githubTokensOfRun(run: { artifacts?: readonly unknown[] | null }
   return 0;
 }
 
+/**
+ * skills-run (SK-10, ADR 0124): the price of `tokens` of the brief's skill listing (0 for none),
+ * at the GitHub sections' price per input token.
+ */
+export function skillListingUsdMicro(tokens: number | undefined): number {
+  return githubSectionsUsdMicro(tokens);
+}
+
+/**
+ * skills-run (SK-9, SK-10): the Run row artifact a work run with skills keeps: each skill's name,
+ * version and where it came from, and the tokens of the listing its brief carried, so a sample's
+ * fold takes the listing's price out of what the work cost (`RunTally.skills`).
+ */
+export const SKILLS_ARTIFACT_KEY = "skills";
+
+/** The tokens of a Run row's skill listing (0 for a run with no skill). */
+export function skillTokensOfRun(run: { artifacts?: readonly unknown[] | null }): number {
+  for (const a of run.artifacts ?? []) {
+    if (!a || typeof a !== "object" || Array.isArray(a)) continue;
+    const g = (a as Record<string, unknown>)[SKILLS_ARTIFACT_KEY];
+    const tokens = (g as { tokens?: unknown } | null | undefined)?.tokens;
+    if (typeof tokens === "number" && tokens > 0) return tokens;
+  }
+  return 0;
+}
+
 export type EstimateBasis =
   | "learned"
   | "task_estimate"
@@ -126,6 +159,8 @@ export interface EstimateResult {
   reviewRatio?: number;
   /** w8-start-money (W8c-left-1): the brief's GitHub sections' part of `usdMicro`; 0 without. */
   githubUsdMicro?: number;
+  /** skills-run (SK-10): the brief's skill listing's part of `usdMicro`; 0 without. */
+  skillsUsdMicro?: number;
 }
 
 /** What the planner consumes; the orchestrator wires it into StaticPlanner and cutPlanToBudget. */
@@ -518,6 +553,11 @@ export interface RunTally {
    */
   github: number;
   /**
+   * skills-run (SK-10, ADR 0124): the price of the skill listings the work runs' briefs carried
+   * (`SKILLS_ARTIFACT_KEY`), taken out of the work's cost as a sample like `github`.
+   */
+  skills: number;
+  /**
    * The critic's reviews' cost (d1116-budget-all: in the task's figure and its budget; kept apart
    * here because the estimate has a review part of its own).
    */
@@ -548,6 +588,7 @@ export function emptyRunTally(): RunTally {
   return {
     cost: 0,
     github: 0,
+    skills: 0,
     reviews: 0,
     reviewRuns: 0,
     reviewFast: false,
@@ -584,6 +625,7 @@ export function tallyRun(acc: RunTally, r: SampleRunInput): RunTally {
   if (r.outcome === "completed") acc.completed += 1;
   acc.cost += r.cost_usd_micro;
   acc.github += githubSectionsUsdMicro(githubTokensOfRun(r));
+  acc.skills += skillListingUsdMicro(skillTokensOfRun(r));
   acc.wall += r.duration_ms ?? 0;
   acc.finished += 1;
   if (r.updated_at > acc.endedAt) acc.endedAt = r.updated_at;
@@ -617,8 +659,9 @@ export function reviewSampleOf(t: RunTally): number | undefined {
  */
 export function workCostOf(t: RunTally, bookedUsdMicro: number | undefined): number {
   const work = bookedUsdMicro === undefined ? t.cost : Math.max(0, bookedUsdMicro - t.reviews);
-  // W8c-left-1: the GitHub sections the briefs carried are priced on their own in the estimate.
-  return Math.max(0, work - (t.github ?? 0));
+  // W8c-left-1: the GitHub sections the briefs carried are priced on their own in the estimate;
+  // skills-run (SK-10): so is the skill listing.
+  return Math.max(0, work - (t.github ?? 0) - (t.skills ?? 0));
 }
 
 /** A sample's place in its key's replay: its time, then its task id (d1116-budget-all, BA-7). */
@@ -950,8 +993,10 @@ export class EstimateModel implements EstimatePort {
     // W8c-left-1: the brief's GitHub sections, as input tokens of the task, unscaled by the
     // learned ratio (a sample's fold takes them out of what the work cost).
     const github = githubSectionsUsdMicro(task.githubTokens);
+    // skills-run (SK-10): the skill listing the same way, as input tokens of the task.
+    const skills = skillListingUsdMicro(task.skillTokens);
     return {
-      usdMicro: work + review + github,
+      usdMicro: work + review + github + skills,
       wallMs: Math.max(1, Math.round(baseWall * r.wall)),
       confidence: round4(r.confidence),
       basis,
@@ -963,6 +1008,7 @@ export class EstimateModel implements EstimatePort {
       reviewUsdMicro: review,
       reviewRatio: r.review,
       githubUsdMicro: github,
+      skillsUsdMicro: skills,
     };
   }
 
@@ -1261,6 +1307,8 @@ export function planEstimateUsdMicro(
   kept?: KeptWork | null,
   /** W8c-left-1: the tokens of the brief's GitHub sections the task would be given now. */
   githubTokens?: number,
+  /** skills-run (SK-10): the tokens of the skill listing the task's run would be given now. */
+  skillTokens?: number,
 ): number {
   return withinTaskBudget(
     estimateLeftUsdMicro(
@@ -1272,6 +1320,7 @@ export function planEstimateUsdMicro(
         outcome: task.outcome,
         acceptance_criteria: task.acceptance_criteria,
         ...(githubTokens ? { githubTokens } : {}),
+        ...(skillTokens ? { skillTokens } : {}),
       }).usdMicro,
       kept,
     ).usdMicro,

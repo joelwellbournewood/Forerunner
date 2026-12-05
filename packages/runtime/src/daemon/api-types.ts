@@ -4120,6 +4120,52 @@ export const RunningView = z.object({
 });
 export type RunningView = z.infer<typeof RunningView>;
 
+/**
+ * skills-run (SK-5, SK-6; ADR 0124): the Extensions panel's Skills group. Every skill this
+ * Forerunner knows: each project's repository skills (read from the default branch's head on
+ * every GET) and the skills added from elsewhere, each with its switch, its "Used in" line in
+ * words and its uses as the "Use in" editor sends them back (PutSkillUsesSchema).
+ */
+export const SkillUseView = z.object({
+  project: z.string(),
+  agents: z.union([z.literal("all"), z.array(z.string())]),
+});
+export type SkillUseView = z.infer<typeof SkillUseView>;
+export const SkillView = z.object({
+  /** `repo:<project id>:<name>` for a repository skill, the extension row's id for another. */
+  key: z.string(),
+  name: z.string(),
+  description: z.string(),
+  /** A repository skill's head commit or folder hash; another skill's version. */
+  version: z.string(),
+  origin: z.enum(["repository", "folder", "fetched"]),
+  /** A repository skill's project, under which the panel lists it; null for another skill. */
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
+  enabled: z.boolean(),
+  uses: z.array(SkillUseView),
+  /** "Invoices: every agent but the critic"; "All projects: Coder and the critic". */
+  usedIn: z.string(),
+  /** Where it comes from, in words: "From this project's repository, at 1a2b3c4". */
+  from: z.string(),
+  /** Why it cannot be used, in one sentence, or null. */
+  problem: z.string().nullable(),
+  /** The files left out because they look like they hold a key, in one sentence, or null. */
+  note: z.string().nullable(),
+});
+export type SkillView = z.infer<typeof SkillView>;
+export const SkillsView = z.object({
+  skills: z.array(SkillView),
+  /** The agents a skill can be used by, in the editor's order, with their names in words. */
+  agents: z.array(z.object({ id: z.string(), label: z.string() })),
+  /** The projects a skill added from elsewhere can be used in, by name. */
+  projects: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+export type SkillsView = z.infer<typeof SkillsView>;
+export const PutSkillUsesBody = z.object({ uses: z.array(SkillUseView) });
+export type PutSkillUsesBody = z.infer<typeof PutSkillUsesBody>;
+export const ToggleSkillBody = z.object({ enabled: z.boolean() });
+
 export const DAEMON_ROUTES = {
   health: "GET /health",
   me: "GET /me",
@@ -4239,6 +4285,12 @@ export const DAEMON_ROUTES = {
   denyExtension: "POST /extensions/:id/deny",
   extensionPermissions: "PUT /extensions/:id/permissions { permissions }",
   removeExtension: "DELETE /extensions/:id",
+  skills:
+    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; no model call, no money)",
+  skillUses:
+    "PUT /skills/:key/uses { uses } (-> SkillView: where the skill is used, [{ project: a project's id or all, agents: all or agent ids }]; a repository skill is used in its own project only, and an unknown project or agent is refused (400 validation); one skills.uses audit row; the next run and the next session read it, a run going on keeps its skills)",
+  toggleSkill:
+    "POST /skills/:key/toggle { enabled } (-> SkillView: the skill's switch; off is refused at a run's next use_skill call and left out of every run that starts after; one skills.enable or skills.disable audit row; 404 for an unknown key)",
   updates: "GET /updates (app, connector and model updates; local state, no network)",
   updatesStatus: "GET /updates/status (no network)",
   checkUpdates: "POST /updates/check (the human's Check for updates; asks the feed)",

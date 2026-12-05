@@ -10,7 +10,20 @@ import { type StreamOptions, subscribeSessionEvents } from "../api/sse.ts";
  * so both screens read the log.
  */
 
-/** One step line of a task's run (`task.step`). */
+/**
+ * skills-run (SK-9, ADR 0124): a skill the run read with use_skill ('Read the release-notes
+ * skill.') is one of its steps too (the runtime's SKILL_READ_EVENT).
+ */
+const SKILL_READ_STEP = "task.skill_read";
+
+/**
+ * skills-run fixup (SK-2, SK-3): a skill the run could not use (a read refused: 'release-notes was
+ * switched off while this task ran, so it could not be read.'; one left out) is a step too (the
+ * runtime's SKILL_NOTE_EVENT). Before, the card said "was not allowed to use use skill".
+ */
+const SKILL_NOTE_STEP = "task.skill_note";
+
+/** One step line of a task's run (`task.step`, or a skill it read). */
 export interface StepLine {
   seq: number;
   text: string;
@@ -41,7 +54,10 @@ export function currentFromLog(events: readonly EventView[], max = 8): TaskInFli
         specialist: typeof p.specialist === "string" ? p.specialist : null,
         steps: [],
       };
-    } else if (e.type === "task.step" && current) {
+    } else if (
+      (e.type === "task.step" || e.type === SKILL_READ_STEP || e.type === SKILL_NOTE_STEP) &&
+      current
+    ) {
       const text = typeof p.text === "string" && p.text ? p.text : e.text;
       current.steps = [...current.steps, { seq: e.seq, text }].slice(-max);
     } else if (e.type === "task.finished" || e.type === "session.ended") {

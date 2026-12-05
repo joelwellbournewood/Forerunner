@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const PATTERNS = [
+export const PATTERNS = [
   ["anthropic", /sk-ant-(?:api|oat|admin)\d{2}-[A-Za-z0-9_-]{20,}/g],
   ["github", /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b/g],
   ["github-pat", /\bgithub_pat_[A-Za-z0-9_]{60,}\b/g],

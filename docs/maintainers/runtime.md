@@ -19,6 +19,10 @@ narrow the parent (intersection of lists, min of budgets, depth + 1, depth cap e
 `revoke`/`revokeWhere` are used by the kill switch. `issue` refuses an `expiresAt` that does
 not parse as a time, and `verify` and `claimsForRun` read one that still slips in as already
 expired (compared as NaN it counted as "never expires" before; `test/security-tokens.test.ts`).
+Skills (skills-run, ADR 0124): `allowedSkills` holds `name@version` claims, optional in `issue`
+and `[]` when absent (a claim that fails the name rule refuses the token); `derive` gives a child
+no skill unless it names them, and then only names the parent holds, so a token derived for one
+tool (`merge_pr`) never inherits the session's skills.
 
 ### Enforcement hooks (`src/enforcement/hooks.ts`)
 
@@ -7477,6 +7481,12 @@ do here" (`chooser.table()`). The command's ports
 
 `validateBrief` rejects any delegation missing goal, context links, constraints, acceptance
 criteria, budget, risk tier or specialist with `brief_incomplete` and the list of issues.
+The brief's `skills` field (skills-run, ADR 0124) is the run's exact set; `renderBrief` renders
+it as `## Skills you may use` (`renderSkillsSection`: the use_skill line and one `- name:
+description` line each, a description on one line and cut at 1,024 characters, or "none"), and
+`validateBrief` refuses a name that fails the skill name rule. Every other reader of the brief
+schema (the evals' `toDelegationBrief`, the eval runner, the critic's calibration) passes
+`skills: []`.
 
 **What else a task's brief carries (`src/session/task-context.ts`, design §4.6).** After the
 delegation brief, `LoopTaskExecutor` adds `taskContextBlock`, read from the store when the run
@@ -7529,7 +7539,51 @@ commit, push or open a PR" into its report, and that text became the PR body
 `wrapUntrusted` puts external content in a data envelope and lists instruction-like passages;
 `scanForInjection` scores rules (ignore-previous, identity change, exfiltration asks, approval
 bypass, hidden text, markdown image exfil, ...). Flagged content raises an event and a note to
-the human; it is never acted on.
+the human; it is never acted on. `use_skill`'s result is the one tool result with no untrusted
+mark by design (ADR 0124: a skill is the person's chosen text): not wrapped, not scanned, still
+redacted by the secret guard; the same file read with `read_file` or `cc:Read` stays repository
+data.
+
+### Skills (skills-run, [ADR 0124](../decisions/0124-agents-use-skills.md))
+
+The module and the panel are in extensions.md "Skills". What the runtime does with them:
+
+- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start (the
+  `skills` port's `forRun`: the specialist that runs the task, only the planned specialist's
+  skills that are also on for it when another runs it, then only names the session token
+  holds), refuses the run when a name fails the name rule (`skillNameRefusedLine`), books the
+  set in `RunSkillBook` for `use_skill`, puts it in the brief and in the child token's
+  `allowedSkills`, adds `use_skill` to the run's tools only when the set is not empty, keeps the
+  `skills` artifact on the Run row and writes `task.skills` ("Skills for this run: …") for the
+  session log; each left-out skill is one `skill_note` step, the person's `task.skill_note`
+  line (skills-run fixup; before, a Details note with no full stop). A `tool_denied` with code
+  `skill_not_allowed` carries `refusedSkill` (`skillRefusalOf`, `skills/tool.ts`: exactly one of
+  `admit`'s two sentences around a name that passes the name rule, else nothing).
+- **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the
+  project for any agent (`sessionSkills`); a skill switched on later waits for the next session
+  (`skillAfterSessionLine`). A step that called `use_skill` successfully becomes a
+  `task.skill_read` line ("Read the release-notes skill.", or a file of it; `skillReadOf` reads
+  `{name, file?}`). A refused read becomes a `task.skill_note` line, written from
+  `refusedSkill` (`skillRefusedLine`: "release-notes was switched off while this task ran, so
+  it could not be read." or "pdf is not one of this run's skills, so it could not be read."),
+  never from the model's text. `stepLine` words every other `use_skill` step by what it tried to
+  read ("could not read templates/notes.md of the release-notes skill", "was not allowed to read
+  a skill"); before, "was not allowed to use use skill" and "used use skill (failed)".
+- **Hooks** (`enforcement/hooks.ts`): `use_skill`'s `admit` runs with the other checks before
+  the call; `skill_not_allowed` is refused and audited like any refusal.
+- **Drivers**: the loop driver offers `use_skill` from the registry; the SDK driver through the
+  in-process tool server (`SDK_SERVER_TOOLS`), with Claude Code's `Skill`, `Agent` and `Task` in
+  `SDK_DISALLOWED_TOOLS`, `skills: []`, `settingSources: []`, `disableSkillShellExecution` and
+  `disableBundledSkills`; its post hook gives `use_skill`'s result no untrusted mark.
+  `provider/claude-code.ts` (chat, planning, the task check, the critic) passes the same
+  settings with `Skill` disallowed.
+- **Money** (`estimates/model.ts`, `session/start-check.ts`): `EstimateInput.skillTokens` prices
+  the listing beside the GitHub sections in every estimate, the plan figure, the start check and
+  the plan card (`SkillCatalog.forPrice`); `RunTally.skills` takes the listing's tokens out of the
+  samples. The person-facing start line carries the figure with the listing in it.
+- **Events** (`daemon/event-audience.ts`): `task.skills`, `task.skill_read` and
+  `task.skill_note` (`SKILL_NOTE_EVENT`: a refused read, a left-out skill) are the person's
+  lines; the UI's `session-steps.ts` shows a read and a note as the task's steps.
 
 ### Small fixes in the daemon (U-077)
 
