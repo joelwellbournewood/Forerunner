@@ -4037,3 +4037,26 @@ in the app.
   name one figure; the Skills group's catalog and specialists are `absent`. Without it
   `createDaemonApp` failed at the Skills mount and the gate's four tests were skipped
   (`phase5-gate.integration.test.ts`).
+
+## A wait for the agent to be free goes on while its work moves (win-stopghost, 2026-12-05)
+
+Desktop app run 47484019808 (UI unit tests, windows-latest, on 38a13a69) failed
+real-daemon.test.ts "stop on a session nothing runs (a dead daemon's)" with "timed out waiting
+for the agent to be free (active true, 0 waiting)", then "Timeout terminating forks worker". The
+case's last Start also runs the ready tasks the describe's earlier cases left: eight runs and
+about 150 git processes. The case took up to 17.5 s on the Windows runner (104 Desktop app runs
+since 2026-11-01, median 9.5 s, longer as cases before it were added; 12.8 s on 54776bf5, the
+commit before the skills-run merge, and 13.4 s on the merge) and under 1 s on Linux (the same on
+both commits). It waited with `eventually`'s 2000 fixed polls of 5 ms, about 13 s of real time
+there, so on that run the wait ran out while the session still worked, and the session ran on
+into the next case. The cause is in the test: the project has no repository, so the merge's
+skill reads add no git and no network to these runs. Reproduced here with a `git` on PATH that
+sleeps 0.12 s before /usr/bin/git: the case then fails the same way after 10 s.
+
+`untilAgentFree(rt, client)` (real-daemon.test.ts) now waits for the state the case means, the
+agent free (the scheduler's `isActive` false, no `pendingStarts`), in real time. It goes on while
+anything the person could see moves (the agent's open sessions' status, steps, spend, current
+task, status words and log length, and its waiting starts), fails after 45 s with nothing moved or
+90 s in all, and then first ends what runs (`endWhatRuns`) and says what it saw. The case gives
+itself 120 s. A wait for a Start's whole work uses this, not a fixed bound: how long that work
+takes depends on what earlier cases left and on the runner.

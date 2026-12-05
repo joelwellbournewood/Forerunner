@@ -620,16 +620,11 @@ describe("the UI client against the real daemon", () => {
     const started = await client.startSession({ agentId, projectId, trigger: "manual" });
     expect(["started", "queued"]).toContain(started.result);
     // Leave nothing running or waiting for the next case: a queued start now runs as soon as
-    // the session before it ends (no scheduler tick needed), so wait until it has run.
-    await eventually(
-      async () =>
-        !rt.scheduler.isActive(agentId) && rt.scheduler.pendingStarts(agentId).length === 0,
-      "the agent to be free",
-      async () =>
-        `active ${rt.scheduler.isActive(agentId)}, ${rt.scheduler.pendingStarts(agentId).length} waiting`,
-      10_000,
-    );
-  });
+    // the session before it ends (no scheduler tick needed), so wait until it has run. The wait
+    // is for that state, however long the Start works (`untilAgentFree`): this Start also runs
+    // the ready tasks earlier cases left, which took up to 17.5 s on the Windows runner.
+    await untilAgentFree(rt, client);
+  }, 120_000);
 
   it("start check: what runs and what follows, why nothing would, the default budget, the month left (design §3.6)", async () => {
     const project = await client.createProject({ name: "Chain", goal: "Steps in order" });
@@ -2160,6 +2155,78 @@ async function eventually(
     await new Promise((r) => setTimeout(r, 5));
   }
   throw new Error(`timed out waiting for ${what} (${await seen()})`);
+}
+
+/**
+ * Desktop app run 47484019808 (windows-latest, on 38a13a69): "stop on a session nothing runs"
+ * waited for its Start to end with `eventually`'s fixed 2000 polls (about 13 s on that runner).
+ * That Start also runs the ready tasks earlier cases left, eight runs and about 150 git
+ * processes: the case took up to 17.5 s on the Windows runner (104 Desktop app runs, median
+ * 9.5 s), under 1 s on Linux. On that run the wait gave up at 13.4 s while the session still
+ * worked, and the session ran on into the next case. A wait for the agent to be free is a wait
+ * for a state, not for a speed: it goes on while the agent's work moves and fails only when
+ * nothing moved for this long, the longest quiet spell a stuck session is allowed.
+ */
+const AGENT_NO_PROGRESS_MS = 45_000;
+/** With `endWhatRuns`' own 20 s, below the 120 s a case that waits here gives itself. */
+const AGENT_FREE_LIMIT_MS = 90_000;
+
+/**
+ * Waits in real time until the agent is free: no session of it runs and no start of it waits
+ * (the scheduler's own state). Progress is what the person could see move: the agent's open
+ * sessions (status, steps, spend, current task, status words, log length) and its waiting
+ * starts. It fails when nothing moved for `AGENT_NO_PROGRESS_MS` or it waited past
+ * `AGENT_FREE_LIMIT_MS`; then it first ends what runs (`endWhatRuns`), so nothing of it reaches
+ * the next case, and says what it saw last.
+ */
+async function untilAgentFree(rt: RuntimeApp, client: DaemonClient): Promise<void> {
+  const agentId = rt.agent.id;
+  const free = () =>
+    !rt.scheduler.isActive(agentId) && rt.scheduler.pendingStarts(agentId).length === 0;
+  const seen = async () => {
+    const open = (await client.sessions({ agentId })).filter((s) =>
+      ["planned", "running", "paused"].includes(s.status),
+    );
+    const sessions = await Promise.all(
+      open.map(async (s) => ({
+        id: s.id,
+        status: s.status,
+        steps: s.steps,
+        spent: s.spent,
+        task: s.currentTask?.title ?? null,
+        statusText: s.statusText ?? null,
+        events: (await client.sessionEvents(s.id)).length,
+      })),
+    );
+    return JSON.stringify({
+      active: rt.scheduler.isActive(agentId),
+      waiting: rt.scheduler.pendingStarts(agentId).length,
+      sessions,
+    });
+  };
+  const started = Date.now();
+  let last = "";
+  let movedAt = started;
+  for (;;) {
+    if (free()) return;
+    const at = await seen();
+    const now = Date.now();
+    if (at !== last) {
+      last = at;
+      movedAt = now;
+    }
+    const why =
+      now - movedAt > AGENT_NO_PROGRESS_MS
+        ? `nothing moved for ${Math.round((now - movedAt) / 1000)} s`
+        : now - started > AGENT_FREE_LIMIT_MS
+          ? `still working after ${Math.round((now - started) / 1000)} s`
+          : null;
+    if (why) {
+      await endWhatRuns(rt, client);
+      throw new Error(`timed out waiting for the agent to be free (${why}; ended what ran): ${at}`);
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }
 
 /**
