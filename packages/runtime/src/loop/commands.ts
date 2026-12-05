@@ -247,13 +247,13 @@ export class CommandLoop implements ConversationCommands {
     const base = this.deps.ports;
     const ports: CommandPorts = { ...base };
     if (base.startBlocked)
-      ports.startBlocked = (projectId, budgetUsdMicro) =>
-        base.startBlocked?.(projectId, budgetUsdMicro, { evenStopped: true }) ??
+      ports.startBlocked = (projectId, budgetUsdMicro, opts) =>
+        base.startBlocked?.(projectId, budgetUsdMicro, { ...opts, evenStopped: true }) ??
         Promise.resolve(null);
     if (base.keepStart)
-      ports.keepStart = async (projectId, budgetUsdMicro) => {
+      ports.keepStart = async (projectId, budgetUsdMicro, budgetChfMicro) => {
         lift();
-        return (await base.keepStart?.(projectId, budgetUsdMicro)) ?? null;
+        return (await base.keepStart?.(projectId, budgetUsdMicro, budgetChfMicro)) ?? null;
       };
     if (base.startSession)
       ports.startSession = async (req) => {
@@ -1020,6 +1020,8 @@ export function sessionCommandPorts(deps: {
           by: "person",
           reason: req.reason,
           ...(req.budgetUsdMicro ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
+          // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set, which the session runs on.
+          ...(req.budgetChfMicro ? { budgetChfMicro: req.budgetChfMicro } : {}),
         } as StartRequest);
         let sessionId: string | undefined;
         if (wait && entry.result === "started") {

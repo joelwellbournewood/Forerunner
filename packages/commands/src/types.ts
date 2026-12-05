@@ -295,11 +295,13 @@ export interface CommandPorts {
    * `session.start` refuses with it, as the Start dialog does. Absent: no check.
    * `evenStopped` (fixup-w8-start-money): the start lifts Stop all once it passes (the phone's
    * Start, ADR 0033), so Stop all is not its blocker; every other refusal stands.
+   * `budgetChfMicro` (sk-carried-nc, W8j-rvpw-floorpaths): the same budget as the CHF set, so
+   * the start check reads its figures from it (the one CHF-first check), not from the USD.
    */
   startBlocked?(
     projectId: string,
     budgetUsdMicro: number,
-    opts?: { evenStopped?: boolean },
+    opts?: { evenStopped?: boolean; budgetChfMicro?: number },
   ): Promise<string | null>;
   /** Starting a session above this budget is "costly" and needs a yes. Default USD 2. */
   costlySessionUsdMicro?: number;
@@ -406,9 +408,15 @@ export interface CommandPorts {
    * take a task larger than its work budget ('"Build the shop" needs more than its work budget of
    * CHF 4.00: it pauses with its work kept and asks you to continue.'), the Start check's own
    * sentence for the chat; null when it takes none. `session.start` reads it back with its
-   * question and never refuses such a start. Absent: no warning.
+   * question and never refuses such a start. Absent: no warning. `budgetChfMicro`
+   * (sk-carried-nc, W8j-rvpw-floorpaths): the budget as the CHF set, which the work budget in the
+   * sentence is built from (CHF 8.00 less its reserve is CHF 6.40, never the USD turned back).
    */
-  startWarning?(projectId: string, budgetUsdMicro: number): Promise<string | null>;
+  startWarning?(
+    projectId: string,
+    budgetUsdMicro: number,
+    budgetChfMicro?: number,
+  ): Promise<string | null>;
   /**
    * d1109-onerepo-link (ADR 0117): one repository, one project. `project.create` asks it in its
    * plan (so chat is refused before a read-back) and its run, before anything is written. It
@@ -482,11 +490,12 @@ export interface CommandPorts {
    * The same start kept for the reset (`RuntimeApp.continuations.keepStart`): its sentence ("A
    * session of Map notes starts at 15:40.") and the kept start's own id (fixup-l4-starts-carried:
    * its Undo drops that start only), or null when nothing waits for a reset now (the start then
-   * runs as usual).
+   * runs as usual). `budgetChfMicro` (sk-carried-nc): the CHF set, kept as such.
    */
   keepStart?(
     projectId: string,
     budgetUsdMicro: number,
+    budgetChfMicro?: number,
   ): Promise<{ sentence: string; keptId: string } | null>;
   /**
    * Undo of a kept start: the start kept with that id is dropped and nothing starts at the

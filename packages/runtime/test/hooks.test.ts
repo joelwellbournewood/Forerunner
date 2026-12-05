@@ -346,3 +346,43 @@ describe("enforcement hooks: tool calls", () => {
     expect(h.audit.entries.at(-1)).toMatchObject({ tool: "fetch", allowed: true });
   });
 });
+
+// sk-carried-nc, SK (W8j-rvcr-mergequit, never cut): a tool whose effect is already outside (a
+// merge GitHub made while Quit or Stop all revoked its token) has its audit row booked, and its
+// caller records the answer; a call without `answered` still learns it is stopped, as before.
+describe("sk-carried-nc, SK: afterToolCall books an answered call whatever the token's state (W8j-rvcr-mergequit)", () => {
+  it("a revoked token: without answered it throws 'capability token revoked' and books nothing; with answered it books the row", async () => {
+    const h = harness();
+    const token = issue(h, { allowedTools: ["echo"] });
+    const c = ctx(h, token);
+    h.tokens.revoke(token.claims.id);
+    await expect(
+      h.hooks.afterToolCall(c, echoTool, { text: "a" }, { content: "a" }),
+    ).rejects.toMatchObject({ code: "killed", message: "capability token revoked" });
+    expect(h.audit.entries).toHaveLength(0);
+    const out = await h.hooks.afterToolCall(
+      c,
+      echoTool,
+      { text: "a" },
+      { content: "merged" },
+      { answered: true },
+    );
+    expect(out.content).toBe("merged");
+    expect(h.audit.entries).toHaveLength(1);
+    expect(h.audit.entries[0]).toMatchObject({
+      tool: "echo",
+      allowed: true,
+      tokenId: token.claims.id,
+    });
+  });
+
+  it("a forged token is refused even when answered", async () => {
+    const h = harness();
+    const token = issue(h, { allowedTools: ["echo"] });
+    const forged = { ...token, claims: { ...token.claims, budgetUsdMicro: 9_999_999 } };
+    await expect(
+      h.hooks.afterToolCall(ctx(h, forged), echoTool, {}, { content: "x" }, { answered: true }),
+    ).rejects.toMatchObject({ code: "tool_not_allowed" });
+    expect(h.audit.entries).toHaveLength(0);
+  });
+});

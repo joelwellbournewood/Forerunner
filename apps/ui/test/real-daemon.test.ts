@@ -104,6 +104,7 @@ import {
   settleSessions,
 } from "../../../packages/runtime/test/helpers.ts";
 import { openSqlite } from "../../../packages/state/src/db/sqlite.ts";
+import { humanRequestViews } from "../../../services/state-api/src/views.ts";
 import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
 import {
   type BenchOptions,
@@ -135,6 +136,7 @@ import {
   parseDaemonEvent,
   readSseStream,
   SseParser,
+  subscribeDaemonEvents,
   subscribeSessionEvents,
 } from "../src/api/sse.ts";
 import {
@@ -144,10 +146,18 @@ import {
   formatMoney,
   rateOf,
 } from "../src/lib/money.ts";
+import {
+  displayNow,
+  nextLineNow,
+  openSessionLabel,
+  runKnownOf,
+  statusLineNow,
+} from "../src/lib/run-known.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import {
   actionExplain,
+  displayOf,
   reviewLevelName,
   reviewLevelValue,
   specialistName,
@@ -163,9 +173,16 @@ import {
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { planningFailedLine } from "../src/pages/project/IntakeBanner.tsx";
 import { planSentence } from "../src/pages/project/StartSessionDialog.tsx";
+import { firstSessionLead } from "../src/pages/project/SummaryTab.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
-import { refreshIdentity } from "../src/store/context.tsx";
-import { createStore } from "../src/store/store.ts";
+import { RUN_NOT_KNOWN, workingNowHeading } from "../src/shell/RunIndicator.tsx";
+import {
+  bootstrapStore,
+  connectionHandlers,
+  refreshIdentity,
+  refreshProjects,
+} from "../src/store/context.tsx";
+import { createStore, type UiState } from "../src/store/store.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -1782,8 +1799,9 @@ describe("the UI client against the real daemon", () => {
 
   it("Settings' subscription allowance: CHF in, USD stored, read back in CHF (U-052)", async () => {
     const before = await client.planAllowance();
-    expect(before).toMatchObject({ usdMonthly: 50, origin: "default", overridden: false });
-    expect(before.chfMonthly).toBeCloseTo(50 * before.chfPerUsd, 2);
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF 40.00, its USD at the day's rate.
+    expect(before).toMatchObject({ chfMonthly: 40, origin: "default", overridden: false });
+    expect(before.usdMonthly).toBeCloseTo(40 / before.chfPerUsd, 2);
     const saved = await client.setPlanAllowance(160);
     expect(saved.origin).toBe("config");
     expect(saved.usdMonthly).toBeCloseTo(160 / saved.chfPerUsd, 2);
@@ -7112,6 +7130,41 @@ describe("the UI client against the real daemon: what the bench walks (phase E, 
   /** The task titles the plan card shows (the Inbox's own reading of the card). */
   const shownTasks = (card: { changeCard?: unknown } | undefined) =>
     (intakeCardOf(card?.changeCard)?.milestones ?? []).flatMap((m) => m.tasks.map((t) => t.title));
+
+  /**
+   * sk-carried-nc (W8j-pm5-phoneplan): the phone reads the plan card from the state service, which
+   * has no learned estimates. The daemon keeps on the card the figure each task had when it filed
+   * it (`plan_figures`), the one GET /inbox prices it at, and the service's view
+   * (`humanRequestViews`) carries those figures as the desktop's `planTasks` do, so the phone's card
+   * (`intakeCardTotal`, the desktop's own reading) says each task's CHF and the total the desktop's
+   * card says. Before, the service's view had no `planTasks` and the phone listed no task.
+   */
+  it("sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's figure and the total the desktop's card says", async () => {
+    const { card } = await planCard("Phone check");
+    const desk = intakeCardOf(card.changeCard);
+    if (!desk) throw new Error("not a plan card");
+    const deskTasks = card.planTasks ?? [];
+    expect(deskTasks.length).toBeGreaterThan(0);
+    const row = await rt.store.humanRequest.get(card.id);
+    if (!row) throw new Error("no card row");
+    const [phone] = await humanRequestViews(rt.store, [row], rt.chfPerUsd());
+    const tasks = [...desk.milestones.flatMap((m) => m.tasks), ...desk.looseTasks];
+    // Each task's figure, in CHF at the rate, is the desktop's.
+    expect(phone?.planTasks?.map((t) => [t.title, t.estimate])).toEqual(
+      deskTasks.map((t) => [t.title, t.estimate]),
+    );
+    const phoneShown = intakeCardTotal(
+      intakeCardOf(phone?.changeCard) as NonNullable<typeof desk>,
+      phone?.planTasks,
+    );
+    const deskShown = intakeCardTotal(desk, card.planTasks);
+    expect(tasks.map((t) => phoneShown.rowWords(t))).toEqual(
+      tasks.map((t) => deskShown.rowWords(t)),
+    );
+    expect(tasks.some((t) => phoneShown.rowWords(t) !== null)).toBe(true);
+    expect(phoneShown.totalWords).toBe(deskShown.totalWords);
+    expect(phoneShown.totalWords).toMatch(/^About CHF \d+\.\d\d for the \d+ tasks?\.$/);
+  });
 
   it("Change the plan with the stand-in: the new plan card shows the change the person typed", async () => {
     const { project, card, me } = await planCard("Changed by words");
@@ -37351,7 +37404,18 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       expect(openedRow?.gist).toBe(`"${OFFLINE}" has its pull request now.`);
       const lastResult = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
       const header = (await client.project(site.id)).statusLine?.text ?? "";
-      expect(header).toBe("Done: all 2 tasks. 2 pull requests wait for you to merge.");
+      // sk-carried-nc (W8j-fxpw-docslag): the docs pull request the first session's docs step
+      // opened is open on GitHub beside the two tasks' and is counted as the session ends (before:
+      // "Done: all 2 tasks. 2 pull requests wait for you to merge.", counted only once the
+      // Overview had listed the pull requests).
+      const open = (await memory.listPullRequests({ owner: "o", name: "site" }, { state: "open" }))
+        .map((p) => p.head.ref)
+        .sort();
+      expect(open).toContain("fr/docs-scaffold");
+      expect(open).toHaveLength(3);
+      expect(header).toBe(
+        "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.",
+      );
       expect(lastResult).toContain("This session left 1 reviewed pull request for you to merge.");
       expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);
       expect(calls()).toBe(0);
@@ -39570,7 +39634,19 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       // to merge, and 1 opens at your next Start once GitHub answers.' (108).
       // w8j-start-truth (W8i-ma-donecount): the kept one is not counted as waiting for you
       // (before: "Done: all 2 tasks. 2 pull requests wait for you on the Overview.").
-      const both = "Done: all 2 tasks. 1 pull request waits for you; 1 pull request opens later.";
+      // sk-carried-nc (W8j-fxpw-docslag): the first session's docs step opened the docs pull
+      // request, and it is counted as that session ends (before: counted only once the Overview
+      // listed the pull requests, so this line left it out). With the docs one named, the short
+      // form has no room for "1 pull request opens later"; the Overview's Next names the kept one
+      // (W8j-rvst-opensvague, kept on purpose). Before: "Done: all 2 tasks. 1 pull request waits
+      // for you; 1 pull request opens later."
+      const docsOpen = async () =>
+        (await memory.listPullRequests({ owner: "o", name: "site" }, { state: "open" })).map(
+          (p) => p.head.ref,
+        );
+      expect(await docsOpen()).toContain("fr/docs-scaffold");
+      const both =
+        "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,
@@ -39587,8 +39663,9 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       expect(await rows()).toBe(
         "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · waiting for you to merge",
       );
+      expect(await docsOpen()).toHaveLength(3);
       expect((await client.project(site.id)).statusLine).toMatchObject({
-        text: "Done: all 2 tasks. 2 pull requests wait for you to merge.",
+        text: "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.",
         action: overview,
       });
     } finally {
@@ -42316,11 +42393,14 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       await settleSessions(first.rt);
       await first.rt.close();
     }
-    // USD 40 spent on each day: CHF 50.00 at 1.25 (CHF 50.00 left of CHF 100.00); then USD 80 in
-    // all at 0.70 (CHF 56.00 at the day's rate: CHF 44.00 left).
+    // USD 40 spent on each day: CHF 50.00 at 1.25 (CHF 50.00 left of CHF 100.00); then USD 40 at
+    // 0.70, CHF 28.00 booked (CHF 22.00 left). sk-carried-nc (W8j-mg4-loglines): the first day's
+    // spend keeps the CHF 50.00 booked with it (ADR 0008 point 2), so the second day starts with
+    // CHF 50.00 left, and a budget is refused at the CHF left. Before: USD 80 in all at 0.70, CHF
+    // 56.00 at the day's rate (CHF 72.00 left before, CHF 44.00 after).
     const days = [
       { rate: 1.25, usd: 80_000_000, before: 100_000_000, left: "50.00", leftMicro: 50_000_000 },
-      { rate: 0.7, usd: 142_857_143, before: 72_000_000, left: "44.00", leftMicro: 44_000_000 },
+      { rate: 0.7, usd: 142_857_143, before: 50_000_000, left: "22.00", leftMicro: 22_000_000 },
     ];
     for (const { rate, usd, before, left, leftMicro } of days) {
       const day = await composeWithRolePlayer(
@@ -42468,8 +42548,10 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
   }, 180_000);
 
   // W8h-wf6-fakerate: the fake's twin is fake-drift-w8i.test.tsx 'CHF 100 set, then the rate
-  // moves to 1.25: ...' (the same figures and the same refusal, word for word).
-  it("the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent, started at 1.25: GET /me {USD 80, CHF 100}, CHF 53.13 left, and the same refusal the fake gives", async () => {
+  // moves to 1.25: ...' (the same figures and the same refusal, word for word). sk-carried-nc
+  // (W8j-mg4-loglines): the fake's month spend was booked at 0.80, so here too (CHF 30.00 booked,
+  // CHF 70.00 left at any rate). Before: spent at 1.25, CHF 53.13 left, as the fake said it.
+  it("the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent at 0.80, started at 1.25: GET /me {USD 80, CHF 100}, CHF 70.00 left, and the same refusal the fake gives", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-fake-"));
     homes.push(home);
     const first = await composeWithRolePlayer({}, overOf(home, {}));
@@ -42477,20 +42559,20 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
     try {
       projectId = await project(first.client);
       await setMonth(first.client, 100);
+      await spend(first.rt, 37_500_000, 0.8);
     } finally {
       await settleSessions(first.rt);
       await first.rt.close();
     }
     const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
     try {
-      await spend(day.rt, 37_500_000, 1.25);
       expect((await day.client.me()).monthlyCap).toEqual({
         usdMicro: 80_000_000,
         chfMicro: 100_000_000,
       });
       expect((await day.client.startCheck(projectId)).monthLeft).toEqual({
-        usdMicro: 42_500_000,
-        chfMicro: 53_125_000,
+        usdMicro: 56_000_000,
+        chfMicro: 70_000_000,
       });
       expect(
         await refusal(
@@ -42498,10 +42580,10 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
             agentId: day.rt.agent.id,
             projectId,
             trigger: "manual",
-            budgetUsdMicro: 50_000_000,
+            budgetUsdMicro: 56_010_000,
           }),
         ),
-      ).toBe(monthSaid("53.13"));
+      ).toBe(monthSaid("70.00"));
     } finally {
       await settleSessions(day.rt);
       await day.rt.close();
@@ -43288,17 +43370,39 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
       // The change log keeps the spoken word for voice; the Inbox never shows it as text.
       expect(confirmed.sentence).toMatch(/ Undo\.$/);
       const capLine = (confirmed.sentence ?? "").replace(/ Undo\.$/, "");
-      expect(capLine).toMatch(/^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/);
+      expect(capLine).toBe("Raised the monthly cap from CHF 150.00 to CHF 250.00.");
       // Before: '... to CHF 250.00. Undo.'
       expect(await line(cap.pendingId ?? "")).toBe(capLine);
       const answered = (await client.inbox(me.id)).requests.filter((r) => r.status !== "open");
       for (const r of answered) expect(r.outcome ?? "").not.toMatch(/\bUndo\b/);
+      // sk-carried-nc (W8j-rvpw-appliedcap, never cut: money): the line is what was stored. The
+      // cap is the CHF set (ADR 0008 point 2), kept beside its USD at the rate of the change
+      // (0.80 here: USD 312.50), and read back as that CHF with its USD at the day's rate.
+      const stored = await rt.store.human.mustGet(me.id);
+      expect(stored.notify_prefs.monthly_cap_chf_micro).toBe(250_000_000);
+      expect(stored.monthly_cap_usd_micro).toBe(312_500_000);
+      expect((await client.me()).monthlyCap).toEqual({
+        chfMicro: 250_000_000,
+        usdMicro: 312_500_000,
+      });
 
       await settleSessions(rt);
       await rt.close();
-      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      // Started again on a day a dollar costs CHF 1.25: the CHF set stays, its USD is that CHF at
+      // the new rate (USD 200.00), stored and read back, and the lines read as before.
+      ({ rt, client } = await composeWithRolePlayer(
+        {},
+        { ...persisted, env: { ...env, FORERUNNER_CHF_PER_USD: "1.25" } },
+      ));
       expect(await line(asked.pendingId ?? "")).toBe(budgetLine);
       expect(await line(cap.pendingId ?? "")).toBe(capLine);
+      expect((await client.me()).monthlyCap).toEqual({
+        chfMicro: 250_000_000,
+        usdMicro: 200_000_000,
+      });
+      const restored = await rt.store.human.mustGet(me.id);
+      expect(restored.notify_prefs.monthly_cap_chf_micro).toBe(250_000_000);
+      expect(restored.monthly_cap_usd_micro).toBe(200_000_000);
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -46547,7 +46651,7 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
     return { answer: (await res.json()) as { finishing: unknown }, health, ended };
   }
 
-  it("Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the next start records it merged", async () => {
+  it("Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the app's own record says merged before it ends and after the restart", async () => {
     const w = await world("quitmerge");
     let { rt, client } = await w.start();
     const held = holdMerges(w.gitHost);
@@ -46624,11 +46728,20 @@ describe("w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app an
       expect(q.ended).toEqual([{ afterRelease: true }]);
       expect((await w.gitHost.getPullRequest(w.repo, pr.number)).merged).toBe(true);
       expect((await q.health()).closing).toEqual({ finishing: null, line: null, quitNow: null });
-      // The record Quit's stop left waiting is settled by the next start from what GitHub says.
-      expect((await rt.store.mergeRecord.forTask(task.id))?.state).not.toBe("merging");
+      // sk-carried-nc (W8j-rvcr-mergequit, never cut): the app's own record says what GitHub
+      // answered before the process ends: merged, and the task's reason says so. Before, Quit's
+      // stop revoked the merge's token while GitHub merged, the merge's audit step threw
+      // "capability token revoked", and the record read "#N merges when its checks pass." with
+      // the task's reason "PR left open for you" until the next start's first watcher poll.
+      expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
+      expect((await client.task(task.id)).task.reason).toContain(`merged ${pr.htmlUrl} as `);
       await rt.close();
       ({ rt, client } = await w.start());
-      await rt.merge.retryWaiting();
+      // No retry by hand after the restart: what the person reads is the merge.
+      expect((await client.task(task.id)).task.reason).toContain(`merged ${pr.htmlUrl} as `);
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.map((r) => r.number),
+      ).not.toContain(pr.number);
       expect((await rt.store.mergeRecord.forTask(task.id))?.state).toBe("merged");
     } finally {
       held.restore();
@@ -46977,4 +47090,622 @@ describe("w8j-plain-words, wave 8: the monthly cap's card says Approve and Rejec
       await rt.close();
     }
   }, 120_000);
+});
+
+// sk-carried-nc, SK (W8j-rvcr-allowdefault, never cut: a money figure). The default plan
+// allowance was USD 50 said at the day's rate, so Settings read "CHF 62.50 a month (the default)"
+// at 1.25 and CHF 35.00 at 0.70: the default the person is offered changed with the rate. It is
+// CHF 40.00 at every rate now (ADR 0008 point 2, amended 2026-12-04), its USD built at the day's
+// rate, and it stays so after a restart.
+describe("sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("FORERUNNER_CHF_PER_USD=1.25: GET /settings/plan-allowance says CHF 40.00 (USD 32), the plan share is worked out on it, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-allow-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    const first = await composeWithRolePlayer({}, over);
+    try {
+      const view = await first.client.planAllowance();
+      expect(view).toMatchObject({
+        chfMonthly: 40,
+        usdMonthly: 32,
+        chfPerUsd: 1.25,
+        origin: "default",
+      });
+      expect(first.rt.billing.planAllowance.usdMicro).toBe(32_000_000);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const again = await composeWithRolePlayer({}, over);
+    try {
+      expect(await again.client.planAllowance()).toMatchObject({
+        chfMonthly: 40,
+        usdMonthly: 32,
+        origin: "default",
+      });
+      expect(again.rt.billing.planAllowance.usdMicro).toBe(32_000_000);
+    } finally {
+      await settleSessions(again.rt);
+      await again.rt.close();
+    }
+  });
+});
+
+// sk-carried-nc, SK (W8j-mg4-loglines, never cut: a money figure). ADR 0008 point 2: each ledger
+// entry keeps its CHF at the rate of its day, so what was spent never changes when the rate
+// moves. The session page's log lines, the task's spent figure, its runs in the drawer, the
+// project's spend, Costs, Settings' month on a credential and "Left this month" read the USD at
+// today's rate: a session booked at 1.25 read "Session over: 1 done. CHF 0.03." and "Critic
+// review ... CHF 0.02." there, and CHF 0.02 and CHF 0.01 at 0.70, beside a meter that kept CHF
+// 0.03. Every one of them reads the CHF booked now; a started line's estimate reads at the rate
+// its session's money was booked at (its start line's, when it booked nothing).
+describe("sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("a session booked at 1.25, read at 1.25 and after a restart at 0.70: every figure of what it spent says the same CHF", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-spent-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    let projectId = "";
+    let sessionId = "";
+    let quietId = "";
+    let taskId = "";
+    try {
+      const project = await first.client.createProject({ name: "Ledger", goal: "A page" });
+      projectId = project.id;
+      const task = await first.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the price page",
+        outcome: "price.md lists the prices",
+        acceptance_criteria: ["it lists the prices"],
+        status: "done",
+        priority: 5,
+        risk_tier: 1,
+        budget_usd_micro: 400_000,
+        reason: "done",
+      } as never);
+      taskId = task.id;
+      // An API key the person added (turned off, so nothing here runs on it): Settings' month
+      // figure is its own.
+      const key = await first.rt.store.billingSource.insert({
+        human_id: first.rt.human.id,
+        kind: "api_key",
+        label: "api_key",
+        credential_ref: "anthropic_api_key",
+        limits: {},
+        enabled: false,
+        priority: 1,
+      });
+      const sessionOf = (spent: number) =>
+        first.rt.store.session.insert({
+          agent_id: first.rt.agent.id,
+          project_id: project.id,
+          trigger: "manual",
+          plan: {},
+          // CHF 5.00 set at 1.25.
+          budget_cap_usd_micro: 4_000_000,
+          budget_cap_chf_micro: 5_000_000,
+          step_cap: 100,
+          spent_usd_micro: spent,
+          steps: 3,
+          status: "completed",
+          ended_at: "2026-12-04T09:05:00.000Z",
+          summary: "",
+          handoff: {},
+          runner: "pc",
+        } as never);
+      // Each start line as the runner writes it: the budget's CHF and its USD at 1.25.
+      const startLine = {
+        trigger: "manual",
+        budgetCapUsdMicro: 4_000_000,
+        budgetCapChfMicro: 5_000_000,
+        stepCap: 100,
+      };
+      const session = await sessionOf(28_000);
+      sessionId = session.id;
+      await first.rt.store.event.append(session.id, "session.started", startLine);
+      const run = await first.rt.store.run.insert({
+        session_id: session.id,
+        task_id: task.id,
+        specialist: "coder",
+        model: "fake",
+        cost_usd_micro: 12_000,
+      } as never);
+      // The work (USD 0.012) and its review (USD 0.016), booked at 1.25: CHF 0.015 and CHF 0.02.
+      for (const [usd, runId] of [
+        [12_000, run.id],
+        [16_000, null],
+      ] as const) {
+        await first.rt.store.costLedger.record({
+          human_id: first.rt.human.id,
+          agent_id: first.rt.agent.id,
+          project_id: project.id,
+          session_id: session.id,
+          task_id: task.id,
+          run_id: runId,
+          billing_source_id: key.id,
+          kind: "api",
+          usd_micro: usd,
+          chf_micro: Math.round(usd * 1.25),
+          rate_chf_per_usd: 1.25,
+          model: "fake",
+          occurred_at: first.rt.clock.nowIso(),
+        } as never);
+      }
+      const started = {
+        taskId: task.id,
+        title: task.title,
+        specialist: "coder",
+        estimateUsdMicro: 160_000,
+      };
+      await first.rt.store.event.append(session.id, "task.started", started);
+      await first.rt.store.event.append(session.id, "critic.review", {
+        taskId: task.id,
+        subject: "price page",
+        tier: 1,
+        verdict: "accept",
+        grade: 90,
+        findings: 0,
+        costUsdMicro: 16_000,
+      });
+      await first.rt.store.event.append(session.id, "session.ended", {
+        status: "completed",
+        completed: 1,
+        spentUsdMicro: 28_000,
+      });
+      // A session that booked nothing: its started line's estimate reads at its budget's rate.
+      const quiet = await sessionOf(0);
+      quietId = quiet.id;
+      await first.rt.store.event.append(quiet.id, "session.started", startLine);
+      await first.rt.store.event.append(quiet.id, "task.started", started);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const about = (lines: string[]) =>
+      lines.map((l) => l.match(/about CHF [\d.]+/)?.[0]).find(Boolean);
+    const read = async (client: DaemonClient) => {
+      const lines = (await client.sessionEvents(sessionId)).map((e) => e.text);
+      const spentTask = (await client.tasks(projectId)).find((t) => t.id === taskId)?.spent;
+      const costs = await client.costs({ projectId });
+      return {
+        review: lines.find((l) => l.startsWith("Critic review")),
+        ended: lines.find((l) => l.startsWith("Session over")),
+        estimate: about(lines),
+        quietEstimate: about((await client.sessionEvents(quietId)).map((e) => e.text)),
+        meter: (await client.session(sessionId)).spent.chfMicro,
+        task: spentTask?.chfMicro,
+        run: (await client.task(taskId)).runs.map((r) => r.cost.chfMicro),
+        project: (await client.project(projectId)).spend.chfMicro,
+        costs: [
+          costs.totals.chfMicro,
+          ...costs.byTask.map((b) => b.cost.chfMicro),
+          ...(costs.byCredential ?? []).map((b) => b.cost.chfMicro),
+        ],
+        monthOnKey: (await client.billingOrder()).sources.find((x) => x.kind === "api_key")
+          ?.monthSpent.chfMicro,
+        monthLeft: (await client.startCheck(projectId)).monthLeft?.chfMicro,
+      };
+    };
+    const booked = {
+      review:
+        "Critic review of the price page (a light review): accepted, grade 90, 0 findings, CHF 0.02.",
+      ended: "Session over: 1 done. CHF 0.04.",
+      estimate: "about CHF 0.20",
+      quietEstimate: "about CHF 0.20",
+      meter: 35_000,
+      task: 35_000,
+      run: [15_000],
+      project: 35_000,
+      costs: [35_000, 35_000, 35_000],
+      monthOnKey: 35_000,
+      // CHF 150.00 less the CHF 0.035 booked.
+      monthLeft: 149_965_000,
+    };
+    for (const rate of ["1.25", "0.70"]) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+      try {
+        expect(await read(at.client)).toEqual(booked);
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+});
+
+/**
+ * sk-carried-nc (W8j-rvpw-stalerealcase, never cut: a missing test of a false sentence; with
+ * W8j-rvpw-crashrunning's hard-crash case). W8j-fxcr-stalerun's run bar and Working now ("Not
+ * known now" while Forerunner's background service does not answer) had a fake-daemon case only.
+ * Here the window's own pieces run against the real daemon as `fr daemon --provider bench`
+ * composes it, on a home on disk: the UI's client, its store, its stream (polling, as a window
+ * whose live stream dropped) with the window's own connection handlers (`connectionHandlers`, as
+ * `AppProvider` passes them), and the words each place says (`lib/run-known.ts`, the run bar's
+ * heading, the Last result's lead). The stand-in holds the coder mid-task, so a session is in
+ * flight when the service stops: once by a hard kill (no Quit: the process is gone and nothing
+ * ended), once by Quit (`POST /shutdown`, then the process ends). While it does not answer, every
+ * place says "Not known now" or nothing; when Forerunner starts again on the same home, each reads
+ * the true state: the session ended, nothing runs.
+ */
+describe("sk-carried-nc: the service stops while a session runs; the window says what is known (W8j-rvpw-stalerealcase)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  const holds: Array<() => void> = [];
+  afterAll(async () => {
+    // Every held coder call goes on, so each runtime can end what it runs.
+    for (const release of holds) release();
+    for (const rt of open) {
+      await settleSessions(rt).catch(() => undefined);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
+  });
+
+  interface Forerunner {
+    rt: RuntimeApp;
+    token: string;
+    request(req: Request): Promise<Response>;
+    /** Lets this Forerunner's held coder calls go on. */
+    release(): void;
+  }
+
+  /** Forerunner on `home`; the coder's calls wait until the case lets them go. */
+  async function startForerunner(home: string): Promise<Forerunner> {
+    const model = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(home, "model-calls.jsonl") }),
+      ),
+    );
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    holds.push(release);
+    const stream = model.stream.bind(model);
+    model.stream = (req) =>
+      detectRole(req).role === "specialist"
+        ? (async function* () {
+            await gate;
+            yield* stream(req);
+          })()
+        : stream(req);
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock: new ShiftedClock("2026-03-05T08:00:00Z"),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: model,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+    });
+    open.push(rt);
+    const { app, token } = createDaemonApp(rt, { onShutdown: () => undefined });
+    return { rt, token, release, request: (req) => Promise.resolve(app.request(req)) };
+  }
+
+  const config = {
+    baseUrl: "http://daemon.test",
+    token: "set-per-daemon",
+    source: "env" as const,
+    installId: null,
+    platform: null,
+    shellVersion: null,
+  };
+
+  it("a hard kill, then Forerunner again; Quit, then Forerunner again: never 'runs' while it does not answer, the truth after", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-stale-run-"));
+    homes.push(home);
+    // The window's client, to whichever Forerunner answers now; none: the request fails as a
+    // browser's does when nothing listens on the port.
+    const live: { now: Forerunner | null } = { now: await startForerunner(home) };
+    const client = createClient(config, async (input, init) => {
+      const daemon = live.now;
+      if (!daemon) throw new TypeError("fetch failed");
+      const req = new Request(input, init);
+      req.headers.set("authorization", `Bearer ${daemon.token}`);
+      return daemon.request(req);
+    });
+    const project = await client.createProject({ name: "Club site", goal: "A note" });
+    for (const title of ["Write the club motto", "Write the club rules"])
+      await client.createTask(project.id, {
+        title,
+        outcome: `${title} is written`,
+        acceptanceCriteria: ["it is written"],
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+        specialist: "coder",
+        riskTier: 0,
+      });
+    const agentId = (await client.agents())[0]?.id ?? "";
+
+    // The window: its store, bootstrapped, and its stream with the window's own handlers.
+    const store = createStore(config, memoryStorage());
+    expect(await bootstrapStore(client, store)).toBe(true);
+    const me = store.getState().me;
+    if (!me) throw new Error("no /me");
+    const sub = subscribeDaemonEvents(
+      client,
+      me.id,
+      {
+        onEvent: (event) => {
+          if (event.event !== "run.changed") return;
+          store.dispatch({ type: "running", running: event.data });
+          void refreshProjects(client, store).catch(() => {});
+        },
+        ...connectionHandlers(client, store),
+      },
+      { pollIntervalMs: 50 },
+    );
+
+    /**
+     * What the window says now, from what it read while the service answered (a page keeps the
+     * last Last result, Next and Tasks it read): each place in its own words.
+     */
+    const read = {
+      summary: await client.projectSummary(project.id),
+      tasks: await client.tasks(project.id),
+    };
+    const reread = async () => {
+      read.summary = await client.projectSummary(project.id);
+      read.tasks = await client.tasks(project.id);
+    };
+    const says = (state: UiState) => {
+      const known = runKnownOf(state);
+      const card = state.projects.find((p) => p.id === project.id);
+      const running = state.running.filter((r) => r.projectId === project.id);
+      return {
+        pill: state.connection.status,
+        bar: running.length === 0 ? null : known ? running.map((r) => r.what) : RUN_NOT_KNOWN,
+        workingNow: running.length === 0 ? null : workingNowHeading(running, known),
+        header: card?.statusLine ? (statusLineNow(card.statusLine, known)?.text ?? null) : null,
+        button: card?.working ? openSessionLabel(card.working, known) : "Start session",
+        lastResult: read.summary.lastSession
+          ? "the last session's result"
+          : card?.working
+            ? `${firstSessionLead(card.working, running, known)}: Open the session`
+            : "No session yet.",
+        next: (read.summary.next ?? read.summary.nextSteps).map((l) => nextLineNow(l, known)),
+        tasks: read.tasks.map((t) => displayNow(displayOf(t), known).label),
+      };
+    };
+
+    const works = async (sessionId: string) => {
+      await eventually(
+        async () => {
+          const card = store.getState().projects.find((p) => p.id === project.id);
+          return (
+            card?.working?.sessionId === sessionId &&
+            store.getState().running.some((r) => r.sessionId === sessionId && r.state === "working")
+          );
+        },
+        "the window to read the session working (20 s)",
+        async () => JSON.stringify(says(store.getState())),
+        20_000,
+      );
+      await reread();
+      const now = says(store.getState());
+      expect(now.pill).toBe("connected");
+      expect(now.bar?.[0]).toMatch(/^the coder works on "Write the club (motto|rules)"$/);
+      expect(now.workingNow).toBe("Working now");
+      expect(now.header).toMatch(
+        /^The coder works on "Write the club (motto|rules)" \(\d of 2 done\)$/,
+      );
+      expect(now.button).toBe("Open running session");
+      expect(now.next.some((l) => /": Running$/.test(l))).toBe(true);
+      expect(now.tasks).toContain("Running");
+      return now;
+    };
+
+    const notKnown = async () => {
+      await eventually(
+        async () => store.getState().connection.status === "disconnected",
+        "the window to say not connected (10 s)",
+        async () => store.getState().connection.status,
+        10_000,
+      );
+      const now = says(store.getState());
+      // The run bar keeps the last entry under its one line; Working now says "Last known".
+      expect(now.bar).toBe("Not known now: Forerunner's background service does not answer.");
+      expect(now.workingNow).toBe("Last known");
+      // W8j-rvpw-crashrunning: the header says nothing of a run, its button opens the session
+      // without saying it runs, Last result and Next say what the bar says, and so does the row.
+      expect(now.header).toBeNull();
+      expect(now.button).toBe("Open the session");
+      expect(now.next.some((l) => /": not known now$/.test(l))).toBe(true);
+      expect(now.tasks).toContain("Not known now");
+      expect(JSON.stringify(now)).not.toMatch(/Running|works on|Open running session/);
+      return now;
+    };
+
+    const truth = async (endedId: string) => {
+      await eventually(
+        async () => {
+          const state = store.getState();
+          const card = state.projects.find((p) => p.id === project.id);
+          return (
+            state.connection.status === "connected" &&
+            !card?.working &&
+            !state.running.some((r) => r.projectId === project.id)
+          );
+        },
+        "the window to read the true state once Forerunner answers (20 s)",
+        async () => JSON.stringify(says(store.getState())),
+        20_000,
+      );
+      // The page reads Last result, Next and Tasks again when the project's line changes.
+      await reread();
+      const now = says(store.getState());
+      expect(now.bar).toBeNull();
+      expect(now.workingNow).toBeNull();
+      expect(now.button).toBe("Start session");
+      expect(now.lastResult).toBe("the last session's result");
+      expect(JSON.stringify(now)).not.toMatch(/Running|works on|Not known now|not known now/);
+      expect((await client.session(endedId)).status).not.toBe("running");
+    };
+
+    try {
+      const firstStart = await client.startSession({ agentId, projectId: project.id });
+      expect(firstStart.result, JSON.stringify(firstStart)).toBe("started");
+      const first = firstStart.session?.id ?? "";
+      const before = await works(first);
+      // The project's first session: the Last result leads with it.
+      expect(before.lastResult).toBe("Running now: Open the session");
+
+      // A hard kill (no Quit): the process is gone with its session mid-task.
+      live.now = null;
+      const killed = await notKnown();
+      expect(killed.lastResult).toBe("Not known now: Open the session");
+
+      // Forerunner starts again on the same home; its recovery ends what the kill left.
+      live.now = await startForerunner(home);
+      await truth(first);
+
+      // A second session, then Quit as the shell's Quit asks, and the process ends.
+      const secondStart = await client.startSession({ agentId, projectId: project.id });
+      expect(secondStart.result, JSON.stringify(secondStart)).toBe("started");
+      const second = secondStart.session?.id ?? "";
+      await works(second);
+      const quitting = live.now;
+      const quit = await quitting.request(
+        new Request("http://daemon.test/shutdown", {
+          method: "POST",
+          headers: { authorization: `Bearer ${quitting.token}` },
+        }),
+      );
+      expect(quit.status).toBe(202);
+      live.now = null;
+      await notKnown();
+      quitting.release();
+      await settleSessions(quitting.rt);
+      await quitting.rt.close();
+
+      live.now = await startForerunner(home);
+      await truth(second);
+    } finally {
+      sub.close();
+    }
+  }, 180_000);
+});
+
+/**
+ * sk-carried-nc (W8j-fxpw-docslag, never cut: a wrong count). Right after a session ended, the
+ * header's Done line left the docs pull request out ("5 pull requests wait for you to merge.")
+ * and about a minute later said it ("5 pull requests and the docs one wait ..."): the docs count
+ * is the last listing's (`docsWaiting`), and nothing listed the pull requests until the
+ * Overview's next read. The session's end now reads them again after its docs step, before
+ * `session.ended` (`docsSettled`), so the Done line the person reads as the session ends counts
+ * the docs pull request. Before: 0 docs pull requests at `session.ended`, and "Done: all 1 task. 1
+ * pull request waits for you to merge." until something listed them.
+ */
+describe("sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("at session.ended the docs pull request is counted, and GET /projects/:id says it with no listing read first", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-sk-docslag-"));
+    homes.push(work);
+    const bare = join(work, "docslag.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(work, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(work, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "docslag" };
+    await host.createRepo({ ...repo, private: true, cloneUrl: bare });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Site",
+        goal: "A small site",
+        repos: ["o/docslag"],
+      });
+      const title = "Write the about page in about.md";
+      await client.createTask(project.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // What the header counts at the moment the session says it ended, and the header the
+      // person's window reads on that event (it reads the project again then).
+      const atEnd: { docs: number; header: Promise<string | undefined> }[] = [];
+      const onSession = (e: { type?: string; projectId?: string | null }) => {
+        if (e.type !== "session.ended" || e.projectId !== project.id) return;
+        atEnd.push({
+          docs: rt.pullRequests.docsWaiting(project.id),
+          header: client.project(project.id).then((p) => p.statusLine?.text),
+        });
+      };
+      rt.events.on("session", onSession);
+      try {
+        const started = await client.startSession({ agentId, projectId: project.id });
+        await eventually(
+          async () => (await client.session(started.session?.id ?? "")).status !== "running",
+          "the session to end",
+          async () =>
+            (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+          60_000,
+        );
+        await settleSessions(rt);
+      } finally {
+        rt.events.off("session", onSession);
+      }
+      // The docs pull request is open on GitHub beside the task's.
+      const refs = (await host.listPullRequests(repo, { state: "open" })).map((p) => p.head.ref);
+      expect(refs).toContain("fr/docs-scaffold");
+      expect(refs).toHaveLength(2);
+      const header = "Done: all 1 task. 1 pull request and the docs one wait for you to merge.";
+      expect(atEnd).toHaveLength(1);
+      // Before: 0, and the header without the docs pull request.
+      expect(atEnd[0]?.docs).toBe(1);
+      expect(await atEnd[0]?.header).toBe(header);
+      // Read again now, still with no listing of the pull requests: the same line.
+      expect((await client.project(project.id)).statusLine?.text).toBe(header);
+      expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
+        header,
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
 });

@@ -85,6 +85,11 @@ export interface PlanUsage {
   share: number | null;
   /** This month's "subscription" rows for the source, API-equivalent usd_micro. */
   monthUsdMicro: number;
+  /**
+   * sk-carried-nc (W8j-mg4-loglines): the same rows' CHF as booked (each at its own day's rate),
+   * when the month has any; what the person reads as spent this month.
+   */
+  monthChfMicro?: number;
   /** The plan's allowance (`limits.planUsdMicro`); null when the source does not say. */
   allowanceUsdMicro: number | null;
   /** The share at which the caps stop subscription work (`limits.planShareCap` or the policy's). */

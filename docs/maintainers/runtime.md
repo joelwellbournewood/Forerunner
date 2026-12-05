@@ -516,8 +516,8 @@ skipped `unavailable`, so a subscription at its cap and an API key at its limit 
 `ComposeOptions.billing.planUsdMonthly`, `FORERUNNER_PLAN_USD_MONTHLY`, `config.json`'s
 `subscription.planChfMonthly` at the day's rate (what Settings, the setup question or
 `fr setup --plan-chf-monthly` kept), else its `subscription.planUsdMonthly` (an operator's
-`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_USD_MONTHLY`
-(USD 50), so the caps' plan level always exists; a human-set value updates the row at the next
+`fr setup --plan-usd-monthly`, or an earlier version's), else `DEFAULT_PLAN_CHF_MONTHLY`
+(CHF 40.00, its USD at the day's rate: sk-carried-nc), so the caps' plan level always exists; a human-set value updates the row at the next
 compose, the default only fills a row that has none; `RuntimeApp.billing.planAllowance` and the
 compose log say which applies (`describePlanAllowance`). `RuntimeApp.billingSourceId` is the
 loop paths' default source (the key when there is one); their calls are booked to the source
@@ -830,8 +830,8 @@ order are the GitHub token, the Anthropic API key, the subscription token
 (`--subscription-token`, `FORERUNNER_SUBSCRIPTION_TOKEN`; skipped when the Anthropic step
 already stored a `sk-ant-oat…` token; format-checked only, no request, ADR 0044) and, once a
 subscription source exists, the plan allowance (w8j-carried-rest, W8j-chf-setupallowance: the
-question asks "Enter an amount of CHF" with the default in CHF at the run's rate,
-`planAllowanceQuestion(chfPerUsd)`, and takes "160", "160,50" or "CHF 160",
+question asks "Enter an amount of CHF" with the default, CHF 40.00 a month at every rate,
+`planAllowanceQuestion()`, and takes "160", "160,50" or "CHF 160",
 `parsePlanChfMonthly`; `--plan-chf-monthly` the same; both kept as the CHF typed,
 `subscription.planChfMonthly`, with `planUsdMonthly` its USD at FORERUNNER_CHF_PER_USD or 0.80,
 `chfPerUsdOfEnv`, as a Settings save keeps them; `--plan-usd-monthly` and
@@ -12555,6 +12555,22 @@ said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon.test.
 FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
 start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).
 
+The phone's plan card (sk-carried-nc W8j-pm5-phoneplan, 2026-12-04, never cut): the phone reads
+the card from the state service, which has no registry, credentials or learned estimates. When
+the intake files a plan card it keeps each task's figure on it as GET /inbox prices it then
+(`change_card.plan_figures`, task key to micro-USD; `IntakeDeps.planFigures`, wired in compose.ts
+to `planTaskViews` over `planEstimateUsdMicro` with the brief's GitHub sections, the same call
+server.ts makes; `planFiguresOf` leaves out the person's tasks and tasks with no figure). A
+failure keeps none. `storedPlanTaskViews(row, chfPerUsd)` (daemon/plan-tasks.ts) is that card's
+`planTasks` for such a reader: each task's kept figure (0 for the person's questions) with its
+CHF at the reader's rate, who the plan names, and nothing of where it runs or of notes (null). A
+card with no kept figures (filed before) gives null, as an older service. The desktop keeps
+pricing the card now (`planTaskViews`); the two differ only once a task closes between the
+filing and the reading and the learned estimates move. Tests: real-daemon.test.ts
+"sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's
+figure and the total the desktop's card says" (the stand-in's plan: the service view's
+`planTasks` estimates, rows and total equal GET /inbox's; before, the view had no `planTasks`).
+
 ### The stopped bar's kept sentence says what Continue does (W8g-sm2-monthkept, never cut)
 
 `monthKeptAtSentence` (daemon/start-words.ts, `GET /kill`'s `monthPause` for a stopped project
@@ -12952,6 +12968,20 @@ reads that count at once. Tests: project-status.test.ts "w8i-redo-minor-a, wave 
 within 80 characters" (exact text; every mix up to 99 tasks within 80 with a noun on every count);
 real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
 screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
+
+sk-carried-nc (2026-12-04, W8j-fxpw-docslag, never cut: a wrong count): the listing was read only
+when the Overview asked for it, so right after a session ended the header left out a docs pull
+request no listing had seen yet ("5 pull requests wait for you to merge.", then about a minute
+later "5 pull requests and the docs one wait ..."). The session's end now reads the project's pull
+requests again after its docs step (the status write and the guide refresh) and before
+`session.ended`: the runner's `docsSettled(projectId)` dep, which compose wires to `recountDocs`
+(`pullRequests.view(project)`; the listing keeps the count and tells the screens when it changed).
+A guide refresh outside a session (the status issue's state or its switch) that changed the guide
+counts the same way. One listing read per session end of a project with a repository; a failure
+only logs. Test: real-daemon.test.ts "sk-carried-nc: the Done line counts the docs pull request as
+the session ends" (at `session.ended` the count is 1 and `GET /projects/:id` says "Done: all 1
+task. 1 pull request and the docs one wait for you to merge." with no listing read first; before,
+0 and the line without the docs pull request).
 
 w8j-start-truth (2026-12-04, W8i-ma-donecount, never cut: a count that is not true): the one count
 sentence counted the pull requests that had not opened yet (`PR_WAITS_LABEL`,
@@ -14126,6 +14156,32 @@ the session result's `workBudgetChfMicro` (runner.ts) when the session has a CHF
 8.00 at 0.70 gave a work budget of CHF 6_399_999 micro (the floored USD turned back). The USD the
 work may use is unchanged. Test: real-daemon.test.ts "GET start-check at %s with CHF %i".
 
+sk-carried-nc (2026-12-04, W8j-rvpw-floorpaths, never cut: money): every Start reader goes through
+that one CHF-first check, `startCheckNow(projectId, usd?, chf?)`. Before, only the dialog's route
+passed the CHF; chat's refusal check (`startBlocked`, through the start gate), its larger-task
+warning (`startWarning`, which built its own check with fewer deps), the start gate's
+`deps.startCheck` (every start: POST /sessions, chat, the phone, Approve and start, Continue), the
+kept start's reader (`startKeptWhen`) and POST /sessions' "Use API key" path asked with the USD
+only, so their sentences turned the floored USD back (CHF 6_399_999 micro for CHF 8.00 at 0.70).
+The CHF set now goes with the USD: `CommandPorts.startBlocked` takes `opts.budgetChfMicro`,
+`startWarning` and `keepStart` a third `budgetChfMicro` (chat's `StartPlan.budgetChf`, the CHF
+typed or the project's), `StartGateDeps.startCheck` a third `budgetChfMicro` (the request's), and
+chat's `startSession` request carries `budgetChfMicro` as POST /sessions does, so the session runs
+on the CHF set (`startBudgetAt`) and a kept chat start keeps that CHF, not the USD turned back.
+Test: packages/runtime/test/start-check-chf-readers.test.ts (composed at 0.70, the module's
+`startCheck` wrapped to record each check a reader reads: the dialog, chat with CHF 8 and with
+the default, the gate, POST /sessions and its "Use API key" path each read exactly 6_400_000 and
+4_000_000 micro-CHF; before, the readers other than the dialog read none and fell back to the USD).
+
+sk-carried-nc (2026-12-04, W8j-rvpw-appliedcap, never cut: money, test only): the case that
+reads the Inbox line of a confirmed monthly cap ("Raised the monthly cap from CHF 150.00 to CHF
+250.00.") now also reads what was stored, so the line and the cap cannot drift apart: the human
+row's `notify_prefs.monthly_cap_chf_micro` is the CHF set and `monthly_cap_usd_micro` its USD at
+the rate of the change (USD 312.50 at 0.80), and GET /me's `monthlyCap` says both. Started again
+at 1.25, the CHF set stays and its USD is built again at that rate (USD 200.00, stored by
+`monthlyCapAtStart` and read back), per ADR 0008 point 2. Test: real-daemon.test.ts "a change
+whose sentence ends in Undo ...".
+
 **A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
 cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event's missing
 `budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the
@@ -14167,3 +14223,64 @@ two-option words of `acceptsAnswer`. The phone, which now reads the daemon's `re
 the same buttons. Test: real-daemon.test.ts "w8j-plain-words, wave 8: the monthly cap's card says
 Approve and Reject" (`budget.set` month 250 from Settings: the buttons and lines; Approve raises
 the cap; a second at 400 answered Reject says "You said no; nothing changed.").
+
+## sk-carried-nc (SK, 2026-12-04): W8j leftovers, never-cut items first
+
+**A merge GitHub made while Quit or Stop all ran is recorded merged (W8j-rvcr-mergequit).** Quit
+(`POST /shutdown`) runs `kill.stop("all")`, which revokes every token, then waits for the merge
+it counts (`finishing: "merge"`). The merge's own token (`ReviewedPrMerge.ownToken`) was revoked
+while GitHub merged, so `hooks.afterToolCall` threw "capability token revoked" after GitHub had
+answered, `mergeApproved` moved the record to `waiting_checks` ("#N merges when its checks
+pass.") and the task's reason stayed "PR left open for you" until the next start's first watcher
+poll. `afterToolCall(ctx, tool, input, result, { answered: true })` now books the audit row of a
+call whose effect is already outside whatever the token's state (the signature is still checked,
+as `afterModelCall`'s `afterStop` does for a late model call, R-lateusage), and the merge's
+`call` passes it, so the record and the task's reason say what GitHub answered before the
+process ends. Without `answered` a stopped token throws as before. `DaemonHooks.afterToolCall`
+(compose.ts) passes the option through. Tests: real-daemon.test.ts "w8j-carried-rest, wave 8:
+Quit waits for a Merge pressed in the app" (the record and `client.task` reason read merged before
+the process ends and after the restart, with no `retryWaiting` by hand) and hooks.test.ts
+"sk-carried-nc, SK: afterToolCall books an answered call".
+
+**W8j-rvcr-allowdefault, W8j-rvcr-allowformat (never cut: a money figure).** The plan
+allowance's default was `DEFAULT_PLAN_USD_MONTHLY` (USD 50) said at the day's rate, so Settings
+and the setup question offered CHF 62.50 at 1.25 and CHF 35.00 at 0.70. `setup/plan-allowance.ts`
+now has `DEFAULT_PLAN_CHF_MONTHLY` (40): `resolvePlanAllowance(candidates, chfPerUsd)` builds the
+default with `planAllowanceOfChf` at the rate given (compose passes `lastRate`, the Settings
+route its view's rate, the wizard and `wiring/billing-pick.ts` `chfPerUsdOfEnv`), so the seeded
+row keeps `planChfMicro` and the store rebuilds its USD each day. `isEarlierDefault(limits)` (USD
+50, no CHF) marks a row an earlier version seeded with the old default; `billing-pick` does not
+count it as the row's own value, so it gets the CHF default. `chfAMonth(chfMicro)` ("CHF 160.00 a
+month") is the one way the question (`planAllowanceQuestion()`, no rate argument now), the
+accepted and refused summaries and `describePlanAllowance` say an allowance; Settings already
+says it the same way. `DEFAULT_PLAN_USD_MONTHLY` stays for `isEarlierDefault` only. The tests are
+the sk-carried-nc describes in `test/plan-allowance-route.test.ts` and `apps/ui/test/real-daemon.test.ts`.
+
+**W8j-mg4-loglines (never cut: a money figure).** ADR 0008 point 2 (amendment of 2026-12-04,
+sk-carried-nc): a figure of what was spent reads the CHF booked with it, never the USD at today's
+rate. `views.ts` has `bookedMoney(sum, rate)` (a ledger sum's `chf_micro` when it has entries;
+the USD at `rate` without any), `bookedRate(sum, rate)` (the sum's CHF over its USD) and
+`bookedRates(store, sessionIds, rate)` (one lookup per session, one query per 500). Readers:
+`projectView` spend, `taskView` spent (`spentChfMicro` beside `spentUsdMicro`, from `byTaskOf`'s
+CHF in `projectTaskViews`), `costView` (totals, buckets, by task and by credential at
+`bookedMoney`, by specialist at the window's `bookedRate`), the task drawer's runs
+(`task-display.ts` `sessionRatesOf`, a copy because task-display may not import views) and
+`GET /projects/:id/runs` (`bookedRates`), `sessionLeftMoney(s, rate, spentChfMicro)` (the
+Continue sentence and the credential wait), `PlanUsage.monthChfMicro` (billing-pick
+`planUsageOf`) for Settings' `monthSpent`, `StartGate.monthLeftMoney` for the start check's
+`monthLeft` and the month sentences (`leftWords` in `start-gate.ts`; `startMissedNow` takes
+`leftChfMicro`). The session page's lines (`GET /sessions/:id/events` and its SSE frames) read at
+`bookedRateOf(sessionId)`: the session's booked rate, else the rate its `session.started` line
+stored (`budgetCapChfMicro` over `budgetCapUsdMicro`), else today's. Stored text (a summary, an
+Update already sent) is never rewritten. Test: real-daemon.test.ts "sk-carried-nc, SK: what was
+spent reads the CHF booked with it at every later rate" (on the base it read CHF 0.02, 0.01,
+0.11, 8400, 19600 and 149980400 at 0.70).
+
+The start gate's refusals compare with the same figure: `monthLeftUsdMicro` is
+`monthLeftMoney().usdMicro`, the CHF left (the CHF set less the CHF booked) at today's rate, so a
+session budget is refused exactly above the "Left this month" the check shows. Before, the USD
+left was the cap's USD at today's rate less the USD spent: CHF 100 set, USD 37.50 spent at 0.80
+and read at 1.25 showed CHF 70.00 left but refused every budget above CHF 53.13. Tests:
+real-daemon.test.ts "W8i-chf-anchor" cases (USD 40 at 1.25 then USD 40 at 0.70: CHF 22.00 left,
+was CHF 44.00; the fake's month figures at 1.25: CHF 70.00 left, USD 56) and
+fake-drift-w8i.test.tsx "CHF 100 set, then the rate moves to 1.25".

@@ -166,7 +166,7 @@ them in Settings.
 subscription allowance** and enter, in CHF a month, how much API-equivalent use your plan
 covers. Claude does not tell Forerunner how much of your plan it has used, so Forerunner
 estimates it against this amount and stops subscription work at 95% of it (an API key takes
-over when one is saved). The default is USD 50 (about CHF 40), low on purpose: a Max plan
+over when one is saved). The default is CHF 40.00 a month, low on purpose: a Max plan
 covers much more, and with the default its work stops early. `fr setup` from a source checkout
 asks the same question in CHF (or takes `--plan-chf-monthly 160`) and keeps the CHF you type, so
 it reads the same in Settings whatever the exchange rate. `--plan-usd-monthly` and the

@@ -488,7 +488,17 @@ export class EnforcementHooks {
     };
   }
 
-  /** After a tool call: redact secrets, wrap untrusted output, audit. */
+  /**
+   * After a tool call: redact secrets, wrap untrusted output, audit.
+   *
+   * `opts.answered` (sk-carried-nc, W8j-rvcr-mergequit): the call's effect is already outside
+   * and its caller records it from the answer (a merge GitHub made). Its audit row is booked
+   * whatever the token's state, as a model call that answered after a stop is booked
+   * (R-lateusage); the token's signature is still checked. Without it a stopped or expired token
+   * throws as before, so a run learns it is stopped. Before, Quit's stop revoked a merge's token
+   * while GitHub merged, this threw "capability token revoked", and the merge's record said
+   * "#N merges when its checks pass." of a pull request GitHub had merged.
+   */
   async afterToolCall(
     ctx: RunContext,
     tool: ToolSpec,
@@ -499,8 +509,11 @@ export class EnforcementHooks {
       untrusted?: { source: import("../injection/scan.ts").ContentSource; origin?: string };
       costUsdMicro?: number;
     },
+    opts: { answered?: boolean } = {},
   ): Promise<{ content: string; report: InjectionReport | null }> {
-    const claims = this.deps.tokens.verify(ctx.token, this.deps.clock.now());
+    const claims = opts.answered
+      ? this.deps.tokens.authentic(ctx.token)
+      : this.deps.tokens.verify(ctx.token, this.deps.clock.now());
     let content = this.deps.secrets.redact(result.content);
     let report: InjectionReport | null = null;
     if (result.untrusted) {

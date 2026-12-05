@@ -84,6 +84,7 @@ import {
   REVIEW_VERDICTS,
   type ReviewVerdict,
   type StateStore,
+  type TaskRow,
 } from "@forerunner/state";
 import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import {
@@ -119,7 +120,7 @@ import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcem
 import { KillSwitch } from "../enforcement/killswitch.ts";
 import type { CapDecision, CapScope, CapsBilling, CapsPort } from "../enforcement/ports.ts";
 import { TokenIssuer } from "../enforcement/token.ts";
-import { EstimateModel, githubSectionsTokens } from "../estimates/model.ts";
+import { EstimateModel, githubSectionsTokens, planEstimateUsdMicro } from "../estimates/model.ts";
 import { HumanRequestExtensionApprovals } from "../extensions/approvals.ts";
 import { catalogUrlFromEnv, ExtensionCatalog, loadBuiltinCatalog } from "../extensions/catalog.ts";
 import { ExtensionGate, GatedEnforcementHooks } from "../extensions/gate.ts";
@@ -507,6 +508,7 @@ import {
 } from "./identity.ts";
 import { type JoinDeps, joinRefusal, togetherJoinRefusal } from "./join-preview.ts";
 import { oversizedWarning } from "./oversize-view.ts";
+import { planFiguresOf, planTaskViews } from "./plan-tasks.ts";
 import { isIntakeSession } from "./project-status.ts";
 import { ProjectPullRequests } from "./pull-requests.ts";
 import { changeNotAppliedWords } from "./request-words.ts";
@@ -2172,14 +2174,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       return null;
     },
   );
-  let planAllowance = resolvePlanAllowance([
-    { value: opts.billing?.planUsdMonthly, origin: "option" },
-    { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
-    configPlanAllowance(
-      filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
-      lastRate,
-    ),
-  ]);
+  // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF, its USD at the day's rate.
+  let planAllowance = resolvePlanAllowance(
+    [
+      { value: opts.billing?.planUsdMonthly, origin: "option" },
+      { value: env[PLAN_USD_MONTHLY_ENV], origin: "env" },
+      configPlanAllowance(
+        filledPlanChf && opts.config === undefined ? filledPlanChf : config?.subscription,
+        lastRate,
+      ),
+    ],
+    lastRate,
+  );
   const billingRows = await seedBillingSources({
     store,
     vault,
@@ -3331,7 +3337,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     onStateChange: (projectId) => {
       const p = (async () => {
         const project = await store.project.get(projectId);
-        if (project) await docs.refreshGuide(project);
+        if (!project) return;
+        // sk-carried-nc (W8j-fxpw-docslag): a guide that went to a docs pull request is counted.
+        if ((await docs.refreshGuide(project)).changed) await recountDocs(projectId);
       })().catch((e: unknown) =>
         logger.warn("repository guide not refreshed", { projectId, error: errorMessage(e) }),
       );
@@ -3489,6 +3497,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       merged: (p, n) => takeOut.merged(p, n),
     },
   });
+  /**
+   * sk-carried-nc (W8j-fxpw-docslag, never cut: a wrong count): the project's pull requests read
+   * again after Forerunner's own docs work may have opened or updated its docs pull request (a
+   * session's docs step, a guide refresh), so the header's "and the docs one" counts it now: the
+   * listing keeps the count (`docsWaiting`) and tells the screens when it changed
+   * (`docsCounted`). Before, the count waited for the Overview's next listing, about a minute
+   * after the session ended on the bench. A project without a repository reads nothing.
+   */
+  const recountDocs = async (projectId: string): Promise<void> => {
+    const project = await store.project.get(projectId);
+    if (project) await pullRequests.view(project);
+  };
   // merged-actions: "Take this work out" on a merged task (POST /tasks/:id/take-out): a branch
   // from main that reverts its merge by the way it was merged, with a pull request that names
   // the tasks that built on it; the PR executor does the git, in a clone of its own.
@@ -3671,6 +3691,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     critic,
     memory,
     docs,
+    // sk-carried-nc (W8j-fxpw-docslag): after the session's docs step, before `session.ended`.
+    docsSettled: (projectId) => recountDocs(projectId),
     statusBoard,
     // w8-status-read (W8-read-1, -2, -4, -5, -7): the status issue and the merged pull requests
     // read at the session's start and before every task, with the configured host and token only
@@ -3777,6 +3799,26 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     projectCeiling: (settings) => criticSettingsOf(settings).ceiling,
     billingSourceId,
     modelConfig: () => modelConfig.get(),
+    // sk-carried-nc (W8j-pm5-phoneplan): each task's figure as GET /inbox prices the card (the
+    // learned estimate with the brief's GitHub sections), kept on the card for the phone, whose
+    // state service has no learned estimates.
+    planFigures: async (card, project) => {
+      await refreshEstimates();
+      return planFiguresOf(
+        await planTaskViews(
+          { change_card: card, project_id: project.id, status: "open" },
+          {
+            has: () => true,
+            forTask: async () => null,
+            estimate: {
+              project,
+              of: (t) =>
+                planEstimateUsdMicro(estimates, t as TaskRow, null, githubTokensNow(project.id)),
+            },
+          },
+        ),
+      );
+    },
     prompt: registry.principals.get("project-manager")?.prompt,
     maxEffort: registry.principals.get("project-manager")?.max_effort,
     promptVersion: registry.principals.get("project-manager")?.promptVersion,
@@ -5367,12 +5409,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
     // w8i-carried-minor (W8i-tc-estlag): whether a kept start has work, as the dialog reads it.
-    await refreshEstimates();
-    const check = await startCheck(
-      { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
-      project.id,
-      sessionCapNow(project.settings),
-    );
+    // sk-carried-nc (W8j-rvpw-floorpaths): through the dialog's own check (`startCheckNow`).
+    const check = await startCheckNow(project.id);
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const when = w.startLabel.replace(/^Start /, "");
     return /^(at|on) \S/.test(when) ? when : null;
@@ -5955,7 +5993,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     agentId: agent.id,
     chfPerUsd,
     wakeLimitWaits,
-    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    // sk-carried-nc (W8j-rvpw-floorpaths): with the CHF set, the one CHF-first check.
+    startCheck: (projectId, budgetUsdMicro, budgetChfMicro) =>
+      startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
     sessionCapOf: (project) => sessionCapNow(project.settings),
     refusedCredential: (projectId, o) => refusedStart(projectId, o),
     continuations,
@@ -6154,7 +6194,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         let passed: Awaited<ReturnType<StartGate["check"]>>;
         try {
           passed = await startGateNow().check(
-            { agentId: agent.id, projectId, budgetUsdMicro },
+            {
+              agentId: agent.id,
+              projectId,
+              budgetUsdMicro,
+              // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set goes with its USD.
+              ...(opts?.budgetChfMicro ? { budgetChfMicro: opts.budgetChfMicro } : {}),
+            },
             evenStopped,
           );
         } catch (e) {
@@ -6203,14 +6249,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // fixup-l4-starts-carried: the start is kept with its own id, so its Undo drops that start
       // only (never the person's session waiting to go on, or a Start kept later) and is
       // refused once it ran or was cancelled (`CommandLoop`'s `keptStartWaits`).
-      keepStart: async (projectId, budgetUsdMicro) => {
+      keepStart: async (projectId, budgetUsdMicro, budgetChfMicro) => {
         if (!(await startKeptWhen(projectId))) return null;
         const keptId = newId(clock.now());
         const sentence = await continuations.keepStart(projectId, agent.id, {
           // w8j-start-truth (W8j-chf-queuedstart): kept as its CHF at the rate of the press.
-          ...(budgetUsdMicro > 0
-            ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
-            : {}),
+          // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set itself when chat has it.
+          ...(budgetChfMicro && budgetChfMicro > 0
+            ? { budgetChfMicro }
+            : budgetUsdMicro > 0
+              ? { budgetChfMicro: budgetChfOfUsd(budgetUsdMicro, chfPerUsd()) }
+              : {}),
           id: keptId,
         });
         return sentence ? { sentence, keptId } : null;
@@ -6223,17 +6272,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // D4 (d1109-oversize-start): the chat's start reads back the Start dialog's warning when
       // the session would take a task larger than its work budget; it never refuses it.
       // w8i-carried-minor (W8i-tc-estlag): from the estimates the Start dialog reads.
-      startWarning: async (projectId, budgetUsdMicro) => {
-        await refreshEstimates();
-        return oversizedWarning(
-          await startCheck(
-            { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
-            projectId,
-            budgetUsdMicro,
-          ),
+      // sk-carried-nc (W8j-rvpw-floorpaths, never cut: money): the Start dialog's own check
+      // (`startCheckNow`: its pricing, and its CHF figures from the CHF set), so the warning's
+      // work budget is CHF 6.40 for CHF 8.00 at any rate; before, its own check knew the USD
+      // only and the sentence turned the floored USD back (CHF 6_399_999 micro at 0.70).
+      startWarning: async (projectId, budgetUsdMicro, budgetChfMicro) =>
+        oversizedWarning(
+          await startCheckNow(projectId, budgetUsdMicro, budgetChfMicro),
           chfPerUsd(),
-        );
-      },
+        ),
       // An answer by chat, voice, the palette or the phone applies at once, as the inbox
       // route's does (an approved plan starts its follow-up, ADR 0053). The answer stands
       // when the sync fails: the next sync (an answer, the poll, a restart) applies it.
@@ -6279,7 +6326,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       statusIssueChanged: async (projectId) => {
         const p = (async () => {
           const project = await store.project.get(projectId);
-          if (project) await docs.refreshGuide(project);
+          if (!project) return;
+          // sk-carried-nc (W8j-fxpw-docslag): a guide that went to a docs pull request is counted.
+          if ((await docs.refreshGuide(project)).changed) await recountDocs(projectId);
         })().catch((e: unknown) =>
           logger.warn("repository guide not refreshed", { projectId, error: errorMessage(e) }),
         );
@@ -7911,8 +7960,9 @@ class DaemonHooks extends GatedEnforcementHooks {
     tool: ToolSpec,
     input: unknown,
     result: Parameters<EnforcementHooks["afterToolCall"]>[3],
+    opts?: Parameters<EnforcementHooks["afterToolCall"]>[4],
   ): ReturnType<EnforcementHooks["afterToolCall"]> {
-    const out = await super.afterToolCall(ctx, tool, input, result);
+    const out = await super.afterToolCall(ctx, tool, input, result, opts);
     if (isBridgedTool(tool)) {
       await this.extensions.recordCost(tool.extensionId, result.costUsdMicro ?? 0);
     }

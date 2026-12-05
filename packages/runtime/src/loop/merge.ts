@@ -1682,10 +1682,21 @@ export class ReviewedPrMerge implements MergePort {
         } satisfies MergePrArtifacts,
       };
     }
-    await hooks.afterToolCall(ctx, tool as ToolSpec, admitted.input, {
-      content: result.content,
-      ...(result.isError ? { isError: true } : {}),
-    });
+    // sk-carried-nc (W8j-rvcr-mergequit): GitHub answered, so the record says what it answered
+    // (merged, or why not) even when a stop revoked the token while GitHub worked: Quit waits for
+    // this merge ("Forerunner quits when it is done"), and the audit row is booked whatever the
+    // token's state. Before, the revoked token threw here and the record read "#N merges when its
+    // checks pass." of a pull request GitHub had merged, until the next start's watcher poll.
+    await hooks.afterToolCall(
+      ctx,
+      tool as ToolSpec,
+      admitted.input,
+      {
+        content: result.content,
+        ...(result.isError ? { isError: true } : {}),
+      },
+      { answered: true },
+    );
     return result.artifacts as unknown as MergePrArtifacts;
   }
 

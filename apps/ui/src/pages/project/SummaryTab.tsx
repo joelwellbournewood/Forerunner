@@ -18,6 +18,7 @@ import { ExternalLink } from "../../components/ExternalLink.tsx";
 import { FolderPath } from "../../components/FolderPath.tsx";
 import { ReadAloud } from "../../components/ReadAloud.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../../components/ui.tsx";
+import { nextLineNow, RUN_NOT_KNOWN_LABEL } from "../../lib/run-known.ts";
 import { relativeTime } from "../../lib/time.ts";
 import { useAsync, useReloadOnChange } from "../../lib/use-async.ts";
 import {
@@ -322,7 +323,11 @@ function WorkingNow({ projectId }: { projectId: string }) {
 export function firstSessionLead(
   working: Pick<NonNullable<ProjectCard["working"]>, "sessionId" | "elsewhere">,
   runs: readonly Pick<RunningView, "sessionId" | "elsewhere" | "what">[],
+  known = true,
 ): string {
+  // sk-carried-nc (W8j-rvpw-crashrunning): never "Running now" while the background service does
+  // not answer; the run bar's words for it.
+  if (!known) return RUN_NOT_KNOWN_LABEL;
   const entry = runs.find((r) => r.sessionId === working.sessionId);
   const gone = entry ? entry.elsewhere === "gone" : working.elsewhere === "gone";
   if (!gone) return "Running now";
@@ -375,6 +380,8 @@ function SummaryCard({
   // session that waits to go on removes its entry while the status line may stay "Waiting for
   // you"), so Last result stops promising "...; then your session goes on." without a reload.
   const runs = useRunning(projectId);
+  // sk-carried-nc (W8j-rvpw-crashrunning): whether a run is known now (the service answers).
+  const known = useRunKnown();
   // w8f-words-fake fixup (W8h-od3-stale, W8h-od3-taskrunning): and when where a session runs
   // changes (the other computer went quiet, or is seen again), so Next stops saying "Running" of
   // a gone computer's task beside the bar's "last seen at 09:05".
@@ -448,7 +455,7 @@ function SummaryCard({
           // read beside the bar that said it works (live check 4). w8h-own-devices-rest: one
           // whose computer was not seen lately says when it was last seen, never "Running now".
           <p className="text-sm" data-testid="last-result-running">
-            {firstSessionLead(project.working, runs)}:{" "}
+            {firstSessionLead(project.working, runs, known)}:{" "}
             <Link
               to={`/sessions/${encodeURIComponent(project.working.sessionId)}`}
               className="text-blue-700 hover:underline dark:text-blue-300"
@@ -473,8 +480,9 @@ function SummaryCard({
             Next
           </h2>
           <ul className="text-sm" data-testid="next">
+            {/* sk-carried-nc (W8j-rvpw-crashrunning): '"X": not known now' while nothing is known. */}
             {withKeys(next).map(({ text, key }) => (
-              <li key={key}>{text}</li>
+              <li key={key}>{nextLineNow(text, known)}</li>
             ))}
           </ul>
         </section>

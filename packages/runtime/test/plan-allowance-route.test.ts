@@ -400,11 +400,12 @@ describe("w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed
     // The question asks in CHF (design: money is shown in CHF), and says the default in CHF.
     const question = asked.find((q) => q.trim().startsWith("Plan allowance")) ?? "";
     expect(question).toMatch(/Enter an amount of CHF/);
-    expect(question).toMatch(/about CHF 40\.00 a month at today's rate/);
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default is CHF at every rate, with no rate said.
+    expect(question).toMatch(/the default, CHF 40\.00 a month \(/);
     expect(question).not.toMatch(/USD/);
     expect(report.results.planAllowance).toMatchObject({
       ok: true,
-      summary: "Plan allowance CHF 160/month accepted.",
+      summary: "Plan allowance CHF 160.00 a month accepted.",
     });
     expect(report.sources.planAllowance).toMatchObject({
       chfMicro: 160_000_000,
@@ -466,5 +467,153 @@ describe("w8j-carried-rest, wave 8: an allowance typed at setup is the CHF typed
       }),
     ).rejects.toThrow(/either --plan-chf-monthly or --plan-usd-monthly/);
     expect(await fresh.list()).toEqual([]);
+  }, 120_000);
+});
+
+/**
+ * sk-carried-nc, SK (W8j-rvcr-allowdefault, never cut: money; W8j-rvcr-allowformat). ADR 0008
+ * point 2: a budget the person sets or is offered is CHF. The default allowance was the USD 50
+ * constant said at the day's rate, so Settings read "CHF 62.50 a month (the default)" at 1.25,
+ * "CHF 40.00" at 0.80 and "CHF 35.00" at 0.70, and `fr setup` asked "about CHF 62.50 a month at
+ * today's rate" at 1.25. The default is now CHF 40.00 at every rate (its USD at the day's rate);
+ * an old store's subscription row that holds the USD 50 default with no CHF reads it too. The
+ * setup summary says the CHF typed as Settings says it: "CHF 160.00 a month".
+ */
+describe("sk-carried-nc, SK: the default allowance is CHF 40.00 at every rate (W8j-rvcr-allowdefault, W8j-rvcr-allowformat)", () => {
+  const runtimes: RuntimeApp[] = [];
+  const start = async (home: string, vault: MemoryVault, chfPerUsd: number) => {
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs,
+      clock: new SimulatedClock("2026-12-04T10:00:00Z"),
+      stateUrl: `sqlite:${join(dirs.data, "state.sqlite")}`,
+      vault,
+      sdkQuery: noSdk,
+      chfPerUsd,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.1.0-test",
+    });
+    runtimes.push(rt);
+    const { app, token } = createDaemonApp(rt);
+    const get = async () => {
+      const r = await app.request("/settings/plan-allowance", {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      return (await r.json()) as PlanAllowanceView;
+    };
+    const row = async () => (await rt.billing.sources()).find((s) => s.kind === "subscription");
+    return { rt, dirs, get, row };
+  };
+  afterAll(async () => {
+    for (const rt of runtimes) await rt.close().catch(() => undefined);
+  });
+
+  it("Settings and the subscription's row read the default as CHF 40.00 at 0.80, 1.25 and 0.70, after a restart at each", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-allowance-default-"));
+    const vault = new MemoryVault({ [SECRET_NAMES.anthropicOauth]: OAUTH });
+    for (const [rate, usdMonthly, usdMicro] of [
+      [0.8, 50, 50_000_000],
+      [1.25, 32, 32_000_000],
+      [0.7, 57.14, 57_142_857],
+    ] as const) {
+      const at = await start(home, vault, rate);
+      expect(await at.get()).toMatchObject({
+        chfMonthly: 40,
+        usdMonthly,
+        chfPerUsd: rate,
+        origin: "default",
+      });
+      expect((await at.row())?.limits).toMatchObject({
+        planChfMicro: 40_000_000,
+        planUsdMicro: usdMicro,
+      });
+      expect(at.rt.billing.planAllowance).toMatchObject({
+        chfMicro: 40_000_000,
+        usdMicro,
+        origin: "default",
+      });
+      await at.rt.close();
+    }
+  }, 120_000);
+
+  it("an old store whose subscription row holds the USD 50 default with no CHF reads CHF 40.00 at 1.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-allowance-default-old-"));
+    const vault = new MemoryVault({ [SECRET_NAMES.anthropicOauth]: OAUTH });
+    const first = await start(home, vault, 0.8);
+    // An earlier version's seed: the USD default on the row, no CHF beside it.
+    const seeded = await first.row();
+    if (!seeded) throw new Error("no subscription row");
+    const { planChfMicro: _chf, ...limits } = seeded.limits;
+    await first.rt.store.billingSource.patch(seeded.id, {
+      limits: { ...limits, planUsdMicro: 50_000_000 },
+    });
+    expect((await first.row())?.limits.planChfMicro).toBeUndefined();
+    await first.rt.close();
+    const later = await start(home, vault, 1.25);
+    // Before: Settings read CHF 62.50 (the default) and the row kept USD 50 (CHF 62.50).
+    expect(await later.get()).toMatchObject({ chfMonthly: 40, usdMonthly: 32, origin: "default" });
+    expect((await later.row())?.limits).toMatchObject({
+      planChfMicro: 40_000_000,
+      planUsdMicro: 32_000_000,
+    });
+    await later.rt.close();
+  }, 120_000);
+
+  it("fr setup at 1.25 offers the CHF 40.00 Settings shows, and says a CHF typed as Settings says it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-allowance-default-setup-"));
+    const vault = new MemoryVault({});
+    const asked: string[] = [];
+    const report = await runSetup(vault, {
+      nonInteractive: false,
+      installRecord: false,
+      subscriptionToken: OAUTH,
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      prompt: async (question) => {
+        asked.push(question);
+        return question.trim().startsWith("Plan allowance") ? "160" : "";
+      },
+    });
+    const question = asked.find((q) => q.trim().startsWith("Plan allowance")) ?? "";
+    // Before: "about CHF 62.50 a month at today's rate".
+    expect(question).toContain(
+      "Enter an amount of CHF, or press Enter for the default, CHF 40.00 a month (change it any time in Settings, Claude subscription allowance): ",
+    );
+    expect(question).not.toMatch(/today's rate|USD/);
+    // Before: "Plan allowance CHF 160/month accepted."
+    expect(report.results.planAllowance).toMatchObject({
+      ok: true,
+      summary: "Plan allowance CHF 160.00 a month accepted.",
+    });
+
+    // Enter for the default at 1.25: the setup keeps nothing, and Settings reads CHF 40.00.
+    const enterHome = mkdtempSync(join(tmpdir(), "fr-allowance-default-enter-"));
+    const enterVault = new MemoryVault({});
+    await runSetup(enterVault, {
+      nonInteractive: false,
+      installRecord: false,
+      subscriptionToken: OAUTH,
+      env: { FORERUNNER_HOME: enterHome, FORERUNNER_CHF_PER_USD: "1.25" },
+      prompt: async () => "",
+    });
+    const later = await start(enterHome, enterVault, 1.25);
+    expect(await later.get()).toMatchObject({ chfMonthly: 40, origin: "default" });
+    await later.rt.close();
+
+    // A typed amount that is not CHF: the default applies, said in CHF without a rate.
+    const badHome = mkdtempSync(join(tmpdir(), "fr-allowance-default-bad-"));
+    const bad = await runSetup(new MemoryVault({}), {
+      nonInteractive: false,
+      installRecord: false,
+      subscriptionToken: OAUTH,
+      env: { FORERUNNER_HOME: badHome, FORERUNNER_CHF_PER_USD: "1.25" },
+      prompt: async (question) => (question.trim().startsWith("Plan allowance") ? "lots" : ""),
+    });
+    expect(bad.results.planAllowance).toMatchObject({
+      ok: false,
+      summary:
+        "The plan allowance was not an amount of CHF; the default applies, CHF 40.00 a month.",
+    });
   }, 120_000);
 });

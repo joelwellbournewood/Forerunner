@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -494,6 +494,204 @@ describe("w8j-plain-words, wave 8: a run the page cannot see is not said to run 
     expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/);
     expect(document.title).toBe("Forerunner");
   }, 20_000);
+});
+
+/**
+ * sk-carried-nc (W8j-rvpw-crashrunning, never cut: a false sentence after a crash). W8j-fxcr-stalerun
+ * made the run bar and Working now say "Not known now" while the background service does not
+ * answer; every other place that says a session runs kept the last words it read. On the bench,
+ * after a hard kill with the app open, the project header kept 'The coder works on "X" (1 of 3
+ * done)' and "Open running session", the Overview's Next '"X": Running', the Tasks row and its
+ * drawer "Running", the first session's Last result "Running now" and Home's card the same header
+ * sentence, under a pill that said "not connected". Now each follows the run bar (one helper,
+ * `lib/run-known.ts`), and reads the true state again as soon as the service answers.
+ */
+describe("sk-carried-nc: nothing says a session runs while the service does not answer (W8j-rvpw-crashrunning)", () => {
+  type Source = EventSourceLike & { lose: () => void };
+  function droppable() {
+    const made: Source[] = [];
+    const factory = (_url: string) => {
+      const es: Source = {
+        readyState: 0,
+        onerror: null,
+        onopen: null,
+        addEventListener() {},
+        close() {
+          (es as { readyState: number }).readyState = 2;
+        },
+        lose() {
+          (es as { readyState: number }).readyState = 0;
+          es.onerror?.(new Event("error"));
+        },
+      };
+      made.push(es);
+      queueMicrotask(() => {
+        (es as { readyState: number }).readyState = 1;
+        es.onopen?.(new Event("open"));
+      });
+      return es;
+    };
+    return { factory, made };
+  }
+
+  /** Atlas with a session on "Decide the versioning scheme" (in progress), nothing waiting. */
+  function working(projectId = "proj_atlas") {
+    const h = switchableHarness();
+    const base = h.fake.state.sessions[0] as SessionView;
+    h.fake.state.sessions.push({
+      ...base,
+      id: "sess_live",
+      agentName: "Alice",
+      projectId,
+      status: "running",
+      endedAt: null,
+      startedAt: new Date(Date.now() - 3.5 * 60_000).toISOString(),
+      currentTask: { id: "task_3", title: "Decide the versioning scheme", specialist: "coder" },
+    });
+    const task = h.fake.state.tasks.find((t) => t.id === "task_3");
+    if (task) task.status = "in_progress";
+    for (const r of h.fake.state.requests) r.status = "answered";
+    return h;
+  }
+
+  function open(h: ReturnType<typeof working>, path: string) {
+    const streams = droppable();
+    render(
+      <AppProvider
+        client={h.client}
+        store={h.store}
+        streamOptions={{ pollIntervalMs: 2000, retrySseMs: 60_000, eventSource: streams.factory }}
+      >
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProvider>,
+    );
+    return streams;
+  }
+
+  /** A hard kill: the service stops answering and the open stream drops; the store is as it was. */
+  async function crash(h: ReturnType<typeof working>, streams: ReturnType<typeof droppable>) {
+    h.daemon.mode = "gone";
+    (streams.made[streams.made.length - 1] as Source).lose();
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent("not connected"),
+    );
+  }
+
+  it("the project header and the Overview's Next: no works-on sentence, Open the session, not known now", async () => {
+    const h = working();
+    const streams = open(h, "/projects/proj_atlas");
+    const header = await screen.findByTestId("project-header");
+    expect(await within(header).findByTestId("project-status")).toHaveTextContent(
+      'The coder works on "Decide the versioning scheme" (1 of 3 done)',
+    );
+    expect(within(header).getByTestId("open-running-session")).toHaveTextContent(
+      /^Open running session$/,
+    );
+    const next = await screen.findByTestId("next");
+    await waitFor(() => expect(next).toHaveTextContent('"Decide the versioning scheme": Running'));
+
+    await crash(h, streams);
+    // Before: the header kept 'The coder works on ...' and "Open running session".
+    expect(within(header).queryByTestId("project-status")).toBeNull();
+    expect(header).not.toHaveTextContent("works on");
+    expect(within(header).getByTestId("open-running-session")).toHaveTextContent(
+      /^Open the session$/,
+    );
+    expect(within(header).getByTestId("open-running-session")).toHaveAttribute(
+      "href",
+      "/sessions/sess_live",
+    );
+    // Before: '"Decide the versioning scheme": Running' beside "Not known now" in the bar.
+    expect(screen.getByTestId("next")).toHaveTextContent(
+      '"Decide the versioning scheme": not known now',
+    );
+    expect(screen.getByTestId("next")).not.toHaveTextContent("Running");
+    expect(screen.getByTestId("next")).not.toHaveTextContent("Being reviewed");
+    expect(screen.getAllByTestId("run-not-known").length).toBeGreaterThan(0);
+
+    // Forerunner answers again: what runs is read again, and it is said again.
+    h.daemon.mode = "up";
+    await waitFor(
+      () => expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/),
+      { timeout: 10_000 },
+    );
+    expect(within(header).getByTestId("open-running-session")).toHaveTextContent(
+      /^Open running session$/,
+    );
+    expect(await within(header).findByTestId("project-status")).toHaveTextContent(
+      'The coder works on "Decide the versioning scheme"',
+    );
+    expect(screen.getByTestId("next")).toHaveTextContent('"Decide the versioning scheme": Running');
+  }, 20_000);
+
+  it("the Tasks row and its drawer read Not known now, with no agent or minutes", async () => {
+    const h = working();
+    const streams = open(h, "/projects/proj_atlas/tasks");
+    const row = await screen.findByText("Decide the versioning scheme");
+    const tr = row.closest("tr") as HTMLElement;
+    await waitFor(() =>
+      expect(within(tr).getByTestId("task-status")).toHaveTextContent(/^Running$/),
+    );
+    await userEvent.setup().click(within(tr).getByTestId("task-title"));
+    const drawer = await screen.findByTestId("task-drawer-body");
+    expect(within(drawer).getByTestId("drawer-status")).toHaveTextContent(/^Running$/);
+
+    await crash(h, streams);
+    // Before: "Running" and "Alice, 3 min" on the row, "Running" in the drawer.
+    expect(within(tr).getByTestId("task-status")).toHaveTextContent(/^Not known now$/);
+    expect(within(tr).queryByTestId("task-running")).toBeNull();
+    expect(tr.getAttribute("data-status")).toBe("running");
+    expect(within(drawer).getByTestId("drawer-status")).toHaveTextContent(/^Not known now$/);
+    expect(drawer).not.toHaveTextContent("working on it");
+  }, 20_000);
+
+  it("the Sessions tab's working row is the last known: no pulse, no length that grows", async () => {
+    const h = working();
+    const streams = open(h, "/projects/proj_atlas/sessions");
+    const row = await screen.findByTestId("session-row-working");
+    expect(within(row).getByTestId("session-row-pulse")).toBeInTheDocument();
+    expect(within(row).getByTestId("session-row-line")).toHaveTextContent("3 min");
+
+    await crash(h, streams);
+    // Before: the pulsing dot and "3 min" (then 4, 5, ...) beside "not connected".
+    expect(within(row).queryByTestId("session-row-pulse")).toBeNull();
+    expect(within(row).getByTestId("session-row-line")).not.toHaveTextContent("min");
+  }, 20_000);
+
+  it("Home's card says nothing of a run, and the first session's Last result reads Not known now", async () => {
+    const h = working("proj_beacon");
+    const streams = open(h, "/");
+    const card = await waitFor(() => {
+      const c = screen
+        .getAllByTestId("project-card")
+        .find((x) => x.getAttribute("data-project-id") === "proj_beacon");
+      expect(c).toBeDefined();
+      expect(within(c as HTMLElement).getByTestId("project-status")).toHaveTextContent("works on");
+      return c as HTMLElement;
+    });
+    await crash(h, streams);
+    // Before: 'The coder works on "Decide the versioning scheme"' on Beacon's card.
+    expect(card).not.toHaveTextContent("works on");
+    expect(within(card).queryByTestId("project-status")).toBeNull();
+    h.daemon.mode = "up";
+    await waitFor(
+      () => expect(screen.getByTestId("connection-status")).toHaveTextContent(/^connected/),
+      { timeout: 10_000 },
+    );
+    cleanup();
+
+    const again = working("proj_beacon");
+    const more = open(again, "/projects/proj_beacon");
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(/^Running now: Open the session$/);
+    await crash(again, more);
+    // Before: "Running now: Open the session" under "not connected".
+    expect(screen.getByTestId("last-result-running")).toHaveTextContent(
+      /^Not known now: Open the session$/,
+    );
+  }, 30_000);
 });
 
 /**

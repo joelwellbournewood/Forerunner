@@ -9,7 +9,9 @@ import type {
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
 import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
-import { requestContexts, requestView } from "@forerunner/runtime/daemon/views";
+import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
+import { resultAfterWait } from "@forerunner/runtime/daemon/run-indicator";
+import { crashContinueOf, requestContexts, requestView } from "@forerunner/runtime/daemon/views";
 import { priorityLevel } from "@forerunner/runtime/priority";
 import type {
   CostBucket,
@@ -124,6 +126,50 @@ export function messageView(m: MessageRow, fromAgentName: string): MessageViewTy
 }
 
 /**
+ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut: a stale sentence on the phone): the Updates as
+ * the desktop's Inbox shows them, through the daemon's own helpers. Before, the phone showed each
+ * Update's stored text, so after a wait resolved it still said "then your session goes on" (or
+ * promised a pull request whose kept work was gone) where the desktop says what holds now, and
+ * the restart's Update about an interrupted session offered nothing where the desktop offers
+ * Continue.
+ * - The text: `resultAfterWait`, as the daemon's `GET /inbox` reads it. With no computer of its
+ *   own, the phone reads a pull request kept for GitHub as opening at the next Start.
+ * - The Continue: `crashContinueOf` with the same rules (released work still ready, budget left,
+ *   no session of the project working now or begun since). Its line says what the phone's press
+ *   does: a session on the computer with what is left, sent after the person's yes on the
+ *   Remote screen's card, which names the amount (`budgetLeft`); the desktop's opens its Start
+ *   dialog. The line names no amount: this service builds no text with one (see above).
+ */
+export async function messageViews(
+  store: StateStore,
+  rows: readonly MessageRow[],
+  rate: number,
+  nameOf: (agentId: string) => Promise<string>,
+): Promise<MessageViewType[]> {
+  const views: MessageViewType[] = [];
+  for (const m of rows) {
+    const body = await resultAfterWait(store, m.project_id, m.created_at, m.body).catch(
+      () => m.body,
+    );
+    const action = await crashContinueOf(store, m, {
+      chfPerUsd: rate,
+      // As the daemon asks it of its own agent: a session of the Update's agent works on it now.
+      projectWorks: async (projectId) =>
+        (await store.session.active(m.from_agent_id)).some((s) => s.project_id === projectId),
+    }).catch(() => undefined);
+    views.push({
+      ...messageView({ ...m, body }, await nameOf(m.from_agent_id)),
+      ...(action ? { action: { ...action, explain: PHONE_CONTINUE_LINE } } : {}),
+    });
+  }
+  return views;
+}
+
+/** What the phone's Continue does (W8j-fxpw-phoneinbox), in one sentence. */
+export const PHONE_CONTINUE_LINE =
+  "Shows a start on your computer with what is left of that session's budget, for your yes.";
+
+/**
  * A card as the desktop's Inbox shows it: the daemon's own `requestView`, so the phone reads the
  * same title, body, buttons with their lines, details and Done line (design §3.8 and §5; w8j-plain-
  * words W8i-mb-phoneraw: the phone showed the agent's raw `why`, its steps and the risk and kind
@@ -147,10 +193,17 @@ type RequestContext = Parameters<typeof requestView>[3];
  * (`requestContexts`: the task's status, what waits on it, the record's place). What only the
  * daemon knows (whether a session runs now) is absent, so an option that prepares work is worded
  * as with no session running.
+ *
+ * sk-carried-nc (W8j-pm5-phoneplan): an open plan card carries `planTasks` as the desktop's does,
+ * so the phone lists each task with its figure and the total: the figures the daemon priced the
+ * card at when it filed it (`storedPlanTaskViews`), in CHF at `rate`. Before, the view's details
+ * were empty (the desktop draws the plan from the change card), and the phone showed a count of
+ * tasks with no task, no figure and no decision.
  */
 export async function humanRequestViews(
   store: StateStore,
   rows: readonly HumanRequestRow[],
+  rate: number,
 ): Promise<HumanRequestViewType[]> {
   const contexts = await requestContexts(store, rows);
   return rows.map((r) => {
@@ -158,7 +211,9 @@ export async function humanRequestViews(
       projectName: null,
       taskTitle: null,
     };
-    return humanRequestView(r, projectName, taskTitle, rest);
+    const view = humanRequestView(r, projectName, taskTitle, rest);
+    const planTasks = storedPlanTaskViews(r, rate);
+    return planTasks ? { ...view, planTasks } : view;
   });
 }
 

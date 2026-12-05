@@ -11,6 +11,7 @@
  * at the reset and kept saying "this month's cap has CHF 2.40 left" after the person raised the
  * cap, and after the month turned.
  */
+import { formatChf as formatChfMicro } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { JsonObject, ProjectRow, StateStore } from "@forerunner/state";
 import { startMissedWords } from "../daemon/start-words.ts";
@@ -52,6 +53,8 @@ export function startMissedNow(
   missed: StartMissed,
   o: {
     leftUsdMicro: number | null;
+    /** sk-carried-nc (W8j-mg4-loglines): the CHF left as booked (`monthLeftMoney`), when read. */
+    leftChfMicro?: number | null;
     chfPerUsd: number;
     timezone: string | undefined;
     nowMs: number;
@@ -62,7 +65,12 @@ export function startMissedNow(
   return startMissedWords({
     continuation: missed.continuation,
     at: clockTime(missed.at, o.timezone, o.nowMs),
-    leftChf: short && o.leftUsdMicro !== null ? o.formatChf(o.leftUsdMicro) : null,
+    leftChf:
+      short && o.leftUsdMicro !== null
+        ? typeof o.leftChfMicro === "number"
+          ? formatChfMicro(o.leftChfMicro)
+          : o.formatChf(o.leftUsdMicro)
+        : null,
     budgetChf: o.formatChf(missed.budgetUsdMicro),
   });
 }

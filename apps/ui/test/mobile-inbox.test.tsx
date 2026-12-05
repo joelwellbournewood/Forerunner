@@ -15,10 +15,13 @@ import {
   BiometricRefusedError,
   WebCryptoSigner,
 } from "../src/api/state-signing.ts";
+import { intakeCardOf, intakeCardTotal } from "../src/lib/intake-card.ts";
 import { shellBiometric } from "../src/mobile/shell-bridge.ts";
+import { answerPromptText } from "../src/mobile/store.tsx";
 import { FAKE_REQUESTS } from "./fake-state-service.ts";
 import { createHarness, renderApp } from "./helpers.tsx";
 import {
+  ADMIN_TOKEN,
   createMobileHarness,
   type MobileHarness,
   postedCalls,
@@ -232,7 +235,8 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /needs a biometric confirmation/,
     });
     expect(assert).toHaveBeenCalledTimes(1);
-    expect(assert.mock.calls[0]?.[0]).toBe("Confirm: Raise the monthly cap to CHF 250.00?");
+    // sk-carried-nc (W8j-pm5-phonebiometric): the answer tapped, not "Confirm: ...?".
+    expect(assert.mock.calls[0]?.[0]).toBe("Approve: Raise the monthly cap to CHF 250.00");
     h.controller.close();
   });
 
@@ -253,7 +257,7 @@ describe("Inbox screen: a high-risk answer on a phone that cannot confirm is ref
       text: /biometric confirmation \(Biometrics not enrolled\.\)/,
     });
     expect(bridge.invoke).toHaveBeenCalledWith("assert_biometric", {
-      reason: expect.stringMatching(/^Confirm: /),
+      reason: "Approve: Raise the monthly cap to CHF 250.00",
     });
     h.controller.close();
   });
@@ -623,4 +627,336 @@ describe("w8j-plain-words, wave 8: the phone's card says what the desktop's says
   it("the next case sees the window's own width again", () => {
     expect(window.innerWidth).not.toBe(375);
   });
+});
+
+/**
+ * sk-carried-nc (W8j-fxpw-phoneinbox, never cut): the restart's Update about an interrupted
+ * session offers Continue on the phone, as on the desktop (the state service now sends the
+ * desktop's `action`; services/state-api/test/routes.test.ts reads it). The press shows the
+ * start's card on the Remote screen, with what is left of that session's budget, and sends it
+ * only after Confirm. Before, the phone showed the Update's text and Mark read only.
+ */
+/** The state service's line (`PHONE_CONTINUE_LINE`, services/state-api/src/views.ts). */
+const PHONE_CONTINUE_LINE =
+  "Shows a start on your computer with what is left of that session's budget, for your yes.";
+
+describe("sk-carried-nc: a crash Update's Continue on the phone (W8j-fxpw-phoneinbox)", () => {
+  it("shows Continue with its line; the press shows the start's card with the CHF left and sends it after Confirm", async () => {
+    const h = await createMobileHarness();
+    h.service.state.messages.unshift({
+      id: "msg_crash",
+      fromAgentId: "agent_j",
+      fromAgentName: "J's agent",
+      toAgentId: null,
+      toHumanId: "human_j",
+      projectId: "proj_game",
+      taskId: null,
+      type: "info",
+      body: 'Your last session was interrupted when Forerunner closed. "Draw the ship" is ready again.',
+      requiresAck: false,
+      deliveredAt: null,
+      readAt: null,
+      actedAt: null,
+      createdAt: "2026-10-20T07:00:00.000Z",
+      action: {
+        kind: "continue",
+        label: "Continue",
+        explain: PHONE_CONTINUE_LINE,
+        projectId: "proj_game",
+        sessionId: "sess_cut",
+        budgetLeft: { usdMicro: 4_000_000, chfMicro: 3_204_999 },
+      },
+    });
+    const user = userEvent.setup();
+    renderMobile("/inbox", h);
+    const button = await screen.findByTestId("m-message-continue");
+    expect(button).toHaveTextContent("Continue");
+    expect(screen.getByTestId("m-message-continue-explain")).toHaveTextContent(PHONE_CONTINUE_LINE);
+    // Only the crash Update offers it.
+    expect(screen.getAllByTestId("m-message-continue")).toHaveLength(1);
+    await user.click(button);
+
+    const card = await screen.findByTestId("m-card");
+    const text = screen.getByTestId("m-card-text").textContent ?? "";
+    // Whole cents, never more than is left: CHF 3.20 of 3.204999.
+    expect(text).toContain("Change: a session on Space game on your PC.");
+    expect(text).toContain("From no session to running with a budget of CHF 3.20.");
+    expect(card).toHaveTextContent("Commands: session.start");
+    expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
+
+    await user.click(screen.getByTestId("m-confirm"));
+    await screen.findByTestId("m-result");
+    const calls = postedCalls(h, "/remote/commands");
+    expect(calls).toHaveLength(1);
+    const body = calls[0]?.body as {
+      target: string;
+      command: string;
+      params: { plan: { name: string; params: Record<string, unknown> }[] };
+    };
+    expect(body.target).toBe("pc");
+    expect(body.command).toBe("start");
+    expect(body.params.plan).toEqual([
+      {
+        name: "session.start",
+        params: {
+          project: "proj_game",
+          runner: "pc",
+          reason: "Continue after Forerunner closed",
+          budgetChf: 3.2,
+        },
+      },
+    ]);
+  });
+});
+
+/**
+ * sk-carried-nc (W8j-pm5-phonebiometric, never cut: money). After the person tapped Reject on
+ * "Raise the monthly cap to CHF 250.00?", the fingerprint or face prompt read "Confirm: Raise the
+ * monthly cap to CHF 250.00?": the answer sent was Reject, but the person was asked to confirm the
+ * raise they refused, and one who then tapped Cancel to block the raise sent nothing. The prompt
+ * now says the answer it sends and the question it answers, by the button tapped: the web
+ * build's prompt (the dialog the phone shows outside the shell) and the shell's (what
+ * `assert_biometric` passes to the platform prompt), at 375 px, one case per answer.
+ */
+describe("sk-carried-nc: the fingerprint or face prompt says the answer it sends (W8j-pm5-phonebiometric)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+    bridge.invoke.mockReset();
+  });
+
+  function capCard(): HTMLElement {
+    const card = screen
+      .getAllByTestId("m-request")
+      .find((c) => c.getAttribute("data-request-id") === "req_cap");
+    expect(card).toBeDefined();
+    return card as HTMLElement;
+  }
+
+  for (const [answer, other] of [
+    ["Reject", "Approve"],
+    ["Approve", "Reject"],
+  ] as const) {
+    it(`at 375 px, ${answer}: the prompt reads "${answer}: Raise the monthly cap to CHF 250.00" and ${answer} is sent once it passes`, async () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+      const h = await createMobileHarness();
+      const user = userEvent.setup();
+      renderMobile("/inbox", h);
+      await screen.findAllByTestId("m-request");
+      await user.click(within(capCard()).getByRole("button", { name: answer }));
+      const dialog = await screen.findByTestId("m-biometric-dialog");
+      // Before: "Confirm: Raise the monthly cap to CHF 250.00?" for either answer.
+      expect(dialog).toHaveTextContent(`${answer}: Raise the monthly cap to CHF 250.00`);
+      expect(dialog.textContent ?? "").not.toMatch(/Confirm: /);
+      expect(dialog.textContent ?? "").not.toContain(`${other}:`);
+      expect(h.controller.state.biometricPrompt?.reason).toBe(
+        `${answer}: Raise the monthly cap to CHF 250.00`,
+      );
+      // Cancel sends nothing, whichever answer was tapped.
+      await user.click(screen.getByTestId("m-biometric-cancel"));
+      await within(capCard()).findByTestId("m-request-error");
+      expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
+      // The same answer again, confirmed: the answer the prompt named is the one sent.
+      await user.click(within(capCard()).getByRole("button", { name: answer }));
+      expect(await screen.findByTestId("m-biometric-dialog")).toHaveTextContent(
+        `${answer}: Raise the monthly cap to CHF 250.00`,
+      );
+      await user.click(screen.getByTestId("m-biometric-confirm"));
+      await waitFor(() => expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(1));
+      expect(postedCalls(h, "/requests/req_cap/answer")[0]).toMatchObject({
+        biometric: true,
+        body: { version: 1, answer },
+      });
+      h.controller.close();
+    }, 20_000);
+
+    it(`at 375 px, ${answer} through the shell: assert_biometric is asked with "${answer}: Raise the monthly cap to CHF 250.00"`, async () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+      bridge.invoke.mockImplementation(async (cmd: string) => {
+        if (cmd === "assert_biometric") {
+          return {
+            asserted: false,
+            at: "2026-12-04T10:00:00.000Z",
+            method: "biometric",
+            reason: "not confirmed: user cancel",
+          };
+        }
+        throw new Error(`unexpected command ${cmd}`);
+      });
+      const h = await createMobileHarness({ env: { biometric: shellBiometric } });
+      const user = userEvent.setup();
+      renderMobile("/inbox", h);
+      await screen.findAllByTestId("m-request");
+      await user.click(within(capCard()).getByRole("button", { name: answer }));
+      await within(capCard()).findByTestId("m-request-error");
+      // Before: [{ reason: "Confirm: Raise the monthly cap to CHF 250.00?" }].
+      expect(
+        bridge.invoke.mock.calls.filter(([cmd]) => cmd === "assert_biometric").map(([, a]) => a),
+      ).toEqual([{ reason: `${answer}: Raise the monthly cap to CHF 250.00` }]);
+      expect(postedCalls(h, "/requests/req_cap/answer")).toHaveLength(0);
+      h.controller.close();
+    }, 20_000);
+  }
+
+  it("the prompt's words for typed words, a choice with words, and a cloud runner unlock", () => {
+    const cap = {
+      title: "Raise the monthly cap to CHF 250.00?",
+      why: "the monthly cap",
+      choices: [
+        { label: "Approve", explain: null, tone: "primary", confirm: null, input: null },
+        { label: "Reject", explain: null, tone: "secondary", confirm: null, input: null },
+        { label: "Not now", explain: null, tone: "secondary", confirm: null, input: "text" },
+      ],
+      options: ["approve on device", "reject"],
+    } as Pick<HumanRequestView, "title" | "why" | "choices" | "options">;
+    expect(answerPromptText(cap, "Reject")).toBe("Reject: Raise the monthly cap to CHF 250.00");
+    expect(answerPromptText(cap, { choice: "Not now", text: "next month" })).toBe(
+      "Not now: Raise the monthly cap to CHF 250.00",
+    );
+    expect(answerPromptText(cap, "only to CHF 200")).toBe(
+      'Send "only to CHF 200" as your answer to: Raise the monthly cap to CHF 250.00',
+    );
+    // An older service's card: its options are the buttons.
+    expect(answerPromptText({ ...cap, choices: undefined }, "reject")).toBe(
+      "reject: Raise the monthly cap to CHF 250.00",
+    );
+    const unlock = { ...cap, title: "Unlock the cloud runner's vault?", choices: [] };
+    expect(answerPromptText(unlock, "deny", "Deny")).toBe("Deny: Unlock the cloud runner's vault");
+    expect(answerPromptText(unlock, { wrapped: "…" }, "Unlock")).toBe(
+      "Unlock: Unlock the cloud runner's vault",
+    );
+    expect(answerPromptText(unlock, { wrapped: "…" })).toBe(
+      "Send your answer to: Unlock the cloud runner's vault",
+    );
+    // Never longer than the shell passes on (200 characters).
+    const long = { ...cap, title: `${"A very long question ".repeat(20)}?` };
+    expect(answerPromptText(long, "x".repeat(300)).length).toBeLessThanOrEqual(200);
+  });
+});
+
+/**
+ * sk-carried-nc (W8j-pm5-phoneplan, never cut: the phone's plan card no longer said what it writes
+ * or what it costs). At d639a9e5 the phone showed 'Plan for "Phone check": 2 tasks', "Nothing is
+ * written until you approve it." and the button, with no task, no figure and no decision, while
+ * the desktop's card lists each task with its figure, the total and the decision. The phone's card
+ * drew only the view's details, and the state service's view of a plan card has none: the desktop
+ * draws the plan from the change card. The phone now reads the plan with the desktop's helper
+ * (`lib/intake-card.ts`), and the service's view carries each task's figure as the daemon priced
+ * the card when it filed it (`plan_figures`, `storedPlanTaskViews`), never the plan's own guess.
+ */
+describe("sk-carried-nc: the phone's plan card lists the tasks, their figures, the total and the decision (W8j-pm5-phoneplan)", () => {
+  const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  afterEach(() => {
+    if (width) Object.defineProperty(window, "innerWidth", width);
+  });
+
+  const plan: HumanRequestView = {
+    id: "req_plan",
+    projectId: "proj_pharma",
+    projectName: "Phone check",
+    taskId: null,
+    taskTitle: null,
+    sessionId: "sess_plan",
+    kind: "approval",
+    why: 'Intake for "Phone check": 0 milestones, 2 tasks, 2 docs and a first-session plan of 2 tasks.',
+    steps: ["Docs: README.md, docs/decisions/0001-phone-check.md"],
+    options: ["Approve and start", "Change the plan", "Reject"],
+    blocking: true,
+    risk: "medium",
+    changeCard: {
+      key: "intake:proj_pharma",
+      project_id: "proj_pharma",
+      docs_target: "workspace",
+      cost_usd_micro: 12_000,
+      applied_at: null,
+      // What the daemon priced each task at when it filed the card (the desktop's figures then).
+      plan_figures: { check: 137_500, readme: 150_000 },
+      proposal: {
+        plan: {
+          reason: "planned from the brief",
+          milestones: [],
+          tasks: [
+            {
+              key: "check",
+              title: "Check the page loads",
+              outcome: "it loads",
+              acceptanceCriteria: [],
+              priority: "medium",
+              dependsOn: [],
+              specialist: "tester",
+            },
+            {
+              key: "readme",
+              title: "Write the README",
+              outcome: "a README",
+              acceptanceCriteria: [],
+              priority: "low",
+              dependsOn: [],
+              specialist: "writer",
+            },
+          ],
+        },
+        docs: {
+          "README.md": "# Phone check\n",
+          "docs/decisions/0001-phone-check.md":
+            "# 1. Phone check\n\nDecision: Keep the page plain HTML with no build step.\n",
+        },
+        firstSession: {
+          summary: "Check first.",
+          // The plan's own bounded guess: never a figure the card shows (BA-6).
+          items: [
+            { key: "check", estimateUsdMicro: 400_000 },
+            { key: "readme", estimateUsdMicro: 300_000 },
+          ],
+        },
+      },
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-10-20T08:00:00.000Z",
+    version: 1,
+  };
+
+  it("at 375 px: each task's title, who does it and its CHF, the total and the decision, as the desktop's card says them", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const h = await createMobileHarness();
+    h.service.state.requests.unshift(structuredClone(plan));
+    renderMobile("/inbox", h);
+    const cards = await screen.findAllByTestId("m-request");
+    const card = cards.find((c) => c.getAttribute("data-request-id") === "req_plan") as HTMLElement;
+    expect(within(card).getByTestId("m-request-title")).toHaveTextContent(
+      'Plan for "Phone check": 2 tasks',
+    );
+    // The desktop's card at the service's rate (0.80): about CHF 0.11 and 0.12, CHF 0.23 in all.
+    expect(
+      within(card)
+        .getAllByTestId("m-plan-task")
+        .map((t) => t.textContent),
+    ).toEqual([
+      "Check the page loads · tester · about CHF 0.11",
+      "Write the README · writer · about CHF 0.12",
+    ]);
+    expect(within(card).getByTestId("m-plan-total")).toHaveTextContent(
+      "About CHF 0.23 for the 2 tasks.",
+    );
+    expect(within(card).getByTestId("m-plan-decision")).toHaveTextContent(
+      "Decision: Keep the page plain HTML with no build step.",
+    );
+    // The plan's own guess (CHF 0.32 and 0.24) is not a figure the card shows.
+    expect(card.textContent ?? "").not.toMatch(/0\.32|0\.24|0\.56/);
+    // The same tasks and figures the desktop's helper reads from the same view.
+    const view = intakeCardOf(plan.changeCard);
+    const body = (await (
+      await h.service.app.request("/requests/req_plan", {
+        headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      })
+    ).json()) as HumanRequestView;
+    expect(body.planTasks?.map((t) => [t.title, t.estimate?.chfMicro])).toEqual([
+      ["Check the page loads", 110_000],
+      ["Write the README", 120_000],
+    ]);
+    expect(view && intakeCardTotal(view, body.planTasks).totalWords).toBe(
+      "About CHF 0.23 for the 2 tasks.",
+    );
+  }, 20_000);
 });

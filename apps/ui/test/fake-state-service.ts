@@ -6,6 +6,7 @@ import type {
   ProjectCard,
   SessionView,
 } from "@forerunner/runtime/daemon/api-types";
+import { storedPlanTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import { requestWords } from "@forerunner/runtime/daemon/request-words";
 import { reviewVerdictOption } from "@forerunner/runtime/wiring/request-answers";
 import { serve } from "@hono/node-server";
@@ -632,7 +633,18 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
       },
       { projectName: r.projectName, taskTitle: r.taskTitle ?? null },
     );
-    return { ...r, ...words, followUp: words.followUp ?? null };
+    // sk-carried-nc (W8j-pm5-phoneplan): an open plan card's tasks with the figures the daemon
+    // kept on it, as the real service's view (`humanRequestViews`, `storedPlanTaskViews`).
+    const planTasks = storedPlanTaskViews(
+      { change_card: (r.changeCard ?? null) as never, status: r.status as never },
+      options.chfPerUsd ?? 0.8,
+    );
+    return {
+      ...r,
+      ...words,
+      followUp: words.followUp ?? null,
+      ...(planTasks ? { planTasks } : {}),
+    };
   };
   const humanOf = (_r: HumanRequestView) => HUMAN_J.id;
 

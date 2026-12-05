@@ -43,6 +43,8 @@ import {
 } from "../session/credential-wait.ts";
 import { refusalCategoryOf } from "../session/credential-words.ts";
 import {
+  chfPerUsdOfEnv,
+  isEarlierDefault,
   PLAN_USD_MONTHLY_ENV,
   type PlanAllowance,
   resolvePlanAllowance,
@@ -87,7 +89,10 @@ export async function seedBillingSources(
   const { store, vault, humanId } = opts;
   const allowance =
     opts.planAllowance ??
-    resolvePlanAllowance([{ value: opts.env?.[PLAN_USD_MONTHLY_ENV], origin: "env" }]);
+    resolvePlanAllowance(
+      [{ value: opts.env?.[PLAN_USD_MONTHLY_ENV], origin: "env" }],
+      chfPerUsdOfEnv(opts.env ?? {}),
+    );
   const existing = await store.billingSource.list({ human_id: humanId }, { limit: 100 });
   const byRef = (ref: string) => existing.find((r) => r.credential_ref === ref);
   const hasOauth = await vault.has(SECRET_NAMES.anthropicOauth);
@@ -116,7 +121,10 @@ export async function seedBillingSources(
     // (a value edited on the row itself stands).
     const current = subscription.limits.planUsdMicro;
     const currentChf = subscription.limits.planChfMicro;
-    const hasOwn = typeof current === "number" && current > 0;
+    // sk-carried-nc (W8j-rvcr-allowdefault): an earlier version's default (USD 50 with no CHF)
+    // is not a value of the row's own: the CHF default replaces it, its USD at the day's rate.
+    const hasOwn =
+      typeof current === "number" && current > 0 && !isEarlierDefault(subscription.limits);
     const set = allowance.origin !== "default" || !hasOwn;
     // w8j-chf-budgets: an allowance set in CHF keeps its CHF on the row; one given in USD (a
     // flag, the environment, the default) drops a CHF an earlier Settings save left, so the
@@ -512,6 +520,9 @@ export async function planUsageOf(
   return {
     share,
     monthUsdMicro: sum.usd_micro,
+    ...(sum.entries > 0 && (sum.chf_micro > 0 || sum.usd_micro === 0)
+      ? { monthChfMicro: sum.chf_micro }
+      : {}),
     allowanceUsdMicro: allowance,
     cap: source.limits.planShareCap ?? policy.planShareCap,
   };

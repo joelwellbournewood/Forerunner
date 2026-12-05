@@ -2,6 +2,7 @@ import { CANCEL_WAIT_EXPLAIN } from "@forerunner/runtime/daemon/run-wait-words";
 import { useState } from "react";
 import { Link } from "react-router";
 import { describeError, type ProjectCard } from "../api/client.ts";
+import { statusLineNow, useRunKnown } from "../lib/run-known.ts";
 import { useClient, useUiStore } from "../store/context.tsx";
 import { Badge, Button, buttonClassName, healthTone } from "./ui.tsx";
 
@@ -140,6 +141,10 @@ export function ProjectStatus({
   testId?: string;
   showAction?: boolean;
 }) {
+  const known = useRunKnown();
+  // sk-carried-nc (W8j-rvpw-crashrunning): "The coder works on ..." is not said while the
+  // background service does not answer; the run bar says "Not known now" once.
+  if (project.statusLine && !statusLineNow(project.statusLine, known)) return null;
   const line = project.statusLine;
   if (!line) return <ProjectStateBadge project={project} testId={testId} />;
   const tone =

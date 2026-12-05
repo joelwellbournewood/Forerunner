@@ -34,6 +34,7 @@ import {
   rateOf,
   usdMicroToChfMicro,
 } from "../../lib/money.ts";
+import { displayNow, useRunKnown } from "../../lib/run-known.ts";
 import { taskStepsFromLog, useSessionLog } from "../../lib/session-steps.ts";
 import {
   ACTIONS,
@@ -144,7 +145,8 @@ function DrawerBody({
   detail: TaskDetailView;
   onAction: (key: TaskActionKey) => void;
 }) {
-  const d = displayOf(task);
+  // sk-carried-nc (W8j-rvpw-crashrunning): "Not known now" while the service does not answer.
+  const d = displayNow(displayOf(task), useRunKnown());
   const prUrl = task.prUrl;
   return (
     <div className="space-y-4 text-sm" data-testid="task-drawer-body">

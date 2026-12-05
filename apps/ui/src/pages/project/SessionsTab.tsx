@@ -8,6 +8,7 @@ import {
 } from "../../api/client.ts";
 import { subscribeSessionEvents } from "../../api/sse.ts";
 import { Button, ErrorBanner, Loading } from "../../components/ui.tsx";
+import { useRunKnown } from "../../lib/run-known.ts";
 import { durationWords, formatClock } from "../../lib/time.ts";
 import { elapsedWords, useNow } from "../../shell/ShellBars.tsx";
 import { useClient, useStreamOptions } from "../../store/context.tsx";
@@ -319,6 +320,11 @@ function SessionRow({
   now: number;
   working?: boolean;
 }) {
+  // sk-carried-nc (W8j-rvpw-crashrunning, its Sessions tab sibling): while the background
+  // service does not answer, a working row is the last known, as the run bar's entry: no pulse
+  // and no length that grows with the clock.
+  const known = useRunKnown();
+  const live = working && known;
   return (
     <li>
       <Link
@@ -333,7 +339,7 @@ function SessionRow({
         <span className="flex items-center gap-2">
           {/* w8h-own-devices-rest (W8g-od2-pulse, never cut): no pulse for a session whose
               computer was not seen lately (the run bar drops it too): nothing here knows it works. */}
-          {working && row.elsewhere !== "gone" ? (
+          {live && row.elsewhere !== "gone" ? (
             <span
               aria-hidden
               className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-blue-600"
@@ -351,7 +357,7 @@ function SessionRow({
           className="mt-0.5 block text-xs text-neutral-600 dark:text-neutral-400"
           data-testid="session-row-line"
         >
-          {sessionRowLine(row, now)}
+          {sessionRowLine(live || !row.working ? row : { ...row, working: false }, now)}
         </span>
       </Link>
     </li>

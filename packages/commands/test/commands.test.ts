@@ -259,6 +259,9 @@ describe("session.start / stop / pause", () => {
         trigger: "manual",
         reason: `human ${w.human.id} via chat`,
         budgetUsdMicro: 1_250_000,
+        // sk-carried-nc (W8j-rvpw-floorpaths): the CHF set goes with its USD, as POST /sessions
+        // sends it; the session runs on that CHF.
+        budgetChfMicro: 1_000_000,
         runner: "pc",
       },
     ]);

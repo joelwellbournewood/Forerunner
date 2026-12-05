@@ -172,7 +172,8 @@ shared database or server. You meet on GitHub:
    request and the docs one wait for you to merge.'), so its count is the one the Last result
    gives for the session (2026-12-02); it does so in the short form too ('Done: all 4 tasks. 3
    pull requests and the docs one wait for you.', with Next naming the one that opens later)
-   (2026-12-04). When all of that would make the line longer than one
+   (2026-12-04). The docs pull request is counted as soon as the session ends, not only once
+   you open the Overview (2026-12-04). When all of that would make the line longer than one
    short sentence, it gives one count of what waits for you ('Done: all 3 tasks. 2 pull
    requests and 1 task wait for you on the Overview.'), and the Overview names each; a pull
    request that takes work out and waits for your Merge is counted there too (2026-12-03). The
@@ -331,7 +332,11 @@ switch is listed in Changes.
 The header says **connected** while Forerunner's background service answers. When it stops
 answering (or refuses this window after a restart) the header says **not connected** with a
 **Retry** button and a line saying why; the app keeps trying on its own and says **connected**
-again as soon as the service answers.
+again as soon as the service answers. While it is not connected, nothing on the screen says a
+session runs: the run bar says "Not known now: Forerunner's background service does not answer.",
+a project's line leaves out what its session works on, its button reads **Open the session**, and
+a task that was running reads "Not known now" (on its row, in Next and in the Last result). As
+soon as the service answers, each place says what is true again.
 
 ## A project
 
@@ -1260,8 +1265,8 @@ from the phone; one text then answers all the questions.
 Money is shown in CHF everywhere you read it: cards, the session log, summaries, notifications
 and the Inbox. Every budget you set is the CHF amount you set; what it allows in US dollars
 follows the day's exchange rate. What you spent is charged in US dollars and shown in CHF at
-today's rate, so it can change a little from day to day; your budgets stay as you set them (a
-paused task can read "CHF 0.11 of CHF 0.12" one day and "CHF 0.06 of CHF 0.12" another). The **review level** of a task says how carefully the critic
+the rate of the day it was spent, so it does not change afterwards; your budgets stay as you set
+them (a paused task that reads "CHF 0.11 of CHF 0.12" reads the same on any later day). The **review level** of a task says how carefully the critic
 checks the work: a **Light review**, a **Full review** (the work runs in the Docker sandbox), or a
 **Full review and your sign-off**. Every task gets at least the light review, and the project's
 own build and tests run for every code task whatever its level. Settings use the same words:
@@ -1323,7 +1328,7 @@ Escape or Cancel) answers it "no", so no confirmation is left waiting in the Inb
 On a Claude subscription, Settings → **Claude subscription allowance** says how much
 API-equivalent use your plan covers a month, in CHF. Forerunner cannot see your plan's real
 usage, so it estimates against this amount and stops subscription work at 95% of it; an API
-key takes over when you have one. The default (about CHF 40) is low on purpose: enter
+key takes over when you have one. The default, CHF 40.00 a month, is low on purpose: enter
 what your plan covers, or a Max plan's work stops early.
 
 ### One rule for every call (Which Claude does the work)
@@ -1994,10 +1999,17 @@ decimals ("tonight's session budget for Space game: the current budget to CHF 15
 06:00."), and a project budget of 0 as "no budget". The phone's **Inbox** says what the PC's
 Inbox says: **Needs you (n)**, each card's title and sentence, its buttons with the line under
 each of what happens, the longer detail under **Details**, and the same question before an
-answer that cannot be taken back (Cancel task); then **Updates**. The number on the phone's
+answer that cannot be taken back (Cancel task); then **Updates**, worded as the PC's say them
+now: an Update whose wait has ended says what happens instead, and after Forerunner closed during
+a session the Update offers **Continue**, which shows a start of that project on your PC with what
+is left of that session's budget, sent after you confirm it. The number on the phone's
 Inbox tab is the same n. A card that changes a setting, such as a higher monthly cap, keeps
 what it changes under **Details**. When the change is one the phone confirms with your
-fingerprint or face, the phone's card says so before you answer.
+fingerprint or face, the phone's card says so before you answer, and the prompt names the answer
+it sends, such as "Reject: Raise the monthly cap to CHF 250.00"; Cancel there sends nothing.
+A plan card on the phone lists the plan's tasks as the PC's does, each with who does it and
+about what it costs, then the total ("About CHF 0.23 for the 2 tasks.") and the decision it
+records, so you know what Approve and start writes before you press it.
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.

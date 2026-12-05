@@ -15,7 +15,7 @@ import {
   principal,
   type RouteContext,
 } from "../http.ts";
-import { humanRequestViews, messageView } from "../views.ts";
+import { currentChfRate, humanRequestViews, messageView, messageViews } from "../views.ts";
 
 const SendMessageBody = z.object({
   fromAgentId: z.string().min(1),
@@ -230,11 +230,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
       messages = await ctx.store.message.inbox({ humanId }, { unreadOnly, limit });
       requests = await ctx.store.humanRequest.open({ humanId }, { limit });
     }
-    const views = [];
-    for (const m of messages)
-      views.push(messageView(m, await agentName(ctx.store, m.from_agent_id)));
+    const rate = await currentChfRate(ctx.store, ctx.chfPerUsd);
+    // sk-carried-nc (W8j-fxpw-phoneinbox): each Update as the desktop's Inbox says it now.
+    const views = await messageViews(ctx.store, messages, rate, (id) => agentName(ctx.store, id));
     // w8j-plain-words (W8i-mb-phoneraw): each card in the words the desktop's Inbox shows.
-    const reqViews = await humanRequestViews(ctx.store, requests);
+    const reqViews = await humanRequestViews(ctx.store, requests, rate);
     return c.json({
       messages: views,
       requests: reqViews,
@@ -280,7 +280,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
       { ...(humanId ? { humanId } : {}), ...(projectId ? { projectId } : {}) },
       { limit: intParam(c.req.query("limit"), 100) },
     );
-    const views = await humanRequestViews(ctx.store, rows);
+    const views = await humanRequestViews(
+      ctx.store,
+      rows,
+      await currentChfRate(ctx.store, ctx.chfPerUsd),
+    );
     return c.json({ requests: views, blockingCount: rows.filter((r) => r.blocking).length });
   });
 
@@ -290,7 +294,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
     const r = await ctx.store.humanRequest.get(c.req.param("id"));
     if (!r) throw notFound("request", c.req.param("id"));
     assertRequestOwner(p, r);
-    const [view] = await humanRequestViews(ctx.store, [r]);
+    const [view] = await humanRequestViews(
+      ctx.store,
+      [r],
+      await currentChfRate(ctx.store, ctx.chfPerUsd),
+    );
     return c.json(view);
   });
 
@@ -300,7 +308,11 @@ export function registerInboxRoutes(app: App, ctx: RouteContext): void {
     requireScope(p, "write:approvals");
     const body = await parseBody(c, AnswerBody);
     const row = await answerRequestAs(ctx, p, c.req.param("id"), body.version, body.answer);
-    const [view] = await humanRequestViews(ctx.store, [row]);
+    const [view] = await humanRequestViews(
+      ctx.store,
+      [row],
+      await currentChfRate(ctx.store, ctx.chfPerUsd),
+    );
     return c.json(view);
   });
 }

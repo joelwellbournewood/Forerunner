@@ -50,6 +50,31 @@ function money(usdMicro: number, chfPerUsd: number) {
 }
 
 /**
+ * As `views.bookedRates` (not imported, as `money`): each session's booked rate, its ledger's
+ * CHF over its USD; a session with nothing booked reads at `chfPerUsd`.
+ */
+async function sessionRatesOf(
+  store: StateStore,
+  sessionIds: readonly (string | null)[],
+  chfPerUsd: number,
+): Promise<(sessionId: string | null) => number> {
+  const ids = [...new Set(sessionIds.filter((id): id is string => !!id))];
+  const sums = new Map<string, { usd: number; chf: number }>();
+  for (const s of ids.length
+    ? await store.costLedger.sumsBySessionAndSource(ids).catch(() => [])
+    : []) {
+    const cur = sums.get(s.sessionId) ?? { usd: 0, chf: 0 };
+    cur.usd += s.usd_micro;
+    cur.chf += s.chf_micro;
+    sums.set(s.sessionId, cur);
+  }
+  return (id) => {
+    const sum = id ? sums.get(id) : undefined;
+    return sum && sum.usd > 0 && sum.chf > 0 ? sum.chf / sum.usd : chfPerUsd;
+  };
+}
+
+/**
  * Reads what `taskDisplay` needs for the tasks of one project. fixup-w8g-start-tail (review
  * blocking 1): with `here` (this install's device), work the person's other computer kept for
  * GitHub reads as kept there (`keptThere`); without it, as kept here (as before).
@@ -711,13 +736,21 @@ export async function taskDetail(
   if (switchedRuns.length)
     for (const src of await store.billingSource.list({} as never, { limit: 100 }).catch(() => []))
       sourceKinds.set(src.id, src.kind);
+  // sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): a run's cost reads at the rate its
+  // session's money was booked at (the ledger's CHF over its USD), so it never moves when the
+  // rate does; a session with nothing booked reads at today's.
+  const rateOf = await sessionRatesOf(
+    store,
+    runRows.map((r) => r.session_id),
+    chfPerUsd,
+  );
   const runs = runRows.map((r) => {
     const got = reports.get(r.id);
     const from = switchedFromOf(r.artifacts);
     const to = r.billing_source_id ? sourceKinds.get(r.billing_source_id) : undefined;
     const switchLine =
       from && to
-        ? drawerRunLine(to, from, formatChf(money(r.cost_usd_micro, chfPerUsd).chfMicro))
+        ? drawerRunLine(to, from, formatChf(money(r.cost_usd_micro, rateOf(r.session_id)).chfMicro))
         : null;
     const work = isWorkRun(r);
     const stoppedReview = !work && STOPPED_OUTCOMES.has(r.outcome);
@@ -728,7 +761,7 @@ export async function taskDetail(
       specialist: r.specialist,
       startedAt: r.created_at,
       durationMs: r.duration_ms,
-      cost: money(r.cost_usd_micro, chfPerUsd),
+      cost: money(r.cost_usd_micro, rateOf(r.session_id)),
       outcome: stoppedReview
         ? REVIEW_STOPPED
         : runOutcomeWords(r.outcome, refusedKinds.get(r.id) ?? null),

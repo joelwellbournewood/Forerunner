@@ -3103,8 +3103,9 @@ shell opens links, files and windows its own way, and the owner's "Clicking PR d
 was a bug only the shell had (tauri-plugin-opener's page script cancelled the `target="_blank"`
 click and the ACL refused its `open_url`; `apps.md`, "How a link leaves the app"). The job:
 
-1. downloads the MSI the build job uploaded (`desktop-windows-latest`) and installs it into
-   Program Files;
+1. downloads the MSI the build job uploaded (`build-windows-latest`; the `installers` job renames
+   it `desktop-windows-latest` only once this job and the others passed, W8i-rv8-redinstallers)
+   and installs it into Program Files;
 2. copies the stand-in model (`testenv/package.json`, `testenv/src/bench`, `testenv/src/provider`)
    into `<install>\runtime\testenv\` (`installStandIn`): `fr daemon --provider bench` loads it
    from there (`BENCH_ENTRY` in `packages/runtime/src/cli/main.ts`) and refuses to start without
@@ -3891,6 +3892,15 @@ names, the needs and the condition (six cases; they failed before the change), a
 guide names the artifacts the run has (`desktop-ubuntu-22.04`, not `desktop-ubuntu-latest`).
 Only a run on GitHub shows the deletion; the session lead's final check pushes a scratch branch
 with a failing UI unit test and sees no `desktop-*` or `build-*` artifact on it.
+
+sk-carried-nc (W8j-rvcr-macosstep, 2026-12-04): the redinstallers U-entry's "Check in the app"
+step named `desktop-macos-latest`, but the matrix builds only `ubuntu-22.04` and
+`windows-latest`, so a green run has two installer artifacts. scripts/desktop-workflow.test.ts
+"sk-carried-nc, SK: the owner's pages name only the installer artifacts the run makes" reads the
+artifact names the workflow makes and fails when the setup guide, the user guide, the
+requirements, release.md or the update log names another `desktop-<os>` (a case pins that the
+check catches the macOS step). The step reads: "A green run lists two desktop-* artifacts
+(desktop-ubuntu-22.04, desktop-windows-latest)."
 
 ## A Quit that ends the process while the session writes its end (w8j-carried-rest, 2026-12-04)
 

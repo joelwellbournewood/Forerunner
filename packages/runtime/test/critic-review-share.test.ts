@@ -82,7 +82,10 @@ async function world(policy: string, prefix: string, scale = 1) {
   const sub = (
     await composed.rt.store.billingSource.list({ human_id: composed.rt.human.id }, { limit: 10 })
   ).find((s) => s.kind === "subscription");
-  await updateSourceLimits(composed.rt.store, sub?.id ?? "", (l) => ({
+  await updateSourceLimits(composed.rt.store, sub?.id ?? "", ({ planChfMicro: _chf, ...l }) => ({
+    // sk-carried-nc (W8j-rvcr-allowdefault): the default row keeps its CHF (CHF 40.00) and the
+    // store builds the USD from it, so a USD allowance set here drops it, as a USD one given to
+    // `fr setup` does (`seedBillingSources`).
     ...l,
     planUsdMicro: TINY_ALLOWANCE_USD_MICRO,
   }));

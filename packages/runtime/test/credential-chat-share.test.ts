@@ -27,7 +27,10 @@ describe("l4-cred-engine, run L4: chat on the subscription reads the plan's shar
       const sub = (await rt.store.billingSource.list({} as never, { limit: 10 })).find(
         (s) => s.kind === "subscription",
       );
-      await updateSourceLimits(rt.store, sub?.id ?? "", (limits) => ({
+      // sk-carried-nc (W8j-rvcr-allowdefault): the default row keeps its CHF (CHF 40.00) and the
+      // store builds the USD from it, so a USD allowance set here drops it, as a USD one given
+      // to `fr setup` does (`seedBillingSources`).
+      await updateSourceLimits(rt.store, sub?.id ?? "", ({ planChfMicro: _chf, ...limits }) => ({
         ...limits,
         planUsdMicro: 10_000,
         planShareCap: 0.95,

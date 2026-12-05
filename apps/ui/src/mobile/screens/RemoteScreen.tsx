@@ -14,6 +14,7 @@ import type { ChangeEntry } from "../change-log.ts";
 import { type IntentQuestion, IntentRefused, parseIntent } from "../intent.ts";
 import { activeMobileProject, useMobileController, useMobileState } from "../store.tsx";
 import { nextLocalTime, startOfTomorrow } from "../time.ts";
+import type { ContinueStart } from "./InboxScreen.tsx";
 
 /**
  * Remote control (spec R.4, Q): switch project, raise a budget (CHF amount, until a time),
@@ -66,6 +67,25 @@ export function RemoteScreen() {
       say(spoken);
     }
   }, [spoken]);
+
+  // sk-carried-nc (W8j-fxpw-phoneinbox): an Update's Continue hands over a start of its project
+  // with what is left of the interrupted session's budget (in whole cents, never more): its card
+  // is shown for the person's yes, as any start here.
+  const handed = (location.state as { continueStart?: Partial<ContinueStart> } | null)
+    ?.continueStart;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for the start handed over from the Inbox
+  useEffect(() => {
+    if (!handed || typeof handed.projectId !== "string") return;
+    const chfMicro = typeof handed.budgetChfMicro === "number" ? handed.budgetChfMicro : 0;
+    const budgetChf = Math.floor(chfMicro / 10_000) / 100;
+    const params: Record<string, unknown> = {
+      project: handed.projectId,
+      runner: "pc",
+      reason: "Continue after Forerunner closed",
+    };
+    if (budgetChf > 0) params.budgetChf = budgetChf;
+    showPlan([{ name: "session.start", params }], "continue my last session", "ui");
+  }, [handed?.projectId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the change-log version is the reload key
   useEffect(() => {

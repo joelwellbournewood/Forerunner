@@ -113,7 +113,10 @@ export function createPlanAllowanceRoutes(deps: PlanAllowanceRoutesDeps): Hono {
     const rate = deps.chfPerUsd();
     const inForce = overriding(composed.origin)
       ? composed
-      : resolvePlanAllowance([configPlanAllowance(readConfig(deps.dirs)?.subscription, rate)]);
+      : resolvePlanAllowance(
+          [configPlanAllowance(readConfig(deps.dirs)?.subscription, rate)],
+          rate,
+        );
     const row = await subscriptionRow();
     const cap = row?.limits.planShareCap;
     return {

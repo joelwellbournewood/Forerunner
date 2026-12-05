@@ -108,6 +108,14 @@ describe("w8j-carried-rest, wave 8: a red Desktop app run has no installers (W8i
     expect(windowJob).toContain("name: build-windows-latest");
   });
 
+  // sk-carried-nc (W8j-rvcr-testingdoc): testing.md's steps of the window job name the artifact
+  // the job downloads; before, they named `desktop-windows-latest`, which exists only after it.
+  it("testing.md says the window check downloads build-windows-latest, the artifact it reads", () => {
+    const testing = readFileSync(join(REPO, "docs", "maintainers", "testing.md"), "utf8");
+    const step = testing.match(/1\. downloads the MSI the build job uploaded \(`([^`]+)`/);
+    expect(step?.[1]).toBe("build-windows-latest");
+  });
+
   it("job installers needs build, ui-unit and window, runs only when all passed, and hands over desktop-<os>", () => {
     expect(installers, "no job installers in desktop.yml").not.toBe("");
     expect(needsOf(installers)).toEqual(["build", "ui-unit", "window"]);
@@ -150,5 +158,71 @@ describe("w8j-carried-rest, wave 8: a red Desktop app run has no installers (W8i
     expect(guide).toContain("`desktop-windows-latest`");
     expect(guide).toContain("`desktop-ubuntu-22.04`");
     expect(guide).not.toContain("`desktop-ubuntu-latest`");
+  });
+});
+
+/**
+ * sk-carried-nc, SK (W8j-rvcr-macosstep, never cut: a false step in a check the owner walks).
+ * The redinstallers U-entry's "Check in the app" step told the owner to look for
+ * `desktop-macos-latest`, but the Desktop app matrix builds only ubuntu-22.04 and windows-latest,
+ * so a green run has two installer artifacts. Every artifact name a page the owner reads before a
+ * release says (the setup guide, release.md, the update log, the requirements and the user guide)
+ * is one the workflow makes.
+ */
+describe("sk-carried-nc, SK: the owner's pages name only the installer artifacts the run makes (W8j-rvcr-macosstep)", () => {
+  const yml = readFileSync(join(REPO, ".github", "workflows", "desktop.yml"), "utf8");
+  const made = new Set([...yml.matchAll(/^ {10}name: (desktop-[^\n]+)$/gm)].map((m) => m[1] ?? ""));
+  const matrix = (jobOf(yml, "build").match(/os: \[([^\]]+)\]/)?.[1] ?? "")
+    .split(",")
+    .map((s) => s.trim());
+
+  it("the matrix is ubuntu-22.04 and windows-latest, and each has its desktop-<os> artifact", () => {
+    expect(matrix).toEqual(["ubuntu-22.04", "windows-latest"]);
+    for (const os of matrix) expect(made.has(`desktop-${os}`)).toBe(true);
+    expect([...made].some((n) => n.includes("macos"))).toBe(false);
+  });
+
+  /** The `desktop-<os>` names a text gives that the run does not make. */
+  const unmade = (text: string) =>
+    [...text.matchAll(/desktop-(?:ubuntu|windows|macos)[\w.-]*/g)]
+      .map((m) => m[0].replace(/[.-]+$/, ""))
+      .filter((name) => !made.has(name));
+
+  it("the check finds the false step: desktop-macos-latest is no artifact of the run", () => {
+    // The redinstallers U-entry's step as the review read it.
+    const step =
+      "A green run lists three desktop-* artifacts (desktop-ubuntu-22.04, desktop-windows-latest, desktop-macos-latest).";
+    expect(unmade(step)).toEqual(["desktop-macos-latest"]);
+    // The step as it should read: the two artifacts the run makes.
+    expect(
+      unmade(
+        "A green run lists two desktop-* artifacts (desktop-ubuntu-22.04, desktop-windows-latest).",
+      ),
+    ).toEqual([]);
+  });
+
+  it("every desktop-<os> the owner's pages name is an artifact the run makes", () => {
+    const pages = [
+      join("docs", "setup-guide.md"),
+      join("docs", "user-guide.md"),
+      join("docs", "requirements.md"),
+      join("docs", "maintainers", "release.md"),
+      join("docs", "status", "UPDATE-LOG.md"),
+    ];
+    const named = pages.flatMap((page) =>
+      [
+        ...readFileSync(join(REPO, page), "utf8").matchAll(
+          /desktop-(?:ubuntu|windows|macos)[\w.-]*/g,
+        ),
+      ]
+        .map((m) => m[0].replace(/[.-]+$/, ""))
+        .map((name) => ({ page, name })),
+    );
+    expect(named.filter(({ name }) => !made.has(name))).toEqual([]);
+    // The setup guide's download step names both.
+    expect(named.filter((n) => n.page.endsWith("setup-guide.md")).map((n) => n.name)).toEqual([
+      "desktop-windows-latest",
+      "desktop-ubuntu-22.04",
+    ]);
   });
 });

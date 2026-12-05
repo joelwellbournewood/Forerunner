@@ -248,6 +248,77 @@ export async function planTaskViews(
   return onceForThePlan(out);
 }
 
+/**
+ * sk-carried-nc (W8j-pm5-phoneplan): the figure of each plan task as the daemon priced it when
+ * it filed the card (`change_card.plan_figures`, task key to micro-USD: `planTaskViews` over the
+ * learned estimates, what the desktop's card showed then). A reader with no registry and no
+ * learned estimates (the state service, for the phone) shows these, never the plan's own bounded
+ * guess (d1116-budget-all BA-6: a third figure beside the card's and the Start dialog's). Null
+ * when the card holds none (filed before, or the pricing failed).
+ */
+export function storedPlanFigures(card: unknown): Map<string, number> | null {
+  if (!isRecord(card) || !isRecord(card.plan_figures)) return null;
+  const out = new Map<string, number>();
+  for (const [key, n] of Object.entries(card.plan_figures))
+    if (typeof n === "number" && Number.isFinite(n)) out.set(key, Math.max(0, Math.round(n)));
+  return out.size > 0 ? out : null;
+}
+
+/**
+ * The figures `planTaskViews` gives an open plan card, by task key, to keep on the card
+ * (`plan_figures`, read back by `storedPlanFigures`); the person's own tasks cost nothing and are
+ * left out, as is a task with no figure.
+ */
+export function planFiguresOf(views: readonly PlanTaskView[] | null): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const v of views ?? [])
+    if (v.key !== null && typeof v.estimateUsdMicro === "number") out[v.key] = v.estimateUsdMicro;
+  return out;
+}
+
+/**
+ * sk-carried-nc (W8j-pm5-phoneplan): `planTasks` of an open plan card for a reader with no
+ * registry, credentials or learned estimates (the state service, so the phone's plan card lists
+ * each task with its figure and the total as the desktop's does): each task's figure kept on the
+ * card (`storedPlanFigures`; 0 for the person's questions) with its CHF at `chfPerUsd`, who the
+ * plan names (its registry spelling; null for the person and for "the agent chooses"), and
+ * nothing of where it runs or of its notes (the credential chooser and the project's limits are
+ * the daemon's, true when it shows them). Null for any other card, an answered one, or one that
+ * holds no figures (the phone then shows the plan's own, as the desktop does from an older
+ * service).
+ */
+export function storedPlanTaskViews(
+  row: Pick<HumanRequestRow, "change_card" | "status">,
+  chfPerUsd: number,
+): PlanTaskView[] | null {
+  if (row.status !== "open") return null;
+  const tasks = planTasksOfCard(row.change_card);
+  const figures = storedPlanFigures(row.change_card);
+  if (!tasks || !figures) return null;
+  const out: PlanTaskView[] = [];
+  for (const t of tasks) {
+    const title = str(t.title);
+    if (!title) continue;
+    const key = str(t.key);
+    const named = str(t.specialist);
+    const canonical = named ? canonicalSpecialistName(named) : null;
+    const person = canonical === PERSON_SPECIALIST;
+    const figure = person ? 0 : key !== null ? (figures.get(key) ?? null) : null;
+    out.push({
+      key,
+      title,
+      specialist: person ? null : canonical,
+      unknown: null,
+      runsOn: null,
+      estimateUsdMicro: figure,
+      estimate:
+        figure === null ? null : { usdMicro: figure, chfMicro: usdToChfMicro(figure, chfPerUsd) },
+      note: null,
+    });
+  }
+  return out;
+}
+
 /** '"A", "B" and "C"', or '"A", "B", "C" and 2 more' (design §5 rule 5), titles cut at a word. */
 function namedTasks(titles: readonly string[]): string {
   const q = (t: string) => {

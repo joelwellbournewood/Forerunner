@@ -180,6 +180,63 @@ export function money(usdMicro: number, chfPerUsd: number): Money {
 }
 
 /**
+ * sk-carried-nc (W8j-mg4-loglines; ADR 0008 point 2): what was spent, as booked. Each ledger
+ * entry keeps its CHF at the rate of its own day (`chf_micro`, `rate_chf_per_usd`), and a figure
+ * of spent money is their sum, so it never moves when the rate does. A sum with no entry (an
+ * earlier version's counter) reads at `chfPerUsd`, as before.
+ */
+export function bookedMoney(
+  sum: { usd_micro: number; chf_micro: number; entries: number },
+  chfPerUsd: number,
+): Money {
+  return sum.entries > 0 && (sum.chf_micro > 0 || sum.usd_micro === 0)
+    ? { usdMicro: sum.usd_micro, chfMicro: sum.chf_micro }
+    : money(sum.usd_micro, chfPerUsd);
+}
+
+/**
+ * sk-carried-nc (W8j-mg4-loglines): the rate a session's money was booked at, for the USD its
+ * log lines carry (a session's end, a review's cost, an estimate): its ledger's CHF over its USD,
+ * so each line reads as the meter beside it, at every later rate. A session with nothing booked
+ * yet reads at `chfPerUsd` (today's, the rate it books at).
+ */
+export function bookedRate(
+  sum: { usd_micro: number; chf_micro: number; entries: number },
+  chfPerUsd: number,
+): number {
+  return sum.entries > 0 && sum.usd_micro > 0 && sum.chf_micro > 0
+    ? sum.chf_micro / sum.usd_micro
+    : chfPerUsd;
+}
+
+/**
+ * sk-carried-nc (W8j-mg4-loglines): the booked rate of each of these sessions (`bookedRate` of
+ * its ledger's sum), in one query per 500 sessions, for the USD a run row carries (the task
+ * drawer's runs, a project's runs): a run reads at the rate its session's money was booked at.
+ */
+export async function bookedRates(
+  store: Pick<StateStore, "costLedger">,
+  sessionIds: Iterable<string | null | undefined>,
+  chfPerUsd: number,
+): Promise<(sessionId: string | null | undefined) => number> {
+  const ids = [...new Set([...sessionIds].filter((id): id is string => !!id))];
+  const sums = new Map<string, { usd_micro: number; chf_micro: number; entries: number }>();
+  for (const s of ids.length
+    ? await store.costLedger.sumsBySessionAndSource(ids).catch(() => [])
+    : []) {
+    const cur = sums.get(s.sessionId) ?? { usd_micro: 0, chf_micro: 0, entries: 0 };
+    cur.usd_micro += s.usd_micro;
+    cur.chf_micro += s.chf_micro;
+    cur.entries += s.entries;
+    sums.set(s.sessionId, cur);
+  }
+  return (id) => {
+    const sum = id ? sums.get(id) : undefined;
+    return sum ? bookedRate(sum, chfPerUsd) : chfPerUsd;
+  };
+}
+
+/**
  * A session's budget as money: the CHF the person set (`budget_cap_chf_micro`, migration 0013)
  * and its USD at the day's rate, as the store reads it. w8j-start-truth (W8j-rvchf-sessioncap):
  * the CHF is the stored figure, never the USD turned back at the day's rate (a 1-micro drift).
@@ -203,11 +260,16 @@ export function sessionCapMoney(
 export function sessionLeftMoney(
   s: Pick<SessionRow, "budget_cap_usd_micro" | "budget_cap_chf_micro" | "spent_usd_micro">,
   chfPerUsd: number,
+  /** sk-carried-nc (W8j-mg4-loglines): the CHF the session's ledger booked, when read. */
+  spentChfMicro?: number,
 ): Money {
   const cap = sessionCapMoney(s, chfPerUsd);
   return {
     usdMicro: Math.max(0, cap.usdMicro - s.spent_usd_micro),
-    chfMicro: Math.max(0, cap.chfMicro - Math.round(s.spent_usd_micro * chfPerUsd)),
+    chfMicro: Math.max(
+      0,
+      cap.chfMicro - (spentChfMicro ?? Math.round(s.spent_usd_micro * chfPerUsd)),
+    ),
   };
 }
 
@@ -389,7 +451,8 @@ export async function projectCard(
       : null,
     health,
     needsYou,
-    spend: money(spend.usd_micro, chfPerUsd),
+    // sk-carried-nc (W8j-mg4-loglines): the CHF booked, never the USD at today's rate.
+    spend: bookedMoney(spend, chfPerUsd),
     // w8j-chf-budgets: the CHF set, and the USD it allows at the day's rate.
     budget: budgetAt(p, chfPerUsd),
     waitingOnYou: waiting,
@@ -689,7 +752,8 @@ export async function projectSummary(
     // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, first.
     next: shownNext,
     openQuestions: s.open_questions ?? 0,
-    spend: money(spend.usd_micro, chfPerUsd),
+    // sk-carried-nc (W8j-mg4-loglines): the CHF booked, never the USD at today's rate.
+    spend: bookedMoney(spend, chfPerUsd),
     spoken,
     // The Overview's "All 3 sessions" (d1109-sessions): the Sessions list's own count.
     sessionCount: await store.session.listedCountForProject(p.id),
@@ -715,6 +779,8 @@ export function taskView(
     runOrder?: number;
     check?: TaskCheck | null;
     spentUsdMicro?: number;
+    /** sk-carried-nc (W8j-mg4-loglines): the CHF the ledger booked for it (each entry's own). */
+    spentChfMicro?: number;
     /** W8b-left-14: what a task made ready meets now (`preparedExplain`). */
     readyClause?: string;
   } = {},
@@ -741,7 +807,10 @@ export function taskView(
     budget: budgetAt(t, chfPerUsd),
     estimate: money(t.est_cost_usd_micro, chfPerUsd),
     actual: money(t.actual_cost_usd_micro, chfPerUsd),
-    spent: money(extra.spentUsdMicro ?? t.actual_cost_usd_micro, chfPerUsd),
+    spent:
+      extra.spentUsdMicro !== undefined && extra.spentChfMicro !== undefined
+        ? { usdMicro: extra.spentUsdMicro, chfMicro: extra.spentChfMicro }
+        : money(extra.spentUsdMicro ?? t.actual_cost_usd_micro, chfPerUsd),
     cap: money(cap?.usdMicro ?? 0, chfPerUsd),
     capSource: cap?.source ?? "unknown",
     specialist: t.specialist,
@@ -1231,7 +1300,11 @@ export async function crashContinueOf(
     }
   }
   if (!ready) return undefined;
-  const budgetLeft = sessionLeftMoney(ended, opts.chfPerUsd);
+  const budgetLeft = sessionLeftMoney(
+    ended,
+    opts.chfPerUsd,
+    bookedMoney(await store.costLedger.sum({ sessionId: ended.id }), opts.chfPerUsd).chfMicro,
+  );
   return {
     kind: "continue",
     label: "Continue",
@@ -1538,10 +1611,20 @@ export async function costView(
   const bucket = async (by: "model" | "specialist" | "task_id" | "project_id") => {
     const rows = await store.costLedger.breakdown(by as never, f);
     return rows.map(
-      (b: { key: string | null; usd_micro: number; entries?: number; count?: number }) => ({
+      (b: {
+        key: string | null;
+        usd_micro: number;
+        chf_micro?: number;
+        entries?: number;
+        count?: number;
+      }) => ({
         key: b.key ?? "(none)",
         label: b.key ?? "(none)",
-        cost: money(b.usd_micro, chfPerUsd),
+        // sk-carried-nc (W8j-mg4-loglines): the CHF booked, never the USD at today's rate.
+        cost: bookedMoney(
+          { usd_micro: b.usd_micro, chf_micro: b.chf_micro ?? 0, entries: b.entries ?? 0 },
+          chfPerUsd,
+        ),
         runs: b.entries ?? b.count ?? 0,
         accepted: null as number | null,
         tries: undefined as number | undefined,
@@ -1570,7 +1653,7 @@ export async function costView(
         ).map((b) => ({
           key: b.key ?? "(none)",
           label: b.key ?? "(none)",
-          cost: money(b.usd_micro, chfPerUsd),
+          cost: bookedMoney(b, chfPerUsd),
           runs: b.entries,
           accepted: null as number | null,
           tries: undefined as number | undefined,
@@ -1593,11 +1676,14 @@ export async function costView(
     f,
     byTask.map((b) => b.key).filter((k) => k !== "(none)"),
   );
+  // sk-carried-nc (W8j-mg4-loglines): a figure the runs carry in USD only reads at the rate the
+  // window's money was booked at, so the rows add up to the total beside them at every rate.
+  const windowRate = bookedRate(totals, chfPerUsd);
   const bySpecialist = facts.bySpecialist.length
     ? facts.bySpecialist.map((s) => ({
         key: s.key,
         label: s.label,
-        cost: money(s.usdMicro, chfPerUsd),
+        cost: money(s.usdMicro, windowRate),
         runs: s.runs,
         accepted: s.accepted,
         ...(s.accepted === null ? {} : { tries: s.tries, waiting: s.waiting }),
@@ -1686,11 +1772,16 @@ export async function costView(
       b.kind as string,
     ]),
   );
-  const perKind = new Map<string, { usd: number; share: number | null }>();
+  const perKind = new Map<
+    string,
+    { usd: number; chf: number; entries: number; share: number | null }
+  >();
   for (const b of await store.costLedger.breakdown("billing_source_id", f)) {
     const kind = (b.key ? kinds.get(b.key) : undefined) ?? "other";
-    const cur = perKind.get(kind) ?? { usd: 0, share: null };
+    const cur = perKind.get(kind) ?? { usd: 0, chf: 0, entries: 0, share: null };
     cur.usd += b.usd_micro;
+    cur.chf += b.chf_micro;
+    cur.entries += b.entries;
     const share = b.plan_usage_share;
     if (typeof share === "number") cur.share = Math.max(cur.share ?? 0, share);
     perKind.set(kind, cur);
@@ -1699,7 +1790,10 @@ export async function costView(
     .filter(([, v]) => v.usd > 0)
     .sort((a, b) => b[1].usd - a[1].usd || a[0].localeCompare(b[0]))
     .map(([kind, v]) => {
-      const cost = money(v.usd, chfPerUsd);
+      const cost = bookedMoney(
+        { usd_micro: v.usd, chf_micro: v.chf, entries: v.entries },
+        chfPerUsd,
+      );
       const share = kind === "subscription" ? v.share : null;
       // l4-cred-screens (L4-creds-25): an amount above zero never reads "CHF 0.00" (design §5
       // rule 7), as the joined spend above: "Your API key: less than CHF 0.01".
@@ -1715,7 +1809,7 @@ export async function costView(
       };
     });
   return {
-    totals: money(totals.usd_micro, chfPerUsd),
+    totals: bookedMoney(totals, chfPerUsd),
     planUsageShare: (totals as { plan_usage_share?: number | null }).plan_usage_share ?? null,
     byCredential,
     byModel,
