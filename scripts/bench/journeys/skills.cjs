@@ -2,16 +2,25 @@
 // that project at once, a task run lists it and reads it, and the person's Use in and switch
 // decide which runs get it. Run on a bench started with --provider bench --githost <port>:
 //   node scripts/bench/journeys/skills.cjs <bench> <label> [--repo bench/seeded]
+// Steps 6 and 7 never read GitHub: anthropics/skills is removed before any search.
 // 1. Puts .claude/skills/release-notes/SKILL.md on the repository's default branch (a push to
 //    the git host's bare repository, as the person's own push would).
 // 2. Makes a project with that repository and opens Extensions: release-notes under the project,
 //    On, "Used in: <project>: every agent".
 // 3. Runs a coder task "Write the release notes in NOTES.md": the session log says "Skills for
-//    this run: release-notes (this project's repository, <commit>)." and "Read the release-notes
-//    skill."; the coder's brief lists it under "## Skills you may use" and use_skill is offered.
+//    this run, from this project's repository at <commit>: release-notes." and "Read the
+//    release-notes skill."; the coder's brief lists it under "## Skills you may use" and use_skill
+//    is offered.
 // 4. Unticks the coder in Use in (the editor on the Extensions page): the coder's next run names
 //    no skill, its brief lists none and use_skill is not offered.
 // 5. Switches release-notes off: no run names it.
+// 6. skills-find (SK-16..SK-23, ADR 0124 amendment 2026-12-05): Extensions, Skills, Find skills:
+//    the sources list shows anthropics/skills. The bench reads only stand-ins, so the walk removes
+//    it and adds a repository on this computer holding skills/pdf (Add a source). Searches "pdf",
+//    ticks Use in: the project and the coder, and presses Fetch: the row says "From <source>,
+//    version <commit>" and "Used in: <project>: Coder"; a coder run lists pdf.
+// 7. Changes pdf at its source; Updates, Check for updates: "Skill updates" lists pdf; Update:
+//    the row's version is the new commit.
 // Steps are <bench>/steps/NN-<label>-*.png and .txt; the result is <bench>/steps/<label>-skills.json.
 "use strict";
 const fs = require("node:fs");
@@ -321,6 +330,175 @@ async function walk(page) {
       c3.listing === NONE_LISTED &&
       c3.tools.length === 0,
     JSON.stringify(c3),
+  );
+
+  // Steps 6 and 7: find, fetch, use and update a skill from a source.
+  await findAndFetch(page, project.id, name);
+}
+
+/** A repository on this computer holding skills/pdf, for Find skills (no network). */
+function makePdfSource() {
+  const b = R.bench(NAME);
+  const dir = path.join(path.dirname(b.home), "skill-source");
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, "skills", "pdf", "scripts"), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "skills", "pdf", "SKILL.md"),
+    [
+      "---",
+      "name: pdf",
+      "description: Fill and read PDF forms such as invoices.",
+      "license: Apache-2.0",
+      "---",
+      "",
+      "# PDF forms",
+      "",
+      "Run scripts/fields.sh <file> to list a form's fields, then fill each one.",
+      "",
+    ].join("\n"),
+  );
+  fs.writeFileSync(
+    path.join(dir, "skills", "pdf", "scripts", "fields.sh"),
+    '#!/bin/sh\necho "fields of $1"\n',
+  );
+  git(dir, ["init", "-q", "-b", "main"]);
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "-m", "pdf skill"]);
+  return { dir, head: () => git(dir, ["rev-parse", "HEAD"]) };
+}
+
+async function skillRow(name) {
+  const view = await R.api(NAME, "GET", "/skills");
+  return (view.skills ?? []).find((s) => s.name === name && s.origin !== "repository") ?? null;
+}
+
+async function findAndFetch(page, projectId, projectName) {
+  const b = R.bench(NAME);
+  const source = makePdfSource();
+  result.find = { source: source.dir, head: source.head() };
+
+  // Step 6: Find skills lists the sources; Anthropic's is there by default.
+  await page.goto(`${b.uiUrl}/extensions`);
+  await page.getByTestId("find-skills").click();
+  const dialog = page.getByTestId("find-skills-dialog");
+  await dialog.waitFor({ timeout: 15_000 });
+  await dialog.getByTestId("skill-source").first().waitFor({ timeout: 15_000 });
+  await R.step(page, `${LABEL} find skills sources`);
+  const labels = await dialog
+    .locator('[data-testid="skill-source"] .font-medium')
+    .allTextContents();
+  result.find.sources = labels;
+  check(
+    "Find skills lists Anthropic's skills",
+    labels.includes("anthropics/skills"),
+    JSON.stringify(labels),
+  );
+
+  // The bench reads only stand-ins: Remove Anthropic's (it is read from GitHub) and add the
+  // repository on this computer.
+  const anthropic = dialog.locator('[data-testid="skill-source"]', {
+    hasText: "anthropics/skills",
+  });
+  if ((await anthropic.count()) > 0) {
+    await anthropic.getByTestId("skill-source-remove").click();
+    await page.waitForTimeout(1000);
+  }
+  await dialog.getByTestId("skill-source-address").fill(source.dir);
+  await dialog.getByTestId("skill-source-add").click();
+  await dialog
+    .locator('[data-testid="skill-source"]', { hasText: "skill-source" })
+    .first()
+    .waitFor({ timeout: 60_000 });
+  await page.waitForTimeout(500);
+  await R.step(page, `${LABEL} find skills source added`);
+
+  // Search "pdf"; Use in: the project and the coder; Fetch.
+  await dialog.getByTestId("skill-search").fill("pdf");
+  await dialog.getByTestId("skill-search-submit").click();
+  const hit = dialog.locator('[data-testid="skill-result"][data-name="pdf"]').first();
+  await hit.waitFor({ timeout: 60_000 });
+  result.find.license = await hit.getByTestId("skill-result-license").textContent();
+  // Opened from Extensions, Use in starts at All projects and every agent: the project, the coder.
+  await dialog.getByTestId("find-use-in-all-projects").uncheck();
+  await dialog
+    .locator(`[data-testid="find-use-in-project"][data-project-id="${projectId}"]`)
+    .check();
+  for (const box of await dialog.getByTestId("find-use-in-agent").all()) {
+    if ((await box.getAttribute("data-agent-id")) === "coder") await box.check();
+    else await box.uncheck();
+  }
+  await R.step(page, `${LABEL} find skills pdf found`);
+  await hit.getByTestId("skill-fetch").click();
+  await hit.getByText("Fetched").waitFor({ timeout: 60_000 });
+  await R.step(page, `${LABEL} find skills pdf fetched`);
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  const short = result.find.head.slice(0, 7);
+  const fetched = await skillRow("pdf");
+  result.find.fetched = fetched;
+  check(
+    "the fetched row says its source and version, On, used in the project by the coder",
+    !!fetched &&
+      fetched.enabled === true &&
+      fetched.from === `From ${source.dir}, version ${short}` &&
+      fetched.usedIn === `Used in: ${projectName}: Coder`,
+    JSON.stringify(fetched),
+  );
+  await page.goto(`${b.uiUrl}/extensions`);
+  await page.waitForTimeout(2000);
+  await page
+    .getByText("pdf", { exact: true })
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => undefined);
+  await R.step(page, `${LABEL} extensions pdf fetched`);
+
+  // A coder run in the project has pdf.
+  const d = await runTask(
+    projectId,
+    "Fill the invoice PDF form with the pdf skill",
+    "fetched",
+    page,
+  );
+  check(
+    "the coder's run lists pdf from its source",
+    d.skillLines.some(
+      (l) =>
+        l.startsWith("Skills for this run,") && l.includes(`from ${source.dir} at ${short}: pdf`),
+    ) &&
+      !!d.listing &&
+      d.listing.includes("- pdf: Fill and read PDF forms such as invoices."),
+    JSON.stringify({ lines: d.skillLines, listing: d.listing }),
+  );
+
+  // Step 7: the source changes; Check for updates; Update.
+  fs.writeFileSync(
+    path.join(source.dir, "skills", "pdf", "SKILL.md"),
+    fs
+      .readFileSync(path.join(source.dir, "skills", "pdf", "SKILL.md"), "utf8")
+      .replace("then fill each one.", "then fill each one and save a copy."),
+  );
+  git(source.dir, ["commit", "-q", "-am", "pdf: save a copy"]);
+  const next = source.head();
+  result.find.next = next;
+  await page.goto(`${b.uiUrl}/updates`);
+  await page.getByTestId("updates-check").click();
+  const update = page.locator('[data-testid="skill-update"]', { hasText: "pdf" }).first();
+  await update.waitFor({ timeout: 120_000 });
+  result.find.update = await update.textContent();
+  await R.step(page, `${LABEL} updates skill updates pdf`);
+  check("Skill updates lists pdf after Check for updates", true, result.find.update ?? "");
+  await update.getByTestId("skill-update-apply").click();
+  await page.waitForTimeout(2000);
+  await R.step(page, `${LABEL} updates pdf updated`);
+  const after = await skillRow("pdf");
+  result.find.updated = after;
+  check(
+    "after Update the row's version is the new commit and it is still used by the coder",
+    !!after &&
+      after.from === `From ${source.dir}, version ${next.slice(0, 7)}` &&
+      after.usedIn === `Used in: ${projectName}: Coder`,
+    JSON.stringify(after),
   );
 }
 

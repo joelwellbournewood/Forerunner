@@ -4621,7 +4621,10 @@ Fixup (review of w8j-plain-words, 2026-12-04):
 `/extensions`' Skills group (`pages/SkillsGroup.tsx`, rendered by `ExtensionsPage.tsx` from
 `GET /skills`, `client.skills()`): each project's repository skills under the project's name
 (`skills-project[data-project-id]`), each a `skill` row (`data-skill-key`, `data-enabled`) with
-its "From this project's repository, at 1a2b3c4" line (`skill-from`), the description, an
+its "From this project's repository, read 5 December 14:02" line (`skill-from`: when the
+project's list was read, in the person's zone, and "; it cannot be read now" while it cannot,
+never a commit id, skills-find W8j-skrv-panelcommit; a fetched skill's says "From
+anthropics/skills, version c0ffee1"), the description, an
 On / Off switch (`skill-toggle`, `POST /skills/:key/toggle`, `client.toggleSkill`), its "Used in:
 <project>: every agent" line (`skill-used-in`, the daemon's words, names never ids), a note of
 the files left out because they look like they hold a key (`skill-note`) or why it cannot be used
@@ -4645,4 +4648,43 @@ skills" and "skills-run fixup, SK: a skill read the run may not make is told in 
 log" (the coder's first call held while `client.toggleSkill` switches the skill off or on, or
 planted to read a skill the run was not given) and `test/two-installs.test.ts` "skills-run,
 wave 8: skills".
+
+### Find skills, Remove and Skill updates (skills-find, 2026-12-05, ADR 0124 amendment)
+
+The Skills group's **Find skills** button (`find-skills`) opens `pages/FindSkillsDialog.tsx`
+(`find-skills-dialog`). "Sources you trust" (`skill-sources`) lists each source
+(`skill-source[data-source-id]`) with its status line (`skill-source-status`: when it was read
+or why it cannot be read now) and **Remove** (`skill-source-remove`, `client.removeSkillSource`,
+`DELETE /skills/sources/:id`); **Add a source** (`skill-source-address`: owner/name, an https
+address of a git repository or a folder on this computer) with "Folder inside (optional)"
+(`skill-source-folder`) and **Add** (`skill-source-add`, `client.addSkillSource`,
+`POST /skills/sources`). The **Use in** fieldset ticks **All projects** (`find-use-in-all-projects`)
+or projects (`find-use-in-project[data-project-id]`) and agents
+(`find-use-in-agent[data-agent-id]`); Fetch is refused in the dialog until one project and one
+agent are ticked ("Choose at least one project and one agent in Use in."). **Search every
+source** (`skill-search`, `client.searchSkills`, `GET /skills/search`) lists results
+(`skill-result[data-name][data-source-id]`) with the source, the description, the license
+(`skill-result-license`, "Its SKILL.md names no license." when none) and **Fetch** (`skill-fetch`,
+`client.fetchSkill`, `POST /skills/fetch`), "Fetched" once it is here, or "Replace the one from
+<source>" (`skill-replace`) when the name is taken. The dialog opens with `client.skillSources`,
+which reads a source again when its copy is more than an hour old. A daemon refusal shows in the
+dialog in the daemon's words.
+
+A fetched skill's extension row has **Remove** (`extension-remove`, then
+`extension-remove-confirm`): `client.removeSkill`, `DELETE /skills/:key`. Extensions' URL field
+refuses a skill folder's address with the way to fetch it (SK-24, `skillFolderAddressRefusal`).
+
+`pages/UpdatesPage.tsx`'s **Skill updates** block (`skill-updates`) lists `UpdatesView.skills`
+(`skill-update`: the skill with its source `skill-update-source`, installed and available
+version, the changed files `skill-update-changed`) with **Update** (`skill-update-apply`,
+`client.updateSkill`, `POST /skills/:key/update`); "Every fetched skill is on its source's newest
+version." when empty. **Check for updates** reads every skill source again first (updates.md).
+
+Tests: `test/extensions.test.tsx` "skills-find, SK-20: the Find skills dialog", "skills-find,
+SK-24" and "skills-find, W8j-skrv-panelcommit / W8j-skrv-restartnone" (the fake daemon's
+`/skills/sources`, `/skills/search`, `/skills/fetch`, `/skills/updates`, `/skills/:key/update` and
+`DELETE /skills/:key`, with `FAKE_SKILL_SOURCES`), `test/updates.test.tsx` "skills-find, SK-22",
+and `test/real-daemon.test.ts` "skills-find, SK: ... sources, search, Fetch, updates and Remove",
+"... Check for updates lists a fetched skill whose source changed" and "... repository skills
+across a restart with the git host down, and a tampered skill name".
 

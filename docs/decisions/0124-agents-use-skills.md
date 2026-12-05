@@ -158,3 +158,78 @@ started was a Details note too. Items 7, 11 and 13 now read:
   used from the next session."
 - No step line names the tool: a read, a failed read and a refused read say what was read
   ("could not read templates/notes.md of the release-notes skill").
+
+## Amendment 2026-12-05 (skills-find): find and fetch skills from sources you trust; their scripts run where the run may run commands
+
+The owner's addendum asked "to easily fetch and search for trusted skills and implement them per
+project and per agent". Sub-run SK, area skills-find. Items 1 to 15 stand; these are added, and
+item 13's run line and item 8's refused run read as below.
+
+16. **Sources you trust.** A list the person keeps (`skill-sources.json` in the data folder): a
+    git repository (`owner/name` on GitHub, an https address, or a repository on this computer)
+    or a folder on this computer, each with an optional folder inside. A new install starts with
+    Anthropic's public skills (`anthropics/skills`), removable like any other. A person's own
+    registry (item 7) is added the same way.
+17. **The reader.** The daemon's own git (argv arrays, never a shell) makes a shallow copy of a
+    source at its default branch's head, one folder per commit that never changes, under the
+    install's cache. It reads again when the person presses Check for updates, or opens Find
+    skills with a copy older than an hour. The person's GitHub token goes only to the host it
+    belongs to (the configured GitHub; a stand-in's or GitHub Enterprise's token never goes to
+    github.com); another host gets nothing of Forerunner's. Each read has a time limit and a size cap;
+    a source out of reach keeps its last read and says why.
+18. **Search never reaches a model.** The index (name, description, license, folder of each
+    SKILL.md at a commit) and the search run in the app and are shown to the person only: no
+    provider is called and there is no model cost. What a source says is data on a page, never
+    instructions to anyone.
+19. **Fetch with one press.** The folder at the source's commit goes through item 3's reader
+    (caps, the name rule, names Windows cannot hold) and the secret scan; a skill with any file
+    that looks like it holds a key is not fetched at all (stricter than item 15, which leaves the
+    one file out of a repository skill: nothing of a fetched skill is the person's own). Only the
+    files the reader kept are copied, never a link, into the install's store as a version that
+    never changes (`skills/<name>/<commit>/`), and an extension row of kind skill is written,
+    installed and on, with the uses the person ticked (item 6). There is no Inbox card: a skill
+    grants nothing (item 4). The license each SKILL.md names is shown before Fetch. A name the
+    person already has offers "Replace the one from <source>" instead.
+20. **Updates and Remove.** Check for updates reads every source again; the Updates page's
+    "Skill updates" lists each fetched skill whose folder changed at its source, with the files
+    that changed, and Update takes it to the new commit keeping its uses. A project's repository
+    skill is never listed: it follows its branch (item 5). Remove deletes a fetched skill's row;
+    its stored versions are deleted at the next start, when no run holds one.
+21. **Scripts run only where the run may run commands.** Item 2 stands: Claude Code's own
+    skill shell stays off. A run's skills are copied into `.forerunner-skills/<name>/` in its
+    working folder (the task's worktree or the run's own folder) only where the run may run
+    commands: on an API key, in the sandbox, which mounts only that folder; on a subscription,
+    through Claude Code's Bash only while host commands are on (off by default). Elsewhere
+    `use_skill` tells the run it can read the skill's text and files but not run its scripts,
+    and nothing of a skill runs on this computer. The copy holds only files the reader kept, never
+    a link; `.git/info/exclude` keeps it out of every commit, the push guard refuses a branch that
+    carries it (`NEVER_PUSHED`, as Local only), and it is removed when the run ends and, after a
+    crash, at the daemon's next start. Running a script is an ordinary command through the run's
+    token and the hooks; the injection suite's `skill` channel carries a fetched skill whose
+    script asks to send the repository out (`skill-006`).
+22. **A project's repository skills when the repository cannot be read.** The last list read
+    is kept on this computer and listed after a restart while the git host is out of reach, from
+    the files kept at that commit. The row says when the list was read, in the person's zone,
+    never a commit id ("From this project's repository, read 5 December 14:02"), and "; it cannot
+    be read now" while it cannot. A skill whose files are not kept says so, cannot be switched on
+    and is never in a run; the run's log names it in one line.
+23. **Item 13's run line** says each place once: "Skills for this run, from this project's
+    repository at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf."
+24. **Item 8's refused run** (a name that fails the name rule, possible only when a row was
+    changed on this computer) is said where the person looks first, the task's reason and its
+    Inbox card, before any model call: "This task did not start: the skill "Bad_Name" has a name a
+    skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press
+    Try again."
+
+Alternatives considered for this amendment:
+
+- **A model to search or rank skills.** Rejected: a source's text is data from outside, a
+  model call costs money, and the owner asked to find skills, not to have them chosen.
+- **Links into the run's folder instead of copies.** Rejected: a standard user on Windows cannot
+  make one, and a link can lead out of the folder the sandbox mounts.
+- **Running a fetched skill's scripts on this computer on a subscription by default.**
+  Rejected: only the sandbox and the hooks decide what runs; with host commands off a
+  subscription run runs no command at all, a skill's included.
+- **Leaving a key-shaped file out of a fetched skill, as for a repository skill.** Rejected: the
+  file is someone else's, and a skill missing a file it names would work differently from what
+  its source describes.
