@@ -5,3 +5,14 @@ diag84 slow300: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
       Tests  1 failed (1)
 real84 1:       Tests  2 passed (2)
 real84 2:       Tests  2 passed (2)
+real84 3:       Tests  2 passed (2)
+sqlite84 1:       Tests  8 passed (8)
+sqlite84 2:       Tests  8 passed (8)
+sqlite84 3:       Tests  8 passed (8)
+restored
+ M docs/maintainers/cloud-runner.md
+?? services/cloud-runner/test/zz-diag.integration.test.ts
+sqlite7a 1:       Tests  8 passed (8)
+sqlite7a 2:       Tests  8 passed (8)
+sqlite7a 3:       Tests  8 passed (8)
+ALLDONE

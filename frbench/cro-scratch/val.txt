@@ -1,0 +1,13 @@
+head 8b003557 11:12:19
+check exit 0 11:22:28
+integration exit 0 11:24:02
+c1 1 exit 0       Tests  47 passed (47)
+c1 2 exit 0       Tests  47 passed (47)
+c1 3 exit 0       Tests  47 passed (47)
+c1 4 exit 0       Tests  47 passed (47)
+c1 5 exit 0       Tests  47 passed (47)
+c1 6 exit 0       Tests  47 passed (47)
+c1 7 exit 0       Tests  47 passed (47)
+c1 8 exit 0       Tests  47 passed (47)
+c1 9 exit 0       Tests  47 passed (47)
+c1 10 exit 0       Tests  47 passed (47)

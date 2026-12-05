@@ -1,0 +1,6 @@
+rank	status	file	tests	ms	share_of_sum
+1	✓	integration:services/state-api/test/state-api.integration.test.ts	3	5011	0.325
+2	✓	integration:packages/capabilities/test/phase2-gate.integration.test.ts	1	4542	0.295
+3	✓	integration:packages/capabilities/test/phase1-gate.integration.test.ts	5	4537	0.295
+4	✓	integration:packages/state/test/migrations.integration.test.ts	5	1306	0.085
+5	↓	integration:packages/capabilities/test/browser.integration.test.ts	17 | 17 skipped	0	0.000

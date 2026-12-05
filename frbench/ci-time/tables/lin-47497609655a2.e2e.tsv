@@ -1,0 +1,10 @@
+rank	status	file	tests	ms	share_of_sum
+1	✓	e2e:tests/e2e/scenarios/phase5-gate.integration.test.ts	4	38786	0.458
+2	✓	e2e:tests/e2e/scenarios/10-two-people.scenario.test.ts	2	20343	0.240
+3	✓	e2e:tests/e2e/scenarios/phase3-gate.integration.test.ts	4 | 1 skipped	9689	0.114
+4	✓	e2e:tests/e2e/scenarios/phase7-gate.integration.test.ts	4	6959	0.082
+5	✓	e2e:tests/e2e/scenarios/01-good-day.scenario.test.ts	1	2958	0.035
+6	✓	e2e:tests/e2e/scenarios/06-injection.scenario.test.ts	2	1623	0.019
+7	✓	e2e:tests/e2e/scenarios/09-phone.scenario.test.ts	2	1615	0.019
+8	✓	e2e:tests/e2e/scenarios/07-bad-update.scenario.test.ts	2	1382	0.016
+9	✓	e2e:tests/e2e/scenarios/02-email-task.scenario.test.ts	1	1281	0.015

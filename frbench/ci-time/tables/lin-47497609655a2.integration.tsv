@@ -1,0 +1,13 @@
+rank	status	file	tests	ms	share_of_sum
+1	✓	integration:packages/state/test/postgres.integration.test.ts	75	7370	0.243
+2	✓	integration:services/state-api/test/state-api.integration.test.ts	3	4942	0.163
+3	✓	integration:packages/runtime/test/sandbox.integration.test.ts	3	4574	0.151
+4	✓	integration:packages/capabilities/test/phase1-gate.integration.test.ts	5	4098	0.135
+5	✓	integration:packages/capabilities/test/phase2-gate.integration.test.ts	1	4046	0.133
+6	✓	integration:services/cloud-runner/test/runner.integration.test.ts	2	3024	0.100
+7	✓	integration:packages/state/test/migrations.integration.test.ts	5	1179	0.039
+8	✓	integration:packages/commands/test/project-join.integration.test.ts	1	491	0.016
+9	✓	integration:packages/capabilities/test/git-auth.integration.test.ts	3	368	0.012
+10	✓	integration:packages/memory/test/postgres.integration.test.ts	1	292	0.010
+11	↓	integration:packages/capabilities/test/browser.integration.test.ts	17 | 17 skipped	0	0.000
+12	↓	integration:packages/capabilities/test/try-page.integration.test.ts	5 | 5 skipped	0	0.000

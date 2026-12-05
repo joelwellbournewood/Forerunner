@@ -1,0 +1,89 @@
+{
+ "result": {
+  "review": {
+   "verdict": "pass",
+   "acceptance_walk": "Bench \"review-skills-find\" (--provider bench, stand-in git host). Daemon port 49672, UI port 3272, worktree detached at ee965bf0. Screenshots and text are in /tmp/frbench/review-skills-find/steps/. The bench was stopped with scripts/bench/stop.mjs (\"all ended\") and no bench processes are left. The step folder and logs are kept for the lead.\n\n1. The branch's skills journey (steps 01-20, review-skills.json, 16/16 ok):\n   - Extensions -> Skills: a repository skill is On; Use in can untick Coder; the switch turns it off.\n   - Find skills (11-15): the source list starts with anthropics/skills, read time shown. I added the local skill-source; searching \"pdf\" found it; one press of Fetch fetched it. The row reads \"From <source>, version 01ef61c\" with Used in: Coder.\n   - The coder's session line (16): \"Skills for this run, from /tmp/frbench/review-skills-find/skill-source at 01ef61c: pdf.\"\n   - The writer's session in the same project (17) has no pdf.\n   - Updates -> Check for updates (18): the \"Skill updates\" table lists pdf (Installed 01ef61c, Available f581bea, Changed files SKILL.md).\n   - Update (19) answers \"pdf is now version f581bea; a run already going keeps the version it started with.\", and the row shows f581bea (20).\n   - The Updates page also shows the release feed's 403 to api.github.com. That was there before this branch.\n\n2. My own failure walk (steps 21-31, rv-walk.json, script /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk.cjs):\n   - 21, SK-24: pasting https://github.com/anthropics/skills/tree/main/skills/pdf into Add -> URL is refused with \"That is a skill folder: open Find skills and add anthropics/skills as a source.\"\n   - 22-25: I added a second source (src2, folder \"skills\") with keyed, huge, winny and a second pdf.\n     - keyed is refused: \"creds.txt looks like it holds a key, so keyed was not fetched.\"\n     - huge is refused: \"huge is larger than 10 MB, so it cannot be used.\"\n     - winny is fetched, and its row says CON.txt and \"trail.\" are left out because Windows cannot hold them.\n   - 26-27: the second pdf offers \"Replace the one from <skill-source>\". After Replace: \"pdf now comes from …src2, folder skills; it keeps where it was used.\" Used in still reads Coder.\n   - Inbox: no card for any fetch or refusal.\n   - 28: I moved src2 away and refreshed. Find skills shows \"…src2, folder skills cannot be read now: the folder is not on this computer; the list is from 5 December 09:55.\" and keeps the last results.\n   - 29: I pushed .claude/skills/Bad_Name and nodesc (no description) to the project's repository. Both rows show their problem sentence and no switch. The header reads \"2 of 5 enabled\".\n   - A POST /skills/repo:<project>:nodesc/toggle {enabled:true} answers 400 \"nodesc cannot be used, so it cannot be switched on.\"\n   - 30: GitHub API cut (cut.mjs github off) and the bare repository moved. The repository rows still list their skills and read \"From this project's repository, read 5 December 09:56; it cannot be read now\".\n   - 31: Remove on winny's row takes the row away and GET /skills no longer lists it. Its stored version is deleted at the next start, as the guide says.\n\n3. Design check against docs/design/core-experience.md, screenshots 11, 13, 15, 18, 19, 21, 23, 28 and 29:\n   - Plain sentences, one place per fact.\n   - No switch on unusable rows.\n   - Refusals say which file or what to do.\n   - The only design gaps are minor and are listed in non_blocking.\n\n4. Failing first on the base:\n   - packages/runtime/test/skills-find-repo.test.ts, with repo.ts, resolve.ts and compose.ts put back to 892912fa: all 4 fail.\n     - The credential case gets \"expected ['alpha-notes'] to deeply equal ['alpha-more','alpha-notes']\". The daemon log shows \"git fetch failed: fatal: could not read Username for 'http://127.0.0.1:…'\".\n     - The hang case times out after 30 s.\n     - The concurrent case fetches 3 times instead of 1.\n     - The memo case: memoSize is missing.\n   - apps/ui/test/extensions.test.tsx \"W8j-skrv-unusablecount\", with ExtensionsPage.tsx and SkillsGroup.tsx put back to 892912fa: both cases fail (\"expected <button …> to be null\": the switch is shown).\n   - The SK-17 token-host case in skills-sources.test.ts, with source-git.ts and compose.ts put back to 43ed5faa~1: fails (tokenFor is missing). Read with the old code: the token went to githubBase (github.com) whatever the configured API base was.\n   - Every file was restored with git checkout ee965bf0 afterwards. git status is clean except the untracked playwright.local.config.ts.\n\n5. Suites, each under flock, the bench stopped first:\n   - pnpm check: exit 0. Lint, lint:paths and typecheck pass; unit 637 files, 7020 passed, 7 skipped; docs-check ok (59 files); link-check ok; secret-scan clean.\n   - UI suite (apps/ui vitest): 136 files, 2234 passed.\n   - pnpm test:injection: PASS, 121/121 (85 hostile, 36 controls).\n   - pnpm test:e2e: 14 files, 28 passed, 1 skipped.\n   - pnpm test:integration: 5 passed, 7 skipped (no container engine here). sandbox.integration.test.ts, which holds the new SK-8 container case, is skipped here.\n   - The named tests, 8 files, all pass on the branch: skills-find-repo, skills-find-restart, skills-sources, skills-copy-in, capabilities git.test.ts, skills-run, skills-records and estimates-skills (53 tests).",
+   "blocking": [],
+   "claims_checked": [
+    {
+     "claim": "W8j-skrv-repoauth: each project's repository skills are fetched with that project's own clone and credential; the list never waits on one hung project; one memo per project, none for a project that is gone",
+     "holds": true,
+     "note": "compose.ts copy() returns {dir, base, clone} from the project's own target. fetch scopes gitAuthFor to that clone. The 4 cases in skills-find-repo.test.ts pass on the branch and all fail on the base (the credential case shows 'could not read Username' and the merged skill is missing)."
+    },
+    {
+     "claim": "W8j-skrv-unusablecount: a skill that cannot be used is never counted as enabled, never shows On, and cannot be switched on",
+     "holds": true,
+     "note": "On the bench: '2 of 5 enabled', no switch on Bad_Name or nodesc, toggle answers 400 'nodesc cannot be used, so it cannot be switched on.' The extensions.test.tsx cases fail with the base UI. The real-daemon case and the fake-daemon refusal are in the same commit (f87619e7)."
+    },
+    {
+     "claim": "SK-16/17/18: trusted source list starting with anthropics/skills; git reader with time limit and size cap; search in the app only",
+     "holds": true,
+     "note": "Bench steps 11-13 and 28: the source list, the read time and a sentence that says why a source cannot be read. skills-sources.test.ts asserts provider.calls is empty (no model call). parseSourceInput refuses addresses carrying a username or password, and non-https ones."
+    },
+    {
+     "claim": "SK-17 security: the GitHub token goes only to the origin it belongs to (a stand-in's or GHE token never to github.com)",
+     "holds": true,
+     "note": "githubTokenHome and tokenFor compare origins. The 7-row case passes and fails before 43ed5faa. The case checks the composed reader's tokenFor rather than watching a real git request; that is acceptable."
+    },
+    {
+     "claim": "SK-19/21/14: Fetch in one press, installed and on, no Inbox card; key-looking file, size and name refusals; Windows names left out; Replace keeps uses",
+     "holds": true,
+     "note": "Bench steps 23-27 and the Inbox check. The skills-sources cases compare the Inbox count before and after."
+    },
+    {
+     "claim": "SK-20/SK-24: Find skills dialog; a skill folder address in Add -> URL is refused with a pointer to Find skills",
+     "holds": true,
+     "note": "Bench steps 11-15 and 21."
+    },
+    {
+     "claim": "SK-22/SK-23: Check for updates refreshes sources; Skill updates table with Update; Remove of a fetched skill",
+     "holds": true,
+     "note": "Bench steps 18-20 and 31. The routes, the fake daemon and the real-daemon cases are in the same commit (e158255a, b9cba1f0)."
+    },
+    {
+     "claim": "SK-8: a run's skills are copied into .forerunner-skills only where the run may run commands; never committed or pushed; removed at run end and swept at start",
+     "holds": true,
+     "note": "skills-copy-in.test.ts and the capabilities git.test.ts case pass. SKILLS_DIR is in NEVER_PUSHED, FORERUNNER_OWN_DIRS and .git/info/exclude. The container case in sandbox.integration.test.ts is skipped here (no engine), and the bench has no sandbox, so the copy was not exercised end to end here."
+    },
+    {
+     "claim": "W8j-skrv-restartnone: after a restart with GitHub down, a project's repository skills are listed from the last read and say they cannot be read now",
+     "holds": true,
+     "note": "The real-daemon case composes three times with the git host down and the bare repository moved. On the bench (step 30), rows read 'read 5 December 09:56; it cannot be read now'. .last.json is written atomically."
+    },
+    {
+     "claim": "W8j-skrv-panelcommit / runlinelong: the row says when the list was read; the run line names each place once",
+     "holds": true,
+     "note": "Bench step 16 run line: 'Skills for this run, from <source> at 01ef61c: pdf.' The repository rows show 'From this project's repository, read …'."
+    },
+    {
+     "claim": "W8j-skrv-tampered: a skill name changed to one a skill cannot have stops the task with a sentence saying what to do",
+     "holds": true,
+     "note": "The real-daemon case checks the card options ['Try again','Cancel task']. skillNameRefusedLine cuts the name at 40 characters."
+    },
+    {
+     "claim": "Every new route has a real-daemon.test.ts case and a fake-daemon change in the same commit; no test weakened",
+     "holds": true,
+     "note": "All nine new client methods have real-daemon calls, in commits b9cba1f0, e158255a and f87619e7. The changed assertions are word changes only; no test was removed or skipped."
+    }
+   ],
+   "non_blocking": [
+    "Merge note for the lead: the work branch head aea8f536 (38a13a69 plus a docs commit) conflicts with fix/skills-find in docs/user-guide.md and scripts/bench/README.md (git merge-tree). Both are text conflicts only.",
+    "SK-8 copy-in in a workspace project: concurrent runs of one project share <workspace>/.forerunner-skills/<name>, and a held count per root keeps it until the last run ends. The fixer disclosed this; nothing wrong was seen, but a second run with a different version of the same skill would read the first run's copy.",
+    "NO_SKILL_FOLDER_LINE (model-facing, packages/runtime/src/skills/copy-in.ts:36) says 'it has no working folder to run commands in' for every API-key run without a copy. With a worktree but no sandbox, or no run_command tool, the reason given is wrong. Only the model sees it, and the outcome (cannot run scripts) is right.",
+    "SourceReader.cloneAt (source-git.ts:248-252) checks the 200 MB cap only after the full shallow clone is on disk, so a very large source is downloaded before it is refused. The 2-minute time limit bounds this.",
+    "changedFiles reports files left out for Windows (CON.txt, 'trail.') as changed whenever the source commit moves, so the Skill updates row can list files that never change.",
+    "The empty Skill updates sentence 'Every fetched skill is on its source's newest version.' also shows when a source cannot be read, which says more than is known.",
+    "The unreachable-source line repeats the source's label ('…src2, folder skills cannot be read now: …') right under the row that already names it.",
+    "The Windows left-out sentence names the files but not why for device names like CON. The user guide says 'a name Windows cannot hold … is refused', which is about the skill's name; files with such names are left out, which the guide does not say.",
+    "The user guide says that on a Claude subscription tasks cannot run a skill's scripts. With sdk.hostCommands on (opt-in), they can: the copy is made for cc:Bash.",
+    "Find skills does not re-read stale sources when the dialog opens; that happens on the first search (maxAge 1 h). The guide says 'when you open Find skills'.",
+    "Full local paths show in the run line and the row for a local source ('from /tmp/frbench/…/skill-source at 01ef61c'). Long on a real machine; a folder name would read better.",
+    "The 'Replace the one from <source>' button is longer than three words; the spec mandates these words, so it stays.",
+    "On GitHub Enterprise, an owner/name source resolves to gitRemoteBase or github.com, not the GHE host, unless gitRemoteBase is set. That is safe, since no token goes there, but it may surprise a GHE person.",
+    "The pdf skill's store versions stay until the next start after Remove or Update (pruneStore), as documented.",
+    "Extension rows still show the raw 'enabled' status badge and 'cost CHF 0.00' for skills. Both were there before this branch.",
+    "The SK-8 container sandbox case (sandbox.integration.test.ts) and the bench copy-in were not exercised here (no container engine, no sandbox). The Linux container CI job must show it."
+   ]
+  }
+ }
+}

@@ -1,0 +1,283 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 250d15fe..da10909a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -35,6 +35,18 @@ Problems and their status, released or not, are tracked in
+   pairing a phone needs (U-052, U-054, U-055, U-060).
+ - Task dependencies can be edited and are shown by name; the Start dialog says which ready task
+   waits on what (U-040).
++- **Your agents use the skills you switch on**: a skill in your project's repository
++  (`.claude/skills/` on its default branch) is on for every agent of that project, and on the
++  Extensions page you choose which agents use it (Use in) or switch it off; both are kept by your
++  Forerunner, so on a shared project they change only your own runs. Every task run on this
++  computer, on your Claude subscription or an API key, lists the skills switched on for its
++  project and its agent and can read them through Forerunner. A skill switched on while a
++  session runs is used from the next session, and so is one merged to the default branch or
++  ticked for its first agent then; any other Use in change applies from the agent's next run,
++  and a skill switched off is not read again. The session log says which skills a run had and
++  which it read. A skill grants no tool, path, domain, secret, budget or autonomy. Chat,
++  planning, the task check, the critic and task runs on the cloud runner use no skill yet
++  (U-099, ADR 0124).
+ 
+ ### Changed
+ 
+diff --git a/docs/maintainers/testing.md b/docs/maintainers/testing.md
+index b76d5853..4df34f96 100644
+--- a/docs/maintainers/testing.md
++++ b/docs/maintainers/testing.md
+@@ -4017,7 +4017,7 @@ in the app.
+   `testenv/test/bench-role-player.test.ts` "skills-run, wave 8: the stand-in reads the skill
+   its task names".
+ - **The skills journey** (`scripts/bench/journeys/skills.cjs <bench> <label> [--repo
+-  bench/seeded]`, U-089's "Check in the app" on `--provider bench`): it pushes
++  bench/seeded]`, U-099's "Check in the app" on `--provider bench`): it pushes
+   `.claude/skills/release-notes/SKILL.md` to the stand-in GitHub's default branch, makes a project
+   on that repository, checks the Extensions page lists release-notes under the project, on for
+   every agent, runs a coder task and reads the session log ("Skills for this run, from this
+diff --git a/docs/requirements.md b/docs/requirements.md
+index 7bfa5db7..a112b374 100644
+--- a/docs/requirements.md
++++ b/docs/requirements.md
+@@ -70,6 +70,7 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
+ | C.5 | PM can propose a new specialist; it goes live only after human approval and passing its eval set. | 3 | done | packages/runtime/test/specialist-approval.test.ts; packages/runtime/test/specialists-cli.test.ts; packages/runtime/test/registry.test.ts; packages/runtime/test/specialist-propose-tool.test.ts; packages/commands/test/specialist.test.ts |
+ | C.6 | Sub-agents can spawn sub-agents, capped by depth (default 2) and by the parent's remaining budget. | 1 | done | packages/runtime/test/token.test.ts; packages/runtime/test/executor.test.ts; packages/runtime/test/closeout-executor.test.ts; packages/runtime/test/closeout-sessions.test.ts |
+ | C.7 | Solo mode: one principal agent, no peer. Paired mode: two or more peers. | 1 | done | packages/runtime/test/session.test.ts; packages/capabilities/test/phase2-gate.integration.test.ts; packages/runtime/test/closeout-sessions.test.ts |
++| C.8 | Agents use skills as the person decides and declares (the owner's D10, ADR 0124): a skill in a project's repository is on for every agent of that project; trusted skills from elsewhere can be found and added; for each skill the person chooses the agents that use it, per project, and can switch it off; every agent's run lists and reads only the skills switched on for it, on both billing paths, and an agent that starts another gives it only skills it holds itself; a skill grants no tool, path, domain, secret, budget or autonomy. | 6 | in progress | packages/runtime/test/skills-run.test.ts; packages/runtime/test/skills-claude-code.test.ts; packages/runtime/test/skills-module.test.ts; packages/runtime/test/skills-records.test.ts; packages/runtime/test/token.test.ts; apps/ui/test/real-daemon.test.ts; apps/ui/test/two-installs.test.ts (task runs on this computer use a project's repository skills, U-099. Not built yet: finding and adding skills from elsewhere, and skills for chat, planning, the task check, the critic and task runs on the cloud runner) |
+ 
+ ## D. Models: selection, configuration, monitoring
+ 
+@@ -180,7 +181,7 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
+ | K.3 | Live session view: readable event stream, current task and specialist, step count, running cost vs cap, escalations highlighted. Raw output behind a toggle. | 1 | done | apps/ui/test/session.test.tsx |
+ | K.4 | Inbox: human requests and agent messages, sorted by blocking first. | 2 | done | apps/ui/test/inbox.test.tsx; packages/runtime/test/daemon.test.ts; packages/state/test/suite.ts |
+ | K.5 | Memory: separate views for Alice, Bob, Critic and Shared lessons. Search, edit, delete, pin. | 4 | done | packages/runtime/test/loop-memory.test.ts; packages/runtime/test/loop-routes.test.ts; apps/ui/test/memory.test.tsx |
+-| K.6 | Extensions panel: every connector, MCP server, skill, specialist, capability and model provider. Status, permissions, cost, version, toggle, remove, add from catalog or URL. | 6 | done | packages/runtime/test/extensions-routes.test.ts; packages/runtime/test/extensions-registry.test.ts; apps/ui/test/extensions.test.tsx |
++| K.6 | Extensions panel: every connector, MCP server, skill, specialist, capability and model provider. Status, permissions, cost, version, toggle, remove, add from catalog or URL. | 6 | done | packages/runtime/test/extensions-routes.test.ts; packages/runtime/test/extensions-registry.test.ts; apps/ui/test/extensions.test.tsx; apps/ui/test/real-daemon.test.ts (a project's repository skills listed under the project with where each is used, Use in and the switch, through GET /skills, PUT /skills/:key/uses and POST /skills/:key/toggle, U-099, ADR 0124) |
+ | K.7 | Settings: global, per human, per agent, per project. Every setting shows its scope. | 1 | done | apps/ui/test/settings.test.tsx; packages/runtime/test/daemon.test.ts |
+ | K.8 | QoL: command palette, keyboard shortcuts, dark mode, desktop notifications, tray menu, Android app (module R) plus a web fallback for approvals. Active project always shown in the header. | 5 | in progress | apps/ui/test/shell.test.tsx; apps/approvals-web/test/shell.test.tsx; apps/approvals-web/test/app.test.tsx; apps/desktop/src-tauri/src/state.rs; apps/desktop/src-tauri/src/sse.rs; apps/desktop/src-tauri/src/dirs.rs; packages/runtime/test/notifications.test.ts; packages/runtime/test/notifications-channels.test.ts; packages/runtime/test/notifications-wiring.test.ts; services/state-api/test/push.test.ts; apps/ui/test/hotkey.test.tsx; packages/runtime/test/shutdown-route.test.ts and apps/desktop/src-tauri/src/supervisor.rs (tray Quit stops the background service, U-018, ADR 0094) (the Android app clause waits for R.1, R.5 and R.6, BLOCKERS K.8) |
+ 
+@@ -377,14 +378,14 @@ Status is changed only in the PR that merges the behaviour (see "Definition of d
+ 
+ ## Counts
+ 
+-Status on 2026-10-31 (counted by `pnpm gates:verify` from the tables above): 213 done, 13 in
+-progress, 3 todo of 229.
++Status on 2026-12-05 (counted by `pnpm gates:verify` from the tables above): 213 done, 14 in
++progress, 3 todo of 230.
+ 
+ | Module | Area | Count |
+ | --- | --- | --- |
+ | A | Projects and onboarding | 6 |
+ | B | Tasks, milestones and workflow | 7 |
+-| C | Agents and specialists | 7 |
++| C | Agents and specialists | 8 |
+ | D | Models: selection, configuration, monitoring | 21 |
+ | E | Sessions | 5 |
+ | F | Collaboration, messaging and sync | 7 |
+@@ -404,4 +405,4 @@ progress, 3 todo of 229.
+ | T | Email commands | 14 |
+ | U | Data model | 19 |
+ | V | Release 1.0 criteria | 9 |
+-| **Total** | | **229** |
++| **Total** | | **230** |
+diff --git a/docs/status/UPDATE-LOG.md b/docs/status/UPDATE-LOG.md
+index 026707a7..2d6a9e4a 100644
+--- a/docs/status/UPDATE-LOG.md
++++ b/docs/status/UPDATE-LOG.md
+@@ -38,7 +38,9 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+ ## Current version
+ 
+ - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
+-- Next release: not scheduled. U-012, U-018 to U-035 and U-037 to U-088 are open; U-036 is won't fix.
++- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 are open; U-036 is
++  won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
++  `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
+ 
+ ## Open and fixed, not released
+ 
+@@ -116,6 +118,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+ | U-086 | 2026-11-01, owner (test build) | A failed run cannot be looked into in the app: the session's Raw output has only the session's own events, and a run that ended with an empty reply reads "completed". The owner had to export the audit log to see what the coder did. | Each run keeps its steps (model calls with their stop reason, tool calls with allowed or refused, the final reply) under its task; a run that ends with no report and no change says so in words. | open |
+ | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
+ | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
++| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Chat, planning, the task check, the critic and task runs on the cloud runner load none yet. The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+ 
+ ### U-012 The Windows installed-app check cannot make a folder read-only
+ 
+@@ -329,6 +332,117 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+   it and nothing appears in the Inbox; Cancel adds nothing.
+ - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+ 
++### U-099 Your agents use the skills you switch on, per project and per agent
++
++- **Found:** 2026-11-30, the owner's decision D10 (ADR 0124): "Of course, agents should be able
++  to use skills, and they should be able to use them as we decide and declare." Its addendum
++  asks to "implement them per project and per agent".
++- **Its number:** the fix's commits, its test names, the bench journey and the maintainer docs
++  that quote those names say U-089. U-089 was already taken by a task larger than one session
++  (the owner's D4, ADR 0115; run C's numbers in `docs/status/handoff/NEXT-SESSION.md`), whose
++  entry is not written yet, so this entry is U-099. A search for U-089 finds both.
++- **Cause:** the Extensions page had a Skills group and the data model a `skill` kind, but no run
++  loaded a skill. The Claude Agent SDK was started with `settingSources: []` and no skill option
++  (`agent/sdk.ts`, `provider/claude-code.ts`), the loop driver had no skill tool, no code read a
++  project's `.claude/skills/`, and neither the run token nor the brief had a skills field.
++- **Fix (ADR 0124, `packages/runtime/src/skills/`):** one mechanism on both billing paths, for
++  the task runs of the Forerunner on this computer.
++  - A project's own skills, `.claude/skills/<name>/SKILL.md` on its default branch, are on for
++    every agent of that project at once. They are read from this computer's copy of the
++    repository after one fetch of the default branch, never from a task branch or a pull
++    request. With GitHub out of reach the copy's last fetch is read, but only once Forerunner
++    has reached GitHub since it started: right after a restart with GitHub out of reach, the
++    Extensions page lists none of the project's skills and its runs have none, and nothing says
++    why. A project linked to a folder reads the folder's own `.claude/skills` as it is on disk
++    (whatever branch is checked out there, uncommitted changes included).
++  - The switch and **Use in** are kept in the project's settings by your Forerunner: on a
++    project you share with someone, they change only your own runs.
++  - A task run's skills are read fresh at its start: switched on, **Use in** covering its project
++    and its agent, and held by the session token, at most 20 (`session/executor.ts`
++    `skillsForRun`, `skills/resolve.ts`). The session token holds every skill that is switched on
++    and used in the project by at least one agent when the session starts. So a **Use in**
++    change to a skill the token holds applies from that agent's next run in the same session,
++    while a skill switched on, given its first agent, or merged to the default branch after the
++    session started is left out of that session's runs: each run of an agent it is used in has
++    the line "<name> was switched on after this session started; it is used from the next
++    session." (the same words in all three cases). Unticking an agent does not take the skill
++    from a run that already has it.
++  - The brief lists them under "## Skills you may use" ("none" for a run without one), and the
++    run reads them with Forerunner's own `use_skill` tool, offered only to a run with a skill: a
++    registry tool for the loop driver (API key), the in-process tool server for Claude Code
++    (subscription). Whether a run reads a listed skill is the model's choice. The hooks admit a
++    read only for a skill the run token holds that is still switched on, checked at every call
++    (`skills/tool.ts`); what a run already read stays in its context.
++  - Claude Code loads no skill of its own on any path that starts it: `skills: []`,
++    `settingSources: []`, `disableSkillShellExecution`, `disableBundledSkills` and its `Skill`
++    tool disallowed; task runs also disallow `Agent` and `Task`.
++  - A skill grants nothing: `allowed-tools`, `model` and every other frontmatter key are kept as
++    text, and everything a skill asks for goes through the run's token and the hooks. A file that
++    looks like it holds a key is left out of the skill, and the skill's row on the Extensions
++    page names it.
++  - Extensions: `GET /skills`, `PUT /skills/:key/uses` and `POST /skills/:key/toggle`; the Skills
++    group lists a project's skills under the project with where each comes from (the default
++    branch's commit Forerunner last read), "Used in", a **Use in** editor and the switch, and the
++    header's count includes them. The editor also offers the project manager, the chat and the
++    critic, and "every agent" includes them, but they load no skill yet. A skill that cannot be
++    used (its row says why) is still counted in the header, and its disabled switch still reads
++    **On**.
++  - The session log says which skills a run had and each one it read; a skill left out of a run
++    and a read the hooks refuse are lines in the log too (the ADR's amendment of 2026-12-05). The
++    Run row keeps each skill with its version, and every estimate prices the listing.
++  - The injection suite has a `skill` channel.
++- **Not in this fix:** skills fetched from elsewhere and a skill's own scripts (the skills-find
++  area); skills for chat, planning, the task check and the critic (the skills-agents area), which
++  load none until then. Task runs on the cloud runner load none either: its task executor is
++  built without the skills port (`services/cloud-runner/src/runner.ts`), so their briefs say
++  "none" and the session log has no skills line.
++- **Tests:** one case per billing path in `packages/runtime/test/skills-run.test.ts`, each
++  asserting that the coder lists a and b, the writer c and a run in another project none, and
++  that `use_skill` returns the skill's SKILL.md: "a task run on an API key lists exactly its
++  skills and reads one with use_skill" (the loop driver, which every API key uses, with a
++  scripted stand-in model; no skills case sends an API key to the Messages API stand-in) and "a
++  task run on a Claude subscription lists exactly its skills and reads one with use_skill" (the
++  Agent SDK driver with a stand-in `query` through its `queryImpl` seam, Forerunner's
++  `use_skill` on the tool server). Also: `skills-run.test.ts` (switched on after the session
++  started, a ladder retry, a tampered name, a refused read), `skills-claude-code.test.ts`,
++  `skills-module.test.ts`, `skills-records.test.ts`, `estimates-skills.test.ts`,
++  `token.test.ts` and `brief.test.ts` in `packages/runtime/test`; `apps/ui/test/extensions.test.tsx`
++  ("Skills group"); `apps/ui/test/real-daemon.test.ts` (the repository's skills through the UI's
++  client, a session's coder briefed and the log's lines, a read refused when the skill is not
++  the run's and when it is switched off while the run waits, a skill switched on while the
++  session runs); `apps/ui/test/two-installs.test.ts` (a shared project's skill: one person's
++  switch changes only their own runs); `evals/test/injection.test.ts` (the `skill` channel);
++  `testenv/test/bench-role-player.test.ts`; and the bench journey
++  `scripts/bench/journeys/skills.cjs` (steps 1 to 5 below, except step 4's run by another agent;
++  it ticks Coder again after pressing the switch instead of before). No test covers the cloud
++  runner. Steps 6 and 7 are not walked on the bench; the refused read in step 7 is checked only
++  by `real-daemon.test.ts`, which holds the coder's first model call while it switches the skill
++  off.
++- **Check in the app:**
++  1. Put `.claude/skills/release-notes/SKILL.md` (with `name: release-notes` and a
++     `description` in its frontmatter) on the default branch of a project's repository.
++  2. More → Extensions: under the project's name, "release-notes", "From this project's
++     repository, at <the first 7 characters of the default branch's latest commit>" (it changes
++     with every merge), **On**, "Used in: <project>: every agent".
++  3. Add a task about the release notes and start a session: the session log says "Skills for
++     this run: release-notes (this project's repository, <the same 7 characters>)." and, if the
++     agent reads it (the model decides), "Read the release-notes skill."
++  4. **Use in** → untick Coder → **Save**: the row says "Used in: <project>: every agent but
++     Coder"; the coder's next run names no skill, and a task another agent runs still lists it.
++     Then **Use in** → tick Coder → **Save**: the row says "every agent" again.
++  5. Press **On**: it reads **Off**, and no run that starts after lists the skill.
++  6. Switched on while a session runs: with the skill **Off**, add two coder tasks and start a
++     session; while the first one runs, press **Off** (it reads **On**). The second task lists
++     no skill and its log says "release-notes was switched on after this session started; it
++     is used from the next session."; a session started after that lists it.
++  7. Switched off while a session runs: with the skill **On**, add two coder tasks and start a
++     session; while the first one runs, press **On** (it reads **Off**). The second task lists
++     no skill. A run that listed it and calls `use_skill` for it after the switch gets
++     "release-notes was switched off while this task ran, so it could not be read." in the
++     session log; that moment cannot be timed by hand, so the line is checked by the test
++     above, not here.
++- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
++
+ ### U-088 Browsers flag the test installer as malware
+ 
+ - **Found:** 2026-11-01: Firefox refused the download of Desktop app run 41258871653's
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 1342f276..316fb51d 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -2092,8 +2092,10 @@ then the instructions) and any files beside it.
+   **Skills** lists it under the project's name at once, "From this project's repository, read 5
+   December 14:02" (when Forerunner last read the list), **On**, "Used in: <project>: every
+   agent". Forerunner reads the default branch only: never a task's branch, a pull request that is
+-  not merged, or a fork. A change you merge is used from the next task that starts. A project that
+-  is a folder on this computer reads the folder's own `.claude/skills`.
++  not merged, or a fork. A change you merge to a skill is used from the next task that starts; a
++  new skill merged while a session runs is used from the next session. A project that is a folder
++  on this computer reads the folder's own `.claude/skills` as it is on disk, whatever branch is
++  checked out there.
+ - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
+   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
+   use the skills as they were read then. A skill whose files this computer does not keep says
+@@ -2105,7 +2107,9 @@ then the instructions) and any files beside it.
+   skill ("Used in: <project>: every agent but Coder"). The switch turns the skill off for every
+   agent: no task reads it from then on, a running task included (what it already read stays in
+   its work). A skill you switch on while a session runs is used from the next session; the
+-  session log says so.
++  session log says so. **Use in** and the switch are kept by your Forerunner: on a project you
++  share, they change only your own tasks. The project manager, the chat and the critic are in
++  the **Use in** list, but they use no skill yet.
+ - **What you see in a session.** When a task starts with skills, the session log says which, each
+   place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
+   release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
+@@ -2113,7 +2117,8 @@ then the instructions) and any files beside it.
+   task card say which and why: "release-notes was switched off while this task ran, so it could
+   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
+   switched on after the session started is said too: "release-notes was switched on after this
+-  session started; it is used from the next session."
++  session started; it is used from the next session." The same words are used for a skill merged,
++  or ticked for its first agent, after the session started.
+ - **What a skill can do.** Nothing on its own. It is your instructions, so your agent follows it
+   as you wrote it, but every action still goes through what the task may do: a skill cannot give
+   a tool, a website, a password, money or autonomy, and anything that needs your OK still asks
+@@ -2126,7 +2131,8 @@ then the instructions) and any files beside it.
+   one a skill cannot have, its tasks do not start, and the task and its Inbox card say which and
+   what to do: "This task did not start: the skill "Bad_Name" has a name a skill cannot have
+   (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again."
+-- **For now** only tasks use skills. Chat, planning and the review of a task's work use none yet.
++- **For now** only tasks on this computer use skills. Chat, planning, the review of a task's work
++  and tasks your cloud runner runs use none yet.
+ 
+ ### Find and fetch a skill
+ 
+diff --git a/scripts/bench/README.md b/scripts/bench/README.md
+index 020ebdc1..96abf91b 100644
+--- a/scripts/bench/README.md
++++ b/scripts/bench/README.md
+@@ -41,7 +41,7 @@
+ - **Intake journey**: `node scripts/bench/journeys/intake.cjs <n> [--brief "..."] [--goal "..."] [--project "..."] [--watch]`: New project with a one-line brief and no Goal, named after the brief ("A todo list 16:45:30", `journeys/names.cjs`) unless `--project` names it, the plan card (tasks, who, cost, Needs Docker, the decision line), Approve and start; Try again at most twice when planning fails. `--watch` then waits (up to 20 minutes) for the session Approve and start began and checks that the critic reviewed every task an agent finished. Checks, the card's lines, the reviews and each intake call (the Plan size line, what the second call was told, output tokens) in `steps/intake-result.json`. It reads only what a person reads, so it runs on `--provider bench-live` too.
+ - **Budget journey** (ADR 0112): `node scripts/bench/journeys/budget.cjs <n> <label> [--long-chf 0.035] [--tiny-chf 0.004] [--below-chf 0.0005]` on a bench started with `--env "FORERUNNER_BENCH_LONG=Write the"`: a project with a coder task whose budget is a few times its run's reserve (it hears the wrap-up once and pauses with its report) and one of CHF 0.009 (no wrap-up: its log line says "it pauses at its budget and keeps its work"; CHF 0.01 the stand-in's three-call task fits, and CHF 0.004, the default until C4b-left-4, is below its first step's worst case, so that run was refused before its first step), and with `--below-chf` a third whose budget is below even its first call's worst case (no call runs; its log line says "less than its first step may cost: it pauses at its budget before that step"); screenshots of the Tasks tab, both drawers, the Inbox and the session (with Details), and `steps/<label>-budget.json` with the checks, the runs' budget lines, the request that carried the wrap-up (its last message's blocks) and the critic calls per task (none). With `--month [--month-margin-chf 0.02]` it instead lowers the monthly spending cap (as Settings does) to this month's spend plus the margin and starts a session without a typed budget on a long task with a budget of its own of CHF 1.00: the task, its card, the session's badge, result and log, the Inbox Update and the notification must name this month's cap, never "the budget is used" or a larger session budget (`steps/<label>-month.json`). Run it last: the lowered cap stays.
+ - **Resume journey** (budget-resume, ADR 0112 amended): `node scripts/bench/journeys/resume.cjs <n> <label> [--repo bench/seeded] [--guide-chf 0.08] [--notes-chf 0.004] [--cancel]` on a bench started with `--env "FORERUNNER_BENCH_LONG=Write the guide,Write the notes"` (and `--githost <port>` for `--repo`): a chain of three coder tasks, "Write the intro in intro.md", "Write the guide in guide.md" (a budget about three times its run's reserve: it hears the wrap-up and pauses with its note) and "Write the notes in notes.md" (a tiny budget: it pauses with no note). It checks the pause's work-in-progress commit (the project's folder, or the task's worktree with `--repo`, and that nothing is pushed), presses each card's **Continue (CHF N more)** in the Inbox, checks that a session started at once, that the next brief starts with "## Where the last run stopped" (the note and to-do list; for the tiny one "no note" and the files it changed), that the guide was reviewed once and that every task ends done. `--cancel` instead pauses "Write the guide" with a task waiting on it, presses Cancel on the Tasks tab (the dialog and the line name the stuck task and the work set aside), checks the file is gone and that Undo brings it back. Result: `steps/<label>-resume.json`.
+-- **Skills journey** (skills-run, ADR 0124, U-089): `node scripts/bench/journeys/skills.cjs <n> <label> [--repo bench/seeded]` on a `--fresh` bench started with `--provider bench --githost <port>` (a repository is one project, so a second walk needs a fresh bench). It walks U-089's "Check in the app": it pushes `.claude/skills/release-notes/SKILL.md` (and a CHANGES.md) to the repository's default branch on the git host, makes a project with that repository, and checks that Extensions lists release-notes under the project, On, "Used in: <project>: every agent"; runs a coder task "Write the release notes in NOTES.md" and checks the session log's "Skills for this run, from this project's repository at <commit>: release-notes." and "Read the release-notes skill." (the stand-in reads a listed skill the task names), the brief's "## Skills you may use" with release-notes alone and use_skill among the tools; unticks the coder in Use in on the page and checks the coder's next run names no skill (no log line, "none" in the brief, no use_skill); switches the skill off (and ticks the coder again) and checks the next run names none either. Then Find skills (skills-find, ADR 0124 amended 2026-12-05, SK-25): the dialog's sources list shows anthropics/skills; the walk removes it (a bench never reads GitHub) and adds a git repository it makes beside the home (`<bench>/skill-source`, holding `skills/pdf`), searches "pdf", ticks Use in: the project and the coder, presses Fetch and checks the row ("From <folder>, version <commit>", "Used in: <project>: Coder", On); a coder task naming pdf lists it ("Skills for this run, ... from <folder> at <commit>: pdf.", "- pdf: ..." in the brief) and the writer's task in the same project does not (no line, "none", no use_skill); it then commits a change to the source, presses Check for updates on Updates, checks that "Skill updates" lists pdf, presses Update and checks the row's version is the new commit. Screenshots of each Extensions state, the dialog, each session page and Updates; result in `steps/<label>-skills.json` (`find`: the source, both commits, the fetched and updated rows).
++- **Skills journey** (skills-run, ADR 0124, U-099; its commits say U-089): `node scripts/bench/journeys/skills.cjs <n> <label> [--repo bench/seeded]` on a `--fresh` bench started with `--provider bench --githost <port>` (a repository is one project, so a second walk needs a fresh bench). It walks steps 1 to 5 of U-099's "Check in the app" (not step 4's run by another agent): it pushes `.claude/skills/release-notes/SKILL.md` (and a CHANGES.md) to the repository's default branch on the git host, makes a project with that repository, and checks that Extensions lists release-notes under the project, On, "Used in: <project>: every agent"; runs a coder task "Write the release notes in NOTES.md" and checks the session log's "Skills for this run, from this project's repository at <commit>: release-notes." and "Read the release-notes skill." (the stand-in reads a listed skill the task names), the brief's "## Skills you may use" with release-notes alone and use_skill among the tools; unticks the coder in Use in on the page and checks the coder's next run names no skill (no log line, "none" in the brief, no use_skill); switches the skill off (and ticks the coder again) and checks the next run names none either. Then Find skills (skills-find, ADR 0124 amended 2026-12-05, SK-25): the dialog's sources list shows anthropics/skills; the walk removes it (a bench never reads GitHub) and adds a git repository it makes beside the home (`<bench>/skill-source`, holding `skills/pdf`), searches "pdf", ticks Use in: the project and the coder, presses Fetch and checks the row ("From <folder>, version <commit>", "Used in: <project>: Coder", On); a coder task naming pdf lists it ("Skills for this run, ... from <folder> at <commit>: pdf.", "- pdf: ..." in the brief) and the writer's task in the same project does not (no line, "none", no use_skill); it then commits a change to the source, presses Check for updates on Updates, checks that "Skill updates" lists pdf, presses Update and checks the row's version is the new commit. Screenshots of each Extensions state, the dialog, each session page and Updates; result in `steps/<label>-skills.json` (`find`: the source, both commits, the fetched and updated rows).
+ - **Smoke journey**: `node scripts/bench/journeys/smoke.cjs <n> [--live]` on a `--fresh` bench; result in `steps/smoke-result.json` (with `cost`: calls and USD by kind). It approves the plan card with **Approve and start**, which writes the tasks and starts a session at once (design §3.3), watches that session, and presses Start only while a session has a task to run (`runnableTasks`: ready or running, not waiting on the person, on Docker or on such a task), whether or not a task is done; a Start the dialog keeps disabled is a finding with the dialog's reason, and the journey goes on to its files and chat checks. Its checks look at structure and states, never at the stand-in's titles, file names or texts (`journeys/smoke-checks.cjs`): a plan card that says N ≥ 1 tasks and names every task it writes, Approve and start, a session that ends, files written (an .html page with a stylesheet and a script, whatever their names, in their own files or inline; a link to a file that was not written fails), a chat reply that is not empty, names a task and shows no `**`; "every planned task is done" fails on 0 of 0, and "every task the agents can do is done" allows the rest to wait on the person or Docker. When the project says planning failed it asks the chat about it (it must say so and point to Try again), then presses **Try again** up to twice (each try read only after its POST is answered, from the daemon first); each failure is a finding with what the project page said. Live mode (`bench.json` `live`, or `--live`) waits longer and expects the key saved on the setup's Claude step and a Done step that says Claude is connected. It also checks that the Overview shows the project's folder and the Files tab lists the page the work wrote, and that the critic reviewed the work (critic calls in the model-call log). It passes 100% on `--provider bench`; with `--env FORERUNNER_BENCH_INTAKE=malformed` it walks the planning-failed path, and with `--env "FORERUNNER_BENCH_ASK=page skeleton"` the path where every task waits on the person (no Start pressed after the first session; the checks on done work, files and the page fail as they should, the chat checks run).
+ - Rules: never kill by name pattern; one bench per agent; stop it when done. The monthly critic calibration runs as the critic agent, never on the day an install first sees its schedule and not without a model, so it no longer holds the person's agent on the 1st.
+ - **Two-person journey, one line per session (w8f-feed-tail, W8f-left-21, 2026-12-01)**: step 15 also checks `ada-told-per-session` (43 checks): with Ada's Overview open (her feed reads each minute), each Last session line of Bob's status comment (its edit history, GraphQL `StatusCommentEdits`, then its current body) from the first one Ada was told to his latest gives her exactly one Updates line ('bob's Forerunner on "Team site": ...'); only his first session may be untold. It waits up to 4 minutes for her feed. The matcher is `perSessionTold` in `two-people-checks.cjs` (scripts/bench-scripts.test.ts).
