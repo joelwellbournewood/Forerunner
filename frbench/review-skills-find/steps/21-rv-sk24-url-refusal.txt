@@ -1,0 +1,131 @@
+Forerunner
+Skills walk 09:42:50
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+1 of 2 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Find skills
+Skills walk 09:42:50
+release-notes
+From this project's repository, read 5 December 09:55
+Off
+
+Write the release notes for a merged change.
+
+Used in: Skills walk 09:42:50: every agent
+
+Use in
+Added from elsewhere
+pdf
+enabled
+cost CHF 0.00
+On
+Remove
+
+Fill and read PDF forms such as invoices.
+
+From /tmp/frbench/review-skills-find/skill-source, version f581bea
+
+Used in: Skills walk 09:42:50: Coder
+
+Use in
+Permissions: no permissions
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.
+
+Add an extension
+×
+From a URL (MCP server)
+Started for discovery only after your yes in the Inbox, then reviewed there again for the grant.
+Add from URL
+From the catalog
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+browser
+capability
+v1.0.0
+Sandboxed browser (Playwright, isolated profile per agent). Site allowlist per project; purchases and credential entry always need approval.
+8 tools · 3 action classes · 2 scopes
+Add
+cloudflare
+capability
+v1.0.0
+Cloudflare deploys (Workers, Pages, DNS) with a token scoped to named zones and Workers.
+4 tools · 3 action classes · 1 domains · 1 secrets · 3 scopes
+Add
+desktop-control
+capability
+v1.0.0
+Desktop control: off by default, needs autonomy 3+, per-app allowlist, visible on-screen indicator while active, screenshots logged.
+6 tools · 2 action classes · 3 scopes
+Add
+fetch
+connector
+vlatest
+Reference MCP fetch server: reads web pages as markdown. Domains are limited by the run token's allowlist.
+no permissions
+Add
+filesystem
+connector
+vlatest
+Reference MCP filesystem server. Add the directories it may see as arguments; the runtime still checks every path against the run token.
+no permissions
+Add
+github
+connector
+vlatest
+Extra GitHub tools for agents (issues, PRs, search); the built-in GitHub features do not need it. Runs the GitHub MCP server with the fine-grained token stored in the vault as github_token, the name fr setup --github-token stores (scoped to the repositories you select).
+1 domains · 1 secrets · 1 scopes
+Add
+voice-cartesia
+capability
+v1.0.0
+Cloud TTS through Cartesia.
+1 action classes · 1 domains · 1 secrets · 1 scopes
+Add
+voice-deepgram
+capability
+v1.0.0
+Cloud STT through Deepgram for the lowest latency.
+1 action classes · 1 domains · 1 secrets · 1 scopes
+Add
+voice-elevenlabs
+capability
+v1.0.0
+Cloud TTS through ElevenLabs.
+1 action classes · 1 domains · 1 secrets · 1 scopes
+Add
+That is a skill folder: open Find skills and add anthropics/skills as a source.

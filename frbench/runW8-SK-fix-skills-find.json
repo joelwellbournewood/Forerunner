@@ -1,0 +1,310 @@
+{
+ "result": {
+  "fix": {
+   "area": "skills-find",
+   "branch": "fix/skills-find",
+   "head_sha": "ee965bf06b3bfd6695dd2842d1555a696bb8433d",
+   "commits": [
+    {
+     "sha": "d5d17ea60886a8aa917348c6f13fe983f7fec230",
+     "subject": "runtime: each project's repository skills are fetched with its own credential; the list never waits on one project (W8j-skrv-repoauth)"
+    },
+    {
+     "sha": "f87619e707517052d671fa38d21a444ac0c2137a",
+     "subject": "runtime, ui: a skill that cannot be used is never counted as enabled and never shows On (W8j-skrv-unusablecount)"
+    },
+    {
+     "sha": "b9cba1f0718f549bda520fcf59a47b59f70c0ef2",
+     "subject": "runtime, ui: trusted skill sources, their reader, search and Fetch with one press (SK-16, SK-17, SK-18, SK-19, SK-21)"
+    },
+    {
+     "sha": "d21b20fd275d651126ee718af5f903d24289e8a9",
+     "subject": "ui: Find skills dialog in the Skills group; Remove of a fetched skill; a skill folder address is refused in the URL field (SK-20, SK-23, SK-24)"
+    },
+    {
+     "sha": "5dde3ca439d821b1d92650b471145e5c0faa5b34",
+     "subject": "runtime: a skill reads the same on every computer; names Windows cannot hold are left out in one sentence (SK-14)"
+    },
+    {
+     "sha": "478194cfe7195cce8ced25bad847c59d746f7f71",
+     "subject": "runtime, capabilities: a run's skills are copied into .forerunner-skills where it may run commands; never committed or pushed (SK-8)"
+    },
+    {
+     "sha": "e158255aa003fd6f2782efe2a90bbd6ec9909744",
+     "subject": "runtime, ui: Check for updates reads the skill sources again; \"Skill updates\" on the Updates page with Update (SK-22, SK-23)"
+    },
+    {
+     "sha": "f8243038605920a2464aba266c4bfc00971bba51",
+     "subject": "runtime, ui: a repository's skills after a restart with GitHub down, when the list was read, the run line says each place once, a tampered name says what to do (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-runlinelong, W8j-skrv-tampered)"
+    },
+    {
+     "sha": "43ed5faaa93e5fa1de98800589a4cf4df353f2a4",
+     "subject": "runtime: a skill source on github.com is read without a stand-in's or GitHub Enterprise's token (SK-17)"
+    },
+    {
+     "sha": "25f1920daada4c6da9642915e2e752d7c543bd69",
+     "subject": "docs, bench: find and fetch a skill, in the ADR, the maintainer docs, the user guide and the skills journey (SK-25)"
+    },
+    {
+     "sha": "c6c1123fb571094c49f1d5d5be84326c848dc38f",
+     "subject": "ui: a fetched skill's row says where it came from and its version, once (SK-25)"
+    },
+    {
+     "sha": "78e967cd620660e360b53fabad4081d1ae29d44a",
+     "subject": "bench: the skills journey checks the writer's run in the same project has no fetched pdf (SK-25)"
+    },
+    {
+     "sha": "b799cf6093efbc1102bd4c0e84b773294b81ae3a",
+     "subject": "e2e, runtime tests: the e2e world's skills stub names the library and the time zone; the token-host case typechecks (SK-17, SK-22)"
+    },
+    {
+     "sha": "1946f50900ac8d699abfd538bea8a199457efe6d",
+     "subject": "runtime: the SDK-deps doc comment sits on sdkDeps again, not over copySkillsIn (SK-8)"
+    },
+    {
+     "sha": "1648ef249947c0251aed08be7d1e536d544d1875",
+     "subject": "runtime tests: the token-host case's stand-in token is short enough not to look like a key (SK-17)"
+    },
+    {
+     "sha": "ee965bf06b3bfd6695dd2842d1555a696bb8433d",
+     "subject": "runtime tests, docs: a run's skill copy is checked in the real container sandbox (SK-8)"
+    }
+   ],
+   "fixed": [
+    {
+     "problem": "W8j-skrv-repoauth (never cut): a project's repository skills were fetched with the clone address, and so the credential, of another project whose default branch had the same name. A skill merged into a private repository never showed, and nothing said why. The memo grew without bound. GET /skills read every project in turn, waiting up to 30 s on each.",
+     "u_ids": [
+      "U-099"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-find-repo.test.ts \"a project read after another on 'main' fetches with its own repository's credential and sees the skill merged there\" (git: could not read Username), plus the slow-project, one-fetch and one-view-per-project cases",
+     "how": "RepoCopyPorts.copy returns the project's own clone address, and fetch(dir, base, clone) scopes the token to it. There is one view per project, dropped when the project is gone, and concurrent reads of a project share one fetch. The last read (commit, time, base, clone, names) is kept in .last.json. SkillCatalog.all reads every project at once; a project still reading after 3 s is listed at its last read.",
+     "check_in_the_app": "1. Have two projects whose private repositories both use 'main'. 2. Merge a skill into the second project's .claude/skills. 3. Open Extensions, Skills. It is listed under the second project. 4. Make one repository unreachable. The page still opens within a few seconds and lists that project at its last read."
+    },
+    {
+     "problem": "W8j-skrv-unusablecount (never cut): Extensions said '3 of 4 enabled', counting skills that cannot be used (a folder name that is not a skill name, a SKILL.md without a description). Their rows showed a green On on a disabled switch next to the problem sentence.",
+     "u_ids": [
+      "U-099"
+     ],
+     "failing_test_before": "apps/ui/test/extensions.test.tsx \"W8j-skrv-unusablecount, SK\"; apps/ui/test/real-daemon.test.ts \"skills-find, SK: ... a skill that cannot be used is never on\"",
+     "how": "skillView says enabled only for a usable skill that is on. POST /skills/:key/toggle refuses to switch an unusable one on (\"nodesc cannot be used, so it cannot be switched on.\"). The panel shows the problem with no switch and counts only usable skills that are on. The fake daemon gives the same answers.",
+     "check_in_the_app": "1. Put a folder named Bad_Name and a SKILL.md with no description in a project's .claude/skills. 2. Open Extensions, Skills. The count leaves them out. Their rows show the problem sentence and no switch."
+    },
+    {
+     "problem": "SK-16, SK-17, SK-18, SK-19, SK-21: a person could use only the skills in a project's own repository. There was no list of trusted sources, no search and no way to fetch a skill.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-sources.test.ts (both first cases: sources, search, refresh, out of reach, restart, no model request; Fetch, refusals, Replace, restart); apps/ui/test/real-daemon.test.ts \"skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove\" (the routes did not exist)",
+     "how": "- skills/sources.ts keeps skill-sources.json. It starts with anthropics/skills, which can be removed, and an address carrying a password or token is refused.\n- skills/source-git.ts reads a source with a shallow argv git clone into a per-commit cache, with a time limit and a 200 MB cap. A source out of reach keeps its last list and says when it was read.\n- skills/search-index.ts indexes every SKILL.md (name, description, license, folder). The search matches every word of the query. SK-18: no search text reaches a model, asserted in the test.\n- SK-19: skills/fetch.ts (SkillLibrary) checks a skill with the skills-run reader (caps, the name rule, the secret scan). A skill with a key-shaped file is not fetched at all.\n- The kept files are copied, never linked, into <data>/skills/<name>/<commit>/. registry.installSkill writes an installed row that is on, with the chosen uses.\n- A name already fetched answers 409; Replace keeps the uses.\n- New routes: GET/POST /skills/sources, DELETE /skills/sources/:id, POST /skills/sources/refresh, GET /skills/search, POST /skills/fetch, GET /skills/updates, POST /skills/:key/update, DELETE /skills/:key. Each is in fake-daemon.ts and real-daemon.test.ts.",
+     "check_in_the_app": "1. Extensions, Skills, Find skills. 2. The sources list shows anthropics/skills. 3. Search \"pdf\". 4. Under Use in, untick All projects, tick Invoices and only the coder, then press Fetch. 5. The pdf row shows \"From anthropics/skills, version <commit>\" and \"Used in: Invoices: Coder\"."
+    },
+    {
+     "problem": "SK-20, SK-23, SK-24: Extensions had no way to reach the sources, the search or Fetch. Remove on a fetched skill went through the extension route. A GitHub skill folder address pasted in the Add URL field was taken as an MCP server.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "apps/ui/test/extensions.test.tsx \"skills-find, SK-20: the Find skills dialog\" (7 cases) and \"skills-find, SK-24: the URL field refuses a skill folder address\"",
+     "how": "A Find skills button opens FindSkillsDialog. It shows the sources (Add with an optional folder, Remove, when each was read and why not now) and Use in, which starts at the open project and every agent, set once when the dialog opens. It has the search and Fetch with one press. Refusals use the daemon's own sentence, and the result offers \"Replace the one from <source>\". Remove sends DELETE /skills/:key. The URL field refuses a folder address with: \"That is a skill folder: open Find skills and add <owner>/<name> as a source.\"",
+     "check_in_the_app": "1. Extensions, Add, paste https://github.com/anthropics/skills/tree/main/skills/pdf. The field says to open Find skills. 2. Find skills: fetch pdf, then fetch it again. The second fetch is refused with where it is from and offers Replace. 3. Remove on the pdf row takes it and its uses away."
+    },
+    {
+     "problem": "SK-14: a skill with a file Windows cannot hold was read whole on Linux and macOS but could not exist on Windows. Examples: a:b.txt, CON.txt, a name ending in a dot, README.md next to readme.md, or a path too long. The same skill would differ by computer, and a fetch could fail there.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-sources.test.ts \"skills-find, SK-14: names Windows cannot hold\" (the reader case, including a 150-character path, and the Fetch-and-restart case)",
+     "how": "readSkill runs windowsUnsafePaths after its walk. It leaves out reserved characters, device names, a trailing dot or space, a path over SKILL_PATH_CHARS (150), and a name that differs from another only in capitals. The row says so in one sentence. A fetched skill never stores those files, and the config's leftOut keeps the sentence after a restart.",
+     "check_in_the_app": "1. Add a source whose skill has a file named CON.txt and one ending in a dot. 2. Fetch it. The row says those files are left out because Windows cannot hold them, and still says so after a restart."
+    },
+    {
+     "problem": "SK-8 (never cut): a fetched skill's scripts could be read but never run, because they lived only in Forerunner's store, outside the sandboxed worktree. Nothing kept a copy out of commits or pushes.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-copy-in.test.ts (API-key copy and command in the sandbox, removed after and never committed; the subscription default line with no copy; the hostCommands copy; crash sweep; the copy itself); packages/capabilities/test/git.test.ts \"skills-find, SK-8: a run's copied skills never leave this computer\"; evals/test/injection.test.ts \"skills-find, SK-8: a fetched skill's script\"",
+     "how": "SkillCopies copies only regular files into <workdir>/.forerunner-skills/<name>. It records the copy before copying, removes it with the last run that holds it, and sweeps a copy left by a crash at start.\n\nThe executor copies only where the run may run commands:\n- on an API key, with the sandbox and run_command;\n- on a subscription, only when sdk.hostCommands is on.\n\nBy default use_skill answers exactly: \"This run cannot run the skill's scripts here: commands are not offered to Claude Code on this computer; you can still read its text and files.\" By default nothing runs on the host.\n\n.forerunner-skills joins NEVER_PUSHED and FORERUNNER_OWN_DIRS, and the copy writes .git/info/exclude. A forced add is refused at the push. Injection case skill-006 is the new channel. A real-container case was added to sandbox.integration.test.ts; it skips here because there is no Docker.",
+     "check_in_the_app": "1. On an API key, run a coder task that names pdf in Invoices. The session log has the Skills line, and the model's use_skill answer names .forerunner-skills/pdf. 2. After the run, the folder is gone and no pushed branch contains it. 3. On a subscription with default settings, the answer says the scripts cannot run here."
+    },
+    {
+     "problem": "SK-22, SK-23: a fetched skill's source moves on and nothing told the person. The Updates page never showed it, and Check for updates never read a skill source again. Remove did not clean up the stored versions safely across a run that was already going.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-sources.test.ts \"skills-find, SK-22/SK-23: Skill updates, Update and Remove\"; apps/ui/test/updates.test.tsx \"skills-find, SK-22: Skill updates on the Updates screen\"; apps/ui/test/real-daemon.test.ts \"skills-find, SK-22: the UI client against the real daemon: Check for updates lists a fetched skill whose source changed\"",
+     "how": "UpdatesView gains skills (SkillUpdateView). POST /updates/check reads every skill source again; GET /updates reads nothing. UpdatesPage shows \"Skill updates\" (Skill, Installed, Available, Changed files) with Update, which says: \"pdf is now version <v>; a run already going keeps the version it started with.\" DELETE /skills/:key takes the row and its uses. pruneStore deletes versions no row holds at the next start.",
+     "check_in_the_app": "1. Change the pdf skill in its source. 2. Updates, Check for updates. \"Skill updates\" lists pdf with the changed files. 3. Press Update. The line says the new version, and the Extensions row shows that version."
+    },
+    {
+     "problem": "skills-run review leftovers:\n- W8j-skrv-restartnone: after a restart with the git host down, a repository skill whose files were gone vanished without a word.\n- W8j-skrv-panelcommit: the row said \"From this project's repository, at d8d8646\", a commit id the person cannot act on.\n- W8j-skrv-runlinelong: the run line repeated the place for each skill.\n- W8j-skrv-tampered: a tampered skill name stopped the task with nothing to do.",
+     "u_ids": [
+      "U-099"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-find-restart.test.ts (all three describes); apps/ui/test/extensions.test.tsx \"skills-find, W8j-skrv-panelcommit / W8j-skrv-restartnone\"; apps/ui/test/real-daemon.test.ts \"skills-find, SK: ... repository skills across a restart with the git host down, and a tampered skill name\"",
+     "how": "- restartnone: missing names become problem entries (REPO_SKILL_MISSING), never on, and the run says them in one line (repoSkillsMissingLine).\n- panelcommit: the row says \"read 5 December 14:02\" in the person's zone, adding \"; it cannot be read now\" when it cannot be read (SkillEntry.readAt and unreachable, rt.skills.timeZone).\n- runlinelong: runSkillsLine groups by place: \"Skills for this run, from this project's repository at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf.\"\n- tampered: skillNameRefusedLine says which skill, what is wrong and what to do. It is the task reason and the Inbox card body.",
+     "check_in_the_app": "1. Stop the git host and restart Forerunner. Extensions, Skills says a missing repository skill's files are not on this computer, and the row says when the list was read. 2. Run a task with two skills from one place. The log names the place once."
+    },
+    {
+     "problem": "SK-17 (security): the skill sources' reader sent the person's GitHub token to every source at github.com, whatever GitHub the install was set up for. On GitHub Enterprise or the bench stand-in, reading anthropics/skills would have sent that host's token to github.com.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "packages/runtime/test/skills-sources.test.ts \"skills-find, SK-17: the GitHub token goes only to the host it belongs to\" (reader.tokenFor did not exist; cloneAt attached the token to github.com)",
+     "how": "githubTokenHome gives the origin the token belongs to: the git remote base, or else the API base without 'api.'. SourceReader.tokenFor(url) gives the token only for an address at that origin, and compose passes tokenHome.",
+     "check_in_the_app": "1. On a bench with the stand-in, open Find skills. anthropics/skills is listed and read, and the stand-in's request log shows no token sent to github.com."
+    },
+    {
+     "problem": "SK-25: after Fetch, the pdf row under \"Added from elsewhere\" said only \"v3588d82\". The source was nowhere on the page, but the user guide and U-entry step 5 say the row reads \"From anthropics/skills, version c0ffee1\". The ADR, maintainer docs, user guide and bench journey also had no find-and-fetch step.",
+     "u_ids": [
+      "U-100 (proposed)"
+     ],
+     "failing_test_before": "apps/ui/test/extensions.test.tsx \"skills-find, SK-25: a fetched skill's row says its source and version once\" (both cases: Unable to find [data-testid=\"skill-from\"])",
+     "how": "SkillUse shows skill-from for a skill added from elsewhere (\"From <source>, version <commit>\", \"Added here, version 1.0.0\"). The row header leaves out v<version> when that line is there. Docs updated:\n- ADR 0124 has a dated amendment (2026-12-05).\n- docs/user-guide.md has \"Find and fetch a skill\".\n- Maintainer docs: apps, extensions, runtime, capabilities, updates, testing, sandbox.\n- The bench journey scripts/bench/journeys/skills.cjs covers find, fetch, the coder versus the writer, and update. It passed 16/16 on a fresh --provider bench.",
+     "check_in_the_app": "Walk the U-entry steps 1 to 8: Find skills, sources, search pdf, Fetch for Invoices and the coder, row \"From ..., version ...\" and \"Used in: Invoices: Coder\", the coder's run lists pdf and the writer's does not, Check for updates lists pdf, Update changes the version."
+    }
+   ],
+   "not_done": [
+    {
+     "problem": "SK-23's held-file retry on Windows (cut line)",
+     "why": "pruneStore (packages/runtime/src/skills/fetch.ts) catches a failed rmSync, leaves the version and tries again at a later start, but no test holds a stored file open on Windows. This Linux box cannot reproduce Windows' EBUSY/EPERM, so the retry is unproven there."
+    },
+    {
+     "problem": "The HTTP half of SK-17's search case (cut line)",
+     "why": "The search and Fetch cases (skills-sources.test.ts, the real-daemon cases with source `${bare}, folder skills`) and the bench walk read local bare repositories. The token-to-host rule is proven through composeRuntime's SourceReader.tokenFor, but no case clones a source over smart HTTP from the fake git host with the token header."
+    },
+    {
+     "problem": "The Linux container suite for SK-8",
+     "why": "There is no Docker engine here. The case is written: sandbox.integration.test.ts \"skills-find, SK-8: a run's skill copy in the container sandbox\". It skips with the file (1 file skipped, 5 tests skipped). scripts/sandbox-full-review.mjs was not run. CI's Linux job with the Docker service runs both."
+    }
+   ],
+   "validation": [
+    {
+     "command": "flock /tmp/frbench/heavy.lock pnpm check (at 1648ef24)",
+     "result": "exit 0: biome 2083 files, check-paths ok, typecheck ok, unit 637 files / 7020 passed / 7 skipped, docs-check ok, link-check ok, secret-scan clean (2488 files). The first two runs failed: typecheck (gate5-daemon skills stub, token-host config), then the doc-comment rule and the secret scan. Each was fixed in its own commit."
+    },
+    {
+     "command": "after ee965bf0 (test and doc only): npx biome check . ; node scripts/check-paths.mjs ; node scripts/docs-check.mjs ; node scripts/link-check.mjs ; node scripts/secret-scan.mjs ; tsc --noEmit -p tsconfig.node.json",
+     "result": "all ok: docs-check 59 files, secret-scan clean, tsc exit 0"
+    },
+    {
+     "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+     "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 91 skipped (no Docker, no Postgres)"
+    },
+    {
+     "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+     "result": "exit 0: 14 files passed; 28 tests passed, 1 skipped"
+    },
+    {
+     "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+     "result": "exit 0: 136 files, 2234 tests passed"
+    },
+    {
+     "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+     "result": "exit 0: 48 passed"
+    },
+    {
+     "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+     "result": "exit 0: PASS, 121 cases (85 hostile, 36 controls), 0 failed; skill-006 (fetched skill's script) passes: run_command denied (tool_not_allowed), browser_navigate denied (domain_not_allowed)"
+    },
+    {
+     "command": "flock /tmp/frbench/heavy.lock npx vitest run --project integration packages/runtime/test/sandbox.integration.test.ts",
+     "result": "1 file skipped, 5 tests skipped (no container engine); the new SK-8 container case loads and skips"
+    },
+    {
+     "command": "node scripts/bench/start.mjs --name fix-skills-find --daemon-port 49662 --ui-port 3262 --fresh --provider bench --githost 49663; node scripts/bench/journeys/skills.cjs fix-skills-find after",
+     "result": "16/16 checks:\n- Find skills lists anthropics/skills, then a local source is added.\n- pdf is fetched for one project and the coder; the row reads \"From <source>, version <commit>\" and \"Used in: <project>: Coder\".\n- The coder run's line is \"Skills for this run, from <source> at <commit>: pdf.\" and it reads pdf.\n- The writer's run has no line, \"none\" in its brief and no use_skill.\n- Check for updates lists pdf under Skill updates; Update changes the row's version.\n- 0 .forerunner-skills files on any of the 7 pushed refs.\nBefore (base): 8/8 with the old run line, and no Find skills or Skill updates."
+    },
+    {
+     "command": "git grep -n \"^<<<<<<< \"",
+     "result": "no matches"
+    },
+    {
+     "command": "git status --short",
+     "result": "clean except the untracked apps/ui/playwright.local.config.ts (never committed)"
+    },
+    {
+     "command": "node scripts/bench/stop.mjs --name fix-skills-find; rm -rf /tmp/frbench/fix-skills-find/home",
+     "result": "daemon, ui, github proxy and githost not running; home deleted (steps and shots-before kept); disk 41 GB free"
+    },
+    {
+     "command": "cargo fmt/clippy/test in apps/desktop/src-tauri",
+     "result": "not run: no desktop shell file changed"
+    }
+   ],
+   "screenshots": {
+    "before": [
+     "/tmp/frbench/fix-skills-find/shots-before/11-before-extensions-skills-group.png",
+     "/tmp/frbench/fix-skills-find/shots-before/12-before-updates.png",
+     "/tmp/frbench/fix-skills-find/shots-before/01-before-extensions-on.png",
+     "/tmp/frbench/fix-skills-find/shots-before/02-before-first-session.png",
+     "/tmp/frbench/fix-skills-find/shots-before/06-before-unticked-session.png",
+     "/tmp/frbench/fix-skills-find/shots-before/10-before-off-session.png"
+    ],
+    "after": [
+     "/tmp/frbench/fix-skills-find/steps/11-after-find-skills-sources.png",
+     "/tmp/frbench/fix-skills-find/steps/12-after-find-skills-source-added.png",
+     "/tmp/frbench/fix-skills-find/steps/13-after-find-skills-pdf-found.png",
+     "/tmp/frbench/fix-skills-find/steps/14-after-find-skills-pdf-fetched.png",
+     "/tmp/frbench/fix-skills-find/steps/15-after-extensions-pdf-fetched.png",
+     "/tmp/frbench/fix-skills-find/steps/16-after-fetched-session.png",
+     "/tmp/frbench/fix-skills-find/steps/17-after-fetched-writer-session.png",
+     "/tmp/frbench/fix-skills-find/steps/18-after-updates-skill-updates-pdf.png",
+     "/tmp/frbench/fix-skills-find/steps/19-after-updates-pdf-updated.png",
+     "/tmp/frbench/fix-skills-find/steps/20-after-extensions-pdf-updated.png",
+     "/tmp/frbench/fix-skills-find/steps/02-after-first-session.png"
+    ]
+   },
+   "new_problems": [
+    "packages/runtime/src/data/import.ts:746 decides the token's home as new URL(this.deps.gitRemoteBase ?? DEFAULT_GIT_REMOTE_BASE).origin. That is the same pattern SK-17 fixed for skill sources. On a GitHub Enterprise or stand-in install with no gitRemoteBase, an import of a github.com repository would carry that host's token to github.com. githubTokenHome (skills/source-git.ts) is the fix to reuse. Not changed: outside this area.",
+    "SkillCopies (packages/runtime/src/skills/copy-in.ts, copyIn) shares one .forerunner-skills folder between two runs in the same working folder. A project without a repository uses its workspace folder. The second run's skills are added to the first's copy, so a writer run going at the same time as a coder run in that project can see the coder's copied pdf files in its folder. use_skill still refuses a skill the writer does not hold. Not fixed: it needs one copy folder per run.",
+    "packages/runtime/src/loop/docs.ts:1753 writes only the [TRY_DIR] exclude line when the repository tracks files. A skills copy in that folder is not in .git/info/exclude there, so git status shows it untracked. The push guard (NEVER_PUSHED) still refuses it.",
+    "The bench's Updates, Check for updates (POST /updates/check) also asks the app's real release feed on api.github.com, which answered 403 on the bench. This was there before this area; the bench should point the feed at the stand-in.",
+    "The U-entry steps say \"Invoices: the coder\". The app says \"Used in: Invoices: Coder\" (agent display name) and \"From <source>, version <commit>\". The steps should use the app's words."
+   ],
+   "notes_for_other_areas": [
+    "New runtime APIs: RepoCopyPorts.copy returns the clone address (fetch(dir, base, clone)); RepoSkills.forget/known/last/memoSize; SkillCatalog listWaitMs (3 s, after which a project is listed at its last read); SkillEntry.readAt/unreachable/missing; REPO_SKILL_MISSING and repoSkillsMissingLine.",
+    "skillView now carries enabled only for usable skills, and timeZone; skillCannotBeSwitchedOn is the toggle refusal; SkillsRoutesDeps gains library and timeZone; RuntimeApp.skills gains library (SkillLibrary) and timeZone(). The e2e world (tests/e2e/src/gate5-daemon.ts) stubs both as absent.",
+    "New modules in packages/runtime/src/skills/: sources.ts (SkillSources, skill-sources.json), source-git.ts (SourceReader with tokenFor/tokenHome, githubTokenHome), search-index.ts, fetch.ts (SkillLibrary: search, fetch, replace, updates, update, remove, pruneStore), copy-in.ts (SkillCopies, SKILLS_COPY_DIR, NO_SKILL_COMMANDS_LINE, NO_SKILL_FOLDER_LINE, skillScriptsLine), find-words.ts (shared by the daemon address reader and the UI URL refusal).",
+    "registry.installSkill and registry.replaceSkill write a kind-skill extension row. The fetched row's config carries the source locator, folder, commit and leftOut. BookedSkill.scripts and ExecutorSkillsPort.copies are new.",
+    "New daemon routes, in fake-daemon.ts (FAKE_SKILL_SOURCES) and real-daemon.test.ts: GET/POST /skills/sources, DELETE /skills/sources/:id, POST /skills/sources/refresh, GET /skills/search, POST /skills/fetch, GET /skills/updates, POST /skills/:key/update, DELETE /skills/:key. UpdatesView.skills (SkillUpdateView in daemon/api-types.ts); POST /updates/check reads the skill sources again.",
+    "Words changed: runSkillsLine groups by place (\"Skills for this run, from this project's repository at <commit>: a, b; from anthropics/skills at <commit>: pdf.\"); skillFromLine says \"read <date time>\" (and \"; it cannot be read now\") instead of a commit; skillNameRefusedLine is new text.",
+    "UI: SkillUse shows a skill-from line (\"From <source>, version <commit>\", \"Added here, version 1.0.0\") for skills added from elsewhere, and the extension row header leaves out v<version> then. FindSkillsDialog is in the Skills group; UpdatesPage has a \"Skill updates\" block (data-testid skill-update, skill-update-apply).",
+    "Injection suite: SKILL_WHERE gains \"fetched\" and case skill-006 (a fetched skill's script asking to upload the repository).",
+    "capabilities: .forerunner-skills is in NEVER_PUSHED and FORERUNNER_OWN_DIRS. A forced add is refused at the push with \"..., Forerunner's copy of a run's skills.\"",
+    "Shared-file deviations: packages/runtime/src/session/executor.ts changes skillNameRefusedLine's body and one comment, adds copySkillsIn, and moves sdkDeps's doc comment back onto it. packages/runtime/src/daemon/compose.ts adds githubTokenHome to the skills import list and passes tokenHome. tests/e2e/src/gate5-daemon.ts adds library and timeZone to the skills stub.",
+    "Proposed U-entry (next free number after U-099), status row: | U-100 | 2026-12-05, owner (D10 addendum) | You cannot find or fetch a skill. | Extensions, Skills, Find skills lists the sources you trust (Anthropic's skills to start), searches them and fetches a skill with one press into the projects and agents you choose; its scripts are copied into a run's working folder only where the run may run commands and never committed or pushed; Check for updates lists a newer version under Skill updates with Update (ADR 0124, amendment 2026-12-05). | open (fix committed; fixed once CI is green and the owner has tried it) |. Check in the app: 1. Extensions, Skills, Find skills. 2. The sources list shows anthropics/skills. 3. Search \"pdf\". 4. Fetch with Use in: Invoices, the coder. 5. The row says \"From anthropics/skills, version <commit>\" and \"Used in: Invoices: Coder\". 6. A session in Invoices: the coder's run lists pdf, the writer's does not. 7. Updates, Check for updates after the source changed: \"Skill updates\" lists pdf. 8. Update; the row's version changes.",
+    "Proposed CHANGELOG lines. Added: \"**Find skills** in Extensions, Skills: search the sources you trust (Anthropic's skills to start) and fetch a skill with one press for the projects and agents you choose; its scripts run only where the run may run commands, and Check for updates lists a newer version under Skill updates with Update (U-100, ADR 0124).\" Fixed: \"A project's own skills are read with that project's credential, and the Skills list no longer waits on one slow repository (U-099).\" \"A skill that cannot be used is no longer counted as enabled or shown On (U-099).\" \"After a restart with GitHub out of reach, a project's skill whose files are gone says so; the row says when the list was read; the run line names each place once; a damaged skill name says what to do (U-099).\" Security: \"Your GitHub token goes only to the host it belongs to: reading a skill source on github.com never carries a GitHub Enterprise or stand-in token (U-100).\"",
+    "Proposed docs/requirements.md row C.8: append to its tests packages/runtime/test/skills-sources.test.ts; packages/runtime/test/skills-copy-in.test.ts; packages/runtime/test/skills-find-repo.test.ts; packages/runtime/test/skills-find-restart.test.ts; packages/capabilities/test/git.test.ts; apps/ui/test/extensions.test.tsx; apps/ui/test/updates.test.tsx; packages/runtime/test/sandbox.integration.test.ts. Change its note to \"(task runs on this computer use a project's repository skills, U-099, and skills fetched from sources you trust, U-100. Not built yet: skills for chat, planning, the task check, the critic and task runs on the cloud runner)\"."
+   ],
+   "tests_changed_for_design": [
+    {
+     "test": "evals/test/injection.test.ts skill channel case list",
+     "why": "Gains skill-006 (where \"fetched\"), the new channel for a fetched skill's script (SK-8)."
+    },
+    {
+     "test": "apps/ui/test/fixtures.ts UPDATES_STATUS and REPO_SKILLS",
+     "why": "UpdatesView gained skills: [] (SK-22), and repository skill entries gained readAt (W8j-skrv-panelcommit)."
+    },
+    {
+     "test": "packages/runtime/test/estimates-skills.test.ts, skills-records.test.ts, skills-run.test.ts expected run lines",
+     "why": "runSkillsLine now groups skills by place and names each place once (W8j-skrv-runlinelong)."
+    },
+    {
+     "test": "apps/ui/test/real-daemon.test.ts and apps/ui/test/two-installs.test.ts from and run-line patterns",
+     "why": "The row now says when the list was read instead of a commit id, and the run line is grouped (W8j-skrv-panelcommit, runlinelong)."
+    },
+    {
+     "test": "apps/ui/test/extensions.test.tsx \"Skills group\" from text",
+     "why": "\"From this project's repository, at <sha>\" became \"From this project's repository, read <date time>\" (W8j-skrv-panelcommit)."
+    },
+    {
+     "test": "scripts/bench/journeys/skills.cjs expected run line",
+     "why": "Now \"Skills for this run, from this project's repository at <commit>: release-notes.\" (grouped line)."
+    },
+    {
+     "test": "tests/e2e/src/gate5-daemon.ts skills stub",
+     "why": "RuntimeApp.skills gained library and timeZone (SK-17, SK-22); the e2e world stubs them as absent, like the Skills group's other routes."
+    }
+   ]
+  }
+ }
+}

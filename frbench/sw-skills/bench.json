@@ -1,0 +1,37 @@
+{
+  "name": "sw-skills",
+  "daemonUrl": "http://127.0.0.1:49624",
+  "uiUrl": "http://127.0.0.1:3224",
+  "home": "/tmp/frbench/sw-skills/home",
+  "token": "GDAPeYJSFTQ0pxv1JETnbmCHxjPss0Fp",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49624,
+  "uiPort": 3224,
+  "pids": {
+    "daemon": 17303,
+    "ui": 17359,
+    "githost": 17223,
+    "githubProxy": 17258
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49625",
+    "via": "http://127.0.0.1:39823",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 17310,
+  "projectsRoot": "/tmp/frbench/sw-skills/home/data/projects",
+  "modelCallLog": "/tmp/frbench/sw-skills/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/sw-skills/daemon.log",
+    "ui": "/tmp/frbench/sw-skills/ui.log"
+  },
+  "steps": "/tmp/frbench/sw-skills/steps",
+  "startedAt": "2026-12-05T09:52:35.740Z",
+  "stoppedAt": "2026-12-05T10:04:36.658Z"
+}

@@ -1,0 +1,580 @@
+diff --git a/docs/decisions/0124-agents-use-skills.md b/docs/decisions/0124-agents-use-skills.md
+index 542dfdff..ae14360d 100644
+--- a/docs/decisions/0124-agents-use-skills.md
++++ b/docs/decisions/0124-agents-use-skills.md
+@@ -158,3 +158,29 @@ started was a Details note too. Items 7, 11 and 13 now read:
+   used from the next session."
+ - No step line names the tool: a read, a failed read and a refused read say what was read
+   ("could not read templates/notes.md of the release-notes skill").
++
++## Amendment 2026-12-05: one read per run
++
++A run whose task another specialist now runs than the one it was planned for (the retry
++ladder's stand-in, a web hand-over) read the project's skills twice at its start, one read after
++the other: once for the planned specialist's set and once for the set of the one that runs. Each
++read is a repository read on GitHub and a `git fetch --prune origin` in this computer's copy
++under the copy's lock (the lock the docs' session end also waits for), for the same head. A
++Windows CI run (47493468618) that timed out a docs session-end case had this in question; that
++case runs no skill read and makes the same git work before and after skills-run, so it was not
++the cause (runner load: its sibling case with the same pull-request work also ran about four
++times its usual time in that run), but the second read was work the person waited for at a
++run's start for nothing.
++
++Items 5 and 8 now read, for a run's start: the project's skills are read once, at the default
++branch's current head (one fetch first, cached by the head commit, as before), and both the
++planned specialist's set and the set of the one that runs come from that one read
++(`resolveRunSkillsFor`, `session/executor.ts` `skillsForRun`). What is read, when, and from
++which branch is unchanged: a merge made after the session started is still listed at the next
++run's start. The test `packages/runtime/test/skills-read-once.test.ts` counts, for a ladder run,
++one read of the skills, one fetch in the copy and no more repository reads on GitHub than a run
++by its planned specialist makes (before: two reads, two fetches).
++
++Still open (W8j-sg-skillreadwait): when GitHub does not answer, the run's start waits for the
++repository read and the fetch to fail before it uses the copy's last fetch, and the session log
++does not say so; neither the wait with GitHub held nor a shorter wait has been measured or built.
+diff --git a/docs/maintainers/extensions.md b/docs/maintainers/extensions.md
+index 2c244525..cc2c0235 100644
+--- a/docs/maintainers/extensions.md
++++ b/docs/maintainers/extensions.md
+@@ -317,7 +317,7 @@ Agents use the skills the person switches on, per project and per agent. The mod
+ | `skill.ts` | The one reader of the Agent Skills folder format: SKILL.md with `name` and `description` frontmatter (read leniently; `allowed-tools`, `model` and every other key grant nothing), caps (`SKILL_CAPS`: SKILL.md 200 KB, folder 10 MB and 300 files, depth 6), links left out, CRLF read as LF, files with a credential shape left out with one sentence (`secret-shapes.ts`, the repository scan's patterns, kept equal by a test). |
+ | `repo.ts` | A project's own skills: `.claude/skills/<name>/` at the default branch's head of this computer's copy (one fetch first, under the docs' copy lock), written once per head under `<cache>/skills/repository/<project>/<commit>/` (three heads kept), so a run reads the version it started with; a folder project reads its folder's `.claude/skills` in place. Never a task branch, a fork's pull request or unmerged work. |
+ | `uses.ts` | Use in: `[{project: id or "all", agents: "all" or [names]}]`; agents are `planning`, `chat`, `critic` and each specialist by name; `usedInLine` / `agentsWords` give the row's words ("Atlas: every agent but the critic"). |
+-| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) joins the two for the executor. |
++| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `resolveRunSkillsFor` the set of a run another specialist now runs (the planned specialist's set and then those of its skills on for the one that runs, from the same entries); `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) reads the project once (`forProject`) and calls `resolveRunSkillsFor` for the executor. |
+ | `tool.ts` | `use_skill` (`{name, file?}`; `USE_SKILL_DESCRIPTION` is asserted word for word). `admit` refuses with `skill_not_allowed` a name outside the token's `allowedSkills` ("… is not one of this run's skills") or one switched off since ("… was switched off while this task ran"); `skillRefusalOf` reads a refusal back strictly (one of the two sentences around a name that passes the name rule) for the person's line; `execute` reads only files the reader kept, from `RunSkillBook` (the executor books a run's skills at its start and clears them at its end). The result has no untrusted mark. |
+ | `tokens.ts` | The listing's input tokens for the `skillTokens` estimate port (an empty listing counts 0). |
+ | `record.ts` | The Run row's `skills` artifact (`runSkillsArtifact` / `runSkillsOf`), the session log's lines (`runSkillsLine`: "Skills for this run: release-notes (this project's repository, 1a2b3c4).", `skillReadLine`: "Read the release-notes skill.", `skillRefusedLine`: "release-notes was switched off while this task ran, so it could not be read."), `isUseSkillToolName` for both drivers' names. |
+@@ -326,9 +326,12 @@ Agents use the skills the person switches on, per project and per agent. The mod
+ How a run gets its skills (`session/executor.ts` `skillsForRun`): the catalog's set for the
+ specialist that runs the task (for a task another specialist now runs, only the planned
+ specialist's skills that are also on for this one), then only names the session token holds (one
+-log line for a skill switched on after the session started). The brief's `skills` field renders
+-the `## Skills you may use` section ("none" when empty); the child token's `allowedSkills` is
+-exactly the run's set; `use_skill` is added to the run's tools only when the set is not empty.
++log line for a skill switched on after the session started). The project's skills are read once
++at the run's start for both specialists: one repository read and one fetch in the copy (ADR 0124
++amendment "one read per run"; `test/skills-read-once.test.ts` counts them). The brief's `skills`
++field renders the `## Skills you may use` section ("none" when empty); the child token's
++`allowedSkills` is exactly the run's set; `use_skill` is added to the run's tools only when the
++set is not empty.
+ The session token (`session/runner.ts`) holds `forSession`'s set. `derive()` gives a child no
+ skill unless it names them, and only names the parent holds: from depth 2 on the ceiling is the
+ parent run's own set (depth 2 is a specialist's helper).
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index 735fd424..e2a7cd39 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -7563,15 +7563,17 @@ data.
+ 
+ The module and the panel are in extensions.md "Skills". What the runtime does with them:
+ 
+-- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start (the
+-  `skills` port's `forRun`: the specialist that runs the task, only the planned specialist's
+-  skills that are also on for it when another runs it, then only names the session token
+-  holds), refuses the run when a name fails the name rule (`skillNameRefusedLine`), books the
+-  set in `RunSkillBook` for `use_skill`, puts it in the brief and in the child token's
+-  `allowedSkills`, adds `use_skill` to the run's tools only when the set is not empty, keeps the
+-  `skills` artifact on the Run row and writes `task.skills` ("Skills for this run: …") for the
+-  session log; each left-out skill is one `skill_note` step, the person's `task.skill_note`
+-  line (skills-run fixup; before, a Details note with no full stop). A `tool_denied` with code
++- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start with one
++  call of the `skills` port's `forRun` (the specialist that runs the task and, when another runs
++  it, the `planned` one: only the planned specialist's skills that are also on for it, from the
++  same read, so a ladder run fetches the copy once; ADR 0124 amendment "one read per run"), then
++  only names the session token holds, refuses the run when a name fails the name rule
++  (`skillNameRefusedLine`), books the set in `RunSkillBook` for `use_skill`, puts it in the
++  brief and in the child token's `allowedSkills`, adds `use_skill` to the run's tools only when
++  the set is not empty, keeps the `skills` artifact on the Run row and writes `task.skills`
++  ("Skills for this run: …") for the session log; each left-out skill is one `skill_note` step,
++  the person's `task.skill_note` line (skills-run fixup; before, a Details note with no full
++  stop). A `tool_denied` with code
+   `skill_not_allowed` carries `refusedSkill` (`skillRefusalOf`, `skills/tool.ts`: exactly one of
+   `admit`'s two sentences around a name that passes the name rule, else nothing).
+ - **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index deaf2b3d..476affc0 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -397,6 +397,7 @@ import {
+   RepoSkills,
+   RunSkillBook,
+   resolveRunSkills,
++  resolveRunSkillsFor,
+   SkillCatalog,
+   sessionSkills,
+   skillClaim,
+@@ -3106,11 +3107,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       pricingTable: () => pricingTable,
+       // A run's result names amounts in CHF (design §5 rule 7; live walk 2, B2).
+       chfPerUsd,
+-      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project and
+-      // specialist; use_skill reads them from the book.
++      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project once at its
++      // start (both specialists' sets when another one now runs the task: amendment "one read
++      // per run"); use_skill reads them from the book.
+       skills: {
+         forRun: async (input) =>
+-          resolveRunSkills(
++          resolveRunSkillsFor(
+             input.projectId
+               ? await skillCatalog
+                   .forProject(input.projectId)
+diff --git a/packages/runtime/src/session/executor.ts b/packages/runtime/src/session/executor.ts
+index 9e8789e8..2122b87f 100644
+--- a/packages/runtime/src/session/executor.ts
++++ b/packages/runtime/src/session/executor.ts
+@@ -522,8 +522,13 @@ export interface ExecutorSkillsPort {
+     agent: string;
+     /** The agent in a drop line ("the tester"). */
+     agentLabel: string;
+-    /** null: every skill on for the agent; []: none; a list: those names only. */
+-    declared: readonly string[] | null;
++    /**
++     * The specialist the task was planned for when another one now runs it (the ladder's
++     * stand-in, a web hand-over): only its skills that are on for `agent` are given. null: every
++     * skill on for `agent`. Both sets come from one read of the project's skills
++     * (W8j-sg-skillreadwait; ADR 0124 amendment "one read per run").
++     */
++    planned: string | null;
+   }): Promise<RunSkillsResult>;
+   book: RunSkillBook;
+ }
+@@ -903,9 +908,10 @@ export class LoopTaskExecutor implements TaskExecutor {
+    * skills-run (SK-1, SK-3; ADR 0124): a run's skills. Every skill on now for the specialist that
+    * runs it in its project (the person's declaration in the panel); for a task another
+    * specialist now runs (the ladder's stand-in, a web hand-over), only those of the planned
+-   * specialist's that are on for this one; then only names the session token holds. Each skill
+-   * left out gives one log line that says why and what follows. A name that fails the name rule
+-   * refuses the run.
++   * specialist's that are on for this one; then only names the session token holds. The
++   * project's skills are read once, at the run's start, for both specialists (ADR 0124 amendment
++   * "one read per run"). Each skill left out gives one log line that says why and what follows. A
++   * name that fails the name rule refuses the run.
+    */
+   private async skillsForRun(
+     task: TaskRow,
+@@ -917,21 +923,14 @@ export class LoopTaskExecutor implements TaskExecutor {
+       return { skills: [], dropped: [], refused: null };
+     const projectId = task.project_id || null;
+     const planned = task.specialist ? canonicalSpecialistName(task.specialist) : specialist;
+-    let declared: string[] | null = null;
+-    if (planned !== specialist) {
+-      const before = await port.forRun({
+-        projectId,
+-        agent: planned,
+-        agentLabel: specialistWords(planned),
+-        declared: null,
+-      });
+-      declared = before.skills.map((s) => s.name);
+-    }
++    // W8j-sg-skillreadwait: one read of the project's skills for the run, also when another
++    // specialist now runs the task (before, a second read fetched the copy again for the same
++    // head while the person waited).
+     const pick = await port.forRun({
+       projectId,
+       agent: specialist,
+       agentLabel: specialistWords(specialist),
+-      declared,
++      planned: planned !== specialist ? planned : null,
+     });
+     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
+     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };
+diff --git a/packages/runtime/src/skills/resolve.ts b/packages/runtime/src/skills/resolve.ts
+index 33f49814..fee86665 100644
+--- a/packages/runtime/src/skills/resolve.ts
++++ b/packages/runtime/src/skills/resolve.ts
+@@ -298,6 +298,40 @@ export function resolveRunSkills(
+   return { skills: chosen, dropped, badName };
+ }
+ 
++/**
++ * A run's set from one read of the project's skills (ADR 0124 amendment "one read per run",
++ * W8j-sg-skillreadwait): for a task another specialist now runs than the one it was planned for,
++ * the planned specialist's set and then those of its skills on for the one that runs, from the
++ * same entries; otherwise `resolveRunSkills` for the one that runs.
++ */
++export function resolveRunSkillsFor(
++  entries: readonly SkillEntry[],
++  input: {
++    projectId: string | null;
++    agent: string;
++    /** The agent's words in a drop line ("the tester"). */
++    agentLabel: string;
++    /** The specialist the task was planned for, when another one now runs it; else null. */
++    planned: string | null;
++  },
++): RunSkillsResult {
++  const declared =
++    input.planned !== null && input.planned !== input.agent
++      ? resolveRunSkills(entries, {
++          projectId: input.projectId,
++          agent: input.planned,
++          agentLabel: input.planned,
++          declared: null,
++        }).skills.map((s) => s.name)
++      : null;
++  return resolveRunSkills(entries, {
++    projectId: input.projectId,
++    agent: input.agent,
++    agentLabel: input.agentLabel,
++    declared,
++  });
++}
++
+ /**
+  * The session token's set (ADR 0124): every usable skill switched on in this project for any
+  * agent, the project manager's authority to delegate (not its own use).
+diff --git a/packages/runtime/test/skills-module.test.ts b/packages/runtime/test/skills-module.test.ts
+index 2ea71aab..0c49b7ed 100644
+--- a/packages/runtime/test/skills-module.test.ts
++++ b/packages/runtime/test/skills-module.test.ts
+@@ -14,6 +14,7 @@ import {
+   RunSkillBook,
+   readSkill,
+   resolveRunSkills,
++  resolveRunSkillsFor,
+   SKILL_SECRET_SHAPES,
+   type SkillEntry,
+   sessionSkills,
+@@ -314,6 +315,32 @@ describe("skills-run, SK: Use in and a run's set (SK-1, SK-5)", () => {
+     expect(retry.dropped.at(-1)?.line).toBe(
+       "b is not switched on for the tester, which this task now goes to.",
+     );
++    // W8j-sg-skillreadwait (ADR 0124 amendment "one read per run"): the same set from one call
++    // over the same entries, the planned coder's set taken from them first.
++    expect(
++      resolveRunSkillsFor(entries, {
++        projectId: "p1",
++        agent: "tester",
++        agentLabel: "the tester",
++        planned: "coder",
++      }),
++    ).toEqual(retry);
++    expect(
++      resolveRunSkillsFor(entries, {
++        projectId: "p1",
++        agent: "coder",
++        agentLabel: "Coder",
++        planned: null,
++      }),
++    ).toEqual(coder);
++    expect(
++      resolveRunSkillsFor(entries, {
++        projectId: "p1",
++        agent: "coder",
++        agentLabel: "Coder",
++        planned: "coder",
++      }),
++    ).toEqual(coder);
+     const many = Array.from({ length: 22 }, (_, i) =>
+       entry({ name: `s${String(i).padStart(2, "0")}` }),
+     );
+diff --git a/packages/runtime/test/skills-read-once.test.ts b/packages/runtime/test/skills-read-once.test.ts
+new file mode 100644
+index 00000000..3f42e613
+--- /dev/null
++++ b/packages/runtime/test/skills-read-once.test.ts
+@@ -0,0 +1,302 @@
++import { execFileSync } from "node:child_process";
++import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { GitOps, MemoryGitHost } from "@forerunner/capabilities";
++import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import { MemoryVault } from "@forerunner/vault";
++import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
++import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
++import type { RunEvent } from "../src/agent/loop.ts";
++import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
++import { SessionBudget } from "../src/enforcement/budget.ts";
++import { planItemFor } from "../src/session/executor.ts";
++import { RepoSkills } from "../src/skills/index.ts";
++import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
++
++/**
++ * W8j-sg-skillreadwait (win-statuswrite; ADR 0124 point 5 and its amendment of 2026-12-05,
++ * "one read per run"): a run of a project with a GitHub repository reads the repository's skills
++ * once at its start, at the default branch's current head, also when the task now goes to
++ * another specialist than the one it was planned for (the retry ladder's stand-in). Before, that
++ * run read the skills twice, one after the other: two `git fetch --prune origin` in this
++ * computer's copy (under the copy's lock) and two GitHub repository reads, for the same head.
++ * The counts are of the work the person waits for at a run's start: the reads of the project's
++ * skills, the fetches in this computer's copy of the repository, and the reads of the repository
++ * on the stand-in GitHub (the pull-request work reads it too, so a ladder run is held to the
++ * count of a run by its planned specialist).
++ */
++const REGISTRY = join(process.cwd(), "evals", "registry");
++const REPO = { owner: "alice", name: "app" };
++const homes: string[] = [];
++const runtimes: RuntimeApp[] = [];
++
++afterEach(() => {
++  vi.restoreAllMocks();
++});
++
++afterAll(async () => {
++  for (const rt of runtimes) {
++    await settleSessions(rt);
++    await rt.close();
++  }
++  removeHomes(homes);
++});
++
++function git(cwd: string, ...args: string[]): string {
++  return execFileSync(
++    "git",
++    ["-c", "user.name=Seed", "-c", "user.email=seed@example.test", ...args],
++    { cwd, encoding: "utf8" },
++  );
++}
++
++function skillFile(root: string, name: string, description: string): void {
++  const dir = join(root, ".claude", "skills", name);
++  mkdirSync(dir, { recursive: true });
++  writeFileSync(
++    join(dir, "SKILL.md"),
++    `---\nname: ${name}\ndescription: ${description}\n---\nSkill ${name}: one line each.\n`,
++  );
++}
++
++/** A repository on the stand-in GitHub whose default branch holds skills a and b. */
++async function world() {
++  const clock = new SimulatedClock("2026-12-01T09:00:00Z");
++  const home = mkdtempSync(join(tmpdir(), "fr-skills-once-"));
++  homes.push(home);
++  const bare = join(home, "app.git");
++  const seed = join(home, "seed");
++  git(home, "init", "-q", "--bare", "-b", "main", bare);
++  git(home, "clone", "-q", bare, seed);
++  writeFileSync(join(seed, "README.md"), "# app\n");
++  skillFile(seed, "a", "Write release notes.");
++  skillFile(seed, "b", "Check links.");
++  git(seed, "add", "-A");
++  git(seed, "commit", "-q", "-m", "seed");
++  git(seed, "push", "-q", "origin", "HEAD:main");
++  const host = new MemoryGitHost("alice");
++  await host.createRepo({ ...REPO, private: true, cloneUrl: bare });
++  const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
++  mkdirSync(dirs.config, { recursive: true });
++  const provider = new ScriptedProvider(
++    [{ tools: [{ name: "use_skill", input: { name: "a" } }] }, { text: "Done. Lesson: none." }],
++    clock,
++  );
++  const rt = await composeRuntime({
++    env: { FORERUNNER_HOME: home, FORERUNNER_PLAN_USD_MONTHLY: "100" },
++    dirs,
++    config: null,
++    clock,
++    stateUrl: "sqlite::memory:",
++    vault: new MemoryVault({}),
++    provider,
++    gitHost: host,
++    registryDir: REGISTRY,
++    identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
++    appVersion: "1.0.0",
++    sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
++    startServices: false,
++  });
++  runtimes.push(rt);
++  // a is on for every agent, b for the tester only (the person's choices in the panel).
++  const project = await rt.store.project.insert({
++    name: "App",
++    goal: "g",
++    repos: [`${REPO.owner}/${REPO.name}`],
++    settings: {
++      repo_skills: {
++        a: { enabled: true, agents: "all" },
++        b: { enabled: true, agents: ["tester"] },
++      },
++    },
++  });
++  const warnings: string[] = [];
++  rt.events.on("run", (e: { taskId: string; ev: RunEvent }) => {
++    if (e.ev.type === "warning") warnings.push(e.ev.message);
++  });
++  return { rt, clock, provider, host, seed, projectId: project.id, warnings };
++}
++
++type World = Awaited<ReturnType<typeof world>>;
++type Grant = Awaited<ReturnType<RuntimeApp["sessionGrant"]>>;
++
++/**
++ * The work a run's start waits for, counted from here on: reads of the project's skills
++ * (`RepoSkills.read`: one GitHub repository read and one fetch each), `git fetch` in this
++ * computer's copy of the repository (the skills' read; nothing else fetches there during a run)
++ * and every repository read on the stand-in GitHub.
++ */
++function countReads(w: World): {
++  skillReads: () => number;
++  fetches: () => number;
++  repoReads: () => number;
++} {
++  const copy = w.rt.docs.copyDir(w.projectId);
++  let skillReads = 0;
++  let fetches = 0;
++  let repoReads = 0;
++  const read = RepoSkills.prototype.read;
++  vi.spyOn(RepoSkills.prototype, "read").mockImplementation(async function (
++    this: RepoSkills,
++    project,
++  ) {
++    skillReads += 1;
++    return read.call(this, project);
++  });
++  const fetch = GitOps.prototype.fetch;
++  vi.spyOn(GitOps.prototype, "fetch").mockImplementation(async function (
++    this: GitOps,
++    remote?: string,
++  ) {
++    if ((this as unknown as { opts: { cwd: string } }).opts.cwd === copy) fetches += 1;
++    return fetch.call(this, remote);
++  });
++  const getRepo = w.host.getRepo.bind(w.host);
++  vi.spyOn(w.host, "getRepo").mockImplementation(async (ref) => {
++    repoReads += 1;
++    return getRepo(ref);
++  });
++  return {
++    skillReads: () => skillReads,
++    fetches: () => fetches,
++    repoReads: () => repoReads,
++  };
++}
++
++async function runTask(
++  w: World,
++  specialist: string,
++  grant: Grant,
++  opts: { attempt?: number; ranBy?: string[] } = {},
++) {
++  const { rt, clock } = w;
++  const task = await rt.store.task.insert({
++    project_id: w.projectId,
++    title: `A ${specialist} task`,
++    outcome: "the change is in",
++    acceptance_criteria: ["the change is in"],
++    risk_tier: 1,
++    status: "in_progress",
++    priority: 5,
++    specialist,
++    budget_usd_micro: 500_000,
++    reason: "seed",
++    ...(opts.attempt !== undefined ? { attempt: opts.attempt } : {}),
++  });
++  const session = await rt.store.session.insert({
++    agent_id: rt.agent.id,
++    project_id: w.projectId,
++    trigger: "manual",
++    status: "running",
++    runner: "pc",
++  });
++  for (const s of opts.ranBy ?? [])
++    await rt.store.run.insert({
++      task_id: task.id,
++      session_id: session.id,
++      specialist: s,
++      model: "fake-sonnet",
++      provider: "fake",
++      outcome: "failed",
++      author_agent: rt.agent.id,
++    } as never);
++  const token = rt.tokens.issue({
++    runId: `run-session-${task.id}`,
++    sessionId: session.id,
++    agentId: rt.agent.id,
++    ownerHumanId: rt.human.id,
++    projectId: w.projectId,
++    allowedTools: [...rt.toolsForRun().names(), ...claudeCodeToolNames()],
++    allowedPaths: grant?.allowedPaths ?? [],
++    allowedDomains: [],
++    grantedSecrets: [],
++    allowedSkills: grant?.allowedSkills ?? [],
++    budgetUsdMicro: 2_000_000,
++    depth: 0,
++    maxDepth: 2,
++    autonomy: 3,
++    planApproved: true,
++    expiresAt: new Date(clock.now() + 60_000).toISOString(),
++  });
++  await rt.executor.execute({
++    task,
++    session,
++    token,
++    budget: new SessionBudget({
++      sessionId: session.id,
++      budgetUsdMicro: 2_000_000,
++      stepCap: 50,
++      deadlineMs: clock.now() + 60_000,
++      reserveShare: 0,
++    }),
++    item: planItemFor(task, specialist),
++    signal: new AbortController().signal,
++  });
++  return task.id;
++}
++
++/** The listing in the run's brief, as the model reads it. */
++function listing(w: World): string {
++  const first = w.provider.calls[0]?.messages[0]?.content;
++  const text = typeof first === "string" ? first : "";
++  const at = text.indexOf("## Skills you may use");
++  if (at < 0) return "(no section)";
++  const rest = text.slice(at);
++  const end = rest.indexOf("\n## ", 3);
++  return (end < 0 ? rest : rest.slice(0, end)).trim();
++}
++
++describe("W8j-sg-skillreadwait: a repository project's run reads its skills once at its start (ADR 0124 point 5, amendment 'one read per run')", () => {
++  it("a run by the specialist it was planned for reads them once, and a ladder retry that hands the tester's task to the coder no more: one read, one fetch in the copy, no extra GitHub read, at the default branch's current head", async () => {
++    // A run by the tester, the specialist the task was planned for.
++    const planned = await world();
++    const plannedGrant = await planned.rt.sessionGrant(planned.projectId);
++    const plannedCount = countReads(planned);
++    planned.provider.calls.length = 0;
++    await runTask(planned, "tester", plannedGrant);
++    expect(listing(planned)).toBe(
++      [
++        "## Skills you may use",
++        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
++        "- a: Write release notes.",
++        "- b: Check links.",
++      ].join("\n"),
++    );
++    expect(plannedCount.skillReads()).toBe(1);
++    expect(plannedCount.fetches()).toBe(1);
++    vi.restoreAllMocks();
++
++    // The same task after two failed attempts by the tester: the retry ladder hands it to the
++    // coder.
++    const w = await world();
++    // The session starts: its grant reads the skills (a and b on in the project).
++    const grant = await w.rt.sessionGrant(w.projectId);
++    expect(grant?.allowedSkills?.map((s) => s.split("@")[0])).toEqual(["a", "b"]);
++    // A merge on GitHub after the session started: a's description changes on main.
++    skillFile(w.seed, "a", "Write release notes, newest first.");
++    git(w.seed, "add", "-A");
++    git(w.seed, "commit", "-q", "-m", "a: newest first");
++    git(w.seed, "push", "-q", "origin", "HEAD:main");
++    const count = countReads(w);
++    w.provider.calls.length = 0;
++    const taskId = await runTask(w, "tester", grant, { attempt: 2, ranBy: ["tester", "tester"] });
++    expect((await w.rt.store.run.forTask(taskId)).map((r) => r.specialist)).toContain("coder");
++    // The run lists a at the head the merge made (the read is at the current head), and only
++    // the planned tester's skills that are on for the coder; b's drop line says why.
++    expect(listing(w)).toBe(
++      [
++        "## Skills you may use",
++        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
++        "- a: Write release notes, newest first.",
++      ].join("\n"),
++    );
++    expect(w.warnings).toContain(
++      "b is not switched on for the coder, which this task now goes to.",
++    );
++    // One read of the skills: one fetch in this computer's copy, and no more repository reads
++    // on GitHub than the planned tester's run made (its pull-request work reads it too).
++    expect(count.skillReads()).toBe(1);
++    expect(count.fetches()).toBe(1);
++    expect(count.repoReads()).toBe(plannedCount.repoReads());
++  });
++});

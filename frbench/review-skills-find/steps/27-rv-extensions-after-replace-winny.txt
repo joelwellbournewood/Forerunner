@@ -1,0 +1,80 @@
+Forerunner
+Skills walk 09:42:50
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+2 of 3 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Find skills
+Skills walk 09:42:50
+release-notes
+From this project's repository, read 5 December 09:56
+Off
+
+Write the release notes for a merged change.
+
+Used in: Skills walk 09:42:50: every agent
+
+Use in
+Added from elsewhere
+pdf
+enabled
+cost CHF 0.00
+On
+Remove
+
+Another pdf skill for forms.
+
+From /tmp/frbench/review-skills-find/src2, folder skills, version c3bfd53
+
+Used in: Skills walk 09:42:50: Coder
+
+Use in
+Permissions: no permissions
+winny
+enabled
+cost CHF 0.00
+On
+Remove
+
+A skill with Windows names.
+
+From /tmp/frbench/review-skills-find/src2, folder skills, version c3bfd53
+
+Used in: Skills walk 09:42:50: every agent
+
+Use in
+
+CON.txt and trail. are left out because Windows cannot hold them (a name with : ? * < > | or a quote, the same name in other capitals, or a path too long).
+
+Permissions: no permissions
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.

@@ -1,0 +1,37 @@
+{
+  "name": "review-skills-find",
+  "daemonUrl": "http://127.0.0.1:49672",
+  "uiUrl": "http://127.0.0.1:3272",
+  "home": "/tmp/frbench/review-skills-find/home",
+  "token": "8yV0yUPeiKnTNtJud49eS6MNUbcgSIn1",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49672,
+  "uiPort": 3272,
+  "pids": {
+    "daemon": 21078,
+    "ui": 21165,
+    "githost": 20945,
+    "githubProxy": 21000
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49673",
+    "via": "http://127.0.0.1:39653",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 21085,
+  "projectsRoot": "/tmp/frbench/review-skills-find/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-skills-find/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-skills-find/daemon.log",
+    "ui": "/tmp/frbench/review-skills-find/ui.log"
+  },
+  "steps": "/tmp/frbench/review-skills-find/steps",
+  "startedAt": "2026-12-05T09:42:07.791Z",
+  "stoppedAt": "2026-12-05T09:56:57.095Z"
+}
