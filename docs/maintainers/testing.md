@@ -3107,10 +3107,12 @@ Windows the unit tests run in two halves.
 | `unit tests 1 of 2 (windows-latest)` and `unit tests 2 of 2 (windows-latest)` | Install, `pnpm test:unit --shard=1/2` or `--shard=2/2`, a secret scan of the test logs. No Postgres. Both run to their end when the other fails. | 60 min |
 | `gitleaks`, `dependency audit`, `sandbox and runner image`, `full-review task in the Docker sandbox` | As before (see "CI checks no local test can make" for the last). | 10 to 30 min |
 
-Each test job uploads its own `test-logs-*` artifact (`test-logs-ubuntu`,
+Each test job has its own "Upload test logs" step with its own artifact name (`test-logs-ubuntu`,
 `test-logs-ubuntu-app-tests`, `test-logs-windows`, `test-logs-windows-unit-1`,
-`test-logs-windows-unit-2`). The secret scan with `--logs` reads the log folders of the machine it
-runs on, so each job that runs tests scans its own. vitest's `--shard` splits the unit files by a
+`test-logs-windows-unit-2`). The step uploads only the `.forerunner-dev` logs and `test-results/`
+that the job left; in the runs measured on 5 December, before and after the split, there were
+none, so no artifact was made. The secret scan with `--logs` reads the log folders of the machine
+it runs on, so each job that runs tests scans its own. vitest's `--shard` splits the unit files by a
 hash of their path: the two halves hold every file once (317 and 317 of 634 on 5 December), and
 the same file always lands in the same half.
 
@@ -3138,7 +3140,10 @@ measured: 27.2 plus about 1.5 to set up; 30% slower still fits in 45) and `unit 
 (windows-latest)` (about 35 minutes: the half that holds `dependent-branches-merge.test.ts`; 30%
 slower is about 46, under 60). `check (ubuntu-latest)` is about 21 minutes, `check
 (windows-latest)` about 13 and `unit tests 1 of 2 (windows-latest)` about 16. The Linux unit
-tests stay in one step: their job fits with room.
+tests stay in one step: their job fits with room. The first run after the split (run
+47518166309) took 27.6 minutes for `app tests (ubuntu-latest)` (`real-daemon.test.ts` 1576
+seconds), 26.4 for `unit tests 2 of 2` (`dependent-branches-merge.test.ts` 1496 seconds), 18.3
+for `unit tests 1 of 2`, 15.9 for `check (ubuntu-latest)` and 10.4 for `check (windows-latest)`.
 
 How to change it. A new step goes in the job whose suite it belongs to; one that needs Postgres
 goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 1.3 comes near its
