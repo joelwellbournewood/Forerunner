@@ -1,0 +1,7 @@
+apps/ui/playwright.local.config.ts
+packages/runtime/src/skills/fetch.ts
+packages/runtime/src/skills/find-words.ts
+packages/runtime/src/skills/search-index.ts
+packages/runtime/src/skills/source-git.ts
+packages/runtime/src/skills/sources.ts
+packages/runtime/test/skills-sources.test.ts

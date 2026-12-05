@@ -1,0 +1,37 @@
+{
+  "name": "skdocs",
+  "daemonUrl": "http://127.0.0.1:49618",
+  "uiUrl": "http://127.0.0.1:3218",
+  "home": "/tmp/frbench/skdocs/home",
+  "token": "Yx9KJdA02Wr4yJVkih8wBnquevvwjoEy",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49618,
+  "uiPort": 3218,
+  "pids": {
+    "daemon": 5298,
+    "ui": 5353,
+    "githost": 5226,
+    "githubProxy": 5260
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49619",
+    "via": "http://127.0.0.1:34947",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 5305,
+  "projectsRoot": "/tmp/frbench/skdocs/home/data/projects",
+  "modelCallLog": "/tmp/frbench/skdocs/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/skdocs/daemon.log",
+    "ui": "/tmp/frbench/skdocs/ui.log"
+  },
+  "steps": "/tmp/frbench/skdocs/steps",
+  "startedAt": "2026-12-05T05:34:52.418Z",
+  "stoppedAt": "2026-12-05T05:35:55.606Z"
+}

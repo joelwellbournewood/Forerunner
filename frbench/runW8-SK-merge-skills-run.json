@@ -1,0 +1,83 @@
+{
+ "merged": [
+  "fix/sk-carried-nc (head e58de070): already in claude/nifty-knuth-f9udt0 before this run, as merge commit 54776bf5, which was already pushed. Nothing to do.",
+  "fix/skills-run (head cf7b7527, the fixup head; 16 commits including the fixup's 39e33cee and cf7b7527) merged with --no-ff as 38a13a69. Parents are 54776bf5 and cf7b7527. The merged tree is byte-identical to cf7b7527's tree (35a99189), because the work branch's tree was already e58de070's, which is skills-run's base. git grep for conflict markers finds nothing.",
+  "skills-find, skills-agents, helpers-core, helpers-visible, sk-carried-rest: not merged. None has a fix/<key> branch, a local or remote ref (origin has backups only for sk-carried-nc and sk-skills-run), a worktree, or a report. The task list shows skills-find in progress elsewhere (its first item done, the second in progress), so it is unfinished work that is not on any branch yet."
+ ],
+ "head_sha": "38a13a69fd475d75ffa774590b1d823c3926e3d0",
+ "pushed": true,
+ "validation": [
+  {
+   "command": "pnpm install --frozen-lockfile",
+   "result": "exit 0"
+  },
+  {
+   "command": "flock heavy.lock: DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check",
+   "result": "exit 0. Biome checked 2070 files with no fixes; check-paths ok (1786); typecheck ok; unit 633 files, 6999 passed, 7 skipped; docs-check ok (77 files); link-check ok (217); secret-scan clean (2476 files)."
+  },
+  {
+   "command": "flock heavy.lock: pnpm test:integration",
+   "result": "exit 0. 5 files passed, 7 skipped; 30 tests passed, 91 skipped (Postgres suites skip without FORERUNNER_TEST_PG, as expected)."
+  },
+  {
+   "command": "flock heavy.lock: pnpm test:e2e",
+   "result": "exit 0. 14 files; 28 passed, 1 skipped."
+  },
+  {
+   "command": "flock heavy.lock: pnpm --filter @forerunner/live test (live harness dry runs)",
+   "result": "exit 0. 11 files passed, 4 skipped; 63 tests passed, 17 skipped. The harness builds its runtime with composeRuntime, so the new rt.skills part is present."
+  },
+  {
+   "command": "flock heavy.lock: pnpm test:injection",
+   "result": "exit 0. PASS: 120 cases (84 hostile, 36 controls), 120 passed, 0 failed. This includes the 6 new skill-channel cases."
+  },
+  {
+   "command": "flock heavy.lock: env FORCE_COLOR=1 HOME=<empty folder> pnpm test (unit suite as CI runs it)",
+   "result": "exit 0. 633 files; 6999 passed, 7 skipped."
+  },
+  {
+   "command": "cd apps/ui && flock heavy.lock: env FORCE_COLOR=1 HOME=<empty folder> pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0. 136 files, 2213 tests passed, including L3-run-5 and the skills-run fixup cases."
+  },
+  {
+   "command": "cd apps/ui && flock heavy.lock: npx playwright test --config playwright.local.config.ts (run 1)",
+   "result": "exit 1. 47 passed, 1 failed: e2e/connection.spec.ts 'the connection pill says not connected ... (W8i-rv8-connectedpill)' failed at line 40, where end-streams returned ended 0 after the poll had seen open > 0, within 527 ms. This is a timing flake that predates the merge, not something the merge broke. See problems_left."
+  },
+  {
+   "command": "cd apps/ui && flock heavy.lock: npx playwright test --config playwright.local.config.ts e2e/connection.spec.ts --repeat-each 5",
+   "result": "exit 0. 5 of 5 passed."
+  },
+  {
+   "command": "cd apps/ui && flock heavy.lock: npx playwright test --config playwright.local.config.ts e2e/chat.spec.ts e2e/connection.spec.ts --repeat-each 6 (trying to reproduce the race after chat.spec)",
+   "result": "connection.spec passed 6 of 6. The chat.spec repeats failed only because the fake daemon keeps chat history across repeats (strict-mode duplicates), so they say nothing about the merge."
+  },
+  {
+   "command": "cd apps/ui && flock heavy.lock: npx playwright test --config playwright.local.config.ts (run 2, full)",
+   "result": "exit 0. 48 passed."
+  },
+  {
+   "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+   "result": "Not run: the merge changes nothing under apps/desktop (or apps/mobile, services/state-api, apps/approvals-web or packages/state migrations). Those suites were validated on this same tree state by the sk-carried-nc merge."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '; git status --short",
+   "result": "Both empty. The local Playwright config and test-results were removed after the runs and never committed."
+  },
+  {
+   "command": "signature check: for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD); do git cat-file commit $c | grep -q '^gpgsig' || echo unsigned $c; done",
+   "result": "Printed nothing; all 17 commits carry gpgsig. The merge commit was amended once, before the push, to add the Co-Authored-By and Claude-Session trailers that the earlier merge commits carry. The amend kept the same tree and parents and was re-signed."
+  },
+  {
+   "command": "git push -u origin claude/nifty-knuth-f9udt0",
+   "result": "54776bf5..38a13a69 pushed on the first try; origin equals HEAD. No force-push."
+  }
+ ],
+ "problems_left": [
+  "Pre-existing Playwright flake, not caused by this merge, which changes no stream or connection code in the UI: apps/ui/e2e/connection.spec.ts (W8i-rv8-connectedpill, from w8j-carried-rest) failed once in two full runs. The likely cause: its poll of GET /__test/streams can be satisfied by a stream that the previous test's page (chat.spec) left registered in the fake daemon. That stream then drops, and this page's EventSource has not connected before page.route starts refusing requests, so POST /__test/end-streams returns ended 0. The failure came 527 ms into the test. Suggested test-only hardening for a later area, which makes the test stricter, not weaker: before page.goto, POST /__test/end-streams (or poll until open == 0), so that the later 'open > 0' poll can only see this page's stream. CI's Playwright job could hit the same flake.",
+  "skills-find, skills-agents, helpers-core, helpers-visible and sk-carried-rest have no branch, so nothing of them is merged. skills-find appears to be in progress in another session. The remaining SK areas must be merged in a later wave, in their order.",
+  "The skills-run reviewer's non-blocking items stay open as reported: unusable skills are counted and show On; a restart while the GitHub API is unreachable silently lists no skills; label case in Use in ('Coder' vs 'the critic'); the commit id in the panel row; the repo.ts auth and memo growth. The bench cannot walk a refused skill read (no knob for it). Some of these are skills-find's never-cut items (W8j-skrv-repoauth, W8j-skrv-unusablecount)."
+ ],
+ "conflicts_resolved": [],
+ "integration_fixes": [],
+ "smoke": "Bench merge-w44 (--provider bench, the default stand-in; daemon 49690, UI 3290, --fresh) on the merged tree: smoke.cjs passed 25 of 25 checks with 0 findings and 0 recorded problems. The plan card had 2 tasks; Approve and start started session 1, which completed with 2 of 2 done. The page has index.html with styles.css and script.js. The Overview shows the folder, the Files tab lists index.html, the chat named a task with no asterisks, and the critic reviewed the work. Model calls: intake 1, specialist 9, critic 6, chat 1. The journey script needed no change. The bench was stopped with stop.mjs --clean (no process left, ports free, home removed). Its steps are kept in /tmp/frbench/merge-w44/steps (2.3 MB), with a copy of smoke-result.json and every validation log in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/w44logs/."
+}

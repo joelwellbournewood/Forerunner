@@ -1,0 +1,2702 @@
+diff --git a/apps/ui/playwright.local.config.ts b/apps/ui/playwright.local.config.ts
+new file mode 100644
+index 00000000..cd5f5337
+--- /dev/null
++++ b/apps/ui/playwright.local.config.ts
+@@ -0,0 +1,9 @@
++// Local-only Playwright config: the repo's apps/ui/playwright.config.ts with the preinstalled
++// Chromium (this machine's browsers match Playwright 1.63, the UI pins 1.64). Copy into apps/ui
++// as playwright.local.config.ts (never commit it) and run:
++//   cd apps/ui && npx playwright test --config playwright.local.config.ts
++import base from "./playwright.config.ts";
++export default {
++  ...base,
++  use: { ...base.use, launchOptions: { executablePath: "/opt/pw-browsers/chromium" } },
++};
+diff --git a/apps/ui/src/api/client.ts b/apps/ui/src/api/client.ts
+index 027f4c44..4df88636 100644
+--- a/apps/ui/src/api/client.ts
++++ b/apps/ui/src/api/client.ts
+@@ -73,6 +73,7 @@ import {
+   ErrorBody,
+   type EventView,
+   EventView as EventViewSchema,
++  type FetchSkillBody,
+   type HealthView,
+   HealthView as HealthViewSchema,
+   type HumanRequestView,
+@@ -172,8 +173,16 @@ import {
+   type SetupProfileBody,
+   type SetupStatusView,
+   SetupStatusView as SetupStatusViewSchema,
++  type SkillSearchView,
++  SkillSearchView as SkillSearchViewSchema,
++  type SkillSourcesView,
++  SkillSourcesView as SkillSourcesViewSchema,
++  type SkillSourceView,
++  SkillSourceView as SkillSourceViewSchema,
+   type SkillsView,
+   SkillsView as SkillsViewSchema,
++  type SkillUpdatesView,
++  SkillUpdatesView as SkillUpdatesViewSchema,
+   type SkillUseView,
+   type SkillView,
+   SkillView as SkillViewSchema,
+@@ -331,6 +340,7 @@ export type {
+   EstimateAccuracyView,
+   EventView,
+   ExtensionView,
++  FetchSkillBody,
+   HealthView,
+   HumanRequestView,
+   ImportResultView,
+@@ -387,7 +397,13 @@ export type {
+   SetupCheckView,
+   SetupFinishView,
+   SetupStatusView,
++  SkillSearchResultView,
++  SkillSearchView,
++  SkillSourcesView,
++  SkillSourceView,
+   SkillsView,
++  SkillUpdatesView,
++  SkillUpdateView,
+   SkillUseView,
+   SkillView,
+   SourceCandidateStatus,
+@@ -838,6 +854,19 @@ export interface DaemonClient {
+   setSkillUses(key: string, uses: SkillUseView[]): Promise<SkillView>;
+   /** A skill's switch; the answer is the row as it now is. */
+   toggleSkill(key: string, enabled: boolean): Promise<SkillView>;
++  /**
++   * skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the trusted skill sources, the
++   * search over them, Fetch with one press, updates and removal. Nothing of these reaches a model.
++   */
++  skillSources(signal?: AbortSignal): Promise<SkillSourcesView>;
++  addSkillSource(address: string, folder?: string | null): Promise<SkillSourceView>;
++  removeSkillSource(id: string): Promise<{ removed: string }>;
++  refreshSkillSources(): Promise<SkillSourcesView>;
++  searchSkills(q: string, signal?: AbortSignal): Promise<SkillSearchView>;
++  fetchSkill(body: FetchSkillBody): Promise<SkillView>;
++  skillUpdates(signal?: AbortSignal): Promise<SkillUpdatesView>;
++  updateSkill(key: string): Promise<SkillView>;
++  removeSkill(key: string): Promise<{ removed: string }>;
+   /**
+    * Voice providers (spec O.4): the pair the next voice session uses and what the panel's
+    * `voice-*` rows chose, with the reason for every row that is not in force; the conversation
+@@ -1352,6 +1381,23 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
+     setSkillUses: (key, uses) => put(routePath("skillUses", { key }), SkillViewSchema, { uses }),
+     toggleSkill: (key, enabled) =>
+       post(routePath("toggleSkill", { key }), SkillViewSchema, { enabled }),
++    skillSources: (signal) =>
++      get(routePath("skillSources"), SkillSourcesViewSchema, undefined, signal),
++    addSkillSource: (address, folder) =>
++      post(routePath("addSkillSource"), SkillSourceViewSchema, {
++        address,
++        ...(folder ? { folder } : {}),
++      }),
++    removeSkillSource: (id) =>
++      del(routePath("removeSkillSource", { id }), z.object({ removed: z.string() })),
++    refreshSkillSources: () => post(routePath("refreshSkillSources"), SkillSourcesViewSchema),
++    searchSkills: (q, signal) =>
++      get(routePath("searchSkills"), SkillSearchViewSchema, { q }, signal),
++    fetchSkill: (body) => post(routePath("fetchSkill"), SkillViewSchema, body),
++    skillUpdates: (signal) =>
++      get(routePath("skillUpdates"), SkillUpdatesViewSchema, undefined, signal),
++    updateSkill: (key) => post(routePath("updateSkill", { key }), SkillViewSchema),
++    removeSkill: (key) => del(routePath("removeSkill", { key }), z.object({ removed: z.string() })),
+     approveExtension: (id, confirmation) =>
+       post(routePath("approveExtension", { id }), ExtensionViewSchema, confirmation ?? {}),
+     denyExtension: async (id) => {
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index 26029c4f..45c94b6d 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -48,6 +48,7 @@ import type {
+   SessionTaskView,
+   SessionView,
+   SetupStatusView,
++  SkillSourceView,
+   SourceCandidateView,
+   SourceView,
+   TaskView,
+@@ -333,6 +334,10 @@ import {
+   goneComputerWhat,
+   runsElsewhereSentence,
+ } from "../../../packages/runtime/src/session/recovery.ts";
++import {
++  nameTakenLine,
++  sourceStatusLine,
++} from "../../../packages/runtime/src/skills/find-words.ts";
+ import {
+   agentChoices,
+   PutSkillUsesSchema,
+@@ -664,6 +669,68 @@ export function fakeSandboxView(
+ 
+ type Listener = (event: string, data: unknown) => void;
+ 
++/** skills-find: a trusted skill source in the fake daemon (SK-16..SK-22). */
++export interface FakeSkillSkill {
++  name: string;
++  description: string;
++  license: string | null;
++  folder: string;
++  commit: string;
++  /** Fetch refuses it with this sentence (a key-shaped file, over a cap). */
++  refusal?: string;
++  /** The files an update changes (Updates' "Skill updates" line). */
++  changed?: string[];
++}
++export interface FakeSkillSource {
++  view: SkillSourceView;
++  /** The list the last read gave. */
++  skills: FakeSkillSkill[];
++  /** What a read now gives; null when the source cannot be reached. */
++  upstream: FakeSkillSkill[] | null;
++  /** Why the last read did not work, or null. */
++  problem: string | null;
++}
++const ANTHROPIC_SKILLS: FakeSkillSkill[] = [
++  {
++    name: "docx",
++    description: "Create and edit Word documents with tracked changes and comments.",
++    license: "Proprietary. LICENSE.txt has complete terms",
++    folder: "skills/docx",
++    commit: "c0ffee1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
++  },
++  {
++    name: "pdf",
++    description: "Extract text and tables from PDF files, fill PDF forms and merge documents.",
++    license: "Proprietary. LICENSE.txt has complete terms",
++    folder: "skills/pdf",
++    commit: "c0ffee1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
++  },
++  {
++    name: "skill-creator",
++    description: "Guide for creating skills that extend what an agent can do.",
++    license: "Apache-2.0",
++    folder: "skills/skill-creator",
++    commit: "c0ffee1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b",
++  },
++];
++export const FAKE_SKILL_SOURCES: FakeSkillSource[] = [
++  {
++    view: {
++      id: "src_anthropic",
++      label: "anthropics/skills",
++      locator: { kind: "git", url: "anthropics/skills" },
++      folder: null,
++      local: false,
++      readAt: "2026-12-05T13:02:00.000Z",
++      status: "",
++      skills: null,
++    },
++    skills: ANTHROPIC_SKILLS,
++    upstream: ANTHROPIC_SKILLS,
++    problem: null,
++  },
++];
++
+ export interface FakeDaemonState {
+   /**
+    * w8-own-devices (W8-own-1): as the refused daemon (packages/runtime/src/daemon/refused.ts):
+@@ -1193,6 +1260,13 @@ export interface FakeDaemonState {
+    * files not on this computer, its SKILL.md unreadable), by row id, as the daemon's reader says.
+    */
+   skillProblems: Record<string, string>;
++  /**
++   * skills-find (SK-16..SK-23): the trusted skill sources, each with the list its last read
++   * gave and what a read now would give (`upstream`; null when it cannot be reached), and where
++   * each fetched skill came from, by row id.
++   */
++  skillSources: FakeSkillSource[];
++  skillOrigins: Record<string, { sourceId: string; folder: string; commit: string }>;
+   /** `GET /voice/status`: which voice providers are in force and what the panel chose. */
+   voiceStatus: VoiceStatusView;
+   /** The daemon's version as /health reports it; changes after an applied update. */
+@@ -2243,6 +2317,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     repoSkills: clone(REPO_SKILLS),
+     skillUses: {},
+     skillProblems: {},
++    skillSources: clone(FAKE_SKILL_SOURCES),
++    skillOrigins: {},
+     voiceStatus: initialVoiceStatus(options),
+     version: HEALTH.version,
+     modelWatchReports: clone(MODEL_WATCH_REPORTS),
+@@ -2669,6 +2745,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     state.repoSkills = clone(REPO_SKILLS);
+     state.skillUses = {};
+     state.skillProblems = {};
++    state.skillSources = clone(FAKE_SKILL_SOURCES);
++    state.skillOrigins = {};
+     state.voiceStatus = initialVoiceStatus(options);
+     state.version = HEALTH.version;
+     state.modelWatchReports = clone(MODEL_WATCH_REPORTS);
+@@ -7804,6 +7882,223 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     });
+     return c.json(skillView(after, ctx.projectName, ctx.choices));
+   });
++  // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): trusted sources, search, Fetch,
++  // updates and removal, as the daemon's createSkillsRoutes answers (its words from find-words.ts).
++  const sourceViewOf = (src: FakeSkillSource) => ({
++    ...src.view,
++    status: sourceStatusLine(src.view.label, src.view.readAt, src.problem, "Europe/Zurich"),
++    skills: src.view.readAt ? src.skills.length : null,
++  });
++  const readSource = (src: FakeSkillSource) => {
++    if (src.upstream === null) {
++      src.problem = "it could not be reached";
++      return;
++    }
++    src.skills = clone(src.upstream);
++    src.problem = null;
++    src.view.readAt = new Date().toISOString();
++  };
++  app.get("/skills/sources", (c) => c.json({ sources: state.skillSources.map(sourceViewOf) }));
++  app.post("/skills/sources", async (c) => {
++    const body = (await c.req.json().catch(() => null)) as {
++      address?: unknown;
++      folder?: unknown;
++    } | null;
++    const address = typeof body?.address === "string" ? body.address.trim() : "";
++    const folder = typeof body?.folder === "string" && body.folder ? body.folder : null;
++    if (!address)
++      return errorBody(
++        c,
++        400,
++        "validation",
++        "Give a GitHub repository as owner/name, an https address or a folder on this computer.",
++      );
++    const label = folder ? `${address}, folder ${folder}` : address;
++    if (state.skillSources.some((x) => x.view.label === label))
++      return errorBody(c, 400, "validation", "That source is already in the list.");
++    const local = address.startsWith("/") || /^[A-Za-z]:[\\/]/.test(address);
++    const src: FakeSkillSource = {
++      view: {
++        id: `src_${state.skillSources.length + 1}_${Date.now().toString(36)}`,
++        label,
++        locator: local ? { kind: "local", path: address } : { kind: "git", url: address },
++        folder,
++        local,
++        readAt: null,
++        status: "",
++        skills: null,
++      },
++      skills: [],
++      upstream: [],
++      problem: null,
++    };
++    readSource(src);
++    state.skillSources.push(src);
++    return c.json(sourceViewOf(src), 201);
++  });
++  app.post("/skills/sources/refresh", (c) => {
++    for (const src of state.skillSources) readSource(src);
++    return c.json({ sources: state.skillSources.map(sourceViewOf) });
++  });
++  app.delete("/skills/sources/:id", (c) => {
++    const i = state.skillSources.findIndex((x) => x.view.id === c.req.param("id"));
++    const gone = state.skillSources[i];
++    if (!gone) return errorBody(c, 404, "not_found", "That source is not in the list any more.");
++    state.skillSources.splice(i, 1);
++    return c.json({ removed: gone.view.label });
++  });
++  const fetchedSkills = () => state.extensions.filter((e) => e.kind === "skill");
++  app.get("/skills/search", (c) => {
++    const words = (c.req.query("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
++    const results = [];
++    for (const src of state.skillSources)
++      for (const sk of src.skills) {
++        const hay = `${sk.name} ${sk.description}`.toLowerCase();
++        if (!words.every((w) => hay.includes(w))) continue;
++        const same = fetchedSkills().filter((e) => e.name === sk.name);
++        const mine = same.find((e) => {
++          const o = state.skillOrigins[e.id];
++          return o?.sourceId === src.view.id && o.folder === sk.folder;
++        });
++        const other = same.find((e) => e !== mine);
++        results.push({
++          sourceId: src.view.id,
++          source: src.view.label,
++          name: sk.name,
++          description: sk.description,
++          license: sk.license,
++          folder: sk.folder,
++          fetchedKey: mine?.id ?? null,
++          takenFrom: other ? (other.source ?? "another source") : null,
++        });
++      }
++    results.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
++    return c.json({ results, sources: state.skillSources.map(sourceViewOf) });
++  });
++  app.post("/skills/fetch", async (c) => {
++    const body = (await c.req.json().catch(() => null)) as {
++      sourceId?: unknown;
++      folder?: unknown;
++      uses?: unknown;
++      replace?: unknown;
++    } | null;
++    const uses = PutSkillUsesSchema.safeParse({ uses: body?.uses });
++    if (typeof body?.sourceId !== "string" || typeof body.folder !== "string" || !uses.success)
++      return errorBody(c, 400, "validation", "invalid request body");
++    const ctx = skillsContext();
++    const refusal = skillUsesRefusal(uses.data.uses, ctx.projectName, ctx.choices);
++    if (refusal) return errorBody(c, 400, "validation", refusal);
++    const src = state.skillSources.find((x) => x.view.id === body.sourceId);
++    if (!src) return errorBody(c, 404, "not_found", "That source is not in the list any more.");
++    const sk = src.skills.find((x) => x.folder === body.folder);
++    if (!sk)
++      return errorBody(
++        c,
++        404,
++        "not_found",
++        `${src.view.label} has no skill in ${body.folder} now.`,
++      );
++    const taken = fetchedSkills().find((e) => e.name === sk.name);
++    if (taken && body.replace !== true) {
++      const from = taken.source ?? "another source";
++      return c.json(
++        {
++          code: "version_conflict",
++          message: nameTakenLine(sk.name, from),
++          details: { takenFrom: from, key: taken.id },
++        },
++        409,
++      );
++    }
++    if (sk.refusal) return errorBody(c, 400, "validation", sk.refusal);
++    const now = new Date().toISOString();
++    let row = taken;
++    if (row) {
++      row.version = sk.commit.slice(0, 7);
++      row.description = sk.description;
++      row.source = src.view.label;
++      row.rowVersion += 1;
++      row.updatedAt = now;
++    } else {
++      row = {
++        ...clone(EXTENSIONS.find((e) => e.kind === "skill") as ExtensionView),
++        id: `ext_skill_${sk.name}_${state.extensions.length + 1}`,
++        name: sk.name,
++        status: "enabled",
++        enabled: true,
++        description: sk.description,
++        version: sk.commit.slice(0, 7),
++        source: src.view.label,
++        installedAt: now,
++        updatedAt: now,
++        rowVersion: 1,
++      };
++      state.extensions.push(row);
++      state.skillUses[row.id] = uses.data.uses;
++    }
++    state.skillOrigins[row.id] = { sourceId: src.view.id, folder: sk.folder, commit: sk.commit };
++    delete state.skillProblems[row.id];
++    emit("extension.changed", { type: taken ? "skills.replace" : "skills.fetch", id: row.id });
++    const after = skillOf(row.id);
++    if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
++    return c.json(skillView(after, ctx.projectName, ctx.choices), taken ? 200 : 201);
++  });
++  const skillUpdatesNow = () =>
++    fetchedSkills().flatMap((e) => {
++      const o = state.skillOrigins[e.id];
++      const src = o ? state.skillSources.find((x) => x.view.id === o.sourceId) : undefined;
++      const now = src?.skills.find((x) => x.folder === o?.folder);
++      if (!o || !src || !now || now.commit === o.commit) return [];
++      return [
++        {
++          key: e.id,
++          name: e.name,
++          source: src.view.label,
++          installed: o.commit.slice(0, 7),
++          available: now.commit.slice(0, 7),
++          changed: now.changed ?? ["SKILL.md"],
++        },
++      ];
++    });
++  app.get("/skills/updates", (c) => c.json({ updates: skillUpdatesNow() }));
++  app.post("/skills/:key/update", (c) => {
++    const key = c.req.param("key");
++    const up = skillUpdatesNow().find((u) => u.key === key);
++    const row = state.extensions.find((e) => e.id === key);
++    const o = state.skillOrigins[key];
++    if (!row || !o) return errorBody(c, 404, "not_found", "That skill is not here any more.");
++    if (!up) return errorBody(c, 400, "validation", `${row.name} is already the newest version.`);
++    const src = state.skillSources.find((x) => x.view.id === o.sourceId);
++    const now = src?.skills.find((x) => x.folder === o.folder);
++    if (!now) return errorBody(c, 404, "not_found", "That skill is not here any more.");
++    row.version = now.commit.slice(0, 7);
++    row.description = now.description;
++    row.rowVersion += 1;
++    o.commit = now.commit;
++    emit("extension.changed", { type: "skills.update", id: key });
++    const ctx = skillsContext();
++    const after = skillOf(key);
++    if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
++    return c.json(skillView(after, ctx.projectName, ctx.choices));
++  });
++  app.delete("/skills/:key", (c) => {
++    const key = c.req.param("key");
++    if (key.startsWith("repo:"))
++      return errorBody(
++        c,
++        400,
++        "validation",
++        "A skill from a project's repository is removed in the repository; switch it off here.",
++      );
++    const i = state.extensions.findIndex((e) => e.id === key && e.kind === "skill");
++    const row = state.extensions[i];
++    if (!row) return errorBody(c, 404, "not_found", "That skill is not here any more.");
++    state.extensions.splice(i, 1);
++    delete state.skillUses[key];
++    delete state.skillOrigins[key];
++    emit("extension.changed", { type: "skills.remove", id: key, name: row.name });
++    return c.json({ removed: row.name });
++  });
+   app.post("/extensions/:id/toggle", async (c) => {
+     const e = findExtension(c);
+     if (!e) return errorBody(c, 404, "not_found", "no such extension");
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index f22318ac..17e442b9 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -48282,3 +48282,139 @@ describe("skills-find, SK: the UI client against the real daemon: a skill that c
+     }
+   }, 120_000);
+ });
++
++/**
++ * skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the Find skills routes through the
++ * UI client against the real daemon: the default source and Remove, Add with a folder inside,
++ * search, Fetch with uses (and its refusal of a name fetched already), Check for updates after
++ * the source changed, Update (uses kept) and Remove. The source is a repository on this computer;
++ * the default GitHub source resolves under a closed port, so nothing leaves the machine.
++ */
++describe("skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove (SK-16..SK-23)", () => {
++  let dir = "";
++  let bare = "";
++  let seed: GitOps;
++  let work = "";
++
++  beforeAll(async () => {
++    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-find-"));
++    bare = join(dir, "team-skills.git");
++    await run(["git", "init", "--bare", "-b", "main", bare]);
++    work = join(dir, "seed");
++    seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
++    await seed.clone(bare);
++    const put = (path: string, text: string) => {
++      const file = join(work, ...path.split("/"));
++      mkdirSync(join(file, ".."), { recursive: true });
++      writeFileSync(file, text);
++    };
++    put(
++      "skills/pdf/SKILL.md",
++      "---\nname: pdf\ndescription: Fill and read PDF forms.\nlicense: Apache-2.0\n---\nUse pdf.\n",
++    );
++    put("skills/pdf/scripts/hello.sh", "echo hello\n");
++    put(
++      "skills/docx/SKILL.md",
++      "---\nname: docx\ndescription: Write Word documents.\n---\nUse docx.\n",
++    );
++    await seed.commitAll("skills");
++    await seed.push("main");
++  }, 120_000);
++  afterAll(() => {
++    rmSync(dir, { recursive: true, force: true });
++  });
++
++  it("lists anthropics/skills, removes it, adds the team's repository, finds and fetches pdf for the coder in Invoices, refuses it twice, lists its update after a commit, updates it with its uses kept and removes it", async () => {
++    const { rt, client } = await composeWithRolePlayer(
++      {},
++      { data: { gitRemoteBase: "http://127.0.0.1:9" } },
++    );
++    try {
++      const invoices = await client.createProject({ name: "Invoices", goal: "Bills" });
++      const first = await client.skillSources();
++      expect(first.sources.map((s) => [s.label, s.status])).toEqual([
++        ["anthropics/skills", "Not read yet."],
++      ]);
++      expect(await client.removeSkillSource(first.sources[0]?.id ?? "")).toEqual({
++        removed: "anthropics/skills",
++      });
++      const added = await client.addSkillSource(bare, "skills");
++      expect(added).toMatchObject({ label: `${bare}, folder skills`, local: true, skills: 2 });
++      expect(added.status).toMatch(/^Read 5 March \d\d:\d\d\.$/);
++
++      const found = await client.searchSkills("pdf");
++      expect(found.results).toEqual([
++        {
++          sourceId: added.id,
++          source: `${bare}, folder skills`,
++          name: "pdf",
++          description: "Fill and read PDF forms.",
++          license: "Apache-2.0",
++          folder: "pdf",
++          fetchedKey: null,
++          takenFrom: null,
++        },
++      ]);
++      const fetched = await client.fetchSkill({
++        sourceId: added.id,
++        folder: "pdf",
++        uses: [{ project: invoices.id, agents: ["coder"] }],
++      });
++      expect(fetched).toMatchObject({
++        name: "pdf",
++        origin: "fetched",
++        enabled: true,
++        usedIn: "Invoices: Coder",
++        problem: null,
++      });
++      expect(fetched.version).toMatch(/^[0-9a-f]{7}$/);
++      expect(fetched.from).toBe(`From ${bare}, folder skills, version ${fetched.version}`);
++      expect((await client.skills()).skills.map((s) => s.key)).toContain(fetched.key);
++      // A second Fetch of the name is refused in words, offering Replace.
++      const twice = await client.fetchSkill({ sourceId: added.id, folder: "pdf", uses: [] }).then(
++        () => null,
++        (e: unknown) => e,
++      );
++      expect(twice).toBeInstanceOf(ApiError);
++      expect((twice as ApiError).status).toBe(409);
++      expect(describeError(twice)).toContain(
++        `A skill named pdf is already fetched from ${bare}, folder skills.`,
++      );
++
++      // The source changes; Check for updates reads it and lists the skill.
++      writeFileSync(
++        join(work, "skills", "pdf", "SKILL.md"),
++        "---\nname: pdf\ndescription: Fill, read and merge PDF forms.\nlicense: Apache-2.0\n---\nUse pdf.\n",
++      );
++      await seed.commitAll("pdf: merge");
++      await seed.push("main");
++      expect((await client.skillUpdates()).updates).toEqual([]);
++      await client.refreshSkillSources();
++      const updates = (await client.skillUpdates()).updates;
++      expect(updates).toEqual([
++        {
++          key: fetched.key,
++          name: "pdf",
++          source: `${bare}, folder skills`,
++          installed: fetched.version,
++          available: expect.stringMatching(/^[0-9a-f]{7}$/),
++          changed: ["SKILL.md"],
++        },
++      ]);
++      const updated = await client.updateSkill(fetched.key);
++      expect(updated).toMatchObject({
++        key: fetched.key,
++        version: updates[0]?.available,
++        description: "Fill, read and merge PDF forms.",
++        usedIn: "Invoices: Coder",
++      });
++      expect((await client.skillUpdates()).updates).toEqual([]);
++
++      expect(await client.removeSkill(fetched.key)).toEqual({ removed: "pdf" });
++      expect((await client.skills()).skills.map((s) => s.name)).not.toContain("pdf");
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 120_000);
++});
+diff --git a/packages/runtime/src/daemon/api-types.ts b/packages/runtime/src/daemon/api-types.ts
+index 1fcccf01..59d67301 100644
+--- a/packages/runtime/src/daemon/api-types.ts
++++ b/packages/runtime/src/daemon/api-types.ts
+@@ -4166,6 +4166,73 @@ export const PutSkillUsesBody = z.object({ uses: z.array(SkillUseView) });
+ export type PutSkillUsesBody = z.infer<typeof PutSkillUsesBody>;
+ export const ToggleSkillBody = z.object({ enabled: z.boolean() });
+ 
++/**
++ * skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted skill
++ * sources, the search over them, Fetch with one press, updates and removal. Search results and
++ * source lists are shown to the person only: nothing of them reaches a model.
++ */
++export const SkillSourceView = z.object({
++  id: z.string(),
++  /** "anthropics/skills", "git.example.com/team/skills, folder skills", "/home/me/skills". */
++  label: z.string(),
++  locator: z.discriminatedUnion("kind", [
++    z.object({ kind: z.literal("git"), url: z.string() }),
++    z.object({ kind: z.literal("local"), path: z.string() }),
++  ]),
++  folder: z.string().nullable(),
++  local: z.boolean(),
++  readAt: z.string().nullable(),
++  /** "Read 5 December 14:02." or why it cannot be read now and when the list is from. */
++  status: z.string(),
++  skills: z.number().int().nullable(),
++});
++export type SkillSourceView = z.infer<typeof SkillSourceView>;
++export const SkillSourcesView = z.object({ sources: z.array(SkillSourceView) });
++export type SkillSourcesView = z.infer<typeof SkillSourcesView>;
++export const AddSkillSourceBody = z.object({
++  /** owner/name, an https address or a folder on this computer. */
++  address: z.string().min(1).max(1000),
++  folder: z.string().max(500).nullable().optional(),
++});
++export type AddSkillSourceBody = z.infer<typeof AddSkillSourceBody>;
++export const SkillSearchResultView = z.object({
++  sourceId: z.string(),
++  source: z.string(),
++  name: z.string(),
++  description: z.string(),
++  license: z.string().nullable(),
++  folder: z.string(),
++  /** This source's skill is fetched already: its row's key. */
++  fetchedKey: z.string().nullable(),
++  /** Another fetched skill holds the name: where it is from. */
++  takenFrom: z.string().nullable(),
++});
++export type SkillSearchResultView = z.infer<typeof SkillSearchResultView>;
++export const SkillSearchView = z.object({
++  results: z.array(SkillSearchResultView),
++  sources: z.array(SkillSourceView),
++});
++export type SkillSearchView = z.infer<typeof SkillSearchView>;
++export const FetchSkillBody = z.object({
++  sourceId: z.string().min(1),
++  folder: z.string().min(1).max(500),
++  uses: z.array(SkillUseView).max(100),
++  /** Replace the fetched skill of the same name (its uses are kept). */
++  replace: z.boolean().optional(),
++});
++export type FetchSkillBody = z.infer<typeof FetchSkillBody>;
++export const SkillUpdateView = z.object({
++  key: z.string(),
++  name: z.string(),
++  source: z.string(),
++  installed: z.string(),
++  available: z.string(),
++  changed: z.array(z.string()),
++});
++export type SkillUpdateView = z.infer<typeof SkillUpdateView>;
++export const SkillUpdatesView = z.object({ updates: z.array(SkillUpdateView) });
++export type SkillUpdatesView = z.infer<typeof SkillUpdatesView>;
++
+ export const DAEMON_ROUTES = {
+   health: "GET /health",
+   me: "GET /me",
+@@ -4291,6 +4358,24 @@ export const DAEMON_ROUTES = {
+     "PUT /skills/:key/uses { uses } (-> SkillView: where the skill is used, [{ project: a project's id or all, agents: all or agent ids }]; a repository skill is used in its own project only, and an unknown project or agent is refused (400 validation); one skills.uses audit row; the next run and the next session read it, a run going on keeps its skills)",
+   toggleSkill:
+     "POST /skills/:key/toggle { enabled } (-> SkillView: the skill's switch; off is refused at a run's next use_skill call and left out of every run that starts after; one skills.enable or skills.disable audit row; 404 for an unknown key)",
++  skillSources:
++    "GET /skills/sources (-> SkillSourcesView: skills-find SK-16, the trusted skill sources with when each was last read; no network, nothing reaches a model)",
++  addSkillSource:
++    "POST /skills/sources { address, folder? } (-> SkillSourceView, 201: owner/name, an https address or a folder on this computer, read once now; kept in skill-sources.json across restarts)",
++  removeSkillSource:
++    "DELETE /skills/sources/:id (-> { removed }: the source leaves the list; skills fetched from it stay)",
++  refreshSkillSources:
++    "POST /skills/sources/refresh (-> SkillSourcesView: every source read again now; one out of reach keeps its last list and says why)",
++  searchSkills:
++    "GET /skills/search?q= (-> SkillSearchView: every source's skills whose name or description hold every word; a copy older than an hour is read again first; shown to the person only, no model call, no money)",
++  fetchSkill:
++    "POST /skills/fetch { sourceId, folder, uses, replace? } (-> SkillView, 201: checked with the skill reader (caps, name, Windows names, secret scan), stored as a version that never changes and added on with its uses; no Inbox card; a name fetched already is 409 with details.takenFrom unless replace)",
++  skillUpdates:
++    "GET /skills/updates (-> SkillUpdatesView: fetched skills whose folder changed at their source's last read; no network)",
++  updateSkill:
++    "POST /skills/:key/update (-> SkillView: the source's version now, checked and stored; uses kept; a run going on keeps its version)",
++  removeSkill:
++    "DELETE /skills/:key (-> { removed }: a fetched skill's row and uses go; a run going on keeps its copy; stored versions no row names go at the next start)",
+   updates: "GET /updates (app, connector and model updates; local state, no network)",
+   updatesStatus: "GET /updates/status (no network)",
+   checkUpdates: "POST /updates/check (the human's Check for updates; asks the feed)",
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index a1ecce79..a00be521 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -398,6 +398,9 @@ import {
+   RunSkillBook,
+   resolveRunSkills,
+   SkillCatalog,
++  SkillLibrary,
++  SkillSources,
++  SourceReader,
+   sessionSkills,
+   skillClaim,
+   useSkillTool,
+@@ -1282,6 +1285,8 @@ export interface RuntimeApp {
+      */
+     tokens(task: { project_id: string | null; specialist: string | null }): number;
+     readForPrice(projectId: string): Promise<void>;
++    /** skills-find: the trusted sources, search, Fetch, updates and removal. */
++    library: SkillLibrary;
+   };
+   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
+   commands: CommandLoop;
+@@ -3478,6 +3483,46 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+           source_url: r.source_url ?? null,
+         })),
+   });
++  // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted sources
++  // (skill-sources.json in the data folder), their reader on the daemon's git (a shallow copy per
++  // commit under the cache; the GitHub token only for the GitHub base), and the library of
++  // fetched skills (immutable versions under <data>/skills, an extension row each). Stored
++  // versions no row names go at this start (a run holds none yet).
++  const skillLibrary = new SkillLibrary({
++    sources: new SkillSources({
++      file: join(dirs.data, "skill-sources.json"),
++      now: () => clock.nowIso(),
++    }),
++    reader: new SourceReader({
++      cacheRoot: join(dirs.cache, "skills", "sources"),
++      githubBase: opts.data?.gitRemoteBase ?? "https://github.com",
++      token: githubTokenNow,
++      now: () => clock.nowIso(),
++    }),
++    storeRoot: join(dirs.data, "skills"),
++    rows: {
++      list: async () =>
++        (await store.extension.list({ kind: "skill" }, { limit: 500 }))
++          .filter((r) => r.kind === "skill")
++          .map((r) => ({
++            id: r.id,
++            name: r.name,
++            enabled: r.enabled,
++            config: (r.config ?? {}) as Record<string, unknown>,
++          })),
++      install: async (input) => extensions.installSkill(input, { humanId: human.id }),
++      replace: async (id, input) => {
++        await extensions.replaceSkill(id, input, { humanId: human.id });
++      },
++      remove: async (id) => extensions.remove(id, { humanId: human.id }),
++    },
++    timeZone: zoneNow,
++  });
++  void skillLibrary
++    .pruneStore()
++    .catch((e: unknown) =>
++      logger.warn("stored skill versions not pruned", { error: errorMessage(e) }),
++    );
+   /** The session token's skills (ADR 0124): every one on in the project for any agent. */
+   const sessionSkillClaims = async (projectId: string | null): Promise<string[]> =>
+     projectId
+@@ -7871,6 +7916,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       specialists: () => registry.runnableSpecialists().map((d) => d.name),
+       tokens: (task) => skillTokensNow(task),
+       readForPrice: (projectId) => skillsReadForPrice(projectId),
++      library: skillLibrary,
+     },
+     commands,
+     voice,
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 2ece4ebc..4bd6d809 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -782,6 +782,7 @@ export function createDaemonApp(
+         toggle: (id, enabled) => rt.extensions.toggle(id, enabled, { humanId: rt.human.id }),
+       },
+       specialists: () => rt.skills.specialists(),
++      library: rt.skills.library,
+       audit: async (tool, input, result) => {
+         await rt.store.auditLog.append({
+           tool,
+diff --git a/packages/runtime/src/extensions/registry.ts b/packages/runtime/src/extensions/registry.ts
+index eb4f6646..3cc3e79c 100644
+--- a/packages/runtime/src/extensions/registry.ts
++++ b/packages/runtime/src/extensions/registry.ts
+@@ -585,6 +585,98 @@ export class ExtensionRegistry {
+     return this.settle(row.id, answer, actor);
+   }
+ 
++  /**
++   * skills-find (SK-19; ADR 0124 amendment 2026-12-05): the install path of a fetched skill,
++   * beside `install()`. A skill grants nothing (no tool, secret or domain: `use_skill` only reads
++   * its checked files), so there is no approval and no Inbox card: the row is written installed
++   * and on, with the uses the person chose in Find skills. Names are unique per kind, as for any
++   * extension. One `extensions.add` audit row.
++   */
++  async installSkill(
++    input: {
++      name: string;
++      version: string;
++      description: string;
++      sourceUrl: string;
++      config: Record<string, unknown>;
++    },
++    actor: Actor = {},
++  ): Promise<ExtensionView> {
++    const existing = await this.deps.extensions.byName("skill", input.name);
++    if (existing)
++      throw new ForerunnerError(
++        "version_conflict",
++        `A skill named ${input.name} is already here.`,
++        {
++          details: { extensionId: existing.id },
++        },
++      );
++    const config = ExtensionConfig.parse({ ...input.config, description: input.description });
++    let row: ExtensionRow;
++    try {
++      row = await this.deps.extensions.insert({
++        id: newId(this.deps.clock.now()),
++        kind: "skill",
++        name: input.name,
++        ext_version: input.version,
++        enabled: true,
++        permissions: normalizePermissions({}),
++        source_url: input.sourceUrl,
++        status: ROW_STATUS_INSTALLED,
++        config: toJson(config),
++        author_human: actor.humanId ?? null,
++        author_agent: actor.agentId ?? null,
++      });
++    } catch (e) {
++      if (isUniqueViolation(e))
++        throw new ForerunnerError(
++          "version_conflict",
++          `A skill named ${input.name} is already here.`,
++        );
++      throw e;
++    }
++    await this.audit("extensions.add", row, actor, {
++      source: input.sourceUrl,
++      skill: true,
++      version: input.version,
++    });
++    this.emit("extension.enabled", row, actor, { source: input.sourceUrl, skill: true });
++    return this.view(row);
++  }
++
++  /**
++   * skills-find (SK-21, SK-22): a fetched skill's row gets another version (Replace from another
++   * source, or Update): its files, source and version change; its switch and uses stay. One
++   * `extensions.update` audit row naming both versions.
++   */
++  async replaceSkill(
++    id: string,
++    input: {
++      version: string;
++      description: string;
++      sourceUrl: string;
++      config: Record<string, unknown>;
++    },
++    actor: Actor = {},
++  ): Promise<ExtensionView> {
++    const row = await this.deps.extensions.mustGet(id);
++    if (row.kind !== "skill")
++      throw new ForerunnerError("not_found", "That skill is not here any more.");
++    const config = ExtensionConfig.parse({ ...input.config, description: input.description });
++    const updated = await this.deps.extensions.update(id, row.version, {
++      ext_version: input.version,
++      source_url: input.sourceUrl,
++      config: toJson(config),
++    });
++    await this.audit("extensions.update", updated, actor, {
++      skill: true,
++      from: row.ext_version,
++      to: input.version,
++      source: input.sourceUrl,
++    });
++    return this.view(updated);
++  }
++
+   /** Discovery before the yes: the transport without its secret references, nothing resolved. */
+   private async discoverWithoutSecrets(
+     id: string,
+diff --git a/packages/runtime/src/skills/fetch.ts b/packages/runtime/src/skills/fetch.ts
+new file mode 100644
+index 00000000..464ff9c2
+--- /dev/null
++++ b/packages/runtime/src/skills/fetch.ts
+@@ -0,0 +1,507 @@
++import { createHash, randomUUID } from "node:crypto";
++import {
++  copyFileSync,
++  existsSync,
++  mkdirSync,
++  readdirSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++} from "node:fs";
++import { ForerunnerError } from "@forerunner/platform";
++import { basename, dirname, isInside, join } from "@forerunner/platform/paths";
++import { namedProblem, nameTakenLine, sourceLabel, sourceStatusLine } from "./find-words.ts";
++import { isSkillName } from "./name.ts";
++import { matchesQuery, SkillIndex } from "./search-index.ts";
++import { readSkill } from "./skill.ts";
++import { type SourceReader, type SourceSnapshot, sourceProblemLine } from "./source-git.ts";
++import type { SkillSourceRecord, SkillSources, SourceLocator } from "./sources.ts";
++import { rowUses, type SkillUse } from "./uses.ts";
++
++/**
++ * skills-find (SK-18, SK-19, SK-21, SK-22, SK-23; ADR 0124 amendment 2026-12-05): the person's
++ * library of fetched skills over the trusted sources. Search reads each source's index (never a
++ * model); Fetch checks the folder at the source's commit with skills-run's reader (caps, the name
++ * rule, Windows names, the secret scan: a skill with a file that looks like it holds a key is not
++ * fetched at all, so no key-shaped file is ever stored or given to a model), copies the files the
++ * reader kept (never a link) into the install's store as a version that never changes
++ * (`skills/<name>/<commit>/`), and writes an extension row of kind skill, installed and on, with
++ * the uses chosen: no Inbox card, a skill grants nothing. The row's config carries the source's
++ * locator, the folder in it and the commit, so another install can make the same files.
++ */
++
++/** What a fetched skill's extension row keeps in its config (beside skills-run's `uses`). */
++export interface FetchedSkillConfig {
++  description: string;
++  license: string | null;
++  /** The stored version's folder (skills-run's reader reads it; never changes). */
++  folder: string;
++  /** The first 7 characters of the commit: the row's version and the run's claim. */
++  version: string;
++  commit: string;
++  source: SourceLocator;
++  sourceId: string;
++  sourceFolder: string;
++  sourceLabel: string;
++  uses: SkillUse[];
++}
++
++export interface FetchedRow {
++  id: string;
++  name: string;
++  enabled: boolean;
++  config: Record<string, unknown>;
++}
++
++export interface SkillLibraryDeps {
++  sources: SkillSources;
++  reader: SourceReader;
++  /** `<data>/skills`: one folder per fetched skill, one folder per version under it. */
++  storeRoot: string;
++  rows: {
++    list(): Promise<FetchedRow[]>;
++    /** A new row, installed and on (no approval). */
++    install(input: {
++      name: string;
++      version: string;
++      description: string;
++      sourceUrl: string;
++      config: Record<string, unknown>;
++    }): Promise<{ id: string }>;
++    /** The row's version, source and config replaced (its uses kept by the caller). */
++    replace(
++      id: string,
++      input: {
++        version: string;
++        description: string;
++        sourceUrl: string;
++        config: Record<string, unknown>;
++      },
++    ): Promise<void>;
++    remove(id: string): Promise<void>;
++  };
++  /** The person's time zone, for "read 5 December 14:02". */
++  timeZone?: () => Promise<string | undefined> | string | undefined;
++}
++
++export interface SourceView {
++  id: string;
++  label: string;
++  locator: SourceLocator;
++  folder: string | null;
++  /** On another computer this source cannot be read (a folder or repository on this one). */
++  local: boolean;
++  readAt: string | null;
++  /** "Read 5 December 14:02." / the sentence saying when it was read and why not now. */
++  status: string;
++  /** How many skills its last read holds, or null before one. */
++  skills: number | null;
++}
++
++export interface SearchResult {
++  sourceId: string;
++  source: string;
++  name: string;
++  description: string;
++  license: string | null;
++  folder: string;
++  /** This source's skill is fetched already (its row's key), or null. */
++  fetchedKey: string | null;
++  /** Another fetched skill holds the name: where it is from, for "Replace the one from …". */
++  takenFrom: string | null;
++}
++
++export interface SkillUpdate {
++  key: string;
++  name: string;
++  source: string;
++  installed: string;
++  available: string;
++  /** The files that changed, added or went (posix paths), at most 20. */
++  changed: string[];
++}
++
++/** One hour: Find skills reads a source again when its copy is older. */
++export const SOURCE_MAX_AGE_MS = 60 * 60 * 1000;
++
++function joinWords(items: readonly string[]): string {
++  return items.length <= 1
++    ? (items[0] ?? "")
++    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
++}
++
++function fetchedConfig(row: FetchedRow): Partial<FetchedSkillConfig> {
++  return row.config as Partial<FetchedSkillConfig>;
++}
++
++export class SkillLibrary {
++  private readonly index = new SkillIndex();
++
++  constructor(private readonly deps: SkillLibraryDeps) {}
++
++  private async zone(): Promise<string | undefined> {
++    try {
++      return (await this.deps.timeZone?.()) ?? undefined;
++    } catch {
++      return undefined;
++    }
++  }
++
++  private statusOf(source: SkillSourceRecord, snap: SourceSnapshot, zone?: string): string {
++    return sourceStatusLine(
++      sourceLabel(source.locator, source.folder),
++      snap.readAt,
++      snap.problem,
++      zone,
++    );
++  }
++
++  private viewOf(source: SkillSourceRecord, snap: SourceSnapshot, zone?: string): SourceView {
++    const skills =
++      snap.commit && snap.root ? this.index.at(source.id, snap.commit, snap.root).length : null;
++    return {
++      id: source.id,
++      label: sourceLabel(source.locator, source.folder),
++      locator: source.locator,
++      folder: source.folder,
++      local: source.locator.kind === "local",
++      readAt: snap.readAt,
++      status: this.statusOf(source, snap, zone),
++      skills,
++    };
++  }
++
++  /** The list with each source's last read (no read now). */
++  async sources(): Promise<SourceView[]> {
++    const zone = await this.zone();
++    return this.deps.sources.list().map((s) => this.viewOf(s, this.deps.reader.last(s), zone));
++  }
++
++  /** Read every source now (Check for updates), or those older than `maxAgeMs`. */
++  async refresh(opts: { maxAgeMs?: number } = {}): Promise<SourceView[]> {
++    const list = this.deps.sources.list();
++    const snaps = await Promise.all(list.map((s) => this.deps.reader.read(s, opts)));
++    const zone = await this.zone();
++    return list.map((s, i) => this.viewOf(s, snaps[i] as SourceSnapshot, zone));
++  }
++
++  async addSource(text: string, folder?: string | null): Promise<SourceView> {
++    const record = this.deps.sources.add(text, folder);
++    const snap = await this.deps.reader.read(record);
++    return this.viewOf(record, snap, await this.zone());
++  }
++
++  removeSource(id: string): SkillSourceRecord {
++    const gone = this.deps.sources.remove(id);
++    this.index.forget(id);
++    return gone;
++  }
++
++  /**
++   * Every source's skills matching `q` (every word in the name or the description), read again
++   * first where the copy is older than an hour. Shown to the person only.
++   */
++  async search(q: string): Promise<{ results: SearchResult[]; sources: SourceView[] }> {
++    const sources = await this.refresh({ maxAgeMs: SOURCE_MAX_AGE_MS });
++    const rows = await this.deps.rows.list();
++    const results: SearchResult[] = [];
++    for (const source of this.deps.sources.list()) {
++      const snap = this.deps.reader.last(source);
++      if (!snap.commit || !snap.root) continue;
++      const label = sourceLabel(source.locator, source.folder);
++      for (const e of this.index.at(source.id, snap.commit, snap.root)) {
++        if (!matchesQuery(e, q)) continue;
++        const same = rows.filter((r) => r.name === e.name);
++        const mine = same.find((r) => {
++          const c = fetchedConfig(r);
++          return c.sourceId === source.id && c.sourceFolder === e.folder;
++        });
++        const other = same.find((r) => r !== mine);
++        results.push({
++          sourceId: source.id,
++          source: label,
++          name: e.name,
++          description: e.description,
++          license: e.license,
++          folder: e.folder,
++          fetchedKey: mine?.id ?? null,
++          takenFrom: other ? (fetchedConfig(other).sourceLabel ?? "another source") : null,
++        });
++      }
++    }
++    results.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
++    return { results, sources };
++  }
++
++  /** The source's folder at its last read, read now when there is none yet. */
++  private async snapshotOf(source: SkillSourceRecord): Promise<SourceSnapshot> {
++    let snap = this.deps.reader.last(source);
++    if (!snap.root || !snap.commit) snap = await this.deps.reader.read(source);
++    if (!snap.root || !snap.commit)
++      throw new ForerunnerError(
++        "validation",
++        sourceProblemLine(source, snap.problem ?? "it has not been read yet"),
++      );
++    return snap;
++  }
++
++  /**
++   * Check a skill folder at a source's commit and store its kept files as a version that never
++   * changes. Refused in one sentence: not a skill, over a cap, a file that looks like it holds a
++   * key, a bad name.
++   */
++  private stage(
++    source: SkillSourceRecord,
++    snap: SourceSnapshot,
++    folder: string,
++  ): { name: string; description: string; license: string | null; dest: string; files: string[] } {
++    const root = snap.root as string;
++    const path = join(root, ...folder.split("/"));
++    if (!isInside(root, path) || !existsSync(path))
++      throw new ForerunnerError(
++        "not_found",
++        `${sourceLabel(source.locator, source.folder)} has no skill in ${folder} now.`,
++      );
++    const name = basename(path);
++    if (!isSkillName(name))
++      throw new ForerunnerError(
++        "validation",
++        `${name} is not a skill name (lowercase letters, digits and hyphens), so it was not fetched.`,
++      );
++    const read = readSkill(path, name);
++    if (!read.ok) throw new ForerunnerError("validation", namedProblem(name, read.problem));
++    const keyed = read.skill.leftOut.filter((l) => l.why === "secret").map((l) => l.path);
++    if (keyed.length)
++      throw new ForerunnerError(
++        "validation",
++        `${joinWords(keyed)} ${keyed.length === 1 ? "looks" : "look"} like ${keyed.length === 1 ? "it holds" : "they hold"} a key, so ${name} was not fetched.`,
++      );
++    const commit = snap.commit as string;
++    const dest = join(this.deps.storeRoot, name, commit);
++    if (!existsSync(join(dest, "SKILL.md"))) {
++      const tmp = join(this.deps.storeRoot, name, `tmp-${randomUUID().slice(0, 8)}`);
++      try {
++        for (const f of read.skill.files) {
++          const to = join(tmp, ...f.split("/"));
++          mkdirSync(dirname(to), { recursive: true });
++          // A copy, never a link (a standard user on Windows cannot make one; SK-14).
++          copyFileSync(join(path, ...f.split("/")), to);
++        }
++        rmSync(dest, { recursive: true, force: true });
++        renameSync(tmp, dest);
++      } finally {
++        rmSync(tmp, { recursive: true, force: true });
++      }
++    }
++    return {
++      name,
++      description: read.skill.description,
++      license: read.skill.license,
++      dest,
++      files: read.skill.files,
++    };
++  }
++
++  private configOf(
++    source: SkillSourceRecord,
++    snap: SourceSnapshot,
++    folder: string,
++    staged: { description: string; license: string | null; dest: string },
++    uses: SkillUse[],
++  ): FetchedSkillConfig {
++    const commit = snap.commit as string;
++    return {
++      description: staged.description,
++      license: staged.license,
++      folder: staged.dest,
++      version: commit.slice(0, 7),
++      commit,
++      source: source.locator,
++      sourceId: source.id,
++      sourceFolder: folder,
++      sourceLabel: sourceLabel(source.locator, source.folder),
++      uses,
++    };
++  }
++
++  /**
++   * SK-19: fetch one skill with one press. A name fetched already is refused with where it is
++   * from (`details.takenFrom`), unless `replace`: then that row gets this version and keeps its
++   * uses (SK-21).
++   */
++  async fetch(input: {
++    sourceId: string;
++    folder: string;
++    uses: SkillUse[];
++    replace?: boolean;
++  }): Promise<{ key: string; name: string; replaced: boolean }> {
++    const source = this.deps.sources.get(input.sourceId);
++    if (!source) throw new ForerunnerError("not_found", "That source is not in the list any more.");
++    const snap = await this.snapshotOf(source);
++    const name = basename(input.folder.replace(/\\/g, "/").replace(/\/+$/, ""));
++    const rows = await this.deps.rows.list();
++    const taken = rows.find((r) => r.name === name);
++    if (taken && !input.replace) {
++      const from = fetchedConfig(taken).sourceLabel ?? "another source";
++      throw new ForerunnerError("version_conflict", nameTakenLine(name, from), {
++        details: { takenFrom: from, key: taken.id },
++      });
++    }
++    const staged = this.stage(source, snap, input.folder);
++    if (taken) {
++      const config = this.configOf(source, snap, input.folder, staged, rowUses(taken.config));
++      await this.deps.rows.replace(taken.id, {
++        version: config.version,
++        description: staged.description,
++        sourceUrl: config.sourceLabel,
++        config: { ...taken.config, ...config },
++      });
++      return { key: taken.id, name: staged.name, replaced: true };
++    }
++    const config = this.configOf(source, snap, input.folder, staged, input.uses);
++    const row = await this.deps.rows.install({
++      name: staged.name,
++      version: config.version,
++      description: staged.description,
++      sourceUrl: config.sourceLabel,
++      config: { ...config },
++    });
++    return { key: row.id, name: staged.name, replaced: false };
++  }
++
++  /** SK-22: the fetched skills whose folder changed at their source's last read. */
++  async updates(): Promise<SkillUpdate[]> {
++    const out: SkillUpdate[] = [];
++    const list = this.deps.sources.list();
++    for (const row of await this.deps.rows.list()) {
++      const c = fetchedConfig(row);
++      const source = list.find((s) => s.id === c.sourceId);
++      if (!source || !c.commit || !c.sourceFolder || !c.folder) continue;
++      const snap = this.deps.reader.last(source);
++      if (!snap.commit || !snap.root || snap.commit === c.commit) continue;
++      const now = join(snap.root, ...c.sourceFolder.split("/"));
++      if (!existsSync(join(now, "SKILL.md"))) continue;
++      const changed = changedFiles(c.folder, now);
++      if (changed.length === 0) continue;
++      out.push({
++        key: row.id,
++        name: row.name,
++        source: c.sourceLabel ?? sourceLabel(source.locator, source.folder),
++        installed: c.version ?? c.commit.slice(0, 7),
++        available: snap.commit.slice(0, 7),
++        changed: changed.slice(0, 20),
++      });
++    }
++    return out;
++  }
++
++  /** SK-22: the row gets the source's version now; its uses are kept. */
++  async update(key: string): Promise<{ key: string; name: string; version: string }> {
++    const row = (await this.deps.rows.list()).find((r) => r.id === key);
++    if (!row) throw new ForerunnerError("not_found", "That skill is not here any more.");
++    const c = fetchedConfig(row);
++    const source = c.sourceId ? this.deps.sources.get(c.sourceId) : null;
++    if (!source || !c.sourceFolder)
++      throw new ForerunnerError(
++        "validation",
++        `${row.name}'s source is not in the list any more, so it cannot be updated.`,
++      );
++    const snap = await this.snapshotOf(source);
++    if (snap.commit === c.commit)
++      throw new ForerunnerError("validation", `${row.name} is already the newest version.`);
++    const staged = this.stage(source, snap, c.sourceFolder);
++    const config = this.configOf(source, snap, c.sourceFolder, staged, rowUses(row.config));
++    await this.deps.rows.replace(row.id, {
++      version: config.version,
++      description: staged.description,
++      sourceUrl: config.sourceLabel,
++      config: { ...row.config, ...config },
++    });
++    return { key: row.id, name: row.name, version: config.version };
++  }
++
++  /** SK-23: the row goes; its stored versions go at the next start (`pruneStore`). */
++  async remove(key: string): Promise<{ name: string }> {
++    const row = (await this.deps.rows.list()).find((r) => r.id === key);
++    if (!row) throw new ForerunnerError("not_found", "That skill is not here any more.");
++    await this.deps.rows.remove(row.id);
++    return { name: row.name };
++  }
++
++  /**
++   * At start (no run holds a version then): every stored version no row names goes. A file a
++   * program still holds open (Windows) is left and tried again at a later start.
++   */
++  async pruneStore(): Promise<string[]> {
++    const keep = new Set(
++      (await this.deps.rows.list())
++        .map((r) => fetchedConfig(r).folder)
++        .filter((f): f is string => typeof f === "string"),
++    );
++    const gone: string[] = [];
++    let names: string[] = [];
++    try {
++      names = readdirSync(this.deps.storeRoot);
++    } catch {
++      return gone;
++    }
++    for (const name of names) {
++      const dir = join(this.deps.storeRoot, name);
++      let versions: string[] = [];
++      try {
++        versions = readdirSync(dir);
++      } catch {
++        continue;
++      }
++      for (const v of versions) {
++        const path = join(dir, v);
++        if (keep.has(path)) continue;
++        try {
++          rmSync(path, { recursive: true, force: true });
++          gone.push(path);
++        } catch {
++          // Held open: left for a later start.
++        }
++      }
++      try {
++        if (readdirSync(dir).length === 0) rmSync(dir, { recursive: true, force: true });
++      } catch {
++        // Left for a later start.
++      }
++    }
++    return gone;
++  }
++}
++
++/** The files that differ between two skill folders (added, gone or changed), sorted. */
++export function changedFiles(before: string, after: string): string[] {
++  const list = (root: string): Map<string, string> => {
++    const out = new Map<string, string>();
++    const walk = (dir: string, rel: string) => {
++      let names: string[];
++      try {
++        names = readdirSync(dir, { withFileTypes: true }).map((d) => d.name);
++      } catch {
++        return;
++      }
++      for (const n of names) {
++        const abs = join(dir, n);
++        const path = rel ? `${rel}/${n}` : n;
++        try {
++          const data = readFileSync(abs);
++          out.set(path, createHash("sha256").update(data).digest("hex"));
++        } catch {
++          walk(abs, path);
++        }
++      }
++    };
++    walk(root, "");
++    return out;
++  };
++  const a = list(before);
++  const b = list(after);
++  const changed = new Set<string>();
++  for (const [p, h] of a) if (b.get(p) !== h) changed.add(p);
++  for (const p of b.keys()) if (!a.has(p)) changed.add(p);
++  return [...changed].sort();
++}
+diff --git a/packages/runtime/src/skills/find-words.ts b/packages/runtime/src/skills/find-words.ts
+new file mode 100644
+index 00000000..c250c093
+--- /dev/null
++++ b/packages/runtime/src/skills/find-words.ts
+@@ -0,0 +1,76 @@
++/**
++ * skills-find (ADR 0124 amendment 2026-12-05): the words of Find skills that the panel, the
++ * daemon and the fake daemon share. No file, network or process here, so the UI's fake daemon
++ * can import it.
++ */
++
++/** `owner/name` on GitHub. */
++export const OWNER_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
++
++type Locator = { kind: "git"; url: string } | { kind: "local"; path: string };
++
++/** The source in words, as the dialog and a fetched row's "From …" line say it. */
++export function sourceLabel(locator: Locator, folder: string | null): string {
++  let base: string;
++  if (locator.kind === "local") base = locator.path;
++  else if (OWNER_NAME.test(locator.url)) base = locator.url;
++  else {
++    try {
++      const u = new URL(locator.url);
++      base = `${u.host}${u.pathname.replace(/\.git$/, "").replace(/\/+$/, "")}`;
++    } catch {
++      base = locator.url;
++    }
++  }
++  return folder ? `${base}, folder ${folder}` : base;
++}
++
++/**
++ * "5 December 14:02" in the person's time zone: when a source or a project's repository was
++ * last read (the panel's words; skills-find SK-17, W8j-skrv-panelcommit).
++ */
++export function readAtWords(iso: string, timeZone?: string): string {
++  const d = new Date(iso);
++  if (Number.isNaN(d.getTime())) return iso;
++  let parts: Intl.DateTimeFormatPart[];
++  try {
++    parts = new Intl.DateTimeFormat("en-GB", {
++      day: "numeric",
++      month: "long",
++      hour: "2-digit",
++      minute: "2-digit",
++      hourCycle: "h23",
++      timeZone,
++    }).formatToParts(d);
++  } catch {
++    return readAtWords(iso, "UTC");
++  }
++  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
++  return `${get("day")} ${get("month")} ${get("hour")}:${get("minute")}`;
++}
++
++/** A reader's problem sentence with the skill's name: "pdf is larger than 10 MB, ...". */
++export function namedProblem(name: string, problem: string): string {
++  if (problem.startsWith("Its ")) return `${name}'s ${problem.slice(4)}`;
++  if (problem.startsWith("It ")) return `${name} ${problem.slice(3)}`;
++  return problem;
++}
++
++/** The refusal when a name is fetched already (the dialog offers Replace). */
++export function nameTakenLine(name: string, from: string): string {
++  return `A skill named ${name} is already fetched from ${from}.`;
++}
++
++/** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */
++export function sourceStatusLine(
++  label: string,
++  readAt: string | null,
++  problem: string | null,
++  timeZone?: string,
++): string {
++  if (problem) {
++    const line = `${label} cannot be read now: ${problem}`;
++    return readAt ? `${line}; the list is from ${readAtWords(readAt, timeZone)}.` : `${line}.`;
++  }
++  return readAt ? `Read ${readAtWords(readAt, timeZone)}.` : "Not read yet.";
++}
+diff --git a/packages/runtime/src/skills/index.ts b/packages/runtime/src/skills/index.ts
+index 719fc5de..479958fa 100644
+--- a/packages/runtime/src/skills/index.ts
++++ b/packages/runtime/src/skills/index.ts
+@@ -2,14 +2,21 @@
+  * skills-run (ADR 0124): agents use the skills the person switches on, per project and per agent.
+  * The reader (`skill.ts`), a project's repository skills (`repo.ts`), "Use in" (`uses.ts`), the
+  * catalog and a run's set (`resolve.ts`), `use_skill` (`tool.ts`), the listing's price
+- * (`tokens.ts`) and a run's records (`record.ts`). See docs/maintainers/extensions.md "Skills".
++ * (`tokens.ts`) and a run's records (`record.ts`). skills-find: the trusted sources
++ * (`sources.ts`), their reader (`source-git.ts`), the search index (`search-index.ts`) and the
++ * library of fetched skills (`fetch.ts`). See docs/maintainers/extensions.md "Skills".
+  */
++export * from "./fetch.ts";
++export * from "./find-words.ts";
+ export * from "./name.ts";
+ export * from "./record.ts";
+ export * from "./repo.ts";
+ export * from "./resolve.ts";
++export * from "./search-index.ts";
+ export * from "./secret-shapes.ts";
+ export * from "./skill.ts";
++export * from "./source-git.ts";
++export * from "./sources.ts";
+ export * from "./tokens.ts";
+ export * from "./tool.ts";
+ export * from "./uses.ts";
+diff --git a/packages/runtime/src/skills/routes.ts b/packages/runtime/src/skills/routes.ts
+index b97aa74f..5dc89627 100644
+--- a/packages/runtime/src/skills/routes.ts
++++ b/packages/runtime/src/skills/routes.ts
+@@ -2,7 +2,16 @@ import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
+ import { type Context, Hono } from "hono";
+ import type { z } from "zod";
+ import type { SkillsView } from "../daemon/api-types.ts";
+-import { ToggleSkillBody } from "../daemon/api-types.ts";
++import {
++  AddSkillSourceBody,
++  FetchSkillBody,
++  type SkillSearchView,
++  type SkillSourcesView,
++  type SkillUpdatesView,
++  ToggleSkillBody,
++} from "../daemon/api-types.ts";
++import type { SkillLibrary } from "./fetch.ts";
++import { sourceLabel } from "./find-words.ts";
+ import { parseRepoSkillKey, type SkillCatalog, type SkillEntry } from "./resolve.ts";
+ import {
+   agentChoices,
+@@ -67,6 +76,11 @@ export interface SkillsRoutesDeps {
+   specialists(): readonly string[];
+   /** One audit row for a write: the tool, what was asked and what it now is. */
+   audit(tool: string, input: Record<string, unknown>, result: string): Promise<void>;
++  /**
++   * skills-find (SK-16..SK-23): the trusted sources, search, Fetch, updates and removal. Absent
++   * in a daemon built without a data folder: those routes answer 404.
++   */
++  library?: SkillLibrary;
+ }
+ 
+ const logger = log("skills:routes");
+@@ -214,5 +228,89 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+     return c.json(skillView(after, ctx.projectName, ctx.choices));
+   });
+ 
++  // ----- skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05) -----------------------------
++
++  const library = (): SkillLibrary => {
++    if (!deps.library) throw new ForerunnerError("not_found", "Finding skills is not set up here.");
++    return deps.library;
++  };
++
++  app.get("/skills/sources", async (c) => {
++    const view: SkillSourcesView = { sources: await library().sources() };
++    return c.json(view);
++  });
++
++  app.post("/skills/sources", async (c) => {
++    const { address, folder } = await body(c, AddSkillSourceBody);
++    const added = await library().addSource(address, folder ?? null);
++    await deps.audit("skills.sources.add", { address, folder: folder ?? null }, added.label);
++    return c.json(added, 201);
++  });
++
++  app.post("/skills/sources/refresh", async (c) => {
++    const view: SkillSourcesView = { sources: await library().refresh() };
++    return c.json(view);
++  });
++
++  app.delete("/skills/sources/:id", async (c) => {
++    const gone = library().removeSource(c.req.param("id"));
++    const label = sourceLabel(gone.locator, gone.folder);
++    await deps.audit("skills.sources.remove", { id: gone.id }, label);
++    return c.json({ removed: label });
++  });
++
++  app.get("/skills/search", async (c) => {
++    const q = (c.req.query("q") ?? "").slice(0, 200);
++    const view: SkillSearchView = await library().search(q);
++    return c.json(view);
++  });
++
++  app.get("/skills/updates", async (c) => {
++    const view: SkillUpdatesView = { updates: await library().updates() };
++    return c.json(view);
++  });
++
++  app.post("/skills/fetch", async (c) => {
++    const input = await body(c, FetchSkillBody);
++    const ctx = await context();
++    const refusal = skillUsesRefusal(input.uses, ctx.projectName, ctx.choices);
++    if (refusal) throw new ForerunnerError("validation", refusal);
++    const done = await library().fetch({
++      sourceId: input.sourceId,
++      folder: input.folder,
++      uses: SkillUsesSchema.parse(input.uses),
++      replace: input.replace === true,
++    });
++    const after = await entryOf(done.key);
++    const view = skillView(after, ctx.projectName, ctx.choices);
++    await deps.audit(
++      done.replaced ? "skills.replace" : "skills.fetch",
++      { sourceId: input.sourceId, folder: input.folder, uses: input.uses },
++      `${view.name}: ${view.from}`,
++    );
++    return c.json(view, done.replaced ? 200 : 201);
++  });
++
++  app.post("/skills/:key/update", async (c) => {
++    const key = c.req.param("key");
++    const ctx = await context();
++    const done = await library().update(key);
++    const view = skillView(await entryOf(key), ctx.projectName, ctx.choices);
++    await deps.audit("skills.update", { key, name: done.name }, `${done.name}: ${view.from}`);
++    return c.json(view);
++  });
++
++  app.delete("/skills/:key", async (c) => {
++    const key = c.req.param("key");
++    if (parseRepoSkillKey(key))
++      throw new ForerunnerError(
++        "validation",
++        "A skill from a project's repository is removed in the repository; switch it off here.",
++      );
++    const { name } = await library().remove(key);
++    await deps.audit("skills.remove", { key, name }, `${name} removed`);
++    return c.json({ removed: name });
++  });
++
+   return app;
+ }
+diff --git a/packages/runtime/src/skills/search-index.ts b/packages/runtime/src/skills/search-index.ts
+new file mode 100644
+index 00000000..181c1f7e
+--- /dev/null
++++ b/packages/runtime/src/skills/search-index.ts
+@@ -0,0 +1,105 @@
++import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
++import { join } from "@forerunner/platform/paths";
++import { isSkillName } from "./name.ts";
++import { parseSkillFrontmatter, SKILL_CAPS, SKILL_FILE } from "./skill.ts";
++
++/**
++ * skills-find (SK-18, never cut): the index of every SKILL.md in a source at one commit (its
++ * name, description, license and folder), and the search over every source's index. Search is
++ * in the app and shown to the person only: nothing of it reaches a model, and it costs no model
++ * money (no provider is called anywhere here). The index is read from the files at that commit
++ * once and kept in memory by commit.
++ */
++
++export interface IndexEntry {
++  name: string;
++  description: string;
++  /** The license its SKILL.md names, or null. */
++  license: string | null;
++  /** Its folder from the source's root (posix). */
++  folder: string;
++}
++
++/** A skill folder at most this deep under a source's root; at most this many skills. */
++const MAX_DEPTH = 5;
++const MAX_SKILLS = 2000;
++
++/** Every skill folder under `root` (a folder holding SKILL.md; never descended into further). */
++export function indexSkills(root: string): IndexEntry[] {
++  const out: IndexEntry[] = [];
++  const walk = (dir: string, rel: string, depth: number): void => {
++    if (out.length >= MAX_SKILLS || depth > MAX_DEPTH) return;
++    let names: string[];
++    try {
++      names = readdirSync(dir).sort();
++    } catch {
++      return;
++    }
++    if (names.includes(SKILL_FILE) && rel) {
++      const entry = readEntry(join(dir, SKILL_FILE), rel);
++      if (entry) out.push(entry);
++      return;
++    }
++    for (const n of names) {
++      if (n.startsWith(".") || n === "node_modules") continue;
++      const abs = join(dir, n);
++      let st: ReturnType<typeof lstatSync>;
++      try {
++        st = lstatSync(abs);
++      } catch {
++        continue;
++      }
++      if (st.isDirectory()) walk(abs, rel ? `${rel}/${n}` : n, depth + 1);
++    }
++  };
++  if (existsSync(root)) walk(root, "", 0);
++  return out;
++}
++
++function readEntry(file: string, folder: string): IndexEntry | null {
++  try {
++    if (statSync(file).size > SKILL_CAPS.skillMdBytes) return null;
++    const fm = parseSkillFrontmatter(readFileSync(file, "utf8"));
++    const name = fm.name?.trim() ?? "";
++    const description = fm.description?.trim() ?? "";
++    if (!isSkillName(name) || !description) return null;
++    return {
++      name,
++      description: description.length > 600 ? `${description.slice(0, 597)}...` : description,
++      license: fm.license?.trim() || null,
++      folder,
++    };
++  } catch {
++    return null;
++  }
++}
++
++/** The index of one source at one commit, read once. */
++export class SkillIndex {
++  private readonly byCommit = new Map<string, IndexEntry[]>();
++
++  at(sourceId: string, commit: string, root: string): IndexEntry[] {
++    const key = `${sourceId}@${commit}`;
++    const hit = this.byCommit.get(key);
++    if (hit) return hit;
++    const entries = indexSkills(root);
++    // One commit per source kept: the read before is dropped.
++    for (const k of [...this.byCommit.keys()])
++      if (k.startsWith(`${sourceId}@`)) this.byCommit.delete(k);
++    this.byCommit.set(key, entries);
++    return entries;
++  }
++
++  forget(sourceId: string): void {
++    for (const k of [...this.byCommit.keys()])
++      if (k.startsWith(`${sourceId}@`)) this.byCommit.delete(k);
++  }
++}
++
++/** True when every word of the query is in the skill's name or description. */
++export function matchesQuery(entry: Pick<IndexEntry, "name" | "description">, q: string): boolean {
++  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
++  if (words.length === 0) return true;
++  const hay = `${entry.name} ${entry.description}`.toLowerCase();
++  return words.every((w) => hay.includes(w));
++}
+diff --git a/packages/runtime/src/skills/source-git.ts b/packages/runtime/src/skills/source-git.ts
+new file mode 100644
+index 00000000..6f78b137
+--- /dev/null
++++ b/packages/runtime/src/skills/source-git.ts
+@@ -0,0 +1,304 @@
++import { createHash, randomUUID } from "node:crypto";
++import {
++  existsSync,
++  lstatSync,
++  mkdirSync,
++  readdirSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { pathToFileURL } from "node:url";
++import {
++  GitOps,
++  type GitTokenSource,
++  gitAuthFor,
++  resolveGitToken,
++} from "@forerunner/capabilities/githost/git";
++import { errorMessage } from "@forerunner/platform";
++import { join } from "@forerunner/platform/paths";
++import { sourceLabel } from "./find-words.ts";
++import type { SkillSourceRecord } from "./sources.ts";
++
++/**
++ * skills-find (SK-17): the daemon's reader of a trusted source, on its own git (argv arrays,
++ * never a shell): a shallow copy (`--depth 1`) of the source at its default branch's head, kept
++ * under the install's cache as one folder per commit that never changes; read again when the
++ * person presses Check for updates or opens Find skills with a copy older than an hour. The
++ * person's GitHub token goes only to GitHub (the address's origin is the GitHub base, as the
++ * data import does); another host gets git's own credentials and nothing of ours. A time limit
++ * and a size cap; a source out of reach keeps its last read, and says why it cannot be read now.
++ * A folder on this computer that is not a repository is read in place, its "commit" a hash of
++ * its files. These reads are not an agent's web reads, and nothing read here reaches a model.
++ */
++
++export interface SourceSnapshot {
++  sourceId: string;
++  /** The commit (or a plain folder's hash) of the last read that worked, or null. */
++  commit: string | null;
++  /** When that read was made, or null. */
++  readAt: string | null;
++  /** Why the last read did not work, in words ("it was not found at that address"), or null. */
++  problem: string | null;
++  /** The folder the skills are read under at that commit (the source's own folder inside). */
++  root: string | null;
++}
++
++export interface SourceReaderDeps {
++  /** `<cache>/skills/sources`. */
++  cacheRoot: string;
++  /** Where `owner/name` resolves to, and the only origin the token goes to. */
++  githubBase?: string;
++  /** The person's GitHub token, read when a read runs. */
++  token?: GitTokenSource;
++  now: () => string;
++  /** Per git command. Default 2 minutes. */
++  timeoutMs?: number;
++  /** The checked-out files at most this many bytes. Default 200 MB. */
++  maxBytes?: number;
++}
++
++const DEFAULT_MAX_BYTES = 200 * 1024 * 1024;
++
++interface StateFile {
++  commit: string | null;
++  readAt: string | null;
++  problem: string | null;
++}
++
++/** Why a git read failed, as the clause after "it cannot be read now:". */
++export function sourceProblemOf(message: string): string {
++  if (/timed? ?out|timeout/i.test(message)) return "it did not answer in time";
++  if (
++    /could not read Username|Authentication failed|terminal prompts disabled|\b40[13]\b/i.test(
++      message,
++    )
++  )
++    return "it needs a sign-in this computer does not have";
++  if (/not found|does not exist|\b404\b|does not appear to be a git repository/i.test(message))
++    return "it was not found at that address";
++  if (/Could not resolve host|unable to access|Failed to connect|Connection refused/i.test(message))
++    return "it could not be reached";
++  return "git could not read it";
++}
++
++export class SourceReader {
++  private readonly inFlight = new Map<string, Promise<SourceSnapshot>>();
++
++  constructor(private readonly deps: SourceReaderDeps) {}
++
++  private base(id: string): string {
++    return join(this.deps.cacheRoot, id);
++  }
++
++  private stateOf(id: string): StateFile {
++    try {
++      const raw = JSON.parse(readFileSync(join(this.base(id), "state.json"), "utf8"));
++      return {
++        commit: typeof raw.commit === "string" ? raw.commit : null,
++        readAt: typeof raw.readAt === "string" ? raw.readAt : null,
++        problem: typeof raw.problem === "string" ? raw.problem : null,
++      };
++    } catch {
++      return { commit: null, readAt: null, problem: null };
++    }
++  }
++
++  private writeState(id: string, state: StateFile): void {
++    const dir = this.base(id);
++    mkdirSync(dir, { recursive: true });
++    const tmp = join(dir, `state.${process.pid}.tmp`);
++    writeFileSync(tmp, JSON.stringify(state));
++    renameSync(tmp, join(dir, "state.json"));
++  }
++
++  /** A plain folder on this computer (not a repository) is read in place. */
++  private plainFolder(source: SkillSourceRecord): string | null {
++    if (source.locator.kind !== "local") return null;
++    const p = source.locator.path;
++    if (existsSync(join(p, ".git")) || existsSync(join(p, "HEAD"))) return null;
++    return p;
++  }
++
++  /** The folder a commit's files are under (the source's own folder inside, when it names one). */
++  rootAt(source: SkillSourceRecord, commit: string): string {
++    // A repository's commit is a copy in the cache (kept when the source moves away); a plain
++    // folder's is the folder itself.
++    const cached = join(this.base(source.id), "at", commit);
++    const top =
++      existsSync(cached) || source.locator.kind !== "local" ? cached : source.locator.path;
++    return source.folder ? join(top, ...source.folder.split("/")) : top;
++  }
++
++  /** The last read, without reading. */
++  last(source: SkillSourceRecord): SourceSnapshot {
++    const s = this.stateOf(source.id);
++    const root = s.commit ? this.rootAt(source, s.commit) : null;
++    return {
++      sourceId: source.id,
++      commit: s.commit,
++      readAt: s.readAt,
++      problem: s.problem,
++      root: root && existsSync(root) ? root : null,
++    };
++  }
++
++  /**
++   * Read the source now, or keep the last read when it is younger than `maxAgeMs`. Reads of one
++   * source at once share one.
++   */
++  async read(source: SkillSourceRecord, opts: { maxAgeMs?: number } = {}): Promise<SourceSnapshot> {
++    const last = this.last(source);
++    if (
++      opts.maxAgeMs !== undefined &&
++      last.readAt &&
++      last.root &&
++      Date.parse(this.deps.now()) - Date.parse(last.readAt) < opts.maxAgeMs
++    )
++      return last;
++    const going = this.inFlight.get(source.id);
++    if (going) return going;
++    const p = this.readNow(source).finally(() => this.inFlight.delete(source.id));
++    this.inFlight.set(source.id, p);
++    return p;
++  }
++
++  private async readNow(source: SkillSourceRecord): Promise<SourceSnapshot> {
++    const before = this.stateOf(source.id);
++    try {
++      const commit = this.plainFolder(source)
++        ? this.hashFolder(source)
++        : await this.cloneAt(source);
++      const state = { commit, readAt: this.deps.now(), problem: null };
++      this.writeState(source.id, state);
++      this.prune(source, commit, before.commit);
++      return { sourceId: source.id, ...state, root: this.rootAt(source, commit) };
++    } catch (e) {
++      const problem = e instanceof SourceProblem ? e.message : sourceProblemOf(errorMessage(e));
++      this.writeState(source.id, { ...before, problem });
++      return { ...this.last(source), problem };
++    }
++  }
++
++  private cloneUrl(source: SkillSourceRecord): string {
++    const loc = source.locator;
++    if (loc.kind === "local") return pathToFileURL(loc.path).href;
++    if (/^https?:\/\//i.test(loc.url)) return loc.url;
++    const base = (this.deps.githubBase ?? "https://github.com").replace(/\/+$/, "");
++    return `${base}/${loc.url}.git`;
++  }
++
++  private async cloneAt(source: SkillSourceRecord): Promise<string> {
++    const url = this.cloneUrl(source);
++    let token: string | undefined;
++    try {
++      const github = new URL(this.deps.githubBase ?? "https://github.com").origin;
++      if (/^https?:\/\//i.test(url) && new URL(url).origin === github)
++        token = await resolveGitToken(this.deps.token);
++    } catch {
++      token = undefined;
++    }
++    const dir = this.base(source.id);
++    mkdirSync(join(dir, "at"), { recursive: true });
++    const tmp = join(dir, `tmp-${randomUUID().slice(0, 8)}`);
++    try {
++      const git = new GitOps({
++        cwd: tmp,
++        auth: gitAuthFor(token, url),
++        untranslated: true,
++        timeoutMs: this.deps.timeoutMs ?? 120_000,
++      });
++      await git.clone(url, { depth: 1 });
++      const commit = await git.headSha();
++      rmSync(join(tmp, ".git"), { recursive: true, force: true });
++      if (treeBytes(tmp, this.deps.maxBytes ?? DEFAULT_MAX_BYTES) === null)
++        throw new SourceProblem("it is larger than 200 MB");
++      const at = join(dir, "at", commit);
++      if (existsSync(at)) rmSync(tmp, { recursive: true, force: true });
++      else renameSync(tmp, at);
++      return commit;
++    } finally {
++      rmSync(tmp, { recursive: true, force: true });
++    }
++  }
++
++  private hashFolder(source: SkillSourceRecord): string {
++    const loc = source.locator;
++    if (loc.kind !== "local" || !existsSync(loc.path))
++      throw new SourceProblem("the folder is not on this computer");
++    const top = source.folder ? join(loc.path, ...source.folder.split("/")) : loc.path;
++    const h = createHash("sha256");
++    let bytes = 0;
++    const walk = (dir: string, rel: string, depth: number) => {
++      if (depth > 8) return;
++      let names: string[];
++      try {
++        names = readdirSync(dir).sort();
++      } catch {
++        return;
++      }
++      for (const n of names) {
++        if (n === ".git" || n === "node_modules") continue;
++        const abs = join(dir, n);
++        const st = lstatSync(abs);
++        if (st.isDirectory()) walk(abs, `${rel}${n}/`, depth + 1);
++        else if (st.isFile()) {
++          bytes += st.size;
++          if (bytes > (this.deps.maxBytes ?? DEFAULT_MAX_BYTES))
++            throw new SourceProblem("it is larger than 200 MB");
++          h.update(`${rel}${n}\0`);
++          h.update(readFileSync(abs));
++        }
++      }
++    };
++    walk(top, "", 0);
++    return h.digest("hex").slice(0, 40);
++  }
++
++  /** Keep the commit read now and the one before; older copies go. */
++  private prune(source: SkillSourceRecord, commit: string, previous: string | null): void {
++    const at = join(this.base(source.id), "at");
++    let names: string[] = [];
++    try {
++      names = readdirSync(at);
++    } catch {
++      return;
++    }
++    for (const n of names)
++      if (n !== commit && n !== previous) rmSync(join(at, n), { recursive: true, force: true });
++  }
++}
++
++class SourceProblem extends Error {}
++
++/** The bytes of the files under `dir` (no `.git`), or null once over `max`. */
++function treeBytes(dir: string, max: number): number | null {
++  let total = 0;
++  const walk = (d: string): boolean => {
++    let names: string[];
++    try {
++      names = readdirSync(d);
++    } catch {
++      return true;
++    }
++    for (const n of names) {
++      if (n === ".git") continue;
++      const abs = join(d, n);
++      const st = lstatSync(abs);
++      if (st.isDirectory()) {
++        if (!walk(abs)) return false;
++      } else if (st.isFile()) {
++        total += st.size;
++        if (total > max) return false;
++      }
++    }
++    return true;
++  };
++  return walk(dir) ? total : null;
++}
++
++/** "anthropics/skills cannot be read now: it was not found at that address." */
++export function sourceProblemLine(source: SkillSourceRecord, problem: string): string {
++  return `${sourceLabel(source.locator, source.folder)} cannot be read now: ${problem}.`;
++}
+diff --git a/packages/runtime/src/skills/sources.ts b/packages/runtime/src/skills/sources.ts
+new file mode 100644
+index 00000000..d119310d
+--- /dev/null
++++ b/packages/runtime/src/skills/sources.ts
+@@ -0,0 +1,192 @@
++import { createHash } from "node:crypto";
++import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
++import { ForerunnerError } from "@forerunner/platform";
++import { dirname } from "@forerunner/platform/paths";
++import { z } from "zod";
++import { OWNER_NAME } from "./find-words.ts";
++
++/**
++ * skills-find (SK-16; ADR 0124 amendment 2026-12-05): the person's list of trusted skill
++ * sources. A source is a git repository (an https address, `owner/name` on GitHub, or a
++ * repository on this computer) or a folder on this computer, each with an optional folder
++ * inside. The list is kept in the data folder (`skill-sources.json`, written whole and replaced
++ * at once) and starts with Anthropic's public skills (`anthropics/skills`), which the person can
++ * remove with one press. Nothing here reads a source: `source-git.ts` does.
++ */
++
++export const SourceLocator = z.discriminatedUnion("kind", [
++  /** An https address or `owner/name` on GitHub. */
++  z.object({ kind: z.literal("git"), url: z.string().min(1).max(500) }),
++  /** A repository or a plain folder on this computer. */
++  z.object({ kind: z.literal("local"), path: z.string().min(1).max(1000) }),
++]);
++export type SourceLocator = z.infer<typeof SourceLocator>;
++
++export const SkillSourceRecord = z.object({
++  id: z.string(),
++  locator: SourceLocator,
++  /** A folder inside the source the skills are read under (posix), or null for all of it. */
++  folder: z.string().nullable(),
++  addedAt: z.string().nullable(),
++});
++export type SkillSourceRecord = z.infer<typeof SkillSourceRecord>;
++
++const SourcesFile = z.object({ version: z.literal(1), sources: z.array(SkillSourceRecord) });
++
++/** The list a new install starts with (ADR 0124's decision: listed, removable, licenses shown). */
++export const DEFAULT_SOURCE_LOCATORS: readonly { locator: SourceLocator; folder: string | null }[] =
++  [{ locator: { kind: "git", url: "anthropics/skills" }, folder: null }];
++
++export function sourceId(locator: SourceLocator, folder: string | null): string {
++  const value = locator.kind === "git" ? locator.url : locator.path;
++  const h = createHash("sha256")
++    .update(`${locator.kind}:${value}#${folder ?? ""}`)
++    .digest("hex");
++  return `src_${h.slice(0, 12)}`;
++}
++
++/** A GitHub address of a folder in a repository (`…/tree/<branch>/<path>`), or null. */
++export function githubFolderOf(
++  address: string,
++): { owner: string; name: string; path: string | null } | null {
++  let u: URL;
++  try {
++    u = new URL(address.trim());
++  } catch {
++    return null;
++  }
++  if (u.protocol !== "https:" || u.hostname.toLowerCase() !== "github.com") return null;
++  const parts = u.pathname.split("/").filter(Boolean);
++  const [owner, rawName] = parts;
++  if (!owner || !rawName) return null;
++  const name = rawName.replace(/\.git$/, "");
++  if (!OWNER_NAME.test(`${owner}/${name}`)) return null;
++  if (parts[2] === "tree" || parts[2] === "blob") {
++    const path = parts.slice(4).join("/");
++    return { owner, name, path: path || null };
++  }
++  return parts.length === 2 ? { owner, name, path: null } : null;
++}
++
++/** A folder inside a source: posix, no leading or trailing slash, never above the source. */
++export function cleanFolder(folder: string | null | undefined): string | null {
++  if (folder === null || folder === undefined) return null;
++  const parts = folder
++    .replace(/\\/g, "/")
++    .split("/")
++    .filter((p) => p && p !== ".");
++  if (parts.some((p) => p === ".."))
++    throw new ForerunnerError("validation", "A folder inside a source cannot go above it.");
++  return parts.length ? parts.join("/") : null;
++}
++
++const isAbsolutePath = (p: string) =>
++  p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p) || p.startsWith("\\\\");
++
++/** What the person typed in Add, as a source, or why it is not one. */
++export function parseSourceInput(
++  text: string,
++  folder?: string | null,
++): { locator: SourceLocator; folder: string | null } {
++  const t = text.trim();
++  if (!t)
++    throw new ForerunnerError(
++      "validation",
++      "Give a GitHub repository as owner/name, an https address or a folder on this computer.",
++    );
++  let inner = cleanFolder(folder);
++  if (OWNER_NAME.test(t)) return { locator: { kind: "git", url: t }, folder: inner };
++  if (/^https?:\/\//i.test(t)) {
++    let u: URL;
++    try {
++      u = new URL(t);
++    } catch {
++      throw new ForerunnerError("validation", "That address cannot be read as an address.");
++    }
++    if (u.username || u.password)
++      throw new ForerunnerError(
++        "validation",
++        "A source's address cannot hold a password or a token; Forerunner uses your GitHub token for GitHub.",
++      );
++    if (u.protocol !== "https:")
++      throw new ForerunnerError("validation", "A source's address starts with https://.");
++    const gh = githubFolderOf(t);
++    if (gh) {
++      inner = inner ?? cleanFolder(gh.path);
++      return { locator: { kind: "git", url: `${gh.owner}/${gh.name}` }, folder: inner };
++    }
++    return { locator: { kind: "git", url: t.replace(/\/+$/, "") }, folder: inner };
++  }
++  if (isAbsolutePath(t)) return { locator: { kind: "local", path: t }, folder: inner };
++  throw new ForerunnerError(
++    "validation",
++    "Give a GitHub repository as owner/name, an https address or a folder on this computer.",
++  );
++}
++
++export interface SkillSourcesDeps {
++  /** `<data>/skill-sources.json`. */
++  file: string;
++  now: () => string;
++}
++
++/** The person's list of trusted sources, kept in one file in the data folder. */
++export class SkillSources {
++  constructor(private readonly deps: SkillSourcesDeps) {}
++
++  list(): SkillSourceRecord[] {
++    if (!existsSync(this.deps.file))
++      return DEFAULT_SOURCE_LOCATORS.map((s) => ({
++        id: sourceId(s.locator, s.folder),
++        locator: s.locator,
++        folder: s.folder,
++        addedAt: null,
++      }));
++    try {
++      return SourcesFile.parse(JSON.parse(readFileSync(this.deps.file, "utf8"))).sources;
++    } catch {
++      // A file another program broke: read as the default list, written whole at the next change.
++      return DEFAULT_SOURCE_LOCATORS.map((s) => ({
++        id: sourceId(s.locator, s.folder),
++        locator: s.locator,
++        folder: s.folder,
++        addedAt: null,
++      }));
++    }
++  }
++
++  get(id: string): SkillSourceRecord | null {
++    return this.list().find((s) => s.id === id) ?? null;
++  }
++
++  add(text: string, folder?: string | null): SkillSourceRecord {
++    const parsed = parseSourceInput(text, folder);
++    const id = sourceId(parsed.locator, parsed.folder);
++    const list = this.list();
++    if (list.some((s) => s.id === id))
++      throw new ForerunnerError("validation", "That source is already in the list.");
++    const record: SkillSourceRecord = {
++      id,
++      locator: parsed.locator,
++      folder: parsed.folder,
++      addedAt: this.deps.now(),
++    };
++    this.write([...list, record]);
++    return record;
++  }
++
++  remove(id: string): SkillSourceRecord {
++    const list = this.list();
++    const gone = list.find((s) => s.id === id);
++    if (!gone) throw new ForerunnerError("not_found", "That source is not in the list any more.");
++    this.write(list.filter((s) => s.id !== id));
++    return gone;
++  }
++
++  private write(sources: SkillSourceRecord[]): void {
++    mkdirSync(dirname(this.deps.file), { recursive: true });
++    const tmp = `${this.deps.file}.${process.pid}.tmp`;
++    writeFileSync(tmp, `${JSON.stringify({ version: 1, sources }, null, 2)}\n`);
++    renameSync(tmp, this.deps.file);
++  }
++}
+diff --git a/packages/runtime/test/skills-sources.test.ts b/packages/runtime/test/skills-sources.test.ts
+new file mode 100644
+index 00000000..fa0a6616
+--- /dev/null
++++ b/packages/runtime/test/skills-sources.test.ts
+@@ -0,0 +1,433 @@
++import { execFileSync } from "node:child_process";
++import {
++  existsSync,
++  lstatSync,
++  mkdirSync,
++  mkdtempSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { tmpdir } from "node:os";
++import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import { MemoryVault } from "@forerunner/vault";
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
++import { createDaemonApp } from "../src/daemon/server.ts";
++import { resolveRunSkills } from "../src/skills/index.ts";
++import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
++
++/**
++ * skills-find (SK-16, SK-17, SK-18 never cut, SK-19 never cut, SK-21; ADR 0124 amendment
++ * 2026-12-05): the person's trusted skill sources, the reader on the daemon's git, the search
++ * over every source's index, and Fetch with one press, through the daemon's own routes on a
++ * composed runtime. The source is a repository on this computer (a bare repository holding
++ * skills/pdf and skills/docx); the scripted provider records every model request, and none is
++ * made while sources are read, searched or fetched from.
++ */
++const REGISTRY = join(process.cwd(), "evals", "registry");
++const md = (name: string, description: string, license?: string) =>
++  `---\nname: ${name}\ndescription: ${description}\n${license ? `license: ${license}\n` : ""}---\nUse ${name}.\n`;
++
++function git(cwd: string, ...args: string[]): string {
++  return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@x", ...args], {
++    cwd,
++    encoding: "utf8",
++    stdio: ["ignore", "pipe", "pipe"],
++  }).trim();
++}
++
++function write(root: string, files: Record<string, string>): void {
++  for (const [rel, text] of Object.entries(files)) {
++    const abs = join(root, ...rel.split("/"));
++    mkdirSync(join(abs, ".."), { recursive: true });
++    writeFileSync(abs, text);
++  }
++}
++
++/** A bare repository at `bare` whose main holds `files`; returns the work tree to commit more. */
++function makeSource(root: string, name: string, files: Record<string, string>) {
++  const work = join(root, `${name}-work`);
++  const bare = join(root, `${name}.git`);
++  mkdirSync(work, { recursive: true });
++  git(work, "init", "-q", "-b", "main");
++  write(work, files);
++  git(work, "add", "-A");
++  git(work, "commit", "-q", "-m", "skills");
++  git(root, "clone", "-q", "--bare", work, bare);
++  git(work, "remote", "add", "origin", bare);
++  return {
++    bare,
++    work,
++    commit(more: Record<string, string>, message: string): string {
++      write(work, more);
++      git(work, "add", "-A");
++      git(work, "commit", "-q", "-m", message);
++      git(work, "push", "-q", "origin", "main");
++      return git(work, "rev-parse", "HEAD");
++    },
++    head: () => git(bare, "rev-parse", "HEAD"),
++  };
++}
++
++type Json = Record<string, unknown>;
++
++async function compose(home: string, clock: SimulatedClock, provider: ScriptedProvider) {
++  const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
++  mkdirSync(dirs.config, { recursive: true });
++  const rt: RuntimeApp = await composeRuntime({
++    env: { FORERUNNER_HOME: home },
++    dirs,
++    config: null,
++    clock,
++    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++    vault: new MemoryVault({}),
++    provider,
++    registryDir: REGISTRY,
++    // No GitHub here: the default source (anthropics/skills) resolves under a closed port.
++    data: { gitRemoteBase: "http://127.0.0.1:9" },
++    identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
++    appVersion: "1.0.0",
++    sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
++    startServices: false,
++  });
++  const { app, token } = createDaemonApp(rt);
++  const call = async (method: string, path: string, body?: unknown) => {
++    const res = await app.request(path, {
++      method,
++      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
++      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
++    });
++    return { status: res.status, json: (await res.json()) as Json };
++  };
++  return { rt, dirs, call };
++}
++
++describe("skills-find, SK-16/SK-17/SK-18: trusted sources, their reader and the search", () => {
++  const homes: string[] = [];
++  let root = "";
++
++  beforeAll(() => {
++    root = mkdtempSync(join(tmpdir(), "fr-skills-src-"));
++  });
++  afterAll(() => {
++    removeHomes(homes);
++    rmSync(root, { recursive: true, force: true });
++  });
++
++  it("lists Anthropic's skills first, adds a repository, finds pdf by its description and license, reads a new commit on refresh, keeps the last list when the source is out of reach and across a restart, and asks no model", async () => {
++    const src = makeSource(root, "team-skills", {
++      "skills/pdf/SKILL.md": md("pdf", "Fill and read PDF forms.", "Apache-2.0"),
++      "skills/pdf/scripts/hello.sh": "echo hello\n",
++      "skills/docx/SKILL.md": md("docx", "Write Word documents.", "MIT"),
++      "README.md": "Team skills.\n",
++    });
++    const home = mkdtempSync(join(tmpdir(), "fr-skills-src-home-"));
++    homes.push(home);
++    const clock = new SimulatedClock("2026-12-05T09:00:00Z");
++    const provider = new ScriptedProvider([{ text: "Done." }], clock);
++    const one = await compose(home, clock, provider);
++    let sourceId = "";
++    try {
++      // SK-16: a new install starts with Anthropic's public skills, which can be removed.
++      const first = await one.call("GET", "/skills/sources");
++      expect(first.status).toBe(200);
++      const sources = first.json.sources as Json[];
++      expect(sources.map((s) => s.label)).toEqual(["anthropics/skills"]);
++      expect(sources[0]?.status).toBe("Not read yet.");
++      const removed = await one.call("DELETE", `/skills/sources/${sources[0]?.id}`);
++      expect(removed).toEqual({ status: 200, json: { removed: "anthropics/skills" } });
++
++      // An address with a token in it is refused in one sentence; nothing is written.
++      const tokened = await one.call("POST", "/skills/sources", {
++        address: "https://ada:secret@example.test/skills.git",
++      });
++      expect(tokened.status).toBe(400);
++      expect(tokened.json.message).toBe(
++        "A source's address cannot hold a password or a token; Forerunner uses your GitHub token for GitHub.",
++      );
++
++      const added = await one.call("POST", "/skills/sources", {
++        address: src.bare,
++        folder: "skills",
++      });
++      expect(added.status).toBe(201);
++      expect(added.json).toMatchObject({
++        label: `${src.bare}, folder skills`,
++        local: true,
++        folder: "skills",
++        status: "Read 5 December 10:00.",
++        skills: 2,
++      });
++      sourceId = added.json.id as string;
++      const again = await one.call("POST", "/skills/sources", {
++        address: src.bare,
++        folder: "skills",
++      });
++      expect(again.json.message).toBe("That source is already in the list.");
++
++      // SK-18: search by a word of the description; the result names its source and license.
++      const found = await one.call("GET", "/skills/search?q=pdf%20forms");
++      expect(found.status).toBe(200);
++      expect(found.json.results).toEqual([
++        {
++          sourceId,
++          source: `${src.bare}, folder skills`,
++          name: "pdf",
++          description: "Fill and read PDF forms.",
++          license: "Apache-2.0",
++          folder: "pdf",
++          fetchedKey: null,
++          takenFrom: null,
++        },
++      ]);
++      const all = await one.call("GET", "/skills/search?q=");
++      expect((all.json.results as Json[]).map((r) => r.name)).toEqual(["docx", "pdf"]);
++
++      // SK-17: a commit made at the source is read when the person presses Check for updates
++      // (POST /skills/sources/refresh), not before (the copy is younger than an hour).
++      const xlsxCommit = src.commit(
++        { "skills/xlsx/SKILL.md": md("xlsx", "Read spreadsheets.") },
++        "xlsx",
++      );
++      expect(((await one.call("GET", "/skills/search?q=xlsx")).json.results as Json[]).length).toBe(
++        0,
++      );
++      clock.advance(60_000);
++      const refreshed = await one.call("POST", "/skills/sources/refresh");
++      expect(refreshed.status).toBe(200);
++      expect((refreshed.json.sources as Json[])[0]).toMatchObject({
++        status: "Read 5 December 10:01.",
++        skills: 3,
++      });
++      expect(
++        ((await one.call("GET", "/skills/search?q=xlsx")).json.results as Json[]).map(
++          (r) => r.name,
++        ),
++      ).toEqual(["xlsx"]);
++      expect(xlsxCommit).toBe(src.head());
++
++      // Out of reach: the last list stays, with one sentence saying when it was read and why
++      // not now. Finding skills two hours later reads again first (the copy is old), fails,
++      // and still answers from the last list.
++      renameSync(src.bare, `${src.bare}.away`);
++      clock.advance(2 * 60 * 60 * 1000);
++      const away = await one.call("GET", "/skills/search?q=pdf");
++      expect((away.json.results as Json[]).map((r) => r.name)).toEqual(["pdf"]);
++      expect((away.json.sources as Json[])[0]?.status).toBe(
++        `${src.bare}, folder skills cannot be read now: the folder is not on this computer; the list is from 5 December 10:01.`,
++      );
++    } finally {
++      await settleSessions(one.rt);
++      await one.rt.close();
++    }
++
++    // SK-16, SK-17: the list and the last read are kept across a restart.
++    const two = await compose(home, clock, provider);
++    try {
++      const sources = (await two.call("GET", "/skills/sources")).json.sources as Json[];
++      expect(sources.map((s) => s.id)).toEqual([sourceId]);
++      expect(sources[0]?.status).toBe(
++        `${src.bare}, folder skills cannot be read now: the folder is not on this computer; the list is from 5 December 10:01.`,
++      );
++      const found = await two.call("GET", "/skills/search?q=pdf");
++      expect((found.json.results as Json[]).map((r) => r.name)).toEqual(["pdf"]);
++      expect(
++        JSON.parse(readFileSync(join(two.dirs.data, "skill-sources.json"), "utf8")).sources,
++      ).toHaveLength(1);
++    } finally {
++      await settleSessions(two.rt);
++      await two.rt.close();
++    }
++    // SK-18: nothing of reading, searching or listing sources reached a model.
++    expect(provider.calls).toHaveLength(0);
++  }, 120_000);
++});
++
++describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace", () => {
++  const homes: string[] = [];
++  let root = "";
++
++  beforeAll(() => {
++    root = mkdtempSync(join(tmpdir(), "fr-skills-fetch-"));
++  });
++  afterAll(() => {
++    removeHomes(homes);
++    rmSync(root, { recursive: true, force: true });
++  });
++
++  it("fetches pdf for the coder in Invoices: stored as files at its commit, listed on with its version and uses, no Inbox card, the coder's run lists it and the writer's does not, and it survives a restart", async () => {
++    const src = makeSource(root, "fetch-skills", {
++      "skills/pdf/SKILL.md": md("pdf", "Fill and read PDF forms.", "Apache-2.0"),
++      "skills/pdf/scripts/hello.sh": "echo hello\n",
++      "skills/keyed/SKILL.md": md("keyed", "Holds a key by mistake."),
++      "skills/keyed/env.txt": `KEY=AKIA${"ABCDEFGHIJKLMNOP"}\n`,
++      "skills/big/SKILL.md": md("big", "Too large to use."),
++      "skills/big/data.bin": "x".repeat(11 * 1024 * 1024),
++    });
++    const other = join(root, "other-folder");
++    write(other, { "pdf/SKILL.md": md("pdf", "Another PDF helper.") });
++    const home = mkdtempSync(join(tmpdir(), "fr-skills-fetch-home-"));
++    homes.push(home);
++    const clock = new SimulatedClock("2026-12-05T09:00:00Z");
++    const provider = new ScriptedProvider([{ text: "Done." }], clock);
++    const one = await compose(home, clock, provider);
++    let key = "";
++    let storedAt = "";
++    let invoicesId = "";
++    try {
++      const invoices = await one.rt.store.project.insert({
++        name: "Invoices",
++        goal: "g",
++        repos: [],
++      });
++      invoicesId = invoices.id;
++      const added = await one.call("POST", "/skills/sources", {
++        address: src.bare,
++        folder: "skills",
++      });
++      const sourceId = added.json.id as string;
++      const inboxBefore = await one.call("GET", "/inbox");
++      const before = (inboxBefore.json.requests as Json[]).length;
++
++      const fetched = await one.call("POST", "/skills/fetch", {
++        sourceId,
++        folder: "pdf",
++        uses: [{ project: invoices.id, agents: ["coder"] }],
++      });
++      expect(fetched.status).toBe(201);
++      const commit = src.head();
++      expect(fetched.json).toMatchObject({
++        name: "pdf",
++        origin: "fetched",
++        enabled: true,
++        version: commit.slice(0, 7),
++        problem: null,
++        uses: [{ project: invoices.id, agents: ["coder"] }],
++      });
++      expect(fetched.json.usedIn).toBe("Invoices: Coder");
++      key = fetched.json.key as string;
++
++      // The row's config carries the source's locator, the folder and the commit.
++      const row = await one.rt.store.extension.get(key);
++      expect(row?.kind).toBe("skill");
++      expect(row?.enabled).toBe(true);
++      expect(row?.status).toBe("installed");
++      const config = row?.config as Json;
++      expect(config).toMatchObject({
++        source: { kind: "local", path: src.bare },
++        sourceFolder: "pdf",
++        commit,
++        license: "Apache-2.0",
++      });
++      // Stored as a version that never changes: copies of the files, never a link.
++      storedAt = join(one.dirs.data, "skills", "pdf", commit);
++      expect(config.folder).toBe(storedAt);
++      for (const f of ["SKILL.md", "scripts/hello.sh"]) {
++        const st = lstatSync(join(storedAt, ...f.split("/")));
++        expect(st.isFile() && !st.isSymbolicLink(), f).toBe(true);
++      }
++      // No Inbox card, no confirmation: a skill grants nothing.
++      expect(((await one.call("GET", "/inbox")).json.requests as Json[]).length).toBe(before);
++      // Listed at once.
++      const listed = (await one.call("GET", "/skills")).json.skills as Json[];
++      expect(listed.filter((s) => s.name === "pdf").map((s) => s.key)).toEqual([key]);
++
++      // SK-19 (never cut): a skill holding a key-shaped file is not fetched at all.
++      const keyed = await one.call("POST", "/skills/fetch", {
++        sourceId,
++        folder: "keyed",
++        uses: [{ project: "all", agents: "all" }],
++      });
++      expect(keyed.status).toBe(400);
++      expect(keyed.json.message).toBe(
++        "env.txt looks like it holds a key, so keyed was not fetched.",
++      );
++      // Over the caps: refused in one sentence.
++      const big = await one.call("POST", "/skills/fetch", {
++        sourceId,
++        folder: "big",
++        uses: [{ project: "all", agents: "all" }],
++      });
++      expect(big.status).toBe(400);
++      expect(big.json.message).toBe("big is larger than 10 MB, so it cannot be used.");
++      expect(await one.rt.store.extension.list({ kind: "skill" })).toHaveLength(1);
++      expect(existsSync(join(one.dirs.data, "skills", "keyed"))).toBe(false);
++      expect(existsSync(join(one.dirs.data, "skills", "big"))).toBe(false);
++
++      // SK-21: the same name from another source is refused with where the first is from...
++      const plain = await one.call("POST", "/skills/sources", { address: other });
++      const taken = await one.call("POST", "/skills/fetch", {
++        sourceId: plain.json.id,
++        folder: "pdf",
++        uses: [{ project: "all", agents: "all" }],
++      });
++      expect(taken.status).toBe(409);
++      expect(taken.json.message).toBe(
++        `A skill named pdf is already fetched from ${src.bare}, folder skills.`,
++      );
++      expect((taken.json.details as Json).takenFrom).toBe(`${src.bare}, folder skills`);
++      const search = await one.call("GET", "/skills/search?q=pdf");
++      expect(search.json.results).toEqual([
++        expect.objectContaining({
++          source: `${src.bare}, folder skills`,
++          fetchedKey: key,
++          takenFrom: null,
++        }),
++        expect.objectContaining({
++          source: other,
++          fetchedKey: null,
++          takenFrom: `${src.bare}, folder skills`,
++        }),
++      ]);
++
++      // The coder's next run in Invoices lists pdf; the writer's does not.
++      const entries = await one.rt.skills.catalog.forProject(invoices.id);
++      const forAgent = (agent: string) =>
++        resolveRunSkills(entries, {
++          projectId: invoices.id,
++          agent,
++          agentLabel: agent,
++          declared: null,
++        }).skills.map((s) => s.name);
++      expect(forAgent("coder")).toContain("pdf");
++      expect(forAgent("writer")).not.toContain("pdf");
++    } finally {
++      await settleSessions(one.rt);
++      await one.rt.close();
++    }
++
++    // Survives a restart: the row, its uses and its files.
++    const two = await compose(home, clock, provider);
++    try {
++      const listed = (await two.call("GET", "/skills")).json.skills as Json[];
++      const pdf = listed.find((s) => s.key === key);
++      expect(pdf).toMatchObject({ enabled: true, usedIn: "Invoices: Coder", problem: null });
++      expect(existsSync(join(storedAt, "SKILL.md"))).toBe(true);
++
++      // ...and Replace gives the row the other source's version and keeps its uses.
++      const plainId = ((await two.call("GET", "/skills/sources")).json.sources as Json[]).find(
++        (s) => s.label === other,
++      )?.id;
++      const replaced = await two.call("POST", "/skills/fetch", {
++        sourceId: plainId,
++        folder: "pdf",
++        uses: [{ project: "all", agents: "all" }],
++        replace: true,
++      });
++      expect(replaced.status).toBe(200);
++      expect(replaced.json).toMatchObject({
++        key,
++        description: "Another PDF helper.",
++        uses: [{ project: invoicesId, agents: ["coder"] }],
++        usedIn: "Invoices: Coder",
++      });
++      expect(replaced.json.from).toContain(other);
++    } finally {
++      await settleSessions(two.rt);
++      await two.rt.close();
++    }
++    expect(provider.calls).toHaveLength(0);
++  }, 120_000);
++});

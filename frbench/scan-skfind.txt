@@ -1,0 +1,757 @@
++  unusable = false,
++  /**
++   * skills-find (W8j-skrv-unusablecount): a skill added from elsewhere that cannot be used (its
++   * problem under the row says why) has no switch, so it never shows On.
++   */
++  unusable?: boolean;
++          ) : unusable ? null : (
++  // A skill that cannot be used is never counted as enabled (skills-find,
++  // W8j-skrv-unusablecount): the daemon's view says it is off, and a skill added from elsewhere
++  // is counted by that view, not by its extension row's switch.
++  const skillByKey = new Map((skills.data?.skills ?? []).map((s) => [s.key, s] as const));
++  const unusableSkill = (e: ExtensionView) =>
++    e.kind === "skill" && (skillByKey.get(e.id)?.problem ?? null) !== null;
++  const enabledCount =
++    rows.filter((e) => e.enabled && !unusableSkill(e)).length +
++    repoSkills.filter((s) => s.enabled && s.problem === null).length;
++          {enabledCount} of {rows.length + repoSkills.length} enabled
++                  unusable={unusableSkill(e)}
++        {/* A skill that cannot be used has no switch: its problem says why (W8j-skrv-unusablecount). */}
++        {s.problem === null ? (
++          <div className="ml-auto flex flex-wrap items-center gap-1">
++            <button
++              type="button"
++              role="switch"
++              aria-checked={s.enabled}
++              aria-label={`${s.enabled ? "Switch off" : "Switch on"} ${s.name}`}
++              onClick={() => void toggle()}
++              disabled={busy}
++              data-testid="skill-toggle"
++              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${
++                s.enabled
++                  ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
++                  : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
++              }`}
++            >
++              {s.enabled ? "On" : "Off"}
++            </button>
++          </div>
++        ) : null}
++
++/**
++ * skills-find (W8j-skrv-unusablecount, never cut; skills-run review NB3): a skill that cannot be
++ * used (a folder whose name is not a skill name, a SKILL.md with no name and description) is
++ * never counted as enabled and never shows On. Before, the header read "3 of 4 enabled"
++ * counting them, and their rows showed a green On on a disabled switch next to the problem.
++ */
++describe("W8j-skrv-unusablecount, SK: a skill that cannot be used is never counted or On", () => {
++  const BAD_NAME = "Its folder's name is not a skill name (lowercase letters, digits and hyphens).";
++  const NO_DESC =
++    "Its SKILL.md does not start with a name and a description, so it cannot be used.";
++
++  const withUnusable = () => {
++    const harness = createHarness();
++    harness.daemon.state.repoSkills.push(
++      {
++        projectId: "proj_atlas",
++        name: "Bad_Name",
++        description: "",
++        version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
++        enabled: true,
++        agents: "all",
++        problem: BAD_NAME,
++      },
++      {
++        projectId: "proj_atlas",
++        name: "nodesc",
++        description: "",
++        version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
++        enabled: true,
++        agents: "all",
++        problem: NO_DESC,
++      },
++    );
++    return harness;
++  };
++
++  it("the header counts only the usable skill that is on, and each unusable row says why with no On", async () => {
++    const harness = withUnusable();
++    renderApp("/extensions", harness);
++    const group = await screen.findByTestId("extensions-group-skill");
++    await waitFor(() => expect(within(group).getAllByTestId("skill")).toHaveLength(3));
++    const extensionRows = harness.daemon.state.extensions;
++    const rowsOn = extensionRows.filter((e) => e.enabled).length;
++    // release-notes is the one usable repository skill, and it is on.
++    expect(screen.getByTestId("extensions-count")).toHaveTextContent(
++      `${rowsOn + 1} of ${extensionRows.length + 3} enabled`,
++    );
++    for (const [name, problem] of [
++      ["Bad_Name", BAD_NAME],
++      ["nodesc", NO_DESC],
++    ] as const) {
++      const row = within(group)
++        .getAllByTestId("skill")
++        .find((r) => r.dataset.skillKey === `repo:proj_atlas:${name}`);
++      if (!row) throw new Error(`no ${name} row`);
++      expect(row).toHaveAttribute("data-enabled", "false");
++      expect(within(row).getByTestId("skill-problem")).toHaveTextContent(problem);
++      expect(within(row).queryByTestId("skill-toggle")).toBeNull();
++      expect(within(row).queryByText("On")).toBeNull();
++      expect(within(row).queryByTestId("skill-use-in")).toBeNull();
++    }
++  });
++
++  it("a skill added from elsewhere whose files are not here is not counted and shows no switch", async () => {
++    const harness = createHarness();
++    harness.daemon.state.skillProblems.ext_pdf_skill = "Its files are not on this computer.";
++    renderApp("/extensions", harness);
++    const rows = await screen.findAllByTestId("extension");
++    const pdf = rows.find((r) => r.dataset.extensionId === "ext_pdf_skill");
++    if (!pdf) throw new Error("no pdf-tools row");
++    expect(await within(pdf).findByTestId("skill-problem")).toHaveTextContent(
++      "Its files are not on this computer.",
++    );
++    expect(within(pdf).queryByTestId("extension-toggle")).toBeNull();
++    const extensionRows = harness.daemon.state.extensions;
++    // pdf-tools' row is on in the registry, but it cannot be used: not counted.
++    const rowsOn = extensionRows.filter((e) => e.enabled && e.id !== "ext_pdf_skill").length;
++    await waitFor(() =>
++      expect(screen.getByTestId("extensions-count")).toHaveTextContent(
++        `${rowsOn + 1} of ${extensionRows.length + 1} enabled`,
++      ),
++    );
++  });
++});
++  skillCannotBeSwitchedOn,
++  /**
++   * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
++   * files not on this computer, its SKILL.md unreadable), by row id, as the daemon's reader says.
++   */
++  skillProblems: Record<string, string>;
++    skillProblems: {},
++    state.skillProblems = {};
++        problem: state.skillProblems[e.id] ?? null,
++    if (body.enabled && entry.problem !== null)
++      return errorBody(c, 400, "validation", skillCannotBeSwitchedOn(entry.name));
++
++/**
++ * skills-find (W8j-skrv-unusablecount, never cut; skills-run review NB3): a skill the daemon
++ * cannot use (the bench's Bad_Name folder, a SKILL.md with no name and description) is listed
++ * with its problem and is never on: GET /skills says `enabled: false` for it whatever the
++ * project's choice, and switching it on is refused in words. Before, both were listed on, and
++ * the panel counted them in "N of M enabled".
++ */
++describe("skills-find, SK: the UI client against the real daemon: a skill that cannot be used is never on (W8j-skrv-unusablecount)", () => {
++  const host = new MemoryGitHost("alice");
++  let dir = "";
++
++  beforeAll(async () => {
++    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-unusable-"));
++    const bare = join(dir, "unusable.git");
++    await run(["git", "init", "--bare", "-b", "main", bare]);
++    const work = join(dir, "seed");
++    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
++    await seed.clone(bare);
++    const put = (path: string, text: string) => {
++      const file = join(work, ...path.split("/"));
++      mkdirSync(join(file, ".."), { recursive: true });
++      writeFileSync(file, text);
++    };
++    put(
++      ".claude/skills/release-notes/SKILL.md",
++      "---\nname: release-notes\ndescription: Write the release notes.\n---\nRead CHANGES.md.\n",
++    );
++    put(".claude/skills/Bad_Name/SKILL.md", "---\nname: Bad_Name\ndescription: Bad.\n---\nBad.\n");
++    put(".claude/skills/nodesc/SKILL.md", "Just some text, no frontmatter.\n");
++    await seed.commitAll("seed");
++    await seed.push("main");
++    await host.createRepo({ owner: "o", name: "unusable", private: true, cloneUrl: bare });
++  }, 120_000);
++  afterAll(() => {
++    rmSync(dir, { recursive: true, force: true });
++  });
++
++  it("GET /skills lists Bad_Name and nodesc with their problem and off, and switching one on is refused", async () => {
++    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host });
++    try {
++      const project = await client.createProject({
++        name: "Unusable",
++        goal: "Skills",
++        repos: ["o/unusable"],
++      });
++      const view = await client.skills();
++      const ours = view.skills.filter((s) => s.projectId === project.id);
++      expect(ours.map((s) => [s.name, s.enabled, s.problem])).toEqual([
++        [
++          "Bad_Name",
++          false,
++          "Its folder's name is not a skill name (lowercase letters, digits and hyphens).",
++        ],
++        [
++          "nodesc",
++          false,
++          "Its SKILL.md does not start with a name and a description, so it cannot be used.",
++        ],
++        ["release-notes", true, null],
++      ]);
++      // The panel's count: only the usable skill that is on.
++      expect(ours.filter((s) => s.enabled).map((s) => s.name)).toEqual(["release-notes"]);
++      const refused = await client.toggleSkill(`repo:${project.id}:nodesc`, true).then(
++        () => null,
++        (e: unknown) => e,
++      );
++      expect(refused).toBeInstanceOf(ApiError);
++      expect((refused as ApiError).status).toBe(400);
++      expect(describeError(refused)).toContain(
++        "nodesc cannot be used, so it cannot be switched on.",
++      );
++      // Switched off and read again: still off, still with its problem.
++      expect((await client.toggleSkill(`repo:${project.id}:nodesc`, false)).enabled).toBe(false);
++      const again = (await client.skills()).skills.find((s) => s.name === "nodesc");
++      expect(again).toMatchObject({ enabled: false, problem: expect.any(String) });
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 120_000);
++});
++repository skills with the extension rows (SK-6), and never one that cannot be used (skills-find,
++W8j-skrv-unusablecount): a skill with a problem has no switch (no `skill-toggle`; a skill added
++from elsewhere has no `extension-toggle`), only its problem sentence, and is counted as off, a
++skill added from elsewhere by its `GET /skills` view rather than its row's switch. The session page and the Home card's step list
++| `repo.ts` | A project's own skills: `.claude/skills/<name>/` at the default branch's head of this computer's copy (one fetch first, under the docs' copy lock), written once per head under `<cache>/skills/repository/<project>/<commit>/` (three heads kept), so a run reads the version it started with; a folder project reads its folder's `.claude/skills` in place. Never a task branch, a fork's pull request or unmerged work. The fetch carries only that project's credential: `RepoCopyPorts.copy` returns the project's own clone address and `fetch(dir, base, clone)` scopes the token to it (skills-find, W8j-skrv-repoauth; before, the first project on a branch of the same name lent its address). One view is kept per project (`memo`, the head it was read at; `forget` drops a project that is gone), reads of one project at once share one fetch, and the last read (commit, time, base, clone address, names) is kept in `<cache>/skills/repository/<project>/.last.json`, so a project whose fetch fails is listed at its last read (`unreachable`, `readAt`). |
++| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) joins the two for the executor. `all` reads every project at once and waits at most `LIST_WAIT_MS` (3 s): a project still reading is listed at its last read (`RepoSkills.known`), so `GET /skills` is never held up by one repository. |
++"N of M enabled" counts the repository skills with the extension rows. A skill that cannot be
++used (a folder whose name is not a skill name, a SKILL.md with no name and description, files
++not on this computer) is never on: `skillView` says `enabled: false` for it whatever its switch
++was set to, `POST /skills/:key/toggle` refuses to switch it on ("nodesc cannot be used, so it
++cannot be switched on.", `skillCannotBeSwitchedOn`), and the panel shows its problem with no
++switch and does not count it (skills-find, W8j-skrv-unusablecount).
++`skills-find-repo.test.ts` (each project fetched with its own credential, the list within the wait, one view per project), `skills-records.test.ts` and `estimates-skills.test.ts` (the Run row, the log lines, the
++  // last fetch is read; the default branch's name and the clone address are kept on disk with
++  // the last list read (skills-find, W8j-skrv-restartnone), so a restart while GitHub cannot be
++  // reached still reads them. skills-find (W8j-skrv-repoauth): each fetch carries the token
++  // scoped to that project's own clone address, never another project's.
++    now: () => clock.nowIso(),
++      copy: async (p, remembered) => {
++          if (remembered && fileExists(join(dir, ".git"))) return null;
++        if (!fileExists(join(dir, ".git"))) return null;
++        if (target) return { dir, base: target.base, clone: target.clone };
++        return remembered ? { dir, base: remembered.base, clone: remembered.clone } : null;
++      fetch: async (dir, _base, clone) => {
++  renameSync,
++import { safeSegment, systemClock } from "@forerunner/platform";
++  /**
++   * skills-find (W8j-skrv-restartnone, W8j-skrv-panelcommit): when the repository's list was
++   * last read from GitHub (ISO-8601 UTC), kept on disk across a restart; null for a folder.
++   */
++  readAt?: string | null;
++  /**
++   * skills-find (W8j-skrv-restartnone): true when this read could not reach the repository and
++   * the list is the last one read (its files as this computer kept them).
++   */
++  unreachable?: boolean;
++  /**
++   * skills-find (W8j-skrv-restartnone): skills of the last list read whose files this computer
++   * does not keep: named, never loaded.
++   */
++  missing?: string[];
++   * The project's copy on this computer, its default branch and its clone URL, made when
++   * missing; null when the project has no repository on the git host. `remembered` is what the
++   * last read found (kept on disk), for when the git host cannot be asked now.
++  copy(
++    project: RepoSkillsProject,
++    remembered: { base: string; clone: string | null } | null,
++  ): Promise<{ dir: string; base: string; clone?: string | null } | null>;
++  /**
++   * One fetch of the default branch into the copy; a failure leaves the copy as it was.
++   * skills-find (W8j-skrv-repoauth): `clone` is this project's own clone URL (null when not
++   * known), the only one a credential for this fetch may be scoped to; never another project's.
++   */
++  fetch(dir: string, base: string, clone: string | null): Promise<void>;
++/** skills-find (W8j-skrv-restartnone): what the last read of a project's repository found. */
++interface LastRead {
++  commit: string;
++  readAt: string;
++  base: string;
++  clone: string | null;
++  names: string[];
++}
++
++const LAST_FILE = ".last.json";
++
++  /** skills-find (W8j-skrv-repoauth): one entry per project, its last head's view. */
++  private readonly memo = new Map<string, { head: string; view: RepoSkillsView }>();
++  /** skills-find (W8j-skrv-repoauth): a read going on per project; a second asker shares it. */
++  private readonly inFlight = new Map<string, Promise<RepoSkillsView>>();
++      /** Now, ISO-8601 UTC (the composition's clock); the system clock when absent. */
++      now?: () => string;
++  /**
++   * The skills the project's default branch holds now (one fetch first, where it has one). A
++   * read already going on for the project is shared, so git never reads one copy twice at once.
++   */
++  read(project: RepoSkillsProject): Promise<RepoSkillsView> {
++    const going = this.inFlight.get(project.id);
++    if (going) return going;
++    const p = this.readNow(project).finally(() => {
++      if (this.inFlight.get(project.id) === p) this.inFlight.delete(project.id);
++    });
++    this.inFlight.set(project.id, p);
++    return p;
++  }
++
++  private async readNow(project: RepoSkillsProject): Promise<RepoSkillsView> {
++        return this.lastKept(project.id);
++  /**
++   * skills-find (W8j-skrv-repoauth): drop what is kept in memory for projects that are gone, so
++   * the maps hold one entry per project that is still here.
++   */
++  forget(keep: ReadonlySet<string>): void {
++    for (const map of [this.lastRead, this.memo]) {
++      for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
++    }
++  }
++
++  /** How many projects' views are kept in memory (one each at most; a test reads it). */
++  memoSize(): number {
++    return this.memo.size;
++  }
++
++  /**
++   * skills-find (W8j-skrv-repoauth): what is known of the project's list without reading it
++   * now: the last read in memory, else the last list kept on disk (after a restart), else null.
++   */
++  known(projectId: string): RepoSkillsView | null {
++    const inMemory = this.lastRead.get(projectId);
++    if (inMemory) return inMemory;
++    return this.remembered(projectId) ? this.lastKept(projectId) : null;
++  }
++
++  private projectRoot(projectId: string): string {
++    return join(this.deps.cacheRoot, safeSegment(projectId, "project"));
++  }
++
++  private remembered(projectId: string): LastRead | null {
++    try {
++      const raw = JSON.parse(readFileSync(join(this.projectRoot(projectId), LAST_FILE), "utf8"));
++      if (
++        raw &&
++        typeof raw.commit === "string" &&
++        /^[0-9a-f]{40,64}$/.test(raw.commit) &&
++        typeof raw.readAt === "string" &&
++        typeof raw.base === "string" &&
++        raw.base &&
++        Array.isArray(raw.names)
++      )
++        return {
++          commit: raw.commit,
++          readAt: raw.readAt,
++          base: raw.base,
++          clone: typeof raw.clone === "string" ? raw.clone : null,
++          names: raw.names.filter((n: unknown): n is string => typeof n === "string"),
++        };
++    } catch {
++      // never read, or a cut file: nothing remembered
++    }
++    return null;
++  }
++
++  private remember(projectId: string, last: LastRead): void {
++    const root = this.projectRoot(projectId);
++    try {
++      mkdirSync(root, { recursive: true });
++      const tmp = join(root, `${LAST_FILE}.tmp`);
++      writeFileSync(tmp, JSON.stringify(last));
++      renameSync(tmp, join(root, LAST_FILE));
++    } catch (e) {
++      this.deps.warn?.("repository skills' last list not kept", {
++        projectId,
++        error: e instanceof Error ? e.message : String(e),
++      });
++    }
++  }
++
++  /**
++   * skills-find (W8j-skrv-restartnone): the repository cannot be read at all now (no copy, the
++   * git host out of reach): the last list read, at the commit it was read at, from the files
++   * this computer kept; a skill whose files are not kept is named in `missing`.
++   */
++  private lastKept(projectId: string): RepoSkillsView {
++    const known = this.lastRead.get(projectId);
++    if (known && known.origin !== "repository") return known;
++    const last = this.remembered(projectId);
++    if (!last) return known ? { ...known, unreachable: true } : EMPTY;
++    const root = join(this.projectRoot(projectId), last.commit);
++    const view: RepoSkillsView = existsSync(join(root, ".done"))
++      ? readCached(root, last.commit)
++      : { origin: "repository", commit: last.commit, skills: [], problems: [], leftOut: {} };
++    const have = new Set([...view.skills.map((s) => s.name), ...view.problems.map((p) => p.name)]);
++    return {
++      ...view,
++      readAt: last.readAt,
++      unreachable: true,
++      missing: last.names.filter((n) => !have.has(n)),
++    };
++  }
++
++    const last = this.remembered(project.id);
++    const copy = await this.deps.ports.copy(
++      project,
++      last ? { base: last.base, clone: last.clone } : null,
++    );
++    const clone = copy.clone ?? last?.clone ?? null;
++      if (!existsSync(join(dir, ".git"))) return this.lastKept(project.id);
++      let reached = true;
++      await this.deps.ports.fetch(dir, copy.base, clone).catch((e: unknown) => {
++        reached = false;
++      if (!/^[0-9a-f]{40,64}$/.test(head)) return this.lastKept(project.id);
++      const known = this.memo.get(project.id);
++      let view: RepoSkillsView;
++      if (known?.head === head) view = known.view;
++      else {
++        const root = join(this.projectRoot(project.id), head);
++        if (!existsSync(join(root, ".done"))) await materialize(dir, head, root);
++        view = readCached(root, head);
++        this.memo.set(project.id, { head, view });
++        prune(this.projectRoot(project.id), head);
++      }
++      if (!reached)
++        return { ...view, readAt: last?.readAt ?? null, unreachable: true, missing: [] };
++      const readAt = (this.deps.now ?? (() => systemClock.nowIso()))();
++      this.remember(project.id, {
++        commit: head,
++        readAt,
++        base: copy.base,
++        clone,
++        names: [...view.skills.map((s) => s.name), ...view.problems.map((p) => p.name)],
++      });
++      return { ...view, readAt, unreachable: false, missing: [] };
++    .filter((h) => !h.startsWith("."))
++/** skills-find (W8j-skrv-repoauth): how long the skills list waits for one project's read. */
++export const LIST_WAIT_MS = 3_000;
++
++const EMPTY_VIEW: RepoSkillsView = {
++  origin: null,
++  commit: null,
++  skills: [],
++  problems: [],
++  leftOut: {},
++};
++
++      /** skills-find: how long GET /skills waits for a project's read (default 3 s). */
++      listWaitMs?: number;
++  /**
++   * Every project's repository skills and every fetched skill (GET /skills). skills-find
++   * (W8j-skrv-repoauth): the projects are read side by side, each at most once at a time, and
++   * the list waits at most `listWaitMs` for them: a project still being read then shows its last
++   * list (its read goes on, and the next list has it). Projects that are gone are forgotten.
++   */
++    this.deps.repo.forget(new Set(projects.map((p) => p.id)));
++    for (const id of [...this.lastEntries.keys()])
++      if (!projects.some((p) => p.id === id)) this.lastEntries.delete(id);
++    const waitMs = this.deps.listWaitMs ?? LIST_WAIT_MS;
++    let timer: ReturnType<typeof setTimeout> | undefined;
++    const late = new Promise<"late">((resolve) => {
++      timer = setTimeout(() => resolve("late"), waitMs);
++    });
++    try {
++      const views = await Promise.all(
++        projects.map(async (p) => {
++          const reading = this.deps.repo.read(p);
++          reading.catch(() => undefined);
++          const got = await Promise.race([reading, late]);
++          return got === "late" ? (this.deps.repo.known(p.id) ?? EMPTY_VIEW) : got;
++        }),
++      );
++      const entries: SkillEntry[] = [];
++      projects.forEach((p, i) => {
++        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW);
++        this.lastEntries.set(p.id, [...repo, ...fetched]);
++        entries.push(...repo);
++      });
++      return { entries: [...entries, ...fetched], projects };
++    } finally {
++      clearTimeout(timer);
++import {
++  REPO_SKILL_ELSEWHERE,
++  repoSkillAgents,
++  skillCannotBeSwitchedOn,
++  skillUsesRefusal,
++  skillView,
++} from "./view.ts";
++    if (enabled && entry.problem !== null)
++      throw new ForerunnerError("validation", skillCannotBeSwitchedOn(entry.name));
++    // A skill that cannot be used is never on, whatever its switch was set to (skills-find,
++    // W8j-skrv-unusablecount): the panel counts and shows `enabled` as it is.
++    enabled: entry.enabled && entry.problem === null,
++/** A skill that cannot be used is not switched on (W8j-skrv-unusablecount). */
++export function skillCannotBeSwitchedOn(name: string): string {
++  return `${name} cannot be used, so it cannot be switched on.`;
++}
++
++import { execFileSync } from "node:child_process";
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { MemoryGitHost } from "@forerunner/capabilities";
++import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import { FakeGitHost, type IssuedToken, locateHttpBackend } from "@forerunner/testenv";
++import { MemoryVault } from "@forerunner/vault";
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
++import { SECRET_NAMES } from "../src/setup/wizard.ts";
++import { type CatalogProject, RepoSkills, SkillCatalog } from "../src/skills/index.ts";
++import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
++
++/**
++ * skills-find (W8j-skrv-repoauth, never cut; skills-run review NB8): a project's repository
++ * skills are fetched with that project's own credential, never another project's. Before, the
++ * fetch took the clone URL of the first project whose default branch had the same name, so a
++ * project whose repository lives under another address got a credential scoped to the other
++ * project's (git then sent none): its private repository answered 401 and a skill merged there
++ * never showed, without a word. Two projects on "main", one repository under each of two
++ * addresses of the stand-in git host; the stand-in records the credential of every git request.
++ */
++const REGISTRY = join(process.cwd(), "evals", "registry");
++const backend = await locateHttpBackend();
++const md = (name: string, description: string) =>
++  `---\nname: ${name}\ndescription: ${description}\n---\nUse ${name}.\n`;
++
++describe("skills-find, SK: each project's repository skills are read with its own credential (W8j-skrv-repoauth)", () => {
++  const homes: string[] = [];
++  let root = "";
++  let host: FakeGitHost;
++  let token: IssuedToken;
++
++  beforeAll(async () => {
++    root = mkdtempSync(join(tmpdir(), "fr-skills-auth-"));
++    host = await FakeGitHost.start({ rootDir: join(root, "host") });
++    host.createUser({ login: "ada", name: "Ada", email: "ada@example.test" });
++    token = host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] });
++    for (const name of ["alpha", "beta"])
++      await host.createRepo({
++        owner: "ada",
++        name,
++        private: true,
++        initialFiles: { [`.claude/skills/${name}-notes/SKILL.md`]: md(`${name}-notes`, "Notes.") },
++      });
++  }, 60_000);
++
++  afterAll(async () => {
++    await host?.stop();
++    removeHomes(homes);
++    rmSync(root, { recursive: true, force: true });
++  });
++
++  it.skipIf(!backend)(
++    "a project read after another on 'main' fetches with its own repository's credential and sees the skill merged there",
++    async () => {
++      const home = mkdtempSync(join(tmpdir(), "fr-skills-auth-home-"));
++      homes.push(home);
++      const clock = new SimulatedClock("2026-12-05T09:00:00Z");
++      const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
++      mkdirSync(dirs.config, { recursive: true });
++      // The git host's API (one login, one token) names beta's clone address under another
++      // origin of the same stand-in (localhost), alpha's under 127.0.0.1.
++      const api = new MemoryGitHost("ada");
++      const alphaClone = host.repo("ada/alpha")?.cloneUrl ?? "";
++      const betaClone = (host.repo("ada/beta")?.cloneUrl ?? "").replace("127.0.0.1", "localhost");
++      await api.createRepo({ owner: "ada", name: "alpha", private: true, cloneUrl: alphaClone });
++      await api.createRepo({ owner: "ada", name: "beta", private: true, cloneUrl: betaClone });
++      const rt: RuntimeApp = await composeRuntime({
++        env: { FORERUNNER_HOME: home },
++        dirs,
++        config: null,
++        clock,
++        stateUrl: "sqlite::memory:",
++        vault: new MemoryVault({ [SECRET_NAMES.github]: token.token }),
++        provider: new ScriptedProvider([{ text: "Done." }], clock),
++        gitHost: api,
++        registryDir: REGISTRY,
++        identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
++        appVersion: "1.0.0",
++        sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
++        startServices: false,
++      });
++      try {
++        // Beta is read first, so it is the first project on "main" this install knows.
++        const beta = await rt.store.project.insert({
++          name: "Beta",
++          goal: "g",
++          repos: ["ada/beta"],
++        });
++        const first = await rt.skills.catalog.all();
++        expect(first.entries.filter((e) => e.projectId === beta.id).map((e) => e.name)).toEqual([
++          "beta-notes",
++        ]);
++        const alpha = await rt.store.project.insert({
++          name: "Alpha",
++          goal: "g",
++          repos: ["ada/alpha"],
++        });
++        await rt.skills.catalog.all();
++        // Merged into alpha's main on the host: alpha's next read fetches it.
++        await host.seedCommit(
++          "ada/alpha",
++          { ".claude/skills/alpha-more/SKILL.md": md("alpha-more", "More notes.") },
++          "alpha-more",
++        );
++        const before = host.requests().length;
++        const again = await rt.skills.catalog.all();
++        expect(again.entries.filter((e) => e.projectId === alpha.id).map((e) => e.name)).toEqual([
++          "alpha-more",
++          "alpha-notes",
++        ]);
++        // Every git request of that read carried the token's login (its own credential), and
++        // none was refused for want of one.
++        const git = host.requests().slice(before);
++        const alphaReqs = git.filter((r) => r.path.startsWith("/ada/alpha.git/"));
++        const betaReqs = git.filter((r) => r.path.startsWith("/ada/beta.git/"));
++        expect(alphaReqs.length, "alpha was fetched").toBeGreaterThan(0);
++        expect(betaReqs.length, "beta was fetched").toBeGreaterThan(0);
++        for (const r of [...alphaReqs, ...betaReqs]) {
++          expect(r.auth?.login, `${r.method} ${r.path} ${r.status}`).toBe("ada");
++          expect(r.status, `${r.method} ${r.path}`).toBeLessThan(400);
++        }
++      } finally {
++        await settleSessions(rt);
++        await rt.close();
++      }
++    },
++    120_000,
++  );
++});
++
++function git(cwd: string, ...args: string[]): string {
++  return execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@x", ...args], {
++    cwd,
++    encoding: "utf8",
++    stdio: ["ignore", "pipe", "pipe"],
++  });
++}
++
++function put(dir: string, path: string, text: string): void {
++  const file = join(dir, ...path.split("/"));
++  mkdirSync(join(file, ".."), { recursive: true });
++  writeFileSync(file, text);
++}
++
++/** A bare repository with one skill on main, and a copy of it as the project's copy. */
++function repoWithCopy(root: string, name: string): { bare: string; copy: string; seed: string } {
++  const bare = join(root, `${name}.git`);
++  git(root, "init", "--bare", "-b", "main", bare);
++  const seed = join(root, `seed-${name}`);
++  git(root, "clone", bare, seed);
++  put(seed, `.claude/skills/${name}-notes/SKILL.md`, md(`${name}-notes`, "Notes."));
++  git(seed, "add", "-A");
++  git(seed, "commit", "-m", "seed");
++  git(seed, "push", "origin", "HEAD:main");
++  const copy = join(root, `copy-${name}`);
++  git(root, "clone", bare, copy);
++  return { bare, copy, seed };
++}
++
++describe("skills-find, SK: the skills list is never held up by one slow project, and keeps one entry per project (W8j-skrv-repoauth)", () => {
++  const roots: string[] = [];
++  afterAll(() => {
++    for (const r of roots) rmSync(r, { recursive: true, force: true });
++  });
++
++  function world() {
++    const root = mkdtempSync(join(tmpdir(), "fr-skills-slow-"));
++    roots.push(root);
++    const repos = { fast: repoWithCopy(root, "fast"), slow: repoWithCopy(root, "slow") };
++    const fetches: string[] = [];
++    const repo = new RepoSkills({
++      cacheRoot: join(root, "cache"),
++      ports: {
++        copy: async (p) => ({
++          dir: repos[p.id as "fast" | "slow"].copy,
++          base: "main",
++          clone: repos[p.id as "fast" | "slow"].bare,
++        }),
++        fetch: async (dir) => {
++          fetches.push(dir);
++          git(dir, "fetch", "origin");
++        },
++        withCopy: (_id, fn) => fn(_id === "fast" ? repos.fast.copy : repos.slow.copy),
++      },
++    });
++    const projects: CatalogProject[] = [
++      { id: "slow", name: "Slow", repos: ["o/slow"], settings: {} },
++      { id: "fast", name: "Fast", repos: ["o/fast"], settings: {} },
++    ];
++    const catalog = new SkillCatalog({
++      repo,
++      project: async (id) => projects.find((p) => p.id === id) ?? null,
++      projects: async () => projects,
++      fetchedRows: async () => [],
++      listWaitMs: 300,
++    });
++    return { root, repos, repo, catalog, projects, fetches };
++  }
++
++  it("a project whose read hangs shows its last list and the others are listed within the wait", async () => {
++    const w = world();
++    // First read: both lists are read, and kept on disk.
++    await w.catalog.all();
++    // The next start: the slow project's fetch never answers.
++    const slowCopy = w.repos.slow.copy;
++    const fetched: string[] = [];
++    const catalog = new SkillCatalog({
++      repo: new RepoSkills({
++        cacheRoot: join(w.root, "cache"),
++        ports: {
++          copy: async (p) => ({
++            dir: w.repos[p.id as "fast" | "slow"].copy,
++            base: "main",
++            clone: w.repos[p.id as "fast" | "slow"].bare,
++          }),
++          fetch: async (dir) => {
++            fetched.push(dir);
++            if (dir === slowCopy) await new Promise(() => {});
++            git(dir, "fetch", "origin");
++          },
++          withCopy: (id, fn) => fn(id === "fast" ? w.repos.fast.copy : slowCopy),
++        },
++      }),
++      project: async (id) => w.projects.find((p) => p.id === id) ?? null,
++      projects: async () => w.projects,
++      fetchedRows: async () => [],
++      listWaitMs: 300,
++    });
++    const started = Date.now();
++    const view = await catalog.all();
++    const waited = Date.now() - started;
++    expect(fetched).toContain(slowCopy);
++    expect(waited, "the list waited for the hung project").toBeLessThan(5_000);
++    expect(view.entries.map((e) => `${e.projectId}:${e.name}`).sort()).toEqual([
++      "fast:fast-notes",
++      "slow:slow-notes",
++    ]);
++  }, 30_000);
++
++  it("two lists asked at once read each project once", async () => {
++    const w = world();
++    await Promise.all([w.catalog.all(), w.catalog.all(), w.catalog.all()]);
++    expect(w.fetches.filter((d) => d === w.repos.fast.copy)).toHaveLength(1);
++    expect(w.fetches.filter((d) => d === w.repos.slow.copy)).toHaveLength(1);
++  }, 30_000);
++
++  it("keeps one view per project, and none for a project that is gone", async () => {
++    const w = world();
++    await w.catalog.all();
++    put(w.repos.fast.seed, ".claude/skills/more/SKILL.md", md("more", "More."));
++    git(w.repos.fast.seed, "add", "-A");
++    git(w.repos.fast.seed, "commit", "-m", "more");
++    git(w.repos.fast.seed, "push", "origin", "HEAD:main");
++    await w.catalog.all();
++    expect(w.repo.memoSize()).toBe(2);
++    w.projects.splice(
++      w.projects.findIndex((p) => p.id === "slow"),
++      1,
++    );
++    await w.catalog.all();
++    expect(w.repo.memoSize()).toBe(1);
++    expect(w.repo.last("slow")).toBeNull();
++  }, 30_000);
++});
