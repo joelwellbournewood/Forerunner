@@ -2101,7 +2101,11 @@ then the instructions) and any files beside it.
   session log says so.
 - **What you see in a session.** When a task starts with skills, the session log says which:
   "Skills for this run: release-notes (this project's repository, 1a2b3c4)." Each time the agent
-  reads one: "Read the release-notes skill."
+  reads one: "Read the release-notes skill." When it cannot read one, the log and the Current
+  task card say which and why: "release-notes was switched off while this task ran, so it could
+  not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
+  switched on after the session started is said too: "release-notes was switched on after this
+  session started; it is used from the next session."
 - **What a skill can do.** Nothing on its own. It is your instructions, so your agent follows it
   as you wrote it, but every action still goes through what the task may do: a skill cannot give
   a tool, a website, a password, money or autonomy, and anything that needs your OK still asks

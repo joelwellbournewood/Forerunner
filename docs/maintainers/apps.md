@@ -4632,8 +4632,14 @@ in the row in the daemon's words. A skill added as an extension row gets the sam
 editor under its row (`SkillUse`). The page's "N of M enabled" (`extensions-count`) counts the
 repository skills with the extension rows (SK-6). The session page and the Home card's step list
 (`lib/session-steps.ts`, `currentFromLog`) take a `task.skill_read` event ("Read the
-release-notes skill.") as one of the task's steps. Tests: `test/extensions.test.tsx` "Skills
+release-notes skill.") as one of the task's steps, and a `task.skill_note` event (a read the
+hooks refused: "release-notes was switched off while this task ran, so it could not be read.";
+a skill the run left out) too (skills-run fixup; before, the card said "was not allowed to use
+use skill"). Tests: `test/extensions.test.tsx` "Skills
 group (U-089, SK-6)" on the fake daemon's `/skills` routes (which use the runtime's
 `skills/uses.ts` and `skills/view.ts`), `test/real-daemon.test.ts` "a project's repository
-skills" and `test/two-installs.test.ts` "skills-run, wave 8: skills".
+skills" and "skills-run fixup, SK: a skill read the run may not make is told in the session
+log" (the coder's first call held while `client.toggleSkill` switches the skill off or on, or
+planted to read a skill the run was not given) and `test/two-installs.test.ts` "skills-run,
+wave 8: skills".
 

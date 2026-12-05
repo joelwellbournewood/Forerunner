@@ -52,7 +52,7 @@ import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loo
 import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop/merge";
 import { briefGitHubSections } from "@forerunner/runtime/loop/status-read";
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
-import type { ModelRequest } from "@forerunner/runtime/provider/types";
+import type { ModelRequest, StreamEvent } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
 import { BUDGET_STOP_KEY, fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
 import { parseHandoff } from "@forerunner/runtime/session/budget-pause";
@@ -47930,6 +47930,261 @@ describe("the UI client against the real daemon: a project's repository skills (
       await settleSessions(second.rt);
       await second.rt.close();
       rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * skills-run fixup (review blocking item 1; SK-2, SK-3, ADR 0124 item 11): a use_skill read the
+ * hooks refused (a skill that is not one of the run's, or one the person switched off while the
+ * task ran) reached the model as "DENIED (skill_not_allowed): ..." and the person only as a step
+ * line under Details and on the Current task card: "was not allowed to use use skill" (the tool's
+ * name twice, no skill, no reason). The person's lines now say which skill and why, and so does
+ * the card; a skill switched on while the session runs, which the next run leaves out, is said in
+ * the person's lines too (before: a Details line with no full stop). Driven through the UI's
+ * client; the coder's first model call is the bench's stand-in's, held or planted by the case.
+ */
+describe("skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3)", () => {
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+  let calls = 0;
+
+  const skillFile = (root: string, name: string, description: string) => {
+    const folder = join(root, ".claude", "skills", name);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      join(folder, "SKILL.md"),
+      `---\nname: ${name}\ndescription: ${description}\n---\nRead CHANGES.md, then write the notes.\n`,
+    );
+  };
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-refused-"));
+    for (const name of ["refused-pdf", "refused-off", "refused-on"]) {
+      const bare = join(dir, `${name}.git`);
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${name}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${name}\n`);
+      skillFile(work, "release-notes", "Write the release notes for a merged change.");
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await host.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
+    }
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /**
+   * The bench's stand-in, whose first specialist call (the coder's first) `first` answers; every
+   * other call is the stand-in's own.
+   */
+  const standIn = (
+    first: (req: ModelRequest, own: () => AsyncIterable<StreamEvent>) => AsyncIterable<StreamEvent>,
+  ) => {
+    const provider = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(dir, `model-calls-${++calls}.jsonl`) }),
+      ),
+    );
+    const stream = provider.stream.bind(provider);
+    let specialist = 0;
+    provider.stream = (req) =>
+      detectRole(req).role === "specialist" && specialist++ === 0
+        ? first(req, () => stream(req))
+        : stream(req);
+    return provider;
+  };
+
+  /** A held first call: `reached` once the coder's run waits on it, until `release()`. */
+  const hold = () => {
+    const h: { reached: boolean; release: () => void } = { reached: false, release: () => {} };
+    const held = new Promise<void>((resolve) => {
+      h.release = resolve;
+    });
+    const first = async function* (_req: ModelRequest, own: () => AsyncIterable<StreamEvent>) {
+      h.reached = true;
+      await held;
+      yield* own();
+    };
+    return { h, first };
+  };
+
+  /** Waits for the session's end and reads its log through the UI's client. */
+  const sessionEnds = async (
+    client: DaemonClient,
+    projectId: string,
+    started: Promise<{ session?: { id?: string } | null }>,
+  ) => {
+    const sessionId = (await started).session?.id ?? "";
+    await eventually(
+      async () => (await client.session(sessionId)).status !== "running",
+      "the session to end",
+      async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+      90_000,
+    );
+    return client.sessionEvents(sessionId);
+  };
+
+  /** No line of the log, the person's or a detail, words a tool's name ("use skill"). */
+  const noToolName = (events: readonly { type: string; text: string }[]) => {
+    for (const e of events) expect(e.text, e.type).not.toMatch(/use[ _]skill/i);
+  };
+
+  it("a read of a skill the run was not given is refused, and the person's lines and the Current task card say 'pdf is not one of this run's skills'", async () => {
+    // A model that asks for a skill its brief does not list: the coder's first call reads "pdf".
+    const provider = standIn(async function* (req) {
+      yield { type: "message_start", model: req.model };
+      yield { type: "tool_use_start", id: "tu_pdf", name: "use_skill" };
+      yield { type: "tool_use_delta", id: "tu_pdf", partial_json: '{"name":"pdf"}' };
+      yield { type: "tool_use_end", id: "tu_pdf", input: { name: "pdf" } };
+      yield {
+        type: "message_end",
+        stop_reason: "tool_use",
+        usage: {
+          input_tokens: 1_000,
+          output_tokens: 20,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+        },
+      };
+    });
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
+    try {
+      const project = await client.createProject({
+        name: "Refused pdf",
+        goal: "Release notes",
+        repos: ["o/refused-pdf"],
+      });
+      await client.createTask(project.id, {
+        title: "Write the release notes in NOTES.md",
+        outcome: "NOTES.md lists the change",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const events = await sessionEnds(
+        client,
+        project.id,
+        client.startSession({ agentId, projectId: project.id }),
+      );
+      const person = events.filter((e) => e.audience === "person").map((e) => e.text);
+      const line = "pdf is not one of this run's skills, so it could not be read.";
+      // Before: nothing in the person's lines; the card said "was not allowed to use use skill".
+      expect(person.filter((l) => l === line)).toHaveLength(1);
+      const finished = events.findIndex((e) => e.type === "task.finished");
+      expect(finished).toBeGreaterThan(0);
+      expect(currentFromLog(events.slice(0, finished))?.steps.map((st) => st.text)).toContain(line);
+      noToolName(events);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say 'release-notes was switched off while this task ran'", async () => {
+    const { h, first } = hold();
+    const provider = standIn(first);
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
+    try {
+      const project = await client.createProject({
+        name: "Refused off",
+        goal: "Release notes",
+        repos: ["o/refused-off"],
+      });
+      const key = `repo:${project.id}:release-notes`;
+      await client.createTask(project.id, {
+        title: "Write the release notes in NOTES.md",
+        outcome: "NOTES.md lists the change",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = client.startSession({ agentId, projectId: project.id });
+      // The coder's run has started with release-notes and waits on its first model call.
+      await eventually(
+        async () => h.reached,
+        "the coder's first call",
+        async () => "",
+        30_000,
+      );
+      expect((await client.toggleSkill(key, false)).enabled).toBe(false);
+      h.release();
+      const events = await sessionEnds(client, project.id, started);
+      const person = events.filter((e) => e.audience === "person").map((e) => e.text);
+      expect(
+        person.filter((l) => l.startsWith("Skills for this run: release-notes (")),
+      ).toHaveLength(1);
+      const line = "release-notes was switched off while this task ran, so it could not be read.";
+      // Before: no line; the card and Details said "was not allowed to use use skill".
+      expect(person.filter((l) => l === line)).toHaveLength(1);
+      expect(person).not.toContain("Read the release-notes skill.");
+      const finished = events.findIndex((e) => e.type === "task.finished");
+      expect(finished).toBeGreaterThan(0);
+      expect(currentFromLog(events.slice(0, finished))?.steps.map((st) => st.text)).toContain(line);
+      noToolName(events);
+    } finally {
+      h.release();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("switched on through the UI's client while the session runs: the next coder task leaves it out, and the person's lines say it is used from the next session", async () => {
+    const { h, first } = hold();
+    const provider = standIn(first);
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
+    try {
+      const project = await client.createProject({
+        name: "Refused on",
+        goal: "Release notes",
+        repos: ["o/refused-on"],
+      });
+      const key = `repo:${project.id}:release-notes`;
+      expect((await client.toggleSkill(key, false)).enabled).toBe(false);
+      for (const title of [
+        "Write the release notes in NOTES.md",
+        "Write the change list in CHANGES.md",
+      ])
+        await client.createTask(project.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = client.startSession({ agentId, projectId: project.id });
+      await eventually(
+        async () => h.reached,
+        "the first coder call",
+        async () => "",
+        30_000,
+      );
+      expect((await client.toggleSkill(key, true)).enabled).toBe(true);
+      h.release();
+      const events = await sessionEnds(client, project.id, started);
+      const person = events.filter((e) => e.audience === "person").map((e) => e.text);
+      expect(events.filter((e) => e.type === "task.started")).toHaveLength(2);
+      // Before: a Details line with no full stop.
+      expect(
+        person.filter(
+          (l) =>
+            l ===
+            "release-notes was switched on after this session started; it is used from the next session.",
+        ),
+      ).toHaveLength(1);
+      expect(person.some((l) => l.startsWith("Skills for this run:"))).toBe(false);
+      noToolName(events);
+    } finally {
+      h.release();
+      await settleSessions(rt);
+      await rt.close();
     }
   }, 120_000);
 });

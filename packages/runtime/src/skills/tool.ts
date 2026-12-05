@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "@forerunner/platform/paths";
 import { z } from "zod";
 import type { ToolSpec } from "../agent/tools.ts";
-import { skillNameOfClaim } from "./name.ts";
+import { isSkillName, skillNameOfClaim } from "./name.ts";
 import { SKILL_FILE } from "./skill.ts";
 
 /**
@@ -67,6 +67,32 @@ export function notOneOfLine(name: string): string {
 
 export function switchedOffLine(name: string): string {
   return `${name} was switched off while this task ran`;
+}
+
+/** Which of `admit`'s two refusals a refused use_skill call met, and for which skill. */
+export interface SkillRefusal {
+  name: string;
+  /** True: the skill was switched off while the task ran; false: not one of the run's skills. */
+  switchedOff: boolean;
+}
+
+/**
+ * skills-run fixup (SK-2, ADR 0124 item 11): the refusal a `tool_denied` with code
+ * `skill_not_allowed` carries, read back strictly: exactly one of `admit`'s two sentences around a
+ * name that passes the name rule; anything else is null. The name is the model's, so the person's
+ * line (`skillRefusedLine`) is written from this, never from the reason's text.
+ */
+export function skillRefusalOf(reason: string): SkillRefusal | null {
+  for (const [line, switchedOff] of [
+    [notOneOfLine, false],
+    [switchedOffLine, true],
+  ] as const) {
+    const tail = line("");
+    if (!reason.endsWith(tail)) continue;
+    const name = reason.slice(0, reason.length - tail.length);
+    if (isSkillName(name) && line(name) === reason) return { name, switchedOff };
+  }
+  return null;
 }
 
 export function useSkillTool(deps: {

@@ -339,7 +339,7 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     const first = w.provider.calls[0]?.messages[0]?.content;
     expect(listingOf(typeof first === "string" ? first : "")).toBe(LISTED_AB);
     expect(w.warnings).toContain(
-      "d was switched on after this session started; it is used from the next session",
+      "d was switched on after this session started; it is used from the next session.",
     );
     // The next session's grant holds d, and its coder run lists it.
     w.provider.calls.length = 0;

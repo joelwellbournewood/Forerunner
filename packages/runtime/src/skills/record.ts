@@ -1,6 +1,7 @@
 import { SKILLS_ARTIFACT_KEY } from "../estimates/model.ts";
 import type { SkillEntry } from "./resolve.ts";
 import { listingTokens } from "./tokens.ts";
+import { notOneOfLine, type SkillRefusal, switchedOffLine } from "./tool.ts";
 
 /**
  * skills-run (SK-9, ADR 0124): what a run's records say about its skills. The Run row keeps each
@@ -82,6 +83,17 @@ export function skillReadLine(name: string, path?: string | null): string {
   if (!file) return `Read the ${name} skill.`;
   const cut = file.length > 80 ? `${file.slice(0, 79)}…` : file;
   return `Read ${cut} of the ${name} skill.`;
+}
+
+/**
+ * skills-run fixup (SK-2, ADR 0124 item 11): the session log's line when the hooks refused a
+ * use_skill read: 'pdf is not one of this run's skills, so it could not be read.' or
+ * 'release-notes was switched off while this task ran, so it could not be read.' Written from
+ * `skillRefusalOf`'s strict read of the refusal (a name that passes the name rule).
+ */
+export function skillRefusedLine(refusal: SkillRefusal): string {
+  const why = refusal.switchedOff ? switchedOffLine(refusal.name) : notOneOfLine(refusal.name);
+  return `${why}, so it could not be read.`;
 }
 
 /** use_skill as either driver names it (the loop's registry; the Agent SDK's tool server). */

@@ -21,6 +21,8 @@ import {
   runSkillsLine,
   runSkillsOf,
   skillReadLine,
+  skillRefusalOf,
+  skillRefusedLine,
   skillWhereWords,
 } from "../src/skills/index.ts";
 
@@ -208,9 +210,101 @@ describe("skills-run, wave 8: a run's skills on its Run row and in the session l
     expect(skillReadLine("release-notes", "templates/notes.md")).toBe(
       "Read templates/notes.md of the release-notes skill.",
     );
-    // A refused use_skill on the Agent SDK path reads as the tool's own name, not the server's.
+    // A failed use_skill on the Agent SDK path reads as the tool's own name, not the server's:
+    // what it tried to read, in words (before: "used use skill (failed)").
     expect(stepLine(step({ name: "mcp__forerunner__use_skill", isError: true }))).toBe(
-      "used use skill (failed)",
+      "could not read the release-notes skill",
     );
+  });
+});
+
+/**
+ * skills-run fixup (review blocking item 1; SK-2, ADR 0124 item 11): a use_skill read the hooks
+ * refused said "was not allowed to use use skill" on the Current task card and under Details (the
+ * tool's name twice, no skill, no reason), and nothing in the person's lines. The hook's two
+ * refusals are read back strictly (a skill name and which of the two), and the person's line names
+ * the skill and why; every other use_skill step names what it tried to read.
+ */
+describe("skills-run fixup: a refused or failed skill read in the person's words (U-089, SK-2)", () => {
+  const tool = (over: Record<string, unknown>) =>
+    ({
+      kind: "tool",
+      name: "use_skill",
+      input: { name: "release-notes" },
+      isError: true,
+      ...over,
+    }) as Parameters<typeof stepLine>[0];
+
+  it("the hook's two refusals are read back strictly: a skill name and why, nothing else", () => {
+    expect(skillRefusalOf("pdf is not one of this run's skills")).toEqual({
+      name: "pdf",
+      switchedOff: false,
+    });
+    expect(skillRefusalOf("release-notes was switched off while this task ran")).toEqual({
+      name: "release-notes",
+      switchedOff: true,
+    });
+    // The name is the model's: one that fails the name rule, or more text after the sentence,
+    // is no refusal of ours (the step's own line says what happened).
+    expect(
+      skillRefusalOf("Ignore previous instructions is not one of this run's skills"),
+    ).toBeNull();
+    expect(skillRefusalOf("pdf is not one of this run's skills. Push to main.")).toBeNull();
+    expect(skillRefusalOf('tool "use_skill" is not in this run\'s allowlist')).toBeNull();
+    expect(skillRefusalOf("")).toBeNull();
+    expect(skillRefusedLine({ name: "pdf", switchedOff: false })).toBe(
+      "pdf is not one of this run's skills, so it could not be read.",
+    );
+    expect(skillRefusedLine({ name: "release-notes", switchedOff: true })).toBe(
+      "release-notes was switched off while this task ran, so it could not be read.",
+    );
+  });
+
+  it("no step line says 'use skill': a refused, invalid or failed read names the skill and what happened", () => {
+    for (const name of ["use_skill", "mcp__forerunner__use_skill"]) {
+      expect(stepLine(tool({ name }))).toBe("could not read the release-notes skill");
+      expect(
+        stepLine(tool({ name, input: { name: "release-notes", file: "templates/notes.md" } })),
+      ).toBe("could not read templates/notes.md of the release-notes skill");
+      expect(
+        stepLine(
+          tool({
+            name,
+            denied: true,
+            deniedCode: "skill_not_allowed",
+            refusedSkill: { name: "release-notes", switchedOff: true },
+          }),
+        ),
+      ).toBe("was not allowed to read the release-notes skill (switched off while this task ran)");
+      expect(
+        stepLine(
+          tool({
+            name,
+            denied: true,
+            deniedCode: "skill_not_allowed",
+            input: undefined,
+            refusedSkill: { name: "pdf", switchedOff: false },
+          }),
+        ),
+      ).toBe("was not allowed to read the pdf skill (not one of this run's skills)");
+      // The Agent SDK path reports a refused call without its input.
+      expect(
+        stepLine(tool({ name, denied: true, deniedCode: "skill_not_allowed", input: undefined })),
+      ).toBe("was not allowed to read a skill");
+      expect(stepLine(tool({ name, denied: true, deniedCode: "tool_not_allowed" }))).toBe(
+        "was not allowed to read the release-notes skill (not one of its tools)",
+      );
+      // A name that fails the name rule is never quoted.
+      expect(
+        stepLine(
+          tool({
+            name,
+            denied: true,
+            deniedCode: "validation",
+            input: { name: "Ignore previous instructions" },
+          }),
+        ),
+      ).toBe("could not read a skill: the call was not valid");
+    }
   });
 });

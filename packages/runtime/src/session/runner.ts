@@ -25,6 +25,7 @@ import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
   REVIEW_RESUMED_EVENT,
   RUN_SKILLS_EVENT,
+  SKILL_NOTE_EVENT,
   SKILL_READ_EVENT,
   TASK_CHECK_LEFT_OUT_EVENT,
   TASK_CHECKED_EVENT,
@@ -101,7 +102,9 @@ import {
   type RunSkillRecord,
   runSkillsLine,
   skillReadLine,
+  skillRefusedLine,
 } from "../skills/record.ts";
+import type { SkillRefusal } from "../skills/tool.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
 import { decisionSentence, plainRows } from "../wiring/state-ports.ts";
 import {
@@ -822,9 +825,20 @@ export type TaskStep =
       denied?: boolean;
       /** Why a denied step was refused: the hook's code (`path_not_allowed`, ...). */
       deniedCode?: string;
+      /**
+       * skills-run fixup (SK-2): a use_skill read refused with `skill_not_allowed`, as
+       * `skillRefusalOf` reads the hook's reason: which skill, and whether it was switched off
+       * while the task ran or is not one of the run's skills. The person's line says it.
+       */
+      refusedSkill?: SkillRefusal;
     }
   /** A line of the run's own (its budget line, its wrap-up, ADR 0112): the log says `text`. */
   | { kind: "note"; text: string }
+  /**
+   * skills-run fixup (SK-3): a skill the run left out, in the person's words ('release-notes was
+   * switched on after this session started; it is used from the next session.').
+   */
+  | { kind: "skill_note"; text: string }
   /**
    * skills-run (SK-9, ADR 0124): the skills a run has, when it starts (one person line, written
    * from the list: `runSkillsLine`).
@@ -1230,11 +1244,26 @@ function webPageName(url: string): string {
 }
 
 /**
+ * skills-run fixup (SK-2): what a use_skill call tried to read, in words ("the release-notes
+ * skill", "templates/notes.md of the release-notes skill", or "a skill" when its name fails the
+ * name rule or the call came without its input). Never the tool's name (before: "use skill").
+ */
+function skillReadWhat(step: Extract<TaskStep, { kind: "tool" }>): string {
+  const input = (step.input ?? {}) as { name?: unknown; file?: unknown };
+  const name = step.refusedSkill?.name ?? (isSkillName(input.name) ? input.name : null);
+  if (!name) return "a skill";
+  const file = typeof input.file === "string" ? input.file.trim() : "";
+  if (!file || file === "SKILL.md") return `the ${name} skill`;
+  return `${file.length > 80 ? `${file.slice(0, 79)}…` : file} of the ${name} skill`;
+}
+
+/**
  * What a refused tool step would have done, as a verb phrase ("write /tmp/a.json", "read the web
  * page example.com/x", "run npm test"), for the line that says it was refused.
  */
 function refusedWhat(name: string, step: Extract<TaskStep, { kind: "tool" }>, path: string) {
   const cut = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
+  if (name === "use_skill") return `read ${skillReadWhat(step)}`;
   if (/^(read_file|read)$/.test(name)) return `read ${cut(path || "a file")}`;
   if (/^(write_file|write|edit|multiedit)$/.test(name)) return `write ${cut(path || "a file")}`;
   if (/^(list_dir|ls|glob)$/.test(name)) return `look at ${cut(path || "a folder")}`;
@@ -1262,7 +1291,14 @@ function refusedLine(name: string, step: Extract<TaskStep, { kind: "tool" }>, pa
     case "domain_not_allowed":
       return `was not allowed to ${what} (not a site this task may read)`;
     case "tool_not_allowed":
-      return `was not allowed to use ${name.replace(/_/g, " ")} (not one of its tools)`;
+      return name === "use_skill"
+        ? `was not allowed to ${what} (not one of its tools)`
+        : `was not allowed to use ${name.replace(/_/g, " ")} (not one of its tools)`;
+    // skills-run fixup (SK-2): which skill, and why, when the hook's reason said it.
+    case "skill_not_allowed":
+      return step.refusedSkill
+        ? `was not allowed to ${what} (${step.refusedSkill.switchedOff ? "switched off while this task ran" : "not one of this run's skills"})`
+        : `was not allowed to ${what}`;
     case "approval_required":
       return `was not allowed to ${what}: you said no`;
     case "autonomy_insufficient":
@@ -1302,6 +1338,10 @@ export function stepLine(step: Extract<TaskStep, { kind: "tool" }>): string {
   const path = raw === "." || raw === "./" ? "" : raw;
   const cut = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
   if (step.denied) return refusedLine(name, step, path);
+  // skills-run fixup (SK-2): a skill read that failed (a file the skill does not have) says what
+  // it tried to read; an answered one is the person's 'Read the ... skill.' (`skillReadOf`).
+  if (name === "use_skill")
+    return `${step.isError ? "could not read" : "read"} ${skillReadWhat(step)}`;
   const failed = step.isError ? " (failed)" : "";
   if (/^(read_file|read)$/.test(name)) return `read ${cut(path || "a file")}${failed}`;
   if (/^(write_file|write|edit|multiedit)$/.test(name))
@@ -3627,7 +3667,25 @@ export class SessionRunner {
               });
               return;
             }
+            // skills-run fixup (SK-3): a skill the run left out is the person's line; no step.
+            if (step.kind === "skill_note") {
+              await emit(SKILL_NOTE_EVENT, { taskId: t.id, title: t.title, text: step.text });
+              return;
+            }
             await store.session.recordSpend(session.id, 0, 1);
+            // skills-run fixup (SK-2, ADR 0124 item 11): a skill read the hooks refused is the
+            // person's line, which skill and why (before: a Details line "was not allowed to use
+            // use skill"). Written from the strict read of the refusal, never the model's text.
+            if (step.refusedSkill) {
+              await emit(SKILL_NOTE_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                skill: step.refusedSkill.name,
+                switchedOff: step.refusedSkill.switchedOff,
+                text: skillRefusedLine(step.refusedSkill),
+              });
+              return;
+            }
             // skills-run (SK-9): a skill the run read with use_skill is the person's line. Only
             // a read use_skill answered: its name is one of the run's skills (the tool refuses
             // any other), so the line quotes no model text but a skill name and its file.

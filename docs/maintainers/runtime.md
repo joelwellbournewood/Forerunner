@@ -7555,12 +7555,20 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   set in `RunSkillBook` for `use_skill`, puts it in the brief and in the child token's
   `allowedSkills`, adds `use_skill` to the run's tools only when the set is not empty, keeps the
   `skills` artifact on the Run row and writes `task.skills` ("Skills for this run: …") for the
-  session log; each left-out skill is one note line.
+  session log; each left-out skill is one `skill_note` step, the person's `task.skill_note`
+  line (skills-run fixup; before, a Details note with no full stop). A `tool_denied` with code
+  `skill_not_allowed` carries `refusedSkill` (`skillRefusalOf`, `skills/tool.ts`: exactly one of
+  `admit`'s two sentences around a name that passes the name rule, else nothing).
 - **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the
   project for any agent (`sessionSkills`); a skill switched on later waits for the next session
   (`skillAfterSessionLine`). A step that called `use_skill` successfully becomes a
   `task.skill_read` line ("Read the release-notes skill.", or a file of it; `skillReadOf` reads
-  `{name, file?}`).
+  `{name, file?}`). A refused read becomes a `task.skill_note` line, written from
+  `refusedSkill` (`skillRefusedLine`: "release-notes was switched off while this task ran, so
+  it could not be read." or "pdf is not one of this run's skills, so it could not be read."),
+  never from the model's text. `stepLine` words every other `use_skill` step by what it tried to
+  read ("could not read templates/notes.md of the release-notes skill", "was not allowed to read
+  a skill"); before, "was not allowed to use use skill" and "used use skill (failed)".
 - **Hooks** (`enforcement/hooks.ts`): `use_skill`'s `admit` runs with the other checks before
   the call; `skill_not_allowed` is refused and audited like any refusal.
 - **Drivers**: the loop driver offers `use_skill` from the registry; the SDK driver through the
@@ -7573,8 +7581,9 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   the listing beside the GitHub sections in every estimate, the plan figure, the start check and
   the plan card (`SkillCatalog.forPrice`); `RunTally.skills` takes the listing's tokens out of the
   samples. The person-facing start line carries the figure with the listing in it.
-- **Events** (`daemon/event-audience.ts`): `task.skills` and `task.skill_read` are the person's
-  lines; the UI's `session-steps.ts` shows a read as one of the task's steps.
+- **Events** (`daemon/event-audience.ts`): `task.skills`, `task.skill_read` and
+  `task.skill_note` (`SKILL_NOTE_EVENT`: a refused read, a left-out skill) are the person's
+  lines; the UI's `session-steps.ts` shows a read and a note as the task's steps.
 
 ### Small fixes in the daemon (U-077)
 

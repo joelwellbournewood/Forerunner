@@ -69,6 +69,14 @@ export const TASK_CHECK_LEFT_OUT_EVENT = "session.task_check_left_out";
  */
 export const RUN_SKILLS_EVENT = "task.skills";
 export const SKILL_READ_EVENT = "task.skill_read";
+/**
+ * skills-run fixup (SK-2, SK-3; ADR 0124 items 7 and 11): a skill a run could not use, said to the
+ * person: a read the hooks refused ('release-notes was switched off while this task ran, so it
+ * could not be read.'), and a skill the run left out ('release-notes was switched on after this
+ * session started; it is used from the next session.'). Before, both were Details lines, and a
+ * refused read said "was not allowed to use use skill".
+ */
+export const SKILL_NOTE_EVENT = "task.skill_note";
 
 /** The types a person reads by default; every other type is a detail. */
 export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -89,6 +97,7 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "task.started",
   RUN_SKILLS_EVENT,
   SKILL_READ_EVENT,
+  SKILL_NOTE_EVENT,
   "task.files",
   "task.finished",
   "task.retrying",

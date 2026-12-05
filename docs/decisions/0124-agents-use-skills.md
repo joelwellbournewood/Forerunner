@@ -138,3 +138,23 @@ each one to Anthropic's Skills API and its code-execution container.
 - **Wrapping a skill's text as untrusted data.** Rejected by the owner's words ("they're our
   repositories. So chill out"); the refusals in code hold either way, and a wrap would tell the
   model to ignore the instructions the person chose.
+
+## Amendment 2026-12-05: a refused or left-out skill is a line the person sees
+
+The first build told a refused `use_skill` read only in Details, and the task's card said "was
+not allowed to use use skill"; a skill left out of a run or switched on after the session
+started was a Details note too. Items 7, 11 and 13 now read:
+
+- A read the hooks refuse (item 11) is one person line in the session log and one step on the
+  task's card, in Forerunner's own words: "release-notes was switched off while this task ran, so
+  it could not be read." or "pdf is not one of this run's skills, so it could not be read." The
+  runner writes it (`task.skill_note`) from the refusal's code and the name read back strictly
+  from `admit`'s own sentence (`skillRefusalOf`: the name must pass the name rule and the reason
+  must be exactly one of the two sentences), never from the model's text; anything else stays
+  "was not allowed to read a skill" in Details.
+- A skill left out of a run (switched on after the session started, not on for the specialist
+  the task now goes to, shadowed by the repository's own skill, or over the run's limit) is the
+  same kind of person line: "release-notes was switched on after this session started; it is
+  used from the next session."
+- No step line names the tool: a read, a failed read and a refused read say what was read
+  ("could not read templates/notes.md of the release-notes skill").

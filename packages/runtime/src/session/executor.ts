@@ -118,8 +118,10 @@ import {
   runSkillsArtifact,
   runSkillsOf,
   type SkillEntry,
+  type SkillRefusal,
   skillClaim,
   skillNameOfClaim,
+  skillRefusalOf,
   USE_SKILL_TOOL,
 } from "../skills/index.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
@@ -542,7 +544,13 @@ export function skillNameRefusedLine(name: string): string {
 
 /** skills-run (SK-3): the session log's line for a skill switched on after the session began. */
 export function skillAfterSessionLine(name: string): string {
-  return `${name} was switched on after this session started; it is used from the next session`;
+  return `${name} was switched on after this session started; it is used from the next session.`;
+}
+
+/** skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours. */
+function refusedSkillOf(reason: string): { refusedSkill: SkillRefusal } | Record<string, never> {
+  const refusal = skillRefusalOf(reason);
+  return refusal ? { refusedSkill: refusal } : {};
 }
 
 /**
@@ -1510,7 +1518,8 @@ export class LoopTaskExecutor implements TaskExecutor {
     // left out, in the same words as the run's events.
     if (skillsArtifact.length)
       ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });
-    for (const line of runSkills.dropped) ctx.onStep?.({ kind: "note", text: line });
+    // skills-run fixup (SK-3): the person's lines, not Details (before: a `note`, a Details line).
+    for (const line of runSkills.dropped) ctx.onStep?.({ kind: "skill_note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once
     // the row's own figures are written (held until then, so they never overwrite it).
     const lateCost = lateRunCost(store, runId, this.logger);
@@ -1710,6 +1719,11 @@ export class LoopTaskExecutor implements TaskExecutor {
           denied: ev.type === "tool_denied",
           // L3-run-7: the step line says what was refused and why, from the hook's code.
           ...(ev.type === "tool_denied" ? { deniedCode: ev.code } : {}),
+          // skills-run fixup (SK-2): which skill a refused use_skill read asked for, and why,
+          // read strictly from the hook's reason (the person's line says it).
+          ...(ev.type === "tool_denied" && ev.code === "skill_not_allowed"
+            ? refusedSkillOf(ev.reason)
+            : {}),
         });
       }
     };
