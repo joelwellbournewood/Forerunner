@@ -14,6 +14,7 @@ import {
   RunSkillBook,
   readSkill,
   resolveRunSkills,
+  resolveRunSkillsFor,
   SKILL_SECRET_SHAPES,
   type SkillEntry,
   sessionSkills,
@@ -314,6 +315,32 @@ describe("skills-run, SK: Use in and a run's set (SK-1, SK-5)", () => {
     expect(retry.dropped.at(-1)?.line).toBe(
       "b is not switched on for the tester, which this task now goes to.",
     );
+    // W8j-sg-skillreadwait (ADR 0124 amendment "one read per run"): the same set from one call
+    // over the same entries, the planned coder's set taken from them first.
+    expect(
+      resolveRunSkillsFor(entries, {
+        projectId: "p1",
+        agent: "tester",
+        agentLabel: "the tester",
+        planned: "coder",
+      }),
+    ).toEqual(retry);
+    expect(
+      resolveRunSkillsFor(entries, {
+        projectId: "p1",
+        agent: "coder",
+        agentLabel: "Coder",
+        planned: null,
+      }),
+    ).toEqual(coder);
+    expect(
+      resolveRunSkillsFor(entries, {
+        projectId: "p1",
+        agent: "coder",
+        agentLabel: "Coder",
+        planned: "coder",
+      }),
+    ).toEqual(coder);
     const many = Array.from({ length: 22 }, (_, i) =>
       entry({ name: `s${String(i).padStart(2, "0")}` }),
     );

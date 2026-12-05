@@ -158,3 +158,29 @@ started was a Details note too. Items 7, 11 and 13 now read:
   used from the next session."
 - No step line names the tool: a read, a failed read and a refused read say what was read
   ("could not read templates/notes.md of the release-notes skill").
+
+## Amendment 2026-12-05: one read per run
+
+A run whose task another specialist now runs than the one it was planned for (the retry
+ladder's stand-in, a web hand-over) read the project's skills twice at its start, one read after
+the other: once for the planned specialist's set and once for the set of the one that runs. Each
+read is a repository read on GitHub and a `git fetch --prune origin` in this computer's copy
+under the copy's lock (the lock the docs' session end also waits for), for the same head. A
+Windows CI run (47493468618) that timed out a docs session-end case had this in question; that
+case runs no skill read and makes the same git work before and after skills-run, so it was not
+the cause (runner load: its sibling case with the same pull-request work also ran about four
+times its usual time in that run), but the second read was work the person waited for at a
+run's start for nothing.
+
+Items 5 and 8 now read, for a run's start: the project's skills are read once, at the default
+branch's current head (one fetch first, cached by the head commit, as before), and both the
+planned specialist's set and the set of the one that runs come from that one read
+(`resolveRunSkillsFor`, `session/executor.ts` `skillsForRun`). What is read, when, and from
+which branch is unchanged: a merge made after the session started is still listed at the next
+run's start. The test `packages/runtime/test/skills-read-once.test.ts` counts, for a ladder run,
+one read of the skills, one fetch in the copy and no more repository reads on GitHub than a run
+by its planned specialist makes (before: two reads, two fetches).
+
+Still open (W8j-sg-skillreadwait): when GitHub does not answer, the run's start waits for the
+repository read and the fetch to fail before it uses the copy's last fetch, and the session log
+does not say so; neither the wait with GitHub held nor a shorter wait has been measured or built.

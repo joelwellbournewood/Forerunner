@@ -299,6 +299,40 @@ export function resolveRunSkills(
 }
 
 /**
+ * A run's set from one read of the project's skills (ADR 0124 amendment "one read per run",
+ * W8j-sg-skillreadwait): for a task another specialist now runs than the one it was planned for,
+ * the planned specialist's set and then those of its skills on for the one that runs, from the
+ * same entries; otherwise `resolveRunSkills` for the one that runs.
+ */
+export function resolveRunSkillsFor(
+  entries: readonly SkillEntry[],
+  input: {
+    projectId: string | null;
+    agent: string;
+    /** The agent's words in a drop line ("the tester"). */
+    agentLabel: string;
+    /** The specialist the task was planned for, when another one now runs it; else null. */
+    planned: string | null;
+  },
+): RunSkillsResult {
+  const declared =
+    input.planned !== null && input.planned !== input.agent
+      ? resolveRunSkills(entries, {
+          projectId: input.projectId,
+          agent: input.planned,
+          agentLabel: input.planned,
+          declared: null,
+        }).skills.map((s) => s.name)
+      : null;
+  return resolveRunSkills(entries, {
+    projectId: input.projectId,
+    agent: input.agent,
+    agentLabel: input.agentLabel,
+    declared,
+  });
+}
+
+/**
  * The session token's set (ADR 0124): every usable skill switched on in this project for any
  * agent, the project manager's authority to delegate (not its own use).
  */

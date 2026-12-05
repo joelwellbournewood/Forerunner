@@ -397,6 +397,7 @@ import {
   RepoSkills,
   RunSkillBook,
   resolveRunSkills,
+  resolveRunSkillsFor,
   SkillCatalog,
   sessionSkills,
   skillClaim,
@@ -3106,11 +3107,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       pricingTable: () => pricingTable,
       // A run's result names amounts in CHF (design §5 rule 7; live walk 2, B2).
       chfPerUsd,
-      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project and
-      // specialist; use_skill reads them from the book.
+      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project once at its
+      // start (both specialists' sets when another one now runs the task: amendment "one read
+      // per run"); use_skill reads them from the book.
       skills: {
         forRun: async (input) =>
-          resolveRunSkills(
+          resolveRunSkillsFor(
             input.projectId
               ? await skillCatalog
                   .forProject(input.projectId)

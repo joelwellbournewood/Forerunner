@@ -7563,15 +7563,17 @@ data.
 
 The module and the panel are in extensions.md "Skills". What the runtime does with them:
 
-- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start (the
-  `skills` port's `forRun`: the specialist that runs the task, only the planned specialist's
-  skills that are also on for it when another runs it, then only names the session token
-  holds), refuses the run when a name fails the name rule (`skillNameRefusedLine`), books the
-  set in `RunSkillBook` for `use_skill`, puts it in the brief and in the child token's
-  `allowedSkills`, adds `use_skill` to the run's tools only when the set is not empty, keeps the
-  `skills` artifact on the Run row and writes `task.skills` ("Skills for this run: …") for the
-  session log; each left-out skill is one `skill_note` step, the person's `task.skill_note`
-  line (skills-run fixup; before, a Details note with no full stop). A `tool_denied` with code
+- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start with one
+  call of the `skills` port's `forRun` (the specialist that runs the task and, when another runs
+  it, the `planned` one: only the planned specialist's skills that are also on for it, from the
+  same read, so a ladder run fetches the copy once; ADR 0124 amendment "one read per run"), then
+  only names the session token holds, refuses the run when a name fails the name rule
+  (`skillNameRefusedLine`), books the set in `RunSkillBook` for `use_skill`, puts it in the
+  brief and in the child token's `allowedSkills`, adds `use_skill` to the run's tools only when
+  the set is not empty, keeps the `skills` artifact on the Run row and writes `task.skills`
+  ("Skills for this run: …") for the session log; each left-out skill is one `skill_note` step,
+  the person's `task.skill_note` line (skills-run fixup; before, a Details note with no full
+  stop). A `tool_denied` with code
   `skill_not_allowed` carries `refusedSkill` (`skillRefusalOf`, `skills/tool.ts`: exactly one of
   `admit`'s two sentences around a name that passes the name rule, else nothing).
 - **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the
