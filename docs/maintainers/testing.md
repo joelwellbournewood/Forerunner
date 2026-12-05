@@ -4124,3 +4124,16 @@ task, status words and log length, and its waiting starts), fails after 45 s wit
 90 s in all, and then first ends what runs (`endWhatRuns`) and says what it saw. The case gives
 itself 120 s. A wait for a Start's whole work uses this, not a fixed bound: how long that work
 takes depends on what earlier cases left and on the runner.
+
+The plan-figure case "after three samples of a kind at half the guess ..." (W8j-sg-planfigrace)
+had the same kind of wait. It stopped only sessions that read 'running' and then waited with
+`eventually(..., 30_000)`, 6000 fixed polls. Approve and start answers once the scheduler took
+the start, and since the skills-run merge the run reads the project's skill claims before it
+writes the session row, so the case's read found the session 'planned', stopped nothing and
+waited for the session's whole run: 3.2 s at 54776bf5 and 30.8 s on the merge on Linux; on the
+Windows runner 3.6 s at 54776bf5, then 35.4 s and 34.0 s on 38a13a69 (both attempts). With the
+slow `git` above it took 37.0 to 37.2 s, its wait 33.8 and 33.9 s, 5369 and 5523 of the 6000
+polls. The case now gives Stop now to every session of its project in planned, running or paused
+(as `endWhatRuns` does) and waits with `untilAgentFree`: the stop reaches the session (it ends
+'killed', "Stopped by you"), the wait takes under 0.1 s and the case 3.2 to 3.3 s, with or without
+the slow `git` (10 runs each).
