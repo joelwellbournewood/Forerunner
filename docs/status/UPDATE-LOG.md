@@ -343,34 +343,56 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   one connect to its port succeeds, every 150 ms. A server that opens its port and then crashes
   at once is seen either way, by when that connect lands. When it landed in between, the calls
   got no answer and the first problem, the one the finding names, was "GET /health did not
-  answer"; the crash was only a later line, and on Windows not even that: the guard reports the
-  server's stop and only then ends (after a `taskkill`), and the driver read the report when the
-  guard had ended, 100 ms after the calls, so it missed the stop. On Linux the moment is about a
-  millisecond and the connects never landed in it (0 of 300 runs under load); a crash 100 ms
-  after listening was seen as listening in 13 of 60 runs, and with the guard's end delayed by
-  500 ms the driver at aea8f536 lost the stop in 20 of 20. In the same function: a server the
-  try stopped after its 15 s read "it stopped before it listened (exit SIGKILL)" (exit 1 on
-  Windows), a problem that sent the task back for a stop the try made, and a file that ends at
-  once with exit 0 read "did not listen on a port within 15 s".
+  answer"; the crash was only a later line, or not even that when the guard ended late: the
+  guard reports the server's stop and only then ends (on Windows after a `taskkill`), and the
+  driver read the report when the guard had ended, 100 ms after the calls, so it could miss the
+  stop. That this is what happened on Windows is inferred, not measured there (no Windows
+  machine was at hand): the run read two findings, neither the stop, in 1466 ms for both
+  reviews, so its calls failed at once rather than after their 5 s, which leaves a connect that
+  landed in between; and on Linux the driver at aea8f536 reads just that for this fixture once a
+  dying server keeps its port open 300 ms and the guard's end is delayed 500 ms (10 of 10 tries
+  read only "GET /health did not answer"; with the guard's delay alone, 10 of 10 read "it
+  stopped before it listened"). On Linux the moment is about a millisecond and the connects
+  never landed in it (0 of 300 runs under load); a crash 100 ms after listening was seen as
+  listening in 13 of 60 runs, and with the guard's end delayed by 500 ms the driver at aea8f536
+  lost the stop in 20 of 20. In the same function: a server the try stopped after its 15 s read
+  "it stopped before it listened (exit SIGKILL)" (exit 1 on Windows), a problem that sent the
+  task back for a stop the try made, and a file that ends at once with exit 0 read "did not
+  listen on a port within 15 s".
 - **Fix:** the driver reads the guard's report as soon as it is written and, after a call that
   got no answer, waits up to 2 s for it (`SERVER_STOP_MS`). A stop after it listened is the
   first problem, with its exit code and error line: "it stopped after it listened, before it
   answered a call (exit 1): Error: config.json is missing", or "it stopped while it was being
   called" once a call was answered; the unanswered calls follow it, and the note on a server
-  nobody asked to run names it too. The try's own stop is no exit of the server's: it reads "did
-  not listen on a port within 15 s", not held against the task; an exit 0 without listening
-  reads "it ended (exit 0) without listening on a port".
+  nobody asked to run names it too. A server that throws in the same turn as it listens, as the
+  CI case did, is open only while it dies, so which of the two stops it reads still depends on
+  when the connect lands: "it stopped before it listened (exit 1): Error: config.json is
+  missing" or "it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing"; both name the crash and its error line. The try's own stop is no exit
+  of the server's: it reads "did not listen on a port within 15 s", not held against the task;
+  an exit 0 without listening reads "it ended (exit 0) without listening on a port".
 - **Tests:** `runtime/test/verification.test.ts`: servers that listen and then crash at a
   certain moment (on the try's connect, on the first request, on the second route, and one
   nobody asked to run) read the crash in the finding and in "See what was checked"; all four
   failed before the fix. The "crashes when it starts" case now throws before it listens, as it
-  says. `runtime/test/try-run.test.ts`: a server that never listens and one that ends with exit
-  0; both failed before the fix.
-- **Check in the app:** give a task a server.js that listens and then throws "config.json is
-  missing" (or crashes on its first request), with "GET /health answers 200" as a criterion: the
-  task is sent back and its finding reads "Tried node server.js: it stopped after it listened,
-  before it answered a call (exit 1): Error: config.json is missing"; **See what was checked**
-  shows the call with no answer under it.
+  says, and the CI failure's own fixture (listen, then throw in the same turn) has a case of its
+  own that accepts either stop, each ending "(exit 1): Error: config.json is missing", and
+  nothing else, so a finding of an unanswered call alone fails it: it passed 20 runs in a row,
+  and with the driver at aea8f536 under the delays above it failed 3 of 3 runs on the finding
+  "Tried node server.js: GET /health did not answer", a finding without the stop, as the CI
+  case's two findings were. `runtime/test/try-run.test.ts`: a server that never listens and one
+  that ends with exit 0; both failed before the fix. The check below's own server.js, run
+  through the try 10 times, read "it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing" then "GET /health did not answer" each time (and 5 of 5 under the
+  delays above).
+- **Check in the app:** give a task a server.js that listens and crashes on its first request,
+  `require("http").createServer(() => { throw new Error("config.json is missing"); }).listen(process.env.PORT);`,
+  with "GET /health answers 200" as a criterion: the task is sent back and its finding reads
+  "Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing"; **See what was checked** shows that it listened, the call to GET
+  /health with no answer, the error it printed, and the crash as the first problem with "GET
+  /health did not answer" under it. (A server.js that throws in the same turn as it listens is
+  not this check: it may read "it stopped before it listened (exit 1): …" instead.)
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-099 Your agents use the skills you switch on, per project and per agent
