@@ -489,8 +489,9 @@ describe("Skills group (U-089, SK-6)", () => {
     expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
     const row = within(project).getByTestId("skill");
     expect(row).toHaveTextContent("release-notes");
+    // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
     expect(within(row).getByTestId("skill-from")).toHaveTextContent(
-      "From this project's repository, at 1a2b3c4",
+      "From this project's repository, read 5 December 14:02",
     );
     expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
       "Used in: Atlas: every agent",
@@ -978,5 +979,65 @@ describe("skills-find, SK-24: the URL field refuses a skill folder address", () 
       "That is a skill folder: open Find skills and add anthropics/skills as a source.",
     );
     expect(postedCalls(harness, "/extensions")).toEqual([]);
+  });
+});
+
+/**
+ * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): a repository skill's row says when
+ * the project's list was read, never a commit id; while the repository cannot be read it says
+ * so, and a skill whose files this computer does not keep says why it cannot be used.
+ */
+describe("skills-find, W8j-skrv-panelcommit / W8j-skrv-restartnone: when the repository's list was read", () => {
+  const MISSING =
+    "Its files are not on this computer, and this project's repository cannot be read now.";
+
+  it("the row says when the list was read in the person's zone, and no commit id", async () => {
+    renderApp("/extensions");
+    const group = await screen.findByTestId("extensions-group-skill");
+    const row = await within(group).findByTestId("skill");
+    const from = within(row).getByTestId("skill-from");
+    expect(from).toHaveTextContent(/^From this project's repository, read 5 December 14:02$/);
+    expect(from).not.toHaveTextContent("1a2b3c4");
+  });
+
+  it("while the repository cannot be read, the rows say so; a skill whose files are not kept says why and has no switch", async () => {
+    const harness = createHarness();
+    const notes = harness.daemon.state.repoSkills[0];
+    if (!notes) throw new Error("no repository skill");
+    notes.unreachable = true;
+    harness.daemon.state.repoSkills.push({
+      projectId: "proj_atlas",
+      name: "check-links",
+      description: "",
+      version: notes.version,
+      enabled: true,
+      agents: "all",
+      problem: MISSING,
+      readAt: notes.readAt ?? null,
+      unreachable: true,
+    });
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await waitFor(() => expect(within(group).getAllByTestId("skill")).toHaveLength(2));
+    const rowOf = (name: string) => {
+      const row = within(group)
+        .getAllByTestId("skill")
+        .find((r) => r.dataset.skillKey === `repo:proj_atlas:${name}`);
+      if (!row) throw new Error(`no ${name} row`);
+      return row;
+    };
+    for (const name of ["release-notes", "check-links"])
+      expect(within(rowOf(name)).getByTestId("skill-from")).toHaveTextContent(
+        /^From this project's repository, read 5 December 14:02; it cannot be read now$/,
+      );
+    // The kept one stays on and usable; the one without its files says why, with no switch.
+    expect(within(rowOf("release-notes")).getByTestId("skill-toggle")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    const missing = rowOf("check-links");
+    expect(missing).toHaveAttribute("data-enabled", "false");
+    expect(within(missing).getByTestId("skill-problem")).toHaveTextContent(MISSING);
+    expect(within(missing).queryByTestId("skill-toggle")).toBeNull();
   });
 });

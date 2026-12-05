@@ -29,6 +29,18 @@ export interface SkillEntry {
   note: string | null;
   /** A fetched skill's source, in words; null for a repository skill. */
   source: string | null;
+  /**
+   * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): a repository skill's list was
+   * read at this time (ISO-8601 UTC), kept across a restart; absent for another skill.
+   */
+  readAt?: string | null;
+  /** skills-find (W8j-skrv-restartnone): the repository could not be read now (the last list). */
+  unreachable?: boolean;
+  /**
+   * skills-find (W8j-skrv-restartnone): a skill of the last list read whose files this computer
+   * does not keep, while the repository cannot be read: named, never loaded.
+   */
+  missing?: boolean;
 }
 
 export interface CatalogProject extends RepoSkillsProject {
@@ -48,6 +60,24 @@ export const REPO_KEY_PREFIX = "repo:";
 
 /** skills-find (W8j-skrv-repoauth): how long the skills list waits for one project's read. */
 export const LIST_WAIT_MS = 3_000;
+
+/**
+ * skills-find (W8j-skrv-restartnone): the row's problem for a skill of the last list read whose
+ * files this computer does not keep while the repository cannot be read.
+ */
+export const REPO_SKILL_MISSING =
+  "Its files are not on this computer, and this project's repository cannot be read now.";
+
+/**
+ * skills-find (W8j-skrv-restartnone): the session log's one sentence when a run lacks skills
+ * the project's repository lists because it cannot be read and this computer does not keep
+ * their files: "release-notes and check-links are not in this run: this project's repository
+ * cannot be read now, and this computer does not keep their files."
+ */
+export function repoSkillsMissingLine(names: readonly string[]): string {
+  const one = names.length === 1;
+  return `${joinNames(names)} ${one ? "is" : "are"} not in this run: this project's repository cannot be read now, and this computer does not keep ${one ? "its" : "their"} files.`;
+}
 
 const EMPTY_VIEW: RepoSkillsView = {
   origin: null,
@@ -199,6 +229,28 @@ export class SkillCatalog {
         problem: null,
         note: secretLeftOutLine(s.skill.leftOut),
         source: null,
+        ...this.readOf(view),
+      });
+    }
+    // skills-find (W8j-skrv-restartnone): named, never loaded; a run that would have it says so.
+    for (const name of view.missing ?? []) {
+      const choice = repoSkillChoice(project.settings, name);
+      out.push({
+        key: repoSkillKey(project.id, name),
+        name,
+        description: "",
+        version: view.commit ?? "",
+        origin: "repository",
+        projectId: project.id,
+        enabled: choice.enabled,
+        uses: [{ project: project.id, agents: choice.agents }],
+        folder: null,
+        files: [],
+        problem: REPO_SKILL_MISSING,
+        note: null,
+        source: null,
+        ...this.readOf(view),
+        missing: true,
       });
     }
     for (const p of view.problems) {
@@ -217,9 +269,16 @@ export class SkillCatalog {
         problem: p.problem,
         note: null,
         source: null,
+        ...this.readOf(view),
       });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** When a repository's list was read, and whether it could be read now (the row's words). */
+  private readOf(view: RepoSkillsView): Pick<SkillEntry, "readAt" | "unreachable"> {
+    if (view.origin !== "repository") return {};
+    return { readAt: view.readAt ?? null, unreachable: view.unreachable === true };
   }
 
   private async fetchedEntries(): Promise<SkillEntry[]> {
@@ -316,9 +375,29 @@ export function resolveRunSkills(
     });
   }
   let chosen = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  // skills-find (W8j-skrv-restartnone): the repository's skills this run would have had, whose
+  // files are not on this computer while it cannot be read: one sentence names them and why.
+  const declaredSet = input.declared === null ? null : new Set(input.declared);
+  const missing = [
+    ...new Set(
+      entries
+        .filter(
+          (e) =>
+            e.missing === true &&
+            e.enabled &&
+            !byName.has(e.name) &&
+            usesCover(e.uses, input.projectId, input.agent) &&
+            (declaredSet === null || declaredSet.has(e.name)),
+        )
+        .map((e) => e.name),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  if (missing.length > 0)
+    dropped.push({ name: missing.join(","), line: repoSkillsMissingLine(missing) });
   if (input.declared !== null) {
     const declared = new Set(input.declared);
     for (const name of input.declared) {
+      if (missing.includes(name)) continue;
       if (!byName.has(name)) {
         dropped.push({
           name,

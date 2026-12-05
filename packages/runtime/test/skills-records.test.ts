@@ -26,8 +26,8 @@ import {
  * - the session's start line for the task names that same figure;
  * - the run's Run row keeps a and b with their versions and where they came from, and the
  *   listing's tokens;
- * - the session log says 'Skills for this run: a (this project's folder), b (this project's
- *   folder).' and 'Read the a skill.' as person lines, and says the same after a restart.
+ * - the session log says 'Skills for this run, from this project's folder: a, b.' and 'Read the
+ *   a skill.' as person lines, and says the same after a restart.
  */
 const REGISTRY = join(process.cwd(), "evals", "registry");
 const homes: string[] = [];
@@ -200,8 +200,8 @@ describe("skills-run, wave 8: a run's skills on its Run row, in the session log 
     });
 
     // The session log says which skills the run had and the skill it read, as person lines.
-    const SKILLS_LINE =
-      "Skills for this run: a (this project's folder), b (this project's folder).";
+    // skills-find (W8j-skrv-runlinelong): the place is said once for its skills.
+    const SKILLS_LINE = "Skills for this run, from this project's folder: a, b.";
     const READ_LINE = "Read the a skill.";
     const personLines = async (call: typeof first.call) => {
       const r = await call<Line[]>(`/sessions/${result.sessionId}/events`);

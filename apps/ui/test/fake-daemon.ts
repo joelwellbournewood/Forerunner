@@ -7804,6 +7804,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         problem: r.problem,
         note: null,
         source: null,
+        // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit.
+        readAt: r.readAt ?? null,
+        unreachable: r.unreachable === true,
       }));
     const fetched = state.extensions
       .filter((e) => e.kind === "skill")
@@ -7826,7 +7829,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/skills", (c) => {
     const ctx = skillsContext();
     return c.json({
-      skills: skillEntries().map((e) => skillView(e, ctx.projectName, ctx.choices)),
+      skills: skillEntries().map((e) =>
+        skillView(e, ctx.projectName, ctx.choices, "Europe/Zurich"),
+      ),
       agents: ctx.choices,
       projects: ctx.projects,
     });
@@ -7849,7 +7854,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const after = skillOf(key);
     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
     emit("extension.changed", { type: "skills.uses", id: key, name: entry.name });
-    return c.json(skillView(after, ctx.projectName, ctx.choices));
+    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
   });
   app.post("/skills/:key/toggle", async (c) => {
     const key = c.req.param("key");
@@ -7880,7 +7885,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       id: key,
       name: entry.name,
     });
-    return c.json(skillView(after, ctx.projectName, ctx.choices));
+    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
   });
   // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): trusted sources, search, Fetch,
   // updates and removal, as the daemon's createSkillsRoutes answers (its words from find-words.ts).
@@ -8041,7 +8046,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     emit("extension.changed", { type: taken ? "skills.replace" : "skills.fetch", id: row.id });
     const after = skillOf(row.id);
     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
-    return c.json(skillView(after, ctx.projectName, ctx.choices), taken ? 200 : 201);
+    return c.json(
+      skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"),
+      taken ? 200 : 201,
+    );
   });
   const skillUpdatesNow = () =>
     fetchedSkills().flatMap((e) => {
@@ -8079,7 +8087,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const ctx = skillsContext();
     const after = skillOf(key);
     if (!after) return errorBody(c, 404, "not_found", "That skill is not here any more.");
-    return c.json(skillView(after, ctx.projectName, ctx.choices));
+    return c.json(skillView(after, ctx.projectName, ctx.choices, "Europe/Zurich"));
   });
   app.delete("/skills/:key", (c) => {
     const key = c.req.param("key");

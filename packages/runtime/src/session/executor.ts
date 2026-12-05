@@ -545,11 +545,19 @@ function specialistWords(name: string): string {
 
 /**
  * skills-run (SK-3): the task log's line when one of a run's skills fails the name rule (a
- * tampered row); the run does not start. The name is quoted, cut at 80 characters, as data.
+ * tampered row); the run does not start. skills-find (W8j-skrv-tampered): it is the task's stop
+ * reason and the Inbox card's body, so its first sentence says which skill, what is wrong and
+ * what to do, within the task row's 200 characters. The name is quoted, cut at 40 characters,
+ * as data; a stop inside it never ends the sentence (". " loses its space).
  */
 export function skillNameRefusedLine(name: string): string {
-  const shown = JSON.stringify(name.slice(0, 80));
-  return `This task did not start: one of its skills is named ${shown}, which is not a skill name (lowercase letters, digits and hyphens).`;
+  const shown = JSON.stringify(
+    name
+      .replace(/\s+/g, " ")
+      .replace(/([.!?]) /g, "$1")
+      .slice(0, 40),
+  );
+  return `This task did not start: the skill ${shown} has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.`;
 }
 
 /** skills-run (SK-3): the session log's line for a skill switched on after the session began. */
@@ -1523,8 +1531,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       ...(choice.pick ? { sourceKind: choice.pick.source.kind } : {}),
       ...(switched ? { switched, continues } : {}),
     });
-    // skills-run (SK-9): the session log says which skills this run has ('Skills for this run:
-    // release-notes (this project's repository, 1a2b3c4).'), after its start line, and each skill
+    // skills-run (SK-9): the session log says which skills this run has ('Skills for this run,
+    // from this project's repository at 1a2b3c4: release-notes.'), after its start line, and each skill
     // left out, in the same words as the run's events.
     if (skillsArtifact.length)
       ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });

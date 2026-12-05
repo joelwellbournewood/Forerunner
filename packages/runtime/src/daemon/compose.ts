@@ -1288,6 +1288,8 @@ export interface RuntimeApp {
     readForPrice(projectId: string): Promise<void>;
     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
     library: SkillLibrary;
+    /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
+    timeZone(): Promise<string | undefined>;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -7928,6 +7930,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       tokens: (task) => skillTokensNow(task),
       readForPrice: (projectId) => skillsReadForPrice(projectId),
       library: skillLibrary,
+      timeZone: zoneNow,
     },
     commands,
     voice,

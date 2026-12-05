@@ -81,6 +81,8 @@ export interface SkillsRoutesDeps {
    * in a daemon built without a data folder: those routes answer 404.
    */
   library?: SkillLibrary;
+  /** skills-find (W8j-skrv-panelcommit): the person's time zone, for "read 5 December 14:02". */
+  timeZone?: () => Promise<string | undefined>;
 }
 
 const logger = log("skills:routes");
@@ -134,7 +136,8 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
     const projects = await deps.projects.list();
     const names = new Map(projects.map((p) => [p.id, p.name] as const));
     const choices = agentChoices(deps.specialists());
-    return { projects, projectName: (id: string) => names.get(id) ?? null, choices };
+    const zone = await deps.timeZone?.().catch(() => undefined);
+    return { projects, projectName: (id: string) => names.get(id) ?? null, choices, zone };
   };
 
   const entryOf = async (key: string): Promise<SkillEntry> => {
@@ -165,7 +168,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
     const ctx = await context();
     const { entries } = await deps.catalog.all();
     const view: SkillsView = {
-      skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices)),
+      skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices, ctx.zone)),
       agents: ctx.choices,
       projects: ctx.projects.map((p) => ({ id: p.id, name: p.name })),
     };
@@ -194,7 +197,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
       });
     }
     const after = await entryOf(key);
-    const view = skillView(after, ctx.projectName, ctx.choices);
+    const view = skillView(after, ctx.projectName, ctx.choices, ctx.zone);
     await deps.audit(
       "skills.uses",
       { key, name: entry.name, uses },
@@ -225,7 +228,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
       await deps.extensions.toggle(row.id, enabled);
     }
     const after = await entryOf(key);
-    return c.json(skillView(after, ctx.projectName, ctx.choices));
+    return c.json(skillView(after, ctx.projectName, ctx.choices, ctx.zone));
   });
 
   // ----- skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05) -----------------------------
@@ -282,7 +285,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
       replace: input.replace === true,
     });
     const after = await entryOf(done.key);
-    const view = skillView(after, ctx.projectName, ctx.choices);
+    const view = skillView(after, ctx.projectName, ctx.choices, ctx.zone);
     await deps.audit(
       done.replaced ? "skills.replace" : "skills.fetch",
       { sourceId: input.sourceId, folder: input.folder, uses: input.uses },
@@ -295,7 +298,7 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
     const key = c.req.param("key");
     const ctx = await context();
     const done = await library().update(key);
-    const view = skillView(await entryOf(key), ctx.projectName, ctx.choices);
+    const view = skillView(await entryOf(key), ctx.projectName, ctx.choices, ctx.zone);
     await deps.audit("skills.update", { key, name: done.name }, `${done.name}: ${view.from}`);
     return c.json(view);
   });

@@ -783,6 +783,7 @@ export function createDaemonApp(
       },
       specialists: () => rt.skills.specialists(),
       library: rt.skills.library,
+      timeZone: () => rt.skills.timeZone(),
       audit: async (tool, input, result) => {
         await rt.store.auditLog.append({
           tool,

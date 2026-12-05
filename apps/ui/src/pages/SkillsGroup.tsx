@@ -10,11 +10,11 @@ import { useClient } from "../store/context.tsx";
 
 /**
  * skills-run (SK-6, ADR 0124): the Extensions panel's Skills group. A project's repository
- * skills are listed under the project ("From this project's repository, at 1a2b3c4"), each with
- * its switch, its "Used in" line in the daemon's words and a "Use in" editor (the agents) that
- * sends exactly the uses PUT /skills/:key/uses parses. A skill added from elsewhere keeps its
- * extension row (approval, switch, Remove) and gets the same "Used in" line and editor (the
- * projects and the agents) under it: `SkillUse`.
+ * skills are listed under the project ("From this project's repository, read 5 December
+ * 14:02"), each with its switch, its "Used in" line in the daemon's words and a "Use in" editor
+ * (the agents) that sends exactly the uses PUT /skills/:key/uses parses. A skill added from
+ * elsewhere keeps its extension row (approval, switch, Remove) and gets the same "Used in" line
+ * and editor (the projects and the agents) under it: `SkillUse`.
  */
 export function RepositorySkills({
   view,

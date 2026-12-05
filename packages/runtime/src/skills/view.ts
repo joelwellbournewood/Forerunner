@@ -1,4 +1,5 @@
 import type { SkillView } from "../daemon/api-types.ts";
+import { readAtWords } from "./find-words.ts";
 import type { SkillEntry } from "./resolve.ts";
 import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } from "./uses.ts";
 
@@ -8,10 +9,22 @@ import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } fr
  * here: the routes read the catalog, the fake its own state).
  */
 
-/** Where a skill comes from, in the row's words. */
-export function skillFromLine(entry: Pick<SkillEntry, "origin" | "version" | "source">): string {
-  if (entry.origin === "repository")
-    return `From this project's repository, at ${entry.version.slice(0, 7)}`;
+/**
+ * Where a skill comes from, in the row's words. skills-find (W8j-skrv-panelcommit,
+ * W8j-skrv-restartnone): a repository skill says when its list was read, never a commit id (the
+ * run's log line names the commit): "From this project's repository, read 5 December 14:02", and
+ * "...; it cannot be read now" while the list is the last one read.
+ */
+export function skillFromLine(
+  entry: Pick<SkillEntry, "origin" | "version" | "source" | "readAt" | "unreachable">,
+  timeZone?: string,
+): string {
+  if (entry.origin === "repository") {
+    const read = entry.readAt
+      ? `From this project's repository, read ${readAtWords(entry.readAt, timeZone)}`
+      : "From this project's repository";
+    return entry.unreachable ? `${read}; it cannot be read now` : read;
+  }
   if (entry.origin === "folder") return "From this project's folder";
   return entry.source
     ? `From ${entry.source}, version ${entry.version}`
@@ -31,12 +44,16 @@ export type SkillViewEntry = Pick<
   | "problem"
   | "note"
   | "source"
+  | "readAt"
+  | "unreachable"
 >;
 
 export function skillView(
   entry: SkillViewEntry,
   projectName: (id: string) => string | null,
   choices: readonly AgentChoice[],
+  /** The person's time zone, for when a repository's list was read. */
+  timeZone?: string,
 ): SkillView {
   return {
     key: entry.key,
@@ -54,7 +71,7 @@ export function skillView(
       agents: u.agents === ALL ? ALL : [...u.agents],
     })),
     usedIn: usedInLine(entry.uses, projectName, choices),
-    from: skillFromLine(entry),
+    from: skillFromLine(entry, timeZone),
     problem: entry.problem,
     note: entry.note,
   };

@@ -235,7 +235,9 @@ async function walk(page) {
   const a = await runTask(project.id, "Write the release notes in NOTES.md", "first", page);
   check(
     "the session log says the run's skills with the commit",
-    a.skillLines.includes(`Skills for this run: ${SKILL} (this project's repository, ${sha}).`),
+    a.skillLines.includes(
+      `Skills for this run, from this project's repository at ${sha}: ${SKILL}.`,
+    ),
     JSON.stringify(a.skillLines),
   );
   check(

@@ -4146,7 +4146,7 @@ export const SkillView = z.object({
   uses: z.array(SkillUseView),
   /** "Invoices: every agent but the critic"; "All projects: Coder and the critic". */
   usedIn: z.string(),
-  /** Where it comes from, in words: "From this project's repository, at 1a2b3c4". */
+  /** Where it comes from, in words: "From this project's repository, read 5 December 14:02". */
   from: z.string(),
   /** Why it cannot be used, in one sentence, or null. */
   problem: z.string().nullable(),

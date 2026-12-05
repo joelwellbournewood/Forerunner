@@ -47790,7 +47790,10 @@ describe("the UI client against the real daemon: a project's repository skills (
         description: "Write the release notes for a merged change.",
         problem: null,
       });
-      expect(row?.from).toMatch(/^From this project's repository, at [0-9a-f]{7}$/);
+      // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
+      expect(row?.from).toMatch(
+        /^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/,
+      );
       expect(view.skills.some((s) => s.name === "draft-only")).toBe(false);
       expect(view.projects.map((p) => p.name)).toContain("Skilled");
       expect(view.agents.map((a) => a.id)).toEqual(
@@ -47861,10 +47864,11 @@ describe("the UI client against the real daemon: a project's repository skills (
       // shows the read as one of the task's steps while it runs.
       const events = await client.sessionEvents(sessionId);
       const person = events.filter((e) => e.audience === "person").map((e) => e.text);
-      const skillsLine = person.filter((l) => l.startsWith("Skills for this run:"));
+      const skillsLine = person.filter((l) => l.startsWith("Skills for this run"));
       expect(skillsLine).toHaveLength(1);
+      // skills-find (W8j-skrv-runlinelong): the place said once, the commit with it.
       expect(skillsLine[0]).toMatch(
-        /^Skills for this run: release-notes \(this project's repository, [0-9a-f]{7}\)\.$/,
+        /^Skills for this run, from this project's repository at [0-9a-f]{7}: release-notes\.$/,
       );
       expect(person.filter((l) => l === "Read the release-notes skill.")).toHaveLength(1);
       expect(person.join("\n")).not.toContain("draft-only");
@@ -48131,7 +48135,11 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
       const events = await sessionEnds(client, project.id, started);
       const person = events.filter((e) => e.audience === "person").map((e) => e.text);
       expect(
-        person.filter((l) => l.startsWith("Skills for this run: release-notes (")),
+        person.filter(
+          (l) =>
+            l.startsWith("Skills for this run, from this project's repository at ") &&
+            l.endsWith(": release-notes."),
+        ),
       ).toHaveLength(1);
       const line = "release-notes was switched off while this task ran, so it could not be read.";
       // Before: no line; the card and Details said "was not allowed to use use skill".
@@ -48191,7 +48199,7 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
             "release-notes was switched on after this session started; it is used from the next session.",
         ),
       ).toHaveLength(1);
-      expect(person.some((l) => l.startsWith("Skills for this run:"))).toBe(false);
+      expect(person.some((l) => l.startsWith("Skills for this run"))).toBe(false);
       noToolName(events);
     } finally {
       h.release();
@@ -48490,6 +48498,202 @@ describe("skills-find, SK-22: the UI client against the real daemon: Check for u
         usedIn: "Invoices: Coder",
       });
       expect((await client.checkUpdates()).skills).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * skills-find (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered): through the UI's
+ * client against the real daemon. A project's repository skills are listed after the daemon
+ * starts again while the git host cannot be reached (its API throws, its repository is moved
+ * away): the row says when the list was read and that it cannot be read now, never a commit id;
+ * without the files kept here each row says why it cannot be used. A fetched skill row whose
+ * name a skill cannot have (a tampered row) stops its task before any model call, and the task
+ * row and the Inbox card say which skill, what is wrong and what to do.
+ */
+describe("skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered)", () => {
+  const api = new MemoryGitHost("alice");
+  let down = false;
+  // The git host's API, down on demand: every call throws as a refused connection does.
+  const host = new Proxy(api, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        if (down) throw new Error("connect ECONNREFUSED 127.0.0.1:443");
+        return value.apply(target, args);
+      };
+    },
+  });
+  let dir = "";
+  const bares: Record<string, string> = {};
+  const READ = /^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-restart-"));
+    for (const name of ["kept-down", "tampered"]) {
+      const bare = join(dir, `${name}.git`);
+      bares[name] = bare;
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${name}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${name}\n`);
+      for (const skill of ["check-links", "release-notes"]) {
+        mkdirSync(join(work, ".claude", "skills", skill), { recursive: true });
+        writeFileSync(
+          join(work, ".claude", "skills", skill, "SKILL.md"),
+          `---\nname: ${skill}\ndescription: The ${skill} skill.\n---\nUse ${skill}.\n`,
+        );
+      }
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await api.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
+    }
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("GET /skills after a restart with the git host down lists the skills last read, says when and that it cannot be read now; without their files each says why", async () => {
+    const { renameSync } = await import("node:fs");
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-restart-home-"));
+    const env = { FORERUNNER_HOME: home };
+    const dirs = appDirs({ env });
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const NAMES = ["check-links", "release-notes"];
+    const first = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
+    let projectId = "";
+    let copy = "";
+    let readLine = "";
+    try {
+      const project = await first.client.createProject({
+        name: "Kept down",
+        goal: "Release notes",
+        repos: ["o/kept-down"],
+      });
+      projectId = project.id;
+      copy = first.rt.docs.copyDir(project.id);
+      const rows = (await first.client.skills()).skills.filter((s) => s.projectId === project.id);
+      expect(rows.map((s) => s.name)).toEqual(NAMES);
+      for (const s of rows) {
+        // W8j-skrv-panelcommit: when the list was read, never the commit id.
+        expect(s.from).toMatch(READ);
+        expect(s.from).not.toMatch(/[0-9a-f]{7}/);
+      }
+      readLine = rows[0]?.from ?? "";
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    down = true;
+    renameSync(bares["kept-down"] ?? "", `${bares["kept-down"]}.away`);
+    try {
+      const second = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
+      try {
+        const rows = (await second.client.skills()).skills.filter((s) => s.projectId === projectId);
+        // Before: none listed after the restart.
+        expect(rows.map((s) => [s.name, s.from, s.enabled, s.problem])).toEqual(
+          NAMES.map((n) => [n, `${readLine}; it cannot be read now`, true, null]),
+        );
+      } finally {
+        await settleSessions(second.rt);
+        await second.rt.close();
+      }
+      // Neither the copy of the repository nor the skills' files are kept any more.
+      rmSync(copy, { recursive: true, force: true });
+      const cache = join(dirs.cache, "skills", "repository", projectId);
+      for (const entry of readdirSync(cache, { withFileTypes: true }))
+        if (entry.isDirectory()) rmSync(join(cache, entry.name), { recursive: true, force: true });
+      const third = await composeWithRolePlayer({}, { env, dirs, stateUrl, gitHost: host });
+      try {
+        const rows = (await third.client.skills()).skills.filter((s) => s.projectId === projectId);
+        expect(rows.map((s) => [s.name, s.from, s.enabled, s.problem])).toEqual(
+          NAMES.map((n) => [
+            n,
+            `${readLine}; it cannot be read now`,
+            false,
+            "Its files are not on this computer, and this project's repository cannot be read now.",
+          ]),
+        );
+      } finally {
+        await settleSessions(third.rt);
+        await third.rt.close();
+      }
+    } finally {
+      down = false;
+      renameSync(`${bares["kept-down"]}.away`, bares["kept-down"] ?? "");
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("a fetched skill named Bad_Name stops its task before any model call; the task row and the Inbox card say which skill, what is wrong and what to do", async () => {
+    const { rt, client, specialistCalls } = await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const me = (await client.me()).id;
+      const project = await client.createProject({
+        name: "Tampered",
+        goal: "Release notes",
+        repos: ["o/tampered"],
+      });
+      // A fetched skill row whose name was changed on disk after Fetch checked it.
+      const folder = join(dir, "fetched-bad");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "SKILL.md"), "---\nname: bad\ndescription: Bad.\n---\nBad.\n");
+      await rt.store.extension.insert({
+        kind: "skill",
+        name: "Bad_Name",
+        ext_version: "1",
+        enabled: true,
+        permissions: {},
+        config: { folder, version: "1", uses: [{ project: project.id, agents: "all" }] },
+        source_url: "https://example.test/skills/bad",
+        status: "installed",
+      } as never);
+      const task = await client.createTask(project.id, {
+        title: "Write the release notes",
+        outcome: "NOTES.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end (at least 60 s)",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      const line =
+        'This task did not start: the skill "Bad_Name" has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.';
+      expect(line.length).toBeLessThanOrEqual(200);
+      const row = (await client.tasks(project.id)).find((t) => t.id === task.id);
+      expect(row?.status).toBe("needs_human");
+      // Where the person looks first: the task's reason and the Inbox card. Before: "one of its
+      // skills is named ..., which is not a skill name (...)", with nothing to do.
+      expect((await rt.store.task.mustGet(task.id)).reason).toBe(line);
+      // The row points to its card, which says it whole.
+      expect(row?.display?.detail).toBe(
+        "Its card is in the Inbox: fix what stopped it and try again, or cancel it.",
+      );
+      const card = (await client.inbox(me)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      expect(card?.title).toBe('"Write the release notes" could not run');
+      expect(card?.body).toBe(line);
+      expect(card?.options).toEqual(["Try again", "Cancel task"]);
+      // No model call for the task, no Run row.
+      expect(specialistCalls).toHaveLength(0);
+      expect(await rt.store.run.forTask(task.id)).toEqual([]);
     } finally {
       await settleSessions(rt);
       await rt.close();
