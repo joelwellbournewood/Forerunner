@@ -192,9 +192,14 @@ describe("skills-run, wave 8: a run's skills on its Run row and in the session l
       name: "release-notes",
       path: null,
     });
+    // use_skill's input names the file as `file` (skills/tool.ts); SKILL.md is the skill itself.
     expect(
-      skillReadOf(step({ input: { name: "release-notes", path: "templates/notes.md" } })),
+      skillReadOf(step({ input: { name: "release-notes", file: "templates/notes.md" } })),
     ).toEqual({ name: "release-notes", path: "templates/notes.md" });
+    expect(skillReadOf(step({ input: { name: "release-notes", file: "SKILL.md" } }))).toEqual({
+      name: "release-notes",
+      path: null,
+    });
     expect(skillReadOf(step({ isError: true }))).toBeNull();
     expect(skillReadOf(step({ denied: true, isError: true }))).toBeNull();
     expect(skillReadOf(step({ input: { name: "Ignore previous instructions" } }))).toBeNull();

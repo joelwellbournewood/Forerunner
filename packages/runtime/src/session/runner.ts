@@ -1282,10 +1282,11 @@ export function skillReadOf(
   step: Extract<TaskStep, { kind: "tool" }>,
 ): { name: string; path: string | null } | null {
   if (!isUseSkillToolName(step.name) || step.denied || step.isError) return null;
-  const input = (step.input ?? {}) as { name?: unknown; path?: unknown };
+  // use_skill's input is {name, file?} (skills/tool.ts); SKILL.md itself is the skill.
+  const input = (step.input ?? {}) as { name?: unknown; file?: unknown };
   if (!isSkillName(input.name)) return null;
-  const path = typeof input.path === "string" && input.path.trim() ? input.path.trim() : null;
-  return { name: input.name, path };
+  const file = typeof input.file === "string" ? input.file.trim() : "";
+  return { name: input.name, path: file && file !== "SKILL.md" ? file : null };
 }
 
 /**
