@@ -2363,7 +2363,6 @@ export class LoopTaskExecutor implements TaskExecutor {
     return out;
   }
 
-  /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
   /**
    * skills-find (SK-8): copies a run's skills into its working folder when it may run commands
    * there, and gives use_skill's sentence for each. A copy that fails is a warning and the run
@@ -2410,6 +2409,7 @@ export class LoopTaskExecutor implements TaskExecutor {
     };
   }
 
+  /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
   private sdkDeps(): SdkExecutorDeps {
     if (!this.deps.sdk) {
       throw new ForerunnerError(
