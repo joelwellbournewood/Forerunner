@@ -3320,7 +3320,11 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   before it listened is: "it stopped after it listened, before it answered a call (exit 1):
   Error: config.json is missing", or "it stopped while it was being called" once a call was
   answered; the unanswered calls follow it (`verification.test.ts`, the listen-then-crash cases,
-  each with a crash whose moment is certain). A stopped review stops its try: `runTries` throws the
+  each with a crash whose moment is certain). A server that never listened says what happened: one that
+  ends with exit 0 (a file that only exports its app) "ended (exit 0) without listening on a
+  port", one the try stops after its 15 s "did not listen on a port within 15 s"; the try's own
+  stop is no exit of the server's (before, that read "it stopped before it listened (exit
+  SIGKILL)", exit 1 on Windows, and sent the task back), both `notTried` (`try-run.test.ts`). A stopped review stops its try: `runTries` throws the
   signal's reason instead of reporting "it exited with code null". `node` is the daemon's
   `process.execPath` in the process sandbox and `node` in the container. The evidence says where
   it ran: "in the task's Docker container, the network off", or for the process sandbox "on this

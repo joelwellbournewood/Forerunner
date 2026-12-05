@@ -294,6 +294,12 @@ async function tryServer(
         },
       };
     }
+    // It ended by itself (exit 0) without listening, as a file that only exports its app does:
+    // it was not given the time to listen, so the line does not say it was.
+    if (d.exit)
+      return {
+        notTried: `${s.target} was not tried: it ended (exit 0) without listening on a port, so its routes were not called`,
+      };
     return {
       notTried: `${s.target} was not tried: it was started but did not listen on a port within ${SERVER_START_MS / 1000} s, so its routes were not called`,
     };
@@ -731,9 +737,12 @@ async function main(cfg) {
     await sleep(150);
   }
   if (!listening) {
+    // Out of time: the try stops it, and that stop is no exit of its own (before, "it stopped
+    // before it listened (exit SIGKILL)", exit 1 on Windows, sent the task back for it).
+    const outOfTime = !exited && !said.exit && !spawnError;
     kill();
     for (let i = 0; i < 20 && !exited && !spawnError; i++) await sleep(50);
-    return done({ started: false, spawnError, exit: exited, log: shown() });
+    return done({ started: false, spawnError, exit: outOfTime ? null : said.exit || exited, log: shown() });
   }
   const calls = [];
   for (const path of cfg.routes) calls.push(Object.assign({ path }, await get(listening, path, cfg.callMs)));

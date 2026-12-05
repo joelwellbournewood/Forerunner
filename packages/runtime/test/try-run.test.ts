@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
 import { planTries, TRY_FOLDER } from "../src/loop/try-plan.ts";
-import { COMMAND_KEEPS_RUNNING_MS, runTries } from "../src/loop/try-run.ts";
+import { COMMAND_KEEPS_RUNNING_MS, runTries, SERVER_START_MS } from "../src/loop/try-run.ts";
 import { FakeSandbox } from "../src/sandbox/fake.ts";
 import { ProcessSandbox } from "../src/sandbox/process.ts";
 
@@ -187,6 +187,58 @@ describe("a try in the task's sandbox: what it leaves running, how it ends, what
       notTried: ["python9 app.py was not tried: python9 is not installed where the work is tried"],
     });
   }, 60_000);
+
+  // What a server that never listened did is said as it happened: one that ends by itself
+  // (exit 0: the file only exports its app) ended at once, and one the try stopped after its 15 s
+  // did not stop by itself. Before, the first read "did not listen on a port within 15 s" and the
+  // second "it stopped before it listened (exit SIGKILL)" (exit 1 on Windows, where taskkill ends
+  // it), a problem that sent the task back for an exit of the try's own making.
+  it.each([
+    [
+      "ends at once without listening (it only exports the app)",
+      'module.exports = require("http").createServer(() => {});\n',
+      "node app.js was not tried: it ended (exit 0) without listening on a port, so its routes were not called",
+    ],
+    [
+      "never listens and is stopped by the try",
+      "setInterval(() => {}, 1000);\n",
+      `node app.js was not tried: it was started but did not listen on a port within ${SERVER_START_MS / 1000} s, so its routes were not called`,
+    ],
+  ])(
+    "a server file that %s is not tried, and the line says what happened",
+    async (_what, code, line) => {
+      const root = dir("fr try no listen ");
+      writeFileSync(join(root, "app.js"), code);
+      const sandbox = await ProcessSandbox.create({
+        worktree: root,
+        limits: { timeoutMs: 120_000 },
+        network: { mode: "none" },
+      });
+      const out = await runTries(
+        {
+          commands: [],
+          servers: [
+            {
+              kind: "server",
+              target: "node app.js",
+              argv: ["node", "app.js"],
+              file: "app.js",
+              ports: [],
+              routes: [{ path: "/", documented: false }],
+              skippedRoutes: [],
+              source: "its code",
+              expected: true,
+            },
+          ],
+          notTried: [],
+        },
+        { sandbox, root, node: process.execPath },
+      );
+      await sandbox.destroy();
+      expect(out).toEqual({ tried: [], notTried: [line] });
+    },
+    60_000,
+  );
 
   it("a command the brief says keeps running (a watcher) is stopped after a few seconds, and that is no problem", async () => {
     const root = dir("fr try watch ");
