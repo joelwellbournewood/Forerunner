@@ -48282,3 +48282,139 @@ describe("skills-find, SK: the UI client against the real daemon: a skill that c
     }
   }, 120_000);
 });
+
+/**
+ * skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the Find skills routes through the
+ * UI client against the real daemon: the default source and Remove, Add with a folder inside,
+ * search, Fetch with uses (and its refusal of a name fetched already), Check for updates after
+ * the source changed, Update (uses kept) and Remove. The source is a repository on this computer;
+ * the default GitHub source resolves under a closed port, so nothing leaves the machine.
+ */
+describe("skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove (SK-16..SK-23)", () => {
+  let dir = "";
+  let bare = "";
+  let seed: GitOps;
+  let work = "";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-find-"));
+    bare = join(dir, "team-skills.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    work = join(dir, "seed");
+    seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
+    await seed.clone(bare);
+    const put = (path: string, text: string) => {
+      const file = join(work, ...path.split("/"));
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, text);
+    };
+    put(
+      "skills/pdf/SKILL.md",
+      "---\nname: pdf\ndescription: Fill and read PDF forms.\nlicense: Apache-2.0\n---\nUse pdf.\n",
+    );
+    put("skills/pdf/scripts/hello.sh", "echo hello\n");
+    put(
+      "skills/docx/SKILL.md",
+      "---\nname: docx\ndescription: Write Word documents.\n---\nUse docx.\n",
+    );
+    await seed.commitAll("skills");
+    await seed.push("main");
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("lists anthropics/skills, removes it, adds the team's repository, finds and fetches pdf for the coder in Invoices, refuses it twice, lists its update after a commit, updates it with its uses kept and removes it", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { data: { gitRemoteBase: "http://127.0.0.1:9" } },
+    );
+    try {
+      const invoices = await client.createProject({ name: "Invoices", goal: "Bills" });
+      const first = await client.skillSources();
+      expect(first.sources.map((s) => [s.label, s.status])).toEqual([
+        ["anthropics/skills", "Not read yet."],
+      ]);
+      expect(await client.removeSkillSource(first.sources[0]?.id ?? "")).toEqual({
+        removed: "anthropics/skills",
+      });
+      const added = await client.addSkillSource(bare, "skills");
+      expect(added).toMatchObject({ label: `${bare}, folder skills`, local: true, skills: 2 });
+      expect(added.status).toMatch(/^Read 5 March \d\d:\d\d\.$/);
+
+      const found = await client.searchSkills("pdf");
+      expect(found.results).toEqual([
+        {
+          sourceId: added.id,
+          source: `${bare}, folder skills`,
+          name: "pdf",
+          description: "Fill and read PDF forms.",
+          license: "Apache-2.0",
+          folder: "pdf",
+          fetchedKey: null,
+          takenFrom: null,
+        },
+      ]);
+      const fetched = await client.fetchSkill({
+        sourceId: added.id,
+        folder: "pdf",
+        uses: [{ project: invoices.id, agents: ["coder"] }],
+      });
+      expect(fetched).toMatchObject({
+        name: "pdf",
+        origin: "fetched",
+        enabled: true,
+        usedIn: "Invoices: Coder",
+        problem: null,
+      });
+      expect(fetched.version).toMatch(/^[0-9a-f]{7}$/);
+      expect(fetched.from).toBe(`From ${bare}, folder skills, version ${fetched.version}`);
+      expect((await client.skills()).skills.map((s) => s.key)).toContain(fetched.key);
+      // A second Fetch of the name is refused in words, offering Replace.
+      const twice = await client.fetchSkill({ sourceId: added.id, folder: "pdf", uses: [] }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(twice).toBeInstanceOf(ApiError);
+      expect((twice as ApiError).status).toBe(409);
+      expect(describeError(twice)).toContain(
+        `A skill named pdf is already fetched from ${bare}, folder skills.`,
+      );
+
+      // The source changes; Check for updates reads it and lists the skill.
+      writeFileSync(
+        join(work, "skills", "pdf", "SKILL.md"),
+        "---\nname: pdf\ndescription: Fill, read and merge PDF forms.\nlicense: Apache-2.0\n---\nUse pdf.\n",
+      );
+      await seed.commitAll("pdf: merge");
+      await seed.push("main");
+      expect((await client.skillUpdates()).updates).toEqual([]);
+      await client.refreshSkillSources();
+      const updates = (await client.skillUpdates()).updates;
+      expect(updates).toEqual([
+        {
+          key: fetched.key,
+          name: "pdf",
+          source: `${bare}, folder skills`,
+          installed: fetched.version,
+          available: expect.stringMatching(/^[0-9a-f]{7}$/),
+          changed: ["SKILL.md"],
+        },
+      ]);
+      const updated = await client.updateSkill(fetched.key);
+      expect(updated).toMatchObject({
+        key: fetched.key,
+        version: updates[0]?.available,
+        description: "Fill, read and merge PDF forms.",
+        usedIn: "Invoices: Coder",
+      });
+      expect((await client.skillUpdates()).updates).toEqual([]);
+
+      expect(await client.removeSkill(fetched.key)).toEqual({ removed: "pdf" });
+      expect((await client.skills()).skills.map((s) => s.name)).not.toContain("pdf");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

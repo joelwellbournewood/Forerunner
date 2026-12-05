@@ -4166,6 +4166,73 @@ export const PutSkillUsesBody = z.object({ uses: z.array(SkillUseView) });
 export type PutSkillUsesBody = z.infer<typeof PutSkillUsesBody>;
 export const ToggleSkillBody = z.object({ enabled: z.boolean() });
 
+/**
+ * skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted skill
+ * sources, the search over them, Fetch with one press, updates and removal. Search results and
+ * source lists are shown to the person only: nothing of them reaches a model.
+ */
+export const SkillSourceView = z.object({
+  id: z.string(),
+  /** "anthropics/skills", "git.example.com/team/skills, folder skills", "/home/me/skills". */
+  label: z.string(),
+  locator: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("git"), url: z.string() }),
+    z.object({ kind: z.literal("local"), path: z.string() }),
+  ]),
+  folder: z.string().nullable(),
+  local: z.boolean(),
+  readAt: z.string().nullable(),
+  /** "Read 5 December 14:02." or why it cannot be read now and when the list is from. */
+  status: z.string(),
+  skills: z.number().int().nullable(),
+});
+export type SkillSourceView = z.infer<typeof SkillSourceView>;
+export const SkillSourcesView = z.object({ sources: z.array(SkillSourceView) });
+export type SkillSourcesView = z.infer<typeof SkillSourcesView>;
+export const AddSkillSourceBody = z.object({
+  /** owner/name, an https address or a folder on this computer. */
+  address: z.string().min(1).max(1000),
+  folder: z.string().max(500).nullable().optional(),
+});
+export type AddSkillSourceBody = z.infer<typeof AddSkillSourceBody>;
+export const SkillSearchResultView = z.object({
+  sourceId: z.string(),
+  source: z.string(),
+  name: z.string(),
+  description: z.string(),
+  license: z.string().nullable(),
+  folder: z.string(),
+  /** This source's skill is fetched already: its row's key. */
+  fetchedKey: z.string().nullable(),
+  /** Another fetched skill holds the name: where it is from. */
+  takenFrom: z.string().nullable(),
+});
+export type SkillSearchResultView = z.infer<typeof SkillSearchResultView>;
+export const SkillSearchView = z.object({
+  results: z.array(SkillSearchResultView),
+  sources: z.array(SkillSourceView),
+});
+export type SkillSearchView = z.infer<typeof SkillSearchView>;
+export const FetchSkillBody = z.object({
+  sourceId: z.string().min(1),
+  folder: z.string().min(1).max(500),
+  uses: z.array(SkillUseView).max(100),
+  /** Replace the fetched skill of the same name (its uses are kept). */
+  replace: z.boolean().optional(),
+});
+export type FetchSkillBody = z.infer<typeof FetchSkillBody>;
+export const SkillUpdateView = z.object({
+  key: z.string(),
+  name: z.string(),
+  source: z.string(),
+  installed: z.string(),
+  available: z.string(),
+  changed: z.array(z.string()),
+});
+export type SkillUpdateView = z.infer<typeof SkillUpdateView>;
+export const SkillUpdatesView = z.object({ updates: z.array(SkillUpdateView) });
+export type SkillUpdatesView = z.infer<typeof SkillUpdatesView>;
+
 export const DAEMON_ROUTES = {
   health: "GET /health",
   me: "GET /me",
@@ -4291,6 +4358,24 @@ export const DAEMON_ROUTES = {
     "PUT /skills/:key/uses { uses } (-> SkillView: where the skill is used, [{ project: a project's id or all, agents: all or agent ids }]; a repository skill is used in its own project only, and an unknown project or agent is refused (400 validation); one skills.uses audit row; the next run and the next session read it, a run going on keeps its skills)",
   toggleSkill:
     "POST /skills/:key/toggle { enabled } (-> SkillView: the skill's switch; off is refused at a run's next use_skill call and left out of every run that starts after; one skills.enable or skills.disable audit row; 404 for an unknown key)",
+  skillSources:
+    "GET /skills/sources (-> SkillSourcesView: skills-find SK-16, the trusted skill sources with when each was last read; no network, nothing reaches a model)",
+  addSkillSource:
+    "POST /skills/sources { address, folder? } (-> SkillSourceView, 201: owner/name, an https address or a folder on this computer, read once now; kept in skill-sources.json across restarts)",
+  removeSkillSource:
+    "DELETE /skills/sources/:id (-> { removed }: the source leaves the list; skills fetched from it stay)",
+  refreshSkillSources:
+    "POST /skills/sources/refresh (-> SkillSourcesView: every source read again now; one out of reach keeps its last list and says why)",
+  searchSkills:
+    "GET /skills/search?q= (-> SkillSearchView: every source's skills whose name or description hold every word; a copy older than an hour is read again first; shown to the person only, no model call, no money)",
+  fetchSkill:
+    "POST /skills/fetch { sourceId, folder, uses, replace? } (-> SkillView, 201: checked with the skill reader (caps, name, Windows names, secret scan), stored as a version that never changes and added on with its uses; no Inbox card; a name fetched already is 409 with details.takenFrom unless replace)",
+  skillUpdates:
+    "GET /skills/updates (-> SkillUpdatesView: fetched skills whose folder changed at their source's last read; no network)",
+  updateSkill:
+    "POST /skills/:key/update (-> SkillView: the source's version now, checked and stored; uses kept; a run going on keeps its version)",
+  removeSkill:
+    "DELETE /skills/:key (-> { removed }: a fetched skill's row and uses go; a run going on keeps its copy; stored versions no row names go at the next start)",
   updates: "GET /updates (app, connector and model updates; local state, no network)",
   updatesStatus: "GET /updates/status (no network)",
   checkUpdates: "POST /updates/check (the human's Check for updates; asks the feed)",

@@ -2,7 +2,16 @@ import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import { type Context, Hono } from "hono";
 import type { z } from "zod";
 import type { SkillsView } from "../daemon/api-types.ts";
-import { ToggleSkillBody } from "../daemon/api-types.ts";
+import {
+  AddSkillSourceBody,
+  FetchSkillBody,
+  type SkillSearchView,
+  type SkillSourcesView,
+  type SkillUpdatesView,
+  ToggleSkillBody,
+} from "../daemon/api-types.ts";
+import type { SkillLibrary } from "./fetch.ts";
+import { sourceLabel } from "./find-words.ts";
 import { parseRepoSkillKey, type SkillCatalog, type SkillEntry } from "./resolve.ts";
 import {
   agentChoices,
@@ -67,6 +76,11 @@ export interface SkillsRoutesDeps {
   specialists(): readonly string[];
   /** One audit row for a write: the tool, what was asked and what it now is. */
   audit(tool: string, input: Record<string, unknown>, result: string): Promise<void>;
+  /**
+   * skills-find (SK-16..SK-23): the trusted sources, search, Fetch, updates and removal. Absent
+   * in a daemon built without a data folder: those routes answer 404.
+   */
+  library?: SkillLibrary;
 }
 
 const logger = log("skills:routes");
@@ -212,6 +226,90 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
     }
     const after = await entryOf(key);
     return c.json(skillView(after, ctx.projectName, ctx.choices));
+  });
+
+  // ----- skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05) -----------------------------
+
+  const library = (): SkillLibrary => {
+    if (!deps.library) throw new ForerunnerError("not_found", "Finding skills is not set up here.");
+    return deps.library;
+  };
+
+  app.get("/skills/sources", async (c) => {
+    const view: SkillSourcesView = { sources: await library().sources() };
+    return c.json(view);
+  });
+
+  app.post("/skills/sources", async (c) => {
+    const { address, folder } = await body(c, AddSkillSourceBody);
+    const added = await library().addSource(address, folder ?? null);
+    await deps.audit("skills.sources.add", { address, folder: folder ?? null }, added.label);
+    return c.json(added, 201);
+  });
+
+  app.post("/skills/sources/refresh", async (c) => {
+    const view: SkillSourcesView = { sources: await library().refresh() };
+    return c.json(view);
+  });
+
+  app.delete("/skills/sources/:id", async (c) => {
+    const gone = library().removeSource(c.req.param("id"));
+    const label = sourceLabel(gone.locator, gone.folder);
+    await deps.audit("skills.sources.remove", { id: gone.id }, label);
+    return c.json({ removed: label });
+  });
+
+  app.get("/skills/search", async (c) => {
+    const q = (c.req.query("q") ?? "").slice(0, 200);
+    const view: SkillSearchView = await library().search(q);
+    return c.json(view);
+  });
+
+  app.get("/skills/updates", async (c) => {
+    const view: SkillUpdatesView = { updates: await library().updates() };
+    return c.json(view);
+  });
+
+  app.post("/skills/fetch", async (c) => {
+    const input = await body(c, FetchSkillBody);
+    const ctx = await context();
+    const refusal = skillUsesRefusal(input.uses, ctx.projectName, ctx.choices);
+    if (refusal) throw new ForerunnerError("validation", refusal);
+    const done = await library().fetch({
+      sourceId: input.sourceId,
+      folder: input.folder,
+      uses: SkillUsesSchema.parse(input.uses),
+      replace: input.replace === true,
+    });
+    const after = await entryOf(done.key);
+    const view = skillView(after, ctx.projectName, ctx.choices);
+    await deps.audit(
+      done.replaced ? "skills.replace" : "skills.fetch",
+      { sourceId: input.sourceId, folder: input.folder, uses: input.uses },
+      `${view.name}: ${view.from}`,
+    );
+    return c.json(view, done.replaced ? 200 : 201);
+  });
+
+  app.post("/skills/:key/update", async (c) => {
+    const key = c.req.param("key");
+    const ctx = await context();
+    const done = await library().update(key);
+    const view = skillView(await entryOf(key), ctx.projectName, ctx.choices);
+    await deps.audit("skills.update", { key, name: done.name }, `${done.name}: ${view.from}`);
+    return c.json(view);
+  });
+
+  app.delete("/skills/:key", async (c) => {
+    const key = c.req.param("key");
+    if (parseRepoSkillKey(key))
+      throw new ForerunnerError(
+        "validation",
+        "A skill from a project's repository is removed in the repository; switch it off here.",
+      );
+    const { name } = await library().remove(key);
+    await deps.audit("skills.remove", { key, name }, `${name} removed`);
+    return c.json({ removed: name });
   });
 
   return app;

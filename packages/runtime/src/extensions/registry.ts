@@ -585,6 +585,98 @@ export class ExtensionRegistry {
     return this.settle(row.id, answer, actor);
   }
 
+  /**
+   * skills-find (SK-19; ADR 0124 amendment 2026-12-05): the install path of a fetched skill,
+   * beside `install()`. A skill grants nothing (no tool, secret or domain: `use_skill` only reads
+   * its checked files), so there is no approval and no Inbox card: the row is written installed
+   * and on, with the uses the person chose in Find skills. Names are unique per kind, as for any
+   * extension. One `extensions.add` audit row.
+   */
+  async installSkill(
+    input: {
+      name: string;
+      version: string;
+      description: string;
+      sourceUrl: string;
+      config: Record<string, unknown>;
+    },
+    actor: Actor = {},
+  ): Promise<ExtensionView> {
+    const existing = await this.deps.extensions.byName("skill", input.name);
+    if (existing)
+      throw new ForerunnerError(
+        "version_conflict",
+        `A skill named ${input.name} is already here.`,
+        {
+          details: { extensionId: existing.id },
+        },
+      );
+    const config = ExtensionConfig.parse({ ...input.config, description: input.description });
+    let row: ExtensionRow;
+    try {
+      row = await this.deps.extensions.insert({
+        id: newId(this.deps.clock.now()),
+        kind: "skill",
+        name: input.name,
+        ext_version: input.version,
+        enabled: true,
+        permissions: normalizePermissions({}),
+        source_url: input.sourceUrl,
+        status: ROW_STATUS_INSTALLED,
+        config: toJson(config),
+        author_human: actor.humanId ?? null,
+        author_agent: actor.agentId ?? null,
+      });
+    } catch (e) {
+      if (isUniqueViolation(e))
+        throw new ForerunnerError(
+          "version_conflict",
+          `A skill named ${input.name} is already here.`,
+        );
+      throw e;
+    }
+    await this.audit("extensions.add", row, actor, {
+      source: input.sourceUrl,
+      skill: true,
+      version: input.version,
+    });
+    this.emit("extension.enabled", row, actor, { source: input.sourceUrl, skill: true });
+    return this.view(row);
+  }
+
+  /**
+   * skills-find (SK-21, SK-22): a fetched skill's row gets another version (Replace from another
+   * source, or Update): its files, source and version change; its switch and uses stay. One
+   * `extensions.update` audit row naming both versions.
+   */
+  async replaceSkill(
+    id: string,
+    input: {
+      version: string;
+      description: string;
+      sourceUrl: string;
+      config: Record<string, unknown>;
+    },
+    actor: Actor = {},
+  ): Promise<ExtensionView> {
+    const row = await this.deps.extensions.mustGet(id);
+    if (row.kind !== "skill")
+      throw new ForerunnerError("not_found", "That skill is not here any more.");
+    const config = ExtensionConfig.parse({ ...input.config, description: input.description });
+    const updated = await this.deps.extensions.update(id, row.version, {
+      ext_version: input.version,
+      source_url: input.sourceUrl,
+      config: toJson(config),
+    });
+    await this.audit("extensions.update", updated, actor, {
+      skill: true,
+      from: row.ext_version,
+      to: input.version,
+      source: input.sourceUrl,
+    });
+    return this.view(updated);
+  }
+
   /** Discovery before the yes: the transport without its secret references, nothing resolved. */
   private async discoverWithoutSecrets(
     id: string,

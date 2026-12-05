@@ -398,6 +398,9 @@ import {
   RunSkillBook,
   resolveRunSkills,
   SkillCatalog,
+  SkillLibrary,
+  SkillSources,
+  SourceReader,
   sessionSkills,
   skillClaim,
   useSkillTool,
@@ -1282,6 +1285,8 @@ export interface RuntimeApp {
      */
     tokens(task: { project_id: string | null; specialist: string | null }): number;
     readForPrice(projectId: string): Promise<void>;
+    /** skills-find: the trusted sources, search, Fetch, updates and removal. */
+    library: SkillLibrary;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -3478,6 +3483,46 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           source_url: r.source_url ?? null,
         })),
   });
+  // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted sources
+  // (skill-sources.json in the data folder), their reader on the daemon's git (a shallow copy per
+  // commit under the cache; the GitHub token only for the GitHub base), and the library of
+  // fetched skills (immutable versions under <data>/skills, an extension row each). Stored
+  // versions no row names go at this start (a run holds none yet).
+  const skillLibrary = new SkillLibrary({
+    sources: new SkillSources({
+      file: join(dirs.data, "skill-sources.json"),
+      now: () => clock.nowIso(),
+    }),
+    reader: new SourceReader({
+      cacheRoot: join(dirs.cache, "skills", "sources"),
+      githubBase: opts.data?.gitRemoteBase ?? "https://github.com",
+      token: githubTokenNow,
+      now: () => clock.nowIso(),
+    }),
+    storeRoot: join(dirs.data, "skills"),
+    rows: {
+      list: async () =>
+        (await store.extension.list({ kind: "skill" }, { limit: 500 }))
+          .filter((r) => r.kind === "skill")
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            enabled: r.enabled,
+            config: (r.config ?? {}) as Record<string, unknown>,
+          })),
+      install: async (input) => extensions.installSkill(input, { humanId: human.id }),
+      replace: async (id, input) => {
+        await extensions.replaceSkill(id, input, { humanId: human.id });
+      },
+      remove: async (id) => extensions.remove(id, { humanId: human.id }),
+    },
+    timeZone: zoneNow,
+  });
+  void skillLibrary
+    .pruneStore()
+    .catch((e: unknown) =>
+      logger.warn("stored skill versions not pruned", { error: errorMessage(e) }),
+    );
   /** The session token's skills (ADR 0124): every one on in the project for any agent. */
   const sessionSkillClaims = async (projectId: string | null): Promise<string[]> =>
     projectId
@@ -7871,6 +7916,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       specialists: () => registry.runnableSpecialists().map((d) => d.name),
       tokens: (task) => skillTokensNow(task),
       readForPrice: (projectId) => skillsReadForPrice(projectId),
+      library: skillLibrary,
     },
     commands,
     voice,

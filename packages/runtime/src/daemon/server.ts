@@ -782,6 +782,7 @@ export function createDaemonApp(
         toggle: (id, enabled) => rt.extensions.toggle(id, enabled, { humanId: rt.human.id }),
       },
       specialists: () => rt.skills.specialists(),
+      library: rt.skills.library,
       audit: async (tool, input, result) => {
         await rt.store.auditLog.append({
           tool,
