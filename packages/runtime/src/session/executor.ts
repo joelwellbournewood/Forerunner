@@ -544,6 +544,11 @@ export interface ExecutorSkillsPort {
    * or set this agent to use it. Absent: "switched on" (the words before).
    */
   afterSessionCause?(input: { key: string; since: string }): Promise<SkillAfterCause>;
+  /**
+   * skills-agents (W8j-skdoc-cloudrunner): set where runs load no skill (the cloud runner): a
+   * run whose specialist has skills on gets this one line in its log, naming them, and none.
+   */
+  notHere?(names: readonly string[]): string;
 }
 
 /** A specialist in a person's words: "the tester", "the data analyst". */
@@ -935,9 +940,22 @@ export class LoopTaskExecutor implements TaskExecutor {
     sessionStarted: string | null,
   ): Promise<{ skills: SkillEntry[]; dropped: string[]; refused: string | null }> {
     const port = this.deps.skills;
+    const projectId = task.project_id || null;
+    // skills-agents (W8j-skdoc-cloudrunner): where runs load no skill, the log says so plainly.
+    if (port?.notHere) {
+      const on = await port
+        .forRun({
+          projectId,
+          agent: specialist,
+          agentLabel: specialistWords(specialist),
+          declared: null,
+        })
+        .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
+        .catch((): string[] => []);
+      return { skills: [], dropped: on.length ? [port.notHere(on)] : [], refused: null };
+    }
     if (!port || !(this.deps.toolsFor?.() ?? this.deps.tools).get(USE_SKILL_TOOL))
       return { skills: [], dropped: [], refused: null };
-    const projectId = task.project_id || null;
     const planned = task.specialist ? canonicalSpecialistName(task.specialist) : specialist;
     let declared: string[] | null = null;
     if (planned !== specialist) {

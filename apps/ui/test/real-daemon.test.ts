@@ -47786,7 +47786,7 @@ describe("the UI client against the real daemon: a project's repository skills (
         projectName: "Skilled",
         enabled: true,
         uses: [{ project: project.id, agents: "all" }],
-        usedIn: "Skilled: every agent",
+        usedIn: "Skilled: every agent (not on the cloud runner yet)",
         description: "Write the release notes for a merged change.",
         problem: null,
       });
@@ -47901,7 +47901,7 @@ describe("the UI client against the real daemon: a project's repository skills (
       const view = await first.client.skills();
       const everyBut = view.agents.map((a) => a.id).filter((id) => id !== "critic");
       const set = await first.client.setSkillUses(key, [{ project: project.id, agents: everyBut }]);
-      expect(set.usedIn).toBe("Kept: every agent but the critic");
+      expect(set.usedIn).toBe("Kept: every agent but the critic (not on the cloud runner yet)");
       // A repository skill is used in its own project only; an unknown agent is refused.
       await expect(
         first.client.setSkillUses(key, [{ project: "all", agents: "all" }]),
@@ -47950,7 +47950,10 @@ describe("the UI client against the real daemon: a project's repository skills (
       const row = (await second.client.skills()).skills.find(
         (s) => s.key === `repo:${projectId}:release-notes`,
       );
-      expect(row).toMatchObject({ enabled: false, usedIn: "Kept: every agent but the critic" });
+      expect(row).toMatchObject({
+        enabled: false,
+        usedIn: "Kept: every agent but the critic (not on the cloud runner yet)",
+      });
     } finally {
       await settleSessions(second.rt);
       await second.rt.close();
@@ -48285,7 +48288,7 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
       },
       async (client, key, projectId) => {
         const set = await client.setSkillUses(key, [{ project: projectId, agents: ["coder"] }]);
-        expect(set.usedIn).toBe("refused-agent: the coder");
+        expect(set.usedIn).toBe("refused-agent: the coder (not on the cloud runner yet)");
       },
     );
     expect(
@@ -48488,7 +48491,7 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
         name: "pdf",
         origin: "fetched",
         enabled: true,
-        usedIn: "Invoices: the coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
         problem: null,
       });
       expect(fetched.version).toMatch(/^[0-9a-f]{7}$/);
@@ -48530,7 +48533,7 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
         key: fetched.key,
         version: updates[0]?.available,
         description: "Fill, read and merge PDF forms.",
-        usedIn: "Invoices: the coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
       });
       expect((await client.skillUpdates()).updates).toEqual([]);
 
@@ -48611,7 +48614,7 @@ describe("skills-find, SK-22: the UI client against the real daemon: Check for u
       const updated = await client.updateSkill(fetched.key);
       expect(updated).toMatchObject({
         version: checked.skills[0]?.available,
-        usedIn: "Invoices: the coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
       });
       expect((await client.checkUpdates()).skills).toEqual([]);
     } finally {
@@ -48810,6 +48813,186 @@ describe("skills-find, SK: the UI client against the real daemon: repository ski
       // No model call for the task, no Run row.
       expect(specialistCalls).toHaveLength(0);
       expect(await rt.store.run.forTask(task.id)).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * skills-agents (W8j-skrv-everyagent, never cut; SK-29, SK-30, SK-31; ADR 0124 amendment
+ * 2026-12-05): every agent the Used in line names loads the skill. Before, the row said "Skilled:
+ * every agent" while only a task's specialist loaded it: the project manager's planning call, the
+ * chat and the critic's review carried none. A repository skill on for every agent now reaches
+ * each of them, read from what the stand-in model received; the line says the cloud runner's tasks
+ * use none (that runner's own case is in services/cloud-runner); an agent unticked in Use in is
+ * not named and loads none.
+ */
+describe("skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent)", () => {
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+  const BODY = "Read CHANGES.md, then write the notes.";
+  const LISTED = "- release-notes: Write the release notes for a merged change.";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-every-"));
+    for (const name of ["every", "every-plan", "every-but"]) {
+      const bare = join(dir, `${name}.git`);
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${name}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${name}\n`);
+      const folder = join(work, ".claude", "skills", "release-notes");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "SKILL.md"),
+        `---\nname: release-notes\ndescription: Write the release notes for a merged change.\n---\n${BODY}\n`,
+      );
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await host.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
+    }
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const told = (c: ModelRequest | undefined) =>
+    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
+  const toolNames = (c: ModelRequest | undefined) => (c?.tools ?? []).map((t) => t.name);
+
+  it("the line says every agent but not the cloud runner, and the coder, the critic, the chat and the project manager's planning each load release-notes", async () => {
+    const { rt, client, intakeCalls, chatCalls, criticCalls, specialistCalls } =
+      await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Every",
+        goal: "Release notes",
+        repos: ["o/every"],
+      });
+      const row = (await client.skills()).skills.find(
+        (s) => s.key === `repo:${project.id}:release-notes`,
+      );
+      expect(row?.usedIn).toBe("Every: every agent (not on the cloud runner yet)");
+
+      // The coder and the critic: a session with one task, reviewed.
+      await client.createTask(project.id, {
+        title: "Write the release notes in NOTES.md",
+        outcome: "NOTES.md lists the change",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        90_000,
+      );
+      const coder = specialistCalls[0];
+      expect(coder, "the coder was called").toBeDefined();
+      expect(told(coder).split(LISTED)).toHaveLength(2);
+      expect(toolNames(coder)).toContain("use_skill");
+      const review = criticCalls[0];
+      expect(review, "the critic reviewed the task").toBeDefined();
+      expect(told(review)).toContain("## Skills you may use");
+      expect(told(review).split(LISTED)).toHaveLength(2);
+      expect(toolNames(review)).toEqual(expect.arrayContaining(["submit_review", "use_skill"]));
+
+      // The chat, in the project's Chat tab.
+      const me = await client.me();
+      const before = chatCalls.length;
+      await client.chat({
+        humanId: me.id,
+        agentId: rt.agent.id,
+        projectId: project.id,
+        projectTab: true,
+        text: "What should the release notes say?",
+        source: "text",
+      });
+      const chat = chatCalls[before];
+      expect(chat, "the chat was called").toBeDefined();
+      expect(JSON.stringify(chat?.system ?? "")).toContain(LISTED);
+      expect(toolNames(chat)).toContain("use_skill");
+
+      // The project manager: planning a brief is one call with the skill's text in it.
+      const planned = await client.createProject({
+        name: "Every plan",
+        goal: "Release notes",
+        repos: ["o/every-plan"],
+        brief: "A changelog page for the club's site, with release notes for each change.",
+        intake: true,
+      });
+      await rt.intake.inFlight(planned.id);
+      const plan = intakeCalls.at(-1);
+      expect(plan, "planning was called").toBeDefined();
+      expect(told(plan)).toContain("## Skills for planning");
+      expect(told(plan)).toContain("### release-notes");
+      expect(told(plan)).toContain(BODY.replace(/\n/g, ""));
+      expect(toolNames(plan)).not.toContain("use_skill");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  it("unticked for the chat and the project manager: the line names the others, and neither the chat nor planning loads it", async () => {
+    const { rt, client, bench, intakeCalls, chatCalls } = await composeWithRolePlayer(
+      {},
+      { gitHost: host },
+    );
+    try {
+      // The first plan fails (the stand-in answers out of shape), so Try again plans again
+      // after Use in changed.
+      bench.intake = "malformed";
+      const project = await client.createProject({
+        name: "Every but",
+        goal: "Release notes",
+        repos: ["o/every-but"],
+        brief: "A changelog page for the club's site, with release notes for each change.",
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+      bench.intake = "ok";
+      expect(told(intakeCalls.at(-1))).toContain("## Skills for planning");
+      const key = `repo:${project.id}:release-notes`;
+      const view = await client.skills();
+      const others = view.agents
+        .map((a) => a.id)
+        .filter((id) => id !== "chat" && id !== "planning");
+      const set = await client.setSkillUses(key, [{ project: project.id, agents: others }]);
+      expect(set.usedIn).toBe(
+        "Every but: every agent but the project manager and the chat (not on the cloud runner yet)",
+      );
+      const me = await client.me();
+      const before = chatCalls.length;
+      await client.chat({
+        humanId: me.id,
+        agentId: rt.agent.id,
+        projectId: project.id,
+        projectTab: true,
+        text: "What should the release notes say?",
+        source: "text",
+      });
+      const chat = chatCalls[before];
+      expect(chat, "the chat was called").toBeDefined();
+      expect(told(chat)).not.toContain(LISTED);
+      expect(toolNames(chat)).not.toContain("use_skill");
+      const intakeBefore = intakeCalls.length;
+      await client.retryIntake(project.id);
+      await rt.intake.inFlight(project.id);
+      const plan = intakeCalls[intakeBefore];
+      expect(plan, "planning was called").toBeDefined();
+      expect(told(plan)).not.toContain("## Skills for planning");
+      expect(told(plan)).not.toContain(BODY);
     } finally {
       await settleSessions(rt);
       await rt.close();

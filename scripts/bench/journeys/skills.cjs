@@ -236,7 +236,7 @@ async function walk(page) {
     one.seen.rows === 1 &&
       one.seen.enabled === "true" &&
       one.seen.toggle === "On" &&
-      one.seen.usedIn === `Used in: ${name}: every agent`,
+      one.seen.usedIn === `Used in: ${name}: every agent (not on the cloud runner yet)`,
     JSON.stringify(one.seen),
   );
 
@@ -441,7 +441,7 @@ async function findAndFetch(page, projectId, projectName) {
     !!fetched &&
       fetched.enabled === true &&
       fetched.from === `From ${source.dir}, version ${short}` &&
-      fetched.usedIn === `${projectName}: the coder`,
+      fetched.usedIn === `${projectName}: the coder (not on the cloud runner yet)`,
     JSON.stringify(fetched),
   );
   // What the person reads on the row (the API's usedIn has no "Used in: ").

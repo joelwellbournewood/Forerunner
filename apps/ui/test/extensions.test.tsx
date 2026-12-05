@@ -497,7 +497,7 @@ describe("Skills group (U-089, SK-6)", () => {
       "From this project's repository, read 5 December 14:02",
     );
     expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
-      "Used in: Atlas: every agent",
+      "Used in: Atlas: every agent (not on the cloud runner yet)",
     );
     expect(within(row).getByTestId("skill-toggle")).toHaveAttribute("aria-checked", "true");
     expect(group).not.toHaveTextContent("None installed");
@@ -528,7 +528,7 @@ describe("Skills group (U-089, SK-6)", () => {
     await user.click(within(editor).getByTestId("skill-use-in-save"));
     await waitFor(() =>
       expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
-        "Used in: Atlas: every agent but the critic",
+        "Used in: Atlas: every agent but the critic (not on the cloud runner yet)",
       ),
     );
     const calls = usesCalls(harness, "repo:proj_atlas:release-notes");
@@ -588,7 +588,7 @@ describe("Skills group (U-089, SK-6)", () => {
     await user.click(within(editor).getByTestId("skill-use-in-save"));
     await waitFor(() =>
       expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
-        "Used in: Atlas: every agent but the writer",
+        "Used in: Atlas: every agent but the writer (not on the cloud runner yet)",
       ),
     );
   });
@@ -652,7 +652,7 @@ describe("Skills group (U-089, SK-6)", () => {
     await user.click(within(editor).getByTestId("skill-use-in-save"));
     await waitFor(() =>
       expect(within(use).getByTestId("skill-used-in")).toHaveTextContent(
-        "Used in: Atlas: the coder and the critic",
+        "Used in: Atlas: the coder and the critic (not on the cloud runner yet)",
       ),
     );
     const calls = usesCalls(harness, "ext_pdf_skill");
@@ -832,7 +832,7 @@ describe("skills-find, SK-20: the Find skills dialog", () => {
     const results = await searchFor(user, dialog, "pdf");
     await user.click(within(results).getByTestId("skill-fetch"));
     expect(await within(dialog).findByTestId("find-skills-notice")).toHaveTextContent(
-      "pdf fetched. Used in: Atlas: the coder.",
+      "pdf fetched. Used in: Atlas: the coder (not on the cloud runner yet).",
     );
     expect(postedCalls(harness, "/skills/fetch").map((c) => c.body)).toEqual([
       {
@@ -859,7 +859,7 @@ describe("skills-find, SK-20: the Find skills dialog", () => {
     });
     expect(row).toHaveTextContent("c0ffee1");
     expect(await within(row).findByTestId("skill-used-in")).toHaveTextContent(
-      "Used in: Atlas: the coder",
+      "Used in: Atlas: the coder (not on the cloud runner yet)",
     );
   });
 

@@ -239,8 +239,10 @@ describe("skills-run, SK: Use in and a run's set (SK-1, SK-5)", () => {
   const choices = agentChoices(["coder", "tester"]);
   it("says where a skill is used in words, names not ids", () => {
     const name = (id: string) => (id === "p1" ? "Invoices" : null);
+    // skills-agents (W8j-skdoc-cloudrunner): a line that names a specialist says the cloud
+    // runner's tasks use none; one that names only the project manager, chat or critic does not.
     expect(usedInLine([{ project: "p1", agents: "all" }], name, choices)).toBe(
-      "Invoices: every agent",
+      "Invoices: every agent (not on the cloud runner yet)",
     );
     expect(
       usedInLine(
@@ -248,9 +250,12 @@ describe("skills-run, SK: Use in and a run's set (SK-1, SK-5)", () => {
         name,
         choices,
       ),
-    ).toBe("Invoices: every agent but the critic");
+    ).toBe("Invoices: every agent but the critic (not on the cloud runner yet)");
     expect(usedInLine([{ project: "all", agents: ["coder", "critic"] }], name, choices)).toBe(
-      "All projects: the coder and the critic",
+      "All projects: the coder and the critic (not on the cloud runner yet)",
+    );
+    expect(usedInLine([{ project: "all", agents: ["chat", "critic"] }], name, choices)).toBe(
+      "All projects: the chat and the critic",
     );
     expect(usedInLine([], name, choices)).toBe("Not used by any agent yet.");
   });
@@ -366,10 +371,10 @@ describe("skills-agents, SK: Use in's names and the after-start line (W8j-skrun-
     const all = choices.map((c) => c.id);
     expect(
       usedInLine([{ project: "p1", agents: all.filter((id) => id !== "coder") }], name, choices),
-    ).toBe("Invoices: every agent but the coder");
+    ).toBe("Invoices: every agent but the coder (not on the cloud runner yet)");
     expect(
       usedInLine([{ project: "p1", agents: ["writer-marketing", "critic"] }], name, choices),
-    ).toBe("Invoices: the writer and the critic");
+    ).toBe("Invoices: the writer and the critic (not on the cloud runner yet)");
   });
 
   it("a name that is no agent ('writer') is refused with the agents there are, and a stored one is never said", () => {
@@ -386,7 +391,7 @@ describe("skills-agents, SK: Use in's names and the after-start line (W8j-skrun-
       "Invoices: no agent",
     );
     expect(usedInLine([{ project: "p1", agents: ["writer", "coder"] }], name, two)).toBe(
-      "Invoices: the coder",
+      "Invoices: the coder (not on the cloud runner yet)",
     );
   });
 

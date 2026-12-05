@@ -7,6 +7,24 @@ import type { SkillEntry } from "./resolve.ts";
  * and the tests read the same words.
  */
 
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * skills-agents (W8j-skdoc-cloudrunner; ADR 0124 amendment 2026-12-05): the cloud runner loads
+ * no skill (its session grant holds none). A task run there whose specialist has skills on in
+ * its project says so once in its log, naming them: "Tasks run on the cloud runner use no skill
+ * yet, so this run goes without release-notes; it is used when tasks run on your computer."
+ */
+export function cloudNoSkillsLine(names: readonly string[]): string {
+  const them = joinNames(names);
+  return `Tasks run on the cloud runner use no skill yet, so this run goes without ${them}; ${
+    names.length === 1 ? "it is" : "they are"
+  } used when tasks run on your computer.`;
+}
+
 /**
  * Why a skill on now for a run's agent is not in its session (W8j-skdoc-afterstartline): the
  * person switched it on, it was added (merged to the project's repository, fetched), or the

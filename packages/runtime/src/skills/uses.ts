@@ -147,19 +147,34 @@ export function agentsWords(agents: SkillAgents, choices: readonly AgentChoice[]
 }
 
 /**
- * The "Used in" line of a skill's row: "Invoices: every agent"; "All projects: the coder and
- * the critic"; uses joined by "; ". Names, never ids.
+ * skills-agents (W8j-skdoc-cloudrunner, W8j-skrv-everyagent): what a Used in line that names a
+ * specialist adds, since tasks run on the cloud runner load no skill (ADR 0124 amendment
+ * 2026-12-05); every other agent it names loads the skill on this computer.
+ */
+export const NOT_ON_CLOUD_RUNNER = " (not on the cloud runner yet)";
+
+const NOT_SPECIALISTS: ReadonlySet<string> = new Set([AGENT_PLANNING, AGENT_CHAT, AGENT_CRITIC]);
+
+/**
+ * The "Used in" line of a skill's row: "Invoices: every agent (not on the cloud runner yet)";
+ * "All projects: the chat and the critic"; uses joined by "; ". Names, never ids.
  */
 export function usedInLine(
   uses: readonly SkillUse[],
   projectName: (id: string) => string | null,
   choices: readonly AgentChoice[],
 ): string {
+  const specialists = new Set(choices.filter((c) => !NOT_SPECIALISTS.has(c.id)).map((c) => c.id));
+  let tasks = false;
   const parts = uses
     .map((u) => {
       const where = u.project === ALL ? "All projects" : projectName(u.project);
-      return where ? `${where}: ${agentsWords(u.agents, choices)}` : null;
+      if (!where) return null;
+      if (u.agents === ALL ? specialists.size > 0 : u.agents.some((a) => specialists.has(a)))
+        tasks = true;
+      return `${where}: ${agentsWords(u.agents, choices)}`;
     })
     .filter((p): p is string => p !== null);
-  return parts.length ? parts.join("; ") : "Not used by any agent yet.";
+  if (!parts.length) return "Not used by any agent yet.";
+  return `${parts.join("; ")}${tasks ? NOT_ON_CLOUD_RUNNER : ""}`;
 }

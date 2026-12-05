@@ -547,3 +547,19 @@ before. `inbox-trigger.ts` passes the filing session's CHF figure with its USD w
 plan starts, so the plan's session runs on the CHF the filing session was set to. The daemon's
 cases (real-daemon.test.ts "w8j-start-truth, wave 8") cover the helper; the runner's existing
 start cases cover a start without a budget.
+
+## Tasks run here use no skill, and the session log says so (skills-agents, 2026-12-05)
+
+The cloud runner's session grant holds no skill (`grant()` sets no `allowedSkills`), and the
+helpers plan keeps that grant as it is in this area (ADR 0124 amendment 2026-12-05, item 28).
+So `runner.ts` gives its `LoopTaskExecutor` a skills port with `notHere: cloudNoSkillsLine`
+(`@forerunner/runtime/skills/agents`): the executor resolves the specialist's set with the
+daemon's one resolver (`resolveRunSkills` over `rt.skills.catalog`, the clone and the synced
+switches and Use in) only to name it, gives the run no skill (no listing, no `use_skill`, no
+`skills` artifact), and a run whose specialist has skills on gets one `task.skill_note` line:
+"Tasks run on the cloud runner use no skill yet, so this run goes without release-notes; it is
+used when tasks run on your computer." A specialist with none on gets no line. The Extensions
+row's Used in line says " (not on the cloud runner yet)" when it names a specialist. Test:
+`runner.test.ts` "cloud runner: tasks run here use no skill, and the session log says so"
+(failed before: no line was written). Giving the runner the skills themselves (its grant, the
+copy into its working folder) is left for a later area.
