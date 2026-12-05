@@ -489,8 +489,9 @@ describe("Skills group (U-089, SK-6)", () => {
     expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
     const row = within(project).getByTestId("skill");
     expect(row).toHaveTextContent("release-notes");
+    // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
     expect(within(row).getByTestId("skill-from")).toHaveTextContent(
-      "From this project's repository, at 1a2b3c4",
+      "From this project's repository, read 5 December 14:02",
     );
     expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
       "Used in: Atlas: every agent",
@@ -628,5 +629,466 @@ describe("Skills group (U-089, SK-6)", () => {
       "A skill in a project's repository (.claude/skills/ on its default branch) shows here under the project",
     );
     expect(group).not.toHaveTextContent("None installed");
+  });
+});
+
+/**
+ * skills-find (W8j-skrv-unusablecount, never cut; skills-run review NB3): a skill that cannot be
+ * used (a folder whose name is not a skill name, a SKILL.md with no name and description) is
+ * never counted as enabled and never shows On. Before, the header read "3 of 4 enabled"
+ * counting them, and their rows showed a green On on a disabled switch next to the problem.
+ */
+describe("W8j-skrv-unusablecount, SK: a skill that cannot be used is never counted or On", () => {
+  const BAD_NAME = "Its folder's name is not a skill name (lowercase letters, digits and hyphens).";
+  const NO_DESC =
+    "Its SKILL.md does not start with a name and a description, so it cannot be used.";
+
+  const withUnusable = () => {
+    const harness = createHarness();
+    harness.daemon.state.repoSkills.push(
+      {
+        projectId: "proj_atlas",
+        name: "Bad_Name",
+        description: "",
+        version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
+        enabled: true,
+        agents: "all",
+        problem: BAD_NAME,
+      },
+      {
+        projectId: "proj_atlas",
+        name: "nodesc",
+        description: "",
+        version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
+        enabled: true,
+        agents: "all",
+        problem: NO_DESC,
+      },
+    );
+    return harness;
+  };
+
+  it("the header counts only the usable skill that is on, and each unusable row says why with no On", async () => {
+    const harness = withUnusable();
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await waitFor(() => expect(within(group).getAllByTestId("skill")).toHaveLength(3));
+    const extensionRows = harness.daemon.state.extensions;
+    const rowsOn = extensionRows.filter((e) => e.enabled).length;
+    // release-notes is the one usable repository skill, and it is on.
+    expect(screen.getByTestId("extensions-count")).toHaveTextContent(
+      `${rowsOn + 1} of ${extensionRows.length + 3} enabled`,
+    );
+    for (const [name, problem] of [
+      ["Bad_Name", BAD_NAME],
+      ["nodesc", NO_DESC],
+    ] as const) {
+      const row = within(group)
+        .getAllByTestId("skill")
+        .find((r) => r.dataset.skillKey === `repo:proj_atlas:${name}`);
+      if (!row) throw new Error(`no ${name} row`);
+      expect(row).toHaveAttribute("data-enabled", "false");
+      expect(within(row).getByTestId("skill-problem")).toHaveTextContent(problem);
+      expect(within(row).queryByTestId("skill-toggle")).toBeNull();
+      expect(within(row).queryByText("On")).toBeNull();
+      expect(within(row).queryByTestId("skill-use-in")).toBeNull();
+    }
+  });
+
+  it("a skill added from elsewhere whose files are not here is not counted and shows no switch", async () => {
+    const harness = createHarness();
+    harness.daemon.state.skillProblems.ext_pdf_skill = "Its files are not on this computer.";
+    renderApp("/extensions", harness);
+    const rows = await screen.findAllByTestId("extension");
+    const pdf = rows.find((r) => r.dataset.extensionId === "ext_pdf_skill");
+    if (!pdf) throw new Error("no pdf-tools row");
+    expect(await within(pdf).findByTestId("skill-problem")).toHaveTextContent(
+      "Its files are not on this computer.",
+    );
+    expect(within(pdf).queryByTestId("extension-toggle")).toBeNull();
+    const extensionRows = harness.daemon.state.extensions;
+    // pdf-tools' row is on in the registry, but it cannot be used: not counted.
+    const rowsOn = extensionRows.filter((e) => e.enabled && e.id !== "ext_pdf_skill").length;
+    await waitFor(() =>
+      expect(screen.getByTestId("extensions-count")).toHaveTextContent(
+        `${rowsOn + 1} of ${extensionRows.length + 1} enabled`,
+      ),
+    );
+  });
+});
+
+/**
+ * skills-find (SK-20, SK-21, SK-23, SK-24; ADR 0124 amendment 2026-12-05): Find skills in the
+ * Skills group. Each control is pressed and what goes over the wire is asserted: the sources
+ * (Add, Remove), the search, Use in (starting at the open project and every agent), Fetch,
+ * a refusal in words, a name fetched already (Replace keeps its uses), Remove of a fetched row
+ * and the URL field's refusal of a skill folder address.
+ */
+describe("skills-find, SK-20: the Find skills dialog", () => {
+  const openFind = async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    // The Skills group's view (its agents and projects) is read before Use in is shown.
+    await within(group).findByTestId("skill");
+    await user.click(within(group).getByTestId("find-skills"));
+    const dialog = await screen.findByTestId("find-skills-dialog");
+    await within(dialog).findByTestId("skill-source");
+    return { user, harness, dialog };
+  };
+  const searchFor = async (
+    user: ReturnType<typeof userEvent.setup>,
+    dialog: HTMLElement,
+    q: string,
+  ) => {
+    const box = within(dialog).getByTestId("skill-search");
+    await user.clear(box);
+    await user.type(box, q);
+    await user.click(within(dialog).getByTestId("skill-search-submit"));
+    return within(dialog).findByTestId("skill-results");
+  };
+
+  it("lists Anthropic's skills as a source with when it was read, and finds pdf with its license and source", async () => {
+    const { user, dialog } = await openFind();
+    const source = within(dialog).getByTestId("skill-source");
+    expect(source).toHaveAttribute("data-source-id", "src_anthropic");
+    expect(source).toHaveTextContent("anthropics/skills");
+    expect(within(source).getByTestId("skill-source-status")).toHaveTextContent(
+      "Read 5 December 14:02.",
+    );
+    const results = await searchFor(user, dialog, "pdf");
+    const rows = within(results).getAllByTestId("skill-result");
+    expect(rows.map((r) => r.dataset.name)).toEqual(["pdf"]);
+    const pdf = rows[0] as HTMLElement;
+    expect(pdf).toHaveTextContent(
+      "Extract text and tables from PDF files, fill PDF forms and merge documents.",
+    );
+    expect(within(pdf).getByTestId("skill-result-source")).toHaveTextContent(
+      "from anthropics/skills",
+    );
+    expect(within(pdf).getByTestId("skill-result-license")).toHaveTextContent(
+      "License: Proprietary. LICENSE.txt has complete terms",
+    );
+    expect(within(pdf).getByTestId("skill-fetch")).toHaveTextContent("Fetch");
+  });
+
+  it("Use in starts at the open project and every agent; Fetch for the coder sends those uses and the row lists it", async () => {
+    const { user, harness, dialog } = await openFind();
+    expect(within(dialog).getByTestId("find-use-in")).toHaveTextContent("Atlas: every agent");
+    expect(within(dialog).getByTestId("find-use-in-all-projects")).not.toBeChecked();
+    const projects = within(dialog).getAllByTestId("find-use-in-project");
+    expect(
+      projects.filter((p) => (p as HTMLInputElement).checked).map((p) => p.dataset.projectId),
+    ).toEqual(["proj_atlas"]);
+    for (const tick of within(dialog).getAllByTestId("find-use-in-agent"))
+      if (tick.dataset.agentId !== "coder") await user.click(tick);
+    expect(within(dialog).getByTestId("find-use-in")).toHaveTextContent("Atlas: Coder");
+    const results = await searchFor(user, dialog, "pdf");
+    await user.click(within(results).getByTestId("skill-fetch"));
+    expect(await within(dialog).findByTestId("find-skills-notice")).toHaveTextContent(
+      "pdf fetched. Used in: Atlas: Coder.",
+    );
+    expect(postedCalls(harness, "/skills/fetch").map((c) => c.body)).toEqual([
+      {
+        sourceId: "src_anthropic",
+        folder: "skills/pdf",
+        uses: [{ project: "proj_atlas", agents: ["coder"] }],
+      },
+    ]);
+    // Fetched: the result says so and offers nothing more.
+    await waitFor(() => {
+      const pdf = within(dialog).getByTestId("skill-result");
+      expect(pdf).toHaveTextContent("Fetched");
+      expect(within(pdf).queryByTestId("skill-fetch")).toBeNull();
+    });
+    // The Skills group lists it under the rows, used in Atlas by the coder, with its version.
+    await user.click(within(dialog).getByRole("button", { name: /close/i }));
+    const group = screen.getByTestId("extensions-group-skill");
+    const row = await waitFor(() => {
+      const found = within(group)
+        .getAllByTestId("extension")
+        .find((r) => r.textContent?.includes("pdf") && r.dataset.extensionId !== "ext_pdf_skill");
+      if (!found) throw new Error("no fetched pdf row yet");
+      return found;
+    });
+    expect(row).toHaveTextContent("c0ffee1");
+    expect(await within(row).findByTestId("skill-used-in")).toHaveTextContent(
+      "Used in: Atlas: Coder",
+    );
+  });
+
+  it("with no project open, Use in starts at all projects", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.projects.splice(0);
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await user.click(await within(group).findByTestId("find-skills"));
+    const dialog = await screen.findByTestId("find-skills-dialog");
+    await waitFor(() =>
+      expect(within(dialog).getAllByTestId("find-use-in-agent").length).toBeGreaterThan(0),
+    );
+    expect(within(dialog).getByTestId("find-use-in-all-projects")).toBeChecked();
+    expect(within(dialog).getByTestId("find-use-in")).toHaveTextContent(
+      "All projects: every agent",
+    );
+  });
+
+  it("Add sends the address and folder and lists the source; Remove sends its id and it goes", async () => {
+    const { user, harness, dialog } = await openFind();
+    await user.type(within(dialog).getByTestId("skill-source-address"), "team/skills");
+    await user.type(within(dialog).getByTestId("skill-source-folder"), "skills");
+    await user.click(within(dialog).getByTestId("skill-source-add"));
+    expect(await within(dialog).findByTestId("find-skills-notice")).toHaveTextContent(
+      /^team\/skills, folder skills added\. Read \d{1,2} \w+ \d\d:\d\d\.$/,
+    );
+    expect(postedCalls(harness, "/skills/sources").map((c) => c.body)).toEqual([
+      { address: "team/skills", folder: "skills" },
+    ]);
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByTestId("skill-source")
+          .map((s) => s.textContent),
+      ).toEqual([
+        expect.stringContaining("anthropics/skills"),
+        expect.stringContaining("team/skills, folder skills"),
+      ]),
+    );
+    const anthropic = within(dialog)
+      .getAllByTestId("skill-source")
+      .find((s) => s.dataset.sourceId === "src_anthropic");
+    if (!anthropic) throw new Error("no anthropic source");
+    await user.click(within(anthropic).getByTestId("skill-source-remove"));
+    expect(await within(dialog).findByTestId("find-skills-notice")).toHaveTextContent(
+      "anthropics/skills is no longer a source.",
+    );
+    expect(
+      harness.daemon.state.calls
+        .filter((c) => c.method === "DELETE" && c.path.startsWith("/skills/sources/"))
+        .map((c) => c.path),
+    ).toEqual(["/skills/sources/src_anthropic"]);
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByTestId("skill-source")
+          .map((s) => s.dataset.sourceId),
+      ).not.toContain("src_anthropic"),
+    );
+  });
+
+  it("a refused address and a refused skill are said in the daemon's words, and nothing is listed", async () => {
+    const { user, harness, dialog } = await openFind();
+    await user.type(within(dialog).getByTestId("skill-source-address"), "anthropics/skills");
+    await user.click(within(dialog).getByTestId("skill-source-add"));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "That source is already in the list.",
+    );
+    const pdf = harness.daemon.state.skillSources[0]?.skills.find((s) => s.name === "pdf");
+    if (!pdf) throw new Error("fixture");
+    pdf.refusal = "scripts/env.txt looks like it holds a key, so pdf was not fetched.";
+    const results = await searchFor(user, dialog, "pdf");
+    await user.click(within(results).getByTestId("skill-fetch"));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "scripts/env.txt looks like it holds a key, so pdf was not fetched.",
+    );
+    expect(harness.daemon.state.extensions.some((e) => e.name === "pdf")).toBe(false);
+    // Use in with no agent: said before anything is sent.
+    for (const tick of within(dialog).getAllByTestId("find-use-in-agent")) await user.click(tick);
+    await user.click(within(results).getByTestId("skill-fetch"));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Choose at least one project and one agent in Use in.",
+    );
+    expect(postedCalls(harness, "/skills/fetch")).toHaveLength(1);
+  });
+
+  it("a name fetched already is refused in words and offers Replace the one from its source, which keeps its uses", async () => {
+    const { user, harness, dialog } = await openFind();
+    const results = await searchFor(user, dialog, "pdf");
+    // Fetched from another source meanwhile (another window, the other computer).
+    const base = harness.daemon.state.extensions.find((e) => e.id === "ext_pdf_skill");
+    if (!base) throw new Error("fixture");
+    harness.daemon.state.extensions.push({
+      ...base,
+      id: "ext_team_pdf",
+      name: "pdf",
+      source: "team/skills",
+      version: "abc1234",
+    });
+    harness.daemon.state.skillUses.ext_team_pdf = [{ project: "proj_beacon", agents: ["chat"] }];
+    await user.click(within(results).getByTestId("skill-fetch"));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "A skill named pdf is already fetched from team/skills.",
+    );
+    const replace = await within(dialog).findByTestId("skill-replace");
+    expect(replace).toHaveTextContent("Replace the one from team/skills");
+    await user.click(replace);
+    expect(await within(dialog).findByTestId("find-skills-notice")).toHaveTextContent(
+      "pdf now comes from anthropics/skills; it keeps where it was used.",
+    );
+    const fetches = postedCalls(harness, "/skills/fetch").map((c) => c.body);
+    expect(fetches).toHaveLength(2);
+    expect(fetches[1]).toEqual({
+      sourceId: "src_anthropic",
+      folder: "skills/pdf",
+      uses: [{ project: "proj_atlas", agents: "all" }],
+      replace: true,
+    });
+    const row = harness.daemon.state.extensions.find((e) => e.id === "ext_team_pdf");
+    expect(row?.source).toBe("anthropics/skills");
+    expect(harness.daemon.state.skillUses.ext_team_pdf).toEqual([
+      { project: "proj_beacon", agents: ["chat"] },
+    ]);
+  });
+
+  it("Remove on a fetched row sends DELETE /skills/:key and the row goes", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const rows = await screen.findAllByTestId("extension");
+    const pdf = rows.find((r) => r.dataset.extensionId === "ext_pdf_skill");
+    if (!pdf) throw new Error("no pdf-tools row");
+    await user.click(within(pdf).getByTestId("extension-remove"));
+    await user.click(within(pdf).getByTestId("extension-remove-confirm"));
+    await waitFor(() =>
+      expect(
+        screen.queryAllByTestId("extension").some((r) => r.dataset.extensionId === "ext_pdf_skill"),
+      ).toBe(false),
+    );
+    const deletes = harness.daemon.state.calls.filter((c) => c.method === "DELETE");
+    expect(deletes.map((c) => c.path)).toEqual(["/skills/ext_pdf_skill"]);
+    expect(harness.daemon.state.skillUses.ext_pdf_skill).toBeUndefined();
+  });
+});
+
+describe("skills-find, SK-24: the URL field refuses a skill folder address", () => {
+  it("says to add the repository in Find skills and sends nothing", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    await screen.findAllByTestId("extension");
+    await user.click(screen.getByTestId("add-extension"));
+    const dialog = await screen.findByTestId("add-extension-dialog");
+    await user.type(
+      within(dialog).getByTestId("add-url"),
+      "https://github.com/anthropics/skills/tree/main/skills/pdf",
+    );
+    await user.click(within(dialog).getByTestId("add-url-submit"));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "That is a skill folder: open Find skills and add anthropics/skills as a source.",
+    );
+    expect(postedCalls(harness, "/extensions")).toEqual([]);
+  });
+});
+
+/**
+ * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): a repository skill's row says when
+ * the project's list was read, never a commit id; while the repository cannot be read it says
+ * so, and a skill whose files this computer does not keep says why it cannot be used.
+ */
+describe("skills-find, W8j-skrv-panelcommit / W8j-skrv-restartnone: when the repository's list was read", () => {
+  const MISSING =
+    "Its files are not on this computer, and this project's repository cannot be read now.";
+
+  it("the row says when the list was read in the person's zone, and no commit id", async () => {
+    renderApp("/extensions");
+    const group = await screen.findByTestId("extensions-group-skill");
+    const row = await within(group).findByTestId("skill");
+    const from = within(row).getByTestId("skill-from");
+    expect(from).toHaveTextContent(/^From this project's repository, read 5 December 14:02$/);
+    expect(from).not.toHaveTextContent("1a2b3c4");
+  });
+
+  it("while the repository cannot be read, the rows say so; a skill whose files are not kept says why and has no switch", async () => {
+    const harness = createHarness();
+    const notes = harness.daemon.state.repoSkills[0];
+    if (!notes) throw new Error("no repository skill");
+    notes.unreachable = true;
+    harness.daemon.state.repoSkills.push({
+      projectId: "proj_atlas",
+      name: "check-links",
+      description: "",
+      version: notes.version,
+      enabled: true,
+      agents: "all",
+      problem: MISSING,
+      readAt: notes.readAt ?? null,
+      unreachable: true,
+    });
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await waitFor(() => expect(within(group).getAllByTestId("skill")).toHaveLength(2));
+    const rowOf = (name: string) => {
+      const row = within(group)
+        .getAllByTestId("skill")
+        .find((r) => r.dataset.skillKey === `repo:proj_atlas:${name}`);
+      if (!row) throw new Error(`no ${name} row`);
+      return row;
+    };
+    for (const name of ["release-notes", "check-links"])
+      expect(within(rowOf(name)).getByTestId("skill-from")).toHaveTextContent(
+        /^From this project's repository, read 5 December 14:02; it cannot be read now$/,
+      );
+    // The kept one stays on and usable; the one without its files says why, with no switch.
+    expect(within(rowOf("release-notes")).getByTestId("skill-toggle")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    const missing = rowOf("check-links");
+    expect(missing).toHaveAttribute("data-enabled", "false");
+    expect(within(missing).getByTestId("skill-problem")).toHaveTextContent(MISSING);
+    expect(within(missing).queryByTestId("skill-toggle")).toBeNull();
+  });
+});
+
+/**
+ * skills-find (SK-25, found on the bench walk): a fetched skill's row says where it came from and
+ * its version, once ("From anthropics/skills, version c0ffee1"), as the user guide says. Before:
+ * the row under "Added from elsewhere" said only "vc0ffee1"; the source was nowhere on the page.
+ */
+describe("skills-find, SK-25: a fetched skill's row says its source and version once", () => {
+  it("a skill fetched in Find skills says From anthropics/skills, version <commit>; the version is not said twice", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await within(group).findByTestId("skill");
+    await user.click(within(group).getByTestId("find-skills"));
+    const dialog = await screen.findByTestId("find-skills-dialog");
+    await within(dialog).findByTestId("skill-source");
+    await user.type(within(dialog).getByTestId("skill-search"), "pdf");
+    await user.click(within(dialog).getByTestId("skill-search-submit"));
+    const results = await within(dialog).findByTestId("skill-results");
+    await user.click(within(results).getByTestId("skill-fetch"));
+    await within(dialog).findByTestId("find-skills-notice");
+    await user.click(within(dialog).getByRole("button", { name: /close/i }));
+    const row = await waitFor(() => {
+      const found = within(screen.getByTestId("extensions-group-skill"))
+        .getAllByTestId("extension")
+        .find((r) => r.textContent?.includes("pdf") && r.dataset.extensionId !== "ext_pdf_skill");
+      if (!found) throw new Error("no fetched pdf row yet");
+      return found;
+    });
+    expect(await within(row).findByTestId("skill-from")).toHaveTextContent(
+      /^From anthropics\/skills, version c0ffee1$/,
+    );
+    expect(row.textContent?.split("c0ffee1").length).toBe(2);
+  });
+
+  it("a skill added by its address says Added here or its catalog, with its version once", async () => {
+    renderApp("/extensions", createHarness());
+    const group = await screen.findByTestId("extensions-group-skill");
+    const row = await waitFor(() => {
+      const found = within(group)
+        .getAllByTestId("extension")
+        .find((r) => r.dataset.extensionId === "ext_pdf_skill");
+      if (!found) throw new Error("no pdf-tools row yet");
+      return found;
+    });
+    expect(await within(row).findByTestId("skill-from")).toHaveTextContent(
+      "From catalog:pdf-tools, version 0.3.0",
+    );
+    expect(row.textContent?.split("0.3.0").length).toBe(2);
   });
 });

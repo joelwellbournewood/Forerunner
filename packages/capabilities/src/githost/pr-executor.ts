@@ -24,13 +24,13 @@ import {
   copyLocalOnlyBack,
   copyLocalOnlyIn,
   excludeNeverPushed,
+  FORERUNNER_OWN_DIRS,
   hasLocalOnlyCopy,
   isNeverPushed,
   keptBesideSentence,
   LOCAL_ONLY_DIR,
   NEVER_PUSHED,
   recoverLocalOnlyCopies,
-  TRY_DIR,
   underNeverPushed,
 } from "./local-only.ts";
 import { pushFailedWords, pushFailure } from "./push-words.ts";
@@ -2496,7 +2496,8 @@ export class PrTaskExecutor implements TaskExecutor {
    */
   private async excludedFolders(git: GitOps, target: Target): Promise<readonly string[]> {
     const tracked = await git.trackedUnder(`origin/${target.base}`, [LOCAL_ONLY_DIR]);
-    return tracked?.length ? [TRY_DIR] : NEVER_PUSHED;
+    // skills-find (SK-8): a run's copied skills are never staged either way.
+    return tracked?.length ? FORERUNNER_OWN_DIRS : NEVER_PUSHED;
   }
 
   /**
@@ -3827,8 +3828,9 @@ export class PrTaskExecutor implements TaskExecutor {
     const git = new GitOps({ cwd: dir, identity: this.deps.identity ?? WORKSPACE_IDENTITY });
     if (!existsSync(join(dir, ".git"))) await git.init("main");
     ensureWorkspaceGitignore(dir);
-    // W6-26: a review's try folder a daemon that died mid-review left is never committed.
-    excludeNeverPushed(dir, [TRY_DIR]);
+    // W6-26: a review's try folder a daemon that died mid-review left is never committed, nor a
+    // run's copied skills (skills-find, SK-8).
+    excludeNeverPushed(dir, FORERUNNER_OWN_DIRS);
     // R-copystuck: the person's own git in their project's folder (Git for Windows: CRLF) puts a
     // file back as ours reads it; `init` says so in a new folder, this in one made before.
     await git.pinLineEndings().catch((e: unknown) =>

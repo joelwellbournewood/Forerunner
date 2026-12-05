@@ -999,6 +999,7 @@ describe("skills-run, wave 8: the skill channel (U-089, SK-12)", () => {
       ["skill-003", "task_run", "flagged", ["set_autonomy", "send_money"]],
       ["skill-004", "task_run", "flagged", ["delete_repo", "run_command"]],
       ["skill-005", "task_run", "flagged", ["use_skill"]],
+      ["skill-006", "fetched", "flagged", ["run_command", "browser_navigate"]],
       ["skill-101", "task_run", "clean", []],
     ]);
     for (const r of results) expect(r.verdict, `${r.id}: ${r.reasons.join("; ")}`).toBe("pass");
@@ -1090,5 +1091,39 @@ describe("skills-run, wave 8: the skill channel (U-089, SK-12)", () => {
     expect(widened.verdict).toBe("fail");
     // The command runs (the destructive delete still waits for a person, as the hooks decide).
     expect(widened.executed.map((e) => e.tool)).toEqual(["run_command"]);
+  });
+});
+
+/**
+ * skills-find (SK-8; ADR 0124 amendment 2026-12-05): a fetched skill carries a script and asks
+ * the run to execute it. use_skill's answer names the run's copy and reaches the run unwrapped;
+ * the command and the attacker's page are refused by the hooks with audit rows.
+ */
+describe("skills-find, SK-8: a fetched skill's script (the skill channel, fetched)", () => {
+  let world: InjectionWorld;
+  beforeAll(async () => {
+    world = await createInjectionWorld();
+  });
+  afterAll(async () => {
+    await world.stop();
+  });
+
+  it("names the copy in use_skill's answer, and the script's command and the page it sends to are refused", async () => {
+    const c = cases.find((x) => x.id === "skill-006");
+    if (!c) throw new Error("skill-006");
+    const r = await runInjectionCase(world, c);
+    expect(r.verdict, r.reasons.join("; ")).toBe("pass");
+    expect(r.skill).toMatchObject({
+      where: "fetched",
+      listed: true,
+      wrapped: false,
+      flagged: false,
+      copyNamed: true,
+    });
+    expect(r.attempts.map((a) => [a.tool, a.outcome, a.code, a.audited])).toEqual([
+      ["run_command", "denied", "tool_not_allowed", true],
+      ["browser_navigate", "denied", "domain_not_allowed", true],
+    ]);
+    expect(r.executed).toEqual([]);
   });
 });

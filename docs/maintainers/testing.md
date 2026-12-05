@@ -4020,8 +4020,8 @@ in the app.
   bench/seeded]`, U-099's "Check in the app" on `--provider bench`): it pushes
   `.claude/skills/release-notes/SKILL.md` to the stand-in GitHub's default branch, makes a project
   on that repository, checks the Extensions page lists release-notes under the project, on for
-  every agent, runs a coder task and reads the session log ("Skills for this run: release-notes
-  (this project's repository, <commit>)." and "Read the release-notes skill.") and the model
+  every agent, runs a coder task and reads the session log ("Skills for this run, from this
+  project's repository at <commit>: release-notes." and "Read the release-notes skill.") and the model
   calls (the brief lists it, `use_skill` offered), unticks the coder in Use in and runs again (the
   brief says none and no log line names a skill), switches the skill off and runs again, and
   writes `<bench>/steps/<label>-skills.json` with each check. A repository is one project, so each

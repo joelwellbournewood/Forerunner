@@ -565,7 +565,9 @@ with their milestone.
 - **Local only** (`local-only.ts`, merged-copy, [ADR 0113](../decisions/0113-the-copy-follows-every-merge-and-local-only.md),
   the owner's decision of 2026-11-02): a repository project's folder that never leaves this
   computer and that agents can use. `LOCAL_ONLY_DIR` ("Local only"), `TRY_DIR`
-  (".forerunner-try", a review's try folder, W6-26) and `NEVER_PUSHED` (both).
+  (".forerunner-try", a review's try folder, W6-26), `SKILLS_DIR` (".forerunner-skills", the copy
+  of a run's skills, skills-find SK-8, ADR 0124 amendment 2026-12-05) and `NEVER_PUSHED` (all
+  three); `FORERUNNER_OWN_DIRS` is Forerunner's own two (`TRY_DIR`, `SKILLS_DIR`).
   `excludeNeverPushed(dir, folders)` appends `/<folder>/` to the clone's `.git/info/exclude`
   (idempotent; `.gitignore` untouched); with `{ dropOthers: true }` (the PR executor's task
   worktrees only: this computer's copy keeps the person's own files there out of git) it also
@@ -573,8 +575,11 @@ with their milestone.
   leftovers7-merge: a reused worktree kept `/Local only/`
   after the repository started tracking a folder of that name, so the agent's new files there
   were silently left out of the commit). The PR executor's `excludedFolders(git, target)` is
-  `[TRY_DIR]` when the base tracks Local only, else both, for the exclude and for the files a
-  run reports as changed. `GitOpsOptions.neverPush`: before every `push`,
+  `FORERUNNER_OWN_DIRS` when the base tracks Local only, else all three, for the exclude and for
+  the files a run reports as changed; a project without a repository has its workspace exclude
+  `FORERUNNER_OWN_DIRS` (`inWorkspace`), so the skills' copy is never committed there either. A push that would carry a file
+  under `.forerunner-skills` is refused like Local only ("..., Forerunner's copy of a run's
+  skills. Press Try again ..."; `packages/capabilities/test/git.test.ts` "skills-find, SK-8"). `GitOpsOptions.neverPush`: before every `push`,
   `neverPushedIn(branch, defaultBranch)` lists the paths under those folders the push would
   upload (tracked at the tip, or touched by any commit no remote branch has: `git log <branch>
   --not --remotes=origin`), a folder the remote's default branch already tracks being the

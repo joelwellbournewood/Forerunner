@@ -1,0 +1,109 @@
+/**
+ * skills-find (ADR 0124 amendment 2026-12-05): the words of Find skills that the panel, the
+ * daemon and the fake daemon share. No file, network or process here, so the UI's fake daemon
+ * can import it.
+ */
+
+/** `owner/name` on GitHub. */
+export const OWNER_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+/** A GitHub address of a folder in a repository (`…/tree/<branch>/<path>`), or null. */
+export function githubFolderOf(
+  address: string,
+): { owner: string; name: string; path: string | null } | null {
+  let u: URL;
+  try {
+    u = new URL(address.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || u.hostname.toLowerCase() !== "github.com") return null;
+  const parts = u.pathname.split("/").filter(Boolean);
+  const [owner, rawName] = parts;
+  if (!owner || !rawName) return null;
+  const name = rawName.replace(/\.git$/, "");
+  if (!OWNER_NAME.test(`${owner}/${name}`)) return null;
+  if (parts[2] === "tree" || parts[2] === "blob") {
+    const path = parts.slice(4).join("/");
+    return { owner, name, path: path || null };
+  }
+  return parts.length === 2 ? { owner, name, path: null } : null;
+}
+
+type Locator = { kind: "git"; url: string } | { kind: "local"; path: string };
+
+/** The source in words, as the dialog and a fetched row's "From …" line say it. */
+export function sourceLabel(locator: Locator, folder: string | null): string {
+  let base: string;
+  if (locator.kind === "local") base = locator.path;
+  else if (OWNER_NAME.test(locator.url)) base = locator.url;
+  else {
+    try {
+      const u = new URL(locator.url);
+      base = `${u.host}${u.pathname.replace(/\.git$/, "").replace(/\/+$/, "")}`;
+    } catch {
+      base = locator.url;
+    }
+  }
+  return folder ? `${base}, folder ${folder}` : base;
+}
+
+/**
+ * "5 December 14:02" in the person's time zone: when a source or a project's repository was
+ * last read (the panel's words; skills-find SK-17, W8j-skrv-panelcommit).
+ */
+export function readAtWords(iso: string, timeZone?: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone,
+    }).formatToParts(d);
+  } catch {
+    return readAtWords(iso, "UTC");
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("day")} ${get("month")} ${get("hour")}:${get("minute")}`;
+}
+
+/** A reader's problem sentence with the skill's name: "pdf is larger than 10 MB, ...". */
+export function namedProblem(name: string, problem: string): string {
+  if (problem.startsWith("Its ")) return `${name}'s ${problem.slice(4)}`;
+  if (problem.startsWith("It ")) return `${name} ${problem.slice(3)}`;
+  return problem;
+}
+
+/** The refusal when a name is fetched already (the dialog offers Replace). */
+export function nameTakenLine(name: string, from: string): string {
+  return `A skill named ${name} is already fetched from ${from}.`;
+}
+
+/** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */
+export function sourceStatusLine(
+  label: string,
+  readAt: string | null,
+  problem: string | null,
+  timeZone?: string,
+): string {
+  if (problem) {
+    const line = `${label} cannot be read now: ${problem}`;
+    return readAt ? `${line}; the list is from ${readAtWords(readAt, timeZone)}.` : `${line}.`;
+  }
+  return readAt ? `Read ${readAtWords(readAt, timeZone)}.` : "Not read yet.";
+}
+
+/**
+ * SK-24: the Add dialog's URL field is for an MCP server; a GitHub address of a folder in a
+ * repository is a skill folder, refused with where to add it instead.
+ */
+export function skillFolderAddressRefusal(address: string): string | null {
+  const gh = githubFolderOf(address);
+  if (!gh?.path) return null;
+  return `That is a skill folder: open Find skills and add ${gh.owner}/${gh.name} as a source.`;
+}

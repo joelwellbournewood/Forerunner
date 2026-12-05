@@ -393,11 +393,16 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  githubTokenHome,
   listingTokens,
   RepoSkills,
   RunSkillBook,
   resolveRunSkills,
   SkillCatalog,
+  SkillCopies,
+  SkillLibrary,
+  SkillSources,
+  SourceReader,
   sessionSkills,
   skillClaim,
   useSkillTool,
@@ -1282,6 +1287,10 @@ export interface RuntimeApp {
      */
     tokens(task: { project_id: string | null; specialist: string | null }): number;
     readForPrice(projectId: string): Promise<void>;
+    /** skills-find: the trusted sources, search, Fetch, updates and removal. */
+    library: SkillLibrary;
+    /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
+    timeZone(): Promise<string | undefined>;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -2636,6 +2645,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // skills-run (SK-1, ADR 0124): use_skill reads a run's skills from the versions it started
   // with; the hooks admit a call only for a skill in the run's token that is still switched on.
   const skillBook = new RunSkillBook();
+  // skills-find (SK-8): a run's skills copied into its working folder (removed at its end); a
+  // copy a crash left behind goes at this start, before any run.
+  const skillCopies = new SkillCopies({ recordFile: join(dirs.data, "skill-copies.json") });
+  try {
+    for (const gone of skillCopies.sweep())
+      logger.info("a run's skills copy left by a crash was removed", { folder: gone });
+  } catch (e) {
+    logger.warn("skills copies not swept", { error: errorMessage(e) });
+  }
   tools.register(
     useSkillTool({
       book: skillBook,
@@ -3119,6 +3137,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             input,
           ),
         book: skillBook,
+        copies: skillCopies,
       },
       tools,
       toolsFor: toolsForRun,
@@ -3420,26 +3439,28 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // skills-run (SK-4, ADR 0124): a project's own skills, read from its copy's last fetch of the
   // default branch (one fetch at every read; never a task branch), cached by the head commit;
   // a project linked to a local folder reads them in place. With GitHub out of reach the copy's
-  // last fetch is read; the default branch's name is remembered for that.
-  const skillBases = new Map<string, { base: string; clone: string }>();
+  // last fetch is read; the default branch's name and the clone address are kept on disk with
+  // the last list read (skills-find, W8j-skrv-restartnone), so a restart while GitHub cannot be
+  // reached still reads them. skills-find (W8j-skrv-repoauth): each fetch carries the token
+  // scoped to that project's own clone address, never another project's.
   const repoSkills = new RepoSkills({
     cacheRoot: join(dirs.cache, "skills", "repository"),
+    now: () => clock.nowIso(),
     ports: {
-      copy: async (p) => {
+      copy: async (p, remembered) => {
         const project = await store.project.get(p.id);
         if (!project || !parseRepoRef(project.repos[0] ?? "")) return null;
         const dir = docs.copyDir(project.id);
         const target = await repoOfProject(project).catch((e: unknown) => {
-          if (skillBases.has(project.id) && fileExists(join(dir, ".git"))) return null;
+          if (remembered && fileExists(join(dir, ".git"))) return null;
           throw e;
         });
-        if (target) skillBases.set(project.id, { base: target.base, clone: target.clone });
         if (!fileExists(join(dir, ".git"))) await docs.refreshCopy(project);
-        const known = skillBases.get(project.id);
-        return known && fileExists(join(dir, ".git")) ? { dir, base: known.base } : null;
+        if (!fileExists(join(dir, ".git"))) return null;
+        if (target) return { dir, base: target.base, clone: target.clone };
+        return remembered ? { dir, base: remembered.base, clone: remembered.clone } : null;
       },
-      fetch: async (dir, base) => {
-        const clone = [...skillBases.values()].find((b) => b.base === base)?.clone ?? null;
+      fetch: async (dir, _base, clone) => {
         const auth = clone ? gitAuthFor(await resolveGitToken(githubTokenNow), clone) : undefined;
         const git = new GitOps({ cwd: dir, auth, untranslated: true, timeoutMs: 30_000 });
         await git.fetch("origin");
@@ -3476,6 +3497,52 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           source_url: r.source_url ?? null,
         })),
   });
+  // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted sources
+  // (skill-sources.json in the data folder), their reader on the daemon's git (a shallow copy per
+  // commit under the cache; the GitHub token only for the GitHub base), and the library of
+  // fetched skills (immutable versions under <data>/skills, an extension row each). Stored
+  // versions no row names go at this start (a run holds none yet).
+  const skillLibrary = new SkillLibrary({
+    sources: new SkillSources({
+      file: join(dirs.data, "skill-sources.json"),
+      now: () => clock.nowIso(),
+    }),
+    reader: new SourceReader({
+      cacheRoot: join(dirs.cache, "skills", "sources"),
+      githubBase: opts.data?.gitRemoteBase ?? "https://github.com",
+      // The token goes only to the host it belongs to: a stand-in's or GitHub Enterprise's never
+      // to github.com (anthropics/skills is then read without it).
+      tokenHome: githubTokenHome({
+        githubApiBase: config?.githubApiBase,
+        gitRemoteBase: opts.data?.gitRemoteBase,
+      }),
+      token: githubTokenNow,
+      now: () => clock.nowIso(),
+    }),
+    storeRoot: join(dirs.data, "skills"),
+    rows: {
+      list: async () =>
+        (await store.extension.list({ kind: "skill" }, { limit: 500 }))
+          .filter((r) => r.kind === "skill")
+          .map((r) => ({
+            id: r.id,
+            name: r.name,
+            enabled: r.enabled,
+            config: (r.config ?? {}) as Record<string, unknown>,
+          })),
+      install: async (input) => extensions.installSkill(input, { humanId: human.id }),
+      replace: async (id, input) => {
+        await extensions.replaceSkill(id, input, { humanId: human.id });
+      },
+      remove: async (id) => extensions.remove(id, { humanId: human.id }),
+    },
+    timeZone: zoneNow,
+  });
+  void skillLibrary
+    .pruneStore()
+    .catch((e: unknown) =>
+      logger.warn("stored skill versions not pruned", { error: errorMessage(e) }),
+    );
   /** The session token's skills (ADR 0124): every one on in the project for any agent. */
   const sessionSkillClaims = async (projectId: string | null): Promise<string[]> =>
     projectId
@@ -7869,6 +7936,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       specialists: () => registry.runnableSpecialists().map((d) => d.name),
       tokens: (task) => skillTokensNow(task),
       readForPrice: (projectId) => skillsReadForPrice(projectId),
+      library: skillLibrary,
+      timeZone: zoneNow,
     },
     commands,
     voice,

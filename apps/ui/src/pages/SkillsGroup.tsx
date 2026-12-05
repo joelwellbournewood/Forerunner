@@ -10,11 +10,11 @@ import { useClient } from "../store/context.tsx";
 
 /**
  * skills-run (SK-6, ADR 0124): the Extensions panel's Skills group. A project's repository
- * skills are listed under the project ("From this project's repository, at 1a2b3c4"), each with
- * its switch, its "Used in" line in the daemon's words and a "Use in" editor (the agents) that
- * sends exactly the uses PUT /skills/:key/uses parses. A skill added from elsewhere keeps its
- * extension row (approval, switch, Remove) and gets the same "Used in" line and editor (the
- * projects and the agents) under it: `SkillUse`.
+ * skills are listed under the project ("From this project's repository, read 5 December
+ * 14:02"), each with its switch, its "Used in" line in the daemon's words and a "Use in" editor
+ * (the agents) that sends exactly the uses PUT /skills/:key/uses parses. A skill added from
+ * elsewhere keeps its extension row (approval, switch, Remove) and gets the same "Used in" line
+ * and editor (the projects and the agents) under it: `SkillUse`.
  */
 export function RepositorySkills({
   view,
@@ -109,24 +109,27 @@ function RepositorySkillRow({
         <span className="text-xs text-neutral-500" data-testid="skill-from">
           {s.from}
         </span>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={s.enabled}
-            aria-label={`${s.enabled ? "Switch off" : "Switch on"} ${s.name}`}
-            onClick={() => void toggle()}
-            disabled={busy || s.problem !== null}
-            data-testid="skill-toggle"
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${
-              s.enabled
-                ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
-                : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-            }`}
-          >
-            {s.enabled ? "On" : "Off"}
-          </button>
-        </div>
+        {/* A skill that cannot be used has no switch: its problem says why (W8j-skrv-unusablecount). */}
+        {s.problem === null ? (
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={s.enabled}
+              aria-label={`${s.enabled ? "Switch off" : "Switch on"} ${s.name}`}
+              onClick={() => void toggle()}
+              disabled={busy}
+              data-testid="skill-toggle"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${
+                s.enabled
+                  ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
+                  : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+              }`}
+            >
+              {s.enabled ? "On" : "Off"}
+            </button>
+          </div>
+        ) : null}
       </div>
       {s.description ? (
         <p className="mt-1 text-neutral-700 dark:text-neutral-300">{s.description}</p>
@@ -176,6 +179,13 @@ export function SkillUse({
 
   return (
     <div data-testid="skill-use" data-skill-key={s.key}>
+      {s.origin === "fetched" ? (
+        // skills-find (SK-25): where a skill added from elsewhere came from and its version, once
+        // ("From anthropics/skills, version c0ffee1"; the row's header leaves the version out).
+        <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400" data-testid="skill-from">
+          {s.from}
+        </p>
+      ) : null}
       {s.problem ? (
         <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" data-testid="skill-problem">
           {s.problem}

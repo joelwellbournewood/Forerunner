@@ -29,6 +29,18 @@ export interface SkillEntry {
   note: string | null;
   /** A fetched skill's source, in words; null for a repository skill. */
   source: string | null;
+  /**
+   * skills-find (W8j-skrv-panelcommit, W8j-skrv-restartnone): a repository skill's list was
+   * read at this time (ISO-8601 UTC), kept across a restart; absent for another skill.
+   */
+  readAt?: string | null;
+  /** skills-find (W8j-skrv-restartnone): the repository could not be read now (the last list). */
+  unreachable?: boolean;
+  /**
+   * skills-find (W8j-skrv-restartnone): a skill of the last list read whose files this computer
+   * does not keep, while the repository cannot be read: named, never loaded.
+   */
+  missing?: boolean;
 }
 
 export interface CatalogProject extends RepoSkillsProject {
@@ -45,6 +57,35 @@ export interface FetchedSkillRow {
 }
 
 export const REPO_KEY_PREFIX = "repo:";
+
+/** skills-find (W8j-skrv-repoauth): how long the skills list waits for one project's read. */
+export const LIST_WAIT_MS = 3_000;
+
+/**
+ * skills-find (W8j-skrv-restartnone): the row's problem for a skill of the last list read whose
+ * files this computer does not keep while the repository cannot be read.
+ */
+export const REPO_SKILL_MISSING =
+  "Its files are not on this computer, and this project's repository cannot be read now.";
+
+/**
+ * skills-find (W8j-skrv-restartnone): the session log's one sentence when a run lacks skills
+ * the project's repository lists because it cannot be read and this computer does not keep
+ * their files: "release-notes and check-links are not in this run: this project's repository
+ * cannot be read now, and this computer does not keep their files."
+ */
+export function repoSkillsMissingLine(names: readonly string[]): string {
+  const one = names.length === 1;
+  return `${joinNames(names)} ${one ? "is" : "are"} not in this run: this project's repository cannot be read now, and this computer does not keep ${one ? "its" : "their"} files.`;
+}
+
+const EMPTY_VIEW: RepoSkillsView = {
+  origin: null,
+  commit: null,
+  skills: [],
+  problems: [],
+  leftOut: {},
+};
 
 export function repoSkillKey(projectId: string, name: string): string {
   return `${REPO_KEY_PREFIX}${projectId}:${name}`;
@@ -68,6 +109,8 @@ export class SkillCatalog {
       projects(): Promise<CatalogProject[]>;
       /** Extension rows of kind `skill` (fetched by skills-find). */
       fetchedRows(): Promise<FetchedSkillRow[]>;
+      /** skills-find: how long GET /skills waits for a project's read (default 3 s). */
+      listWaitMs?: number;
     },
   ) {}
 
@@ -80,17 +123,42 @@ export class SkillCatalog {
     return entries;
   }
 
-  /** Every project's repository skills and every fetched skill (GET /skills). */
+  /**
+   * Every project's repository skills and every fetched skill (GET /skills). skills-find
+   * (W8j-skrv-repoauth): the projects are read side by side, each at most once at a time, and
+   * the list waits at most `listWaitMs` for them: a project still being read then shows its last
+   * list (its read goes on, and the next list has it). Projects that are gone are forgotten.
+   */
   async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[] }> {
     const projects = await this.deps.projects();
     const fetched = await this.fetchedEntries();
-    const entries: SkillEntry[] = [];
-    for (const p of projects) {
-      const repo = await this.repoEntries(p);
-      this.lastEntries.set(p.id, [...repo, ...fetched]);
-      entries.push(...repo);
+    this.deps.repo.forget(new Set(projects.map((p) => p.id)));
+    for (const id of [...this.lastEntries.keys()])
+      if (!projects.some((p) => p.id === id)) this.lastEntries.delete(id);
+    const waitMs = this.deps.listWaitMs ?? LIST_WAIT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), waitMs);
+    });
+    try {
+      const views = await Promise.all(
+        projects.map(async (p) => {
+          const reading = this.deps.repo.read(p);
+          reading.catch(() => undefined);
+          const got = await Promise.race([reading, late]);
+          return got === "late" ? (this.deps.repo.known(p.id) ?? EMPTY_VIEW) : got;
+        }),
+      );
+      const entries: SkillEntry[] = [];
+      projects.forEach((p, i) => {
+        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW);
+        this.lastEntries.set(p.id, [...repo, ...fetched]);
+        entries.push(...repo);
+      });
+      return { entries: [...entries, ...fetched], projects };
+    } finally {
+      clearTimeout(timer);
     }
-    return { entries: [...entries, ...fetched], projects };
   }
 
   /** What the last read found for the project, without reading again (the price port). */
@@ -161,6 +229,28 @@ export class SkillCatalog {
         problem: null,
         note: secretLeftOutLine(s.skill.leftOut),
         source: null,
+        ...this.readOf(view),
+      });
+    }
+    // skills-find (W8j-skrv-restartnone): named, never loaded; a run that would have it says so.
+    for (const name of view.missing ?? []) {
+      const choice = repoSkillChoice(project.settings, name);
+      out.push({
+        key: repoSkillKey(project.id, name),
+        name,
+        description: "",
+        version: view.commit ?? "",
+        origin: "repository",
+        projectId: project.id,
+        enabled: choice.enabled,
+        uses: [{ project: project.id, agents: choice.agents }],
+        folder: null,
+        files: [],
+        problem: REPO_SKILL_MISSING,
+        note: null,
+        source: null,
+        ...this.readOf(view),
+        missing: true,
       });
     }
     for (const p of view.problems) {
@@ -179,9 +269,16 @@ export class SkillCatalog {
         problem: p.problem,
         note: null,
         source: null,
+        ...this.readOf(view),
       });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** When a repository's list was read, and whether it could be read now (the row's words). */
+  private readOf(view: RepoSkillsView): Pick<SkillEntry, "readAt" | "unreachable"> {
+    if (view.origin !== "repository") return {};
+    return { readAt: view.readAt ?? null, unreachable: view.unreachable === true };
   }
 
   private async fetchedEntries(): Promise<SkillEntry[]> {
@@ -206,7 +303,10 @@ export class SkillCatalog {
           : read && !read.ok
             ? read.problem
             : null,
-        note: read?.ok ? secretLeftOutLine(read.skill.leftOut) : null,
+        // skills-find (SK-14): with the files Windows could not hold, which were never stored.
+        note: read?.ok
+          ? secretLeftOutLine([...read.skill.leftOut, ...storedLeftOut(r.config)])
+          : null,
         source: r.source_url,
       };
     });
@@ -275,9 +375,29 @@ export function resolveRunSkills(
     });
   }
   let chosen = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  // skills-find (W8j-skrv-restartnone): the repository's skills this run would have had, whose
+  // files are not on this computer while it cannot be read: one sentence names them and why.
+  const declaredSet = input.declared === null ? null : new Set(input.declared);
+  const missing = [
+    ...new Set(
+      entries
+        .filter(
+          (e) =>
+            e.missing === true &&
+            e.enabled &&
+            !byName.has(e.name) &&
+            usesCover(e.uses, input.projectId, input.agent) &&
+            (declaredSet === null || declaredSet.has(e.name)),
+        )
+        .map((e) => e.name),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  if (missing.length > 0)
+    dropped.push({ name: missing.join(","), line: repoSkillsMissingLine(missing) });
   if (input.declared !== null) {
     const declared = new Set(input.declared);
     for (const name of input.declared) {
+      if (missing.includes(name)) continue;
       if (!byName.has(name)) {
         dropped.push({
           name,
@@ -316,4 +436,12 @@ export function sessionSkills(entries: readonly SkillEntry[], projectId: string)
 function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** skills-find (SK-14): a fetched row's files left out at Fetch because Windows could not hold them. */
+function storedLeftOut(config: Record<string, unknown>): { path: string; why: "windows" }[] {
+  const paths = Array.isArray(config.leftOut) ? config.leftOut : [];
+  return paths
+    .filter((p): p is string => typeof p === "string")
+    .map((path) => ({ path, why: "windows" as const }));
 }

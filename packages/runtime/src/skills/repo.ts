@@ -5,15 +5,23 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { promisify } from "node:util";
-import { safeSegment } from "@forerunner/platform";
+import { safeSegment, systemClock } from "@forerunner/platform";
 import { dirname, isAbsolute, join } from "@forerunner/platform/paths";
 import { isSkillName } from "./name.ts";
-import { type LeftOutWhy, readSkill, SKILL_CAPS, SKILL_FILE, type SkillRead } from "./skill.ts";
+import {
+  type LeftOutWhy,
+  readSkill,
+  SKILL_CAPS,
+  SKILL_FILE,
+  type SkillRead,
+  windowsUnsafePaths,
+} from "./skill.ts";
 
 const run = promisify(execFile);
 
@@ -47,6 +55,21 @@ export interface RepoSkillsView {
   problems: { name: string; problem: string }[];
   /** Files left out of usable skills, by skill (SK-11's secret sentence reads these). */
   leftOut: Record<string, { path: string; why: LeftOutWhy }[]>;
+  /**
+   * skills-find (W8j-skrv-restartnone, W8j-skrv-panelcommit): when the repository's list was
+   * last read from GitHub (ISO-8601 UTC), kept on disk across a restart; null for a folder.
+   */
+  readAt?: string | null;
+  /**
+   * skills-find (W8j-skrv-restartnone): true when this read could not reach the repository and
+   * the list is the last one read (its files as this computer kept them).
+   */
+  unreachable?: boolean;
+  /**
+   * skills-find (W8j-skrv-restartnone): skills of the last list read whose files this computer
+   * does not keep: named, never loaded.
+   */
+  missing?: string[];
 }
 
 export interface RepoSkillsProject {
@@ -56,32 +79,69 @@ export interface RepoSkillsProject {
 
 export interface RepoCopyPorts {
   /**
-   * The project's copy on this computer and its default branch, made when missing; null when
-   * the project has no repository on the git host.
+   * The project's copy on this computer, its default branch and its clone URL, made when
+   * missing; null when the project has no repository on the git host. `remembered` is what the
+   * last read found (kept on disk), for when the git host cannot be asked now.
    */
-  copy(project: RepoSkillsProject): Promise<{ dir: string; base: string } | null>;
-  /** One fetch of the default branch into the copy; a failure leaves the copy as it was. */
-  fetch(dir: string, base: string): Promise<void>;
+  copy(
+    project: RepoSkillsProject,
+    remembered: { base: string; clone: string | null } | null,
+  ): Promise<{ dir: string; base: string; clone?: string | null } | null>;
+  /**
+   * One fetch of the default branch into the copy; a failure leaves the copy as it was.
+   * skills-find (W8j-skrv-repoauth): `clone` is this project's own clone URL (null when not
+   * known), the only one a credential for this fetch may be scoped to; never another project's.
+   */
+  fetch(dir: string, base: string, clone: string | null): Promise<void>;
   /** The copy to itself (the docs' lock, so git never runs twice at once in it). */
   withCopy<T>(projectId: string, fn: (dir: string) => Promise<T>): Promise<T>;
 }
+
+/** skills-find (W8j-skrv-restartnone): what the last read of a project's repository found. */
+interface LastRead {
+  commit: string;
+  readAt: string;
+  base: string;
+  clone: string | null;
+  names: string[];
+}
+
+const LAST_FILE = ".last.json";
 
 const EMPTY: RepoSkillsView = { origin: null, commit: null, skills: [], problems: [], leftOut: {} };
 
 export class RepoSkills {
   private readonly lastRead = new Map<string, RepoSkillsView>();
-  private readonly memo = new Map<string, RepoSkillsView>();
+  /** skills-find (W8j-skrv-repoauth): one entry per project, its last head's view. */
+  private readonly memo = new Map<string, { head: string; view: RepoSkillsView }>();
+  /** skills-find (W8j-skrv-repoauth): a read going on per project; a second asker shares it. */
+  private readonly inFlight = new Map<string, Promise<RepoSkillsView>>();
 
   constructor(
     private readonly deps: {
       cacheRoot: string;
       ports: RepoCopyPorts;
       warn?: (message: string, context: Record<string, unknown>) => void;
+      /** Now, ISO-8601 UTC (the composition's clock); the system clock when absent. */
+      now?: () => string;
     },
   ) {}
 
-  /** The skills the project's default branch holds now (one fetch first, where it has one). */
-  async read(project: RepoSkillsProject): Promise<RepoSkillsView> {
+  /**
+   * The skills the project's default branch holds now (one fetch first, where it has one). A
+   * read already going on for the project is shared, so git never reads one copy twice at once.
+   */
+  read(project: RepoSkillsProject): Promise<RepoSkillsView> {
+    const going = this.inFlight.get(project.id);
+    if (going) return going;
+    const p = this.readNow(project).finally(() => {
+      if (this.inFlight.get(project.id) === p) this.inFlight.delete(project.id);
+    });
+    this.inFlight.set(project.id, p);
+    return p;
+  }
+
+  private async readNow(project: RepoSkillsProject): Promise<RepoSkillsView> {
     const linked = project.repos[0]?.trim() ?? "";
     let view: RepoSkillsView;
     if (linked && isAbsolute(linked)) {
@@ -92,7 +152,7 @@ export class RepoSkills {
           projectId: project.id,
           error: e instanceof Error ? e.message : String(e),
         });
-        return this.lastRead.get(project.id) ?? EMPTY;
+        return this.lastKept(project.id);
       });
     }
     this.lastRead.set(project.id, view);
@@ -104,13 +164,112 @@ export class RepoSkills {
     return this.lastRead.get(projectId) ?? null;
   }
 
+  /**
+   * skills-find (W8j-skrv-repoauth): drop what is kept in memory for projects that are gone, so
+   * the maps hold one entry per project that is still here.
+   */
+  forget(keep: ReadonlySet<string>): void {
+    for (const map of [this.lastRead, this.memo]) {
+      for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
+    }
+  }
+
+  /** How many projects' views are kept in memory (one each at most; a test reads it). */
+  memoSize(): number {
+    return this.memo.size;
+  }
+
+  /**
+   * skills-find (W8j-skrv-repoauth): what is known of the project's list without reading it
+   * now: the last read in memory, else the last list kept on disk (after a restart), else null.
+   */
+  known(projectId: string): RepoSkillsView | null {
+    const inMemory = this.lastRead.get(projectId);
+    if (inMemory) return inMemory;
+    return this.remembered(projectId) ? this.lastKept(projectId) : null;
+  }
+
+  private projectRoot(projectId: string): string {
+    return join(this.deps.cacheRoot, safeSegment(projectId, "project"));
+  }
+
+  private remembered(projectId: string): LastRead | null {
+    try {
+      const raw = JSON.parse(readFileSync(join(this.projectRoot(projectId), LAST_FILE), "utf8"));
+      if (
+        raw &&
+        typeof raw.commit === "string" &&
+        /^[0-9a-f]{40,64}$/.test(raw.commit) &&
+        typeof raw.readAt === "string" &&
+        typeof raw.base === "string" &&
+        raw.base &&
+        Array.isArray(raw.names)
+      )
+        return {
+          commit: raw.commit,
+          readAt: raw.readAt,
+          base: raw.base,
+          clone: typeof raw.clone === "string" ? raw.clone : null,
+          names: raw.names.filter((n: unknown): n is string => typeof n === "string"),
+        };
+    } catch {
+      // never read, or a cut file: nothing remembered
+    }
+    return null;
+  }
+
+  private remember(projectId: string, last: LastRead): void {
+    const root = this.projectRoot(projectId);
+    try {
+      mkdirSync(root, { recursive: true });
+      const tmp = join(root, `${LAST_FILE}.tmp`);
+      writeFileSync(tmp, JSON.stringify(last));
+      renameSync(tmp, join(root, LAST_FILE));
+    } catch (e) {
+      this.deps.warn?.("repository skills' last list not kept", {
+        projectId,
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
+  }
+
+  /**
+   * skills-find (W8j-skrv-restartnone): the repository cannot be read at all now (no copy, the
+   * git host out of reach): the last list read, at the commit it was read at, from the files
+   * this computer kept; a skill whose files are not kept is named in `missing`.
+   */
+  private lastKept(projectId: string): RepoSkillsView {
+    const known = this.lastRead.get(projectId);
+    if (known && known.origin !== "repository") return known;
+    const last = this.remembered(projectId);
+    if (!last) return known ? { ...known, unreachable: true } : EMPTY;
+    const root = join(this.projectRoot(projectId), last.commit);
+    const view: RepoSkillsView = existsSync(join(root, ".done"))
+      ? readCached(root, last.commit)
+      : { origin: "repository", commit: last.commit, skills: [], problems: [], leftOut: {} };
+    const have = new Set([...view.skills.map((s) => s.name), ...view.problems.map((p) => p.name)]);
+    return {
+      ...view,
+      readAt: last.readAt,
+      unreachable: true,
+      missing: last.names.filter((n) => !have.has(n)),
+    };
+  }
+
   private async readRepository(project: RepoSkillsProject): Promise<RepoSkillsView> {
-    const copy = await this.deps.ports.copy(project);
+    const last = this.remembered(project.id);
+    const copy = await this.deps.ports.copy(
+      project,
+      last ? { base: last.base, clone: last.clone } : null,
+    );
     if (!copy) return EMPTY;
+    const clone = copy.clone ?? last?.clone ?? null;
     return this.deps.ports.withCopy(project.id, async (dir) => {
-      if (!existsSync(join(dir, ".git"))) return EMPTY;
+      if (!existsSync(join(dir, ".git"))) return this.lastKept(project.id);
       // GitHub out of reach: the copy's last fetch of the default branch is read as it is.
-      await this.deps.ports.fetch(dir, copy.base).catch((e: unknown) => {
+      let reached = true;
+      await this.deps.ports.fetch(dir, copy.base, clone).catch((e: unknown) => {
+        reached = false;
         this.deps.warn?.("repository skills read from the copy's last fetch", {
           projectId: project.id,
           error: e instanceof Error ? e.message : String(e),
@@ -123,16 +282,28 @@ export class RepoSkills {
       ])
         .then((s) => s.trim())
         .catch(() => "");
-      if (!/^[0-9a-f]{40,64}$/.test(head)) return EMPTY;
-      const key = `${project.id}@${head}`;
-      const known = this.memo.get(key);
-      if (known) return known;
-      const root = join(this.deps.cacheRoot, safeSegment(project.id, "project"), head);
-      if (!existsSync(join(root, ".done"))) await materialize(dir, head, root);
-      const view = readCached(root, head);
-      this.memo.set(key, view);
-      prune(join(this.deps.cacheRoot, safeSegment(project.id, "project")), head);
-      return view;
+      if (!/^[0-9a-f]{40,64}$/.test(head)) return this.lastKept(project.id);
+      const known = this.memo.get(project.id);
+      let view: RepoSkillsView;
+      if (known?.head === head) view = known.view;
+      else {
+        const root = join(this.projectRoot(project.id), head);
+        if (!existsSync(join(root, ".done"))) await materialize(dir, head, root);
+        view = readCached(root, head);
+        this.memo.set(project.id, { head, view });
+        prune(this.projectRoot(project.id), head);
+      }
+      if (!reached)
+        return { ...view, readAt: last?.readAt ?? null, unreachable: true, missing: [] };
+      const readAt = (this.deps.now ?? (() => systemClock.nowIso()))();
+      this.remember(project.id, {
+        commit: head,
+        readAt,
+        base: copy.base,
+        clone,
+        names: [...view.skills.map((s) => s.name), ...view.problems.map((p) => p.name)],
+      });
+      return { ...view, readAt, unreachable: false, missing: [] };
     });
   }
 }
@@ -194,8 +365,12 @@ async function materialize(dir: string, head: string, root: string): Promise<voi
       });
       continue;
     }
+    // skills-find (SK-14): a name Windows could not hold is never written here (on Windows a
+    // "name:x" would be written as a hidden stream); readSkill says it was left out.
+    const unsafe = windowsUnsafePaths(entries.map((e) => e.rel).sort());
     const files = entries.filter((e) => {
-      if (e.mode === "120000") leftOut.push({ path: e.rel, why: "link" });
+      if (unsafe.has(e.rel)) leftOut.push({ path: e.rel, why: "windows" });
+      else if (e.mode === "120000") leftOut.push({ path: e.rel, why: "link" });
       else if (e.mode !== "100644" && e.mode !== "100755")
         leftOut.push({ path: e.rel, why: "other" });
       else if (e.rel.split("/").length - 1 > SKILL_CAPS.depth)
@@ -327,6 +502,7 @@ function safeList(dir: string): string[] {
 /** Keep the newest three heads' files per project (a running task may read an older one). */
 function prune(projectRoot: string, keep: string): void {
   const heads = safeList(projectRoot)
+    .filter((h) => !h.startsWith("."))
     .map((h) => {
       try {
         return { h, at: statSync(join(projectRoot, h)).mtimeMs };

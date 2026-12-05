@@ -2089,12 +2089,20 @@ then the instructions) and any files beside it.
 
 - **A skill in your project's repository.** Put the folder at `.claude/skills/<name>/` on the
   project's default branch (for example `.claude/skills/release-notes/SKILL.md`). Extensions →
-  **Skills** lists it under the project's name at once, "From this project's repository, at
-  1a2b3c4", **On**, "Used in: <project>: every agent". Forerunner reads the default branch only:
-  never a task's branch, a pull request that is not merged, or a fork. A change you merge to a
-  skill is used from the next task that starts; a new skill merged while a session runs is used
-  from the next session. A project that is a folder on this computer reads the folder's own
-  `.claude/skills` as it is on disk, whatever branch is checked out there.
+  **Skills** lists it under the project's name at once, "From this project's repository, read 5
+  December 14:02" (when Forerunner last read the list), **On**, "Used in: <project>: every
+  agent". Forerunner reads the default branch only: never a task's branch, a pull request that is
+  not merged, or a fork. A change you merge to a skill is used from the next task that starts; a
+  new skill merged while a session runs is used from the next session. A project that is a folder
+  on this computer reads the folder's own `.claude/skills` as it is on disk, whatever branch is
+  checked out there.
+- **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
+  says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
+  use the skills as they were read then. A skill whose files this computer does not keep says
+  "Its files are not on this computer, and this project's repository cannot be read now." and
+  cannot be switched on; a task that would have had it says so in its session log ("release-notes
+  is not in this run: this project's repository cannot be read now, and this computer does not
+  keep its files.").
 - **Which agents.** **Use in** opens the agents: untick one and its next task does not have the
   skill ("Used in: <project>: every agent but Coder"). The switch turns the skill off for every
   agent: no task reads it from then on, a running task included (what it already read stays in
@@ -2102,8 +2110,9 @@ then the instructions) and any files beside it.
   session log says so. **Use in** and the switch are kept by your Forerunner: on a project you
   share, they change only your own tasks. The project manager, the chat and the critic are in
   the **Use in** list, but they use no skill yet.
-- **What you see in a session.** When a task starts with skills, the session log says which:
-  "Skills for this run: release-notes (this project's repository, 1a2b3c4)." Each time the agent
+- **What you see in a session.** When a task starts with skills, the session log says which, each
+  place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
+  release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current
   task card say which and why: "release-notes was switched off while this task ran, so it could
   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
@@ -2118,10 +2127,49 @@ then the instructions) and any files beside it.
   this computer or in your Claude account.
 - **Money.** A task's list of skills is part of its estimate and of the Start dialog's figure.
   Reading a skill is part of the task's own budget; there is no extra charge.
+- **A skill with a name a skill cannot have.** If a skill's name was changed on this computer to
+  one a skill cannot have, its tasks do not start, and the task and its Inbox card say which and
+  what to do: "This task did not start: the skill "Bad_Name" has a name a skill cannot have
+  (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again."
 - **For now** only tasks on this computer use skills. Chat, planning, the review of a task's work
-  and tasks your cloud runner runs use none yet. If Forerunner starts while GitHub cannot be
-  reached, a repository's skills are not listed and its tasks have none until GitHub answers
-  again; nothing says so.
+  and tasks your cloud runner runs use none yet.
+
+### Find and fetch a skill
+
+Extensions → **Skills** → **Find skills** finds skills in sources you trust and adds one with one
+press.
+
+- **Sources you trust.** The list starts with Anthropic's public skills (`anthropics/skills`);
+  each source says when it was last read, or why it cannot be read now. **Remove** takes one off
+  the list. **Add a source** takes a GitHub repository as owner/name, the https address of a git
+  repository, or a folder on this computer, with an optional **Folder inside**. Forerunner reads a
+  source when you open Find skills and its copy is more than an hour old, and when you press
+  **Check for updates** on the Updates page. Your GitHub token goes only to the GitHub you set
+  up in Forerunner.
+- **Search.** Type in **Search every source** (for example "pdf"). The search runs in the app
+  only: no model sees it and it costs nothing. Each result shows its name, what it does, its
+  source and its license ("Its SKILL.md names no license." when it names none).
+- **Use in.** Before you fetch, tick where the skill is used: **All projects** or the projects
+  you choose, and the agents. **Fetch** adds it in one press, switched on; the result then says
+  **Fetched**. Its row in Skills says "From anthropics/skills, version c0ffee1" and where it is
+  used ("Used in: Invoices: Coder"). A task in Invoices that the coder does has it; the writer's
+  does not.
+- **What is not fetched.** A skill with a file that looks like it holds a key or password is not
+  fetched at all, and the dialog says which file. A name a skill cannot have, a name Windows
+  cannot hold, or a folder over the size limits is refused with the reason. A skill with the
+  same name as one you already have offers **Replace the one from <source>** instead.
+- **Its scripts.** A skill can come with scripts. On your API key, a task copies its skills into
+  `.forerunner-skills` in its working folder, inside the sandbox, where the agent can run them;
+  the copy is removed when the task ends and is never committed or pushed. On a Claude
+  subscription, tasks cannot run commands here (see What each can do here), so the agent reads
+  the skill's text and files and does not run its scripts; it is told so. A skill's scripts never
+  run on this computer outside those places.
+- **Updates.** Updates → **Check for updates** reads every source again; **Skill updates** lists
+  each fetched skill whose files changed at its source, with the files that changed. **Update**
+  takes it to the new version and keeps where it is used; the row's version changes.
+- **Remove.** A fetched skill's row has **Remove**: no task has it from then on, and its files are
+  deleted the next time Forerunner starts.
+  A skill from your project's repository is removed in the repository; here you switch it off.
 
 ## Your agent's name
 

@@ -3709,7 +3709,10 @@ describe("skills-run, wave 8: skills", () => {
         description: "Write the release notes for a merged change.",
       });
       expect(adaRow?.usedIn).toMatch(/: every agent$/);
-      expect(adaRow?.from).toMatch(/^From this project's repository, at [0-9a-f]{7}$/);
+      // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
+      expect(adaRow?.from).toMatch(
+        /^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/,
+      );
       const bobRow = await rowOf(bob);
       expect(bobRow).toMatchObject({ name: "release-notes", enabled: true, projectId: made.id });
       // Both read the same commit of the default branch.

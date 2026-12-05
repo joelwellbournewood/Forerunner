@@ -7554,8 +7554,12 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   holds), refuses the run when a name fails the name rule (`skillNameRefusedLine`), books the
   set in `RunSkillBook` for `use_skill`, puts it in the brief and in the child token's
   `allowedSkills`, adds `use_skill` to the run's tools only when the set is not empty, keeps the
-  `skills` artifact on the Run row and writes `task.skills` ("Skills for this run: …") for the
-  session log; each left-out skill is one `skill_note` step, the person's `task.skill_note`
+  `skills` artifact on the Run row and writes `task.skills` ("Skills for this run, from this
+  project's repository at 1a2b3c4: release-notes." — each place once, skills-find) for the
+  session log; where the run may run commands it copies its skills into `.forerunner-skills`
+  before the run and removes them after (`ExecutorSkillsPort.copies`, `skills/copy-in.ts`,
+  extensions.md); a refused name says "This task did not start: the skill ..." as the task's
+  reason and Inbox card (skills-find W8j-skrv-tampered); each left-out skill is one `skill_note` step, the person's `task.skill_note`
   line (skills-run fixup; before, a Details note with no full stop). A `tool_denied` with code
   `skill_not_allowed` carries `refusedSkill` (`skillRefusalOf`, `skills/tool.ts`: exactly one of
   `admit`'s two sentences around a name that passes the name rule, else nothing).

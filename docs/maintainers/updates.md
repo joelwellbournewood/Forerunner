@@ -268,8 +268,15 @@ its own, `localSchemaVersion` from the store's migration result.
 ConnectorUpdateView[]` (extension rows whose catalog version is newer: semver comparison when
 both sides are semver, otherwise any difference, `isConnectorUpdate`), `models:
 ModelUpdateView[]` (new models, price changes, deprecations, recommendations with evidence),
-`generatedAt`. `composeUpdatesView({ manager, clock, extensions?, catalog?, modelWatch?,
-checkFeed?, fresh?, checkedBy? })` fills it. By default (`checkFeed` false) it is local state
+`skills: SkillUpdateView[]` (skills-find SK-22, ADR 0124 amendment 2026-12-05: a fetched skill
+whose folder changed at its source's last read, `{key, name, source, installed, available,
+changed}`, the schema in `daemon/api-types.ts`; a project's repository skill is never listed, it
+follows its branch), `generatedAt`. `composeUpdatesView({ manager, clock, extensions?, catalog?,
+modelWatch?, skills?, checkFeed?, fresh?, checkedBy? })` fills it. `skills` is the daemon's
+`SkillLibrary` port (`{updates, refresh}`): with `checkFeed` (the Check for updates button) it
+reads every skill source again first (a source out of reach keeps its last read); opening the
+screen shows what the last read found. The page's "Skill updates" block has one Update per row
+(`POST /skills/:key/update`, which keeps where the skill is used). By default (`checkFeed` false) it is local state
 only: the pointer facts and `manager.lastCheckResult()` (the last feed query's result for what
 is installed now, however old, null after an apply or rollback), never a feed request or an
 audit row. `checkFeed: true` asks the manager (`fresh` bypasses its cache, `checkedBy` is the

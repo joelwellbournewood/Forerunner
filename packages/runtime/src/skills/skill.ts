@@ -19,7 +19,15 @@ export const SKILL_CAPS = {
   depth: 6,
 } as const;
 
-export type LeftOutWhy = "link" | "secret" | "deep" | "other";
+/**
+ * skills-find (SK-14): the longest path inside a skill kept, in characters. The store
+ * (`<data>/skills/<name>/<commit>/`) and a run's `.forerunner-skills/<name>/` add their own part,
+ * and the whole stays under Windows' 260 characters.
+ */
+export const SKILL_PATH_CHARS = 150;
+
+/** "windows": a name Windows cannot hold, one differing from another only in case, or too long. */
+export type LeftOutWhy = "link" | "secret" | "deep" | "other" | "windows";
 
 export interface SkillRead {
   name: string;
@@ -93,6 +101,13 @@ export function readSkill(folder: string, expectedName?: string): SkillReadResul
     }
   };
   walk(folder, "", 0);
+  // skills-find (SK-14): a file Windows could not hold is left out on every computer, so a skill
+  // reads the same everywhere; spaces and letters beyond ASCII are kept as they are.
+  const unsafe = windowsUnsafePaths(files);
+  if (unsafe.size) {
+    for (const f of unsafe) leftOut.push({ path: f, why: "windows" });
+    files.splice(0, files.length, ...files.filter((f) => !unsafe.has(f)));
+  }
   if (!files.includes(SKILL_FILE)) {
     return { ok: false, problem: "It has no SKILL.md, so it is not a skill.", leftOut };
   }
@@ -185,18 +200,73 @@ export function readSkill(folder: string, expectedName?: string): SkillReadResul
 
 /**
  * The sentence a skill's row shows for the files left out because they look like they hold a
- * key (SK-11), or null when none was.
+ * key (SK-11), or null when none was. skills-find (SK-14): the files Windows could not hold get
+ * one sentence of their own after it.
  */
 export function secretLeftOutLine(
   leftOut: readonly { path: string; why: LeftOutWhy }[],
 ): string | null {
+  const lines = [keyLeftOutLine(leftOut), windowsLeftOutLine(leftOut)].filter(
+    (l): l is string => l !== null,
+  );
+  return lines.length ? lines.join(" ") : null;
+}
+
+function namedPaths(paths: readonly string[]): string {
+  return paths.length === 1
+    ? (paths[0] ?? "")
+    : `${paths.slice(0, -1).join(", ")} and ${paths[paths.length - 1]}`;
+}
+
+function keyLeftOutLine(leftOut: readonly { path: string; why: LeftOutWhy }[]): string | null {
   const paths = leftOut.filter((l) => l.why === "secret").map((l) => l.path);
   if (paths.length === 0) return null;
-  const named =
-    paths.length === 1
-      ? paths[0]
-      : `${paths.slice(0, -1).join(", ")} and ${paths[paths.length - 1]}`;
+  const named = namedPaths(paths);
   return `${named} ${paths.length === 1 ? "is" : "are"} left out because ${paths.length === 1 ? "it looks" : "they look"} like ${paths.length === 1 ? "it holds" : "they hold"} a key.`;
+}
+
+/** skills-find (SK-14): one sentence for the files Windows could not hold, or null. */
+export function windowsLeftOutLine(
+  leftOut: readonly { path: string; why: LeftOutWhy }[],
+): string | null {
+  const paths = leftOut.filter((l) => l.why === "windows").map((l) => l.path);
+  if (paths.length === 0) return null;
+  const one = paths.length === 1;
+  return `${namedPaths(paths)} ${one ? "is" : "are"} left out because Windows cannot hold ${one ? "it" : "them"} (a name with : ? * < > | or a quote, the same name in other capitals, or a path too long).`;
+}
+
+/** Names Windows keeps for devices, with or without an extension. */
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+const WINDOWS_BAD_CHARS = new Set(["<", ">", ":", '"', "|", "?", "*", "\\"]);
+
+function windowsCannotName(segment: string): boolean {
+  if (WINDOWS_RESERVED.test(segment) || /[. ]$/.test(segment)) return true;
+  for (const ch of segment) if (WINDOWS_BAD_CHARS.has(ch) || ch.charCodeAt(0) < 32) return true;
+  return false;
+}
+
+/**
+ * skills-find (SK-14): the paths (posix, sorted) a Windows folder could not hold: a name with a
+ * character Windows refuses, a device name, a name ending in a dot or a space, a path longer
+ * than SKILL_PATH_CHARS, or a path that differs from an earlier one only in capitals (the first
+ * in sorted order is kept, the same on every computer).
+ */
+export function windowsUnsafePaths(paths: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  const seen = new Set<string>();
+  for (const p of paths) {
+    if (p.length > SKILL_PATH_CHARS || p.split("/").some(windowsCannotName)) {
+      out.add(p);
+      continue;
+    }
+    const folded = p.toLowerCase();
+    if (seen.has(folded)) {
+      out.add(p);
+      continue;
+    }
+    seen.add(folded);
+  }
+  return out;
 }
 
 /**
