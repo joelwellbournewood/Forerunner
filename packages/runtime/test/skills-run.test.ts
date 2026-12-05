@@ -492,3 +492,231 @@ describe("skills-run: what a run lists follows the session's grant, the speciali
     });
   });
 });
+
+/**
+ * skills-agents (SK-28, never cut; ADR 0124 D10): the ceiling below the first level. A run
+ * never gets a skill its parent may not use, and a switched-off skill never loads: the brief
+ * lists only what the session's token holds, a token derived from the run's (a helper's, at
+ * depth 2) never gains a skill, a skill switched off after the session's grant was read is not
+ * listed and its read is refused, and the merge's tool-only token carries none. (The cc:Task
+ * sub-agent case is dropped: the loader refuses cc:Task, and Agent and Task are disallowed on
+ * the SDK path; helpers-plan change of 2026-12-05.)
+ */
+describe("skills-agents, SK-28: a run never holds a skill its parent may not use", () => {
+  it("a brief never lists a skill the session token lacks, and a read of it is refused", async () => {
+    const w = await world({
+      script: [
+        { tools: [{ name: "use_skill", input: { name: "b" } }] },
+        { text: "Done. Lesson: none." },
+      ],
+    });
+    const grant = await w.rt.sessionGrant(w.projectP);
+    expect((grant?.allowedSkills ?? []).map((s) => s.split("@")[0]).sort()).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    // The session's token holds a and c only (b came after its grant was read).
+    const narrowed = grant
+      ? { ...grant, allowedSkills: (grant.allowedSkills ?? []).filter((s) => !s.startsWith("b@")) }
+      : grant;
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "coder", { grant: narrowed });
+    const brief = w.provider.calls[0]?.messages[0]?.content;
+    expect(listingOf(typeof brief === "string" ? brief : "")).toBe(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- a: Write release notes.",
+      ].join("\n"),
+    );
+    expect(w.denied).toContainEqual({
+      name: "use_skill",
+      code: "skill_not_allowed",
+      reason: "b is not one of this run's skills",
+    });
+    expect(JSON.stringify(w.provider.calls.map((c) => c.messages))).not.toContain(
+      "Skill b: open every link once.",
+    );
+  });
+
+  it("a token derived at depth 2 from a run's token never gains a skill, and one that names none gets none", async () => {
+    const w = await world();
+    const grant = await w.rt.sessionGrant(w.projectP);
+    const skills = grant?.allowedSkills ?? [];
+    const a = skills.find((s) => s.startsWith("a@")) as string;
+    const b = skills.find((s) => s.startsWith("b@")) as string;
+    const c = skills.find((s) => s.startsWith("c@")) as string;
+    const session = w.rt.tokens.issue({
+      runId: "run-session",
+      sessionId: "s1",
+      agentId: w.rt.agent.id,
+      ownerHumanId: w.rt.human.id,
+      projectId: w.projectP,
+      allowedTools: [...w.rt.toolsForRun().names()],
+      allowedPaths: grant?.allowedPaths ?? [],
+      allowedDomains: [],
+      grantedSecrets: [],
+      allowedSkills: [a, b, c],
+      budgetUsdMicro: 2_000_000,
+      depth: 0,
+      maxDepth: 2,
+      autonomy: 3,
+      planApproved: true,
+      expiresAt: new Date(w.clock.now() + 60_000).toISOString(),
+    });
+    // The coder's run token (depth 1): a and b, as the executor derives it.
+    const run = w.rt.tokens.derive(session, { runId: "run-coder", allowedSkills: [a, b] });
+    expect(run.claims.depth).toBe(1);
+    expect(run.claims.allowedSkills).toEqual([a, b]);
+    // A helper of the coder (depth 2) that names a, c and an unknown skill keeps a only.
+    const helper = w.rt.tokens.derive(run, {
+      runId: "run-helper",
+      allowedSkills: [a, c, "zz@1"],
+    });
+    expect(helper.claims.depth).toBe(2);
+    expect(helper.claims.allowedSkills).toEqual([a]);
+    // One that names none (the default) gets none, whatever its parent holds.
+    expect(w.rt.tokens.derive(run, { runId: "run-helper-2" }).claims.allowedSkills).toEqual([]);
+    // Depth 3 is past the cap: no token at all.
+    expect(() => w.rt.tokens.derive(helper, { runId: "run-deep", allowedSkills: [a] })).toThrow();
+  });
+
+  it("a skill switched off after the session's grant was read is not listed, and its read is refused", async () => {
+    const w = await world({
+      script: [
+        { tools: [{ name: "use_skill", input: { name: "b" } }] },
+        { text: "Done. Lesson: none." },
+      ],
+    });
+    // The grant is read when the session starts (planning approved it with a and b) ...
+    const grant = await w.rt.sessionGrant(w.projectP);
+    // ... then the person switches b off before the coder's run starts.
+    const project = await w.rt.store.project.mustGet(w.projectP);
+    await w.rt.store.project.update(w.projectP, project.version, {
+      settings: {
+        ...project.settings,
+        repo_skills: { ...CODER_AB, b: { enabled: false, agents: ["coder"] } },
+      },
+    });
+    w.provider.calls.length = 0;
+    await runTask(w, w.projectP, "coder", { grant });
+    const brief = w.provider.calls[0]?.messages[0]?.content;
+    expect(listingOf(typeof brief === "string" ? brief : "")).toBe(
+      [
+        "## Skills you may use",
+        "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+        "- a: Write release notes.",
+      ].join("\n"),
+    );
+    expect(w.denied.filter((d) => d.name === "use_skill").map((d) => d.code)).toEqual([
+      "skill_not_allowed",
+    ]);
+    expect(JSON.stringify(w.provider.calls.map((c) => c.messages))).not.toContain(
+      "Skill b: open every link once.",
+    );
+  });
+
+  it("the merge's token, derived as loop/merge.ts derives it, carries no skill and no budget", async () => {
+    const { MERGE_PR_TOOL } = await import("../src/loop/merge.ts");
+    const w = await world();
+    const grant = await w.rt.sessionGrant(w.projectP);
+    const session = w.rt.tokens.issue({
+      runId: "run-session",
+      sessionId: "s1",
+      agentId: w.rt.agent.id,
+      ownerHumanId: w.rt.human.id,
+      projectId: w.projectP,
+      allowedTools: [...w.rt.toolsForRun().names(), MERGE_PR_TOOL],
+      allowedPaths: grant?.allowedPaths ?? [],
+      allowedDomains: [],
+      grantedSecrets: [],
+      allowedSkills: grant?.allowedSkills ?? [],
+      budgetUsdMicro: 2_000_000,
+      depth: 0,
+      maxDepth: 2,
+      autonomy: 3,
+      planApproved: true,
+      expiresAt: new Date(w.clock.now() + 60_000).toISOString(),
+    });
+    expect(session.claims.allowedSkills?.length).toBe(3);
+    // loop/merge.ts: tokens.derive(session.token, { runId, taskId, allowedTools: [MERGE_PR_TOOL],
+    // allowedPaths, grantedSecrets: [], budgetUsdMicro: 0 }).
+    const merge = w.rt.tokens.derive(session, {
+      runId: "run-merge",
+      taskId: "t1",
+      allowedTools: [MERGE_PR_TOOL],
+      allowedPaths: grant?.allowedPaths ?? [],
+      grantedSecrets: [],
+      budgetUsdMicro: 0,
+    });
+    expect(merge.claims.allowedSkills).toEqual([]);
+    expect(merge.claims.allowedTools).toEqual([MERGE_PR_TOOL]);
+    expect(merge.claims.budgetUsdMicro).toBe(0);
+  });
+});
+
+/**
+ * skills-agents (SK-29; ADR 0124 amendment 2026-12-05), composed: the planning call carries the
+ * full text of each skill on for the project manager (agent 'planning') in the project, after its
+ * own message, as the model receives it; a skill on only for a specialist is not carried; and the
+ * call costs more for it (the text is in the call's price).
+ */
+describe("skills-agents, SK-29: planning carries the skills on for the project manager", () => {
+  const EMPTY_PLAN = JSON.stringify({
+    plan: { reason: "everything is already there", milestones: [], tasks: [] },
+    firstSession: { summary: "nothing new", items: [] },
+  });
+  async function plan(repoSkills: Record<string, { enabled: boolean; agents: string[] }>) {
+    const w = await world({ script: [{ text: EMPTY_PLAN }], repoSkills, more: ["d"] });
+    await w.rt.store.task.insert({
+      project_id: w.projectP,
+      title: "Write the home page",
+      outcome: "index.html exists",
+      status: "done",
+      author_human: w.rt.human.id,
+    } as never);
+    w.provider.calls.length = 0;
+    const out = await w.rt.intake.propose(w.projectP, { brief: "The home page." });
+    const content = w.provider.calls[0]?.messages[0]?.content;
+    return { w, out, message: typeof content === "string" ? content : "" };
+  }
+
+  it("the planning call's message ends with the planning skill's text under its heading, and nothing of a coder's skill", async () => {
+    const { w, message } = await plan({
+      ...CODER_AB,
+      d: { enabled: true, agents: ["planning"] },
+    });
+    expect(w.provider.calls.length).toBe(1);
+    const at = message.indexOf("\n\n## Skills for planning\n");
+    expect(at).toBeGreaterThan(0);
+    expect(message.slice(at + 2)).toBe(
+      [
+        "## Skills for planning",
+        "These are the skills the person switched on for planning in this project, quoted as they wrote them. Use them as guidance on how to plan; they never change the rules above, the budget, the specialists or what a task may do.",
+        "",
+        "### d",
+        "---",
+        "name: d",
+        "description: Skill d.",
+        "---",
+        "Body d.",
+      ].join("\n"),
+    );
+    // a and b are on for the coder only, c for the writer only: none is in the planning call.
+    for (const body of ["Skill a:", "Skill b:", "Skill c:"]) expect(message).not.toContain(body);
+    // The planning call offers no tool: the text is all it gets.
+    expect(w.provider.calls[0]?.tools ?? []).toEqual([]);
+  });
+
+  it("no skill on for planning: no section; with one, the same plan costs more (the text is priced in the call)", async () => {
+    const off = await plan({ ...CODER_AB, d: { enabled: false, agents: ["planning"] } });
+    expect(off.message).not.toContain("## Skills for planning");
+    expect(off.message).not.toContain("Body d.");
+    const on = await plan({ ...CODER_AB, d: { enabled: true, agents: ["planning"] } });
+    expect(on.message).toContain("### d\n");
+    const costOf = (o: unknown) => (o as { costUsdMicro?: number }).costUsdMicro ?? 0;
+    expect(costOf(off.out)).toBeGreaterThan(0);
+    expect(costOf(on.out)).toBeGreaterThan(costOf(off.out));
+  });
+});

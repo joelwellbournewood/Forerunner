@@ -81,6 +81,8 @@ import {
 import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { SETUP_ASSISTANT_PATH } from "../setup/no-model.ts";
+import { preloadSkills } from "../skills/preload.ts";
+import type { SkillEntry } from "../skills/resolve.ts";
 import {
   INSTALL_MARKER_FILE,
   type InstallMarkerWrite,
@@ -550,6 +552,12 @@ export interface IntakeDeps {
   store: StateStore;
   clock: Clock;
   tokens: TokenIssuer;
+  /**
+   * skills-agents (SK-29; ADR 0124): the skills on for the project manager (agent 'planning')
+   * in the project now; their text goes into the planning call, up to about 6,000 tokens, priced
+   * as the call's prompt. Absent: none.
+   */
+  planningSkills?: (projectId: string) => Promise<readonly SkillEntry[]>;
   driver: LoopAgentDriver;
   /** Null when the install has no model credential: `propose` is then `unavailable`. */
   provider: ModelProvider | null;
@@ -2265,10 +2273,29 @@ export class IntakeService {
         deadlineMs: clock.now() + INTAKE_CALLS * planning.timeoutMs,
         reserveShare: 0,
       });
+      // skills-agents (SK-29): the skills on for planning, their text in the call's message
+      // (so in its price, inside this budget, booked on its Run row); one over the room is named
+      // there and logged here.
+      const preload = preloadSkills(
+        (await this.deps.planningSkills?.(project.id).catch(() => [])) ?? [],
+        { countTokens: (t) => provider.countTokens(t) },
+      );
+      for (const name of preload.over)
+        this.logger.info("a skill on for planning did not fit in the planning call", {
+          projectId: project.id,
+          skill: name,
+        });
+      const planMessage = this.userMessage(
+        project,
+        brief,
+        truncated,
+        ask.size,
+        ask.planOnly ?? null,
+      );
       const messages: ChatMessage[] = [
         {
           role: "user",
-          content: this.userMessage(project, brief, truncated, ask.size, ask.planOnly ?? null),
+          content: preload.section ? `${planMessage}\n\n${preload.section}` : planMessage,
         },
       ];
       for (let call = 1; ; call++) {

@@ -12,6 +12,7 @@ export { inOtherRunsCopy, runCopyKey } from "./copy-path.ts";
 export * from "./fetch.ts";
 export * from "./find-words.ts";
 export * from "./name.ts";
+export * from "./preload.ts";
 export * from "./record.ts";
 export * from "./repo.ts";
 export * from "./resolve.ts";

@@ -393,6 +393,7 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  AGENT_PLANNING,
   afterSessionCauseOf,
   githubTokenHome,
   listingTokens,
@@ -3758,12 +3759,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * the planning mode's row, the principal's own planning override, under the project's highest
    * model (before, the planning row's tier alone).
    */
+  // skills-agents (SK-29; ADR 0124): the skills on for the project manager in a project now,
+  // whose text planning and the task check carry (one resolver for every agent).
+  const planningSkillsNow = async (projectId: string) =>
+    resolveRunSkills(
+      await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+      {
+        projectId,
+        agent: AGENT_PLANNING,
+        agentLabel: "the project manager",
+        declared: null,
+      },
+    ).skills;
   const taskCheckDeps: TaskCheckDeps | null =
     intakeProvider && provider
       ? {
           store,
           clock,
           tokens,
+          planningSkills: planningSkillsNow,
           driver,
           provider: () => intakeProvider,
           model: async (project: ProjectRow, p: ModelProvider) => {
@@ -3988,6 +4002,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // into the project's workspace under the projects root) and the first-session plan onto the
   // summary cache and the queue. Without a provider `propose` is `unavailable`.
   const intake = new IntakeService({
+    planningSkills: planningSkillsNow,
     store,
     clock,
     tokens,
