@@ -46,6 +46,17 @@ export interface FetchedSkillRow {
 
 export const REPO_KEY_PREFIX = "repo:";
 
+/** skills-find (W8j-skrv-repoauth): how long the skills list waits for one project's read. */
+export const LIST_WAIT_MS = 3_000;
+
+const EMPTY_VIEW: RepoSkillsView = {
+  origin: null,
+  commit: null,
+  skills: [],
+  problems: [],
+  leftOut: {},
+};
+
 export function repoSkillKey(projectId: string, name: string): string {
   return `${REPO_KEY_PREFIX}${projectId}:${name}`;
 }
@@ -68,6 +79,8 @@ export class SkillCatalog {
       projects(): Promise<CatalogProject[]>;
       /** Extension rows of kind `skill` (fetched by skills-find). */
       fetchedRows(): Promise<FetchedSkillRow[]>;
+      /** skills-find: how long GET /skills waits for a project's read (default 3 s). */
+      listWaitMs?: number;
     },
   ) {}
 
@@ -80,17 +93,42 @@ export class SkillCatalog {
     return entries;
   }
 
-  /** Every project's repository skills and every fetched skill (GET /skills). */
+  /**
+   * Every project's repository skills and every fetched skill (GET /skills). skills-find
+   * (W8j-skrv-repoauth): the projects are read side by side, each at most once at a time, and
+   * the list waits at most `listWaitMs` for them: a project still being read then shows its last
+   * list (its read goes on, and the next list has it). Projects that are gone are forgotten.
+   */
   async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[] }> {
     const projects = await this.deps.projects();
     const fetched = await this.fetchedEntries();
-    const entries: SkillEntry[] = [];
-    for (const p of projects) {
-      const repo = await this.repoEntries(p);
-      this.lastEntries.set(p.id, [...repo, ...fetched]);
-      entries.push(...repo);
+    this.deps.repo.forget(new Set(projects.map((p) => p.id)));
+    for (const id of [...this.lastEntries.keys()])
+      if (!projects.some((p) => p.id === id)) this.lastEntries.delete(id);
+    const waitMs = this.deps.listWaitMs ?? LIST_WAIT_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), waitMs);
+    });
+    try {
+      const views = await Promise.all(
+        projects.map(async (p) => {
+          const reading = this.deps.repo.read(p);
+          reading.catch(() => undefined);
+          const got = await Promise.race([reading, late]);
+          return got === "late" ? (this.deps.repo.known(p.id) ?? EMPTY_VIEW) : got;
+        }),
+      );
+      const entries: SkillEntry[] = [];
+      projects.forEach((p, i) => {
+        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW);
+        this.lastEntries.set(p.id, [...repo, ...fetched]);
+        entries.push(...repo);
+      });
+      return { entries: [...entries, ...fetched], projects };
+    } finally {
+      clearTimeout(timer);
     }
-    return { entries: [...entries, ...fetched], projects };
   }
 
   /** What the last read found for the project, without reading again (the price port). */

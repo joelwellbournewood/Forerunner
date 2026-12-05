@@ -3420,26 +3420,28 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // skills-run (SK-4, ADR 0124): a project's own skills, read from its copy's last fetch of the
   // default branch (one fetch at every read; never a task branch), cached by the head commit;
   // a project linked to a local folder reads them in place. With GitHub out of reach the copy's
-  // last fetch is read; the default branch's name is remembered for that.
-  const skillBases = new Map<string, { base: string; clone: string }>();
+  // last fetch is read; the default branch's name and the clone address are kept on disk with
+  // the last list read (skills-find, W8j-skrv-restartnone), so a restart while GitHub cannot be
+  // reached still reads them. skills-find (W8j-skrv-repoauth): each fetch carries the token
+  // scoped to that project's own clone address, never another project's.
   const repoSkills = new RepoSkills({
     cacheRoot: join(dirs.cache, "skills", "repository"),
+    now: () => clock.nowIso(),
     ports: {
-      copy: async (p) => {
+      copy: async (p, remembered) => {
         const project = await store.project.get(p.id);
         if (!project || !parseRepoRef(project.repos[0] ?? "")) return null;
         const dir = docs.copyDir(project.id);
         const target = await repoOfProject(project).catch((e: unknown) => {
-          if (skillBases.has(project.id) && fileExists(join(dir, ".git"))) return null;
+          if (remembered && fileExists(join(dir, ".git"))) return null;
           throw e;
         });
-        if (target) skillBases.set(project.id, { base: target.base, clone: target.clone });
         if (!fileExists(join(dir, ".git"))) await docs.refreshCopy(project);
-        const known = skillBases.get(project.id);
-        return known && fileExists(join(dir, ".git")) ? { dir, base: known.base } : null;
+        if (!fileExists(join(dir, ".git"))) return null;
+        if (target) return { dir, base: target.base, clone: target.clone };
+        return remembered ? { dir, base: remembered.base, clone: remembered.clone } : null;
       },
-      fetch: async (dir, base) => {
-        const clone = [...skillBases.values()].find((b) => b.base === base)?.clone ?? null;
+      fetch: async (dir, _base, clone) => {
         const auth = clone ? gitAuthFor(await resolveGitToken(githubTokenNow), clone) : undefined;
         const git = new GitOps({ cwd: dir, auth, untranslated: true, timeoutMs: 30_000 });
         await git.fetch("origin");
