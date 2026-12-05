@@ -392,6 +392,16 @@ import {
 } from "../setup/plan-allowance.ts";
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
+import {
+  listingTokens,
+  RepoSkills,
+  RunSkillBook,
+  resolveRunSkills,
+  SkillCatalog,
+  sessionSkills,
+  skillClaim,
+  useSkillTool,
+} from "../skills/index.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
 import { repoHostsFor } from "../sources/locators.ts";
 import { chatLinkCheck, chatTogetherOffer, RepositoryUse } from "../sources/repository-use.ts";
@@ -1257,6 +1267,22 @@ export interface RuntimeApp {
    * the project's domains, the granted secret names.
    */
   sessionGrant(projectId?: string | null): Promise<SessionStartOptions["grant"]>;
+  /**
+   * skills-run (SK-5, SK-6; ADR 0124): every skill this install knows (the routes' catalog:
+   * each project's repository skills read from the default branch's head, and the skills
+   * added from elsewhere) and the specialists a skill can be used by.
+   */
+  skills: {
+    catalog: SkillCatalog;
+    specialists(): string[];
+    /**
+     * SK-10: the tokens of the skill listing a task's run would be given now (its project's
+     * skills on for its specialist, from the catalog's last read for the project), and that
+     * read again for a price (`SkillCatalog.forPrice`: no fetch when the repository was read).
+     */
+    tokens(task: { project_id: string | null; specialist: string | null }): number;
+    readForPrice(projectId: string): Promise<void>;
+  };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
   /**
@@ -2607,6 +2633,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // U-022 (ADR 0095): every specialist on the loop driver may ask the person; the questions go
   // to the Inbox and the run ends (the executor adds the name to each run's allowlist).
   tools.register(askPersonTool({ store }));
+  // skills-run (SK-1, ADR 0124): use_skill reads a run's skills from the versions it started
+  // with; the hooks admit a call only for a skill in the run's token that is still switched on.
+  const skillBook = new RunSkillBook();
+  tools.register(
+    useSkillTool({
+      book: skillBook,
+      switchedOn: (projectId, name) => skillCatalog.switchedOn(projectId, name),
+    }),
+  );
   // Web research (ADR 0107, the owner's decision of 2026-11-01): the loop driver's `cc:WebFetch`,
   // so the researcher and the science-evaluator run on an API key too, and on a subscription
   // the same reader through the Agent SDK's tool server ('sites'). Public pages only, never this
@@ -3071,6 +3106,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       pricingTable: () => pricingTable,
       // A run's result names amounts in CHF (design §5 rule 7; live walk 2, B2).
       chfPerUsd,
+      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project and
+      // specialist; use_skill reads them from the book.
+      skills: {
+        forRun: async (input) =>
+          resolveRunSkills(
+            input.projectId
+              ? await skillCatalog
+                  .forProject(input.projectId)
+                  .catch(() => skillCatalog.last(input.projectId as string))
+              : [],
+            input,
+          ),
+        book: skillBook,
+      },
       tools,
       toolsFor: toolsForRun,
       sandbox: sandboxPort,
@@ -3368,6 +3417,73 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // tells the project's screens; a failure is logged and the copy is read as it was.
   /** Copy refreshes nobody awaits (after Merge in the app): the close waits for them. */
   const copyRefreshes = new Set<Promise<void>>();
+  // skills-run (SK-4, ADR 0124): a project's own skills, read from its copy's last fetch of the
+  // default branch (one fetch at every read; never a task branch), cached by the head commit;
+  // a project linked to a local folder reads them in place. With GitHub out of reach the copy's
+  // last fetch is read; the default branch's name is remembered for that.
+  const skillBases = new Map<string, { base: string; clone: string }>();
+  const repoSkills = new RepoSkills({
+    cacheRoot: join(dirs.cache, "skills", "repository"),
+    ports: {
+      copy: async (p) => {
+        const project = await store.project.get(p.id);
+        if (!project || !parseRepoRef(project.repos[0] ?? "")) return null;
+        const dir = docs.copyDir(project.id);
+        const target = await repoOfProject(project).catch((e: unknown) => {
+          if (skillBases.has(project.id) && fileExists(join(dir, ".git"))) return null;
+          throw e;
+        });
+        if (target) skillBases.set(project.id, { base: target.base, clone: target.clone });
+        if (!fileExists(join(dir, ".git"))) await docs.refreshCopy(project);
+        const known = skillBases.get(project.id);
+        return known && fileExists(join(dir, ".git")) ? { dir, base: known.base } : null;
+      },
+      fetch: async (dir, base) => {
+        const clone = [...skillBases.values()].find((b) => b.base === base)?.clone ?? null;
+        const auth = clone ? gitAuthFor(await resolveGitToken(githubTokenNow), clone) : undefined;
+        const git = new GitOps({ cwd: dir, auth, untranslated: true, timeoutMs: 30_000 });
+        await git.fetch("origin");
+      },
+      withCopy: (projectId, fn) => docs.withCopy(projectId, fn),
+    },
+    warn: (message, context) => logger.warn(message, context),
+  });
+  // Every skill this install knows (GET /skills) and each run's set (`resolveRunSkills`).
+  const catalogProject = (p: ProjectRow) => ({
+    id: p.id,
+    name: p.name,
+    repos: p.repos,
+    settings: p.settings,
+  });
+  const skillCatalog = new SkillCatalog({
+    repo: repoSkills,
+    project: async (id) => {
+      const p = await store.project.get(id);
+      return p ? catalogProject(p) : null;
+    },
+    projects: async () =>
+      (await store.project.list({}, { limit: 1000 }))
+        .filter((p) => p.status !== "archived")
+        .map(catalogProject),
+    fetchedRows: async () =>
+      (await store.extension.list({ kind: "skill" }, { limit: 500 }))
+        .filter((r) => r.kind === "skill")
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          enabled: r.enabled,
+          config: (r.config ?? {}) as Record<string, unknown>,
+          source_url: r.source_url ?? null,
+        })),
+  });
+  /** The session token's skills (ADR 0124): every one on in the project for any agent. */
+  const sessionSkillClaims = async (projectId: string | null): Promise<string[]> =>
+    projectId
+      ? sessionSkills(
+          await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+          projectId,
+        ).map((s) => skillClaim(s.name, s.version))
+      : [];
   const refreshProjectCopy = async (
     projectId: string,
     at?: { head: string; base: string },
@@ -3611,6 +3727,34 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ).join("\n");
     return githubSectionsTokens(text);
   };
+  /**
+   * skills-run (SK-10, ADR 0124): the tokens of the brief's '## Skills you may use' listing a
+   * task's run would be given now: its project's skills on for its specialist (the run's set
+   * before the session token, `resolveRunSkills` over the catalog's last read), counted as the
+   * brief's GitHub sections are. One figure for the plan card, the Start dialog and the runner's
+   * price; 0 for a task with no skill (its 'none' every sample paid for). The readers read the
+   * project again first (`skillsReadForPrice`).
+   */
+  const skillTokensNow = (task: {
+    project_id: string | null;
+    specialist: string | null;
+  }): number => {
+    if (!task.project_id) return 0;
+    // The specialist the plan names for it (a task with none is the coder's, as planned).
+    const agent = canonicalSpecialistName(task.specialist ?? "coder");
+    const { skills } = resolveRunSkills(skillCatalog.last(task.project_id), {
+      projectId: task.project_id,
+      agent,
+      agentLabel: agent,
+      declared: null,
+    });
+    return listingTokens(skills);
+  };
+  const skillsReadForPrice = async (projectId: string): Promise<void> => {
+    await skillCatalog.forPrice(projectId).catch((e: unknown) => {
+      logger.warn("skills not read for a price", { projectId, error: errorMessage(e) });
+    });
+  };
   // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
   // it is registered (below), so the runner reads it at each claim.
   const claimHolder: { deviceId: string | null } = { deviceId: opts.claimDeviceId ?? null };
@@ -3748,7 +3892,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const runner = new SessionRunner({
     ...runnerDeps,
-    planner: new StaticPlanner(500_000, estimates, (projectId) => githubTokensNow(projectId)),
+    planner: new StaticPlanner(
+      500_000,
+      estimates,
+      (projectId) => githubTokensNow(projectId),
+      // skills-run (SK-10): the skill listing, as the Start dialog and the plan card price it.
+      (task) => skillTokensNow(task),
+    ),
   });
 
   // PM intake (spec A.2, ADR 0055): one planning-rung call through the loop driver and the
@@ -3804,6 +3954,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // state service has no learned estimates.
     planFigures: async (card, project) => {
       await refreshEstimates();
+      await skillsReadForPrice(project.id);
       return planFiguresOf(
         await planTaskViews(
           { change_card: card, project_id: project.id, status: "open" },
@@ -3813,7 +3964,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             estimate: {
               project,
               of: (t) =>
-                planEstimateUsdMicro(estimates, t as TaskRow, null, githubTokensNow(project.id)),
+                planEstimateUsdMicro(
+                  estimates,
+                  t as TaskRow,
+                  null,
+                  githubTokensNow(project.id),
+                  skillTokensNow(t as TaskRow),
+                ),
             },
           },
         ),
@@ -4511,7 +4668,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         appVersion,
         // W8e-left-26: the row names the device that runs it.
         ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
-        grant: sessionGrant(project, await sharedSecretNamesFor(store, agentId)),
+        grant: {
+          ...sessionGrant(project, await sharedSecretNamesFor(store, agentId)),
+          allowedSkills: await sessionSkillClaims(project?.id ?? null),
+        },
         onEvent: (type, payload) => events.emit("session", { type, payload, agentId, projectId }),
       });
     },
@@ -4582,6 +4742,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8i-tests-carried (W8h-st5-ba7): every start check (the dialog, POST /sessions, chat, the
     // phone, the bar) prices with the learned state a restart would fold.
     await refreshEstimates();
+    // skills-run (SK-10): and with the skills on in the project now.
+    await skillsReadForPrice(project.id);
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
     const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
@@ -4619,6 +4781,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           (await lastRunHere(store, task.id, claimHolder.deviceId)),
         // W8c-left-1: the brief's GitHub sections, as the runner prices them.
         githubTokens: (id) => githubTokensNow(id),
+        // skills-run (SK-10): the skill listing, as the runner prices it.
+        skillTokens: (task) => skillTokensNow(task),
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
         // the status board's last read (no GitHub call), as Next and the runner read them.
         // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read too.
@@ -4769,7 +4933,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8f-own-devices (W8e-left-26): the row names the device that runs it, so another of
         // the person's runtimes on this store never ends it as dead.
         ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
-        grant: sessionGrant(project, await sharedSecretNamesFor(store, req.agentId)),
+        grant: {
+          ...sessionGrant(project, await sharedSecretNamesFor(store, req.agentId)),
+          allowedSkills: await sessionSkillClaims(project?.id ?? null),
+        },
         onEvent: (type, payload) =>
           events.emit("session", { type, payload, agentId: req.agentId, projectId: req.projectId }),
       });
@@ -7690,11 +7857,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     dependentBranches,
     pullRequests,
     takeOut,
-    sessionGrant: async (projectId) =>
-      sessionGrant(
+    sessionGrant: async (projectId) => ({
+      ...sessionGrant(
         projectId ? await store.project.mustGet(projectId) : null,
         await sharedSecretNamesFor(store, agent.id),
       ),
+      allowedSkills: await sessionSkillClaims(projectId ?? null),
+    }),
+    skills: {
+      catalog: skillCatalog,
+      specialists: () => registry.runnableSpecialists().map((d) => d.name),
+      tokens: (task) => skillTokensNow(task),
+      readForPrice: (projectId) => skillsReadForPrice(projectId),
+    },
     commands,
     voice,
     speech: speechSessions,

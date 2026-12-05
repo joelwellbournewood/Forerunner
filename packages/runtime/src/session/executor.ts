@@ -111,6 +111,19 @@ import {
 } from "../registry/tools.ts";
 import { CLAUDE_CODE_PREFIX } from "../registry/types.ts";
 import type { Sandbox } from "../sandbox/types.ts";
+import {
+  isSkillName,
+  type RunSkillBook,
+  type RunSkillsResult,
+  runSkillsArtifact,
+  runSkillsOf,
+  type SkillEntry,
+  type SkillRefusal,
+  skillClaim,
+  skillNameOfClaim,
+  skillRefusalOf,
+  USE_SKILL_TOOL,
+} from "../skills/index.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
 import {
   sitesCover,
@@ -493,6 +506,51 @@ export interface LoopTaskExecutorDeps {
    * screen). Absent: `DEFAULT_CHF_PER_USD`.
    */
   chfPerUsd?: () => number;
+  /**
+   * skills-run (SK-1, ADR 0124): the skills a run may use, read fresh at its start for its
+   * project and the specialist that runs it (`resolveRunSkills` over the catalog), and the book
+   * `use_skill` reads them from. Absent, or with no `use_skill` in the registry: no run lists a
+   * skill.
+   */
+  skills?: ExecutorSkillsPort;
+}
+
+/** skills-run (SK-1): the executor's view of the skills catalog. */
+export interface ExecutorSkillsPort {
+  forRun(input: {
+    projectId: string | null;
+    agent: string;
+    /** The agent in a drop line ("the tester"). */
+    agentLabel: string;
+    /** null: every skill on for the agent; []: none; a list: those names only. */
+    declared: readonly string[] | null;
+  }): Promise<RunSkillsResult>;
+  book: RunSkillBook;
+}
+
+/** A specialist in a person's words: "the tester", "the data analyst". */
+function specialistWords(name: string): string {
+  return `the ${name.replace(/[-_]+/g, " ").trim()}`;
+}
+
+/**
+ * skills-run (SK-3): the task log's line when one of a run's skills fails the name rule (a
+ * tampered row); the run does not start. The name is quoted, cut at 80 characters, as data.
+ */
+export function skillNameRefusedLine(name: string): string {
+  const shown = JSON.stringify(name.slice(0, 80));
+  return `This task did not start: one of its skills is named ${shown}, which is not a skill name (lowercase letters, digits and hyphens).`;
+}
+
+/** skills-run (SK-3): the session log's line for a skill switched on after the session began. */
+export function skillAfterSessionLine(name: string): string {
+  return `${name} was switched on after this session started; it is used from the next session.`;
+}
+
+/** skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours. */
+function refusedSkillOf(reason: string): { refusedSkill: SkillRefusal } | Record<string, never> {
+  const refusal = skillRefusalOf(reason);
+  return refusal ? { refusedSkill: refusal } : {};
 }
 
 /**
@@ -841,6 +899,52 @@ export class LoopTaskExecutor implements TaskExecutor {
     return { ...r, specialist: r.specialist ?? decided.name };
   }
 
+  /**
+   * skills-run (SK-1, SK-3; ADR 0124): a run's skills. Every skill on now for the specialist that
+   * runs it in its project (the person's declaration in the panel); for a task another
+   * specialist now runs (the ladder's stand-in, a web hand-over), only those of the planned
+   * specialist's that are on for this one; then only names the session token holds. Each skill
+   * left out gives one log line that says why and what follows. A name that fails the name rule
+   * refuses the run.
+   */
+  private async skillsForRun(
+    task: TaskRow,
+    specialist: string,
+    sessionSkills: readonly string[],
+  ): Promise<{ skills: SkillEntry[]; dropped: string[]; refused: string | null }> {
+    const port = this.deps.skills;
+    if (!port || !(this.deps.toolsFor?.() ?? this.deps.tools).get(USE_SKILL_TOOL))
+      return { skills: [], dropped: [], refused: null };
+    const projectId = task.project_id || null;
+    const planned = task.specialist ? canonicalSpecialistName(task.specialist) : specialist;
+    let declared: string[] | null = null;
+    if (planned !== specialist) {
+      const before = await port.forRun({
+        projectId,
+        agent: planned,
+        agentLabel: specialistWords(planned),
+        declared: null,
+      });
+      declared = before.skills.map((s) => s.name);
+    }
+    const pick = await port.forRun({
+      projectId,
+      agent: specialist,
+      agentLabel: specialistWords(specialist),
+      declared,
+    });
+    const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
+    if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };
+    const held = new Set(sessionSkills.map(skillNameOfClaim));
+    const dropped = pick.dropped.map((d) => d.line);
+    const skills: SkillEntry[] = [];
+    for (const s of pick.skills) {
+      if (held.has(s.name)) skills.push(s);
+      else dropped.push(skillAfterSessionLine(s.name));
+    }
+    return { skills, dropped, refused: null };
+  }
+
   /** `chooseSpecialist`, with the specialist the ladder took the task from when it did. */
   private async decideSpecialist(
     task: TaskRow,
@@ -1176,6 +1280,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       budgetUsdMicro: Math.max(1, runCapUsdMicro),
       riskTier: task.risk_tier as 0 | 1 | 2 | 3,
       specialist: defaultSpec.name,
+      skills: [],
       timeoutMs,
       taskId: task.id,
       projectId: task.project_id,
@@ -1209,6 +1314,19 @@ export class LoopTaskExecutor implements TaskExecutor {
         ? ((await this.deps.providerFor(choice.pick.source).catch(() => null)) ??
           this.deps.provider)
         : this.deps.provider;
+    // skills-run (SK-1, SK-3; ADR 0124): the run's skills, read now for its project and the
+    // specialist that runs it, inside the session token; the brief's '## Skills you may use' is
+    // their only listing (and the search offer's count below includes it). A skill name that
+    // fails the name rule (a tampered row) starts no run: no Run row, no cost.
+    const runSkills = await this.skillsForRun(task, spec.name, token.claims.allowedSkills ?? []);
+    if (runSkills.refused) {
+      this.deps.onEvent?.(task.id, { type: "warning", message: runSkills.refused });
+      return { outcome: "needs_human", summary: runSkills.refused, costUsdMicro: 0 };
+    }
+    brief.skills = runSkills.skills.map((s) => ({ name: s.name, description: s.description }));
+    // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens, from its insert
+    // to its end (an error's end too), so the fold takes the listing's price out of the sample.
+    const skillsArtifact = runSkillsArtifact(runSkills.skills);
     // 'web-search' (the owner's decision of 2026-11-02): Anthropic's web search on the API key,
     // for an entry that names `cc:WebSearch` and reads pages (a search alone sources nothing),
     // on a provider that runs it, while the key and the project's lists are not refused and the
@@ -1280,23 +1398,36 @@ export class LoopTaskExecutor implements TaskExecutor {
       choice.driver !== "sdk" &&
       !!(this.deps.toolsFor?.() ?? this.deps.tools).get(ASK_PERSON_TOOL) &&
       !spec.allowedTools.includes(ASK_PERSON_TOOL);
+    // skills-run (SK-1): use_skill only for a run with a skill; each skill left out says why,
+    // on the run's events and (SK-9) as a line of the session log once the run has started.
+    const skillTool = runSkills.skills.length > 0 ? [USE_SKILL_TOOL] : [];
+    for (const line of runSkills.dropped)
+      this.deps.onEvent?.(task.id, { type: "warning", message: line });
     const allowedTools =
       choice.driver === "sdk"
-        ? await this.sdkAllowedTools(
-            spec,
-            session.id,
-            runId,
-            session.agent_id,
-            token.claims.ownerHumanId,
-          )
+        ? [
+            ...(await this.sdkAllowedTools(
+              spec,
+              session.id,
+              runId,
+              session.agent_id,
+              token.claims.ownerHumanId,
+            )),
+            ...skillTool,
+          ]
         : // The token grants web search only where the run is offered it ('web-search').
-          (asksPerson ? [...spec.allowedTools, ASK_PERSON_TOOL] : spec.allowedTools).filter(
-            (t) => t !== WEB_SEARCH_TOOL || search !== null,
-          );
+          [
+            ...(asksPerson ? [...spec.allowedTools, ASK_PERSON_TOOL] : spec.allowedTools).filter(
+              (t) => t !== WEB_SEARCH_TOOL || search !== null,
+            ),
+            ...skillTool,
+          ];
     const child = this.deps.tokens.derive(token, {
       runId,
       taskId: task.id,
       allowedTools,
+      // ADR 0124: the run's skills by name and version, never more than the session holds.
+      allowedSkills: runSkills.skills.map((s) => skillClaim(s.name, s.version)),
       allowedDomains: spec.allowedDomains,
       allowedPaths: worktree ? [worktree] : sdkCwd ? [sdkCwd] : [],
       budgetUsdMicro: brief.budgetUsdMicro,
@@ -1382,6 +1513,13 @@ export class LoopTaskExecutor implements TaskExecutor {
       ...(choice.pick ? { sourceKind: choice.pick.source.kind } : {}),
       ...(switched ? { switched, continues } : {}),
     });
+    // skills-run (SK-9): the session log says which skills this run has ('Skills for this run:
+    // release-notes (this project's repository, 1a2b3c4).'), after its start line, and each skill
+    // left out, in the same words as the run's events.
+    if (skillsArtifact.length)
+      ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });
+    // skills-run fixup (SK-3): the person's lines, not Details (before: a `note`, a Details line).
+    for (const line of runSkills.dropped) ctx.onStep?.({ kind: "skill_note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once
     // the row's own figures are written (held until then, so they never overwrite it).
     const lateCost = lateRunCost(store, runId, this.logger);
@@ -1404,7 +1542,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       ttft_ms: null,
       duration_ms: null,
       outcome: "running",
-      artifacts: switched ? [switchArtifact(switched)] : [],
+      artifacts: [...(switched ? [switchArtifact(switched)] : []), ...skillsArtifact],
       depth: child.claims.depth,
       parent_run_id: null,
       timed_out: false,
@@ -1581,6 +1719,11 @@ export class LoopTaskExecutor implements TaskExecutor {
           denied: ev.type === "tool_denied",
           // L3-run-7: the step line says what was refused and why, from the hook's code.
           ...(ev.type === "tool_denied" ? { deniedCode: ev.code } : {}),
+          // skills-run fixup (SK-2): which skill a refused use_skill read asked for, and why,
+          // read strictly from the hook's reason (the person's line says it).
+          ...(ev.type === "tool_denied" && ev.code === "skill_not_allowed"
+            ? refusedSkillOf(ev.reason)
+            : {}),
         });
       }
     };
@@ -1595,6 +1738,16 @@ export class LoopTaskExecutor implements TaskExecutor {
     const webSources: WebSource[] = [];
     // The search results it saw, opened or not ('web-search'), for the critic.
     const searchSeen: SearchSeen[] = [];
+    // skills-run (SK-1): use_skill reads the versions this run started with, until it ends.
+    this.deps.skills?.book.set(
+      run.id,
+      runSkills.skills.map((s) => ({
+        name: s.name,
+        version: s.version,
+        folder: s.folder as string,
+        files: s.files,
+      })),
+    );
     try {
       if (choice.driver === "sdk") {
         const sdk = this.sdkDeps();
@@ -1767,6 +1920,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       await this.endRunWithError(runIds, e, startedMono);
       throw e;
     } finally {
+      this.deps.skills?.book.clear(run.id);
       if (lease) {
         await lease.sandbox.destroy().catch((e: unknown) => {
           this.logger.warn("sandbox destroy failed", { taskId: task.id, error: errorMessage(e) });
@@ -1867,6 +2021,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         // A paused run keeps its report, the stop's words beside it, and its handoff (ADR 0112).
         artifacts: [
           ...(switched ? [switchArtifact(switched)] : []),
+          ...skillsArtifact,
           ...result.artifacts,
           // L4-creds-1: the share's stop keeps the run's report and handoff for the run that
           // continues it (`credentialStopOfRun` reads the marker: CE-5's brief), never an error.
@@ -2607,10 +2762,13 @@ export class LoopTaskExecutor implements TaskExecutor {
    */
   private async endRunWithError(ids: RunIds, e: unknown, startedMono: number): Promise<void> {
     try {
+      // skills-run (SK-9): a run that loaded skills keeps their record when it errors.
+      const row = await this.deps.store.run.get(ids.runId).catch(() => null);
+      const kept = (row?.artifacts ?? []).filter((a) => runSkillsOf({ artifacts: [a] }).length > 0);
       await this.deps.store.run.patch(ids.runId, {
         outcome: "error",
         duration_ms: wholeMs(this.deps.clock.monotonic() - startedMono),
-        artifacts: [{ error: redact(errorMessage(e)) }],
+        artifacts: [...kept, { error: redact(errorMessage(e)) }],
       });
     } catch (patchError) {
       await this.runPersistFailed(ids, "error", patchError);

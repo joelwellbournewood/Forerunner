@@ -51,6 +51,15 @@ const RECORD_WORDS: Record<"money" | "owner" | "link", string> = {
   link: "How a project was linked, taken over or joined is recorded when you do it, never written here.",
 };
 
+/**
+ * skills-run (SK-5, ADR 0124): a project's repository skills' switches and agents. They are set
+ * in the Extensions panel's Skills group (PUT /skills/:key/uses, POST /skills/:key/toggle),
+ * each with an audit row; this route would write them with none.
+ */
+export const REPO_SKILLS_KEY = "repo_skills";
+const REPO_SKILLS_WORDS =
+  "Which agents use this project's skills is set in Extensions, under Skills.";
+
 /** `settings.set`'s registry as this module reads it (SETTING_SPECS: each key's label). */
 export type SettingLabels = Record<string, { label: string }>;
 
@@ -71,6 +80,7 @@ export function settingsRouteRefusal(
       message:
         "Web pages research may read is changed in Settings (or with settings.set), which asks a yes before a change lets research read more.",
     };
+  if (key === REPO_SKILLS_KEY) return { key, command: null, message: REPO_SKILLS_WORDS };
   const record = Object.hasOwn(RECORD_KEYS, key) ? RECORD_KEYS[key] : undefined;
   if (record) return { key, command: null, message: RECORD_WORDS[record] };
   const cap = Object.hasOwn(BUDGET_SET_KEYS, key) ? BUDGET_SET_KEYS[key] : undefined;

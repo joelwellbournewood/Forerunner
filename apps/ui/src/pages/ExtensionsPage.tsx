@@ -1,7 +1,12 @@
 import type { StorableSecretName } from "@forerunner/runtime/daemon/api-types";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { describeError, type ExtensionView, type VoiceStatusView } from "../api/client.ts";
+import {
+  describeError,
+  type ExtensionView,
+  type SkillView,
+  type VoiceStatusView,
+} from "../api/client.ts";
 import {
   type AddExtensionInput,
   type CatalogEntryView,
@@ -25,6 +30,7 @@ import {
 import { formatDateTime } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState } from "../store/context.tsx";
+import { RepositorySkills, SkillUse } from "./SkillsGroup.tsx";
 
 export const KIND_LABELS: Record<ExtensionKind, string> = {
   connector: "Connectors and MCP servers",
@@ -295,8 +301,11 @@ function ExtensionRow({
   onChange,
   onRemoved,
   onApprove,
+  skillUse,
 }: {
   extension: ExtensionView;
+  /** skills-run (SK-6): a skill's "Used in" line and "Use in" editor, under its row. */
+  skillUse?: ReactNode;
   /** The daemon's voice status, for the `voice-*` rows' "in force" badges. */
   voice: VoiceStatusView | null;
   onChange: (next: ExtensionView) => void;
@@ -439,6 +448,7 @@ function ExtensionRow({
         </div>
       </div>
       <p className="mt-1 text-neutral-600 dark:text-neutral-400">{e.description}</p>
+      {skillUse ?? null}
       {voiceKeyNameOf(e.permissions.secrets) ? (
         <div className="mt-2 max-w-md">
           <SecretValueField
@@ -683,6 +693,8 @@ export function ExtensionsPage() {
   const version = useUiState((s) => s.extensionsVersion);
   const extensions = useAsync((signal) => client.extensions(undefined, signal), [client, version]);
   const voice = useAsync((signal) => client.voiceStatus(signal), [client, version]);
+  // skills-run (SK-6): every skill, each project's repository skills among them (GET /skills).
+  const skills = useAsync((signal) => client.skills(signal), [client, version]);
   const [addOpen, setAddOpen] = useState(false);
   // The note after an Add; one about an approval goes once the extension is no longer waiting
   // (approved here or in the Inbox, denied, removed; U-077: it stayed after Approve).
@@ -695,6 +707,8 @@ export function ExtensionsPage() {
   } | null>(null);
 
   const upsert = (next: ExtensionView) => {
+    // A skill's switch also changes its row in the Skills group's view.
+    if (next.kind === "skill") skills.reload();
     extensions.setData((prev) => {
       const rows = prev ?? [];
       return rows.some((e) => e.id === next.id)
@@ -704,6 +718,20 @@ export function ExtensionsPage() {
     // A toggle may change which voice provider the next session uses.
     voice.reload();
   };
+  const upsertSkill = (next: SkillView) => {
+    skills.setData((prev) =>
+      prev ? { ...prev, skills: prev.skills.map((s) => (s.key === next.key ? next : s)) } : prev,
+    );
+    // A skill added from elsewhere is also an extension row: its switch shows there.
+    if (next.origin === "fetched")
+      extensions.setData((prev) =>
+        (prev ?? []).map((e) =>
+          e.id === next.key && e.enabled !== next.enabled
+            ? { ...e, enabled: next.enabled, status: next.enabled ? "enabled" : "disabled" }
+            : e,
+        ),
+      );
+  };
   const drop = (id: string) => {
     extensions.setData((prev) => (prev ?? []).filter((e) => e.id !== id));
     // Removing a voice row changes which provider the next session uses, as a toggle does.
@@ -712,6 +740,15 @@ export function ExtensionsPage() {
 
   const rows = extensions.data ?? [];
   const pending = rows.filter((e) => e.status === "pending_approval").length;
+  // A project's own repository skills are listed under Skills with a switch of their own, so the
+  // header counts them with the rows (skills-run, SK-6).
+  const repoSkills = (skills.data?.skills ?? []).filter((s) => s.projectId !== null);
+  /** A skill added from elsewhere: where it is used, under its extension row (not while waiting). */
+  const skillUseOf = (e: ExtensionView): ReactNode => {
+    if (e.kind !== "skill" || e.status === "pending_approval" || !skills.data) return null;
+    const skill = skills.data.skills.find((s) => s.key === e.id);
+    return skill ? <SkillUse skill={skill} view={skills.data} onChange={upsertSkill} /> : null;
+  };
   const shownNotice =
     notice &&
     (!notice.waits || rows.some((e) => e.id === notice.id && e.status === "pending_approval"))
@@ -731,7 +768,8 @@ export function ExtensionsPage() {
           Extensions
         </h1>
         <Badge testId="extensions-count">
-          {rows.filter((e) => e.enabled).length} of {rows.length} enabled
+          {rows.filter((e) => e.enabled).length + repoSkills.filter((s) => s.enabled).length} of{" "}
+          {rows.length + repoSkills.length} enabled
         </Badge>
         {pending > 0 ? (
           <Badge tone="warn" testId="extensions-pending">
@@ -794,8 +832,23 @@ export function ExtensionsPage() {
               setup); nothing here changes them.
             </p>
           ) : null}
+          {g.kind === "skill" ? (
+            <RepositorySkills
+              view={skills.data}
+              loading={skills.loading}
+              error={skills.error}
+              onRetry={skills.reload}
+              onChange={upsertSkill}
+              fetchedCount={g.rows.length}
+            />
+          ) : null}
+          {g.kind === "skill" && g.rows.length ? (
+            <h3 className="mt-2 text-sm font-medium" data-testid="skills-added-heading">
+              Added from elsewhere
+            </h3>
+          ) : null}
           {g.rows.length === 0 ? (
-            g.kind === "model_provider" ? null : g.kind === "specialist" ? (
+            g.kind === "model_provider" || g.kind === "skill" ? null : g.kind === "specialist" ? (
               // The built-in specialists are not extensions (U-077: "None installed" read as
               // if there were none, while Settings lists them).
               <p className="text-xs text-neutral-500" data-testid="specialists-builtin">
@@ -819,6 +872,7 @@ export function ExtensionsPage() {
                   onChange={upsert}
                   onRemoved={drop}
                   onApprove={(view) => setConfirming({ extension: view, fromAdd: false })}
+                  skillUse={skillUseOf(e)}
                 />
               ))}
             </ul>

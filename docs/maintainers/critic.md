@@ -597,7 +597,8 @@ acknowledgement); such requests were filed for nobody and are not re-addressed.
 path with `persist: false`: the clean expected output and the seeded-defect variant, both
 produced by `expectedOutputDriver` from `@forerunner/evals` (or a real driver). The eval runner
 writes the files and runs the mechanical checks; the critic receives (`evidenceFor`, ADR 0042)
-the brief as the worker saw it (`renderBrief`), the criteria plus the rubric criteria, the
+the brief as the worker saw it (`renderBrief`, with `skills: []`: an eval run loads no skill, so
+its brief's "## Skills you may use" says none, ADR 0124), the criteria plus the rubric criteria, the
 task's `setup.files` as input files in full (the researcher's sources, the coder's starting
 files), a new-file diff of the files on disk, the runner's checks with their output under the
 verified heading, and the final text as the worker's report. Nothing names the variant: the
@@ -866,3 +867,11 @@ logged, never silent).
 `calibrate({ signal })` puts the signal into the review context it gives `critic.review`, so the
 run bar's Stop on the monthly check ends the critic's current call instead of waiting for it (and
 paying for it); before, the signal was read only between eval tasks.
+
+## Skills and the critic (skills-run, 2026-12-05, [ADR 0124](../decisions/0124-agents-use-skills.md))
+
+In skills-run the critic loads no skill: its token's `allowedSkills` is empty (`issue()`'s
+default) and `use_skill` is added only to a task run whose set is not empty (the executor), never
+to a review; the calibration's and the monthly check's briefs say "## Skills you may use" none
+(`evidenceFor` passes `skills: []`). The skills-agents area gives the critic its own skills by
+the same rule as a specialist (the panel's Use in, agent "critic").

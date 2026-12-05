@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ForerunnerError, isInside, newId } from "@forerunner/platform";
 import { isReservedSecretName } from "@forerunner/vault";
+import { parseSkillClaim, skillNameOfClaim } from "../skills/name.ts";
 
 /**
  * Capability token: the authority a run has. Issued by the runtime, verified by the hooks
@@ -24,6 +25,13 @@ export interface CapabilityClaims {
   allowedDomains: string[];
   /** Secret names (without the "secret:" prefix) that may be injected into tool calls. */
   grantedSecrets: string[];
+  /**
+   * skills-run (SK-2, ADR 0124): the skills this run may read with `use_skill`, as
+   * `name@version`. Optional in `issue()` and empty when absent, so every caller that names none
+   * carries none; `derive` gives none when the child names none (unlike tools) and never more
+   * than the parent holds (by skill name) when it names some.
+   */
+  allowedSkills: string[];
   /** Hard cap for this run in USD micro-units. */
   budgetUsdMicro: number;
   /** Spawn depth of this run (principal = 0). */
@@ -54,10 +62,24 @@ export class TokenIssuer {
   }
 
   issue(
-    claims: Omit<CapabilityClaims, "id" | "issuedAt"> & { id?: string; issuedAt?: string },
+    claims: Omit<CapabilityClaims, "id" | "issuedAt" | "allowedSkills"> & {
+      id?: string;
+      issuedAt?: string;
+      allowedSkills?: string[];
+    },
   ): SignedToken {
     if (claims.allowedTools.includes("*")) {
       throw new ForerunnerError("validation", "a capability token cannot allow every tool");
+    }
+    // A skill entry is `name@version` under the skill name rule (SK-2): anything else (a path, a
+    // tampered row) is refused here, the last line before a run could read it.
+    const badSkill = (claims.allowedSkills ?? []).find((s) => parseSkillClaim(s) === null);
+    if (badSkill !== undefined) {
+      throw new ForerunnerError(
+        "validation",
+        `a capability token cannot name "${badSkill}" as a skill (name@version)`,
+        { details: { skill: badSkill } },
+      );
     }
     // The install wrapping key and every other `forerunner.*` entry are the runtime's own,
     // never a run's: refused here so no grant path can mint a token that names one.
@@ -95,6 +117,7 @@ export class TokenIssuer {
       allowedPaths: [...claims.allowedPaths],
       allowedDomains: [...claims.allowedDomains].map((d) => d.toLowerCase()),
       grantedSecrets: [...new Set(claims.grantedSecrets)],
+      allowedSkills: [...new Set(claims.allowedSkills ?? [])].sort(),
     };
     const token = { claims: full, signature: this.sign(full) };
     this.issued.set(full.id, token);
@@ -104,7 +127,8 @@ export class TokenIssuer {
   /**
    * Derive a narrower token for a sub-agent. Never widens anything: tools and secrets are the
    * intersection, paths must lie inside a parent root, domains must match a parent pattern,
-   * the budget is the minimum, depth grows by one and is capped.
+   * the budget is the minimum, depth grows by one and is capped. Skills (SK-2): none unless the
+   * child names them, then only those whose name the parent holds.
    */
   derive(
     parent: SignedToken,
@@ -115,6 +139,7 @@ export class TokenIssuer {
         | "allowedPaths"
         | "allowedDomains"
         | "grantedSecrets"
+        | "allowedSkills"
         | "budgetUsdMicro"
         | "taskId"
         | "expiresAt"
@@ -135,6 +160,16 @@ export class TokenIssuer {
         ? [...p.allowedDomains]
         : overrides.allowedDomains.filter((d) => domainCovered(d.toLowerCase(), p.allowedDomains));
     const budget = Math.min(overrides.budgetUsdMicro ?? p.budgetUsdMicro, p.budgetUsdMicro);
+    // A token named for one tool (the merge's merge_pr) never inherits the session's skills; a
+    // child that names skills keeps those whose name its parent holds (the version is the
+    // child's: the text read at its start, ADR 0124).
+    const parentSkills = new Set(
+      (p.allowedSkills ?? []).map(skillNameOfClaim).filter((n): n is string => n !== null),
+    );
+    const skills = (overrides.allowedSkills ?? []).filter((s) => {
+      const name = skillNameOfClaim(s);
+      return name !== null && parentSkills.has(name);
+    });
     return this.issue({
       runId: overrides.runId,
       sessionId: p.sessionId,
@@ -146,6 +181,7 @@ export class TokenIssuer {
       allowedPaths: paths,
       allowedDomains: domains,
       grantedSecrets: subset(overrides.grantedSecrets, p.grantedSecrets),
+      allowedSkills: skills,
       budgetUsdMicro: budget,
       depth: p.depth + 1,
       maxDepth: p.maxDepth,

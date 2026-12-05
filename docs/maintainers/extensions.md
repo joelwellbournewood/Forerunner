@@ -306,6 +306,56 @@ for (const t of registry.bridgedTools()) toolRegistry.register(t);   // per run
 app.route("/", createExtensionsRoutes({ registry, actor: () => ({ humanId }) }));
 ```
 
+### Skills (skills-run, ADR 0124)
+
+Agents use the skills the person switches on, per project and per agent. The module is
+`packages/runtime/src/skills/`:
+
+| File | What it does |
+| --- | --- |
+| `name.ts` | The name rule (lowercase letters, digits and hyphens, at most 64) and the token claim `name@version` (`skillClaim`, `skillNameOfClaim`). |
+| `skill.ts` | The one reader of the Agent Skills folder format: SKILL.md with `name` and `description` frontmatter (read leniently; `allowed-tools`, `model` and every other key grant nothing), caps (`SKILL_CAPS`: SKILL.md 200 KB, folder 10 MB and 300 files, depth 6), links left out, CRLF read as LF, files with a credential shape left out with one sentence (`secret-shapes.ts`, the repository scan's patterns, kept equal by a test). |
+| `repo.ts` | A project's own skills: `.claude/skills/<name>/` at the default branch's head of this computer's copy (one fetch first, under the docs' copy lock), written once per head under `<cache>/skills/repository/<project>/<commit>/` (three heads kept), so a run reads the version it started with; a folder project reads its folder's `.claude/skills` in place. Never a task branch, a fork's pull request or unmerged work. |
+| `uses.ts` | Use in: `[{project: id or "all", agents: "all" or [names]}]`; agents are `planning`, `chat`, `critic` and each specialist by name; `usedInLine` / `agentsWords` give the row's words ("Atlas: every agent but the critic"). |
+| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) joins the two for the executor. |
+| `tool.ts` | `use_skill` (`{name, file?}`; `USE_SKILL_DESCRIPTION` is asserted word for word). `admit` refuses with `skill_not_allowed` a name outside the token's `allowedSkills` ("… is not one of this run's skills") or one switched off since ("… was switched off while this task ran"); `skillRefusalOf` reads a refusal back strictly (one of the two sentences around a name that passes the name rule) for the person's line; `execute` reads only files the reader kept, from `RunSkillBook` (the executor books a run's skills at its start and clears them at its end). The result has no untrusted mark. |
+| `tokens.ts` | The listing's input tokens for the `skillTokens` estimate port (an empty listing counts 0). |
+| `record.ts` | The Run row's `skills` artifact (`runSkillsArtifact` / `runSkillsOf`), the session log's lines (`runSkillsLine`: "Skills for this run: release-notes (this project's repository, 1a2b3c4).", `skillReadLine`: "Read the release-notes skill.", `skillRefusedLine`: "release-notes was switched off while this task ran, so it could not be read."), `isUseSkillToolName` for both drivers' names. |
+| `view.ts`, `routes.ts` | The panel's rows and the checks of a Use in change, shared by the daemon's routes and the UI tests' fake daemon. `GET /skills` (`SkillsView {skills, agents, projects}`), `PUT /skills/:key/uses` (`PutSkillUsesSchema`), `POST /skills/:key/toggle`. A repository skill's key is `repo:<projectId>:<name>` and its choice lives in the project's settings under `repo_skills`; an added skill's key is its extension row id and its uses live in the row's `config.uses`. Each write is one audit row (`skills.uses`, `skills.enable`, `skills.disable`). |
+
+How a run gets its skills (`session/executor.ts` `skillsForRun`): the catalog's set for the
+specialist that runs the task (for a task another specialist now runs, only the planned
+specialist's skills that are also on for this one), then only names the session token holds (one
+log line for a skill switched on after the session started). The brief's `skills` field renders
+the `## Skills you may use` section ("none" when empty); the child token's `allowedSkills` is
+exactly the run's set; `use_skill` is added to the run's tools only when the set is not empty.
+The session token (`session/runner.ts`) holds `forSession`'s set. `derive()` gives a child no
+skill unless it names them, and only names the parent holds: from depth 2 on the ceiling is the
+parent run's own set (depth 2 is a specialist's helper).
+
+Both drivers offer the same tool: the loop driver through the registry, Claude Code through the
+in-process tool server (`mcp__forerunner__use_skill`). Claude Code's own loading is off on every
+path that starts it (`agent/sdk.ts`: `skills: []`, `settingSources: []`, `Skill`, `Agent` and
+`Task` in `SDK_DISALLOWED_TOOLS`, `disableSkillShellExecution` and `disableBundledSkills`;
+`provider/claude-code.ts`: the same with `Skill` disallowed). The SDK post hook classifies
+`use_skill`'s result like the registry does: no untrusted mark, through the secret guard.
+
+The panel (`apps/ui/src/pages/SkillsGroup.tsx`, inside the Extensions page's Skills group): each
+project's repository skills under the project's name, an added skill's Used in under its
+extension row, a switch and a Use in editor (agents only for a repository skill). The page's
+"N of M enabled" counts the repository skills with the extension rows.
+
+Tests: `packages/runtime/test/skills-module.test.ts` (reader, caps, links, secrets, repository
+heads, Use in, the resolver, use_skill), `skills-run.test.ts` (both drivers list exactly the
+run's skills and refuse any other; the session's grant, the specialist that runs and the name
+rule), `skills-claude-code.test.ts` (Claude Code's own loading off on every path),
+`skills-records.test.ts` and `estimates-skills.test.ts` (the Run row, the log lines, the
+listing's price everywhere), the UI's `extensions.test.tsx` "Skills group" (on the fake daemon's
+routes), `real-daemon.test.ts` (a session's coder reads
+release-notes through the real daemon), `two-installs.test.ts` "skills", and the injection
+suite's `skill` channel (`evals/injection/cases/skill-*.json`). The bench walk is
+`scripts/bench/journeys/skills.cjs`.
+
 ## How to change it
 
 - New built-in capability: add an entry to `catalog.json` (the test asserts the file
@@ -425,8 +475,10 @@ Run: `pnpm vitest run --project unit packages/runtime/test/extensions-*.test.ts`
   revocation; the session can be resumed with a new token.
 - Re-permissioning that widens disables the extension until the answer; the panel should say
   so.
-- Skills and specialists are catalogued as rows only; their loader (`src/registry`) does not
-  yet consult the registry for enabled state.
+- Specialists are catalogued as rows only; their loader (`src/registry`) does not yet consult
+  the registry for enabled state. Skills are used as "Skills" above says (a row's switch and its
+  Use in); in skills-run only a task run loads them, and chat, planning and the critic load none
+  until skills-agents.
 - Legacy rows that share a tool name (written before the ownership rule) resolve to the
   oldest row; new grants cannot create such a collision.
 

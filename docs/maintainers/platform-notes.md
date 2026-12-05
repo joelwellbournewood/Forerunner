@@ -170,3 +170,12 @@ real time while nothing is pending, so real IO is never overtaken by simulated t
 
 `ErrorCode` gains `identity_foreign`: an install pointed at a store that holds another person's
 Forerunner data (ADR 0123). Its message is the one sentence the app shows.
+
+## skill_not_allowed (skills-run, 2026-12-05)
+
+`ErrorCode` gains `skill_not_allowed` ([ADR 0124](../decisions/0124-agents-use-skills.md)):
+`use_skill` named a skill outside the run token's `allowedSkills` ("deploy-prod is not one of this
+run's skills") or one the person switched off while the run went on ("release-notes was switched
+off while this task ran"). The hooks write it as a refusal with an audit row, like
+`tool_not_allowed`; the injection suite's `skill-005` case asserts the code and the message.
+

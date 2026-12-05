@@ -1621,3 +1621,68 @@ describe("w8g-journey-tail, wave 8: the stand-in plans a partly held brief's new
     );
   });
 });
+
+describe("skills-run, wave 8: the stand-in reads the skill its task names (U-089, SK-13)", () => {
+  const LISTING = [
+    "## Skills you may use",
+    "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+    "- release-notes: Write the release notes for a merged change.",
+    "- check-links: Open every link once.",
+  ].join("\n");
+
+  it("calls use_skill once for release-notes, then works, and its report says 'Used skill: release-notes'", async () => {
+    const { p } = player();
+    const run = await runSpecialist(p, {
+      specialist: "coder",
+      title: "Write the release notes in NOTES.md",
+      outcome: "NOTES.md lists the change.",
+      criteria: ["NOTES.md names the change"],
+      tools: ["read_file", "write_file", "list_dir", "use_skill"],
+      results: (name) =>
+        name === "list_dir"
+          ? { content: "README.md" }
+          : name === "use_skill"
+            ? { content: "---\nname: release-notes\n---\nList each change in one line." }
+            : { content: "ok" },
+      extra: LISTING,
+    });
+    const calls = run.steps.flatMap((s) => s.calls);
+    expect(calls.map((c) => c.name)).toEqual(["list_dir", "use_skill", "write_file"]);
+    expect(calls.find((c) => c.name === "use_skill")?.input).toEqual({ name: "release-notes" });
+    expect(run.last.text.split("\n")).toContain("Used skill: release-notes");
+  });
+
+  it("reads no skill when the task names none, when use_skill is not offered, or when the listing is 'none'", async () => {
+    const cases = [
+      {
+        title: "Write the about page in about.md",
+        tools: ["write_file", "list_dir", "use_skill"],
+        extra: LISTING,
+      },
+      {
+        title: "Write the release notes in NOTES.md",
+        tools: ["write_file", "list_dir"],
+        extra: LISTING,
+      },
+      {
+        title: "Write the release notes in NOTES.md",
+        tools: ["write_file", "list_dir", "use_skill"],
+        extra: "## Skills you may use\nnone",
+      },
+    ];
+    for (const c of cases) {
+      const { p } = player();
+      const run = await runSpecialist(p, {
+        specialist: "coder",
+        title: c.title,
+        outcome: "the file is written.",
+        criteria: ["the file is written"],
+        tools: c.tools,
+        results: (name) => (name === "list_dir" ? { content: "README.md" } : { content: "ok" }),
+        extra: c.extra,
+      });
+      expect(run.steps.flatMap((s) => s.calls).map((x) => x.name)).not.toContain("use_skill");
+      expect(run.last.text).not.toContain("Used skill:");
+    }
+  });
+});

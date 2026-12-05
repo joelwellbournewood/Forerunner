@@ -401,6 +401,13 @@ export class EnforcementHooks {
       }
     }
 
+    // skills-run (SK-2): the tool's own check against the claims (use_skill: the skill is in
+    // the token's allowedSkills and still switched on), refused like every check above.
+    if (tool.admit) {
+      const refusal = await tool.admit(input, claims);
+      if (refusal) throw await deny(refusal.code, refusal.message);
+    }
+
     // A command tool of the registry is confirmed by the registry's own policy (the change
     // card: a yes for medium risk, the paired device for high, ADR 0030); a hold here would
     // make one change need two answers. Everything above and below still applies to it.

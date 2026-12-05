@@ -102,3 +102,69 @@ describe("capability tokens", () => {
     expect(() => h.tokens.derive(grandchild, { runId: "run-4" })).toThrow(/depth 3 exceeds max 2/);
   });
 });
+
+describe("skills-run, SK: the run token's skill claim (SK-2)", () => {
+  it("issue() without allowedSkills gives none, and the claim is signed like every other", () => {
+    const h = harness();
+    const t = issue(h);
+    expect(t.claims.allowedSkills).toEqual([]);
+    const withSkill = issue(h, { allowedSkills: ["release-notes@1a2b3c4"] });
+    expect(h.tokens.verify(withSkill).allowedSkills).toEqual(["release-notes@1a2b3c4"]);
+    const forged = {
+      ...withSkill,
+      claims: { ...withSkill.claims, allowedSkills: ["release-notes@1a2b3c4", "pdf@1"] },
+    };
+    expect(() => h.tokens.verify(forged)).toThrow(/signature invalid/);
+  });
+
+  it("derive without allowedSkills gives none, even from a parent that holds skills", () => {
+    const h = harness();
+    const parent = issue(h, { allowedSkills: ["release-notes@abc", "pdf@1"] });
+    const child = h.tokens.derive(parent, { runId: "run-2" });
+    expect(child.claims.allowedSkills).toEqual([]);
+    // Unlike tools, which a child that names none inherits whole.
+    expect(child.claims.allowedTools).toEqual(parent.claims.allowedTools);
+  });
+
+  it("derive with a superset gives the intersection with the parent's set, by skill name", () => {
+    const h = harness();
+    const parent = issue(h, { allowedSkills: ["release-notes@abc", "pdf@1"] });
+    const child = h.tokens.derive(parent, {
+      runId: "run-2",
+      allowedSkills: ["release-notes@abc", "pdf@2", "docx@1"],
+    });
+    expect(child.claims.allowedSkills).toEqual(["pdf@2", "release-notes@abc"]);
+  });
+
+  it("a token at depth 2 derived from depth 1 never gains a skill", () => {
+    const h = harness();
+    const session = issue(h, { allowedSkills: ["release-notes@abc", "pdf@1"] });
+    const task = h.tokens.derive(session, { runId: "run-2", allowedSkills: ["pdf@1"] });
+    expect(task.claims.depth).toBe(1);
+    const helper = h.tokens.derive(task, {
+      runId: "run-3",
+      allowedSkills: ["pdf@1", "release-notes@abc"],
+    });
+    expect(helper.claims.depth).toBe(2);
+    expect(helper.claims.allowedSkills).toEqual(["pdf@1"]);
+  });
+
+  it("the merge's derived token (merge_pr only, as loop/merge.ts derives it) carries no skill", () => {
+    const h = harness();
+    const session = issue(h, { allowedSkills: ["release-notes@abc"] });
+    const merge = h.tokens.derive(session, {
+      runId: "run-merge",
+      taskId: "t1",
+      allowedTools: ["merge_pr"],
+      allowedPaths: [],
+      grantedSecrets: [],
+      budgetUsdMicro: 0,
+    });
+    expect(merge.claims.allowedSkills).toEqual([]);
+  });
+
+  it("a skill entry that is not name@version is refused at issue", () => {
+    const h = harness();
+    expect(() => issue(h, { allowedSkills: ["../x@1"] })).toThrow(/skill/);
+  });
+});

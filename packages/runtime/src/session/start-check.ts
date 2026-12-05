@@ -301,6 +301,12 @@ export async function startCheck(
      */
     githubTokens?: (projectId: string) => number;
     /**
+     * skills-run (SK-10, ADR 0124): the tokens of the skill listing a task's run would be given
+     * now (its project's skills on for its specialist), priced into each task's figure as the
+     * runner prices it. Absent: 0.
+     */
+    skillTokens?: (task: TaskRow) => number;
+    /**
      * w8f-start-money (W8e-left-94): which of these ready tasks another Forerunner's work holds,
      * and why (`heldByOthersWhy` over the status board's last read; no GitHub call). Absent: none.
      */
@@ -370,7 +376,7 @@ export async function startCheck(
       if (review !== null) return review;
     }
     return estimates
-      ? planEstimateUsdMicro(estimates, t, kept, githubTokens)
+      ? planEstimateUsdMicro(estimates, t, kept, githubTokens, deps.skillTokens?.(t) ?? 0)
       : withinTaskBudget(
           estimateLeftUsdMicro(t.est_cost_usd_micro || t.budget_usd_micro || fallback, kept)
             .usdMicro,

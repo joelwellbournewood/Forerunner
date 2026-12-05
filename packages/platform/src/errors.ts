@@ -11,6 +11,11 @@ export type ErrorCode =
   | "path_not_allowed"
   | "domain_not_allowed"
   | "secret_not_granted"
+  /**
+   * skills-run (SK-2, ADR 0124): use_skill named a skill outside the run token's allowedSkills,
+   * or one switched off while the run went on.
+   */
+  | "skill_not_allowed"
   /** A reserved secret name (`forerunner.*`, the install wrapping key) in a grant or a reference. */
   | "secret_reserved"
   | "autonomy_insufficient"
