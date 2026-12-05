@@ -33,6 +33,25 @@ import type { SkillSourceRecord } from "./sources.ts";
  * its files. These reads are not an agent's web reads, and nothing read here reaches a model.
  */
 
+/**
+ * The origin the person's GitHub token belongs to: the git remote base when one is configured,
+ * else the GitHub API base's origin without "api." (api.github.com is github.com; GitHub
+ * Enterprise's https://ghe/api/v3 is https://ghe; a stand-in's is its own); null when neither
+ * parses.
+ */
+export function githubTokenHome(opts: {
+  githubApiBase?: string | undefined;
+  gitRemoteBase?: string | undefined;
+}): string | null {
+  try {
+    if (opts.gitRemoteBase) return new URL(opts.gitRemoteBase).origin;
+    const api = new URL(opts.githubApiBase ?? "https://api.github.com");
+    return `${api.protocol}//${api.host.replace(/^api\./i, "")}`;
+  } catch {
+    return null;
+  }
+}
+
 export interface SourceSnapshot {
   sourceId: string;
   /** The commit (or a plain folder's hash) of the last read that worked, or null. */
@@ -48,8 +67,13 @@ export interface SourceSnapshot {
 export interface SourceReaderDeps {
   /** `<cache>/skills/sources`. */
   cacheRoot: string;
-  /** Where `owner/name` resolves to, and the only origin the token goes to. */
+  /** Where `owner/name` resolves to. */
   githubBase?: string;
+  /**
+   * The origin the person's GitHub token belongs to (`githubTokenHome`): the only origin it goes
+   * to. Absent: the GitHub base; null: no source gets it.
+   */
+  tokenHome?: string | null;
   /** The person's GitHub token, read when a read runs. */
   token?: GitTokenSource;
   now: () => string;
@@ -189,16 +213,28 @@ export class SourceReader {
     return `${base}/${loc.url}.git`;
   }
 
+  /**
+   * The person's GitHub token for a clone address, only when the address is at the origin the
+   * token belongs to (security: GitHub is read only with the configured host and token; a stand-in
+   * or GitHub Enterprise token never goes to github.com).
+   */
+  async tokenFor(url: string): Promise<string | undefined> {
+    const home =
+      this.deps.tokenHome === undefined
+        ? (this.deps.githubBase ?? "https://github.com")
+        : this.deps.tokenHome;
+    if (!home || !/^https?:\/\//i.test(url)) return undefined;
+    try {
+      if (new URL(url).origin !== new URL(home).origin) return undefined;
+      return await resolveGitToken(this.deps.token);
+    } catch {
+      return undefined;
+    }
+  }
+
   private async cloneAt(source: SkillSourceRecord): Promise<string> {
     const url = this.cloneUrl(source);
-    let token: string | undefined;
-    try {
-      const github = new URL(this.deps.githubBase ?? "https://github.com").origin;
-      if (/^https?:\/\//i.test(url) && new URL(url).origin === github)
-        token = await resolveGitToken(this.deps.token);
-    } catch {
-      token = undefined;
-    }
+    const token = await this.tokenFor(url);
     const dir = this.base(source.id);
     mkdirSync(join(dir, "at"), { recursive: true });
     const tmp = join(dir, `tmp-${randomUUID().slice(0, 8)}`);

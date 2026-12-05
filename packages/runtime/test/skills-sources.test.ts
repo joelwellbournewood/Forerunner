@@ -788,3 +788,83 @@ describe("skills-find, SK-22/SK-23: Skill updates, Update and Remove", () => {
     expect(provider.calls).toHaveLength(0);
   }, 120_000);
 });
+
+/**
+ * skills-find (SK-17; "GitHub is read and written only with the configured host and token"): the
+ * person's GitHub token belongs to the GitHub this install is set up for. When that is not
+ * github.com (the bench's stand-in, GitHub Enterprise), reading a source on github.com, such as
+ * the default anthropics/skills, carries no token; a source at the configured host's own address
+ * does. Before: the daemon's reader sent the token to github.com whatever the configured host.
+ */
+describe("skills-find, SK-17: the GitHub token goes only to the host it belongs to", () => {
+  const TOKEN = "standin-token-for-the-skills-reader";
+
+  async function composedReader(home: string, githubApiBase: string | undefined) {
+    const { SECRET_NAMES } = await import("../src/setup/wizard.ts");
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    mkdirSync(dirs.config, { recursive: true });
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+    const rt: RuntimeApp = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs,
+      config: {
+        version: 1,
+        profile: "default",
+        timezone: "UTC",
+        ...(githubApiBase ? { githubApiBase } : {}),
+        anthropicApiBase: "http://an.test",
+        repos: [],
+        credentials: { github: true, anthropic: false, anthropicSubscription: false },
+        stateUrl,
+      },
+      clock,
+      stateUrl,
+      vault: new MemoryVault({ [SECRET_NAMES.github]: TOKEN }),
+      provider: new ScriptedProvider([], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "1.0.0",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      startServices: false,
+    });
+    // The reader the daemon's routes use (SkillLibrary's own), as composeRuntime built it.
+    const reader = (
+      rt.skills.library as unknown as {
+        deps: { reader: { tokenFor(url: string): Promise<string | undefined> } };
+      }
+    ).deps.reader;
+    return { rt, reader };
+  }
+
+  it("a stand-in's or GitHub Enterprise's token is never sent to github.com; its own host gets it", async () => {
+    const cases: [string | undefined, string, string | undefined][] = [
+      // The bench's stand-in: its token stays with it.
+      ["http://127.0.0.1:4010", "https://github.com/anthropics/skills.git", undefined],
+      ["http://127.0.0.1:4010", "http://127.0.0.1:4010/team/skills.git", TOKEN],
+      // GitHub Enterprise: its token goes to its own host, never to github.com.
+      ["https://ghe.example.test/api/v3", "https://github.com/anthropics/skills.git", undefined],
+      ["https://ghe.example.test/api/v3", "https://ghe.example.test/team/skills.git", TOKEN],
+      // GitHub itself (no API base set, or api.github.com): github.com gets it, nothing else.
+      [undefined, "https://github.com/anthropics/skills.git", TOKEN],
+      [undefined, "https://gitlab.example.test/team/skills.git", undefined],
+      ["https://api.github.com", "https://github.com/anthropics/skills.git", TOKEN],
+    ];
+    for (const [api, url, expected] of cases) {
+      const home = mkdtempSync(join(tmpdir(), "fr-skills-tokenhome-"));
+      try {
+        const { rt, reader } = await composedReader(home, api);
+        try {
+          expect(await reader.tokenFor(url), `${api ?? "github.com"} reading ${url}`).toBe(
+            expected,
+          );
+        } finally {
+          await settleSessions(rt);
+          await rt.close();
+        }
+      } finally {
+        removeHomes([home]);
+      }
+    }
+  }, 120_000);
+});

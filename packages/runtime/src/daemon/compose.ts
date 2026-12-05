@@ -393,6 +393,7 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  githubTokenHome,
   listingTokens,
   RepoSkills,
   RunSkillBook,
@@ -3509,6 +3510,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     reader: new SourceReader({
       cacheRoot: join(dirs.cache, "skills", "sources"),
       githubBase: opts.data?.gitRemoteBase ?? "https://github.com",
+      // The token goes only to the host it belongs to: a stand-in's or GitHub Enterprise's never
+      // to github.com (anthropics/skills is then read without it).
+      tokenHome: githubTokenHome({
+        githubApiBase: config?.githubApiBase,
+        gitRemoteBase: opts.data?.gitRemoteBase,
+      }),
       token: githubTokenNow,
       now: () => clock.nowIso(),
     }),
