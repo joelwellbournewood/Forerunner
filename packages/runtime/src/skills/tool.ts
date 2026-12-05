@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "@forerunner/platform/paths";
 import { z } from "zod";
 import type { ToolSpec } from "../agent/tools.ts";
 import { skillNameOfClaim } from "./name.ts";

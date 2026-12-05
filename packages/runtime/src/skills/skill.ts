@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "@forerunner/platform/paths";
 import { isSkillName } from "./name.ts";
 import { holdsCredentialShape } from "./secret-shapes.ts";
 

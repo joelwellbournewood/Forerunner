@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join } from "@forerunner/platform/paths";
 import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error: the repository's secret scan is a plain module without types
 import { PATTERNS } from "../../../scripts/secret-scan.mjs";

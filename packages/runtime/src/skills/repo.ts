@@ -9,9 +9,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import { safeSegment } from "@forerunner/platform";
+import { dirname, isAbsolute, join } from "@forerunner/platform/paths";
 import { isSkillName } from "./name.ts";
 import { type LeftOutWhy, readSkill, SKILL_CAPS, SKILL_FILE, type SkillRead } from "./skill.ts";
 
