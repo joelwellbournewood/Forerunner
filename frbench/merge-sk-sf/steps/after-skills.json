@@ -1,0 +1,262 @@
+{
+  "label": "after",
+  "repo": "bench/seeded",
+  "checks": [
+    {
+      "name": "Extensions lists release-notes under the project, On, used in every agent",
+      "ok": true,
+      "detail": "{\"rows\":1,\"enabled\":\"true\",\"from\":\"From this project's repository, read 5 December 13:29\",\"usedIn\":\"Used in: Skills walk 13:29:38: every agent\",\"toggle\":\"On\"}"
+    },
+    {
+      "name": "the session log says the run's skills with the commit",
+      "ok": true,
+      "detail": "[\"Skills for this run, from this project's repository at c8c61ae: release-notes.\",\"Read the release-notes skill.\"]"
+    },
+    {
+      "name": "the session log says the coder read the skill",
+      "ok": true,
+      "detail": "[\"Skills for this run, from this project's repository at c8c61ae: release-notes.\",\"Read the release-notes skill.\"]"
+    },
+    {
+      "name": "the coder's brief lists only release-notes and use_skill is offered",
+      "ok": true,
+      "detail": "{\"listing\":\"## Skills you may use\\nCall use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.\\n- release-notes: Write the release notes for a merged change.\",\"tools\":[\"use_skill\"]}"
+    },
+    {
+      "name": "Used in no longer names the coder",
+      "ok": true,
+      "detail": "{\"rows\":1,\"enabled\":\"true\",\"from\":\"From this project's repository, read 5 December 13:29\",\"usedIn\":\"Used in: Skills walk 13:29:38: every agent but Coder\",\"toggle\":\"On\"}"
+    },
+    {
+      "name": "the coder's next run names no skill (log, brief, tools)",
+      "ok": true,
+      "detail": "{\"session\":\"01a24665-852d-70b3-940f-d45ad2c873b1\",\"status\":\"completed\",\"task\":\"Accepted · waiting for you to merge\",\"skillLines\":[],\"listing\":\"## Skills you may use\\nnone\",\"tools\":[],\"calls\":3}"
+    },
+    {
+      "name": "the switch reads Off",
+      "ok": true,
+      "detail": "{\"rows\":1,\"enabled\":\"false\",\"from\":\"From this project's repository, read 5 December 13:29\",\"usedIn\":\"Used in: Skills walk 13:29:38: every agent but Coder\",\"toggle\":\"Off\"}"
+    },
+    {
+      "name": "with the skill off no run names it",
+      "ok": true,
+      "detail": "{\"session\":\"01a24665-affb-772f-97b3-fbc2aa26e2dd\",\"status\":\"completed\",\"task\":\"Accepted · waiting for you to merge\",\"skillLines\":[],\"listing\":\"## Skills you may use\\nnone\",\"tools\":[],\"calls\":3}"
+    },
+    {
+      "name": "Find skills lists Anthropic's skills",
+      "ok": true,
+      "detail": "[\"anthropics/skills\",\"Remove\"]"
+    },
+    {
+      "name": "the fetched row says its source and version, On, used in the project by the coder",
+      "ok": true,
+      "detail": "{\"key\":\"01a24665-cffa-75a7-ac8d-0a4ab54789c8\",\"name\":\"pdf\",\"description\":\"Fill and read PDF forms such as invoices.\",\"version\":\"aadf54a\",\"origin\":\"fetched\",\"projectId\":null,\"projectName\":null,\"enabled\":true,\"uses\":[{\"project\":\"01a24665-5ea9-74a1-87ba-08c0b6790abf\",\"agents\":[\"coder\"]}],\"usedIn\":\"Skills walk 13:29:38: Coder\",\"from\":\"From /tmp/frbench/merge-sk-sf/skill-source, version aadf54a\",\"problem\":null,\"note\":null}"
+    },
+    {
+      "name": "Extensions shows the fetched row's source and version and Used in: the project, Coder",
+      "ok": true,
+      "detail": "{\"from\":\"From /tmp/frbench/merge-sk-sf/skill-source, version aadf54a\",\"usedIn\":\"Used in: Skills walk 13:29:38: Coder\"}"
+    },
+    {
+      "name": "the coder's run lists pdf from its source",
+      "ok": true,
+      "detail": "{\"lines\":[\"The coder started \\\"Fill the invoice PDF form with the pdf skill\\\" (about CHF 0.02).\",\"Skills for this run, from /tmp/frbench/merge-sk-sf/skill-source at aadf54a: pdf.\",\"Read the pdf skill.\",\"The coder finished \\\"Fill the invoice PDF form with the pdf skill\\\" (CHF 0.01).\",\"The critic accepted \\\"Fill the invoice PDF form with the pdf skill\\\".\"],\"listing\":\"## Skills you may use\\nCall use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.\\n- pdf: Fill and read PDF forms such as invoices.\"}"
+    },
+    {
+      "name": "the writer's run in the same project has no pdf (log, brief, tools)",
+      "ok": true,
+      "detail": "{\"session\":\"01a24665-eb38-75b7-bb6a-a7a4b7b74a84\",\"status\":\"completed\",\"task\":\"Accepted · waiting for you to merge\",\"skillLines\":[\"The writer started \\\"Write the invoice note with the pdf skill in NOTES.md\\\" (about CHF 0.06).\",\"The writer finished \\\"Write the invoice note with the pdf skill in NOTES.md\\\" (CHF 0.01).\",\"The critic accepted \\\"Write the invoice note with the pdf skill in NOTES.md\\\".\"],\"listing\":\"## Skills you may use\\nnone\",\"tools\":[],\"calls\":4}"
+    },
+    {
+      "name": "Skill updates lists pdf after Check for updates",
+      "ok": true,
+      "detail": "pdfFrom /tmp/frbench/merge-sk-sf/skill-sourceaadf54a15d6c51SKILL.mdUpdate"
+    },
+    {
+      "name": "after Update the row's version is the new commit and it is still used by the coder",
+      "ok": true,
+      "detail": "{\"key\":\"01a24665-cffa-75a7-ac8d-0a4ab54789c8\",\"name\":\"pdf\",\"description\":\"Fill and read PDF forms such as invoices.\",\"version\":\"15d6c51\",\"origin\":\"fetched\",\"projectId\":null,\"projectName\":null,\"enabled\":true,\"uses\":[{\"project\":\"01a24665-5ea9-74a1-87ba-08c0b6790abf\",\"agents\":[\"coder\"]}],\"usedIn\":\"Skills walk 13:29:38: Coder\",\"from\":\"From /tmp/frbench/merge-sk-sf/skill-source, version 15d6c51\",\"problem\":null,\"note\":null}"
+    },
+    {
+      "name": "Extensions shows the new version after Update",
+      "ok": true,
+      "detail": "{\"from\":\"From /tmp/frbench/merge-sk-sf/skill-source, version 15d6c51\",\"usedIn\":\"Used in: Skills walk 13:29:38: Coder\"}"
+    }
+  ],
+  "runs": {
+    "first": {
+      "session": "01a24665-64c9-732f-8cca-2df7de47824c",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [
+        "Skills for this run, from this project's repository at c8c61ae: release-notes.",
+        "Read the release-notes skill."
+      ],
+      "listing": "## Skills you may use\nCall use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.\n- release-notes: Write the release notes for a merged change.",
+      "tools": [
+        "use_skill"
+      ],
+      "calls": 4
+    },
+    "unticked": {
+      "session": "01a24665-852d-70b3-940f-d45ad2c873b1",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [],
+      "listing": "## Skills you may use\nnone",
+      "tools": [],
+      "calls": 3
+    },
+    "off": {
+      "session": "01a24665-affb-772f-97b3-fbc2aa26e2dd",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [],
+      "listing": "## Skills you may use\nnone",
+      "tools": [],
+      "calls": 3
+    },
+    "fetched": {
+      "session": "01a24665-d499-7302-97cd-281e9678689b",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [
+        "The coder started \"Fill the invoice PDF form with the pdf skill\" (about CHF 0.02).",
+        "Skills for this run, from /tmp/frbench/merge-sk-sf/skill-source at aadf54a: pdf.",
+        "Read the pdf skill.",
+        "The coder finished \"Fill the invoice PDF form with the pdf skill\" (CHF 0.01).",
+        "The critic accepted \"Fill the invoice PDF form with the pdf skill\"."
+      ],
+      "listing": "## Skills you may use\nCall use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.\n- pdf: Fill and read PDF forms such as invoices.",
+      "tools": [
+        "use_skill"
+      ],
+      "calls": 4
+    },
+    "fetched-writer": {
+      "session": "01a24665-eb38-75b7-bb6a-a7a4b7b74a84",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [
+        "The writer started \"Write the invoice note with the pdf skill in NOTES.md\" (about CHF 0.06).",
+        "The writer finished \"Write the invoice note with the pdf skill in NOTES.md\" (CHF 0.01).",
+        "The critic accepted \"Write the invoice note with the pdf skill in NOTES.md\"."
+      ],
+      "listing": "## Skills you may use\nnone",
+      "tools": [],
+      "calls": 4
+    }
+  },
+  "panel": {
+    "on": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, read 5 December 13:29",
+      "usedIn": "Used in: Skills walk 13:29:38: every agent",
+      "toggle": "On"
+    },
+    "before-untick": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, read 5 December 13:29",
+      "usedIn": "Used in: Skills walk 13:29:38: every agent",
+      "toggle": "On"
+    },
+    "coder-unticked": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, read 5 December 13:29",
+      "usedIn": "Used in: Skills walk 13:29:38: every agent but Coder",
+      "toggle": "On"
+    },
+    "before-off": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, read 5 December 13:29",
+      "usedIn": "Used in: Skills walk 13:29:38: every agent but Coder",
+      "toggle": "On"
+    },
+    "off": {
+      "rows": 1,
+      "enabled": "false",
+      "from": "From this project's repository, read 5 December 13:29",
+      "usedIn": "Used in: Skills walk 13:29:38: every agent but Coder",
+      "toggle": "Off"
+    },
+    "off-coder-ticked": {
+      "rows": 1,
+      "enabled": "false",
+      "from": "From this project's repository, read 5 December 13:29",
+      "usedIn": "Used in: Skills walk 13:29:38: every agent",
+      "toggle": "Off"
+    }
+  },
+  "pushed": {
+    "base": "main",
+    "head": "c8c61ae961b17ac41c59c3124950b35ce9d73aa5"
+  },
+  "project": "01a24665-5ea9-74a1-87ba-08c0b6790abf",
+  "find": {
+    "source": "/tmp/frbench/merge-sk-sf/skill-source",
+    "head": "aadf54adab9a8679407b3101f60ae20e6109dfe7",
+    "sources": [
+      "anthropics/skills",
+      "Remove"
+    ],
+    "license": "License: Apache-2.0",
+    "fetched": {
+      "key": "01a24665-cffa-75a7-ac8d-0a4ab54789c8",
+      "name": "pdf",
+      "description": "Fill and read PDF forms such as invoices.",
+      "version": "aadf54a",
+      "origin": "fetched",
+      "projectId": null,
+      "projectName": null,
+      "enabled": true,
+      "uses": [
+        {
+          "project": "01a24665-5ea9-74a1-87ba-08c0b6790abf",
+          "agents": [
+            "coder"
+          ]
+        }
+      ],
+      "usedIn": "Skills walk 13:29:38: Coder",
+      "from": "From /tmp/frbench/merge-sk-sf/skill-source, version aadf54a",
+      "problem": null,
+      "note": null
+    },
+    "seen": {
+      "from": "From /tmp/frbench/merge-sk-sf/skill-source, version aadf54a",
+      "usedIn": "Used in: Skills walk 13:29:38: Coder"
+    },
+    "next": "15d6c5113ee03cfb939f190373ea28c53d219563",
+    "update": "pdfFrom /tmp/frbench/merge-sk-sf/skill-sourceaadf54a15d6c51SKILL.mdUpdate",
+    "updated": {
+      "key": "01a24665-cffa-75a7-ac8d-0a4ab54789c8",
+      "name": "pdf",
+      "description": "Fill and read PDF forms such as invoices.",
+      "version": "15d6c51",
+      "origin": "fetched",
+      "projectId": null,
+      "projectName": null,
+      "enabled": true,
+      "uses": [
+        {
+          "project": "01a24665-5ea9-74a1-87ba-08c0b6790abf",
+          "agents": [
+            "coder"
+          ]
+        }
+      ],
+      "usedIn": "Skills walk 13:29:38: Coder",
+      "from": "From /tmp/frbench/merge-sk-sf/skill-source, version 15d6c51",
+      "problem": null,
+      "note": null
+    },
+    "seenAfter": {
+      "from": "From /tmp/frbench/merge-sk-sf/skill-source, version 15d6c51",
+      "usedIn": "Used in: Skills walk 13:29:38: Coder"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+Forerunner
+Agents walk before 11:13:20
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+2 of 2 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Find skills
+Agents walk before 11:13:20
+check-links
+From this project's repository, read 5 December 13:37
+On
+
+Check every link of a page before it ships.
+
+Used in: Agents walk before 11:13:20: the coder (not on the cloud runner yet)
+
+Use in
+Agents
+the coder
+the data analyst
+the designer
+the migration specialist
+the deployment specialist
+the researcher
+the reviewer
+the evaluator
+the tester
+the writer
+the project manager
+the chat
+the critic
+
+An agent you untick stops using this skill from its next run; switching the skill off stops it at once.
+
+Save
+Cancel
+release-notes
+From this project's repository, read 5 December 13:37
+On
+
+Write the release notes for a merged change.
+
+Used in: Agents walk before 11:13:20: the writer, the project manager, the chat and the critic (not on the cloud runner yet)
+
+Use in
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.

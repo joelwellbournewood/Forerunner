@@ -3,14 +3,14 @@
   "daemonUrl": "http://127.0.0.1:49663",
   "uiUrl": "http://127.0.0.1:3263",
   "home": "/tmp/frbench/fix-skills-agents/home",
-  "token": "K2-MWxSko8_B9dqkETwZ7anHpDQ2-WzM",
+  "token": "PqOKMeWF4qDzSdw_3GuRfStGLfo0cjIE",
   "provider": "bench",
   "live": false,
   "env": {},
   "daemonPort": 49663,
   "uiPort": 3263,
   "pids": {
-    "daemon": 7937,
+    "daemon": 26726,
     "ui": 7993,
     "githost": 7856,
     "githubProxy": 7890
@@ -24,7 +24,7 @@
       "bench/seeded"
     ]
   },
-  "daemonNodePid": 7944,
+  "daemonNodePid": 26733,
   "projectsRoot": "/tmp/frbench/fix-skills-agents/home/data/projects",
   "modelCallLog": "/tmp/frbench/fix-skills-agents/home/bench/model-calls.jsonl",
   "logs": {
@@ -32,5 +32,13 @@
     "ui": "/tmp/frbench/fix-skills-agents/ui.log"
   },
   "steps": "/tmp/frbench/fix-skills-agents/steps",
-  "startedAt": "2026-12-05T11:12:50.640Z"
+  "startedAt": "2026-12-05T11:12:50.640Z",
+  "restarts": [
+    {
+      "at": "2026-12-05T13:33:51.569Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-05T13:38:02.211Z"
 }

@@ -1,0 +1,40 @@
+Forerunner
+Agents walk before 11:13:20
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Agents walk before 11:13:20
+2 h ago
+
+Plan for "Agents walk before 11:13:20": 5 tasks
+
+Nothing is written until you approve it.
+
+Create the page skeleton in index.html · coder · about CHF 0.13
+Add the page behaviour in script.js · coder · about CHF 0.10 · after "Create the page skeleton in index.html"
+Style the page in styles.css · designer · about CHF 0.13 · after "Create the page skeleton in index.html"
+Check that index.html, styles.css and script.js work together · tester · about CHF 0.13 · after "Add the page behaviour in script.js", "Style the page in styles.css"
+Write the README: what the page does and how to open it · writer · about CHF 0.10 · after "Add the page behaviour in script.js"
+
+About CHF 0.59 for the 5 tasks; the docs go to the project's repository as a pull request.
+
+Decision: a plain page in three files (index.html, styles.css, script.js), opened straight from the folder; no framework, no build step.
+
+The full decision record
+Approve and start
+Writes these 5 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+Updates
+
+No updates.

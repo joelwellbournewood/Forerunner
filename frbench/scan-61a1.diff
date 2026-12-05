@@ -1,0 +1,122 @@
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 6ec1182c..c3e5faea 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -11271,16 +11271,18 @@ describe("the UI client against the real daemon: the plan card's figure is the S
+           guess.get(t.key ?? "") ?? 0,
+         );
+       }
+-      // Nothing is left running for the next case.
++      // Nothing is left running for the next case: Stop now on the session Approve and start
++      // began, in any status a session that has not ended has (as `endWhatRuns`), then a wait for
++      // the agent to be free. W8j-sg-planfigrace: the answer returns once the scheduler took the
++      // start, and the run writes its row only after it read what the session may use (since
++      // skills-run, the project's skill claims too), first as 'planned'. This read saw 'planned',
++      // so a loop that stopped only 'running' stopped nothing and the case waited for the
++      // session's whole run (30.8 s on Linux, 31 to 35 s on the Windows runner) inside
++      // `eventually`'s 6000 fixed polls (with a `git` that takes 0.12 s: 33.9 s, 5523 of them).
+       for (const s of await client.sessions({ projectId: project.id }))
+-        if (s.status === "running") await client.stopSession(s.id).catch(() => undefined);
+-      await eventually(
+-        async () =>
+-          (await client.sessions({ projectId: project.id })).every((s) => s.status !== "running"),
+-        "the session Approve and start began to end",
+-        async () => (await client.sessions({ projectId: project.id })).map((s) => s.status).join(),
+-        30_000,
+-      );
++        if (["planned", "running", "paused"].includes(s.status))
++          await client.stopSession(s.id).catch(() => undefined);
++      await untilAgentFree(rt, client);
+     } finally {
+       await rt.close();
+     }
+diff --git a/docs/maintainers/testing.md b/docs/maintainers/testing.md
+index 2a83af06..5975f940 100644
+--- a/docs/maintainers/testing.md
++++ b/docs/maintainers/testing.md
+@@ -3107,10 +3107,12 @@ Windows the unit tests run in two halves.
+ | `unit tests 1 of 2 (windows-latest)` and `unit tests 2 of 2 (windows-latest)` | Install, `pnpm test:unit --shard=1/2` or `--shard=2/2`, a secret scan of the test logs. No Postgres. Both run to their end when the other fails. | 60 min |
+ | `gitleaks`, `dependency audit`, `sandbox and runner image`, `full-review task in the Docker sandbox` | As before (see "CI checks no local test can make" for the last). | 10 to 30 min |
+ 
+-Each test job uploads its own `test-logs-*` artifact (`test-logs-ubuntu`,
++Each test job has its own "Upload test logs" step with its own artifact name (`test-logs-ubuntu`,
+ `test-logs-ubuntu-app-tests`, `test-logs-windows`, `test-logs-windows-unit-1`,
+-`test-logs-windows-unit-2`). The secret scan with `--logs` reads the log folders of the machine it
+-runs on, so each job that runs tests scans its own. vitest's `--shard` splits the unit files by a
++`test-logs-windows-unit-2`). The step uploads only the `.forerunner-dev` logs and `test-results/`
++that the job left; in the runs measured on 5 December, before and after the split, there were
++none, so no artifact was made. The secret scan with `--logs` reads the log folders of the machine
++it runs on, so each job that runs tests scans its own. vitest's `--shard` splits the unit files by a
+ hash of their path: the two halves hold every file once (317 and 317 of 634 on 5 December), and
+ the same file always lands in the same half.
+ 
+@@ -3138,7 +3140,10 @@ measured: 27.2 plus about 1.5 to set up; 30% slower still fits in 45) and `unit
+ (windows-latest)` (about 35 minutes: the half that holds `dependent-branches-merge.test.ts`; 30%
+ slower is about 46, under 60). `check (ubuntu-latest)` is about 21 minutes, `check
+ (windows-latest)` about 13 and `unit tests 1 of 2 (windows-latest)` about 16. The Linux unit
+-tests stay in one step: their job fits with room.
++tests stay in one step: their job fits with room. The first run after the split (run
++47518166309) took 27.6 minutes for `app tests (ubuntu-latest)` (`real-daemon.test.ts` 1576
++seconds), 26.4 for `unit tests 2 of 2` (`dependent-branches-merge.test.ts` 1496 seconds), 18.3
++for `unit tests 1 of 2`, 15.9 for `check (ubuntu-latest)` and 10.4 for `check (windows-latest)`.
+ 
+ How to change it. A new step goes in the job whose suite it belongs to; one that needs Postgres
+ goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 1.3 comes near its
+@@ -4101,7 +4106,7 @@ in the app.
+ 
+ Desktop app run 47484019808 (UI unit tests, windows-latest, on 38a13a69) failed
+ real-daemon.test.ts "stop on a session nothing runs (a dead daemon's)" with "timed out waiting
+-for the agent to be free (active true, 0 waiting)", then "Timeout terminating forks worker". The
++for the agent to be free (active true, 0 waiting)". The
+ case's last Start also runs the ready tasks the describe's earlier cases left: eight runs and
+ about 150 git processes. The case took up to 17.5 s on the Windows runner (104 Desktop app runs
+ since 2026-11-01, median 9.5 s, longer as cases before it were added; 12.8 s on 54776bf5, the
+@@ -4119,3 +4124,48 @@ task, status words and log length, and its waiting starts), fails after 45 s wit
+ 90 s in all, and then first ends what runs (`endWhatRuns`) and says what it saw. The case gives
+ itself 120 s. A wait for a Start's whole work uses this, not a fixed bound: how long that work
+ takes depends on what earlier cases left and on the runner.
++
++The line `[vitest-pool]: Timeout terminating forks worker for test files .../real-daemon.test.ts.`
++at the end of that run's log is not this case's session (an earlier version of this section said
++so). It is a separate message that was there before, and it shows on passing Windows runs too:
++38a13a69's attempt 2 (job 145577416048, all 2213 tests passed), 54776bf5 (job 145505831423) and
++e156a1d1 on 2026-11-29 (job 141478805802); the root unit tests on Windows show it for
++packages/state/test/sqlite.test.ts (CI run 47493468618). What is known: vitest 4.1.12 prints it
++when a forks worker has not exited `teardownTimeout` after its file finished (the default 10 s;
++apps/ui/vitest.config.ts sets none), and it changes neither the result nor the exit code. In the
++three jobs above real-daemon.test.ts was the last file to finish and the line came 10.9 to 15.6 s
++after it; every Windows test log read for this (13) has one such line after the summary, no Linux
++log (5) has it. Why that worker takes so long to exit on Windows is not known.
++
++The plan-figure case "after three samples of a kind at half the guess ..." (W8j-sg-planfigrace)
++had the same kind of wait. It stopped only sessions that read 'running' and then waited with
++`eventually(..., 30_000)`, 6000 fixed polls. Approve and start answers once the scheduler took
++the start, and since the skills-run merge the run reads the project's skill claims before it
++writes the session row, so the case's read found the session 'planned', stopped nothing and
++waited for the session's whole run: 3.2 s at 54776bf5 and 30.8 s on the merge on Linux; on the
++Windows runner 3.6 s at 54776bf5, then 35.4 s and 34.0 s on 38a13a69 (both attempts). With the
++slow `git` above it took 37.0 to 37.2 s, its wait 33.8 and 33.9 s, 5369 and 5523 of the 6000
++polls. The case now gives Stop now to every session of its project in planned, running or paused
++(as `endWhatRuns` does) and waits with `untilAgentFree`: the stop reaches the session (it ends
++'killed', "Stopped by you"), the wait takes under 0.1 s and the case 3.2 to 3.3 s, with or without
++the slow `git` (10 runs each).
++
++Siblings searched (AGENTS.md, "Fixes: failing test, fix, then the siblings"; validation.md):
++- The same fixed `eventually(..., "the agent to be free", 10_000)` is in three more cases: U-043
++  "Start while a session runs ..." (about line 2416; a daemon per case from
++  `composeWithWaitingRun`), "'Starts after the current session' is true at once ..." (about line
++  2518) and "POST /sessions, the Start dialog and the chat refuse it ..." (about line 7125), each
++  on its own daemon with no earlier case's tasks to run. On the Windows runner (54776bf5,
++  38a13a69 and its attempt 2) they take 1.8 to 2.5 s, 1.5 to 2.2 s and 1.2 to 1.8 s, far inside
++  their 2000 polls; left as they are.
++- The `sessionEnds` cases (the helper near line 355, a 30 s `eventually`), U-003 "start session:
++  answers with the session it started ..." and "start session with a note ..." (design §4.6),
++  take 5.3 to 7.4 s and 5.4 to 7.8 s there against the 20 s case limit: read, no change needed
++  now.
++- The plan-figure case's neighbour "Redo while the task's work is being taken out ..." waits for
++  its take-out's merge with `eventually(..., 30_000)`. With the slow `git` the case takes 33.4 s
++  (1.6 to 2.1 s without) but that wait 8.8 s, 1601 of its 6000 polls: the time is in the git
++  work before it; left as it is.
++- The dead-daemon Stop case still depends on the ready tasks the earlier cases of its describe
++  leave, which make its last Start's eight runs. A daemon per case, as W8h-flake-win gave U-043's
++  describe, would end that.

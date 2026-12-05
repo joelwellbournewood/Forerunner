@@ -1,0 +1,10 @@
+gitleaks	completed	success	0.8min
+unit tests 2 of 2 (windows-latest)	completed	cancelled	14.9min
+full-review task in the Docker sandbox	completed	success	1.8min
+check (windows-latest)	completed	success	14min
+app tests (ubuntu-latest)	completed	cancelled	15min
+unit tests 1 of 2 (windows-latest)	completed	cancelled	14.9min
+check (ubuntu-latest)	completed	cancelled	15.1min
+dependency audit	completed	success	0.3min
+sandbox and runner image	completed	success	2.2min
+run 47523702000: completed cancelled (13:27:25)
