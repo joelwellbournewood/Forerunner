@@ -1,0 +1,94 @@
+diff --git a/apps/ui/test/extensions.test.tsx b/apps/ui/test/extensions.test.tsx
+index c4f1cf0f..d7dc50a8 100644
+--- a/apps/ui/test/extensions.test.tsx
++++ b/apps/ui/test/extensions.test.tsx
+@@ -1,5 +1,5 @@
+ import { readdirSync } from "node:fs";
+-import { join } from "node:path";
++import { join } from "@forerunner/platform/paths";
+ import { screen, waitFor, within } from "@testing-library/react";
+ import userEvent from "@testing-library/user-event";
+ import { describe, expect, it } from "vitest";
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 461ccc04..c37f5994 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -101,6 +101,7 @@ import {
+   AcceptingCriticProvider,
+   removeHomes,
+   ScriptedProvider,
++  type ScriptReply,
+   settleSessions,
+ } from "../../../packages/runtime/test/helpers.ts";
+ import { openSqlite } from "../../../packages/state/src/db/sqlite.ts";
+@@ -13997,7 +13998,7 @@ class DefinitionReader {
+   countTokens(text: string): number {
+     return Math.ceil(text.length / 4);
+   }
+-  private replyTo(req: ModelRequest): ConstructorParameters<typeof ScriptedProvider>[0][number] {
++  private replyTo(req: ModelRequest): ScriptReply {
+     const last = req.messages.at(-1);
+     const blocks = Array.isArray(last?.content) ? last.content : [];
+     const result = blocks.find((b) => (b as { type?: string }).type === "tool_result") as
+diff --git a/packages/runtime/test/skills-copy-in.test.ts b/packages/runtime/test/skills-copy-in.test.ts
+index d0c483ba..5b2da870 100644
+--- a/packages/runtime/test/skills-copy-in.test.ts
++++ b/packages/runtime/test/skills-copy-in.test.ts
+@@ -4,6 +4,7 @@ import {
+   lstatSync,
+   mkdirSync,
+   mkdtempSync,
++  readdirSync,
+   readFileSync,
+   symlinkSync,
+   writeFileSync,
+@@ -11,6 +12,7 @@ import {
+ import { tmpdir } from "node:os";
+ import { MemoryGitHost } from "@forerunner/capabilities";
+ import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import { relative, toPosix } from "@forerunner/platform/paths";
+ import { MemoryVault } from "@forerunner/vault";
+ import { afterAll, describe, expect, it } from "vitest";
+ import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
+@@ -466,15 +468,18 @@ describe("skills-agents: one skills copy per run, never in git status", () => {
+       [{ name: "release-notes", folder: notes, files: ["SKILL.md"] }],
+       "run-writer",
+     );
+-    const listAll = (dir: string): string[] =>
+-      execFileSync(process.execPath, [
+-        "-e",
+-        "const fs=require('node:fs');const p=require('node:path');const out=[];const w=(d)=>{for(const e of fs.readdirSync(d)){const f=p.join(d,e);if(fs.statSync(f).isDirectory())w(f);else out.push(p.relative(process.argv[1],f).split(p.sep).join('/'))}};w(process.argv[1]);process.stdout.write(out.sort().join('\\n'))",
+-        dir,
+-      ])
+-        .toString()
+-        .split("\n")
+-        .filter(Boolean);
++    const listAll = (dir: string): string[] => {
++      const out: string[] = [];
++      const walk = (d: string): void => {
++        for (const e of readdirSync(d, { withFileTypes: true })) {
++          const f = join(d, e.name);
++          if (e.isDirectory()) walk(f);
++          else out.push(toPosix(relative(dir, f)));
++        }
++      };
++      walk(dir);
++      return out.sort();
++    };
+     expect(listAll(writer.root)).toEqual(["release-notes/SKILL.md"]);
+     expect(listAll(coder.root)).toEqual(["pdf/SKILL.md", "pdf/scripts/hello.sh"]);
+     expect(writer.rel).toEqual({ "release-notes": ".forerunner-skills/run-writer/release-notes" });
+diff --git a/packages/runtime/test/task-check.test.ts b/packages/runtime/test/task-check.test.ts
+index a03b9b51..462c37b5 100644
+--- a/packages/runtime/test/task-check.test.ts
++++ b/packages/runtime/test/task-check.test.ts
+@@ -1,8 +1,8 @@
+ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+-import { join } from "node:path";
+ import { makeBillingSource } from "@forerunner/billing";
+ import { Logger } from "@forerunner/platform";
++import { join } from "@forerunner/platform/paths";
+ import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
+ import { afterEach, describe, expect, it } from "vitest";
+ import { LoopAgentDriver } from "../src/agent/loop.ts";
