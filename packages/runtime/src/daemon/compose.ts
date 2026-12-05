@@ -393,6 +393,8 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  AGENT_CHAT,
+  AGENT_CRITIC,
   AGENT_PLANNING,
   afterSessionCauseOf,
   githubTokenHome,
@@ -407,6 +409,7 @@ import {
   SourceReader,
   sessionSkills,
   skillClaim,
+  USE_SKILL_TOOL,
   useSkillTool,
 } from "../skills/index.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
@@ -3095,6 +3098,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     }),
     // w8i-redo-minor-b (W8i-ma-reviewusd): the session review says money at the day's rate.
     chfPerUsd,
+    // skills-agents (SK-31; ADR 0124): the skills on for the critic in a project, by the one
+    // resolver; a task review lists them and reads them with use_skill from the same book.
+    ...(tools.get(USE_SKILL_TOOL)
+      ? {
+          skills: {
+            forReview: async (projectId: string) =>
+              resolveRunSkills(
+                await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+                { projectId, agent: AGENT_CRITIC, agentLabel: "the critic", declared: null },
+              ).skills,
+            tool: tools.get(USE_SKILL_TOOL) as ToolSpec,
+            book: skillBook,
+          },
+        }
+      : {}),
   });
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
@@ -3843,7 +3861,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       agentLabel: agent,
       declared: null,
     });
-    return listingTokens(skills);
+    // skills-agents (SK-31): the critic's listing in its review, input of the review's calls,
+    // in the task's figure the same way (the review samples' fold takes it out).
+    const critic = resolveRunSkills(skillCatalog.last(task.project_id), {
+      projectId: task.project_id,
+      agent: AGENT_CRITIC,
+      agentLabel: "the critic",
+      declared: null,
+    }).skills;
+    return listingTokens(skills) + listingTokens(critic);
   };
   const skillsReadForPrice = async (projectId: string): Promise<void> => {
     await skillCatalog.forPrice(projectId).catch((e: unknown) => {
@@ -7107,6 +7133,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(provider ? { pricingFor: (model: string) => livePricing(provider, () => model) } : {}),
     billingSourceId,
     hooksDriver: driver,
+    // skills-agents (SK-30, ADR 0124 amendment 2026-12-05): the skills on for chat in the turn's
+    // project (outside any project: those used in all projects), from the one resolver; the
+    // turn's token holds them and use_skill reads them on both billing paths (chat's own loop).
+    ...(tools.get(USE_SKILL_TOOL)
+      ? {
+          skills: {
+            forChat: async (projectId: string | null) =>
+              resolveRunSkills(
+                await skillCatalog
+                  .forProject(projectId)
+                  .catch(() => (projectId ? skillCatalog.last(projectId) : [])),
+                { projectId, agent: AGENT_CHAT, agentLabel: "the chat", declared: null },
+              ).skills,
+            tool: tools.get(USE_SKILL_TOOL) as ToolSpec,
+            book: skillBook,
+          },
+        }
+      : {}),
     startSession: (req) => scheduler.request(req),
     prompt: registry.principals.get("conversation-agent")?.prompt,
     maxEffort: registry.principals.get("conversation-agent")?.max_effort,

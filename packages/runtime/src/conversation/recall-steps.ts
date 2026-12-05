@@ -1,4 +1,5 @@
 import { withoutIds } from "../daemon/task-words.ts";
+import { isSkillName } from "../skills/name.ts";
 
 /**
  * What chat says it is doing while the person waits (d1109-chat-recall, ADR 0114; the owner's
@@ -269,6 +270,11 @@ export function stepLine(tool: string, input: unknown, ctx: StepContext): string
       return fit("Listing the project's files");
     case "memory_record":
       return fit("Keeping that for later");
+    // skills-agents (SK-30): a skill read; the name passed the name rule (lowercase words).
+    case "use_skill": {
+      const name = input && typeof input === "object" ? (input as { name?: unknown }).name : null;
+      return fit(isSkillName(name) ? `Read the ${name} skill` : "Reading a skill");
+    }
     default:
       return fit("Preparing the change");
   }

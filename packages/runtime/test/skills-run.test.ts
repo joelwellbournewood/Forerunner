@@ -11,6 +11,7 @@ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { planItemFor } from "../src/session/executor.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
+import { listingTokens } from "../src/skills/tokens.ts";
 import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
 /**
@@ -718,5 +719,222 @@ describe("skills-agents, SK-29: planning carries the skills on for the project m
     const costOf = (o: unknown) => (o as { costUsdMicro?: number }).costUsdMicro ?? 0;
     expect(costOf(off.out)).toBeGreaterThan(0);
     expect(costOf(on.out)).toBeGreaterThan(costOf(off.out));
+  });
+});
+
+/**
+ * skills-agents (SK-31; ADR 0124 amendment 2026-12-05), composed: a task review lists the skills
+ * on for the critic in the task's project after its evidence and reads one with use_skill, under
+ * the critic's own token; the coder's skills (the worker's) are not shown; the critic's Run row
+ * keeps the skills artifact; the review's price and the task's figure hold the listing.
+ */
+describe("skills-agents, SK-31: a task review uses the skills on for the critic", () => {
+  const CRITIC_E = {
+    ...CODER_AB,
+    e: { enabled: true, agents: ["critic"] },
+  };
+  const SUBMIT = {
+    grade: 92,
+    confidence: "high",
+    verdict: "accept",
+    summary: "Criteria met.",
+    findings: [],
+    criteria: [],
+    checks_run: [],
+  };
+
+  it("the review's message ends with the critic's listing, use_skill reads it, and the Run row keeps it", async () => {
+    const w = await world({
+      repoSkills: CRITIC_E,
+      more: ["e"],
+      script: [
+        { tools: [{ name: "use_skill", input: { name: "e" } }] },
+        { tools: [{ name: "submit_review", input: SUBMIT }] },
+        { text: "Rationale recorded." },
+      ],
+    });
+    const { rt, clock } = w;
+    const grant = await rt.sessionGrant(w.projectP);
+    const task = await rt.store.task.insert({
+      project_id: w.projectP,
+      title: "Write the notes",
+      outcome: "the notes are written",
+      acceptance_criteria: ["the notes are written"],
+      risk_tier: 1,
+      status: "in_review",
+      priority: 5,
+      specialist: "coder",
+      budget_usd_micro: 500_000,
+      reason: "seed",
+    });
+    const session = await rt.store.session.insert({
+      agent_id: rt.agent.id,
+      project_id: w.projectP,
+      trigger: "manual",
+      status: "running",
+      runner: "pc",
+    });
+    const token = rt.tokens.issue({
+      runId: `run-session-${task.id}`,
+      sessionId: session.id,
+      agentId: rt.agent.id,
+      ownerHumanId: rt.human.id,
+      projectId: w.projectP,
+      allowedTools: [...rt.toolsForRun().names()],
+      allowedPaths: grant?.allowedPaths ?? [],
+      allowedDomains: [],
+      grantedSecrets: [],
+      allowedSkills: grant?.allowedSkills ?? [],
+      budgetUsdMicro: 2_000_000,
+      depth: 0,
+      maxDepth: 2,
+      autonomy: 3,
+      planApproved: true,
+      expiresAt: new Date(clock.now() + 600_000).toISOString(),
+    });
+    w.provider.calls.length = 0;
+    const out = await rt.critic.reviewTask({
+      task,
+      session,
+      token,
+      budget: new SessionBudget({
+        sessionId: session.id,
+        budgetUsdMicro: 2_000_000,
+        stepCap: 50,
+        deadlineMs: clock.now() + 600_000,
+        reserveShare: 0,
+      }),
+      item: planItemFor(task, "coder"),
+      result: { outcome: "in_review", summary: "Done. The notes are written." } as never,
+      agentId: rt.agent.id,
+      signal: new AbortController().signal,
+    });
+    expect(out.verdict).toBe("accept");
+    const first = w.provider.calls[0];
+    const message = String(first?.messages[0]?.content ?? "");
+    expect(
+      message.endsWith(
+        [
+          "",
+          "## Skills you may use",
+          "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+          "- e: Skill e.",
+        ].join("\n"),
+      ),
+    ).toBe(true);
+    // The worker's skills (a and b, on for the coder) are not shown to the critic.
+    expect(message).not.toContain("- a: Write release notes.");
+    expect(message).not.toContain("- b: Check links.");
+    expect((first?.tools ?? []).map((t) => t.name).sort()).toEqual(["submit_review", "use_skill"]);
+    expect(JSON.stringify(w.provider.calls[1]?.messages)).toContain("Body e.");
+    const critic = (await rt.store.run.forTask(task.id)).find((r) => r.specialist === "critic");
+    const listing = listingTokens([{ name: "e", description: "Skill e." }]);
+    expect(critic?.artifacts).toEqual([
+      {
+        skills: {
+          list: [{ name: "e", version: expect.any(String), origin: "folder", source: null }],
+          tokens: listing,
+        },
+      },
+    ]);
+  });
+
+  it("the review's price and the task's figure hold the critic's listing; none when no skill is on for the critic", async () => {
+    const on = await world({ repoSkills: CRITIC_E, more: ["e"] });
+    const off = await world({
+      repoSkills: { ...CODER_AB, e: { enabled: true, agents: [] } },
+      more: ["e"],
+    });
+    const taskOf = async (w: World) =>
+      w.rt.store.task.insert({
+        project_id: w.projectP,
+        title: "Write the notes",
+        outcome: "the notes are written",
+        acceptance_criteria: ["the notes are written"],
+        risk_tier: 1,
+        status: "ready",
+        priority: 5,
+        specialist: "coder",
+        budget_usd_micro: 500_000,
+        reason: "seed",
+      });
+    const listing = listingTokens([{ name: "e", description: "Skill e." }]);
+    expect(listing).toBeGreaterThan(0);
+    const coder = listingTokens([
+      { name: "a", description: "Write release notes." },
+      { name: "b", description: "Check links." },
+    ]);
+    for (const w of [on, off]) await w.rt.skills.readForPrice(w.projectP);
+    const tOn = await taskOf(on);
+    const tOff = await taskOf(off);
+    expect(on.rt.skills.tokens(tOn)).toBe(coder + listing);
+    expect(off.rt.skills.tokens(tOff)).toBe(coder);
+    expect((await on.rt.critic.reviewSkillsFor(on.projectP))?.tokens).toBe(listing);
+    expect(await off.rt.critic.reviewSkillsFor(off.projectP)).toBeNull();
+    const priceOn = await on.rt.critic.reviewCallUsdMicro(tOn);
+    const priceOff = await off.rt.critic.reviewCallUsdMicro(tOff);
+    expect(priceOn.worstUsdMicro).toBeGreaterThan(priceOff.worstUsdMicro);
+    expect(priceOn.floorUsdMicro).toBeGreaterThan(priceOff.floorUsdMicro);
+  });
+});
+
+/**
+ * skills-agents (SK-30; ADR 0124 amendment 2026-12-05), composed: a chat turn lists the skills on
+ * for chat in its project after chat's rules, is offered use_skill in its own tool loop (the
+ * hooks driver, on an API key and on the subscription alike) and reads one; its step line names
+ * the skill. A project with none on for chat, and a chat outside any project, list none.
+ */
+describe("skills-agents, SK-30: chat uses the skills on for chat", () => {
+  const CHAT_F = { ...CODER_AB, f: { enabled: true, agents: ["chat"] } };
+  const LISTING = [
+    "## Skills you may use",
+    "Call use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.",
+    "- f: Skill f.",
+  ].join("\n");
+
+  async function ask(w: World, projectId: string | null) {
+    const steps: string[] = [];
+    w.provider.calls.length = 0;
+    const reply = await w.rt.conversation?.chat({
+      humanId: w.rt.human.id,
+      agentId: w.rt.agent.id,
+      ...(projectId ? { projectId, projectTab: true } : {}),
+      text: "What should the release notes say?",
+      source: "text",
+      onStep: (line: string) => steps.push(line),
+    });
+    return { reply, steps };
+  }
+
+  it("a turn in the project lists f after chat's rules, reads it with use_skill and says so in its step line", async () => {
+    const w = await world({
+      repoSkills: CHAT_F,
+      more: ["f"],
+      script: [
+        { tools: [{ name: "use_skill", input: { name: "f" } }] },
+        { text: "List each change in one line." },
+      ],
+    });
+    await w.rt.skills.readForPrice(w.projectP);
+    const { reply, steps } = await ask(w, w.projectP);
+    expect(reply?.reply).toContain("List each change in one line.");
+    const first = w.provider.calls[0];
+    expect(String(first?.system ?? "")).toContain(`\n\n${LISTING}`);
+    // The coder's skills (a, b) and the writer's (c) are not chat's.
+    expect(String(first?.system ?? "")).not.toContain("- a: Write release notes.");
+    expect((first?.tools ?? []).map((t) => t.name)).toContain("use_skill");
+    expect(JSON.stringify(w.provider.calls[1]?.messages)).toContain("Body f.");
+    expect(steps).toContain("Read the f skill…");
+    expect(w.denied.filter((d) => d.name === "use_skill")).toEqual([]);
+  });
+
+  it("a project with no skill on for chat, and a chat outside any project, list none and are not offered use_skill", async () => {
+    const w = await world({ repoSkills: CHAT_F, more: ["f"], script: [{ text: "Fine." }] });
+    for (const projectId of [w.projectQ, null]) {
+      await ask(w, projectId);
+      const first = w.provider.calls[0];
+      expect(String(first?.system ?? "")).not.toContain("## Skills you may use");
+      expect((first?.tools ?? []).map((t) => t.name)).not.toContain("use_skill");
+    }
   });
 });

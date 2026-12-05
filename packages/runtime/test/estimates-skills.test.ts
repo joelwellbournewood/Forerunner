@@ -7,6 +7,7 @@ import {
   GITHUB_BRIEF_ARTIFACT_KEY,
   githubSectionsTokens,
   planEstimateUsdMicro,
+  reviewSampleOf,
   type SampleRunInput,
   SKILLS_ARTIFACT_KEY,
   skillListingUsdMicro,
@@ -307,5 +308,31 @@ describe("skills-run fixup: a refused or failed skill read in the person's words
         ),
       ).toBe("could not read a skill: the call was not valid");
     }
+  });
+});
+
+/**
+ * skills-agents (SK-31; ADR 0124 amendment 2026-12-05): the critic's listing in its review is
+ * priced on its own in the task's figure, so a review sample is the critic's Run row's cost less
+ * that listing (its skills artifact), while the work's cost still leaves the whole review out.
+ */
+describe("skills-agents, SK-31: the critic's listing in the review samples' fold", () => {
+  it("a critic Run row's listing is taken out of the review sample, never out of the work", () => {
+    const critic: SampleRunInput = { ...run(2_000, { skills: 100 }), specialist: "critic" };
+    let t = emptyRunTally();
+    t = tallyRun(t, run(10_000));
+    t = tallyRun(t, critic);
+    expect(t.reviews).toBe(2_000);
+    expect(t.reviewSkills).toBe(skillListingUsdMicro(100));
+    expect(skillListingUsdMicro(100)).toBeGreaterThan(0);
+    expect(reviewSampleOf(t)).toBe(2_000 - skillListingUsdMicro(100));
+    // The ledger booked the work and the whole review: the work's cost is the work alone.
+    expect(workCostOf(t, 12_000)).toBe(10_000);
+    // A review without skills keeps its whole cost as its sample.
+    const plain = tallyRun(tallyRun(emptyRunTally(), run(10_000)), {
+      ...run(2_000),
+      specialist: "critic",
+    });
+    expect(reviewSampleOf(plain)).toBe(2_000);
   });
 });

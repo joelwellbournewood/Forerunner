@@ -16,6 +16,7 @@ import {
   RETRY_CARD_OPTIONS,
   type ReviewEvidence,
   type ReviewOutput,
+  type ReviewSkills,
   type ReviewTier,
   retryCardWords,
   saidByName,
@@ -42,6 +43,7 @@ import type { JsonObject, StateStore, TaskRow } from "@forerunner/state";
 import { z } from "zod";
 import type { LoopAgentDriver, RunEvent, RunPricing } from "../agent/loop.ts";
 import type { ToolSpec } from "../agent/tools.ts";
+import { renderSkillsSection } from "../brief.ts";
 import type { ContextManager } from "../context/manager.ts";
 import { fileTools } from "../daemon/tools.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
@@ -63,6 +65,11 @@ import {
 import { reviewRefusalOf, shareGoesOn, withReviewWait } from "../session/review-refusal.ts";
 import { continuesLine, personContextOf } from "../session/task-context.ts";
 import { keptSourcesOf, type WebSource, webSourceEvidence } from "../session/web-sources.ts";
+import { isSkillName, skillClaim } from "../skills/name.ts";
+import { runSkillsArtifact } from "../skills/record.ts";
+import type { SkillEntry } from "../skills/resolve.ts";
+import { listingTokens } from "../skills/tokens.ts";
+import type { RunSkillBook } from "../skills/tool.ts";
 import {
   type CriticPort,
   type LessonCandidate,
@@ -192,6 +199,17 @@ export interface CriticLoopDeps {
    * on the PATH (`which`). Without it the checks are not run and the review says why.
    */
   hasCommand?: (cmd: string) => Promise<boolean>;
+  /**
+   * skills-agents (SK-31; ADR 0124 amendment 2026-12-05): the skills on for the critic (agent
+   * 'critic') in a project now, by the one resolver; the `use_skill` tool and the book its reads
+   * use. A task review lists them after its evidence and may read them; its price holds the
+   * listing. Absent: a review lists none.
+   */
+  skills?: {
+    forReview(projectId: string): Promise<readonly SkillEntry[]>;
+    tool: ToolSpec;
+    book: RunSkillBook;
+  };
 }
 
 export interface DiffResult {
@@ -413,7 +431,44 @@ export class CriticLoop implements CriticPort {
       | 2
       | 3;
     const project = await this.deps.store.project.get(task.project_id);
-    return this.service.reviewCallUsdMicro(tier, project?.settings ?? null);
+    // skills-agents (SK-31): the critic's skill listing is input of every review call.
+    const skills = await this.reviewSkillsFor(task.project_id);
+    return this.service.reviewCallUsdMicro(tier, project?.settings ?? null, skills?.tokens ?? 0);
+  }
+
+  /**
+   * skills-agents (SK-31): a task review's skills: those on for the critic in the task's project
+   * now (never the worker's), their listing as the model reads it, the use_skill tool and the
+   * Run row's artifact. Null: none (or no skills port).
+   */
+  async reviewSkillsFor(projectId: string | null | undefined): Promise<ReviewSkills | null> {
+    const port = this.deps.skills;
+    if (!port || !projectId) return null;
+    const list = (await port.forReview(projectId).catch((): SkillEntry[] => [])).filter(
+      (s) => s.folder !== null && isSkillName(s.name),
+    );
+    if (!list.length) return null;
+    const listing = list.map((s) => ({ name: s.name, description: s.description }));
+    const [artifact] = runSkillsArtifact(list);
+    return {
+      claims: list.map((s) => skillClaim(s.name, s.version)),
+      section: renderSkillsSection(listing),
+      tokens: listingTokens(listing),
+      tool: port.tool,
+      artifact: artifact as unknown as JsonObject,
+      open: (runId) => {
+        port.book.set(
+          runId,
+          list.map((s) => ({
+            name: s.name,
+            version: s.version,
+            folder: s.folder as string,
+            files: s.files,
+          })),
+        );
+        return () => port.book.clear(runId);
+      },
+    };
   }
 
   async reviewTask(req: TaskReviewRequest): Promise<TaskReviewOutcome> {
@@ -715,6 +770,8 @@ export class CriticLoop implements CriticPort {
           evidence.notChecked?.push(...ran.notTried);
         }
       }
+      // skills-agents (SK-31): the skills on for the critic in this project, read once here.
+      const reviewSkills = await this.reviewSkillsFor(task.project_id);
       const review = (budgetUsdMicro = req.budgetUsdMicro) =>
         (lease
           ? new CriticService({
@@ -736,6 +793,7 @@ export class CriticLoop implements CriticPort {
             humanId: owner,
             ...(asksPerson ? { questionsCardInstead: true } : {}),
             ...(root && readTools.length ? { project: { root, tools: readTools } } : {}),
+            ...(reviewSkills ? { skills: reviewSkills } : {}),
             // L3-run-10: the review started once its first model call is under way (the
             // limits allowed it); a review refused before that call never says it started.
             // d1116-budget-all: each call's cost reaches the task as the call ends (a call a stop

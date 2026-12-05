@@ -259,8 +259,11 @@ export async function calibrate(opts: CalibrateOptions): Promise<CalibrationRepo
   mkdirSync(workRoot, { recursive: true });
   // w8-own-devices (W8b-left-31): the person's Stop reaches the review in flight too, not only
   // the next eval task: before, a stopped monthly check ran its current critic call to its end.
+  // skills-agents (SK-31): the monthly check loads no skill, whatever the context carries, so its
+  // catch rate stays comparable month over month whatever the person switches on.
+  const { skills: _noSkills, ...base } = opts.ctx;
   const ctx: ReviewContext = {
-    ...opts.ctx,
+    ...base,
     persist: false,
     ...(opts.signal ? { signal: opts.signal } : {}),
   };

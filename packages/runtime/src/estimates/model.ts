@@ -562,6 +562,12 @@ export interface RunTally {
    * here because the estimate has a review part of its own).
    */
   reviews: number;
+  /**
+   * skills-agents (SK-31): the price of the skill listings the critic's reviews carried
+   * (`SKILLS_ARTIFACT_KEY` on its Run rows), taken out of the review part's sample (it is priced
+   * on its own in the task's figure); still in `reviews`, so the work's cost is unchanged.
+   */
+  reviewSkills: number;
   /** The critic's finished Run rows, and whether one ran in fast mode, stopped at a budget or was killed. */
   reviewRuns: number;
   reviewFast: boolean;
@@ -590,6 +596,7 @@ export function emptyRunTally(): RunTally {
     github: 0,
     skills: 0,
     reviews: 0,
+    reviewSkills: 0,
     reviewRuns: 0,
     reviewFast: false,
     reviewBudgetStop: false,
@@ -610,6 +617,7 @@ export function tallyRun(acc: RunTally, r: SampleRunInput): RunTally {
   // A review: its cost is the review part's sample (d1116-budget-all), never the work's.
   if (r.specialist === CRITIC_RUN_SPECIALIST) {
     acc.reviews += r.cost_usd_micro;
+    acc.reviewSkills += skillListingUsdMicro(skillTokensOfRun(r));
     acc.reviewRuns += 1;
     if (isFastModeVariant(r.model)) acc.reviewFast = true;
     if (BUDGET_STOP_RUN_OUTCOMES.includes(r.outcome)) acc.reviewBudgetStop = true;
@@ -650,7 +658,8 @@ export function isNoSample(t: RunTally): boolean {
  */
 export function reviewSampleOf(t: RunTally): number | undefined {
   if (t.reviewRuns === 0 || t.reviewFast || t.reviewBudgetStop || t.reviewKilled) return undefined;
-  return t.reviews > 0 ? t.reviews : undefined;
+  const review = t.reviews - (t.reviewSkills ?? 0);
+  return review > 0 ? review : undefined;
 }
 
 /**

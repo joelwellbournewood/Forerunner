@@ -19,6 +19,7 @@ import {
   wholeMs,
 } from "../agent/loop.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
+import { renderSkillsSection } from "../brief.ts";
 import { layoutSystem, volatilePreamble } from "../context/cache-layout.ts";
 import { GITHUB_FEED_LINE_RE } from "../daemon/github-feed.ts";
 import { LOCAL_BUDGET_SOURCE, SessionBudget } from "../enforcement/budget.ts";
@@ -62,6 +63,9 @@ import { elsewhereOf } from "../session/recovery.ts";
 import type { TaskCheckDeps } from "../session/task-check.ts";
 import type { StartRequest } from "../session/triggers.ts";
 import { NO_MODEL_CHAT_LINK, NO_MODEL_CHAT_REPLY } from "../setup/no-model.ts";
+import { isSkillName, skillClaim } from "../skills/name.ts";
+import type { SkillEntry } from "../skills/resolve.ts";
+import type { RunSkillBook } from "../skills/tool.ts";
 import { isChatOnlyCard } from "../wiring/request-answers.ts";
 import { isYes } from "../wiring/state-ports.ts";
 import { researchReadsLine, webAccessOf } from "../wiring/web-access.ts";
@@ -228,6 +232,18 @@ export interface ConversationDeps {
   pricingFor?: (modelId: string) => RunPricing;
   billingSourceId: string;
   hooksDriver: LoopAgentDriver;
+  /**
+   * skills-agents (SK-30; ADR 0124 amendment 2026-12-05): the skills on for chat in the turn's
+   * project (a chat outside any project: those used in all projects), read at the turn's start
+   * through the one resolver; the turn lists them after its rules, is offered `tool`
+   * (use_skill) and its token holds them; `book` keeps what each pass of the turn may read.
+   * Absent: chat uses no skill.
+   */
+  skills?: {
+    forChat(projectId: string | null): Promise<readonly SkillEntry[]>;
+    tool: ToolSpec;
+    book: RunSkillBook;
+  };
   /** Kept for callers that wired it before the registry; the `session.start` command is the way now. */
   startSession?: (req: StartRequest & { budgetUsdMicro?: number }) => Promise<unknown>;
   /** Role prompt for the conversation agent (registry); a built-in default otherwise. */
@@ -954,6 +970,8 @@ interface TurnHold {
   sessionId: string | null;
   conversationProject: string | null;
   replied: boolean;
+  /** skills-agents (SK-30): the passes' run ids the skill book holds, cleared at the turn's end. */
+  skillRuns?: string[];
 }
 
 /** A longer pass's model calls at most (the wrap-up included). */
@@ -1157,7 +1175,19 @@ export class ConversationAgent {
       throw e;
     } finally {
       if (hold.turnId) this.turnsOf().end(hold.turnId);
+      for (const runId of hold.skillRuns ?? []) this.deps.skills?.book.clear(runId);
     }
+  }
+
+  /**
+   * skills-agents (SK-30): the skills chat may use in this turn, from the one resolver (the
+   * composition's `forChat`); a skill with no folder or a name the rule refuses is never listed.
+   */
+  private async chatSkillsFor(projectId: string | null): Promise<SkillEntry[]> {
+    const port = this.deps.skills;
+    if (!port) return [];
+    const list = await port.forChat(projectId).catch((): SkillEntry[] => []);
+    return list.filter((s) => s.folder !== null && isSkillName(s.name));
   }
 
   private async chatTurn(req: ChatRequest, hold: TurnHold): Promise<ChatReply> {
@@ -1712,6 +1742,9 @@ export class ConversationAgent {
         },
       }))
         tools.register(noteRecordsRead(t, turn));
+      // skills-agents (SK-30): use_skill when a skill is on for chat here; its step line names
+      // the skill ("Read the release-notes skill").
+      if (chatSkills.length && this.deps.skills) tools.register(withStep(this.deps.skills.tool));
       if (extra) tools.register(extra);
       // w8f-chat-tail (L4-chat-113): every tool a pass of this turn had, so the reply names none.
       for (const n of tools.names()) turnToolNames.add(n);
@@ -1746,7 +1779,13 @@ export class ConversationAgent {
       effortWithOffset(baseEffort, speedQualityOffsetOf(projectRow?.settings)),
       this.deps.maxEffort,
     );
-    const instructions = `${CHAT_RETRIEVAL_RULES}\n\n${CHAT_RECALL_RULES}\n\n${CHAT_OPEN_REQUEST_RULES}\n\n${CHAT_PLAN_RULES}\n\n${CHAT_TASK_RULES}`;
+    // skills-agents (SK-30): the skills on for chat, listed after chat's rules for every pass of
+    // the turn (the request's price counts them: `countRequest` reads the system prompt).
+    const chatSkills = await this.chatSkillsFor(projectId);
+    const skillsSection = chatSkills.length
+      ? `\n\n${renderSkillsSection(chatSkills.map((s) => ({ name: s.name, description: s.description })))}`
+      : "";
+    const instructions = `${CHAT_RETRIEVAL_RULES}\n\n${CHAT_RECALL_RULES}\n\n${CHAT_OPEN_REQUEST_RULES}\n\n${CHAT_PLAN_RULES}\n\n${CHAT_TASK_RULES}${skillsSection}`;
     const system = layoutSystem({
       registryPrompt: this.deps.prompt ?? DEFAULT_PROMPT,
       projectBrief: context.stable,
@@ -1989,6 +2028,19 @@ export class ConversationAgent {
         reserveShare: 0.15,
       });
       if (o.wrapUp) entry.answerNow = () => budget.wrapUpNow(o.runId);
+      // skills-agents (SK-30): this pass may read the turn's skills, from its own run id.
+      if (chatSkills.length && this.deps.skills) {
+        this.deps.skills.book.set(
+          o.runId,
+          chatSkills.map((s) => ({
+            name: s.name,
+            version: s.version,
+            folder: s.folder as string,
+            files: s.files,
+          })),
+        );
+        hold.skillRuns = [...(hold.skillRuns ?? []), o.runId];
+      }
       const token = this.deps.tokens.issue({
         runId: o.runId,
         sessionId,
@@ -1999,6 +2051,9 @@ export class ConversationAgent {
         allowedPaths: [],
         allowedDomains: [],
         grantedSecrets: [],
+        ...(chatSkills.length
+          ? { allowedSkills: chatSkills.map((s) => skillClaim(s.name, s.version)) }
+          : {}),
         budgetUsdMicro: o.budgetUsdMicro,
         depth: 0,
         maxDepth: 0,
