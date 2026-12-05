@@ -11271,16 +11271,18 @@ describe("the UI client against the real daemon: the plan card's figure is the S
           guess.get(t.key ?? "") ?? 0,
         );
       }
-      // Nothing is left running for the next case.
+      // Nothing is left running for the next case: Stop now on the session Approve and start
+      // began, in any status a session that has not ended has (as `endWhatRuns`), then a wait for
+      // the agent to be free. W8j-sg-planfigrace: the answer returns once the scheduler took the
+      // start, and the run writes its row only after it read what the session may use (since
+      // skills-run, the project's skill claims too), first as 'planned'. This read saw 'planned',
+      // so a loop that stopped only 'running' stopped nothing and the case waited for the
+      // session's whole run (30.8 s on Linux, 31 to 35 s on the Windows runner) inside
+      // `eventually`'s 6000 fixed polls (with a `git` that takes 0.12 s: 33.9 s, 5523 of them).
       for (const s of await client.sessions({ projectId: project.id }))
-        if (s.status === "running") await client.stopSession(s.id).catch(() => undefined);
-      await eventually(
-        async () =>
-          (await client.sessions({ projectId: project.id })).every((s) => s.status !== "running"),
-        "the session Approve and start began to end",
-        async () => (await client.sessions({ projectId: project.id })).map((s) => s.status).join(),
-        30_000,
-      );
+        if (["planned", "running", "paused"].includes(s.status))
+          await client.stopSession(s.id).catch(() => undefined);
+      await untilAgentFree(rt, client);
     } finally {
       await rt.close();
     }
