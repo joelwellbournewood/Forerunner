@@ -398,6 +398,7 @@ import {
   RunSkillBook,
   resolveRunSkills,
   SkillCatalog,
+  SkillCopies,
   SkillLibrary,
   SkillSources,
   SourceReader,
@@ -2641,6 +2642,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // skills-run (SK-1, ADR 0124): use_skill reads a run's skills from the versions it started
   // with; the hooks admit a call only for a skill in the run's token that is still switched on.
   const skillBook = new RunSkillBook();
+  // skills-find (SK-8): a run's skills copied into its working folder (removed at its end); a
+  // copy a crash left behind goes at this start, before any run.
+  const skillCopies = new SkillCopies({ recordFile: join(dirs.data, "skill-copies.json") });
+  try {
+    for (const gone of skillCopies.sweep())
+      logger.info("a run's skills copy left by a crash was removed", { folder: gone });
+  } catch (e) {
+    logger.warn("skills copies not swept", { error: errorMessage(e) });
+  }
   tools.register(
     useSkillTool({
       book: skillBook,
@@ -3124,6 +3134,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             input,
           ),
         book: skillBook,
+        copies: skillCopies,
       },
       tools,
       toolsFor: toolsForRun,

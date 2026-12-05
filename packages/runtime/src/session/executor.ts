@@ -112,16 +112,21 @@ import {
 import { CLAUDE_CODE_PREFIX } from "../registry/types.ts";
 import type { Sandbox } from "../sandbox/types.ts";
 import {
+  type CopiedSkills,
   isSkillName,
+  NO_SKILL_COMMANDS_LINE,
+  NO_SKILL_FOLDER_LINE,
   type RunSkillBook,
   type RunSkillsResult,
   runSkillsArtifact,
   runSkillsOf,
+  type SkillCopies,
   type SkillEntry,
   type SkillRefusal,
   skillClaim,
   skillNameOfClaim,
   skillRefusalOf,
+  skillScriptsLine,
   USE_SKILL_TOOL,
 } from "../skills/index.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
@@ -517,6 +522,11 @@ export interface LoopTaskExecutorDeps {
 
 /** skills-run (SK-1): the executor's view of the skills catalog. */
 export interface ExecutorSkillsPort {
+  /**
+   * skills-find (SK-8): the copies of a run's skills in its working folder. Absent: no copy is
+   * made, and use_skill says the scripts cannot run on the run.
+   */
+  copies?: SkillCopies;
   forRun(input: {
     projectId: string | null;
     agent: string;
@@ -1738,6 +1748,20 @@ export class LoopTaskExecutor implements TaskExecutor {
     const webSources: WebSource[] = [];
     // The search results it saw, opened or not ('web-search'), for the critic.
     const searchSeen: SearchSeen[] = [];
+    // skills-find (SK-8): where the run may run commands (in the sandbox on an API key; through
+    // Claude Code's Bash on a subscription only with sdk.hostCommands on), its skills are copied
+    // into .forerunner-skills in its working folder, never as links; otherwise use_skill says
+    // their scripts cannot run here and nothing of them runs on this computer.
+    const skillCopy = this.copySkillsIn(runSkills.skills, {
+      driver: choice.driver,
+      workDir: worktree ?? sdkCwd,
+      commands:
+        choice.driver === "sdk"
+          ? this.sdkDeps().hostCommands === true &&
+            allowedTools.includes(`${CLAUDE_CODE_PREFIX}Bash`)
+          : !!worktree && !!this.deps.sandbox && allowedTools.includes(RUN_COMMAND_TOOL),
+      onEvent,
+    });
     // skills-run (SK-1): use_skill reads the versions this run started with, until it ends.
     this.deps.skills?.book.set(
       run.id,
@@ -1746,6 +1770,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         version: s.version,
         folder: s.folder as string,
         files: s.files,
+        scripts: skillCopy.lineFor(s.name),
       })),
     );
     try {
@@ -1921,6 +1946,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       throw e;
     } finally {
       this.deps.skills?.book.clear(run.id);
+      // skills-find (SK-8): the copy goes when the run ends, before anything is committed.
+      skillCopy.remove();
       if (lease) {
         await lease.sandbox.destroy().catch((e: unknown) => {
           this.logger.warn("sandbox destroy failed", { taskId: task.id, error: errorMessage(e) });
@@ -2329,6 +2356,52 @@ export class LoopTaskExecutor implements TaskExecutor {
   }
 
   /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
+  /**
+   * skills-find (SK-8): copies a run's skills into its working folder when it may run commands
+   * there, and gives use_skill's sentence for each. A copy that fails is a warning and the run
+   * goes on without it (its skills can still be read).
+   */
+  private copySkillsIn(
+    skills: RunSkillsResult["skills"],
+    at: {
+      driver: "sdk" | "loop";
+      workDir: string | undefined;
+      commands: boolean;
+      onEvent: (ev: RunEvent) => void;
+    },
+  ): { lineFor(name: string): string; remove(): void } {
+    const copies = this.deps.skills?.copies;
+    const blocked = at.driver === "sdk" ? NO_SKILL_COMMANDS_LINE : NO_SKILL_FOLDER_LINE;
+    if (!copies || skills.length === 0 || !at.commands || !at.workDir)
+      return { lineFor: () => blocked, remove: () => {} };
+    let copied: CopiedSkills | null = null;
+    try {
+      copied = copies.copyIn(
+        at.workDir,
+        skills.map((s) => ({ name: s.name, folder: s.folder as string, files: s.files })),
+      );
+    } catch (e) {
+      at.onEvent({
+        type: "warning",
+        message: `the run's skills could not be copied into its working folder (${errorMessage(e)}); their scripts cannot run on this run`,
+      });
+    }
+    const done = copied;
+    return {
+      lineFor: (name) => {
+        const rel = done?.rel[name];
+        return rel ? skillScriptsLine(rel) : blocked;
+      },
+      remove: () => {
+        try {
+          copies.remove(done);
+        } catch (e) {
+          this.logger.warn("skills copy not removed", { error: errorMessage(e) });
+        }
+      },
+    };
+  }
+
   private sdkDeps(): SdkExecutorDeps {
     if (!this.deps.sdk) {
       throw new ForerunnerError(
