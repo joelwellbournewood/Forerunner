@@ -3112,14 +3112,17 @@ Each test job has its own "Upload test logs" step with its own artifact name (`t
 `test-logs-windows-unit-2`). The step uploads only the `.forerunner-dev` logs and `test-results/`
 that the job left; in the runs measured on 5 December, before and after the split, there were
 none, so no artifact was made. The secret scan with `--logs` reads the log folders of the machine
-it runs on, so each job that runs tests scans its own. vitest's `--shard` splits the unit files by a
-hash of their path: the two halves hold every file once (317 and 317 of 634 on 5 December), and
-the same file always lands in the same half.
+it runs on, so each job that runs tests scans its own. vitest's `--shard` sorts the unit files by a
+hash of their path and cuts the sorted list in two: the two halves hold every file once (317 and
+317 of 634 at e01c51ba, 319 and 319 of 638 at 8b716ba4). The same file set always splits the same
+way; adding or removing files can move a file near the cut to the other half.
+`packages/voice/test/local-helpers.test.ts`, 317th of 634 at e01c51ba, ran in `unit tests 1 of 2`;
+after four unit files were added it is 320th of 638 and runs in `unit tests 2 of 2`.
 
 Why the split. Until 5 December the Linux checks were one job with a 45-minute limit and the
 Windows checks one job with a 60-minute limit:
 
-- Linux took 37 to 39 minutes on a normal runner (runs 47466899711 and 47493468618), and a slow
+- Linux took 37.4 and 39.9 minutes on a normal runner (runs 47493468618 and 47466899711), and a slow
   runner ran out of time. The same commit (7a7a9324, run 47497609655) took 19.6 minutes for App
   tests on its first attempt and 25.7 on its second, which was cancelled at 45 minutes; fe933779
   (run 47509631076) took 14.3 minutes of unit tests and 27.2 of App tests and was cancelled in the
@@ -3129,28 +3132,37 @@ Windows checks one job with a 60-minute limit:
   Its cases slow with the runner (1.4 to 1.9 times between the fastest and the slowest run); the
   waits in it that do not (a 15-second heartbeat, a stand-in that waits 3 seconds per reply, two
   shorter ones) add up to about 55 seconds.
-- Windows took 52 to 54 minutes on a slow runner and 30 on a fast one; its unit tests took 39.8 to
-  41.8 minutes of that. They are bound by the sum of the files' times (5832 seconds of file time
-  in 2483 seconds of step time in run 47509631076), and the longest file,
-  `packages/runtime/test/dependent-branches-merge.test.ts`, took 1589 to 2032 seconds there (241
-  to 356 on Linux: it runs git many times).
+- Windows took 52.1 to 54.8 minutes on a slow runner (runs 47283164047, 47314964630, 47354403251,
+  47407649003 and 47509631076) and 30.1 on a fast one (run 47466899711); its unit tests took 39.8
+  to 41.8 minutes of that on the slow runners. They are bound by the sum of the files' times (5832
+  seconds of file time in 2483 seconds of step time in run 47509631076), and the longest file,
+  `packages/runtime/test/dependent-branches-merge.test.ts`, took 1959 to 2081 seconds on those
+  slow runners and 1121 to 1554 on faster ones (runs 47466899711, 47515603675 and 47497609655;
+  241 to 356 on Linux: it runs git many times).
 
 Now the longest jobs are `app tests (ubuntu-latest)` (about 29 minutes on the slowest runner
 measured: 27.2 plus about 1.5 to set up; 30% slower still fits in 45) and `unit tests 2 of 2
-(windows-latest)` (about 35 minutes: the half that holds `dependent-branches-merge.test.ts`; 30%
-slower is about 46, under 60). `check (ubuntu-latest)` is about 21 minutes, `check
-(windows-latest)` about 13 and `unit tests 1 of 2 (windows-latest)` about 16. The Linux unit
-tests stay in one step: their job fits with room. The first run after the split (run
-47518166309) took 27.6 minutes for `app tests (ubuntu-latest)` (`real-daemon.test.ts` 1576
-seconds), 26.4 for `unit tests 2 of 2` (`dependent-branches-merge.test.ts` 1496 seconds), 18.3
-for `unit tests 1 of 2`, 15.9 for `check (ubuntu-latest)` and 10.4 for `check (windows-latest)`.
+(windows-latest)`, the half that holds `dependent-branches-merge.test.ts`. That job lasts 1.3 to
+1.7 minutes longer than the file (runs below), so about 36 minutes if the file takes its slowest
+time, 2081 seconds; 30% slower is about 47, under 60. The Linux unit tests stay in one step:
+their job fits with room. The first three runs after the split that ran to their end took, in
+minutes (the longest file of the job in seconds):
+
+| Run (commit) | `app tests (ubuntu-latest)` | `unit tests 2 of 2` | `unit tests 1 of 2` | `check (ubuntu-latest)` | `check (windows-latest)` |
+| --- | --- | --- | --- | --- | --- |
+| 47518166309 (e01c51ba) | 27.6 (`real-daemon.test.ts` 1576) | 26.4 (`dependent-branches-merge.test.ts` 1496) | 18.3 | 15.9 | 10.4 |
+| 47525055974 (61a1b11a) | 23.2 (1315) | 22.6 (1279) | 17.8 | 17.8 | 14.1 |
+| 47527482264 (8b716ba4) | 14.7 (826) | 28.3 (1596) | 15.2 (3 tests failed; all 319 files ran) | 14.6 | 12.5 |
+
+The three shorter jobs took at most 18.3 minutes; twice that is still under their limits.
 
 How to change it. A new step goes in the job whose suite it belongs to; one that needs Postgres
 goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 1.3 comes near its
 `timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
 `--shard` divides files, not cases: a job is never shorter than its longest file. Today that is
 `real-daemon.test.ts` for `app tests (ubuntu-latest)` and `dependent-branches-merge.test.ts` for
-`unit tests 2 of 2 (windows-latest)`; when either nears its limit, split the file.
+`unit tests 2 of 2 (windows-latest)` (482nd of 638 in hash order at 8b716ba4, far from the cut
+after 319); when either nears its limit, split the file.
 
 ## CI checks no local test can make (phase F2)
 

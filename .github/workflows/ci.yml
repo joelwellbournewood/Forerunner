@@ -19,7 +19,7 @@ env:
 
 jobs:
   # The Linux checks run as two jobs side by side, each under its 45 minutes (testing.md,
-  # "The CI jobs and why they are split"). In one job they took 37 to 39 minutes on a normal
+  # "The CI jobs and why they are split"). In one job they took 37.4 and 39.9 minutes on a normal
   # runner, and a slow runner ran out of time: the same commit's App tests took 19.6 and then
   # 25.7 minutes. App tests are now their own job, below.
   check-linux:
@@ -126,8 +126,9 @@ jobs:
           if-no-files-found: ignore
 
   # The Windows checks run as three jobs side by side, each under its 60 minutes (testing.md,
-  # "The CI jobs and why they are split"). In one job they took 52 to 54 minutes on a slow
-  # runner, 41.8 of them unit tests. The unit tests are now two shards in the job after this one.
+  # "The CI jobs and why they are split"). In one job they took 52.1 to 54.8 minutes on a slow
+  # runner, up to 41.8 of them unit tests. The unit tests are now two shards in the job after this
+  # one.
   check-windows:
     name: check (windows-latest)
     runs-on: windows-latest
@@ -176,11 +177,13 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-  # `pnpm test:unit` on Windows in two halves (vitest --shard: the files split by a hash of
-  # their path, so the two shards together are every unit file, each once). The half with
+  # `pnpm test:unit` on Windows in two halves (vitest --shard: the files sorted by a hash of
+  # their path and cut in two, so the two shards together are every unit file, each once; adding
+  # files can move one near the cut to the other half). The half with
   # packages/runtime/test/dependent-branches-merge.test.ts is the longer one: that file alone took
-  # 1589 to 2032 s on windows-latest. No Postgres: no unit test reads FORERUNNER_TEST_PG. Both
-  # shards run to their end even when the other fails (fail-fast off), as the one step did.
+  # 1121 to 2081 s on windows-latest (fast to slow runner). No Postgres: no unit test reads
+  # FORERUNNER_TEST_PG. Both shards run to their end even when the other fails (fail-fast off), as
+  # the one step did.
   unit-windows:
     name: unit tests ${{ matrix.shard }} of 2 (windows-latest)
     runs-on: windows-latest
