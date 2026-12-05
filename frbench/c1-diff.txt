@@ -1,0 +1,377 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index da10909a..feb1f83b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -67,0 +68,4 @@ Problems and their status, released or not, are tracked in
++- A server a task made that opens its port and then crashes (it fails to read its config, say)
++  is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
++  server that never listens is no longer sent back for "it stopped before it listened (exit
++  SIGKILL)", a stop the try made itself (U-100).
+diff --git a/docs/decisions/0110-work-is-tried-in-its-own-environment.md b/docs/decisions/0110-work-is-tried-in-its-own-environment.md
+index a00c6d1f..604831fc 100644
+--- a/docs/decisions/0110-work-is-tried-in-its-own-environment.md
++++ b/docs/decisions/0110-work-is-tried-in-its-own-environment.md
+@@ -76,2 +76,4 @@ C-17, L-4, L-5, R-1; `/tmp/frbench/handoffs.json` "verification"):
+-   it answers 401"), any route that answers 5xx or does not answer, and a server that stops while
+-   it is called are problems: `blocking`, so a high finding "Tried <target>: <problem>" that only
++   it answers 401"), any route that answers 5xx or does not answer, and a server that stops after
++   it listened (told first, with its exit code and error line: "it stopped after it listened,
++   before it answered a call (exit 1): …", or "while it was being called" once a call was
++   answered; added 2026-12-05) are problems: `blocking`, so a high finding "Tried <target>: <problem>" that only
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index e40630fc..735fd424 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -3312 +3312,16 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
+-  children with it (`try-run.test.ts`). A stopped review stops its try: `runTries` throws the
++  children with it (`try-run.test.ts`). The driver reads that report as soon as it is written,
++  not when the guard has ended (on Windows the guard's `taskkill` comes first, and the stop was
++  missed), and after a call that got no answer it waits up to `SERVER_STOP_MS` (2 s) for it.
++  "Listening" is the driver's connect to the port succeeding once; a server that listens and
++  then crashes at once (an app that opens its port before it reads its config) is seen either
++  way, depending on when that connect lands (on Windows CI at aea8f536 it landed in the moment
++  between): before, the second way read "GET /health did not answer" with no word of the crash.
++  Now a stop after it listened is the first problem, with its exit code and error line as a stop
++  before it listened is: "it stopped after it listened, before it answered a call (exit 1):
++  Error: config.json is missing", or "it stopped while it was being called" once a call was
++  answered; the unanswered calls follow it (`verification.test.ts`, the listen-then-crash cases,
++  each with a crash whose moment is certain). A server that never listened says what happened: one that
++  ends with exit 0 (a file that only exports its app) "ended (exit 0) without listening on a
++  port", one the try stops after its 15 s "did not listen on a port within 15 s"; the try's own
++  stop is no exit of the server's (before, that read "it stopped before it listened (exit
++  SIGKILL)", exit 1 on Windows, and sent the task back), both `notTried` (`try-run.test.ts`). A stopped review stops its try: `runTries` throws the
+@@ -3319 +3334 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
+-  stops a person (a failing exit, a timeout, a server that stopped before or while it was called,
++  stops a person (a failing exit, a timeout, a server that stopped before or after it listened,
+diff --git a/docs/status/UPDATE-LOG.md b/docs/status/UPDATE-LOG.md
+index 2d6a9e4a..a676c533 100644
+--- a/docs/status/UPDATE-LOG.md
++++ b/docs/status/UPDATE-LOG.md
+@@ -41 +41 @@ stands. Each entry says what you see first, then the cause and the fix for maint
+-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 are open; U-036 is
++- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 and U-100 are open; U-036 is
+@@ -121,0 +122 @@ stands. Each entry says what you see first, then the cause and the fix for maint
++| U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
+@@ -334,0 +336,40 @@ stands. Each entry says what you see first, then the cause and the fix for maint
++### U-100 A server that listens and then crashes was told as a route that did not answer
++
++- **Found:** 2026-12-05, by CI: on Windows at aea8f536 the case "C-1: an API that crashes when it
++  starts is sent back with the error it printed" read two findings, and "it stopped before it
++  listened (exit 1): Error: config.json is missing" was not one of them. Its
++  server.js called `listen(process.env.PORT)` and then threw in the same turn.
++- **Cause:** the try's driver (`SERVER_DRIVER`, `loop/try-run.ts`) decides a server listened when
++  one connect to its port succeeds, every 150 ms. A server that opens its port and then crashes
++  at once is seen either way, by when that connect lands. When it landed in between, the calls
++  got no answer and the first problem, the one the finding names, was "GET /health did not
++  answer"; the crash was only a later line, and on Windows not even that: the guard reports the
++  server's stop and only then ends (after a `taskkill`), and the driver read the report when the
++  guard had ended, 100 ms after the calls, so it missed the stop. On Linux the moment is about a
++  millisecond and the connects never landed in it (0 of 300 runs under load); a crash 100 ms
++  after listening was seen as listening in 13 of 60 runs, and with the guard's end delayed by
++  500 ms the driver at aea8f536 lost the stop in 20 of 20. In the same function: a server the
++  try stopped after its 15 s read "it stopped before it listened (exit SIGKILL)" (exit 1 on
++  Windows), a problem that sent the task back for a stop the try made, and a file that ends at
++  once with exit 0 read "did not listen on a port within 15 s".
++- **Fix:** the driver reads the guard's report as soon as it is written and, after a call that
++  got no answer, waits up to 2 s for it (`SERVER_STOP_MS`). A stop after it listened is the
++  first problem, with its exit code and error line: "it stopped after it listened, before it
++  answered a call (exit 1): Error: config.json is missing", or "it stopped while it was being
++  called" once a call was answered; the unanswered calls follow it, and the note on a server
++  nobody asked to run names it too. The try's own stop is no exit of the server's: it reads "did
++  not listen on a port within 15 s", not held against the task; an exit 0 without listening
++  reads "it ended (exit 0) without listening on a port".
++- **Tests:** `runtime/test/verification.test.ts`: servers that listen and then crash at a
++  certain moment (on the try's connect, on the first request, on the second route, and one
++  nobody asked to run) read the crash in the finding and in "See what was checked"; all four
++  failed before the fix. The "crashes when it starts" case now throws before it listens, as it
++  says. `runtime/test/try-run.test.ts`: a server that never listens and one that ends with exit
++  0; both failed before the fix.
++- **Check in the app:** give a task a server.js that listens and then throws "config.json is
++  missing" (or crashes on its first request), with "GET /health answers 200" as a criterion: the
++  task is sent back and its finding reads "Tried node server.js: it stopped after it listened,
++  before it answered a call (exit 1): Error: config.json is missing"; **See what was checked**
++  shows the call with no answer under it.
++- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
++
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index a4187a00..996efd11 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -489 +489,3 @@ them as you left them; an open file or task stays on its own tab.
+-  server started with the calls and replies, and anything that could not be run or tried, and
++  server started with the calls and replies, and how it stopped if it crashed, with the error it
++  printed ("it stopped after it listened, before it answered a call (exit 1): Error: config.json
++  is missing"), and anything that could not be run or tried, and
+diff --git a/packages/runtime/src/loop/try-run.ts b/packages/runtime/src/loop/try-run.ts
+index c6de7312..3c09397d 100644
+--- a/packages/runtime/src/loop/try-run.ts
++++ b/packages/runtime/src/loop/try-run.ts
+@@ -38,0 +39,6 @@ export const SERVER_CALL_MS = 5_000;
++/**
++ * After a call that got no answer, the driver waits up to this long for the guard to say whether
++ * the server stopped, so a crash is told with its exit code and error line. The guard says it
++ * as soon as the server exits; the wait is only that long when the server is still running.
++ */
++export const SERVER_STOP_MS = 2_000;
+@@ -234,0 +241 @@ async function tryServer(
++    stopMs: SERVER_STOP_MS,
+@@ -241 +248 @@ async function tryServer(
+-      timeoutMs: SERVER_START_MS + SERVER_CALL_MS * s.routes.length + 15_000,
++      timeoutMs: SERVER_START_MS + SERVER_CALL_MS * s.routes.length + SERVER_STOP_MS + 15_000,
+@@ -289,0 +297,6 @@ async function tryServer(
++    // It ended by itself (exit 0) without listening, as a file that only exports its app does:
++    // it was not given the time to listen, so the line does not say it was.
++    if (d.exit)
++      return {
++        notTried: `${s.target} was not tried: it ended (exit 0) without listening on a port, so its routes were not called`,
++      };
+@@ -324,0 +338,5 @@ async function tryServer(
++  // A server that stopped once it listened: the stop is told first, with its exit code and error
++  // line as a stop before it listened is, since the calls it left unanswered follow from it. An
++  // app that opens its port and then fails to read its config stops before any call is answered
++  // (on Windows CI the try's look at the port often lands in that moment): that is not "while it
++  // was being called", and "GET /health did not answer" alone hid the crash.
+@@ -327,2 +345,3 @@ async function tryServer(
+-    problems.push({
+-      text: `it stopped while it was being called (exit ${d.exitedDuring.code ?? d.exitedDuring.signal})${err ? `: ${err}` : ""}`,
++    const answered = (d.calls ?? []).some((c) => !c.error);
++    problems.unshift({
++      text: `it stopped ${answered ? "while it was being called" : "after it listened, before it answered a call"} (exit ${d.exitedDuring.code ?? d.exitedDuring.signal})${err ? `: ${err}` : ""}`,
+@@ -668,0 +688 @@ async function main(cfg) {
++  const shown = () => log.split("\n").filter((line) => line.indexOf(GUARD) !== 0).join("\n");
+@@ -670,0 +691,14 @@ async function main(cfg) {
++  // What the guard reported, read as soon as it says it: how the server stopped comes before the
++  // guard itself has ended (on Windows that waits for a taskkill) and long before "close".
++  let said = {};
++  let heard = "";
++  const hear = (d) => {
++    heard += d;
++    for (let nl = heard.indexOf("\n"); nl >= 0; nl = heard.indexOf("\n")) {
++      const line = heard.slice(0, nl);
++      heard = heard.slice(nl + 1);
++      if (line.indexOf(GUARD) !== 0) continue;
++      try { said = Object.assign(said, JSON.parse(line.slice(GUARD.length))); } catch (e) {}
++    }
++    if (heard.length > 8000) heard = heard.slice(-1000);
++  };
+@@ -680 +714 @@ async function main(cfg) {
+-  child.stderr.on("data", keep);
++  child.stderr.on("data", (d) => { keep(d); hear(String(d)); });
+@@ -684,6 +718 @@ async function main(cfg) {
+-    let said = {};
+-    log = log.split("\n").filter((line) => {
+-      if (line.indexOf(GUARD) !== 0) return true;
+-      try { said = Object.assign(said, JSON.parse(line.slice(GUARD.length))); } catch (e) {}
+-      return false;
+-    }).join("\n");
++    hear("\n");
+@@ -710,0 +740,3 @@ async function main(cfg) {
++    // Out of time: the try stops it, and that stop is no exit of its own (before, "it stopped
++    // before it listened (exit SIGKILL)", exit 1 on Windows, sent the task back for it).
++    const outOfTime = !exited && !said.exit && !spawnError;
+@@ -713 +745 @@ async function main(cfg) {
+-    return done({ started: false, spawnError, exit: exited, log });
++    return done({ started: false, spawnError, exit: outOfTime ? null : said.exit || exited, log: shown() });
+@@ -717,2 +749,6 @@ async function main(cfg) {
+-  await sleep(100);
+-  const exitedDuring = exited;
++  // A call that got no answer may be the server stopping (an app that listens and then crashes
++  // stops before the first call): wait for the guard to say so, so the stop is told with its exit
++  // code. After answers, a moment for a server that stops right after it answered.
++  const settle = Date.now() + (calls.some((c) => c.error) ? cfg.stopMs : 100);
++  while (!said.exit && !exited && Date.now() < settle) await sleep(25);
++  const exitedDuring = said.exit || exited;
+@@ -720 +756,3 @@ async function main(cfg) {
+-  done({ started: true, port: listening, calls, exitedDuring, log });
++  // What it printed before it stopped is read to the end (its standard output is a pipe of its own).
++  if (exitedDuring) for (let i = 0; i < 20 && !exited; i++) await sleep(50);
++  done({ started: true, port: listening, calls, exitedDuring, log: shown() });
+diff --git a/packages/runtime/test/try-run.test.ts b/packages/runtime/test/try-run.test.ts
+index ff8f4659..3fd17184 100644
+--- a/packages/runtime/test/try-run.test.ts
++++ b/packages/runtime/test/try-run.test.ts
+@@ -6 +6 @@ import { planTries, TRY_FOLDER } from "../src/loop/try-plan.ts";
+-import { COMMAND_KEEPS_RUNNING_MS, runTries } from "../src/loop/try-run.ts";
++import { COMMAND_KEEPS_RUNNING_MS, runTries, SERVER_START_MS } from "../src/loop/try-run.ts";
+@@ -190,0 +191,52 @@ describe("a try in the task's sandbox: what it leaves running, how it ends, what
++  // What a server that never listened did is said as it happened: one that ends by itself
++  // (exit 0: the file only exports its app) ended at once, and one the try stopped after its 15 s
++  // did not stop by itself. Before, the first read "did not listen on a port within 15 s" and the
++  // second "it stopped before it listened (exit SIGKILL)" (exit 1 on Windows, where taskkill ends
++  // it), a problem that sent the task back for an exit of the try's own making.
++  it.each([
++    [
++      "ends at once without listening (it only exports the app)",
++      'module.exports = require("http").createServer(() => {});\n',
++      "node app.js was not tried: it ended (exit 0) without listening on a port, so its routes were not called",
++    ],
++    [
++      "never listens and is stopped by the try",
++      "setInterval(() => {}, 1000);\n",
++      `node app.js was not tried: it was started but did not listen on a port within ${SERVER_START_MS / 1000} s, so its routes were not called`,
++    ],
++  ])(
++    "a server file that %s is not tried, and the line says what happened",
++    async (_what, code, line) => {
++      const root = dir("fr try no listen ");
++      writeFileSync(join(root, "app.js"), code);
++      const sandbox = await ProcessSandbox.create({
++        worktree: root,
++        limits: { timeoutMs: 120_000 },
++        network: { mode: "none" },
++      });
++      const out = await runTries(
++        {
++          commands: [],
++          servers: [
++            {
++              kind: "server",
++              target: "node app.js",
++              argv: ["node", "app.js"],
++              file: "app.js",
++              ports: [],
++              routes: [{ path: "/", documented: false }],
++              skippedRoutes: [],
++              source: "its code",
++              expected: true,
++            },
++          ],
++          notTried: [],
++        },
++        { sandbox, root, node: process.execPath },
++      );
++      await sandbox.destroy();
++      expect(out).toEqual({ tried: [], notTried: [line] });
++    },
++    60_000,
++  );
++
+diff --git a/packages/runtime/test/verification.test.ts b/packages/runtime/test/verification.test.ts
+index 0e2c002f..9c0b27c6 100644
+--- a/packages/runtime/test/verification.test.ts
++++ b/packages/runtime/test/verification.test.ts
+@@ -1140,0 +1141,3 @@ describe("verification: a command line tool, an API and a Python project are tri
++    // It throws before it listens. (It used to listen first and throw in the same turn: whether
++    // the try's port check landed in that moment decided which of two true sentences it read,
++    // and on Windows CI at aea8f536 it did. Listening and then crashing is the next case.)
+@@ -1143 +1146 @@ describe("verification: a command line tool, an API and a Python project are tri
+-        'require("http").createServer(() => {}).listen(process.env.PORT);\nthrow new Error("config.json is missing");\n',
++        'throw new Error("config.json is missing");\nrequire("http").createServer(() => {}).listen(process.env.PORT);\n',
+@@ -1166,0 +1170,91 @@ describe("verification: a command line tool, an API and a Python project are tri
++  // A server that listens and then crashes at once (an app that opens its port before it reads
++  // its config) was read as "GET /health did not answer", with no word of the crash: the try had
++  // seen the port open, and the route's empty answer was the first problem. Each fixture makes
++  // the moment certain: the crash comes with the try's own look at the port, or with the call.
++  it.each([
++    [
++      "as soon as something connects to its port",
++      'const server = require("http").createServer(() => {}).listen(process.env.PORT);\nserver.on("connection", () => {\n  throw new Error("config.json is missing");\n});\n',
++    ],
++    [
++      "on its first request",
++      'require("http")\n  .createServer(() => {\n    throw new Error("config.json is missing");\n  })\n  .listen(process.env.PORT);\n',
++    ],
++  ])(
++    "C-1: an API that listens and then crashes %s is sent back with the crash and the error it printed, not only a route that did not answer",
++    async (_when, server) => {
++      const root = taskFolder({ "server.js": server });
++      const w = await loopWorld({
++        diff: null,
++        replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
++        critic: { sandbox: processSandbox([]), hasCommand: async () => true },
++      });
++      const task = await w.addTask("Write server.js", {
++        acceptance_criteria: ["GET /health answers 200"],
++      });
++      const r = await w.start(
++        w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
++        { budgetCapUsdMicro: 1_000_000 },
++      );
++      expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
++      const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
++        (f) => f.description,
++      );
++      expect(found.length).toBeGreaterThan(0);
++      expect([...new Set(found)]).toEqual([
++        "Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing",
++      ]);
++      // "See what was checked": it listened, the call got no answer, and the crash is the problem
++      // named first.
++      const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
++      expect(output).toContain("; it listened\nGET /health (named in the brief) -> no answer (");
++      expect(output.split("\n").filter((l) => l.startsWith("problem: "))).toEqual([
++        "problem: it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing",
++        "problem: GET /health did not answer",
++      ]);
++      await w.close();
++    },
++    30_000,
++  );
++
++  it("C-1: an API that answers one route and crashes on the next is sent back with the crash and the error it printed", async () => {
++    const root = taskFolder({
++      "server.js": [
++        'require("http")',
++        "  .createServer((req, res) => {",
++        '    if (req.url === "/health") return res.end("ok");',
++        '    throw new Error("members.json is missing");',
++        "  })",
++        "  .listen(process.env.PORT);",
++        "",
++      ].join("\n"),
++    });
++    const w = await loopWorld({
++      diff: null,
++      replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
++      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
++    });
++    const task = await w.addTask("Write the members API", {
++      acceptance_criteria: ["GET /health answers 200", "GET /items lists the members"],
++    });
++    const r = await w.start(
++      w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
++      { budgetCapUsdMicro: 1_000_000 },
++    );
++    expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
++    const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
++      (f) => f.description,
++    );
++    expect(found.length).toBeGreaterThan(0);
++    expect([...new Set(found)]).toEqual([
++      "Tried node server.js: it stopped while it was being called (exit 1): Error: members.json is missing",
++    ]);
++    const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
++    expect(output).toContain("GET /health (named in the brief) -> 200 ");
++    expect(output.split("\n").filter((l) => l.startsWith("problem: "))).toEqual([
++      "problem: it stopped while it was being called (exit 1): Error: members.json is missing",
++      "problem: GET /items did not answer",
++    ]);
++    await w.close();
++  }, 30_000);
++
+@@ -1191,0 +1286,25 @@ describe("verification: a command line tool, an API and a Python project are tri
++  it("C-1: a server file a task only edited, that listens and then crashes, is told with its crash and not held against the task", async () => {
++    // The same big app, but it opens its port before it reaches its database: the note names the
++    // crash, not only the route the try called.
++    const root = taskFolder({
++      "server.js":
++        'const server = require("http").createServer(() => {}).listen(process.env.PORT || 3000);\nserver.on("connection", () => {\n  throw new Error("DATABASE_URL is not set");\n});\n',
++    });
++    const w = await loopWorld({
++      diff: null,
++      replies: [submitReply({ grade: 90 }), closingReply()],
++      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
++    });
++    const task = await w.addTask("Fix the typo in the log line of server.js", {
++      acceptance_criteria: ["The log line reads 'listening'"],
++    });
++    await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })));
++    expect((await w.store.task.mustGet(task.id)).status).toBe("done");
++    const v = await verificationOfTask(w, task.id);
++    expect(v?.tried).toEqual([]);
++    expect(v?.notChecked).toEqual([
++      "node server.js was started, but it stopped after it listened, before it answered a call (exit 1): Error: DATABASE_URL is not set; the brief says nothing about running it, so this is not held against the task",
++    ]);
++    await w.close();
++  }, 30_000);
++

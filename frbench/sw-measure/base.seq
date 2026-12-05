@@ -1,0 +1,61 @@
+init --bare -b main <tmp>
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false clone --no-tags --config core.autocrlf=false <tmp> <tmp>
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false add -A
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false status --porcelain
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false commit -q -m seed
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false push -u origin main
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false clone --no-tags --config core.autocrlf=false <tmp> <tmp>
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false checkout -B fr/add-clamp origin/main
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false add -A
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false status --porcelain
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false commit -q -m Add clamp
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false push -u origin fr/add-clamp
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false clone --no-tags --config core.autocrlf=false <tmp> <tmp>
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false config --local --type=bool --get core.autocrlf
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- Local only
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false checkout --no-overwrite-ignore -B main origin/main
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- Local only
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false fetch --prune origin
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false cat-file blob origin/main:.forerunner/project.json
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/fr/docs-scaffold^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/fr/docs-scaffold-sample^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/fr/docs-scaffold-sample-da828ab3^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- Local only
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false checkout --no-overwrite-ignore -B fr/docs-scaffold origin/main
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/fr/docs-scaffold^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false add -A
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false status --porcelain
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false commit -q -m docs: add the standard project docs
+
+
+
+
+
+
+
+
+
+
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse HEAD
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- Local only
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- .forerunner-try
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only fr/docs-scaffold -- Local only .forerunner-try
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false -c core.quotePath=false log --format= --name-only fr/docs-scaffold --not --remotes=origin -- Local only .forerunner-try
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false push -u origin fr/docs-scaffold
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false config --local --type=bool --get core.autocrlf
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- Local only
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false checkout --no-overwrite-ignore -B main origin/main
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false ls-tree -r -z --name-only origin/main -- Local only
+-c user.name=Forerunner -c user.email=agent@example.test -c credential.helper= -c core.autocrlf=false -c core.safecrlf=false -c advice.detachedHead=false rev-parse --verify --quiet origin/main^{commit}
+--git-dir <tmp> show fr/add-clamp:docs/status.md
+--git-dir <tmp> show fr/status:docs/status.md
+--git-dir <tmp> show fr/docs-scaffold:docs/status.md
+--git-dir <tmp> show fr/add-clamp:src/x.ts
+--git-dir <tmp> show main:docs/status.md
+--git-dir <tmp> show main:README.md

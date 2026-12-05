@@ -1,0 +1,87 @@
+diff --git a/packages/runtime/src/session/executor.ts b/packages/runtime/src/session/executor.ts
+index e601452c..0bf1147e 100644
+--- a/packages/runtime/src/session/executor.ts
++++ b/packages/runtime/src/session/executor.ts
+@@ -2363,7 +2363,6 @@ export class LoopTaskExecutor implements TaskExecutor {
+     return out;
+   }
+ 
+-  /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
+   /**
+    * skills-find (SK-8): copies a run's skills into its working folder when it may run commands
+    * there, and gives use_skill's sentence for each. A copy that fails is a warning and the run
+@@ -2410,6 +2409,7 @@ export class LoopTaskExecutor implements TaskExecutor {
+     };
+   }
+ 
++  /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
+   private sdkDeps(): SdkExecutorDeps {
+     if (!this.deps.sdk) {
+       throw new ForerunnerError(
+diff --git a/packages/runtime/test/skills-sources.test.ts b/packages/runtime/test/skills-sources.test.ts
+index 43fa095d..71995e2a 100644
+--- a/packages/runtime/test/skills-sources.test.ts
++++ b/packages/runtime/test/skills-sources.test.ts
+@@ -797,7 +797,7 @@ describe("skills-find, SK-22/SK-23: Skill updates, Update and Remove", () => {
+  * does. Before: the daemon's reader sent the token to github.com whatever the configured host.
+  */
+ describe("skills-find, SK-17: the GitHub token goes only to the host it belongs to", () => {
+-  const TOKEN = "standin-token-for-the-skills-reader";
++  const TOKEN = "standin-skills-token";
+ 
+   async function composedReader(home: string, githubApiBase: string | undefined) {
+     const { SECRET_NAMES } = await import("../src/setup/wizard.ts");
+@@ -805,19 +805,21 @@ describe("skills-find, SK-17: the GitHub token goes only to the host it belongs
+     mkdirSync(dirs.config, { recursive: true });
+     const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+     const clock = new SimulatedClock("2026-12-05T09:00:00Z");
++    type Config = import("../src/setup/wizard.ts").SetupConfig;
++    const baseConfig: Omit<Config, "githubApiBase"> = {
++      version: 1,
++      profile: "default",
++      timezone: "UTC",
++      anthropicApiBase: "http://an.test",
++      repos: [],
++      credentials: { github: true, anthropic: false, anthropicSubscription: false },
++      stateUrl,
++    };
+     const rt: RuntimeApp = await composeRuntime({
+       env: { FORERUNNER_HOME: home },
+       dirs,
+-      config: {
+-        version: 1,
+-        profile: "default",
+-        timezone: "UTC",
+-        ...(githubApiBase ? { githubApiBase } : {}),
+-        anthropicApiBase: "http://an.test",
+-        repos: [],
+-        credentials: { github: true, anthropic: false, anthropicSubscription: false },
+-        stateUrl,
+-      },
++      // No API base: a config.json without the key, as readConfig hands it over unfilled.
++      config: githubApiBase ? { ...baseConfig, githubApiBase } : (baseConfig as Config),
+       clock,
+       stateUrl,
+       vault: new MemoryVault({ [SECRET_NAMES.github]: TOKEN }),
+diff --git a/tests/e2e/src/gate5-daemon.ts b/tests/e2e/src/gate5-daemon.ts
+index aa15a225..f5cf59c7 100644
+--- a/tests/e2e/src/gate5-daemon.ts
++++ b/tests/e2e/src/gate5-daemon.ts
+@@ -338,12 +338,16 @@ export function daemonFor(
+     // skills-run (SK-10, ADR 0124): the scenario world's runner has no skills port, so its runs
+     // load no skill and its start line prices a listing at 0; the plan card, priced through
+     // these two, names the same figure. The Skills group's routes (the catalog and the
+-    // specialists) are outside the week: `absent`.
++    // specialists) are outside the week: `absent`. skills-find (SK-17, SK-22): so are the skill
++    // sources, Find skills and Fetch (the library), the times they show (the time zone), and
++    // the Updates routes that read the library (see ABSENT).
+     skills: {
+       catalog: absent("rt.skills.catalog"),
+       specialists: absent("rt.skills.specialists"),
+       tokens: () => 0,
+       readForPrice: async () => undefined,
++      library: absent("rt.skills.library"),
++      timeZone: absent("rt.skills.timeZone"),
+     },
+     close: async () => undefined,
+   };

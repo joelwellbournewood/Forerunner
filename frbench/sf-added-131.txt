@@ -1,0 +1,19 @@
++  /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
++  const TOKEN = "standin-skills-token";
++    type Config = import("../src/setup/wizard.ts").SetupConfig;
++    const baseConfig: Omit<Config, "githubApiBase"> = {
++      version: 1,
++      profile: "default",
++      timezone: "UTC",
++      anthropicApiBase: "http://an.test",
++      repos: [],
++      credentials: { github: true, anthropic: false, anthropicSubscription: false },
++      stateUrl,
++    };
++      // No API base: a config.json without the key, as readConfig hands it over unfilled.
++      config: githubApiBase ? { ...baseConfig, githubApiBase } : (baseConfig as Config),
++    // specialists) are outside the week: `absent`. skills-find (SK-17, SK-22): so are the skill
++    // sources, Find skills and Fetch (the library), the times they show (the time zone), and
++    // the Updates routes that read the library (see ABSENT).
++      library: absent("rt.skills.library"),
++      timeZone: absent("rt.skills.timeZone"),
