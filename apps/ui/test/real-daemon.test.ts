@@ -101,6 +101,7 @@ import {
   AcceptingCriticProvider,
   removeHomes,
   ScriptedProvider,
+  type ScriptReply,
   settleSessions,
 } from "../../../packages/runtime/test/helpers.ts";
 import { openSqlite } from "../../../packages/state/src/db/sqlite.ts";
@@ -13997,7 +13998,7 @@ class DefinitionReader {
   countTokens(text: string): number {
     return Math.ceil(text.length / 4);
   }
-  private replyTo(req: ModelRequest): ConstructorParameters<typeof ScriptedProvider>[0][number] {
+  private replyTo(req: ModelRequest): ScriptReply {
     const last = req.messages.at(-1);
     const blocks = Array.isArray(last?.content) ? last.content : [];
     const result = blocks.find((b) => (b as { type?: string }).type === "tool_result") as
