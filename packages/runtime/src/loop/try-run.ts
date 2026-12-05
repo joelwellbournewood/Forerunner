@@ -338,8 +338,9 @@ async function tryServer(
   // A server that stopped once it listened: the stop is told first, with its exit code and error
   // line as a stop before it listened is, since the calls it left unanswered follow from it. An
   // app that opens its port and then fails to read its config stops before any call is answered
-  // (on Windows CI the try's look at the port often lands in that moment): that is not "while it
-  // was being called", and "GET /health did not answer" alone hid the crash.
+  // (on Windows CI at aea8f536 the try's look at the port is inferred to have landed in that
+  // moment; not measured on Windows): that is not "while it was being called", and "GET /health
+  // did not answer" alone hid the crash.
   if (d.exitedDuring) {
     const err = errorLine(log);
     const answered = (d.calls ?? []).some((c) => !c.error);

@@ -1139,8 +1139,9 @@ describe("verification: a command line tool, an API and a Python project are tri
 
   it("C-1: an API that crashes when it starts is sent back with the error it printed", async () => {
     // It throws before it listens. (It used to listen first and throw in the same turn: whether
-    // the try's port check landed in that moment decided which of two true sentences it read,
-    // and on Windows CI at aea8f536 it did. Listening and then crashing is the next case.)
+    // the try's port check landed in that moment decided which of two sentences it read. That
+    // fixture is the next case, which accepts either; listening and then crashing at a certain
+    // moment are the cases after it.)
     const root = taskFolder({
       "server.js":
         'throw new Error("config.json is missing");\nrequire("http").createServer(() => {}).listen(process.env.PORT);\n',
@@ -1164,6 +1165,51 @@ describe("verification: a command line tool, an API and a Python project are tri
     expect(found).toContain(
       "Tried node server.js: it stopped before it listened (exit 1): Error: config.json is missing",
     );
+    await w.close();
+  }, 30_000);
+
+  // The fixture of the Windows CI failure at aea8f536, kept so that race stays under test where it
+  // happens: it listens and throws in the same turn, so its port is open only while it dies.
+  // Whether the try's connect lands in that moment decides which sentence it reads, and both name
+  // the crash, its exit code and its error line. At aea8f536 a connect that landed there read only
+  // "GET /health did not answer" once the guard's report came after the driver stopped looking;
+  // that must never be all it reads.
+  it("C-1: an API that listens and throws in the same turn (the Windows CI failure at aea8f536) is sent back with its crash and the error it printed, whichever moment the try saw", async () => {
+    const root = taskFolder({
+      "server.js":
+        'require("http").createServer(() => {}).listen(process.env.PORT);\nthrow new Error("config.json is missing");\n',
+    });
+    const w = await loopWorld({
+      diff: null,
+      replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
+      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
+    });
+    const task = await w.addTask("Write server.js", {
+      acceptance_criteria: ["GET /health answers 200"],
+    });
+    const r = await w.start(
+      w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
+      { budgetCapUsdMicro: 1_000_000 },
+    );
+    expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
+    const before = "it stopped before it listened (exit 1): Error: config.json is missing";
+    const after =
+      "it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing";
+    const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
+      (f) => f.description,
+    );
+    expect(found.length).toBeGreaterThan(0);
+    // Each review's finding is one of the two (the loop reviews more than once, and each review
+    // may land either way).
+    for (const f of new Set(found))
+      expect([`Tried node server.js: ${before}`, `Tried node server.js: ${after}`]).toContain(f);
+    // "See what was checked": the crash is the first problem, and the call it left unanswered
+    // follows it only when the try saw it listen.
+    const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
+    expect([
+      [`problem: ${before}`],
+      [`problem: ${after}`, "problem: GET /health did not answer"],
+    ]).toContainEqual(output.split("\n").filter((l) => l.startsWith("problem: ")));
     await w.close();
   }, 30_000);
 
