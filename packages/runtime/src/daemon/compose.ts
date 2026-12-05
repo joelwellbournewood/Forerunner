@@ -393,6 +393,7 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  listingTokens,
   RepoSkills,
   RunSkillBook,
   resolveRunSkills,
@@ -1271,7 +1272,17 @@ export interface RuntimeApp {
    * each project's repository skills read from the default branch's head, and the skills
    * added from elsewhere) and the specialists a skill can be used by.
    */
-  skills: { catalog: SkillCatalog; specialists(): string[] };
+  skills: {
+    catalog: SkillCatalog;
+    specialists(): string[];
+    /**
+     * SK-10: the tokens of the skill listing a task's run would be given now (its project's
+     * skills on for its specialist, from the catalog's last read for the project), and that
+     * read again for a price (`SkillCatalog.forPrice`: no fetch when the repository was read).
+     */
+    tokens(task: { project_id: string | null; specialist: string | null }): number;
+    readForPrice(projectId: string): Promise<void>;
+  };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
   /**
@@ -3716,6 +3727,34 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ).join("\n");
     return githubSectionsTokens(text);
   };
+  /**
+   * skills-run (SK-10, ADR 0124): the tokens of the brief's '## Skills you may use' listing a
+   * task's run would be given now: its project's skills on for its specialist (the run's set
+   * before the session token, `resolveRunSkills` over the catalog's last read), counted as the
+   * brief's GitHub sections are. One figure for the plan card, the Start dialog and the runner's
+   * price; 0 for a task with no skill (its 'none' every sample paid for). The readers read the
+   * project again first (`skillsReadForPrice`).
+   */
+  const skillTokensNow = (task: {
+    project_id: string | null;
+    specialist: string | null;
+  }): number => {
+    if (!task.project_id) return 0;
+    // The specialist the plan names for it (a task with none is the coder's, as planned).
+    const agent = canonicalSpecialistName(task.specialist ?? "coder");
+    const { skills } = resolveRunSkills(skillCatalog.last(task.project_id), {
+      projectId: task.project_id,
+      agent,
+      agentLabel: agent,
+      declared: null,
+    });
+    return listingTokens(skills);
+  };
+  const skillsReadForPrice = async (projectId: string): Promise<void> => {
+    await skillCatalog.forPrice(projectId).catch((e: unknown) => {
+      logger.warn("skills not read for a price", { projectId, error: errorMessage(e) });
+    });
+  };
   // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
   // it is registered (below), so the runner reads it at each claim.
   const claimHolder: { deviceId: string | null } = { deviceId: opts.claimDeviceId ?? null };
@@ -3853,7 +3892,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const runner = new SessionRunner({
     ...runnerDeps,
-    planner: new StaticPlanner(500_000, estimates, (projectId) => githubTokensNow(projectId)),
+    planner: new StaticPlanner(
+      500_000,
+      estimates,
+      (projectId) => githubTokensNow(projectId),
+      // skills-run (SK-10): the skill listing, as the Start dialog and the plan card price it.
+      (task) => skillTokensNow(task),
+    ),
   });
 
   // PM intake (spec A.2, ADR 0055): one planning-rung call through the loop driver and the
@@ -3909,6 +3954,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // state service has no learned estimates.
     planFigures: async (card, project) => {
       await refreshEstimates();
+      await skillsReadForPrice(project.id);
       return planFiguresOf(
         await planTaskViews(
           { change_card: card, project_id: project.id, status: "open" },
@@ -3918,7 +3964,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             estimate: {
               project,
               of: (t) =>
-                planEstimateUsdMicro(estimates, t as TaskRow, null, githubTokensNow(project.id)),
+                planEstimateUsdMicro(
+                  estimates,
+                  t as TaskRow,
+                  null,
+                  githubTokensNow(project.id),
+                  skillTokensNow(t as TaskRow),
+                ),
             },
           },
         ),
@@ -4690,6 +4742,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8i-tests-carried (W8h-st5-ba7): every start check (the dialog, POST /sessions, chat, the
     // phone, the bar) prices with the learned state a restart would fold.
     await refreshEstimates();
+    // skills-run (SK-10): and with the skills on in the project now.
+    await skillsReadForPrice(project.id);
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
     const cap = budgetUsdMicro ?? sessionCapNow(project.settings);
@@ -4727,6 +4781,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           (await lastRunHere(store, task.id, claimHolder.deviceId)),
         // W8c-left-1: the brief's GitHub sections, as the runner prices them.
         githubTokens: (id) => githubTokensNow(id),
+        // skills-run (SK-10): the skill listing, as the runner prices it.
+        skillTokens: (task) => skillTokensNow(task),
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
         // the status board's last read (no GitHub call), as Next and the runner read them.
         // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read too.
@@ -7811,6 +7867,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     skills: {
       catalog: skillCatalog,
       specialists: () => registry.runnableSpecialists().map((d) => d.name),
+      tokens: (task) => skillTokensNow(task),
+      readForPrice: (projectId) => skillsReadForPrice(projectId),
     },
     commands,
     voice,

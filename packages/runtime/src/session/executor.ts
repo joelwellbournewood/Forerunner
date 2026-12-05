@@ -115,6 +115,8 @@ import {
   isSkillName,
   type RunSkillBook,
   type RunSkillsResult,
+  runSkillsArtifact,
+  runSkillsOf,
   type SkillEntry,
   skillClaim,
   skillNameOfClaim,
@@ -1314,6 +1316,9 @@ export class LoopTaskExecutor implements TaskExecutor {
       return { outcome: "needs_human", summary: runSkills.refused, costUsdMicro: 0 };
     }
     brief.skills = runSkills.skills.map((s) => ({ name: s.name, description: s.description }));
+    // SK-9, SK-10: the Run row keeps the run's skills and the listing's tokens, from its insert
+    // to its end (an error's end too), so the fold takes the listing's price out of the sample.
+    const skillsArtifact = runSkillsArtifact(runSkills.skills);
     // 'web-search' (the owner's decision of 2026-11-02): Anthropic's web search on the API key,
     // for an entry that names `cc:WebSearch` and reads pages (a search alone sources nothing),
     // on a provider that runs it, while the key and the project's lists are not refused and the
@@ -1385,7 +1390,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       choice.driver !== "sdk" &&
       !!(this.deps.toolsFor?.() ?? this.deps.tools).get(ASK_PERSON_TOOL) &&
       !spec.allowedTools.includes(ASK_PERSON_TOOL);
-    // skills-run (SK-1): use_skill only for a run with a skill; each skill left out says why.
+    // skills-run (SK-1): use_skill only for a run with a skill; each skill left out says why,
+    // on the run's events and (SK-9) as a line of the session log once the run has started.
     const skillTool = runSkills.skills.length > 0 ? [USE_SKILL_TOOL] : [];
     for (const line of runSkills.dropped)
       this.deps.onEvent?.(task.id, { type: "warning", message: line });
@@ -1499,6 +1505,12 @@ export class LoopTaskExecutor implements TaskExecutor {
       ...(choice.pick ? { sourceKind: choice.pick.source.kind } : {}),
       ...(switched ? { switched, continues } : {}),
     });
+    // skills-run (SK-9): the session log says which skills this run has ('Skills for this run:
+    // release-notes (this project's repository, 1a2b3c4).'), after its start line, and each skill
+    // left out, in the same words as the run's events.
+    if (skillsArtifact.length)
+      ctx.onStep?.({ kind: "skills", skills: runSkillsOf({ artifacts: skillsArtifact }) });
+    for (const line of runSkills.dropped) ctx.onStep?.({ kind: "note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once
     // the row's own figures are written (held until then, so they never overwrite it).
     const lateCost = lateRunCost(store, runId, this.logger);
@@ -1521,7 +1533,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       ttft_ms: null,
       duration_ms: null,
       outcome: "running",
-      artifacts: switched ? [switchArtifact(switched)] : [],
+      artifacts: [...(switched ? [switchArtifact(switched)] : []), ...skillsArtifact],
       depth: child.claims.depth,
       parent_run_id: null,
       timed_out: false,
@@ -1995,6 +2007,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         // A paused run keeps its report, the stop's words beside it, and its handoff (ADR 0112).
         artifacts: [
           ...(switched ? [switchArtifact(switched)] : []),
+          ...skillsArtifact,
           ...result.artifacts,
           // L4-creds-1: the share's stop keeps the run's report and handoff for the run that
           // continues it (`credentialStopOfRun` reads the marker: CE-5's brief), never an error.
@@ -2735,10 +2748,13 @@ export class LoopTaskExecutor implements TaskExecutor {
    */
   private async endRunWithError(ids: RunIds, e: unknown, startedMono: number): Promise<void> {
     try {
+      // skills-run (SK-9): a run that loaded skills keeps their record when it errors.
+      const row = await this.deps.store.run.get(ids.runId).catch(() => null);
+      const kept = (row?.artifacts ?? []).filter((a) => runSkillsOf({ artifacts: [a] }).length > 0);
       await this.deps.store.run.patch(ids.runId, {
         outcome: "error",
         duration_ms: wholeMs(this.deps.clock.monotonic() - startedMono),
-        artifacts: [{ error: redact(errorMessage(e)) }],
+        artifacts: [...kept, { error: redact(errorMessage(e)) }],
       });
     } catch (patchError) {
       await this.runPersistFailed(ids, "error", patchError);

@@ -25,6 +25,8 @@ import {
   LEFT_FOR_NEXT_START_EVENT_TYPE,
   PROMISED_EVENT_TYPE,
   REVIEW_RESUMED_EVENT,
+  RUN_SKILLS_EVENT,
+  SKILL_READ_EVENT,
   TASK_CONTINUES_EVENT,
   TOOK_LARGER_EVENT,
 } from "./event-audience.ts";
@@ -729,7 +731,10 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
     // d1109-oversize-pause (OP-5): the run again in the session, from where it stopped.
     case TASK_CONTINUES_EVENT:
       return continuesLine(saidByName(s("specialist")) ?? "specialist", s("title") || "the task");
-    // The engine's step and replan lines carry their own words (`text`).
+    // The engine's step and replan lines carry their own words (`text`); so do a run's skills
+    // and each skill it read (skills-run, SK-9).
+    case RUN_SKILLS_EVENT:
+    case SKILL_READ_EVENT:
     case "task.step":
     case "session.replanned":
       return s("text") ? cutAtWord(plainLine(s("text")), 200) : null;

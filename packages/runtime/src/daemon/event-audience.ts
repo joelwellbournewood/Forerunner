@@ -61,6 +61,15 @@ export const TASK_CHECKED_EVENT = "session.task_checked";
  */
 export const TASK_CHECK_LEFT_OUT_EVENT = "session.task_check_left_out";
 
+/**
+ * skills-run (SK-9, ADR 0124): a run with skills says which when it starts ('Skills for this run:
+ * release-notes (this project's repository, 1a2b3c4).'), and each skill it read with use_skill
+ * ('Read the release-notes skill.'). Both are the person's lines; the run's Run row keeps the
+ * same list (`SKILLS_ARTIFACT_KEY`).
+ */
+export const RUN_SKILLS_EVENT = "task.skills";
+export const SKILL_READ_EVENT = "task.skill_read";
+
 /** The types a person reads by default; every other type is a detail. */
 export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "session.started",
@@ -78,6 +87,8 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   CONTINUES_EVENT_TYPE,
   TASK_CHECKED_EVENT,
   "task.started",
+  RUN_SKILLS_EVENT,
+  SKILL_READ_EVENT,
   "task.files",
   "task.finished",
   "task.retrying",

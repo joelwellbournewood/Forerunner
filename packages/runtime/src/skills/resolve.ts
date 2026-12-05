@@ -98,6 +98,21 @@ export class SkillCatalog {
     return this.lastEntries.get(projectId) ?? [];
   }
 
+  /**
+   * SK-10: the project's entries for a price (the Start dialog, the plan card, a session's plan):
+   * the person's choices and the fetched rows read now, the repository's skills as its last read
+   * found them (one read, with its fetch, only when there was none), so a poll prices without a
+   * fetch. `last` reads the result.
+   */
+  async forPrice(projectId: string): Promise<SkillEntry[]> {
+    const project = await this.deps.project(projectId);
+    if (!project) return [];
+    const view = this.deps.repo.last(project.id) ?? (await this.deps.repo.read(project));
+    const entries = [...this.repoEntriesOf(project, view), ...(await this.fetchedEntries())];
+    this.lastEntries.set(projectId, entries);
+    return entries;
+  }
+
   /** The entry for a key now (a repository skill's project is read again). */
   async byKey(key: string): Promise<SkillEntry | null> {
     const repo = parseRepoSkillKey(key);
@@ -125,7 +140,10 @@ export class SkillCatalog {
   }
 
   private async repoEntries(project: CatalogProject): Promise<SkillEntry[]> {
-    const view: RepoSkillsView = await this.deps.repo.read(project);
+    return this.repoEntriesOf(project, await this.deps.repo.read(project));
+  }
+
+  private repoEntriesOf(project: CatalogProject, view: RepoSkillsView): SkillEntry[] {
     const out: SkillEntry[] = [];
     for (const s of view.skills) {
       const choice = repoSkillChoice(project.settings, s.name);

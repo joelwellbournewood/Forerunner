@@ -24,6 +24,8 @@ import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
   REVIEW_RESUMED_EVENT,
+  RUN_SKILLS_EVENT,
+  SKILL_READ_EVENT,
   TASK_CHECK_LEFT_OUT_EVENT,
   TASK_CHECKED_EVENT,
   TASK_CONTINUES_EVENT,
@@ -93,6 +95,13 @@ import {
   waitsForMergeLine,
 } from "../loop/status-read.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
+import { isSkillName } from "../skills/name.ts";
+import {
+  isUseSkillToolName,
+  type RunSkillRecord,
+  runSkillsLine,
+  skillReadLine,
+} from "../skills/record.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
 import { decisionSentence, plainRows } from "../wiring/state-ports.ts";
 import {
@@ -815,7 +824,12 @@ export type TaskStep =
       deniedCode?: string;
     }
   /** A line of the run's own (its budget line, its wrap-up, ADR 0112): the log says `text`. */
-  | { kind: "note"; text: string };
+  | { kind: "note"; text: string }
+  /**
+   * skills-run (SK-9, ADR 0124): the skills a run has, when it starts (one person line, written
+   * from the list: `runSkillsLine`).
+   */
+  | { kind: "skills"; skills: RunSkillRecord[] };
 
 export interface SessionStartOptions {
   agentId: string;
@@ -1261,11 +1275,28 @@ function refusedLine(name: string, step: Extract<TaskStep, { kind: "tool" }>, pa
 }
 
 /**
+ * skills-run (SK-9): the skill a tool step read, when the step is a use_skill read that was
+ * answered (not refused, not failed); null otherwise (the step's own line says what happened).
+ */
+export function skillReadOf(
+  step: Extract<TaskStep, { kind: "tool" }>,
+): { name: string; path: string | null } | null {
+  if (!isUseSkillToolName(step.name) || step.denied || step.isError) return null;
+  const input = (step.input ?? {}) as { name?: unknown; path?: unknown };
+  if (!isSkillName(input.name)) return null;
+  const path = typeof input.path === "string" && input.path.trim() ? input.path.trim() : null;
+  return { name: input.name, path };
+}
+
+/**
  * One tool step in the person's words (design §3.7: "read index.html", "wrote styles.css",
  * "ran node --check: ok"); one short line, never the tool's output.
  */
 export function stepLine(step: Extract<TaskStep, { kind: "tool" }>): string {
-  const name = step.name.replace(/^cc:/, "").toLowerCase();
+  const name = step.name
+    .replace(/^cc:/, "")
+    .replace(/^mcp__forerunner__/, "")
+    .toLowerCase();
   const raw = inputField(step.input, "path", "file_path", "file");
   const path = raw === "." || raw === "./" ? "" : raw;
   const cut = (s: string) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
@@ -3585,7 +3616,31 @@ export class SessionRunner {
               await emit("task.step", { taskId: t.id, title: t.title, ok: true, text: step.text });
               return;
             }
+            // skills-run (SK-9): the run's skills, said once when it starts; no step.
+            if (step.kind === "skills") {
+              await emit(RUN_SKILLS_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                skills: step.skills,
+                text: runSkillsLine(step.skills),
+              });
+              return;
+            }
             await store.session.recordSpend(session.id, 0, 1);
+            // skills-run (SK-9): a skill the run read with use_skill is the person's line. Only
+            // a read use_skill answered: its name is one of the run's skills (the tool refuses
+            // any other), so the line quotes no model text but a skill name and its file.
+            const read = skillReadOf(step);
+            if (read) {
+              await emit(SKILL_READ_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                skill: read.name,
+                ...(read.path ? { path: read.path } : {}),
+                text: skillReadLine(read.name, read.path),
+              });
+              return;
+            }
             await emit("task.step", {
               taskId: t.id,
               title: t.title,
@@ -7097,9 +7152,15 @@ export class StaticPlanner implements Planner {
      * price it. Absent: 0.
      */
     private readonly githubTokens?: (projectId: string) => number,
+    /**
+     * skills-run (SK-10, ADR 0124): the tokens of the skill listing the task's run would be
+     * given now, priced into its figure as the Start dialog and the plan card price it. Absent: 0.
+     */
+    private readonly skillTokens?: (task: TaskRow) => number,
   ) {}
   wholeEstimateOf(t: TaskRow): number {
     const githubTokens = this.githubTokens?.(t.project_id) ?? 0;
+    const skillTokens = this.skillTokens?.(t) ?? 0;
     return this.estimates
       ? this.estimates.estimate({
           specialist: t.specialist,
@@ -7109,6 +7170,7 @@ export class StaticPlanner implements Planner {
           outcome: t.outcome,
           acceptance_criteria: t.acceptance_criteria,
           ...(githubTokens ? { githubTokens } : {}),
+          ...(skillTokens ? { skillTokens } : {}),
         }).usdMicro
       : t.est_cost_usd_micro || t.budget_usd_micro || this.defaultEstimateUsdMicro;
   }

@@ -3266,8 +3266,15 @@ export function createDaemonApp(
       return batch({ ...input, on: "plan" });
     };
     // d1116-budget-all (BA-7): an open plan card prices with what the Start dialog learns from.
-    if (requests.some((r) => r.status === "open" && isRecordWithProposal(r.change_card)))
+    // skills-run (SK-10): with the skills on in each plan's project now (no fetch on a poll).
+    const openPlans = requests.filter(
+      (r) => r.status === "open" && isRecordWithProposal(r.change_card),
+    );
+    if (openPlans.length) {
       await refreshEstimates();
+      const planProjects = new Set(openPlans.map((r) => r.project_id).filter((p) => !!p));
+      for (const id of planProjects) await rt.skills.readForPrice(id as string);
+    }
     for (const [i, row] of requests.entries()) {
       // The figure each plan task shows is the one the Start dialog shows once it is written
       // (the learned estimate over the plan's guess; the leftovers of wave 7).
@@ -3308,6 +3315,8 @@ export function createDaemonApp(
                     t as TaskRow,
                     null,
                     rt.githubBriefTokens(planProject.id),
+                    // skills-run (SK-10): with the skill listing, as the runner prices it.
+                    rt.skills.tokens(t as TaskRow),
                   ),
               },
               // D4 (d1109-oversize-start): the project's session work budget, as the Start
