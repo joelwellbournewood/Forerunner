@@ -47,6 +47,13 @@ Problems and their status, released or not, are tracked in
   which it read. A skill grants no tool, path, domain, secret, budget or autonomy. Chat,
   planning, the task check, the critic and task runs on the cloud runner use no skill yet
   (U-099, ADR 0124).
+- **Find skills** in Extensions → Skills: search the sources you trust (Anthropic's skills to
+  start, or a GitHub repository, a git address or a folder you add) and fetch a skill with one
+  press for the projects and agents you choose. Its scripts run only where a task may run
+  commands (in the sandbox on an API key, or on a Claude subscription with host commands switched
+  on), and its copy is never committed or pushed. Updates → Check for updates lists a newer
+  version under Skill updates with Update. Your GitHub token goes only to the GitHub you set up
+  (U-099, ADR 0124).
 
 ### Changed
 
