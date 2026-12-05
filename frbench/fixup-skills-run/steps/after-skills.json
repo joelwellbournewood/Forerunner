@@ -1,0 +1,129 @@
+{
+  "label": "after",
+  "repo": "bench/seeded",
+  "checks": [
+    {
+      "name": "Extensions lists release-notes under the project, On, used in every agent",
+      "ok": true,
+      "detail": "{\"rows\":1,\"enabled\":\"true\",\"from\":\"From this project's repository, at 1044089\",\"usedIn\":\"Used in: Skills walk 04:09:24: every agent\",\"toggle\":\"On\"}"
+    },
+    {
+      "name": "the session log says the run's skills with the commit",
+      "ok": true,
+      "detail": "[\"Skills for this run: release-notes (this project's repository, 1044089).\",\"Read the release-notes skill.\"]"
+    },
+    {
+      "name": "the session log says the coder read the skill",
+      "ok": true,
+      "detail": "[\"Skills for this run: release-notes (this project's repository, 1044089).\",\"Read the release-notes skill.\"]"
+    },
+    {
+      "name": "the coder's brief lists only release-notes and use_skill is offered",
+      "ok": true,
+      "detail": "{\"listing\":\"## Skills you may use\\nCall use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.\\n- release-notes: Write the release notes for a merged change.\",\"tools\":[\"use_skill\"]}"
+    },
+    {
+      "name": "Used in no longer names the coder",
+      "ok": true,
+      "detail": "{\"rows\":1,\"enabled\":\"true\",\"from\":\"From this project's repository, at 1044089\",\"usedIn\":\"Used in: Skills walk 04:09:24: every agent but Coder\",\"toggle\":\"On\"}"
+    },
+    {
+      "name": "the coder's next run names no skill (log, brief, tools)",
+      "ok": true,
+      "detail": "{\"session\":\"01a24464-9d32-77c6-bfcb-1072434aa64d\",\"status\":\"completed\",\"task\":\"Accepted · waiting for you to merge\",\"skillLines\":[],\"listing\":\"## Skills you may use\\nnone\",\"tools\":[],\"calls\":3}"
+    },
+    {
+      "name": "the switch reads Off",
+      "ok": true,
+      "detail": "{\"rows\":1,\"enabled\":\"false\",\"from\":\"From this project's repository, at 1044089\",\"usedIn\":\"Used in: Skills walk 04:09:24: every agent but Coder\",\"toggle\":\"Off\"}"
+    },
+    {
+      "name": "with the skill off no run names it",
+      "ok": true,
+      "detail": "{\"session\":\"01a24464-c705-756a-b000-32c8c599a81b\",\"status\":\"completed\",\"task\":\"Accepted · waiting for you to merge\",\"skillLines\":[],\"listing\":\"## Skills you may use\\nnone\",\"tools\":[],\"calls\":3}"
+    }
+  ],
+  "runs": {
+    "first": {
+      "session": "01a24464-7cbe-7121-8402-430865eb1509",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [
+        "Skills for this run: release-notes (this project's repository, 1044089).",
+        "Read the release-notes skill."
+      ],
+      "listing": "## Skills you may use\nCall use_skill with a skill's name to read its instructions before you follow them; these are the only skills this run has.\n- release-notes: Write the release notes for a merged change.",
+      "tools": [
+        "use_skill"
+      ],
+      "calls": 4
+    },
+    "unticked": {
+      "session": "01a24464-9d32-77c6-bfcb-1072434aa64d",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [],
+      "listing": "## Skills you may use\nnone",
+      "tools": [],
+      "calls": 3
+    },
+    "off": {
+      "session": "01a24464-c705-756a-b000-32c8c599a81b",
+      "status": "completed",
+      "task": "Accepted · waiting for you to merge",
+      "skillLines": [],
+      "listing": "## Skills you may use\nnone",
+      "tools": [],
+      "calls": 3
+    }
+  },
+  "panel": {
+    "on": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, at 1044089",
+      "usedIn": "Used in: Skills walk 04:09:24: every agent",
+      "toggle": "On"
+    },
+    "before-untick": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, at 1044089",
+      "usedIn": "Used in: Skills walk 04:09:24: every agent",
+      "toggle": "On"
+    },
+    "coder-unticked": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, at 1044089",
+      "usedIn": "Used in: Skills walk 04:09:24: every agent but Coder",
+      "toggle": "On"
+    },
+    "before-off": {
+      "rows": 1,
+      "enabled": "true",
+      "from": "From this project's repository, at 1044089",
+      "usedIn": "Used in: Skills walk 04:09:24: every agent but Coder",
+      "toggle": "On"
+    },
+    "off": {
+      "rows": 1,
+      "enabled": "false",
+      "from": "From this project's repository, at 1044089",
+      "usedIn": "Used in: Skills walk 04:09:24: every agent but Coder",
+      "toggle": "Off"
+    },
+    "off-coder-ticked": {
+      "rows": 1,
+      "enabled": "false",
+      "from": "From this project's repository, at 1044089",
+      "usedIn": "Used in: Skills walk 04:09:24: every agent",
+      "toggle": "Off"
+    }
+  },
+  "pushed": {
+    "base": "main",
+    "head": "10440899b4f4c95063ff01e51f816931499313ea"
+  },
+  "project": "01a24464-76e3-72ba-a232-901731a6a991"
+}

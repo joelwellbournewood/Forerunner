@@ -1,0 +1,37 @@
+{
+  "name": "fixup-skills-run",
+  "daemonUrl": "http://127.0.0.1:49681",
+  "uiUrl": "http://127.0.0.1:3281",
+  "home": "/tmp/frbench/fixup-skills-run/home",
+  "token": "B19DWbzjHzuoZpPzKucnXI8CUz7_tTh3",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49681,
+  "uiPort": 3281,
+  "pids": {
+    "daemon": 18645,
+    "ui": 18702,
+    "githost": 18584,
+    "githubProxy": 18618
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49682",
+    "via": "http://127.0.0.1:46309",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 18652,
+  "projectsRoot": "/tmp/frbench/fixup-skills-run/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-skills-run/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-skills-run/daemon.log",
+    "ui": "/tmp/frbench/fixup-skills-run/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-skills-run/steps",
+  "startedAt": "2026-12-05T04:09:20.727Z",
+  "stoppedAt": "2026-12-05T04:10:56.976Z"
+}

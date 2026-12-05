@@ -1,0 +1,108 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "I ran bench \"review-skills-run\" from my worktree with daemon port 49671, UI port 3271 and --provider bench only, on head 29c126d3. Screenshots are in /tmp/frbench/review-skills-run/steps/, which stop.mjs keeps, and a copy is in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-skills-run-steps/.\n\n1) The journey (scripts/bench/journeys/skills.cjs) passed 8/8.\n   - Extensions lists release-notes under the project: \"On\", \"Used in: Skills walk 03:23:32: every agent\" (01-review-extensions-on.png).\n   - The session log says \"Skills for this run: release-notes (this project's repository, bdda29e).\" and \"Read the release-notes skill.\" (02-review-first-session.png).\n   - With the coder unticked, the row reads \"every agent but Coder\" (04, 05). The next run's brief has \"## Skills you may use\\nnone\" and no use_skill (06).\n   - Switched off, the panel says \"0 of 1 enabled\" and the next run lists none (07-10).\n   - These screens follow docs/design/core-experience.md: names not ids, CHF only, no \"(s)\".\n\n2) Extra skills pushed to the default branch (11-probe-extensions-more-skills.png).\n   - Bad_Name shows \"Its folder's name is not a skill name…\".\n   - nodesc shows \"Its SKILL.md does not start with a name and a description…\".\n   - keyed shows \"notes.md is left out because it looks like it holds a key.\"\n   - A run with keyed had no part of the key in any recorded model call. use_skill listed only helper.md.\n   - A skill merged later was listed by the next GET /skills without a restart.\n   - The choices survived a daemon restart.\n\n3) Failure injection: switched off while the run holds the skill (FORERUNNER_BENCH_DELAY_MS=6000). I posted POST /skills/:key/toggle {enabled:false} after the coder's first call.\n   - The model got \"DENIED (skill_not_allowed): keyed was switched off while this task ran\".\n   - The person's log has no line about it.\n   - The live Current task card reads \"was not allowed to use use skill\" (14-midrun-live-refused-read.png). Details reads the same (16-midrun-session-details.png): a doubled word, no skill name, no reason.\n\n4) Switched on mid-session (17/18-switchon-session*.png). The second coder task still ran without the skill, which is correct. The line \"later was switched on after this session started; it is used from the next session\" exists only as a task.step detail: it shows with Details ticked and not in the default log.\n\n5) Restart while the GitHub API is cut: GET /skills lists nothing, and the next run silently gets \"none\".\n\nThe bench is stopped with scripts/bench/stop.mjs --clean. Nothing is listening on the review ports, the worktree is clean (the Playwright config I copied in is removed), and nothing was pushed.",
+ "blocking": [
+  {
+   "issue": "When a use_skill read is refused (the skill was switched off while the task ran, or it is not one of the run's skills), the person is never told which skill or why. The only trace is a step line that reads \"was not allowed to use use skill\": a doubled word, the tool name, no skill and no reason. That misses SK-2's never-cut acceptance and the plain-words rule. No composed case covers the person's side.",
+   "evidence": "On the bench, the skill was switched off with POST /skills/:key/toggle while the coder held it. The model got \"DENIED (skill_not_allowed): keyed was switched off while this task ran\". The session's person lines have nothing about it. The live Current task card and Details show only \"was not allowed to use use skill\" (steps 14-midrun-live-refused-read.png and 16-midrun-session-details.png).\n\nCause: refusedLine has no skill_not_allowed case, so it falls through to refusedWhat's default `use ${name.replace(/_/g,' ')}`. A tsx probe of stepLine gives \"was not allowed to use use skill\" for both use_skill and mcp__forerunner__use_skill.\n\nThe tests check only the hook level: skills-run.test.ts:415-428 asserts w.denied, and skills-module.test.ts:366-378 and skills-claude-code.test.ts:201-220 assert the hook reason. No case toggles through the UI's client while a held run waits and then reads the session's events, as SK-2 requires.",
+   "expected": "The session log says \"keyed was switched off while this task ran\" and \"pdf is not one of this run's skills\", as SK-2 and ADR 0124 item 11 require. The step line names the skill in plain words. A composed real-daemon or UI-client case does POST /skills/:key/toggle {enabled:false} while a held run waits, then asserts the refused read and that line in the session's events, failing first on the current head.",
+   "where": "packages/runtime/src/session/runner.ts:1236-1275 (refusedWhat/refusedLine), :1296 (stepLine); packages/runtime/test/skills-run.test.ts:415"
+  },
+  {
+   "issue": "The UI suite is red on the head. real-daemon.test.ts \"L3-run-5: a call Stop now cuts off is booked once…\" fails every time on fix/skills-run and passes on base. The fixer's report has no UI-suite result.",
+   "evidence": "Full run `cd apps/ui && pnpm vitest run --config vitest.config.ts`: 1 failed, 2209 passed. The test failed 3 of 3 times alone on the branch; with e58de070's sources and test file it passed 2 of 2.\n\nDiff: monthFell 62257 expected 62258 (real-daemon.test.ts:17287).\n\nCause: the brief now always carries '## Skills you may use\\nnone', so the cut-off run costs 62258 µUSD. The month figure is anchored in CHF (start-gate.ts:243-258): booked CHF is round(62258*0.80)=49806, and the USD left is chfLeft/0.80 rounded, so it falls by 62257. At rate 0.80, costs 62253 and 62258 both land 1 µUSD short; on base the run cost happened to be a value that rounds evenly.",
+   "expected": "The UI suite is green on the head, without weakening L3-run-5. For example, the month figure and the booked cost agree to the µUSD, or the case compares the month's fall in the CHF that was booked, as start-gate defines \"Left this month\". The fixer runs the UI suite to completion before reporting.",
+   "where": "apps/ui/test/real-daemon.test.ts:17287; packages/runtime/src/daemon/start-gate.ts:243"
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "token.test.ts SK-2 cases: issue() gives [], derive gives none or the intersection, depth 2 never gains a skill, the merge token has none, a bad entry is refused",
+   "holds": true,
+   "note": "Pass on the head. With base token.ts and brief.ts, 6 token cases and 3 brief cases fail (9 failed, 8 old cases pass)."
+  },
+  {
+   "claim": "brief.test.ts SK-3: a brief without skills is rejected; renderBrief lists names and descriptions, and 'none' when empty",
+   "holds": true,
+   "note": "Fail on base, pass on the head."
+  },
+  {
+   "claim": "real-daemon 'a project's repository skills' cases (GET /skills before any session, the coder's brief and use_skill, Use in and the switch kept across a restart, the settings route refuses repo_skills)",
+   "holds": true,
+   "note": "All 3 fail with base runtime sources and pass on the head. The fake daemon changed in the same commit, 572f02b4."
+  },
+  {
+   "claim": "SK-2 composed case: the session log says 'pdf is not one of this run's skills' and 'release-notes was switched off while this task ran'",
+   "holds": false,
+   "note": "Only the hook's deny reason is asserted. On the bench the person sees 'was not allowed to use use skill' (blocking item 1)."
+  },
+  {
+   "claim": "SK-3(a): a skill switched on mid-session is left out and the log says when it is used",
+   "holds": true,
+   "note": "Holds only under Details: it is a task.step detail with no closing period, and the test asserts w.warnings. See non-blocking."
+  },
+  {
+   "claim": "SK-11: a key-shaped file is left out, the panel names it, and no part of the key reaches the model",
+   "holds": true,
+   "note": "Confirmed on the bench from the recorded model calls."
+  },
+  {
+   "claim": "The 13 changed runtime, evals and testenv test files pass",
+   "holds": true,
+   "note": "210 tests passed on the head."
+  },
+  {
+   "claim": "pnpm test:integration green",
+   "holds": true,
+   "note": "30 passed, 91 skipped."
+  },
+  {
+   "claim": "pnpm test:e2e green after 29c126d3",
+   "holds": true,
+   "note": "14 files, 28 passed, 1 skipped."
+  },
+  {
+   "claim": "The UI suite was not finished; the area's UI files passed on their own",
+   "holds": false,
+   "note": "The area's files pass, but the full suite on the head has 1 failure (L3-run-5), which passes on base (blocking item 2)."
+  },
+  {
+   "claim": "Playwright not run on the final head",
+   "holds": true,
+   "note": "I ran it: 48 passed."
+  },
+  {
+   "claim": "pnpm test:injection not run on the final head (the skill cases passed in the unit suite)",
+   "holds": true,
+   "note": "I ran it: 120 of 120 pass, including skill-001..005 and skill-101."
+  },
+  {
+   "claim": "pnpm check green at 8fed1209",
+   "holds": true,
+   "note": "Not rerun in full. Only testing.md and gate5-daemon.ts changed since 8fed1209. docs:check (77 files) and docs:links (217 files) are ok on the head."
+  },
+  {
+   "claim": "Bench after-walk 8/8 with skills.cjs",
+   "holds": true,
+   "note": "Reproduced 8/8 on my bench."
+  },
+  {
+   "claim": "No test weakened",
+   "holds": true,
+   "note": "The only removed assertions are the INJECTION_CHANNELS and disallowedTools toEqual lists. They were replaced by toEqual on the longer lists."
+  }
+ ],
+ "non_blocking": [
+  "The SK-3 drop lines (\"<name> was switched on after this session started; it is used from the next session\", \"b is not switched on for the coder, which this task now goes to.\") go out as task.step notes, so they show only with Details ticked. docs/user-guide.md:2100 says \"the session log says so\". skillAfterSessionLine also has no closing period. The composed tests assert w.warnings (the executor bus), not the person's log.",
+  "A failed use_skill read (for example a file that is not in the skill) gives the step line \"used use skill (failed)\": the same tool-name wording as blocking item 1.",
+  "After a restart while the GitHub API cannot be reached, GET /skills lists nothing and the next run silently gets \"## Skills you may use\\nnone\", with no log line. compose.ts keeps skillBases in memory only.",
+  "Extensions counts unusable skills: \"3 of 4 enabled\" includes Bad_Name and nodesc. Their rows show a green \"On\" on a disabled switch next to the problem sentence.",
+  "\"Used in: <project>: every agent\" while chat, planning, the task check and the critic load no skill until skills-agents. The guide says only tasks use skills for now.",
+  "Label case is mixed in Use in: \"every agent but Coder\" vs SK-5's \"every agent but the critic\"; \"Writer marketing\".",
+  "The panel row shows a commit id (\"From this project's repository, at b3bb4f7\"). It is mandated for the log line, but it is an id in the panel.",
+  "The \"Skills for this run:\" line repeats \"(this project's repository, <commit>)\" for every skill, so it gets long with several skills.",
+  "skills/repo.ts: fetch picks auth from the first project whose base branch has the same name. Its memo map grows without bound. GET /skills reads every project on every call, with up to 30 s of git timeout each.",
+  "A tampered skill name returns needs_human with no run, which matches SK-3(c). The person-facing words are in the task's log only.",
+  "Fixer's process: the report was sent with the UI suite, Playwright and injection unrun. Playwright (48 passed) and injection (120 of 120) are green; the UI suite is not (blocking item 2)."
+ ]
+}

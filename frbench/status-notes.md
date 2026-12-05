@@ -1282,3 +1282,8 @@
 - For the skills-run merge: add the U-089 entry, the CHANGELOG line and the SK requirements rows the fix proposed (notes_for_other_areas 10-12) as a signed commit; run the UI suite, Playwright and injection.
 - Backup: claude/nifty-knuth-f9udt0-backup/sk-skills-run = 29c126d3 (new; scan clean). Journals copied.
 - Usage: no newer reading than 70% at 02:47 (2 pages).
+- 03:34 Dashboard v267 (footer time corrected next). Next check-in 125 at 04:15 (trig_017oJWPYAWmQ5x8uMFGX9RfW).
+
+2026-12-05 03:36 UTC: plan-file backup bkkmb5ill pushed a2a1eec3 (claude/nifty-knuth-f9udt0-backup). Check-in 124 done; trigger 125 (04:15) prompt corrected to dashboard v269 and footer 03:34.
+
+2026-12-05 04:16 UTC: check-in 125. Key 401. review:skills-run verdict fix-needed: B1 refused use_skill read shows "was not allowed to use use skill" (no skill, no reason; SK-2); B2 UI suite red (real-daemon L3-run-5 monthFell 62257 vs 62258 at 0.80). Walk 8/8, Playwright 48, injection 120/120, integration 30, e2e 28; 11 non-blocking. Saved runW8-SK-review-skills-run.json. fixup:skills-run started 03:55 (worktree -5 locked): 39e33cee + cf7b7527, fix/skills-run moved to cf7b7527; at 04:11 running pnpm check. Backup sk-skills-run 29c126d3..cf7b7527 (scan clean, counts 0). Removed worktrees -3 (saved its playwright.local.config.ts) and -4. WIP patch 0415 empty. Usage 71% at 03:51. Dashboard v269 (footer 04:16). Review non-blocking items wait for the fixup report before routing.
