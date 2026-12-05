@@ -486,7 +486,9 @@ them as you left them; an open file or task stays on its own tab.
   who stopped it), the critic's review in words
   with **See what was checked** (the project's checks with their output, each page tried with
   what it showed and its screenshots, each command run with its sample input and output, each
-  server started with the calls and replies, and anything that could not be run or tried, and
+  server started with the calls and replies, and how it stopped if it crashed, with the error it
+  printed ("it stopped after it listened, before it answered a call (exit 1): Error: config.json
+  is missing"), and anything that could not be run or tried, and
   why, for example "the project's Python tests were not run: pytest is not installed where the
   checks run"; the screenshots are kept in Forerunner's data folder under `evidence`, only those
   of the task's latest review: a new review replaces them),

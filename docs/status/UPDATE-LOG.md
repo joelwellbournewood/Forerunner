@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 and U-100 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -119,6 +119,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
 | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
 | U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Chat, planning, the task check, the critic and task runs on the cloud runner load none yet. The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -330,6 +331,46 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   registry, routes, UI, `real-daemon.test.ts`, Playwright.
 - **Check in the app:** Extensions → Add an entry → its permissions are shown; Confirm enables
   it and nothing appears in the Inbox; Cancel adds nothing.
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
+### U-100 A server that listens and then crashes was told as a route that did not answer
+
+- **Found:** 2026-12-05, by CI: on Windows at aea8f536 the case "C-1: an API that crashes when it
+  starts is sent back with the error it printed" read two findings, and "it stopped before it
+  listened (exit 1): Error: config.json is missing" was not one of them. Its
+  server.js called `listen(process.env.PORT)` and then threw in the same turn.
+- **Cause:** the try's driver (`SERVER_DRIVER`, `loop/try-run.ts`) decides a server listened when
+  one connect to its port succeeds, every 150 ms. A server that opens its port and then crashes
+  at once is seen either way, by when that connect lands. When it landed in between, the calls
+  got no answer and the first problem, the one the finding names, was "GET /health did not
+  answer"; the crash was only a later line, and on Windows not even that: the guard reports the
+  server's stop and only then ends (after a `taskkill`), and the driver read the report when the
+  guard had ended, 100 ms after the calls, so it missed the stop. On Linux the moment is about a
+  millisecond and the connects never landed in it (0 of 300 runs under load); a crash 100 ms
+  after listening was seen as listening in 13 of 60 runs, and with the guard's end delayed by
+  500 ms the driver at aea8f536 lost the stop in 20 of 20. In the same function: a server the
+  try stopped after its 15 s read "it stopped before it listened (exit SIGKILL)" (exit 1 on
+  Windows), a problem that sent the task back for a stop the try made, and a file that ends at
+  once with exit 0 read "did not listen on a port within 15 s".
+- **Fix:** the driver reads the guard's report as soon as it is written and, after a call that
+  got no answer, waits up to 2 s for it (`SERVER_STOP_MS`). A stop after it listened is the
+  first problem, with its exit code and error line: "it stopped after it listened, before it
+  answered a call (exit 1): Error: config.json is missing", or "it stopped while it was being
+  called" once a call was answered; the unanswered calls follow it, and the note on a server
+  nobody asked to run names it too. The try's own stop is no exit of the server's: it reads "did
+  not listen on a port within 15 s", not held against the task; an exit 0 without listening
+  reads "it ended (exit 0) without listening on a port".
+- **Tests:** `runtime/test/verification.test.ts`: servers that listen and then crash at a
+  certain moment (on the try's connect, on the first request, on the second route, and one
+  nobody asked to run) read the crash in the finding and in "See what was checked"; all four
+  failed before the fix. The "crashes when it starts" case now throws before it listens, as it
+  says. `runtime/test/try-run.test.ts`: a server that never listens and one that ends with exit
+  0; both failed before the fix.
+- **Check in the app:** give a task a server.js that listens and then throws "config.json is
+  missing" (or crashes on its first request), with "GET /health answers 200" as a criterion: the
+  task is sent back and its finding reads "Tried node server.js: it stopped after it listened,
+  before it answered a call (exit 1): Error: config.json is missing"; **See what was checked**
+  shows the call with no answer under it.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-099 Your agents use the skills you switch on, per project and per agent
