@@ -4631,7 +4631,14 @@ the files left out because they look like they hold a key (`skill-note`) or why 
 (`skill-problem`), and **Use in** (`skill-use-in`), an editor (`skill-use-in-editor`) of the
 agents (`skill-use-in-agent[data-agent-id]`; for a skill added from elsewhere also the projects)
 saved with `PUT /skills/:key/uses` (`skill-use-in-save`, `client.setSkillUses`); a refusal shows
-in the row in the daemon's words. A skill added as an extension row gets the same Used in line and
+in the row in the daemon's words. The editor names each agent one way, as the cards do ("the
+coder", "the writer", "the deployment specialist", then "the project manager", "the chat", "the
+critic"; skills-agents W8j-skrun-useinnames, W8j-skrv-labelcase: before, specialists showed
+their capitalised ids, "Coder", "Writer marketing", beside "the critic"), and says when an untick
+applies under the boxes (`skill-use-in-when`: "An agent you untick stops using this skill from
+its next run; switching the skill off stops it at once.", W8j-skdoc-untickmidrun). A Used in line
+that names a specialist ends " (not on the cloud runner yet)" (the daemon's words; skills-agents
+W8j-skdoc-cloudrunner). A skill added as an extension row gets the same Used in line and
 editor under its row (`SkillUse`), and above them its `skill-from` line ("From anthropics/skills,
 version c0ffee1", "Added here, version 1.0.0"; skills-find SK-25, found on the bench walk: before,
 the row under "Added from elsewhere" said only "vc0ffee1" and the source was nowhere); the row's
