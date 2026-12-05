@@ -380,7 +380,7 @@ describe("the subscription path (ADR 0044)", () => {
     const options = sdk.calls[sdk.calls.length - 1]?.options ?? {};
     expect(options.allowedTools).toContain("mcp__forerunner__web_fetch");
     expect(options.allowedTools).not.toContain("WebFetch");
-    expect(options.disallowedTools).toEqual(["WebFetch"]);
+    expect(options.disallowedTools).toEqual(["WebFetch", "Skill", "Agent", "Task"]);
     expect(sdk.calls[sdk.calls.length - 1]?.prompt).toContain(SDK_WEB_SEARCH_LINE);
     // The pick's audit row: no move away from the person's first choice.
     const pick = (await rt.store.auditLog.list({ runId: res.runId })).find(

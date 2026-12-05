@@ -888,6 +888,12 @@ export interface SessionStartOptions {
     allowedDomains: string[];
     grantedSecrets: string[];
     maxDepth?: number;
+    /**
+     * skills-run (ADR 0124): every skill on in the project for any agent (name@version), the
+     * project manager's authority to delegate, not its own use; read once at the start, so a
+     * skill switched on later is used from the next session. Absent: none.
+     */
+    allowedSkills?: string[];
   };
   checklist?: Partial<Pick<ChecklistInput, "git" | "sync" | "repoDirs" | "planUsageShare">>;
   /** Called for every session event (live view). */
@@ -1622,6 +1628,7 @@ export class SessionRunner {
         allowedPaths: opts.grant.allowedPaths,
         allowedDomains: opts.grant.allowedDomains,
         grantedSecrets: opts.grant.grantedSecrets,
+        allowedSkills: opts.grant.allowedSkills ?? [],
         budgetUsdMicro: opts.budgetCapUsdMicro,
         depth: 0,
         maxDepth: opts.grant.maxDepth ?? 2,

@@ -1,3 +1,4 @@
+import { isSkillName } from "./name.ts";
 import type { RepoSkills, RepoSkillsProject, RepoSkillsView } from "./repo.ts";
 import { readSkill, secretLeftOutLine } from "./skill.ts";
 import { repoSkillChoice, rowUses, type SkillUse, usedInProject, usesCover } from "./uses.ts";
@@ -201,6 +202,11 @@ export interface RunSkillsResult {
   skills: SkillEntry[];
   /** One log line for each skill left out, saying why and what follows. */
   dropped: { name: string; line: string }[];
+  /**
+   * A fetched row on for this agent here whose name fails the name rule (skills-find checks
+   * the name before it writes the row, so this is a tampered row): the run does not start.
+   */
+  badName: string | null;
 }
 
 /**
@@ -220,6 +226,14 @@ export function resolveRunSkills(
   },
 ): RunSkillsResult {
   const dropped: { name: string; line: string }[] = [];
+  const badName =
+    entries.find(
+      (e) =>
+        e.origin === "fetched" &&
+        e.enabled &&
+        !isSkillName(e.name) &&
+        usesCover(e.uses, input.projectId, input.agent),
+    )?.name ?? null;
   const on = entries.filter(
     (e) =>
       e.problem === null &&
@@ -263,7 +277,7 @@ export function resolveRunSkills(
       line: `${joinNames(over.map((o) => o.name))} ${over.length === 1 ? "is" : "are"} left out of this run: a run lists at most ${RUN_SKILLS_CAP} skills.`,
     });
   }
-  return { skills: chosen, dropped };
+  return { skills: chosen, dropped, badName };
 }
 
 /**

@@ -264,7 +264,7 @@ describe("research on a Claude subscription reads pages through Forerunner's rea
       "This project's research reads any public website except these and their subdomains: facebook.com.",
     );
     // Claude Code's own reader is off; Forerunner's is offered through the tool server.
-    expect(options.disallowedTools).toEqual(["WebFetch"]);
+    expect(options.disallowedTools).toEqual(["WebFetch", "Skill", "Agent", "Task"]);
     expect((options.env as Record<string, string>).CLAUDE_CODE_DISABLE_WEB_FETCH).toBe("1");
     expect(options.allowedTools).toContain("mcp__forerunner__web_fetch");
     expect(options.allowedTools).toContain("WebSearch");
