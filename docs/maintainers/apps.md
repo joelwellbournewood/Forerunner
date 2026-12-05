@@ -4630,7 +4630,10 @@ agents (`skill-use-in-agent[data-agent-id]`; for a skill added from elsewhere al
 saved with `PUT /skills/:key/uses` (`skill-use-in-save`, `client.setSkillUses`); a refusal shows
 in the row in the daemon's words. A skill added as an extension row gets the same Used in line and
 editor under its row (`SkillUse`). The page's "N of M enabled" (`extensions-count`) counts the
-repository skills with the extension rows (SK-6). The session page and the Home card's step list
+repository skills with the extension rows (SK-6), and never one that cannot be used (skills-find,
+W8j-skrv-unusablecount): a skill with a problem has no switch (no `skill-toggle`; a skill added
+from elsewhere has no `extension-toggle`), only its problem sentence, and is counted as off, a
+skill added from elsewhere by its `GET /skills` view rather than its row's switch. The session page and the Home card's step list
 (`lib/session-steps.ts`, `currentFromLog`) take a `task.skill_read` event ("Read the
 release-notes skill.") as one of the task's steps, and a `task.skill_note` event (a read the
 hooks refused: "release-notes was switched off while this task ran, so it could not be read.";

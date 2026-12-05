@@ -48200,3 +48200,85 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
     }
   }, 120_000);
 });
+
+/**
+ * skills-find (W8j-skrv-unusablecount, never cut; skills-run review NB3): a skill the daemon
+ * cannot use (the bench's Bad_Name folder, a SKILL.md with no name and description) is listed
+ * with its problem and is never on: GET /skills says `enabled: false` for it whatever the
+ * project's choice, and switching it on is refused in words. Before, both were listed on, and
+ * the panel counted them in "N of M enabled".
+ */
+describe("skills-find, SK: the UI client against the real daemon: a skill that cannot be used is never on (W8j-skrv-unusablecount)", () => {
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-unusable-"));
+    const bare = join(dir, "unusable.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const work = join(dir, "seed");
+    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
+    await seed.clone(bare);
+    const put = (path: string, text: string) => {
+      const file = join(work, ...path.split("/"));
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, text);
+    };
+    put(
+      ".claude/skills/release-notes/SKILL.md",
+      "---\nname: release-notes\ndescription: Write the release notes.\n---\nRead CHANGES.md.\n",
+    );
+    put(".claude/skills/Bad_Name/SKILL.md", "---\nname: Bad_Name\ndescription: Bad.\n---\nBad.\n");
+    put(".claude/skills/nodesc/SKILL.md", "Just some text, no frontmatter.\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    await host.createRepo({ owner: "o", name: "unusable", private: true, cloneUrl: bare });
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("GET /skills lists Bad_Name and nodesc with their problem and off, and switching one on is refused", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Unusable",
+        goal: "Skills",
+        repos: ["o/unusable"],
+      });
+      const view = await client.skills();
+      const ours = view.skills.filter((s) => s.projectId === project.id);
+      expect(ours.map((s) => [s.name, s.enabled, s.problem])).toEqual([
+        [
+          "Bad_Name",
+          false,
+          "Its folder's name is not a skill name (lowercase letters, digits and hyphens).",
+        ],
+        [
+          "nodesc",
+          false,
+          "Its SKILL.md does not start with a name and a description, so it cannot be used.",
+        ],
+        ["release-notes", true, null],
+      ]);
+      // The panel's count: only the usable skill that is on.
+      expect(ours.filter((s) => s.enabled).map((s) => s.name)).toEqual(["release-notes"]);
+      const refused = await client.toggleSkill(`repo:${project.id}:nodesc`, true).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).status).toBe(400);
+      expect(describeError(refused)).toContain(
+        "nodesc cannot be used, so it cannot be switched on.",
+      );
+      // Switched off and read again: still off, still with its problem.
+      expect((await client.toggleSkill(`repo:${project.id}:nodesc`, false)).enabled).toBe(false);
+      const again = (await client.skills()).skills.find((s) => s.name === "nodesc");
+      expect(again).toMatchObject({ enabled: false, problem: expect.any(String) });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

@@ -12,7 +12,13 @@ import {
   repoSkillChoices,
   SkillUsesSchema,
 } from "./uses.ts";
-import { REPO_SKILL_ELSEWHERE, repoSkillAgents, skillUsesRefusal, skillView } from "./view.ts";
+import {
+  REPO_SKILL_ELSEWHERE,
+  repoSkillAgents,
+  skillCannotBeSwitchedOn,
+  skillUsesRefusal,
+  skillView,
+} from "./view.ts";
 
 /**
  * skills-run (SK-5, SK-6; ADR 0124): the Extensions panel's Skills group. GET /skills lists
@@ -188,6 +194,8 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
     const { enabled } = await body(c, ToggleSkillBody);
     const ctx = await context();
     const entry = await entryOf(key);
+    if (enabled && entry.problem !== null)
+      throw new ForerunnerError("validation", skillCannotBeSwitchedOn(entry.name));
     const repo = parseRepoSkillKey(key);
     if (repo) {
       await writeRepoChoice(repo.projectId, repo.name, (now) => ({ ...now, enabled }));

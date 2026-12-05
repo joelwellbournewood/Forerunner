@@ -302,10 +302,16 @@ function ExtensionRow({
   onRemoved,
   onApprove,
   skillUse,
+  unusable = false,
 }: {
   extension: ExtensionView;
   /** skills-run (SK-6): a skill's "Used in" line and "Use in" editor, under its row. */
   skillUse?: ReactNode;
+  /**
+   * skills-find (W8j-skrv-unusablecount): a skill added from elsewhere that cannot be used (its
+   * problem under the row says why) has no switch, so it never shows On.
+   */
+  unusable?: boolean;
   /** The daemon's voice status, for the `voice-*` rows' "in force" badges. */
   voice: VoiceStatusView | null;
   onChange: (next: ExtensionView) => void;
@@ -397,7 +403,7 @@ function ExtensionRow({
                 Deny
               </Button>
             </>
-          ) : (
+          ) : unusable ? null : (
             <button
               type="button"
               role="switch"
@@ -743,6 +749,15 @@ export function ExtensionsPage() {
   // A project's own repository skills are listed under Skills with a switch of their own, so the
   // header counts them with the rows (skills-run, SK-6).
   const repoSkills = (skills.data?.skills ?? []).filter((s) => s.projectId !== null);
+  // A skill that cannot be used is never counted as enabled (skills-find,
+  // W8j-skrv-unusablecount): the daemon's view says it is off, and a skill added from elsewhere
+  // is counted by that view, not by its extension row's switch.
+  const skillByKey = new Map((skills.data?.skills ?? []).map((s) => [s.key, s] as const));
+  const unusableSkill = (e: ExtensionView) =>
+    e.kind === "skill" && (skillByKey.get(e.id)?.problem ?? null) !== null;
+  const enabledCount =
+    rows.filter((e) => e.enabled && !unusableSkill(e)).length +
+    repoSkills.filter((s) => s.enabled && s.problem === null).length;
   /** A skill added from elsewhere: where it is used, under its extension row (not while waiting). */
   const skillUseOf = (e: ExtensionView): ReactNode => {
     if (e.kind !== "skill" || e.status === "pending_approval" || !skills.data) return null;
@@ -768,8 +783,7 @@ export function ExtensionsPage() {
           Extensions
         </h1>
         <Badge testId="extensions-count">
-          {rows.filter((e) => e.enabled).length + repoSkills.filter((s) => s.enabled).length} of{" "}
-          {rows.length + repoSkills.length} enabled
+          {enabledCount} of {rows.length + repoSkills.length} enabled
         </Badge>
         {pending > 0 ? (
           <Badge tone="warn" testId="extensions-pending">
@@ -873,6 +887,7 @@ export function ExtensionsPage() {
                   onRemoved={drop}
                   onApprove={(view) => setConfirming({ extension: view, fromAdd: false })}
                   skillUse={skillUseOf(e)}
+                  unusable={unusableSkill(e)}
                 />
               ))}
             </ul>

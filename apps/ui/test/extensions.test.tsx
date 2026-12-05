@@ -630,3 +630,88 @@ describe("Skills group (U-089, SK-6)", () => {
     expect(group).not.toHaveTextContent("None installed");
   });
 });
+
+/**
+ * skills-find (W8j-skrv-unusablecount, never cut; skills-run review NB3): a skill that cannot be
+ * used (a folder whose name is not a skill name, a SKILL.md with no name and description) is
+ * never counted as enabled and never shows On. Before, the header read "3 of 4 enabled"
+ * counting them, and their rows showed a green On on a disabled switch next to the problem.
+ */
+describe("W8j-skrv-unusablecount, SK: a skill that cannot be used is never counted or On", () => {
+  const BAD_NAME = "Its folder's name is not a skill name (lowercase letters, digits and hyphens).";
+  const NO_DESC =
+    "Its SKILL.md does not start with a name and a description, so it cannot be used.";
+
+  const withUnusable = () => {
+    const harness = createHarness();
+    harness.daemon.state.repoSkills.push(
+      {
+        projectId: "proj_atlas",
+        name: "Bad_Name",
+        description: "",
+        version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
+        enabled: true,
+        agents: "all",
+        problem: BAD_NAME,
+      },
+      {
+        projectId: "proj_atlas",
+        name: "nodesc",
+        description: "",
+        version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
+        enabled: true,
+        agents: "all",
+        problem: NO_DESC,
+      },
+    );
+    return harness;
+  };
+
+  it("the header counts only the usable skill that is on, and each unusable row says why with no On", async () => {
+    const harness = withUnusable();
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    await waitFor(() => expect(within(group).getAllByTestId("skill")).toHaveLength(3));
+    const extensionRows = harness.daemon.state.extensions;
+    const rowsOn = extensionRows.filter((e) => e.enabled).length;
+    // release-notes is the one usable repository skill, and it is on.
+    expect(screen.getByTestId("extensions-count")).toHaveTextContent(
+      `${rowsOn + 1} of ${extensionRows.length + 3} enabled`,
+    );
+    for (const [name, problem] of [
+      ["Bad_Name", BAD_NAME],
+      ["nodesc", NO_DESC],
+    ] as const) {
+      const row = within(group)
+        .getAllByTestId("skill")
+        .find((r) => r.dataset.skillKey === `repo:proj_atlas:${name}`);
+      if (!row) throw new Error(`no ${name} row`);
+      expect(row).toHaveAttribute("data-enabled", "false");
+      expect(within(row).getByTestId("skill-problem")).toHaveTextContent(problem);
+      expect(within(row).queryByTestId("skill-toggle")).toBeNull();
+      expect(within(row).queryByText("On")).toBeNull();
+      expect(within(row).queryByTestId("skill-use-in")).toBeNull();
+    }
+  });
+
+  it("a skill added from elsewhere whose files are not here is not counted and shows no switch", async () => {
+    const harness = createHarness();
+    harness.daemon.state.skillProblems.ext_pdf_skill = "Its files are not on this computer.";
+    renderApp("/extensions", harness);
+    const rows = await screen.findAllByTestId("extension");
+    const pdf = rows.find((r) => r.dataset.extensionId === "ext_pdf_skill");
+    if (!pdf) throw new Error("no pdf-tools row");
+    expect(await within(pdf).findByTestId("skill-problem")).toHaveTextContent(
+      "Its files are not on this computer.",
+    );
+    expect(within(pdf).queryByTestId("extension-toggle")).toBeNull();
+    const extensionRows = harness.daemon.state.extensions;
+    // pdf-tools' row is on in the registry, but it cannot be used: not counted.
+    const rowsOn = extensionRows.filter((e) => e.enabled && e.id !== "ext_pdf_skill").length;
+    await waitFor(() =>
+      expect(screen.getByTestId("extensions-count")).toHaveTextContent(
+        `${rowsOn + 1} of ${extensionRows.length + 1} enabled`,
+      ),
+    );
+  });
+});

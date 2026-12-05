@@ -109,24 +109,27 @@ function RepositorySkillRow({
         <span className="text-xs text-neutral-500" data-testid="skill-from">
           {s.from}
         </span>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={s.enabled}
-            aria-label={`${s.enabled ? "Switch off" : "Switch on"} ${s.name}`}
-            onClick={() => void toggle()}
-            disabled={busy || s.problem !== null}
-            data-testid="skill-toggle"
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${
-              s.enabled
-                ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
-                : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-            }`}
-          >
-            {s.enabled ? "On" : "Off"}
-          </button>
-        </div>
+        {/* A skill that cannot be used has no switch: its problem says why (W8j-skrv-unusablecount). */}
+        {s.problem === null ? (
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={s.enabled}
+              aria-label={`${s.enabled ? "Switch off" : "Switch on"} ${s.name}`}
+              onClick={() => void toggle()}
+              disabled={busy}
+              data-testid="skill-toggle"
+              className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium ${
+                s.enabled
+                  ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200"
+                  : "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+              }`}
+            >
+              {s.enabled ? "On" : "Off"}
+            </button>
+          </div>
+        ) : null}
       </div>
       {s.description ? (
         <p className="mt-1 text-neutral-700 dark:text-neutral-300">{s.description}</p>

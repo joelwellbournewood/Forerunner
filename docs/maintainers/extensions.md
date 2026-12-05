@@ -343,7 +343,12 @@ path that starts it (`agent/sdk.ts`: `skills: []`, `settingSources: []`, `Skill`
 The panel (`apps/ui/src/pages/SkillsGroup.tsx`, inside the Extensions page's Skills group): each
 project's repository skills under the project's name, an added skill's Used in under its
 extension row, a switch and a Use in editor (agents only for a repository skill). The page's
-"N of M enabled" counts the repository skills with the extension rows.
+"N of M enabled" counts the repository skills with the extension rows. A skill that cannot be
+used (a folder whose name is not a skill name, a SKILL.md with no name and description, files
+not on this computer) is never on: `skillView` says `enabled: false` for it whatever its switch
+was set to, `POST /skills/:key/toggle` refuses to switch it on ("nodesc cannot be used, so it
+cannot be switched on.", `skillCannotBeSwitchedOn`), and the panel shows its problem with no
+switch and does not count it (skills-find, W8j-skrv-unusablecount).
 
 Tests: `packages/runtime/test/skills-module.test.ts` (reader, caps, links, secrets, repository
 heads, Use in, the resolver, use_skill), `skills-run.test.ts` (both drivers list exactly the

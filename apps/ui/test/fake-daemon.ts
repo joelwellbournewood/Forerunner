@@ -342,6 +342,7 @@ import {
   REPO_SKILL_ELSEWHERE,
   repoSkillAgents,
   type SkillViewEntry,
+  skillCannotBeSwitchedOn,
   skillUsesRefusal,
   skillView,
 } from "../../../packages/runtime/src/skills/view.ts";
@@ -1187,6 +1188,11 @@ export interface FakeDaemonState {
    */
   repoSkills: FakeRepoSkill[];
   skillUses: Record<string, SkillUse[]>;
+  /**
+   * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
+   * files not on this computer, its SKILL.md unreadable), by row id, as the daemon's reader says.
+   */
+  skillProblems: Record<string, string>;
   /** `GET /voice/status`: which voice providers are in force and what the panel chose. */
   voiceStatus: VoiceStatusView;
   /** The daemon's version as /health reports it; changes after an applied update. */
@@ -2236,6 +2242,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     extensions: clone(EXTENSIONS),
     repoSkills: clone(REPO_SKILLS),
     skillUses: {},
+    skillProblems: {},
     voiceStatus: initialVoiceStatus(options),
     version: HEALTH.version,
     modelWatchReports: clone(MODEL_WATCH_REPORTS),
@@ -2661,6 +2668,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.extensions = clone(EXTENSIONS);
     state.repoSkills = clone(REPO_SKILLS);
     state.skillUses = {};
+    state.skillProblems = {};
     state.voiceStatus = initialVoiceStatus(options);
     state.version = HEALTH.version;
     state.modelWatchReports = clone(MODEL_WATCH_REPORTS);
@@ -7730,7 +7738,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         projectId: null,
         enabled: e.enabled,
         uses: state.skillUses[e.id] ?? [],
-        problem: null,
+        problem: state.skillProblems[e.id] ?? null,
         note: null,
         source: e.source ?? null,
       }));
@@ -7772,6 +7780,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const ctx = skillsContext();
     const entry = skillOf(key);
     if (!entry) return errorBody(c, 404, "not_found", "That skill is not here any more.");
+    if (body.enabled && entry.problem !== null)
+      return errorBody(c, 400, "validation", skillCannotBeSwitchedOn(entry.name));
     const repo = state.repoSkills.find((r) => repoSkillKeyOf(r) === key);
     if (repo) repo.enabled = body.enabled;
     else {

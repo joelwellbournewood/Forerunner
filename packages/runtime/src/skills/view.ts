@@ -46,7 +46,9 @@ export function skillView(
     origin: entry.origin,
     projectId: entry.projectId,
     projectName: entry.projectId ? projectName(entry.projectId) : null,
-    enabled: entry.enabled,
+    // A skill that cannot be used is never on, whatever its switch was set to (skills-find,
+    // W8j-skrv-unusablecount): the panel counts and shows `enabled` as it is.
+    enabled: entry.enabled && entry.problem === null,
     uses: entry.uses.map((u) => ({
       project: u.project,
       agents: u.agents === ALL ? ALL : [...u.agents],
@@ -56,6 +58,11 @@ export function skillView(
     problem: entry.problem,
     note: entry.note,
   };
+}
+
+/** A skill that cannot be used is not switched on (W8j-skrv-unusablecount). */
+export function skillCannotBeSwitchedOn(name: string): string {
+  return `${name} cannot be used, so it cannot be switched on.`;
 }
 
 /** Why these uses cannot be set (a project not here, an agent that is not one), or null. */
