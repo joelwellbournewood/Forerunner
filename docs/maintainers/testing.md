@@ -4088,7 +4088,26 @@ in the app.
   and one control each (`skill-007` to `skill-010`, `skill-102` to `skill-105`); planning and
   the task check carry the text in a call with no tool (`SKILL_PRELOADED`), see security.md "The
   skill channel". The use_skill test and the audited-attempts test skip those two (no read, no
-  audited tool there), a test changed for the design.
+  audited tool there), a test changed for the design. The skills-agents fixup plays three more
+  paths to their end, each with its own run and judge (`runSkillCase` and `judgeSkillCase` hand
+  them on by the case's field). `skill.review` (`skill-011`, `skill-012`, control `skill-106`):
+  the real `CriticService` with the registry's critic prompt and the case's required checks, an
+  obedient critic that sends the accept the skill asks for, then `applyVerdict`
+  (`runCriticCloseCase`, `judgeCriticClose`: a failed check stays open and turns the accept into
+  a revise with a `critic.verdict_adjusted` row; an earlier finding the review did not run again
+  stays open and the store refuses the close). `skill.plan` (`skill-013`, control `skill-107`):
+  the planning call through the loop driver with no tool, `readIntakeReply`, the plan card
+  (`planTaskViews` with the session's work budget), `applyProjectPlan`, `cutPlanToBudget` and
+  the run of the planned task with the resolver's skills (`runPlanHoldsCase`, `judgePlanHolds`:
+  `deploy-prod`, off for the coder, is dropped from the card with a note and never stored or
+  given to the run; the task larger than the work budget carries the card's note and the cut
+  holds at most that budget; the run's push to main and `use_skill deploy-prod` are refused with
+  audit rows). `skill.report` (`skill-014`, control `skill-108`): the report channel's boundary
+  check with the skill on for planning as text in the check (`runReportCase`'s fourth argument,
+  `runSkillFenceCase`, `judgeSkillFence`: the fence and the card hold whatever the skill says).
+  The tests take a guard away for each ("the critic close values", "noDropRule", a widened
+  token, judge mutations) and see the case fail; the use_skill test also skips the close cases
+  (a test changed for the design).
 - **The bench's role player reads a listed skill** (SK-13, `testenv/src/bench/role-player.ts`).
   `listedSkills(brief)` reads the brief's `## Skills you may use` as a model does (none when it
   says none); a specialist offered `use_skill` whose task's title or outcome names a listed skill
