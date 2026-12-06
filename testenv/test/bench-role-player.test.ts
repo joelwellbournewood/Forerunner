@@ -1,9 +1,20 @@
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 // Test-only relative imports: the stand-in must satisfy the runtime's own parsers.
+import { renderEvidence } from "../../packages/critic/src/evidence.ts";
 import { SubmitReviewSchema } from "../../packages/critic/src/schema.ts";
+import { renderBrief, validateBrief } from "../../packages/runtime/src/brief.ts";
+import { fileTools } from "../../packages/runtime/src/daemon/tools.ts";
+import { projectFileList } from "../../packages/runtime/src/loop/project-checks.ts";
+import {
+  HOW_WORK_IS_CHECKED,
+  TESTS_FOR_BEHAVIOUR,
+} from "../../packages/runtime/src/loop/verification.ts";
+import { parseFrontmatter } from "../../packages/runtime/src/registry/frontmatter.ts";
+import { loopToolsFor } from "../../packages/runtime/src/registry/tools.ts";
+import { LESSONS_CONSTRAINT } from "../../packages/runtime/src/session/executor.ts";
 import { parseIntakeReply } from "../../packages/runtime/src/session/intake.ts";
 import { shapeProjectPlan } from "../../packages/runtime/src/session/project-plan.ts";
 import type { ModelCallRecord as ModelRecord } from "../src/bench/call-log.ts";
@@ -12,9 +23,11 @@ import {
   createRolePlayer,
   detectRole,
   filesNamed,
+  type IntakeInput,
   intakeProposal,
   judgeCriterion,
   ModelCallLog,
+  type PlanOptions,
   recallWords,
   reviewedTitle,
   STAND_IN,
@@ -1684,5 +1697,317 @@ describe("skills-run, wave 8: the stand-in reads the skill its task names (U-089
       expect(run.steps.flatMap((s) => s.calls).map((x) => x.name)).not.toContain("use_skill");
       expect(run.last.text).not.toContain("Used skill:");
     }
+  });
+});
+
+/**
+ * W8j-ci-sc10retries (C-10 on every path; CI 47653778539): the stand-in's own plans meet their
+ * criteria. C-10 (e370ec3f) made the stand-in critic send back a criterion that names a file the
+ * task's folder does not hold, and fixed the plans of the day; the three-page site (pagesTasks,
+ * 6ee09edc) came later and gave its sitemap and README tasks, which wait on nothing, criteria
+ * naming index.html, which only the home task makes. Each ran 4 times, was sent back each time
+ * and ended needing the person, and scenario 10 waited past its 60 s on a slow runner.
+ *
+ * This walks every plan the stand-in planner makes (each plan function of plans.ts, the briefs
+ * and options that pick it, the person's plan changes the bench's tests send, and the plans that
+ * leave out another Forerunner's announced work) as the app runs it: the plan is read by the
+ * runtime's own intake parser; each task runs once, in dependency order, as its registry entry
+ * (its prompt, and the loop driver's tools its `allowed_tools` grant), in a folder that holds
+ * main's files (the README.md that apps/ui/test/two-installs.ts seeds team/shared with) and what
+ * the tasks it depends on left there, with the runtime's own file tools doing the reads, writes,
+ * listings and commands; then the stand-in critic reviews it from the runtime's own evidence
+ * and reads that folder. Every task must be accepted in that first run, and every file its
+ * criteria name (found by a pattern of this test's own, not the stand-in's) must be in its folder
+ * after it: a plan that names a file only a sibling task makes fails here.
+ */
+describe("W8j-ci-sc10retries: every stand-in plan meets its own criteria, each task accepted in its first run in a folder of main's files and what its dependencies made (C-10)", () => {
+  const MAIN: Record<string, string> = { "README.md": "# shared\n" };
+  const SITE =
+    "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+  const PAGE =
+    "A one-page website for the garden club; plain HTML, CSS and JavaScript; no build step";
+  const TOOL = "A command line tool that counts the words in a text file";
+  const D: PlanOptions = { kind: "default", personTask: false, risk2: [] };
+  const input = (brief: string, more: Partial<IntakeInput> = {}): IntakeInput => ({
+    project: "Bench project",
+    goal: "A first version for the team",
+    brief,
+    smallProject: false,
+    ...more,
+  });
+  const planned = (plan: IntakeInput, opts: PlanOptions) =>
+    parseIntakeReply(JSON.stringify(intakeProposal(plan, opts))).plan.milestones.flatMap(
+      (m) => m.tasks,
+    );
+  const SITE_TITLES = planned(input(SITE), D).map((t) => t.title);
+  const QUOTE_SITE = `${SITE}; a random quote on the home page; a guide for members`;
+  const PLANS: [string, IntakeInput, PlanOptions][] = [
+    ["the quote page (webTasks)", input(BRIEF), D],
+    ["the page without quotes (webTasks)", input(PAGE), D],
+    ["the three-page site (pagesTasks)", input(SITE), D],
+    ["the three-page site with a quote and a guide (pagesTasks)", input(QUOTE_SITE), D],
+    [
+      "the three-page site's new part once another Forerunner announced its six tasks (pagesTasks, scenario 10's Bob)",
+      input(QUOTE_SITE, { leaveOut: SITE_TITLES }),
+      D,
+    ],
+    [
+      "the three-page site with its home page and styles held by the block (pagesTasks, W8f-left-40)",
+      input(`${SITE}; a guide for members`, { leaveOut: SITE_TITLES.slice(0, 2) }),
+      D,
+    ],
+    ["the plan for a brief that is no web page (genericTasks)", input(TOOL), D],
+    ["the small quote page (smallTasks)", input(BRIEF, { smallProject: true }), D],
+    ["the small page without quotes (smallTasks)", input(PAGE, { smallProject: true }), D],
+    [
+      "the small plan for a brief that is no web page (smallTasks)",
+      input(TOOL, { smallProject: true }),
+      D,
+    ],
+    ["the seven-step web chain (chainTasks)", input(BRIEF), { ...D, kind: "chain" }],
+    ["the seven-step chain (chainTasks)", input(TOOL), { ...D, kind: "chain" }],
+    [
+      "the small quote page with research (researchTask)",
+      input(BRIEF, { smallProject: true }),
+      { ...D, research: true },
+    ],
+    [
+      "the chain with research (researchTask)",
+      input(TOOL),
+      { ...D, kind: "chain", research: true },
+    ],
+    [
+      "the quote page with a task for the person (personTask)",
+      input(BRIEF),
+      { ...D, personTask: true },
+    ],
+    [
+      "the small quote page, its check dropped and a README added (applyChanges)",
+      input(BRIEF, { smallProject: true, changes: ["drop the check and add a README task"] }),
+      D,
+    ],
+    [
+      "the small quote page with the person's own task added (applyChanges)",
+      input(BRIEF, { smallProject: true, changes: ["Add a dark mode."] }),
+      D,
+    ],
+    [
+      "the small plan for a brief that is no web page, a README added (applyChanges)",
+      input(TOOL, { smallProject: true, changes: ["add a README task"] }),
+      D,
+    ],
+  ];
+
+  const REAL_TOOLS = fileTools();
+  /** A registry entry as the executor runs it: its prompt, and the loop driver's tools it grants. */
+  const entry = (name: string) => {
+    const parsed = parseFrontmatter(readFileSync(join(REGISTRY, name, "specialist.md"), "utf8"));
+    const allowed = (parsed.data.allowed_tools as string[] | undefined) ?? [];
+    return {
+      prompt: parsed.body,
+      tools: loopToolsFor(allowed, { available: REAL_TOOLS.names() }).tools,
+    };
+  };
+  /** The runtime's own file tools in `dir`, as they answer a run (an error as the loop sends it). */
+  const toolsIn =
+    (dir: string, runId: string, offered: readonly string[]) =>
+    async (name: string, input: Record<string, unknown>) => {
+      if (name === "submit_review") return { content: "review recorded" };
+      const spec = offered.includes(name) ? REAL_TOOLS.get(name) : undefined;
+      if (!spec) return { content: `ERROR: ${name} is not offered to this run`, isError: true };
+      try {
+        const r = await spec.execute(spec.schema.parse(input), {
+          runId,
+          sessionId: "s1",
+          agentId: "a1",
+          humanId: "h1",
+          allowedPaths: [dir],
+          signal: new AbortController().signal,
+          cwd: dir,
+        });
+        return { content: r.content, isError: r.isError === true };
+      } catch (e) {
+        return { content: `ERROR: ${e instanceof Error ? e.message : String(e)}`, isError: true };
+      }
+    };
+  /** One run, turn by turn, each tool call answered by `exec`, until the stand-in calls none. */
+  const drive = async (
+    p: ModelProvider,
+    base: Omit<ModelRequest, "messages">,
+    first: string,
+    exec: (
+      name: string,
+      input: Record<string, unknown>,
+    ) => Promise<{ content: string; isError?: boolean }>,
+  ) => {
+    const messages: ChatMessage[] = [{ role: "user", content: first }];
+    const done: { name: string; input: Record<string, unknown>; isError: boolean }[] = [];
+    for (let turn = 0; turn < 16; turn++) {
+      const r = await call(p, { ...base, messages: [...messages] });
+      if (r.end?.type !== "message_end" || r.calls.length === 0) return { calls: done, last: r };
+      messages.push({
+        role: "assistant",
+        content: [
+          ...(r.text ? [{ type: "text" as const, text: r.text }] : []),
+          ...r.calls.map((c) => ({
+            type: "tool_use" as const,
+            id: c.id,
+            name: c.name,
+            input: c.input,
+          })),
+        ],
+      });
+      const results: ContentBlock[] = [];
+      for (const c of r.calls) {
+        const res = await exec(c.name, c.input);
+        done.push({ name: c.name, input: c.input, isError: res.isError === true });
+        results.push({
+          type: "tool_result",
+          tool_use_id: c.id,
+          content: res.content,
+          ...(res.isError ? { is_error: true } : {}),
+        });
+      }
+      messages.push({ role: "user", content: results });
+    }
+    throw new Error(`${base.origin?.label} did not end in 16 turns`);
+  };
+  /** A file a criterion names, by this test's own pattern (a technology's name is none). */
+  const NAMED_FILE =
+    /(?:^|[\s(`'"])((?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.[a-z][a-z0-9]{0,4})(?=$|[\s),;:'"`]|\.(?:\s|$))/gi;
+  const namedIn = (text: string) =>
+    [...text.matchAll(NAMED_FILE)]
+      .map((m) => m[1] as string)
+      .filter((f) => !/^(e\.g|i\.e)\./i.test(f) && !/^[A-Z][A-Za-z0-9]*\.js$/.test(f));
+  const write = (dir: string, files: Record<string, string>) => {
+    for (const [path, content] of Object.entries(files)) {
+      const abs = join(dir, ...path.split("/"));
+      mkdirSync(join(abs, ".."), { recursive: true });
+      writeFileSync(abs, content);
+    }
+  };
+  const OK = "accepted in its first run; every file its criteria name is in its folder";
+
+  it.each(PLANS)("%s", async (_name, plan, opts) => {
+    const tasks = planned(plan, opts);
+    expect(tasks.length).toBeGreaterThan(0);
+    const keyOf = (t: (typeof tasks)[number]) => t.key ?? t.title;
+    const byKey = new Map(tasks.map((t) => [keyOf(t), t]));
+    const order: typeof tasks = [];
+    while (order.length < tasks.length) {
+      const next = tasks.find(
+        (t) =>
+          !order.includes(t) &&
+          t.dependsOn.every((d) => !byKey.has(d) || order.some((o) => keyOf(o) === d)),
+      );
+      if (!next) throw new Error("the plan's dependencies make a loop");
+      order.push(next);
+    }
+    const dependencies = (key: string, seen = new Set<string>()): Set<string> => {
+      for (const d of byKey.get(key)?.dependsOn ?? [])
+        if (!seen.has(d)) {
+          seen.add(d);
+          dependencies(d, seen);
+        }
+      return seen;
+    };
+    const { p } = player();
+    const made = new Map<string, Record<string, string>>();
+    const seen: string[] = [];
+    const want: string[] = [];
+    for (const t of order) {
+      const key = keyOf(t);
+      // The person answers their own task in the Inbox; it leaves no file.
+      if (t.specialist === "person") {
+        made.set(key, {});
+        continue;
+      }
+      const dir = mkdtempSync(join(tmpdir(), "fr-c10-"));
+      write(dir, MAIN);
+      const deps = dependencies(key);
+      for (const o of order) if (deps.has(keyOf(o))) write(dir, made.get(keyOf(o)) ?? {});
+      const specialist = t.specialist ?? "coder";
+      const worker = entry(specialist);
+      const runId = `run-${key}`;
+      const brief = renderBrief(
+        validateBrief({
+          goal: `${t.title}: ${t.outcome}`,
+          contextLinks: [`task:${key}`],
+          constraints: [
+            "Stay inside the worktree and the allowed tools.",
+            "Report evidence (commands and output), not claims.",
+            HOW_WORK_IS_CHECKED,
+            TESTS_FOR_BEHAVIOUR,
+            LESSONS_CONSTRAINT,
+          ],
+          acceptanceCriteria: t.acceptanceCriteria,
+          budgetUsdMicro: 1_000_000,
+          riskTier: 1,
+          specialist,
+          skills: [],
+        }),
+      );
+      const run = await drive(
+        p,
+        {
+          model: "stand-in",
+          system: worker.prompt,
+          tools: worker.tools.map(tool),
+          max_tokens: 8000,
+          origin: { label: `${specialist} on ${t.title}`, sessionId: "s1", runId },
+        },
+        brief,
+        toolsIn(dir, runId, worker.tools),
+      );
+      const changed = [
+        ...new Set(
+          run.calls
+            .filter((c) => c.name === "write_file" && !c.isError)
+            .map((c) => String(c.input.path)),
+        ),
+      ];
+      made.set(
+        key,
+        Object.fromEntries(
+          changed.map((f) => [f, readFileSync(join(dir, ...f.split("/")), "utf8")]),
+        ),
+      );
+      const reviewId = `review-${key}`;
+      const evidence = renderEvidence({
+        subject: { kind: "task", taskId: key },
+        tier: 1,
+        evidence: {
+          brief: `${t.title}: ${t.outcome}`,
+          acceptanceCriteria: t.acceptanceCriteria,
+          changedFiles: changed,
+          finalReport: run.last.text,
+          projectFiles: projectFileList(dir),
+        },
+      }).text;
+      const review = await drive(
+        p,
+        {
+          model: "stand-in",
+          system: "critic prompt\n\n## Returning the review",
+          tools: ["submit_review", "read_file", "list_dir"].map(tool),
+          max_tokens: 8192,
+          origin: { label: `critic tier 1 on task ${key}`, sessionId: "s1", runId: reviewId },
+        },
+        evidence,
+        toolsIn(dir, reviewId, ["read_file", "list_dir"]),
+      );
+      const verdict = SubmitReviewSchema.parse(
+        review.calls.find((c) => c.name === "submit_review")?.input,
+      );
+      const there = new Set(projectFileList(dir));
+      const absent = [...new Set(t.acceptanceCriteria.flatMap(namedIn))].filter(
+        (f) => !there.has(f),
+      );
+      seen.push(
+        `"${t.title}": ${verdict.verdict === "accept" ? "accepted in its first run" : `sent back (${verdict.summary})`}; ${absent.length ? `its criteria name ${absent.join(", ")}, which its folder does not hold` : "every file its criteria name is in its folder"}`,
+      );
+      want.push(`"${t.title}": ${OK}`);
+    }
+    expect(seen).toEqual(want);
   });
 });
