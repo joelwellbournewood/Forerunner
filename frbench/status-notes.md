@@ -1412,3 +1412,12 @@ Plan backup pushed 9bf3344f (check-in 141).
 
 ## 11:37 UTC (check-in 149)
 - Usage 8% (11:35). Part (1) of check-in 149 was already done at 11:10 (fix-up saved, routed, check launched, branch backed up). The independent check wf_f73fdf7e-3e3 has its two lenses running (B1 split, B2 injection); merge waits for its pass. Regressions investigation wf_5278c914-859: 3 traces done, verifying.
+
+## 11:50 UTC
+- Independent fix-up check wf_f73fdf7e-3e3: PASS (both lenses; named tests fail on 7fd4024d for the right reason; guard-mutation probe shows each SK-36 case catches its guard's removal). Saved /tmp/frbench/runW8-SK-fixupcheck-skills-agents.json. Its notes routed to sk-carried-rest (tag "(skills-agents fix)", CHECK list): W8j-skchk-pushtoken (never cut: security rule without its test), -splitother, -nowline, -guidesplit, -reportdir. sk-carried-rest 119 items, 23 never cut. md5 3cafa9b9 / 389c0fd9.
+- Merge launched: wf_c63e8159-977 (task wte14ixgb), fix/skills-agents 96351a35 onto 0e86b11e. Main checkout is the merge's: do not touch it.
+
+## 12:20 UTC (check-in 150)
+- Merge wf_c63e8159-977: merge commit 9cc1aee7 made in the main checkout; suites running (UI vitest at 12:18). Not pushed yet.
+- Regressions investigation wf_5278c914-859: 3 traces verified (all upheld): retrylogcost = never fully fixed (pause-only fix by design; critic-retry and couldNot halves never covered; no live re-check); goaheadfloor = never fully fixed (second cause split off as optional sketch (3), put in not_done; tests flat pricing short history; no live re-check); factdates = never fixed (date half of L4-chat-101 never built; test's date typed by the scripted reply; no live re-check because the key was refused until 6 Dec). None "came back". Sweep: 3 more findings match earlier items closed as fixed (absentwords + duplicate 8 <- L4-chat-101; openoffered <- L4-chat-104); its skeptic still running.
+- Usage: last reading 8% at 11:35.
