@@ -1,0 +1,14 @@
+
+> forerunner@1.0.4 test:integration /tmp/frbench/wt-sk-stopfix
+> vitest run --project integration
+
+
+ RUN  v4.1.12 /tmp/frbench/wt-sk-stopfix
+
+
+ Test Files  5 passed | 7 skipped (12)
+      Tests  30 passed | 94 skipped (124)
+   Start at  13:40:07
+   Duration  47.90s (transform 6.18s, setup 138ms, import 20.15s, tests 26.14s, environment 1ms)
+
+exit 0

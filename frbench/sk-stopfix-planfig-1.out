@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/frbench/wt-sk-stopfix/apps/ui
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 669 skipped (670)
+   Start at  13:10:00
+   Duration  14.85s (transform 8.52s, setup 180ms, import 11.02s, tests 3.39s, environment 0ms)
+
