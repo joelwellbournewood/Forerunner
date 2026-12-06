@@ -1,1 +1,2 @@
 tsc exit=0 17:07:09
+alone core exit=0 wall=84.480102742 end 17:34:43

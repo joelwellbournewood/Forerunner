@@ -1523,3 +1523,18 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Stop fix wf_be90143c-5ea: fix:split still running (started 15:52). Worktree shows real-daemon.test.ts removed, a harness plus 11 files (budgets, core, github-waits, merge, quit, repository, sessions, skills, start-check, takeout, tasks), and references updated in about 60 files. event-lines.ts change is only a comment's file name (checked).
 - Usage: no newer reading found in the event pages read; last known 17% at 16:20.
 - 17:12: dashboard v310. backup-157 started. Check-in 158 at 17:52 (trig_01JJR3UyHondbut6GhgHaBBT).
+
+## 17:40 UTC (sc10 merged)
+- (between 17:12 and 17:30) wf_cd7781e3-0f8 returned: check verdict pass, no blocking findings, no fix-up needed. Saved /tmp/frbench/runW8-SK-sc10-final.json.
+- My own check: diff is testenv plans.ts, guard test, scenario 10 assertion, testing.md, bench README only; no product code; no timeout or wait change (the 60 s wait is unchanged); red-first shown by fixer and by checker on its own base worktree.
+- Merged fix/sc10-standin as f03eb14e (signed). Narrowed the two doc sentences that said every stand-in plan meets its criteria (checker's non-blocking 1) in e0870115 (signed). docs-check ok, link-check ok, secret scan 0/0/0. Pushed ed339813..e0870115 at 17:39.
+- CI 47680396403 and Desktop 47680396503 queued for e0870115; background watcher bnyocqpuj.
+- Routed with /tmp/frbench/route-sc10-notes.cjs (idempotent, md5 same on second run; backups in /tmp/frbench/bak/*.before-sc10notes.json): W8j-sc10-twopeople (major, check first) after W8j-skag-phoneplan; W8j-sc10-standingaps and W8j-sc10-sessionengine (tests) at the tail. sk-carried-rest now 122 items (23 never cut, 15 major). Fix note order line 5 updated (v2 kept as .md.v2). Routing re-run order now ends ... route-live-early.cjs, route-sc10-notes.cjs.
+- 17:40: removed the stopped sc10 benches (about 175 MB) and worktree wt-sc10. Dashboard v311. backup-157: backup: pushed da00bfa5e6e0048e578f025224b3a4beaa9bee22
+- 17:41: corrected dashboard footer time 17:48 -> 17:40 (v312) and routing decision time 17:45 -> 17:40 (real clock 17:40).
+
+## 17:52 UTC (check-in 158)
+- (1) sc10: done before this check-in (merged f03eb14e, docs e0870115, pushed 17:39). CI 47680396403 and Desktop 47680396503 running: tauri build ubuntu, gitleaks, audit, sandbox, full-review done green; check, unit, UI and app tests on both platforms and the Windows tauri build still running.
+- (2) Stop fix wf_be90143c-5ea still in fix:split. The agent is active (last write 17:46): it is taking baseline timings, base UI suite run 3 in /tmp/frbench/wt-split-base (about 23 min per run), before its after-split runs.
+- Usage: no newer reading in the latest event page; last known 17% at 16:20.
+- 17:53: dashboard v313. backup-158 started. Check-in 159 at 18:33 (trig_01VQNqybZtvi8M7tN4T9hXMw).

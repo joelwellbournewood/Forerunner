@@ -106,7 +106,7 @@ Order:
 2. Money: askcardchf, modelcallcap, usd50row, leftcent with budgetround (one helper and one ADR 0008 amendment), speclimitchf, oversizerate with roomdrift (both change oversizedView in packages/runtime/src/daemon/oversize-view.ts, where room is priced back from USD at :46; roomdrift stays a minor item), planbudget, webplancost with approvalsplan.
 3. Security and privacy: pushtoken, importtoken, httptokentest, errorlinesecret.
 4. False sentences: splitoutcome, sessionpagerun, guidehome, macosuentry, updatesempty, changedfiles, badname, and anything the stop fix left of firstfail.
-5. The major items: wincopy, phonecontinue, mergehang, pillflake, ulogids, skillreadwait, phoneplan.
+5. The major items: wincopy, phonecontinue, mergehang, pillflake, ulogids, skillreadwait, phoneplan, then sc10-twopeople (check first: find which commit broke each of the two journey steps and whether the cause is the journey or the app; a cause in the app gets its failing-first case where Bob looks and is fixed here).
 6. The rest in the listed order.
 Say which items were reached. The session lead runs a continuation for those not reached.
 

@@ -1,0 +1,1536 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-core.test.ts",
+  "duration": 73542.238306,
+  "collectDuration": 9192.058831999999,
+  "setupDuration": 287.05609799999996,
+  "environmentLoad": 0.08146500000000856,
+  "prepareDuration": 3.818360999999996,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon",
+    "duration": 4274.925528,
+    "startTime": 1796578409064,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon > answers every screen's read call in the shape the screen parses",
+      "duration": 197.04021399999874,
+      "startTime": 1796578409257,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > start session: answers with the session it started, which the dialog opens (U-003)",
+      "duration": 714.4965479999992,
+      "startTime": 1796578409455,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > start session with a note: the session keeps it for every task's brief (design §4.6)",
+      "duration": 692.1016349999991,
+      "startTime": 1796578410169,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > next-session queue: add, list and dismiss (U-004)",
+      "duration": 6.888074000000415,
+      "startTime": 1796578410861,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > tasks: each task says what stops its runs, its budget or its specialist's limit (U-042)",
+      "duration": 22.56276600000092,
+      "startTime": 1796578410868,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > create a repository: the card names the project's repos, and without a GitHub token the command says what to do (U-037)",
+      "duration": 12.343418999998903,
+      "startTime": 1796578410891,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > docs: lists the standard doc set and reads one (U-005)",
+      "duration": 5.077586999999767,
+      "startTime": 1796578410903,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > files: the project's folder and what the work wrote, one file's text, nothing outside it; Docs opens a decision record (design §3.10)",
+      "duration": 15.253488999998808,
+      "startTime": 1796578410908,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > rename the agent: Settings' call renames the principal and /me and /agents follow (U-025)",
+      "duration": 4.181327000000238,
+      "startTime": 1796578410924,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > data import: imports a folder through the daemon's import (U-006)",
+      "duration": 11.000084999999672,
+      "startTime": 1796578410928,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > stop session: answers with the session, and Stop all set before stays in force (U-032)",
+      "duration": 42.940889999999854,
+      "startTime": 1796578410939,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > stop on a session nothing runs (a dead daemon's): it ends, its task is ready, the next Start works (design §4.10)",
+      "duration": 1270.3762079999997,
+      "startTime": 1796578410982,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > start check: what runs and what follows, why nothing would, the default budget, the month left (design §3.6)",
+      "duration": 41.9728070000001,
+      "startTime": 1796578412252,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > stop after this task on a session nothing runs: it ends at once, as asked (design §3.7)",
+      "duration": 2.4675810000007914,
+      "startTime": 1796578412294,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > dependencies: refused when unknown, changed by title from the Tasks tab, named by the start check (U-040)",
+      "duration": 34.65232499999911,
+      "startTime": 1796578412297,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Tasks tab: rows in run order with their status in words; Waiting for a task and for Docker (design §2, §3.5)",
+      "duration": 40.55547999999908,
+      "startTime": 1796578412331,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Tasks tab actions: Pause makes no card and no 'needs you'; Resume; every action has its Undo (design §3.5)",
+      "duration": 47.146161000000575,
+      "startTime": 1796578412372,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Tasks tab: Cancel names what waits on it; Reopen and Redo bring tasks back; Edit lowers the review level (U-080, design §3.5)",
+      "duration": 54.40436199999931,
+      "startTime": 1796578412419,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Tasks tab: Go ahead without on a task waiting for answers withdraws its card with a line (design §3.8)",
+      "duration": 27.358721000000514,
+      "startTime": 1796578412473,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Tasks tab: Cancel and Try again withdraw a task's card; Undo brings the card back and the task as it was (design §3.5, §3.8)",
+      "duration": 67.82419699999991,
+      "startTime": 1796578412501,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > priority: New task's level comes back as the word; an old row's number reads as its level, highest first (U-041)",
+      "duration": 19.913142999999764,
+      "startTime": 1796578412569,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > extensions: Approve or Deny in the panel takes the card out of the Inbox (U-030)",
+      "duration": 32.87267400000019,
+      "startTime": 1796578412589,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > extensions: Add on a built-in entry is confirmed in the panel on this PC's device, with no Inbox card; Cancel adds nothing (U-026)",
+      "duration": 24.144514999999956,
+      "startTime": 1796578412622,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > extensions: the agent's email row is read-only and points to the Email page; email is no catalog entry (U-075)",
+      "duration": 6.045994999998584,
+      "startTime": 1796578412646,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > project card: only a card is 'needs you' (a task an agent left without one wants attention); its card makes it blocked and names it; a person's Pause is neither (U-071, design §2, §3.8)",
+      "duration": 58.22670300000027,
+      "startTime": 1796578412652,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > project status sentence: Ready to continue, Waiting for you, Done with the folder, and the Overview's Next (design §2, §3.4)",
+      "duration": 61.98813700000028,
+      "startTime": 1796578412710,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > an Undo on the Changes page that brings a card back tells the header (inbox.changed), so its count is true at once",
+      "duration": 27.945330000000467,
+      "startTime": 1796578412772,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > answers that came after their task had finished say so and offer Redo with these answers, whose next brief reads them (design §3.8)",
+      "duration": 30.889429000000746,
+      "startTime": 1796578412800,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > New task with 'Me: ask me in the Inbox' is a question card at once, and no session runs it (design §3.5, §3.8)",
+      "duration": 46.520830999999816,
+      "startTime": 1796578412831,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > the Inbox does not echo the person: Tasks tab moves, chat commands and project switches add no Update (design §3.8, §5.11)",
+      "duration": 60.075307999999495,
+      "startTime": 1796578412877,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > setup: a human the daemon named with its placeholder gets an empty name field, not 'me' (U-077)",
+      "duration": 1.9155970000010711,
+      "startTime": 1796578412937,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Settings → Basics → Your name: the setup assistant's profile route renames you, and /me says so (design §6)",
+      "duration": 9.31981900000028,
+      "startTime": 1796578412939,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > start session under Stop all: 409 with what to do, not a server error (U-077)",
+      "duration": 19.077499999999418,
+      "startTime": 1796578412949,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > a task only the person can do: its questions are in the Inbox and the form's answers close it (U-022)",
+      "duration": 102.34471399999893,
+      "startTime": 1796578412968,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > a failed plan from the brief: the project page reads why, and Retry drafts it again (U-046)",
+      "duration": 41.24042499999996,
+      "startTime": 1796578413070,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > every Inbox card names its task beside its project (U-073)",
+      "duration": 13.037428999999975,
+      "startTime": 1796578413112,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > answering a request: an answer that is none of a card's options is refused with them, the card stays (U-034)",
+      "duration": 22.320388999998613,
+      "startTime": 1796578413125,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Settings -> Devices without a state service: what pairing needs, for the plain steps (U-055)",
+      "duration": 2.860297000001083,
+      "startTime": 1796578413147,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > secrets typed in the app: a mailbox password and a voice key stored by name, never sent back (U-054)",
+      "duration": 6.221816999999646,
+      "startTime": 1796578413150,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Settings' subscription allowance: CHF in, USD stored, read back in CHF (U-052)",
+      "duration": 7.857206000000588,
+      "startTime": 1796578413156,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Settings' Claude order: the credentials in order, an order posted is stored as the policy it maps onto and in Changes (U-078; d1109-cred-screens CS-2)",
+      "duration": 26.15902300000016,
+      "startTime": 1796578413164,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > setup's GitHub check: the repositories the token reaches, with their access and warnings (U-051)",
+      "duration": 6.743246999998519,
+      "startTime": 1796578413190,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > one active project: the header's switch is /me's, a project's Chat tab wins for its turn (U-056)",
+      "duration": 18.260441000000355,
+      "startTime": 1796578413197,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > a project created in the app starts at the default autonomy (U-058)",
+      "duration": 34.34468899999956,
+      "startTime": 1796578413215,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > undo of a lowered monthly cap waits for this PC; Changes logs it as ui (U-057, U-061)",
+      "duration": 20.374259999998685,
+      "startTime": 1796578413250,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > a task move is logged with Undo; an undo that cannot work says why (U-061)",
+      "duration": 50.66094900000098,
+      "startTime": 1796578413270,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon > Settings lists every setting with a label; the model rows say what runs; the allowlist saves (U-059, U-060)",
+      "duration": 15.193782999998803,
+      "startTime": 1796578413321,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: Settings → Sandbox (Docker) (U-079)",
+    "duration": 131.98355599999923,
+    "startTime": 1796578413339,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Settings → Sandbox (Docker) (U-079) > the card's status, the Start dialog's waiting task, Download with its progress, Check again",
+      "duration": 61.35438299999987,
+      "startTime": 1796578413407,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon without a Claude key (U-047)",
+    "duration": 173.56392799999958,
+    "startTime": 1796578413471,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon without a Claude key (U-047) > Chat runs a command that needs no model, and names the setup assistant for any other line",
+      "duration": 54.06060400000024,
+      "startTime": 1796578413563,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon without a Claude key (U-047) > /me says no provider is in force, which the header's no-key bar reads (design §3.1)",
+      "duration": 0.9300039999998262,
+      "startTime": 1796578413617,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon without a Claude key (U-047) > a brief without Claude: the project's card says planning failed in one short sentence with Connect Claude, and the screens hear it",
+      "duration": 10.441122000000178,
+      "startTime": 1796578413618,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon without a Claude key (U-047) > the Start dialog's check says Claude is not connected, with the button that fixes it (design §3.6)",
+      "duration": 13.255839999999807,
+      "startTime": 1796578413629,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "a project name another project has (wave 1 handoff)",
+    "duration": 86.66340200000013,
+    "startTime": 1796578413645,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "a project name another project has (wave 1 handoff) > POST /projects answers a sentence with a stable code, not a 500, and writes nothing",
+      "duration": 86.59622499999932,
+      "startTime": 1796578413645,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: research on an API key reads the web (ADR 0107)",
+    "duration": 1315.9487929999996,
+    "startTime": 1796578413731,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: research on an API key reads the web (ADR 0107) > a researcher task fetches the page, writes docs/research.md citing it, and the critic is shown the page",
+      "duration": 539.0808969999998,
+      "startTime": 1796578413802,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: research on an API key reads the web (ADR 0107) > 'Web pages research may read' ('sites'): PUT's old block list becomes the one never list, settings.set changes the next page read, and the Overview carries the line",
+      "duration": 305.04148200000054,
+      "startTime": 1796578414341,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: research on an API key reads the web (ADR 0107) > an install without web access says so for the researcher, and its task still runs from the project's files",
+      "duration": 399.906590999999,
+      "startTime": 1796578414646,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon without a Claude key: the ready line (phase E, screens)",
+    "duration": 80.64870900000096,
+    "startTime": 1796578415047,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon without a Claude key: the ready line (phase E, screens) > GET /projects: a project with a ready task reads 'Claude is not connected' with Connect Claude, the Start dialog's blocker (later #62)",
+      "duration": 19.484958000000915,
+      "startTime": 1796578415106,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: research on a Claude subscription alone reads pages too ('sites', was C-64)",
+    "duration": 178.48502799999915,
+    "startTime": 1796578415128,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: research on a Claude subscription alone reads pages too ('sites', was C-64) > a subscription and no API key: the researcher and the science-evaluator read pages there, so the screens say nothing is missing",
+      "duration": 79.2472230000003,
+      "startTime": 1796578415128,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: research on a Claude subscription alone reads pages too ('sites', was C-64) > with an API key saved beside it, research reads pages there: no limitation (where it runs is the chooser's, below)",
+      "duration": 99.10413999999946,
+      "startTime": 1796578415207,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: the credential chooser says where each task runs and why (U-078)",
+    "duration": 331.6957140000013,
+    "startTime": 1796578415307,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: the credential chooser says where each task runs and why (U-078) > both credentials, the subscription first: the plan card, New task and Settings say the same words",
+      "duration": 172.75484900000083,
+      "startTime": 1796578415307,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the credential chooser says where each task runs and why (U-078) > a plan naming a specialist this install does not have: the card says the task will wait (C-68)",
+      "duration": 88.13632300000063,
+      "startTime": 1796578415479,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the credential chooser says where each task runs and why (U-078) > no credential saved while the daemon answers with the model it was started with: Settings is told so",
+      "duration": 70.58974200000011,
+      "startTime": 1796578415568,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078)",
+    "duration": 3578.3138260000014,
+    "startTime": 1796578415638,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078) > under the default 'Wait': the tasks wait (none on the API key), the screens say until when, and the start at the reset runs them",
+      "duration": 690.9760019999976,
+      "startTime": 1796578415638,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078) > S-10: the person's session that waited goes on once at the reset unless Cancel (POST /projects/:id/continuation/cancel) dropped it",
+      "duration": 336.36725099999967,
+      "startTime": 1796578416329,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078) > S-10: Continue on an ended session (POST /sessions with continues) goes on with the rest of its budget, and is refused in words when none is left",
+      "duration": 564.0083090000007,
+      "startTime": 1796578416666,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078) > Settings' 'Use the other one' is stored after a yes, and the stopped task goes on at once on the API key",
+      "duration": 531.4408029999977,
+      "startTime": 1796578417230,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078) > a refused Claude sign-in under the default 'Wait': the task waits for a new sign-in (nothing on the API key); under 'use the other one' the card says the API key costs money (U-078)",
+      "duration": 505.86350200000015,
+      "startTime": 1796578417761,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078) > a refused API key: one card with where to save a new one, planning and tasks wait (none failed), Settings says Refused, and the key saved in the setup assistant starts both by itself",
+      "duration": 949.3208630000008,
+      "startTime": 1796578418267,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: research searches the web on the API key ('web-search')",
+    "duration": 451.6559729999972,
+    "startTime": 1796578419217,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: research searches the web on the API key ('web-search') > a researcher task searches, opens two of the three results, writes its notes citing only those, and the review is told which it never opened",
+      "duration": 450.96596299999874,
+      "startTime": 1796578419217,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "leftovers7-web: the Start check names a credential wait (R-startcred)",
+    "duration": 352.3569510000016,
+    "startTime": 1796578419669,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "leftovers7-web: the Start check names a credential wait (R-startcred) > with the only key refused and two ready tasks, start-check says they wait for a new key, with where to save one",
+      "duration": 352.2568960000026,
+      "startTime": 1796578419669,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "leftovers7-web: the Inbox reads the credentials once per request (R-inboxperf)",
+    "duration": 101.93712999999843,
+    "startTime": 1796578420021,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "leftovers7-web: the Inbox reads the credentials once per request (R-inboxperf) > a plan card with five tasks: GET /inbox asks the vault at most once per source",
+      "duration": 101.83174000000145,
+      "startTime": 1796578420021,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "leftovers7-tailrun, wave 13",
+    "duration": 451.10440599999856,
+    "startTime": 1796578420123,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "leftovers7-tailrun, wave 13 > TR-2: looking at the Start check while the only key rests records nothing; Start keeps the wait and that work starts at the reset (d1109-starts-engine S-10: the Start itself is kept, 'Start at 09:30')",
+      "duration": 179.17244500000015,
+      "startTime": 1796578420123,
+      "state": "pass"
+     },
+     {
+      "name": "leftovers7-tailrun, wave 13 > TR-11: New task's runs-on line for words that need the owner's decision is the API key's, before Create",
+      "duration": 129.18385900000067,
+      "startTime": 1796578420302,
+      "state": "pass"
+     },
+     {
+      "name": "leftovers7-tailrun, wave 13 > TR-12: while a planning call holds the agent the Start check says so; a Start queues behind it",
+      "duration": 142.5102259999985,
+      "startTime": 1796578420431,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "polish-words, wave 13",
+    "duration": 1442.8924670000015,
+    "startTime": 1796578420574,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "polish-words, wave 13 > a finished folder project's line is 'Done: all N tasks.' with no path; Open your files opens Files (later #53, #54)",
+      "duration": 19.664507000001322,
+      "startTime": 1796578420651,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > a finished repository project says how many pull requests wait for the Merge and how many were taken out (C-58)",
+      "duration": 16.58188599999994,
+      "startTime": 1796578420670,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > Answer opens the oldest card; two cards of different kinds are named by kind, not '2 questions' (later #55, L-13a)",
+      "duration": 27.880418000000645,
+      "startTime": 1796578420687,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > a task waiting on its sign-off reads 'Needs your sign-off' with its card's own choices; the card is unchanged (C-21, L-9)",
+      "duration": 24.16880200000014,
+      "startTime": 1796578420715,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > an accepted info note shows no 'To fix' line (L-13e)",
+      "duration": 15.927373000002262,
+      "startTime": 1796578420739,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > the Tasks screen names a specialist as the session log and the cards do (later #74)",
+      "duration": 0.4602610000001732,
+      "startTime": 1796578420755,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > Costs name the specialist as the log does, and a model's accepted runs compare with its work runs (later #91)",
+      "duration": 353.0382709999976,
+      "startTime": 1796578420756,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > a session's page stops saying '1 task needs you' once the person answered its card (L-21)",
+      "duration": 880.4309429999994,
+      "startTime": 1796578421109,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13 > a pull request that conflicts reads 'Accepted · conflicts with <base>' with what to do, never 'waiting for you to merge'; the done line counts what Merge can merge (W14-5)",
+      "duration": 25.40129099999831,
+      "startTime": 1796578421989,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "polish-screens, wave 13",
+    "duration": 216.14365799999723,
+    "startTime": 1796578422017,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "polish-screens, wave 13 > opening a project (the reads its page makes) writes nothing to GET /changes (later #61)",
+      "duration": 44.139429999999265,
+      "startTime": 1796578422094,
+      "state": "pass"
+     },
+     {
+      "name": "polish-screens, wave 13 > a fresh install's monthly cap reads CHF 150.00 through GET /settings (later #28)",
+      "duration": 11.352513000001636,
+      "startTime": 1796578422138,
+      "state": "pass"
+     },
+     {
+      "name": "polish-screens, wave 13 > budget.set with 0 on a project is no budget; GET /settings and the sentence say so (later #43)",
+      "duration": 22.258051000000705,
+      "startTime": 1796578422149,
+      "state": "pass"
+     },
+     {
+      "name": "polish-screens, wave 13 > a settings.set merge_mode card: its value is the label, what it means is the Inbox card's body (P7-10)",
+      "duration": 19.98769700000048,
+      "startTime": 1796578422172,
+      "state": "pass"
+     },
+     {
+      "name": "polish-screens, wave 13 > GET start-check says what runs before a task left out for the budget (C-45)",
+      "duration": 40.066155000000435,
+      "startTime": 1796578422192,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-tail, wave 15 run B: run A's owed route cases (W15B-08: W15-55, W15-68)",
+    "duration": 125.26829200000066,
+    "startTime": 1796578422233,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-tail, wave 15 run B: run A's owed route cases (W15B-08: W15-55, W15-68) > GET /projects/:id/tasks: a closed pull request, a rebuild conflict and a merge GitHub did not answer each have their own label and the record's sentence, never 'waiting for you to merge'",
+      "duration": 125.16142799999943,
+      "startTime": 1796578422233,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-words, wave 15 run B",
+    "duration": 3041.134513000001,
+    "startTime": 1796578422358,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-words, wave 15 run B > W15B-10: a session that paused two tasks at their budget reads 'Ended: 2 paused', also after a restart",
+      "duration": 649.1428830000004,
+      "startTime": 1796578422358,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > W15-56: a task paused before it wrote anything promises no set-aside > its row, drawer and Inbox card say Drops it., never 'its work so far is kept' or 'set aside'; a paused task that wrote files keeps the set-aside line",
+      "duration": 728.9089679999997,
+      "startTime": 1796578423094,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > words read from the store as it is (no session) > W15B-12: the Done line counts a folder wait and a closed pull request as needing you, never as waiting to be merged",
+      "duration": 31.651841999999306,
+      "startTime": 1796578423932,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > words read from the store as it is (no session) > W15B-11: the head-moved card's title says what happened and its words name where each way out is; the row's Redo takes it away",
+      "duration": 26.605885000000853,
+      "startTime": 1796578423964,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > the only API key rests and no Start kept its wait (W15-66, W15-65, W15-67) > New task's runs-on line, the Start check and the project's line say the wait and what Start does, also after a restart",
+      "duration": 311.2615389999992,
+      "startTime": 1796578423992,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > W15B-16: the daemon's budget and yes/no sentences, as the fake says them > a session budget of 0 is refused with CHF 0.00 and what to do; the month and the session read as the fake's",
+      "duration": 20.006172999997943,
+      "startTime": 1796578424379,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > W15B-16: the daemon's budget and yes/no sentences, as the fake says them > Opus fast mode reads from off to on, and its undo asks to put it back to on",
+      "duration": 16.499598999998852,
+      "startTime": 1796578424399,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > W15B-14: after the waiting review's verdict, while its session ends, the session page, the drawer and the header say no task runs",
+      "duration": 577.9971070000029,
+      "startTime": 1796578424417,
+      "state": "pass"
+     },
+     {
+      "name": "w15-words, wave 15 run B > W15B-79: a specialist that asked reads 'has questions for you' in the session log (the executor's sentence, as it is)",
+      "duration": 404.0867590000016,
+      "startTime": 1796578424995,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-cred-engine, run C",
+    "duration": 963.1763510000019,
+    "startTime": 1796578425400,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-cred-engine, run C > CE-7, CE-13: 'Subscription first, then ask me' set with a yes; one ask card per stop; Use API key, as the card shows it, runs the waiting work on the key",
+      "duration": 963.0561809999999,
+      "startTime": 1796578425400,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-cred-screens, run C",
+    "duration": 7179.144168999999,
+    "startTime": 1796578426363,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-cred-screens, run C > CS-1: GET /settings/credential-policy answers the fake's shape; the default is shown as used until you pick; picking it stores it with no yes; a widening asks first; composed again, the same preset is selected",
+      "duration": 248.24936100000195,
+      "startTime": 1796578426363,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-1: an earlier API-key-first order reads as its preset (use_other) or as 'your earlier choice' (wait), with no new change",
+      "duration": 108.99704300000303,
+      "startTime": 1796578426611,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-1: with a yes standing the now line names it; Stop using it ends the grant and the next pick waits; the grant survives a restart until then",
+      "duration": 193.43345000000045,
+      "startTime": 1796578426720,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-2: POST /settings/billing-order still answers and is stored as the policy the order maps onto (the rule kept), in Changes",
+      "duration": 116.97186599999986,
+      "startTime": 1796578426914,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-3: one line under the plan per preset, none with one credential; under 'then API key' with the subscription out, the run-out line",
+      "duration": 337.4269869999989,
+      "startTime": 1796578427031,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-3, C3-left-9: under 'wait' with the subscription out, 'Start at 11:40' first; it keeps one person start (no key request), also after a restart",
+      "duration": 298.7027730000009,
+      "startTime": 1796578427368,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-3: under 'ask', the session that ended to wait goes on now with Use API key: its line, the grant by the person's start, the card closed with its Done line; composed again the key still serves until 11:40",
+      "duration": 1606.419049,
+      "startTime": 1796578427667,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-4: the plan card's foot line says what happens if the first choice runs out, its run-out form while it is out, and follows a preset change without a restart",
+      "duration": 216.6760600000016,
+      "startTime": 1796578429274,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > w8-l4-leftovers, wave 8: the plan card's foot line under 'API key first, then subscription' (L4i-left-32) > says the work waits for the key when only it can do the plan's tasks",
+      "duration": 206.07060900000215,
+      "startTime": 1796578429491,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > w8-l4-leftovers-chat, wave 8: both foot lines under 'API key first, then subscription', each on a plan pinned to it (W8b-left-9 a) > a plan with a writer's task and a coder's task: the subscription does the writer's work meanwhile, and the line names the tasks that wait for the key",
+      "duration": 200.5811640000029,
+      "startTime": 1796578429697,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > w8-l4-leftovers-chat, wave 8: both foot lines under 'API key first, then subscription', each on a plan pinned to it (W8b-left-9 a) > a plan of code tasks only: the work waits for the key",
+      "duration": 178.40604800000074,
+      "startTime": 1796578429898,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-4, CS-10: under 'then API key' with the subscription out, no task's line says it waits; under 'then wait' it does",
+      "duration": 200.34778500000175,
+      "startTime": 1796578430076,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-8: POST /chat's hold reply carries Use API key; the one-off flag answers that question on the key with its note, once",
+      "duration": 248.85419500000353,
+      "startTime": 1796578430277,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-9: GET /costs carries By credential: the key's CHF, the subscription's estimate and share, adding up to the total",
+      "duration": 136.30797299999904,
+      "startTime": 1796578430526,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > C4b-left-5: GET /projects/:id/start-check names a task whose own budget may leave too little for its review; a roomy one is not named",
+      "duration": 202.91350199999943,
+      "startTime": 1796578430662,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-3: no Use API key while the key is refused or the month's cap has no room; Use API key with a budget above what is left this month is refused and writes no yes",
+      "duration": 338.40555099999983,
+      "startTime": 1796578430865,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-7: GET /running shows the waiting session under 'ask' with Answer opening the card and Cancel; GET /sessions/:id's wait block says the time with Answer; the share's wait reads its time with Change the allowance",
+      "duration": 810.4407829999982,
+      "startTime": 1796578431204,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-1 (fix-up): a preset's Undo works after a restart; the section shows the earlier preset again",
+      "duration": 225.43940199999997,
+      "startTime": 1796578432014,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-3 (fix-up): under 'ask', 'Start at 11:40' is the person's Wait for this stop: one start kept and no ask card, also after a restart",
+      "duration": 356.6303429999971,
+      "startTime": 1796578432240,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-4 (fix-up): with a yes standing for the stop, no task line of the plan card says it waits; the foot line says the yes",
+      "duration": 597.5698430000048,
+      "startTime": 1796578432596,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-cred-screens, run C > CS-3 (fix-up): Use API key is offered only for a start that runs something; a start refused for nothing to run or for Stop all writes no yes",
+      "duration": 261.3369440000024,
+      "startTime": 1796578433194,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-cred-engine, run L4",
+    "duration": 2486.2539959999995,
+    "startTime": 1796578433542,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-cred-engine, run L4 > L4-creds-3: the ask card's notification says its title and its reset in the person's zone (TZ unset)",
+      "duration": 478.6099280000053,
+      "startTime": 1796578433542,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-engine, run L4 > L4-creds-3: the ask card's notification says its title and its reset in the person's zone (TZ Europe/Zurich)",
+      "duration": 491.5251250000001,
+      "startTime": 1796578434021,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-engine, run L4 > L4-creds-3: the ask card's notification says its title and its reset in the person's zone (TZ UTC)",
+      "duration": 421.01520499999606,
+      "startTime": 1796578434513,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-engine, run L4 > L4-creds-1: the share reached mid-run waits under 'then wait'; raising the allowance says the session goes on, and it does",
+      "duration": 1062.506512,
+      "startTime": 1796578434934,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-cred-screens, run L4",
+    "duration": 5806.589099999997,
+    "startTime": 1796578436028,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-15: the ask card's figure and the Start dialog's Use API key say the same, A and its follower B with their review parts; the dialog still names both",
+      "duration": 473.15236800000275,
+      "startTime": 1796578436029,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-15: the plan card's foot line under 'ask' with the subscription out says the plan's figure, its tasks' figures within the work budget",
+      "duration": 174.4423670000033,
+      "startTime": 1796578436502,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-16: a task only the resting API key can do says why it waits on GET /projects/:id/tasks, the status line and GET /running, the same after composing again",
+      "duration": 572.2138149999955,
+      "startTime": 1796578436676,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-17: key first with the key resting: the dialog's line names the key's limit and the subscription, and Start runs on the subscription",
+      "duration": 797.6468150000001,
+      "startTime": 1796578437249,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-17: key first with the key resting and work only the key can do: the dialog says only that nothing can run until the key is back",
+      "duration": 439.80069099999673,
+      "startTime": 1796578438047,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > w8-l4-leftovers, wave 8: mixed work under 'API key first, then subscription' (L4i-left-32) > names what waits for the key and gives no figure for it",
+      "duration": 273.1017310000025,
+      "startTime": 1796578438487,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-18: 'Start on 1 Apr' at the share's stop keeps the start (no session row); at the month's start exactly one session starts, after composing again",
+      "duration": 816.1400610000055,
+      "startTime": 1796578438760,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-18: the share's wait offers Change the allowance on the status line and the session page's wait block",
+      "duration": 489.6290499999959,
+      "startTime": 1796578439576,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4a-left-1/2: a refused sign-in with the session kept: POST /sessions says the dialog's sentence (400 validation); the kept wait names the step",
+      "duration": 380.8661890000003,
+      "startTime": 1796578440066,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-21: POST /sessions with nothing to run answers 400 validation with the dialog's sentence",
+      "duration": 181.81993599999987,
+      "startTime": 1796578440447,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-25: GET /costs' By credential reads 'Your API key: less than CHF 0.01' for three small rows, and no CHF 0.00 for an amount above zero",
+      "duration": 173.8995419999992,
+      "startTime": 1796578440629,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-26: under 'ask' the header names the stop and the ask; after Start at 11:40 the dialog reads when it starts, with Cancel",
+      "duration": 306.53120999999373,
+      "startTime": 1796578440803,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-19: chat's one-off Use API key answers the held question in its place: it shows once, after composing again too, and reaches the model once",
+      "duration": 293.34712600000057,
+      "startTime": 1796578441110,
+      "state": "pass"
+     },
+     {
+      "name": "l4-cred-screens, run L4 > L4-creds-19: with two held questions, the press on the newest reaches the model with no hold reply in its history, after composing again too",
+      "duration": 366.51264000000083,
+      "startTime": 1796578441403,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13)",
+    "duration": 314.4964400000026,
+    "startTime": 1796578441835,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13) > GET /setup and POST /setup/profile: the agent is 'Agent' until the person names themselves, then '<first name>'s agent' with the GitHub line, the same after a restart; a name the person gives is kept by a later name change; one the rename refuses is 400 and changes nothing",
+      "duration": 311.44170699999813,
+      "startTime": 1796578441835,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-carried-tail, wave 8",
+    "duration": 2332.375745000005,
+    "startTime": 1796578442150,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-carried-tail, wave 8 > W8d-left-20: GET /projects/:id/summary after a session whose only task waited on the access hold: Last result says what needs the person and no CHF 0.00",
+      "duration": 2290.321738999999,
+      "startTime": 1796578442150,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15)",
+    "duration": 1480.726509,
+    "startTime": 1796578444482,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15) > POST /agents/:id/rename to 'Alice', then Settings' Save of the name (POST /setup/profile {name}): the agent stays 'Alice', after a restart too; GET /setup shows 'Alice'; the same for 'Agent'",
+      "duration": 298.33987000000343,
+      "startTime": 1796578444482,
+      "state": "pass"
+     },
+     {
+      "name": "w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15) > an install from before the default name: its agent 'Alice' (no rename record) becomes '<first>'s agent' when the daemon starts, and at the next profile Save; FORERUNNER_AGENT_NAME's name is never replaced",
+      "duration": 432.8452550000002,
+      "startTime": 1796578444781,
+      "state": "pass"
+     },
+     {
+      "name": "w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15) > a fresh install whose person never named themselves (setup skipped; the account name is JSmith): the agent stays 'Agent' across restarts; the legacy 'Alice' becomes 'Agent'; a name from the profile step is kept",
+      "duration": 738.833369,
+      "startTime": 1796578445214,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-own-devices, wave 8: the refused start",
+    "duration": 227.2798630000034,
+    "startTime": 1796578445963,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-own-devices, wave 8: the refused start > the client reads the refusal from /health and meets the same sentence on the setup routes",
+      "duration": 226.96132899999793,
+      "startTime": 1796578445963,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns",
+    "duration": 311.07469599999604,
+    "startTime": 1796578446190,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses session_cap_usd_micro in words naming its command and writes nothing",
+      "duration": 34.11909300000116,
+      "startTime": 1796578446293,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses session_cap_chf_micro in words naming its command and writes nothing",
+      "duration": 26.49329299999954,
+      "startTime": 1796578446327,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses budget_chf_micro in words naming its command and writes nothing",
+      "duration": 25.793776999998954,
+      "startTime": 1796578446353,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses critic_ceiling in words naming its command and writes nothing",
+      "duration": 25.167811999999685,
+      "startTime": 1796578446379,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses start_by_itself in words naming its command and writes nothing",
+      "duration": 23.468335000005027,
+      "startTime": 1796578446405,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses handover in words naming its command and writes nothing",
+      "duration": 23.502039000006334,
+      "startTime": 1796578446428,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > refuses status_issue in words naming its command and writes nothing",
+      "duration": 24.715596000001824,
+      "startTime": 1796578446452,
+      "state": "pass"
+     },
+     {
+      "name": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns > the mirror and sandbox switches still save",
+      "duration": 22.351290999999037,
+      "startTime": 1796578446477,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16)",
+    "duration": 433.47637399999803,
+    "startTime": 1796578446502,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16) > Try again with a note on the review-failed card queues the note as the bound human's, across two restarts",
+      "duration": 428.6857600000003,
+      "startTime": 1796578446502,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24)",
+    "duration": 556.8307580000037,
+    "startTime": 1796578446935,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses intake_budget_usd_micro in words and writes nothing",
+      "duration": 49.872037000001,
+      "startTime": 1796578447101,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses members in words and writes nothing",
+      "duration": 46.181078000001435,
+      "startTime": 1796578447151,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses shared_with in words and writes nothing",
+      "duration": 45.73844899999676,
+      "startTime": 1796578447197,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses took_over in words and writes nothing",
+      "duration": 46.75306299999647,
+      "startTime": 1796578447243,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses together in words and writes nothing",
+      "duration": 39.09785399999964,
+      "startTime": 1796578447290,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses joined_from in words and writes nothing",
+      "duration": 35.659521000001405,
+      "startTime": 1796578447330,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses joined_into in words and writes nothing",
+      "duration": 35.82147000000259,
+      "startTime": 1796578447366,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses was_linked in words and writes nothing",
+      "duration": 39.15009100000316,
+      "startTime": 1796578447402,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24) > refuses removed_name in words and writes nothing",
+      "duration": 38.675945000002685,
+      "startTime": 1796578447441,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25)",
+    "duration": 1136.815171000002,
+    "startTime": 1796578447492,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25) > the second computer's new name is refused in words; the first computer's is saved",
+      "duration": 408.86391100000037,
+      "startTime": 1796578447492,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25) > her own computer from before the record, on its own store, renames her; her laptop that ran there later does not",
+      "duration": 720.6744880000042,
+      "startTime": 1796578447902,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26)",
+    "duration": 2107.359178999999,
+    "startTime": 1796578448629,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26) > the cloud runner's running session stays running on the desktop's restart, and Stop and Stop after this task say where it runs",
+      "duration": 910.4305869999953,
+      "startTime": 1796578448629,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26) > the other computer's running session stays running when this desktop starts, and Stop says it runs there",
+      "duration": 736.0943469999984,
+      "startTime": 1796578449540,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26) > a session this desktop left running when it died is still ended as interrupted",
+      "duration": 405.3794710000002,
+      "startTime": 1796578450276,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8e-left-28)",
+    "duration": 168.55462700000498,
+    "startTime": 1796578450737,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8e-left-28) > another person's agent and an unknown agent id are 403 in words; nothing starts",
+      "duration": 165.083759000001,
+      "startTime": 1796578450737,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: take-over retry refuses another person's project; an unknown project is 404 (W8e-left-29)",
+    "duration": 198.15694000000076,
+    "startTime": 1796578450905,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: take-over retry refuses another person's project; an unknown project is 404 (W8e-left-29) > another person's project is 403 and nothing is tried; an unknown project is 404 on the retry, merge, preview and close routes",
+      "duration": 195.75669000000198,
+      "startTime": 1796578450906,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: GET /health names the store compose opened (W8e-left-27)",
+    "duration": 179.05336700000043,
+    "startTime": 1796578451104,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: GET /health names the store compose opened (W8e-left-27) > with FORERUNNER_STATE_URL set and no config.json store, /health names that store",
+      "duration": 175.6206630000015,
+      "startTime": 1796578451104,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices, wave 8: the refused /health says its sentence once (W8e-left-31)",
+    "duration": 3.807503000003635,
+    "startTime": 1796578451283,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices, wave 8: the refused /health says its sentence once (W8e-left-31) > refused carries the sentence; sandbox.reason holds no copy of it",
+      "duration": 3.5405790000004345,
+      "startTime": 1796578451283,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35)",
+    "duration": 242.16813600000023,
+    "startTime": 1796578451287,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35) > window A saves a new name and zone through POST /setup/profile; window B, live on /events, reads /me again and shows both without a reload",
+      "duration": 235.10938899999746,
+      "startTime": 1796578451287,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38)",
+    "duration": 714.0923309999998,
+    "startTime": 1796578451529,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38) > GET /projects/:id, its conversation and its sessions answer 404 with the sentence, no id; the client's banner text is the sentence",
+      "duration": 187.44134900000063,
+      "startTime": 1796578451529,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38) > POST /voice/sessions for a project this computer does not have answers 404 with the sentence; for a known project it gets past that check",
+      "duration": 268.1787450000047,
+      "startTime": 1796578451717,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38) > the Data tab's routes for a project this computer does not have answer 404 with the sentence, no id",
+      "duration": 225.21852099999523,
+      "startTime": 1796578451986,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-own-devices, wave 8: a session on your other computer that is gone is never said to keep running (W8f-left-8)",
+    "duration": 826.9751099999994,
+    "startTime": 1796578452243,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-own-devices, wave 8: a session on your other computer that is gone is never said to keep running (W8f-left-8) > past the claim's TTL the run bar, the Sessions row and Stop say when it was last seen; seen lately it keeps running",
+      "duration": 799.1024529999995,
+      "startTime": 1796578452244,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10)",
+    "duration": 913.7967070000013,
+    "startTime": 1796578453070,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10) > revoked from her laptop in Settings > Devices, her desk's first row: the desk still renames her, also after a restart",
+      "duration": 638.3572150000036,
+      "startTime": 1796578453071,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10) > W8f-left-10: an app start named by FORERUNNER_HUMAN where she had no desktop row registers its row first, and Settings > Your name saves",
+      "duration": 249.5459950000004,
+      "startTime": 1796578453709,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)",
+    "duration": 293.0252640000035,
+    "startTime": 1796578453984,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68) > /health carries the refusal with what to set; with FORERUNNER_HUMAN set her project opens",
+      "duration": 289.33442600000126,
+      "startTime": 1796578453985,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13)",
+    "duration": 292.79300999999396,
+    "startTime": 1796578454278,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13) > every project route, POST /sessions and the commands answer in words",
+      "duration": 288.4748519999994,
+      "startTime": 1796578454278,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse)",
+    "duration": 862.9098840000006,
+    "startTime": 1796578454571,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse) > GET /running offers Stop all alone with where it runs; GET /sessions/:id says where it runs, and once its computer is gone when it was last seen",
+      "duration": 836.5946919999988,
+      "startTime": 1796578454571,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8h-start-tests, wave 8: kept work is gone only where its session ran (W8h-st2-nodevice)",
+    "duration": 3822.686947000002,
+    "startTime": 1796578455434,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8h-start-tests, wave 8: kept work is gone only where its session ran (W8h-st2-nodevice) > one store: a one-shot without its device row reads the laptop's work kept for GitHub (the Tasks list, the summary, the Start dialog's check): it is never called gone, nothing is promised there, and the laptop's next Start opens its pull request",
+      "duration": 3781.1374159999978,
+      "startTime": 1796578455434,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit)",
+    "duration": 741.1330140000064,
+    "startTime": 1796578459256,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit) > GET /projects/:id/tasks, /projects/:id/summary, /sessions/:id/tasks, /projects/:id/sessions, chat's facts and /health say what is known of it",
+      "duration": 724.4547180000009,
+      "startTime": 1796578459257,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale)",
+    "duration": 17351.265453999993,
+    "startTime": 1796578459998,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale) > /events alone (a run bar, Home or the Overview left open): within its next heartbeat, run.changed in the gone words and the project's project.changed",
+      "duration": 15674.89023099999,
+      "startTime": 1796578459999,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale) > the session's page open (no /events): its stream's frame pokes the run indicator, so run.changed and the project's change follow at once",
+      "duration": 1642.1603120000073,
+      "startTime": 1796578475675,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase)",
+    "duration": 434.4604229999968,
+    "startTime": 1796578477349,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase) > POST /commands/execute: several projects match, no project named (Make one project), no project open",
+      "duration": 196.12561099999584,
+      "startTime": 1796578477349,
+      "state": "pass"
+     },
+     {
+      "name": "w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase) > POST /commands/execute: back with no project before, a request nobody has open, a device nobody paired, one name two devices match",
+      "duration": 231.3856359999918,
+      "startTime": 1796578477546,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest)",
+    "duration": 3833.8271779999923,
+    "startTime": 1796578477784,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest) > subscribeSessionEvents on the real daemon: live, no frame while the computer is seen; 31 minutes later the page gets the session in the gone words",
+      "duration": 3811.883366000009,
+      "startTime": 1796578477784,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-fake-drift, wave 8: the commands name their project by its words (W8h-wr7-fakeresolve)",
+    "duration": 187.4393679999921,
+    "startTime": 1796578481618,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-fake-drift, wave 8: the commands name their project by its words (W8h-wr7-fakeresolve) > POST /commands/execute: 'atlas' is Atlas; 'Kite' matches two for each command; none named and none open",
+      "duration": 186.89512800000375,
+      "startTime": 1796578481618,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest)",
+    "duration": 798.7664959999966,
+    "startTime": 1796578481805,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest) > POST /chat 'what did the session on Club site do?': recall's hit and its opened record say 'Club site · on your other computer, last seen at 08:00', never 'works on' or 'working'",
+      "duration": 784.158322999996,
+      "startTime": 1796578481806,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]
