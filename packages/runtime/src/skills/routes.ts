@@ -23,6 +23,7 @@ import {
 } from "./uses.ts";
 import {
   REPO_SKILL_ELSEWHERE,
+  REPO_SKILLS_READING_LINE,
   repoSkillAgents,
   skillCannotBeSwitchedOn,
   skillUsesRefusal,
@@ -166,11 +167,17 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
 
   app.get("/skills", async (c) => {
     const ctx = await context();
-    const { entries } = await deps.catalog.all();
+    const { entries, projects, reading } = await deps.catalog.all();
     const view: SkillsView = {
       skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices, ctx.zone)),
       agents: ctx.choices,
       projects: ctx.projects.map((p) => ({ id: p.id, name: p.name })),
+      // W8j-win-skfindred: a project whose read the list stopped waiting for says so.
+      reading: reading.map((id) => ({
+        projectId: id,
+        projectName: ctx.projectName(id) ?? projects.find((p) => p.id === id)?.name ?? id,
+        line: REPO_SKILLS_READING_LINE,
+      })),
     };
     return c.json(view);
   });

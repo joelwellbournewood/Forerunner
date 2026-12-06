@@ -10,6 +10,14 @@ import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } fr
  */
 
 /**
+ * W8j-win-skfindred: the skills list's words for a project whose repository is still being read
+ * when the list stops waiting for it (LIST_WAIT_MS, 3 s): its list is not known yet, so the
+ * panel never says the project has no skills.
+ */
+export const REPO_SKILLS_READING_LINE =
+  "This project's skills are still being read from its repository; the next look at this list shows them.";
+
+/**
  * Where a skill comes from, in the row's words. skills-find (W8j-skrv-panelcommit,
  * W8j-skrv-restartnone): a repository skill says when its list was read, never a commit id (the
  * run's log line names the commit): "From this project's repository, read 5 December 14:02", and

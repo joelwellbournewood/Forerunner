@@ -630,6 +630,40 @@ describe("Skills group (U-089, SK-6)", () => {
     );
     expect(group).not.toHaveTextContent("None installed");
   });
+
+  it("a project whose repository is still being read says so under its name, never 'No skills yet', and its skills show when the daemon says the read ended", async () => {
+    // W8j-win-skfindred: GET /skills waits at most 3 s for a project's read. Before, a project
+    // whose first read took longer was left out of the list, and with no other skill the group
+    // said "No skills yet"; nothing made the list look again when the read ended.
+    const harness = createHarness();
+    const atlas = harness.daemon.state.repoSkills.filter((r) => r.projectId === "proj_atlas");
+    expect(atlas.map((r) => r.name)).toEqual(["release-notes"]);
+    harness.daemon.state.repoSkills = [];
+    harness.daemon.state.extensions = harness.daemon.state.extensions.filter(
+      (e) => e.kind !== "skill",
+    );
+    harness.daemon.state.skillsReading = ["proj_atlas"];
+    renderApp("/extensions", harness);
+    const group = await screen.findByTestId("extensions-group-skill");
+    const project = await within(group).findByTestId("skills-project");
+    expect(project).toHaveAttribute("data-project-id", "proj_atlas");
+    expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
+    expect(within(project).getByTestId("skills-reading")).toHaveTextContent(
+      "This project's skills are still being read from its repository; the next look at this list shows them.",
+    );
+    expect(within(group).queryByTestId("skills-none")).toBeNull();
+    expect(group).not.toHaveTextContent("No skills yet");
+    // The read ends: the daemon sends extension.changed and the list is read again.
+    harness.daemon.state.skillsReading = [];
+    harness.daemon.state.repoSkills = atlas;
+    harness.store.dispatch({ type: "extension.changed" });
+    await waitFor(() => expect(within(group).queryByTestId("skills-reading")).toBeNull());
+    const row = within(group).getByTestId("skill");
+    expect(row).toHaveAttribute("data-skill-key", "repo:proj_atlas:release-notes");
+    expect(within(row).getByTestId("skill-from")).toHaveTextContent(
+      "From this project's repository, read",
+    );
+  });
 });
 
 /**

@@ -201,8 +201,12 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
 
   it("a project whose read hangs shows its last list and the others are listed within the wait", async () => {
     const w = world();
-    // First read: both lists are read, and kept on disk.
+    // First read: both lists are read, and kept on disk. W8j-win-skfindred: the list waits at
+    // most 300 ms and its reads go on after it (on Windows even the fast one took longer), so
+    // the setup waits for the reads themselves: a read still going on is shared, one done is
+    // made again; either way both lists are on disk before the next start.
     await w.catalog.all();
+    await Promise.all(w.projects.map((p) => w.repo.read(p)));
     // The next start: the slow project's fetch never answers.
     const slowCopy = w.repos.slow.copy;
     const fetched: string[] = [];
@@ -237,6 +241,75 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
       "fast:fast-notes",
       "slow:slow-notes",
     ]);
+    // W8j-win-skfindred: the hung project is still being read: said so, and its kept list is
+    // not said to be out of reach (only the read's end could know that). (The fast project's
+    // read may outlast 300 ms on a slow computer too: then it is listed as being read as well.)
+    expect(view.reading).toContain("slow");
+    expect(view.entries.find((e) => e.projectId === "slow")?.unreachable).toBe(false);
+  }, 30_000);
+
+  it("a project whose first read outlasts the wait is listed as still being read, never as having no skills, and the list is told when the read ends", async () => {
+    // W8j-win-skfindred: before, the list said nothing of such a project (the panel said "No
+    // skills yet" when nothing else was there) and nothing told the panel to look again.
+    const w = world();
+    let release: () => void = () => undefined;
+    let gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const told: string[] = [];
+    const repo = new RepoSkills({
+      cacheRoot: join(w.root, "cache-first"),
+      ports: {
+        copy: async (p) => ({
+          dir: w.repos[p.id as "fast" | "slow"].copy,
+          base: "main",
+          clone: w.repos[p.id as "fast" | "slow"].bare,
+        }),
+        fetch: async (dir) => {
+          if (dir === w.repos.slow.copy) await gate;
+          git(dir, "fetch", "origin");
+        },
+        withCopy: (id, fn) => fn(id === "fast" ? w.repos.fast.copy : w.repos.slow.copy),
+      },
+    });
+    // Only the slow project, whose first read waits for the gate: late on every computer.
+    const slow = w.projects.filter((p) => p.id === "slow");
+    const catalog = new SkillCatalog({
+      repo,
+      project: async (id) => slow.find((p) => p.id === id) ?? null,
+      projects: async () => slow,
+      fetchedRows: async () => [],
+      listWaitMs: 300,
+      readDone: (p) => told.push(p.id),
+    });
+    const first = await catalog.all();
+    expect(first.reading).toEqual(["slow"]);
+    expect(first.entries).toEqual([]);
+    // A second look while the read goes on says the same; the end is told once, not twice.
+    expect((await catalog.all()).reading).toEqual(["slow"]);
+    expect(told).toEqual([]);
+    release();
+    await repo.read(slow[0] as CatalogProject);
+    expect(told).toEqual(["slow"]);
+    // The next look shows its skills (read again now, or, while that read goes on, the list
+    // the first read kept).
+    const next = await catalog.all();
+    expect(next.entries.map((e) => `${e.projectId}:${e.name}`)).toEqual(["slow:slow-notes"]);
+    // Its read ended once: a later slow read shows that list, is not said to be still being
+    // read, and its end is not told again (a repository that is always slow never makes the
+    // panel look again and again).
+    await repo.read(slow[0] as CatalogProject);
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const later = await catalog.all();
+    expect(later.reading).toEqual([]);
+    expect(later.entries.map((e) => `${e.projectId}:${e.name}:${e.unreachable}`)).toEqual([
+      "slow:slow-notes:false",
+    ]);
+    release();
+    await repo.read(slow[0] as CatalogProject);
+    expect(told).toEqual(["slow"]);
   }, 30_000);
 
   it("two lists asked at once read each project once", async () => {

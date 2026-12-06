@@ -345,6 +345,7 @@ import {
 } from "../../../packages/runtime/src/skills/uses.ts";
 import {
   REPO_SKILL_ELSEWHERE,
+  REPO_SKILLS_READING_LINE,
   repoSkillAgents,
   type SkillViewEntry,
   skillCannotBeSwitchedOn,
@@ -1254,6 +1255,11 @@ export interface FakeDaemonState {
    * of a skill added from elsewhere (its extension row's `config.uses`), by row id.
    */
   repoSkills: FakeRepoSkill[];
+  /**
+   * W8j-win-skfindred: the projects whose repository is still being read when GET /skills stops
+   * waiting for it (the daemon's 3 s), by id: listed in `reading` with the daemon's sentence.
+   */
+  skillsReading: string[];
   skillUses: Record<string, SkillUse[]>;
   /**
    * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
@@ -2315,6 +2321,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     timers: new Set(),
     extensions: clone(EXTENSIONS),
     repoSkills: clone(REPO_SKILLS),
+    skillsReading: [],
     skillUses: {},
     skillProblems: {},
     skillSources: clone(FAKE_SKILL_SOURCES),
@@ -2743,6 +2750,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.answering = null;
     state.extensions = clone(EXTENSIONS);
     state.repoSkills = clone(REPO_SKILLS);
+    state.skillsReading = [];
     state.skillUses = {};
     state.skillProblems = {};
     state.skillSources = clone(FAKE_SKILL_SOURCES);
@@ -7834,6 +7842,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       ),
       agents: ctx.choices,
       projects: ctx.projects,
+      reading: state.skillsReading
+        .filter((id) => ctx.projectName(id) !== null)
+        .map((id) => ({
+          projectId: id,
+          projectName: ctx.projectName(id) as string,
+          line: REPO_SKILLS_READING_LINE,
+        })),
     });
   });
   app.put("/skills/:key/uses", async (c) => {

@@ -2098,6 +2098,12 @@ then the instructions) and any files beside it.
   new skill merged while a session runs is used from the next session. A project that is a folder
   on this computer reads the folder's own `.claude/skills` as it is on disk, whatever branch is
   checked out there.
+- **While a repository is still being read.** Skills waits at most 3 seconds for each project's
+  repository. A project still being read then is shown under its name with "This project's
+  skills are still being read from its repository; the next look at this list shows them.", and
+  Skills looks again by itself when the read ends. A skill already listed from an earlier read
+  stays listed meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is
+  not fetched, below) is left out, on every computer, and the row names it.
 - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
   use the skills as they were read then. A skill whose files this computer does not keep says

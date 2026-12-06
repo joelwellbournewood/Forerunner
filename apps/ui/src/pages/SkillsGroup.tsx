@@ -14,7 +14,10 @@ import { useClient } from "../store/context.tsx";
  * 14:02"), each with its switch, its "Used in" line in the daemon's words and a "Use in" editor
  * (the agents) that sends exactly the uses PUT /skills/:key/uses parses. A skill added from
  * elsewhere keeps its extension row (approval, switch, Remove) and gets the same "Used in" line
- * and editor (the projects and the agents) under it: `SkillUse`.
+ * and editor (the projects and the agents) under it: `SkillUse`. W8j-win-skfindred: a project
+ * whose repository is still being read when the daemon stopped waiting for it gets its heading
+ * and the daemon's sentence ("...still being read...; the next look at this list shows them"),
+ * never "No skills yet"; the list reloads on the `extension.changed` frame its read's end sends.
  */
 export function RepositorySkills({
   view,
@@ -35,35 +38,52 @@ export function RepositorySkills({
   if (loading && !view) return <Loading what="skills" />;
   if (error && !view) return <ErrorBanner message={error} onRetry={onRetry} />;
   const repo = (view?.skills ?? []).filter((s) => s.projectId !== null);
-  if (repo.length === 0)
+  const reading = view?.reading ?? [];
+  if (repo.length === 0 && reading.length === 0)
     return fetchedCount === 0 ? (
       <p className="text-xs text-neutral-500" data-testid="skills-none">
         No skills yet. A skill in a project's repository (.claude/skills/ on its default branch)
         shows here under the project, on for every agent.
       </p>
     ) : null;
-  const byProject = new Map<string, { name: string; rows: SkillView[] }>();
+  const byProject = new Map<string, { name: string; rows: SkillView[]; reading: string | null }>();
   for (const s of repo) {
     const id = s.projectId as string;
-    const group = byProject.get(id) ?? { name: s.projectName ?? "A project", rows: [] };
+    const group = byProject.get(id) ?? {
+      name: s.projectName ?? "A project",
+      rows: [],
+      reading: null,
+    };
     group.rows.push(s);
     byProject.set(id, group);
+  }
+  for (const r of reading) {
+    const group = byProject.get(r.projectId) ?? { name: r.projectName, rows: [], reading: null };
+    group.reading = r.line;
+    byProject.set(r.projectId, group);
   }
   return (
     <div className="mt-1 space-y-3" data-testid="skills-repository">
       {[...byProject.entries()].map(([id, g]) => (
         <div key={id} data-testid="skills-project" data-project-id={id}>
           <h3 className="text-sm font-medium">{g.name}</h3>
-          <ul className="mt-1 space-y-2">
-            {g.rows.map((s) => (
-              <RepositorySkillRow
-                key={s.key}
-                skill={s}
-                view={view as SkillsView}
-                onChange={onChange}
-              />
-            ))}
-          </ul>
+          {g.reading ? (
+            <p className="text-xs text-neutral-500" data-testid="skills-reading">
+              {g.reading}
+            </p>
+          ) : null}
+          {g.rows.length ? (
+            <ul className="mt-1 space-y-2">
+              {g.rows.map((s) => (
+                <RepositorySkillRow
+                  key={s.key}
+                  skill={s}
+                  view={view as SkillsView}
+                  onChange={onChange}
+                />
+              ))}
+            </ul>
+          ) : null}
         </div>
       ))}
     </div>

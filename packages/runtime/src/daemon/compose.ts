@@ -3498,6 +3498,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           config: (r.config ?? {}) as Record<string, unknown>,
           source_url: r.source_url ?? null,
         })),
+    // W8j-win-skfindred: a project's read the skills list stopped waiting for has ended: the
+    // panel that said "still being read" looks again (`extension.changed`).
+    readDone: (p) =>
+      events.emit("extension", { type: "skills.read", extensionId: `repo:${p.id}`, name: p.name }),
   });
   // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted sources
   // (skill-sources.json in the data folder), their reader on the daemon's git (a shallow copy per

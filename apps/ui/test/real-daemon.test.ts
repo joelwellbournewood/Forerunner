@@ -136,6 +136,7 @@ import {
   parseDaemonEvent,
   readSseStream,
   SseParser,
+  type StreamSubscription,
   subscribeDaemonEvents,
   subscribeSessionEvents,
 } from "../src/api/sse.ts";
@@ -3178,6 +3179,8 @@ async function composeWithRolePlayer(
   criticCalls: ModelRequest[];
   /** The specialists' calls (merged-copy: what a run saw of its folder, tool results included). */
   specialistCalls: ModelRequest[];
+  /** The daemon's app, for a case that opens its event stream (`daemonEventSource`). */
+  app: ReturnType<typeof createDaemonApp>["app"];
 }> {
   const home = mkdtempSync(join(tmpdir(), "fr-ui-real-needs-me-"));
   const bench = benchOptionsFromEnv(
@@ -3230,7 +3233,7 @@ async function composeWithRolePlayer(
     },
     (input, init) => Promise.resolve(app.request(input, init)),
   );
-  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls };
+  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls, app };
 }
 
 /** A PNG of one pixel: what a try's screenshot file holds here. */
@@ -47810,7 +47813,7 @@ describe("the UI client against the real daemon: a project's repository skills (
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-"));
-    for (const name of ["skilled", "skilled-run", "skilled-kept"]) {
+    for (const name of ["skilled", "skilled-run", "skilled-kept", "skilled-slow"]) {
       const bare = join(dir, `${name}.git`);
       bares[name] = bare;
       await run(["git", "init", "--bare", "-b", "main", bare]);
@@ -47884,6 +47887,104 @@ describe("the UI client against the real daemon: a project's repository skills (
         "release-notes",
       ]);
     } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  /**
+   * W8j-win-skfindred: GET /skills waits at most 3 s for each project's read of its repository
+   * (LIST_WAIT_MS). Before, a project whose first read took longer was left out of the answer
+   * with nothing said: the panel listed none of its skills and, with no other skill, said "No
+   * skills yet", and nothing made the panel look again when the read ended. Now the answer
+   * names the project in `reading`, with the line the panel shows, and the daemon sends an
+   * `extension.changed` frame when the read ends; the next GET lists the project's skills. The
+   * project's read is held on the host's answer for its repository (the first step of the
+   * read), released by the case: the wait is on the read's own state, never on a clock.
+   */
+  it("a project whose first read outlasts the list's wait is in 'reading' with the panel's line, the stream says when its read ends, and the next GET lists its skills", async () => {
+    const held = new MemoryGitHost("alice");
+    await held.createRepo({
+      owner: "o",
+      name: "skilled-slow",
+      private: true,
+      cloneUrl: bares["skilled-slow"] ?? "",
+    });
+    let gate: Promise<void> | null = null;
+    let release = () => {};
+    const getRepo = held.getRepo.bind(held);
+    held.getRepo = async (ref) => {
+      if (gate) await gate;
+      return getRepo(ref);
+    };
+    const { rt, client, app } = await composeWithRolePlayer({}, { gitHost: held });
+    const frames: { type: string; id: string; name: string }[] = [];
+    let sub: StreamSubscription | null = null;
+    try {
+      const project = await client.createProject({
+        name: "Slow skills",
+        goal: "Release notes",
+        repos: ["o/skilled-slow"],
+      });
+      const me = await client.me();
+      sub = subscribeDaemonEvents(
+        client,
+        me.id,
+        {
+          onEvent: (ev) => {
+            if (ev.event === "extension.changed") frames.push(ev.data);
+          },
+        },
+        // Polling would hide what the stream sends.
+        { eventSource: daemonEventSource(app), pollIntervalMs: 600_000 },
+      );
+      const open = sub;
+      await eventually(
+        async () => open.mode === "sse",
+        "the stream to open (10 s)",
+        undefined,
+        10_000,
+      );
+      gate = new Promise<void>((r) => {
+        release = r;
+      });
+
+      const first = await client.skills();
+      expect(first.reading).toEqual([
+        {
+          projectId: project.id,
+          projectName: "Slow skills",
+          line: "This project's skills are still being read from its repository; the next look at this list shows them.",
+        },
+      ]);
+      expect(first.skills.filter((s) => s.projectId === project.id)).toEqual([]);
+      expect(frames).toEqual([]);
+
+      gate = null;
+      release();
+      await eventually(
+        async () => frames.some((f) => f.id === `repo:${project.id}`),
+        "the stream to say the project's read ended (60 s)",
+        async () => JSON.stringify(frames),
+        60_000,
+      );
+      expect(frames.filter((f) => f.id === `repo:${project.id}`)).toEqual([
+        { type: "skills.read", id: `repo:${project.id}`, name: "Slow skills" },
+      ]);
+      const next = await client.skills();
+      expect(next.reading).toEqual([]);
+      expect(next.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
+        "release-notes",
+      ]);
+      expect(next.skills.find((s) => s.projectId === project.id)).toMatchObject({
+        key: `repo:${project.id}:release-notes`,
+        problem: null,
+        enabled: true,
+      });
+    } finally {
+      gate = null;
+      release();
+      sub?.close();
       await settleSessions(rt);
       await rt.close();
     }
