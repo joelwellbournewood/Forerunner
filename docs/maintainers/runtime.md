@@ -1135,7 +1135,12 @@ route runs the pause port (`sessionPausePorts.pauseSession`: the row goes `pause
 "Stopping after this task", and the runner gets the pause message), so the task in flight
 finishes; the runner does not re-plan while its row is `paused` and the end-of-session inbox
 re-check ends it `stopped` with "Stopped after the task, as asked". A session nothing in this
-process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`).
+process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`). Pressed while
+the session still prepares (its context step, its skills read, before its brief), the pause
+message is in the brief's unread inbox: the brief's take-in leaves this session's own pause
+message unread (`pausedSessionOf(body) === session.id`), so the re-check before the first task
+reads it and ends the session there, no task started ("Stopped after the task, as asked: 1 not
+started."); see "Stop while a session prepares".
 
 **Live steps (design §4.14, U-086).** The executor reports every `model_call_end` and every
 `tool_result`/`tool_denied` of the task's run through `ctx.onStep` (`TaskStep`); the runner
@@ -14527,7 +14532,7 @@ project's skills now; the session has the 2 skills read before." / "... goes on 
 never "No skills yet" for a read that failed). `readFailed` is also set when the read failed
 with nothing kept (`RepoSkillsView.cannotRead`; sk-carried-rest, W8j-wf-firstfail: before, that
 empty view was taken for a read that worked and the log said "... none is on.";
-`stop-window-real.test.ts` "its log says it could not read the project's skills now"). The event names are in `session/preparing-events.ts`
+`real-daemon-stop-window.test.ts` "its log says it could not read the project's skills now"). The event names are in `session/preparing-events.ts`
 (no imports, so run-words and event-lines read them). The run fold (`run-words.ts`) sets
 `preparing: "skills"` from `session.skills_reading` until `session.skills_read` (or a new
 `session.started`), and `runDoes`' planning branch says "reads the project's skills" ahead of a
@@ -14541,11 +14546,31 @@ Every path that starts a session goes through these two calls: POST /sessions, S
 card (Approve and start), Continue, a queued continuation, the scheduler's starts (all
 `runSession`) and the handover job (`handoverRunner.start`).
 
+**Stop after this task while a session prepares (review fix-up, lens stop).** The window the two
+fixes above made visible (the row is listed and live while the run reads the project's skills,
+as long as GitHub takes) offers Stop after this task too: the bar's Stop menu
+(`stopChoices("planning")`) and the session page. That press was lost: the pause port marked the
+row `paused` and sent the pause message, but the brief, built after the preparing steps, carried
+that message among its unread ones, and the brief's take-in of the inbox (receipts, spec F) marked
+every unread message read without acting on it. The re-check before the first task
+(`recheckInbox`) then found nothing, and the row's `paused` is only read when the queue is empty,
+so the session ran every task it planned (model calls, a push, a pull request left open) and ended
+"Done"; on the base, the same press answered "Stopped after the task, as asked" while the work
+went on. Now the take-in leaves this session's own pause message unread
+(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes); the re-check before
+the first task reads it, acts on it and ends the session `stopped`, `stopped_by_message`, "Stopped
+after the task, as asked: 1 not started.", with no task started, no model call, no push and no
+docs status (no task changed state), the same as a pause pressed after the brief. Not chosen: a
+check of the row's `paused` before each task (session.test.ts "writes the plan against a fresh
+read of the row" sets the row `paused` without a message and expects its task to run), and acting
+on the pause in the take-in itself (the re-check is the one place a pause is read, named in the
+log, acted on and counted).
+
 Known, not changed: `KillSwitch.stop` removes the registration, so a second Stop on the same session
 while its run still ends takes the ended-session path; the run ends at its next check in either
 case.
 
-Tests (each failed on 9cc1aee7 and passes now): apps/ui/test/stop-window-real.test.ts, the UI
+Tests (each failed on 9cc1aee7 and passes now): apps/ui/test/real-daemon-stop-window.test.ts, the UI
 client against the real daemon with the bench stand-in model and the slow step held on real state
 the test releases (no timer): (a) Stop on the row while the context step holds (a Headroom probe
 stand-in that waits): the answer is "running", never "stopped" or "Stopped by you"; it ends killed,
@@ -14555,7 +14580,13 @@ Stop (on the base: answered "stopped"); (c) Stop all in the same window: `stoppe
 `stoppedRuns` 0); (b) a GitHub-linked project whose `getRepo` is held: GET /sessions lists the
 session "running" and GET /projects/:id/sessions its working row "Skills app · reads the project's
 skills" before POST /sessions answers; Stop ends it killed with no model call, its log holds
-"Reading the project's skills." and no `session.skills_read` (on the base: no row). The UI's own
+"Reading the project's skills." and no `session.skills_read` (on the base: no row); (d) Stop
+after this task while `getRepo` is held and (e) while the context step is held: the answer is
+"paused", "Stopping after this task"; once released it ends `stopped`, "Stopped after the task,
+as asked", its log says "Stopped after the task, as asked: 1 not started.", the task is Ready, no
+`task.started`, no model call, and in (d) no branch and no pull request beyond the project's docs
+scaffold (on the head before the fix-up both ran the task and ended "Done"; on the base (d) had no
+row and (e) answered "stopped"). The UI's own
 suite: sessions-tab.test.tsx "sk-stopfix" (the fake daemon's `runPlanning[id].preparing`: the
 working row and its line, the bar, Stop now). Unit: event-lines.test.ts and run-indicator.test.ts
 "sk-stopfix".

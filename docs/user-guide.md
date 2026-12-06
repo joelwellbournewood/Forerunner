@@ -1114,14 +1114,16 @@ failed".
 
 **Stopping and crashes.** A session's page has two stops. **Stop after this task** (the usual
 one) lets the task in flight finish, starts no other, and ends the session ("Stopped after the
-task, as asked"). **Stop now** asks once, then stops the task at once: it goes back to Ready with
-"Stopped by you", and what it wrote so far stays in the project's folder. A step Stop now cuts
-off is still billed for what Claude had read by then; that amount is counted once and the same
-everywhere: on the task, the session, Costs and what is left this month. A task the critic was
-reviewing goes back to Ready too, and its finished work is kept: the next session reviews it
-without running the specialist again, so the work is paid for once (unless its files changed
-meanwhile; then it runs again). The session reads
-"Stopped by you", not an error, and the Inbox gets no line about your own click unless the
+task, as asked"). Pressed before the first task starts (while the session reads the project's
+skills or plans), it starts no task: the log counts the tasks it did not start ("Stopped after
+the task, as asked: 1 not started."). **Stop now** asks once, then stops the task at once: it goes
+back to Ready with "Stopped by you", and what it wrote so far stays in the project's folder. A
+step Stop now cuts off is still billed for what Claude had read by then; that amount is counted
+once and the same everywhere: on the task, the session, Costs and what is left this month. A task
+the critic was reviewing goes back to Ready too, and its finished work is kept: the next session
+reviews it without running the specialist again, so the work is paid for once (unless its files
+changed meanwhile; then it runs again). The session reads "Stopped by you", not an error, and
+the Inbox gets no line about your own click unless the
 session finished something first. **Stop all** in the header (or the tray, `fr kill`, a kill from
 your phone, or "stop everything" typed in Chat) stops every session the same way: they read
 "Stopped: Stop all", their tasks go back to Ready with that reason, and no session starts until
@@ -2161,9 +2163,10 @@ then the instructions) and any files beside it.
   session has the 2 skills read before." and the session goes on with them; when none was ever
   read, it says "Could not read the project's skills now; the session goes on without them."
   **Stop now** or **Stop all** while it reads ends it at once: nothing is spent and no task
-  starts. When a task starts with skills, the session log says which, each
-  place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
-  release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
+  starts. **Stop after this task** while it reads ends it before its first task: no task starts
+  and the session says "Stopped after the task, as asked". When a task starts with skills, the
+  session log says which, each place once: "Skills for this run, from this project's repository
+  at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current
   task card say which and why: "release-notes was switched off while this task ran, so it could
   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you

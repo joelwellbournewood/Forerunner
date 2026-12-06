@@ -150,11 +150,18 @@ function sqliteChain(
   return null;
 }
 
-/** The UI's test files that run in jsdom (no `@vitest-environment node` pragma). */
+/**
+ * The UI's test files that run in jsdom (the config's environment): every one that does not name
+ * node. The pragma is read as vitest reads it: the first `@vitest-environment` (or
+ * `@jest-environment`) in the file names the environment, so a later mention of
+ * "@vitest-environment node" (in a comment, a string) does not make a jsdom file a node one.
+ */
 function jsdomTestFiles(): string[] {
-  return filesOf(UI_TEST).filter(
-    (f) => /\.test\.tsx?$/.test(f) && !readFileSync(f, "utf8").includes("@vitest-environment node"),
-  );
+  return filesOf(UI_TEST).filter((f) => {
+    if (!/\.test\.tsx?$/.test(f)) return false;
+    const env = /@(?:vitest|jest)-environment\s+([\w-]+)/.exec(readFileSync(f, "utf8"))?.[1];
+    return env !== "node";
+  });
 }
 
 describe("w8i-redo-minor-b, wave 8: no jsdom test reaches node:sqlite (W8i-tc-uiguard)", () => {

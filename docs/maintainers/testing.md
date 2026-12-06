@@ -2972,7 +2972,7 @@ asking "Should I go ahead?" in its own words, so the app's ask-only backstop (it
 with Go ahead) can be walked and tested (`real-daemon-tasks.test.ts` "l4-chat-depth, run L4");
 before, the stand-in called the tool from a regex and every test passed against behaviour the real
 model did not show. The role prompt it reads is conversation-agent 1.5.0
-(`evals/registry/principals/ conversation-agent.md`: "Thinking longer" says the app writes the ask,
+(`evals/registry/principals/conversation-agent.md`: "Thinking longer" says the app writes the ask,
 and is the quick answer's section). The bench README lists the variable.
 l4-chat-answers (run L4, L4-chat-101, L4-chat-108): `FORERUNNER_BENCH_CHAT_NOLOOK=1`
 (`chatNoLook`, `recallPlay(req, calls, noLook)`) plays live check 4's fast model on a question
@@ -3066,8 +3066,7 @@ is approved so its tasks run). The stand-in's limit window ("limited for N minut
 first call") is kept per process: after `restart-daemon.mjs` the key is limited for another N
 minutes, so a walk across a restart sees a second wait before the work starts. The real-daemon
 case of a refused key (`apps/ui/test/real-daemon-core.test.ts`, the credential-limits block)
-composes
-the same way with the role-player behind the stand-in. Tests: `testenv/test/bench-role-player.test.ts` (the stand-in against
+composes the same way with the role-player behind the stand-in. Tests: `testenv/test/bench-role-player.test.ts` (the stand-in against
 the runtime's own intake parser, plan writer and critic schema; the live wrapper over a stubbed
 provider), `packages/runtime/test/cli-daemon-provider.test.ts` (the live path end to end
 against a stub of the Messages API: prices, no part of the key), `scripts/bench-scripts.test.ts`
@@ -3178,8 +3177,12 @@ d639a9e5). Its describes are now in files by topic, which vitest runs side by si
 share are exported from `apps/ui/test/real-daemon-harness.ts` (no test there). Every file starts
 with `// @vitest-environment node` (`browser-imports.test.ts` checks that none is a jsdom file) and
 sets up only what its own describes set up: each describe or case composes its own runtime on a home
-of its own under the system's temporary folder and ends it, as before, and no describe reads state
-another one leaves, so no case reads another file's state.
+of its own under the system's temporary folder and ends it, as before, and no describe depends on
+state another one leaves, so no case depends on another file's state. One setting does outlive its
+describe: the stale-run case in `real-daemon-quit.test.ts` ("the service stops while a session
+runs") drives the UI's store, which sets the person's time zone for the UI's time words
+(`setPersonZone`, Europe/Zurich) for the rest of that file (vitest gives each file its own
+modules); no later describe there reads it.
 
 | File | Topic | Describes | Cases | Seconds alone (Linux) |
 | --- | --- | --- | --- | --- |
@@ -3194,10 +3197,13 @@ another one leaves, so no case reads another file's state.
 | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 27 | 59 | 55 |
 | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 16 | 22 | 42 |
 | `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them) | 8 | 20 | 30 |
+| `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills | 3 | 6 | 9 |
 
-The files were grouped by the seconds each describe took inside the old file on the development
-machine (4 CPUs, so 3 vitest workers): 94 to 145 s a file. Alone they take 19 to 78 s (488 s in all,
-where the old file took 1281 s: the same describes run faster in a short file). The whole UI suite
+`real-daemon-stop-window.test.ts` was not part of the split: its cases were written on the same
+branch (sk-stopfix) and the file was named for its topic after review. The other files were grouped
+by the seconds each describe took inside the old file on the development machine (4 CPUs, so 3
+vitest workers): 94 to 145 s a file. Alone they take 19 to 78 s (488 s in all, where the old file
+took 1281 s: the same describes run faster in a short file). The whole UI suite
 took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in three runs after; its
 longest files are now `two-installs-feed-tail.test.ts` and `two-installs.test.ts` (about 220 and
 195 s), not a real-daemon file.

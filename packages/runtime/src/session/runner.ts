@@ -107,6 +107,7 @@ import {
 } from "../skills/record.ts";
 import type { SkillRefusal } from "../skills/tool.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
+import { pausedSessionOf } from "../wiring/session-ports.ts";
 import { decisionSentence, plainRows } from "../wiring/state-ports.ts";
 import {
   BILLING_BACK_EVENT,
@@ -2311,6 +2312,13 @@ export class SessionRunner {
       // plan. Questions and requests count as acted on only once a reply exists (checked at the
       // end of the session). Messages this agent sent that nobody acted on resurface here.
       for (const m of brief.inbox.unread) {
+        // sk-stopfix fix-up (review, lens stop): Stop after this task pressed while the session
+        // prepared (its context step, its skills read) sent this session's pause message before
+        // the brief read the inbox. It is left unread here: the re-check before the first task
+        // reads it and stops the session there ("Stopped after the task, as asked"), with no task
+        // started, as a pause pressed after the brief. Before, it was marked read with the rest
+        // and never acted on: the session ran every task it planned and ended "Done".
+        if (pausedSessionOf(m.body) === session.id) continue;
         await store.message.markDelivered(m.id);
         await store.message.markRead(m.id);
         if (m.requiresAck && ACK_BY_READING.has(m.type)) {

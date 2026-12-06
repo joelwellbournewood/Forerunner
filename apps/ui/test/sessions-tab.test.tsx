@@ -642,7 +642,7 @@ describe("w8h-own-devices-rest, wave 8: a gone computer's session does not pulse
  * on the Sessions tab and on the run bar, and the row says what it does now: 'Atlas · reads the
  * project's skills'. Stop now on it sends the stop. Before, the run read the skills before its row
  * was written (no row, nothing to stop), and the bar said 'plans the session' for the read.
- * Real twin: apps/ui/test/stop-window-real.test.ts case (b), the same words through the daemon's
+ * Real twin: apps/ui/test/real-daemon-stop-window.test.ts case (b), the same words through the daemon's
  * GET /projects/:id/sessions.
  */
 describe("sk-stopfix: a session that reads the project's skills has its row and its line, and Stop now stops it (W8j-sgfu-laterow)", () => {

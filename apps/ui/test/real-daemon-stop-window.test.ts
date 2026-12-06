@@ -307,6 +307,133 @@ describe("sk-stopfix: Stop while a session prepares (the real daemon through the
   });
 });
 
+/** A repository `alice/app` on the stand-in host, its `main` seeded with one commit. */
+async function seededRepo(a: Opened, host: MemoryGitHost) {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=S", "-c", "user.email=s@example.test", ...args], {
+      cwd,
+      encoding: "utf8",
+    });
+  const bare = join(a.home, "app.git");
+  const seed = join(a.home, "seed");
+  git(a.home, "init", "-q", "--bare", "-b", "main", bare);
+  git(a.home, "init", "-q", "-b", "main", seed);
+  git(seed, "remote", "add", "origin", bare);
+  writeFileSync(join(seed, "README.md"), "# app\n");
+  git(seed, "add", "-A");
+  git(seed, "commit", "-q", "-m", "seed");
+  git(seed, "push", "-q", "origin", "HEAD:main");
+  await host.createRepo({ owner: "alice", name: "app", private: true, cloneUrl: bare });
+  /** The branches the repository on the host has now. */
+  const branches = () =>
+    git(bare, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+      .split("\n")
+      .filter((l) => l.trim().length > 0);
+  return { branches };
+}
+
+/**
+ * sk-stopfix fix-up (review, lens stop): Stop after this task (the bar's Stop menu and the session
+ * page, POST /sessions/:id/pause) pressed while the session prepares. The app answers "Stopping
+ * after this task", so no task may start: the session ends "Stopped after the task, as asked" with
+ * no model call, no push, no pull request and the task still ready, as when it is pressed after
+ * the brief. Before, the brief's take-in of the inbox marked the pause message read without acting
+ * on it, and the re-check before the first task never saw it: the session ran its task, pushed its
+ * branch, left its pull request open and ended "Done".
+ */
+describe("sk-stopfix: Stop after this task while a session prepares (the real daemon through the UI client)", () => {
+  it("(d) Stop after this task while GitHub holds the project's skills read: no task starts; it ends 'Stopped after the task, as asked' with no model call, no push and no pull request", async () => {
+    const host = new MemoryGitHost("alice");
+    const a = await open("fr-ui-real-stopwin-d-", { gitHost: host });
+    const repoRead = gate();
+    try {
+      const repo = await seededRepo(a, host);
+      const { project, task } = await projectWithTask(a, {
+        name: "Skills app",
+        repos: ["alice/app"],
+      });
+      await a.client.startCheck(project.id);
+      // What the host holds before the press: the project's docs scaffold, made when it was
+      // linked (its branch and its pull request), and `main`.
+      const pullRequests = async () =>
+        (await host.listPullRequests({ owner: "alice", name: "app" }, { state: "all" })).map(
+          (p) => [p.number, p.head.ref],
+        );
+      const branchesBefore = repo.branches();
+      const pullRequestsBefore = await pullRequests();
+      expect(branchesBefore).toContain("main");
+      // From the press on, every read of the repository waits until the test lets it go.
+      const getRepo = host.getRepo.bind(host);
+      host.getRepo = (async (ref: Parameters<typeof getRepo>[0]) => {
+        repoRead.reached();
+        await repoRead.opened;
+        return getRepo(ref);
+      }) as typeof host.getRepo;
+      const pressed = a.client.startSession({ agentId: a.agentId, projectId: project.id });
+      await repoRead.asked;
+      const rows = await a.client.sessions({ projectId: project.id });
+      expect(rows.map((r) => r.status)).toEqual(["running"]);
+      const sessionId = rows[0]?.id ?? "";
+      const callsAtPause = a.calls();
+      const answer = await a.client.pauseSession(sessionId);
+      expect(answer).toMatchObject({ status: "paused", statusText: "Stopping after this task" });
+      // GitHub answers; the session goes on preparing, and stops before its first task.
+      repoRead.open();
+      expect((await pressed).result).toBe("started");
+      await settleSessions(a.rt);
+      const end = await ended(a, sessionId, task.id);
+      expect(end, end.lines.join(" | ")).toMatchObject({
+        status: "stopped",
+        statusText: "Stopped after the task, as asked",
+        task: "ready",
+      });
+      // Its log says so, and that the task did not start.
+      expect(end.lines).toContain("Stopped after the task, as asked: 1 not started.");
+      expect(end.types).not.toContain("task.started");
+      expect(end.types).not.toContain("docs.status_written");
+      expect(a.calls()).toBe(callsAtPause);
+      // Nothing of a task reached GitHub: no branch pushed, no pull request opened.
+      expect(repo.branches()).toEqual(branchesBefore);
+      expect(await pullRequests()).toEqual(pullRequestsBefore);
+    } finally {
+      repoRead.open();
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+
+  it("(e) Stop after this task while the context step runs: no task starts; it ends 'Stopped after the task, as asked' with no model call", async () => {
+    const headroom = new HeldHeadroom();
+    const a = await open("fr-ui-real-stopwin-e-", { headroom });
+    try {
+      const { project, task } = await projectWithTask(a, { name: "Greeting", headroom: true });
+      const started = await a.client.startSession({ agentId: a.agentId, projectId: project.id });
+      expect(started.result).toBe("started");
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId).not.toBe("");
+      await headroom.held.asked;
+      const callsAtPause = a.calls();
+      const answer = await a.client.pauseSession(sessionId);
+      expect(answer).toMatchObject({ status: "paused", statusText: "Stopping after this task" });
+      headroom.held.open();
+      await settleSessions(a.rt);
+      const end = await ended(a, sessionId, task.id);
+      expect(end, end.lines.join(" | ")).toMatchObject({
+        status: "stopped",
+        statusText: "Stopped after the task, as asked",
+        task: "ready",
+      });
+      expect(end.lines).toContain("Stopped after the task, as asked: 1 not started.");
+      expect(end.types).not.toContain("task.started");
+      expect(a.calls()).toBe(callsAtPause);
+    } finally {
+      headroom.held.open();
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+});
+
 /**
  * sk-carried-rest (W8j-wf-firstfail): the session's own read of the project's skills, through the
  * same client. Before, a run whose read of the repository failed with nothing kept from an earlier

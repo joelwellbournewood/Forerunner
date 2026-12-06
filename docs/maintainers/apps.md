@@ -4168,12 +4168,14 @@ These cases run the UI's own client against the real daemon (no UI source change
   through the UI); the real twin is real-daemon-sessions.test.ts' W8g-sm2-runbar case. sk-stopfix (W8j-sgfu-laterow):
   `preparing: "skills"` while the session reads the project's skills, as the daemon's run fold: the bar and the
   Sessions tab's working row say "Atlas · reads the project's skills". Test: sessions-tab.test.tsx "sk-stopfix" (the
-  row, its line, the bar and Stop now); its real twin is stop-window-real.test.ts case (b).
-- apps/ui/test/stop-window-real.test.ts (sk-stopfix, W8j-sgfu-stopmiss and W8j-sgfu-laterow): the UI client against
-  the real daemon while a session prepares, each slow step held on real state the test releases (a Headroom probe
-  stand-in that waits; the stand-in git host's `getRepo` that waits): Stop on the row and Stop all in the window
-  between "started" and the registered kill, and the row of a GitHub-linked project while it reads the project's
-  skills. Each counts the model calls where they leave the provider. runtime.md "Stop while a session prepares".
+  row, its line, the bar and Stop now); its real twin is real-daemon-stop-window.test.ts case (b).
+- apps/ui/test/real-daemon-stop-window.test.ts (sk-stopfix, W8j-sgfu-stopmiss and W8j-sgfu-laterow): the UI client
+  against the real daemon while a session prepares, each slow step held on real state the test releases (a Headroom
+  probe stand-in that waits; the stand-in git host's `getRepo` that waits): Stop on the row and Stop all in the window
+  between "started" and the registered kill, the row of a GitHub-linked project while it reads the project's skills,
+  and Stop after this task pressed while it reads the skills or while the context step holds (no task starts; it ends
+  "Stopped after the task, as asked" with no push and no pull request). Each counts the model calls where they leave
+  the provider. runtime.md "Stop while a session prepares".
 - apps/ui/test/fake-daemon.ts split Undo (W8h-ct8-fakesplit): an approved task proposal records `split_waits` (what
   each task that waited for the split task, and each part, waits for as the split left it); the Undo is refused as
   the daemon's `waitsChangedSinceSplit` refuses it: "\"X\" was made to wait for \"Y\" after the split; undo would drop
