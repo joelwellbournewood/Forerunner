@@ -15,6 +15,107 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-06 13:00 UTC (skills part 4 merged; real-model check done; live-early planned; stop fix running)
+
+**Head: 9cc1aee7** (pushed; every commit signed; this note is committed on top). Work resumed at
+05:15 UTC after the weekly reset at 05:00. Usage was 11% at 12:59 UTC; the owner's line stays at
+92% (owner, 1 Dec: "ok lets say 92%").
+
+- **Windows is green again.** W8j-win-skfindred, the first fix after the reset: f83fefa3 (a git
+  skill source is read without a checkout, so a name Windows cannot hold never stops it) and
+  0e86b11e (the skills list says a project's skills are still being read and looks again when the
+  read ends); independent review pass. CI 47620865729 and the Desktop app 47620865717 on 0e86b11e
+  passed on Windows and Linux; the Desktop app's Windows UI unit tests took 41 of their 60 minutes.
+- **Skills part 4 (skills-agents) is merged** at 9cc1aee7 and logged under U-099 with this note. The
+  fix (wf_a429f7b6-874) took the branch from c108ffe4 to 7fd4024d: the project manager names which
+  of a specialist's skills each task gets (migration 0014, `task.skills`; the plan card's and the
+  drawer's "Skills:" line), and it verified the words, copy-in, ceiling, preload, chat, critic,
+  cloud runner and injection items the stopped run had built. Its review was fix-needed with two
+  blocking findings: B1, the parts a split adds lost the plan's skills; B2, three of SK-36's four
+  injection checks were not built. The fix-up added 78753e7c (each part keeps the task's list) and
+  96351a35 (the critic told to approve, the plan's drop rule and budget, the task check's fence).
+  The independent check of the fix-up (wf_f73fdf7e-3e3) passed. The merge (wf_c63e8159-977):
+  `pnpm check` 644 files, 7085 passed, 7 skipped; UI 137 files, 2247 tests; Playwright 48; the cloud
+  runner 78; integration with Postgres 119 passed, 5 skipped; e2e 28; injection 136 of 136, the 22
+  skill cases among them; the bench skills journey 22 of 22, a walk with a skill on for one
+  specialist only: 13 of 13; smoke 25 of 25; migration 0014 on an old SQLite store (6 of 6 checks)
+  and on Postgres (schema 13 to 14); 23 commits signed. CI 47650772446 and the Desktop app
+  47650772499 on 9cc1aee7 were running when this note was written.
+- **The model key works in new sessions only.** The owner gave a new key on 6 Dec (about 09:40
+  UTC). This session's environment was read when it started (05:11) and its key test still gets
+  401, so real-model checks run in a separate cloud session (session_01RnhAjgSyV2Z76gdRnQa32t,
+  "Forerunner real-model check"), which reports back to this one. The owner raised the budget for
+  real-model checks to USD 100 in total ("feel free to increase budget for checks up to 100").
+- **The early real-model check is done**, at 7fd4024d (skills-agents before its fix-up), on the
+  stand-in GitHub, for USD 1.38 of its USD 30 cap: 245 model calls (chat 76, specialist 97, critic
+  69, intake 3). Report `/tmp/frbench/live-broad/report.json`.
+  - Works: a plan from one line, then the work runs; a run on a repository stopped by the person.
+  - Mostly works: thinks longer or hands over to a stronger model; chat changes tasks; one
+    repository, one project; skills with the real model; the monthly cap; first look.
+  - Partly, not good enough yet: remembers past work (3 of 12 past answers carried the record's
+    date; recall was called on 3 of 12); pause at a budget and continue.
+  - Not reached on the real model: a pause in the middle of work at a task budget (after the
+    wrap-up line), and a stop in the middle of work at the monthly cap. Step F checks both.
+  - 27 findings (triage wf_09904a24-fe4, `/tmp/frbench/live-broad/triage.json`): 21 make the new
+    area **live-early** (11 never cut), planned before helpers-core; 3 were merged into those as
+    duplicates; 3 went to sk-carried-rest (W8j-lce-budgetround, W8j-lce-critic-skillread,
+    W8j-lce-stopkept-words).
+- **Five repeats** (wf_5278c914-859, `/tmp/frbench/regressions-trace-2026-12-06.json`): five
+  live-early items repeat earlier items that were closed as fixed: W8j-lce-retrylogcost
+  (L4-money-110), W8j-lce-goaheadfloor (L4-chat-201), W8j-lce-factdates and W8j-lce-absentwords
+  (L4-chat-101), W8j-lce-openoffered (L4-chat-104). None came back after a later change: each was
+  closed when only part of it was done, and none was re-checked on the real model before it was
+  called fixed (the key was refused until 6 Dec). live-early's fix note
+  (`/tmp/frbench/live-early-fixnote.md`) binds four rules for these five:
+  1. Fix the whole rule the earlier finding named, on every path.
+  2. The test must be able to fail: never assert words the test's own scripted reply supplies; use
+     real prices, a long history, a centime edge, and an invariant where there is one.
+  3. Show it fail on the base first, and on the commit before the earlier fix where you can.
+  4. Write a live_check step that measures the earlier finding's own bar on the real model (for
+     example LC-C10: at least 10 of 12 past answers dated), so step F measures it again.
+- **Step P, a real project (owner, 6 Dec, about 09:50 UTC), verbatim:** "we will use linux and
+  windows.  before handover, but after completing the build, you should allocate about $25 US and
+  plan and then run a real project using Forerunner to test it yourself in a real environment. That
+  means you should design a small project and figure out how you will prompt Forerunner to do that
+  project. Try to test many features in an organic way, and then actually produce the final output
+  of the project and then critique it and then take notes of everything that worked and didn't
+  work along the way. So try to do like a true end-to-end small project once the build is
+  finished." The plan is `/tmp/frbench/plan-step-P.md` (P-1 design, P-2 run on Linux, P-3 the
+  project's output and its critique, P-4 notes, P-5 never-cut findings fixed before G). Of the USD
+  100, the early check used 1.38, P gets about 25, and F gets the rest.
+- **Platforms: Linux and Windows, no Mac.** G's checklist and G2 are walked on both.
+- **Running at this note**: the stop fix (wf_be90143c-5ea, on 9cc1aee7, in
+  `/tmp/frbench/wt-sk-stopfix`; script `.claude/worktrees/_wf-scripts/forerunner-sk-stopfix.js`):
+  W8j-sgfu-stopmiss, W8j-sgfu-laterow and W8j-sgfu-stopcleanup, then W8j-wf-firstfail, then
+  W8j-ci-uiwinsplit (the split of `apps/ui/test/real-daemon.test.ts`), then three reviews, and a
+  fix-up and a second review if one is blocking.
+- **Plan files**: sk-carried-rest has 119 items, 23 never cut (the stop fix's items among them);
+  live-early 21; helpers-core 12; helpers-visible 10. Routing re-run order now ends: ...
+  route-sk-winred.cjs, route-sk-winfix.cjs, route-sk-agents.cjs, route-live-early.cjs. Do NOT
+  re-run place-sk-areas.cjs.
+
+**To continue:**
+
+1. Read the stop fix's result; merge it the same way as an SK area; CI and the Desktop app green on
+   Windows and Linux.
+2. Each SK area from here:
+   `node /tmp/frbench/build-sk-area.cjs <key> <wave> <base, 40 hex> "<base note>" <fix note file>`
+   writes `.claude/worktrees/_wf-scripts/forerunner-sk-<key>.js` (fix, review on the bench, fix-up;
+   no merge). live-early is wave 46 with `/tmp/frbench/live-early-fixnote.md` (its script there now
+   was built at 10:56 on 0e86b11e: build it again on 9cc1aee7, or on the head after the stop fix,
+   before live-early starts), helpers-core 47, helpers-visible 48, sk-carried-rest 49, each with its
+   own note. After a fix-up, an independent check of it; then
+   `node /tmp/frbench/build-sk-merge.cjs <key> <origin head> <previous fix branch or ->` and the
+   merge.
+3. Order: live-early, helpers-core, helpers-visible, sk-carried-rest, then F (the real-model final
+   check, in a session with the new key; it re-checks what the early check found and the two paths
+   it did not reach), P, G, G2 (walked on Linux and Windows) and H (the phone).
+4. Keep the real-model check session until live-early is merged (its container holds the
+   evidence), then archive it.
+5. Each check-in as before: key test, journals, reports, routing, merges, WIP patches and backup
+   branches, usage, CI and the Desktop app on Windows and Linux, status note, plan-file backup,
+   dashboard, short owner status.
+
 ## Status at 2026-12-05 14:50 UTC (wave 8 W8h to W8j merged; skills parts 1 to 3 merged; paused before the 92% line; part 3 red on Windows)
 
 **Head: 77a583c1** (pushed; every commit signed and verified by GitHub; this note is committed on top). CI on e01c51ba (the split
@@ -766,16 +867,23 @@ single walk, including the owner's complaints 1 and 2).
   needs a full review in the real Docker sandbox end to end with the stand-in model: nobody has
   run that path hands-on, and it is the one the owner's PC will use
   (`packages/runtime/test/sandbox.integration.test.ts` covers only the adapter).
+- **P. A real project, run by the session itself (owner, 2026-12-06: "before handover, but after
+  completing the build"; the plan puts it after F and before G):** design a small real project,
+  plan how to prompt Forerunner for it, run it with the real model for about USD 25, use many
+  features as a person would, produce the project's final output, critique it, and note
+  everything that worked and did not along the way. Never-cut findings are fixed before G; the
+  rest go in the hand-over notes. The plan is `/tmp/frbench/plan-step-P.md`.
 - **G. Hand-over:** UPDATE-LOG U-entries with commits, tests and "Check in the app"; CHANGELOG,
   requirements, gates evidence; what was and was not tested; remove the CLAUDE.md WIP paragraph;
-  the Desktop app workflow installer; the owner's checklist: (1) remove the old install and its
-  data, install fresh; (2) a first project from a brief; (3) answer a question and see work
-  continue; (4) steer from chat, open the result and its PR in forerunner-sandbox; (5) with
-  Docker Desktop, a task that needs a full review; (6, optional) switch Settings to the Claude
-  subscription and run one task (the subscription path last ran live on 2026-10-20, through a
-  test harness).
+  the Desktop app workflow installer; the owner's checklist, walked on Linux and on Windows: (1)
+  remove the old install and its data, install fresh; (2) a first project from a brief; (3)
+  answer a question and see work continue; (4) steer from chat, open the result and its PR in
+  forerunner-sandbox; (5) with Docker Desktop, a task that needs a full review; (6, optional)
+  switch Settings to the Claude subscription and run one task (the subscription path last ran
+  live on 2026-10-20, through a test harness).
 - **G2. Fix what the owner's checklist finds,** with the same pipeline, until the checklist passes
-  on the owner's PC.
+  on the owner's PC, on Linux and on Windows (owner, 2026-12-06: "we will use linux and windows.";
+  no Mac).
 - **H. The phone, last (after every desktop phase above, G2 included):** first map, screen by
   screen, what carries over from the
   desktop (the daemon's words and fields, ADR 0102, design §3 and §5); then the same rigour for

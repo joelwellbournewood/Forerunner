@@ -96,10 +96,14 @@ one-line explanation shown with the button) and its states.
 - **Job:** turn a few sentences into an approved plan.
 - New project asks Name, Goal, Brief (optional repository). After Create the project page says
   "Drafting the plan…", then "Waiting for you: approve the plan [Open]".
-- **The plan card** (in the Inbox and on the project page) shows the plan **once**: the tasks
-  in order, who does each ("coder", "you: answer 2 questions"), the cost ("about CHF 1"), and
-  "Needs Docker" next to a full-review task when Docker is not ready. The decision record is
-  rendered as text, never raw markdown. No Change-card JSON.
+- **The plan card** (in the Inbox and on the project page) shows the plan **once**: the tasks in
+  order, who does each ("coder", "you: answer 2 questions"), the cost ("about CHF 1"), and "Needs
+  Docker" next to a full-review task when Docker is not ready. Under each task, the skills it gets
+  ("Skills: release-notes"), nothing when it gets none; when the plan names a skill that is not
+  switched on for the task's specialist, the line under that task says so ("pdf is not switched on
+  for the writer in this project, so this task goes without it."). The task drawer's first line
+  under its header is the same "Skills:" line. The decision record is rendered as text, never raw
+  markdown. No Change-card JSON.
 - **Actions:**
   - **Approve and start**: "Writes these N tasks and starts working on them now."
   - **Change the plan** (opens a text box): "Tell the agent what to change; it drafts a new
@@ -129,10 +133,11 @@ one-line explanation shown with the button) and its states.
 ### 3.5 Project: Tasks
 
 - **Job:** see every task's state and change any task.
-- **Shows:** one row per task in run order: title, status (§2), specialist, cost, critic
-  result. Rows update live while sessions run. Clicking a row opens the **task drawer**: what it
-  asks (outcome, criteria), what it waits for, its runs (specialist, what it read, wrote and
-  ran, the report, the error), files changed (openable), the review in plain words, the PR.
+- **Shows:** one row per task in run order: title, status (§2), specialist, cost, critic result.
+  Rows update live while sessions run. Clicking a row opens the **task drawer**: first under its
+  header, the skills its next run gets ("Skills: release-notes"; nothing when none); what it asks
+  (outcome, criteria), what it waits for, its runs (specialist, what it read, wrote and ran, the
+  report, the error), files changed (openable), the review in plain words, the PR.
 - **Must not show:** raw ids ("claimed by 01a196d2-…", "request 01a196fe-…"), the cap line on
   finished tasks, the move buttons of the state graph.
 - **Actions** (offered per status; each dialog has "Note for the agent (optional): goes into

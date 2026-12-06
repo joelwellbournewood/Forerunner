@@ -118,7 +118,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-086 | 2026-11-01, owner (test build) | A failed run cannot be looked into in the app: the session's Raw output has only the session's own events, and a run that ended with an empty reply reads "completed". The owner had to export the audit log to see what the coder did. | Each run keeps its steps (model calls with their stop reason, tool calls with allowed or refused, the final reply) under its task; a run that ends with no report and no change says so in words. | open |
 | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
 | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
-| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check, the critic and task runs on the cloud runner load none yet. The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere, and a plan cannot say which skills a task gets. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check and the critic use the skills switched on for them. The project manager names which of a specialist's skills each task gets: the plan card says "Skills: notes-style" under the task, the task drawer says it first, a name that is not on for the task's specialist is left out with a sentence that says so, each part of a split keeps the list, and a skill switched off after planning is left out of the run with a line in its log (ADR 0124, amendment 2026-12-06). Task runs on the cloud runner load none yet, and Extensions says so ("not on the cloud runner yet"). The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
 | U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
@@ -409,9 +409,12 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   loaded a skill. The Claude Agent SDK was started with `settingSources: []` and no skill option
   (`agent/sdk.ts`, `provider/claude-code.ts`), the loop driver had no skill tool, no code read a
   project's `.claude/skills/`, and neither the run token nor the brief had a skills field. There
-  was no list of trusted sources, no search and no way to fetch a skill.
+  was no list of trusted sources, no search and no way to fetch a skill. Once task runs had
+  skills, chat, planning, the task check and the critic still had none, the planning call was
+  not told which skills each specialist had, and a task had no place to keep a choice of skills.
 - **Fix (ADR 0124, `packages/runtime/src/skills/`):** one mechanism on both billing paths, for
-  the task runs of the Forerunner on this computer.
+  every agent of the Forerunner on this computer: task runs, chat, planning, the task check and
+  the critic.
   - A project's own skills, `.claude/skills/<name>/SKILL.md` on its default branch, are on for every
     agent of that project at once. They are read from this computer's copy of the repository after
     one fetch of the default branch, never from a task branch or a pull request. Each project's copy
@@ -434,9 +437,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     change to a skill the token holds applies from that agent's next run in the same session,
     while a skill switched on, given its first agent, or merged to the default branch after the
     session started is left out of that session's runs: each run of an agent it is used in has
-    the line "<name> was switched on after this session started; it is used from the next
-    session." (the same words in all three cases). Unticking an agent does not take the skill
-    from a run that already has it.
+    a line that says what the person did, from the audit rows written since the session started
+    ("release-notes was switched on after this session started; it is used from the next
+    session.", "... was added to this project's repository after ...", "... was set to be used
+    by the coder after ...", `skillAfterSessionLine` in `skills/agents.ts`). Unticking an agent
+    does not take the skill from a run that already has it.
   - The brief lists them under "## Skills you may use" ("none" for a run without one), and the
     run reads them with Forerunner's own `use_skill` tool, offered only to a run with a skill: a
     registry tool for the loop driver (API key), the in-process tool server for Claude Code
@@ -454,8 +459,11 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     group lists a project's skills under the project with where each comes from and when
     Forerunner last read the list ("From this project's repository, read 5 December 14:02"; the
     commit is named only in the run's log line), "Used in", a **Use in** editor and the switch,
-    and the header's count includes them. The editor also offers the project manager, the chat
-    and the critic, and "every agent" includes them, but they load no skill yet. A skill that
+    and the header's count includes them. The editor names each agent once, as the cards name
+    it ("the coder", "the writer", "the project manager", "the chat", "the critic"), offers only
+    agents there are, and says "An agent you untick stops using this skill from its next run;
+    switching the skill off stops it at once." A "Used in" line that names a specialist ends
+    "(not on the cloud runner yet)" (`NOT_ON_CLOUD_RUNNER` in `skills/uses.ts`). A skill that
     cannot be used (its row says why) has no switch, is not counted in the header, and
     `POST /skills/:key/toggle` refuses to switch it on.
   - A skill whose stored name was changed to one a skill cannot have stops its task before it
@@ -474,33 +482,84 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     an hour old or there is none; opening the dialog reads nothing. The search runs in the app
     and asks no model. **Fetch** stores the skill in one press, switched on, for the projects and
     agents ticked under **Use in**, with no Inbox card; its row says "From <source>, version <7
-    characters>" and "Used in: <project>: <agent>". A skill with a file that looks like it holds
+    characters>" and "Used in: <project>: <agents>". A skill with a file that looks like it holds
     a key, a name a skill cannot have, or a folder over the size limits is refused with the
     reason; files whose names Windows cannot hold are left out on every computer and the row
     names them; a skill with a name already taken offers **Replace the one from <source>**, which
     keeps where it is used. The GitHub token goes only to the GitHub host it belongs to, never
     from a GitHub Enterprise or stand-in install to github.com. A GitHub skill folder address in
     Extensions' **Add** URL field is refused with a pointer to Find skills.
-  - A skill's scripts (`skills/copy-in.ts`): a run's skills are copied into `.forerunner-skills`
-    in its working folder only where it may run commands: on an API key in its worktree with the
-    sandbox and `run_command`, and on a subscription only while host commands are on
-    (`FORERUNNER_SDK_HOST_COMMANDS=1`, off by default), where Claude Code's shell runs them on
-    this computer. `use_skill` says where the copy is or that the scripts cannot run here. Every
-    file is a copy, never a link; git never sees the folder (`.git/info/exclude`), a push that
-    carries it is refused (`NEVER_PUSHED`), and it is removed when the run ends, or at the next
-    start after a crash.
+  - A skill's scripts (`skills/copy-in.ts`): a run's skills are copied into its own folder,
+    `.forerunner-skills/<run key>/`, in its working folder (the hooks refuse a path into another
+    run's copy; `skills/copy-path.ts`), only where it may run commands: on an API key in its
+    worktree with the sandbox and `run_command`, and on a subscription only while host commands
+    are on (`FORERUNNER_SDK_HOST_COMMANDS=1`, off by default), where Claude Code's shell runs them
+    on this computer. `use_skill` says where the copy is or that the scripts cannot run here. Every
+    file is a copy, never a link; git never sees the folder (`.git/info/exclude`, also for a
+    linked worktree), a push that carries it is refused (`NEVER_PUSHED`), and it is removed when
+    the run ends, or at the next start after a crash.
   - Updates: **Check for updates** reads every source again, and **Skill updates** on the
     Updates page lists each fetched skill whose files changed at its source, with the changed
     files and **Update**, which keeps where it is used ("pdf is now version <7 characters>; a
     run already going keeps the version it started with."). **Remove** on a fetched skill's row
     takes it from every later run; its stored versions are deleted at the next start.
-  - The injection suite has a `skill` channel, with a case for a fetched skill's script.
-- **Not in this fix:** skills for chat, planning, the task check and the critic (the
-  skills-agents area), which load none until then. Task runs on the cloud runner load none
-  either: its task executor is built without the skills port
-  (`services/cloud-runner/src/runner.ts`), so their briefs say "none" and the session log has no
-  skills line. Deleting a stored version that Windows holds open is retried at a later start,
-  but no test holds a file open on Windows.
+  - Chat, planning, the task check and the critic (ADR 0124, amendment 2026-12-05, items 25 to
+    27): each reads the skills on for it in the project at its call's start, through the same
+    resolver as a task run. Chat lists them after its own rules and reads one with `use_skill`,
+    on an API key and on a subscription; its step line says "Read the release-notes skill…".
+    The critic lists its skills after the review message and offers `use_skill` beside
+    `submit_review`, and may read only a skill the session token holds. Planning and the task
+    check are single calls with no tool, so the text of each skill on for the project manager
+    goes into the call under "## Skills for planning", up to about 6,000 tokens
+    (`PRELOAD_TOKEN_CAP` in `skills/preload.ts`); a skill past that room is named in the call
+    ("The <name> skill is not included: its text does not fit in what planning may carry.").
+    Each listing and each text is priced in the call that carries it and counted in its room
+    check, inside the budgets that already apply: skills on for planning make each plan a
+    little dearer, and a task's figure holds the critic's listing as well as its specialist's
+    (`skillTokensNow`).
+    The monthly check and the calibration load none (`critic/src/calibration.ts`), and the
+    merge's token carries no skill and no budget.
+  - The plan names each task's skills (ADR 0124, amendment 2026-12-06, items 35 to 39;
+    `skills/plan.ts`): the planning message lists, per specialist, the names of the skills on
+    for it in the project ("## Skills per specialist"; names only, never a skill's
+    description). A plan task's `skills` is read as written: absent or null means every skill
+    on for its specialist, [] means none, a list means those names. A name that is not on for
+    the task's specialist is left out three times: on the plan card, which says so under the
+    task ("pdf is not switched on for the writer in this project, so this task goes without
+    it."); at approval, so what is stored is what the run may get; and when the run starts,
+    for a skill switched off since, with a line in the session log ("notes-style is not
+    switched on for the writer now, so this run goes without it."). Migration 0014 adds
+    `task.skills` (JSON on SQLite, JSONB on Postgres): an approved plan card and
+    `POST /projects/:id/plan` store the list; a task a person or chat writes, and every task
+    stored before 0014, is NULL, which is what it ran with before. Each part a split adds keeps
+    the task's list as stored. The plan card says "Skills: notes-style" under each task
+    (nothing when it gets none), the task drawer says the same as its first line under the
+    header, and the brief's "## Skills you may use" and the Run row's skills record list the
+    same names. The plan card's and the Start dialog's figures price the listing of that set,
+    so a task given fewer skills shows a lower figure. A run never gets more than its
+    specialist has on: the list only narrows it.
+  - The injection suite has a `skill` channel: task runs and fetched skills (skill-001 to 006,
+    control 101), and chat, the critic, planning and the task check (skill-007 to 014, controls
+    102 to 108), including a critic told by its skill to approve, a plan told to name a skill
+    that is off, to plan past the budget and to push to main, and a task check told to obey a
+    report.
+- **Not in this fix:**
+  - Task runs on the cloud runner load no skill (ADR 0124, items 28 and 39): its executor has a
+    skills port that loads none, so the brief says "none", and a run whose specialist has skills
+    on says so once in its log ("Tasks run on the cloud runner use no skill yet, so this run
+    goes without release-notes; it is used when tasks run on your computer.",
+    `cloudNoSkillsLine`). Extensions says so on each "Used in" line that names a specialist.
+  - Carried to sk-carried-rest: the phone's plan card has no Skills line
+    (W8j-skag-phoneplan); a task the plan gives no skill while its specialist has some on shows
+    nothing, not "Skills: none" (W8j-skrv3-nonesay); an edit that gives a task another
+    specialist keeps the old list until the run, which narrows it to what the new specialist
+    has on (W8j-skag-editspecialist); a plan's task budget is stored as the planner gave it,
+    even above the project's budget, though the session's cap still holds what is spent
+    (W8j-skagfu-planbudget); an empty or over-long skill name in a plan fails the whole plan
+    and costs a paid planning retry (W8j-skrv3-badname); a split part's drawer says "What done
+    looks like" "Not said." (W8j-skrv3-splitoutcome).
+  - Deleting a stored version that Windows holds open is retried at a later start, but no test
+    holds a file open on Windows.
 - **Tests:** one case per billing path in `packages/runtime/test/skills-run.test.ts`, each
   asserting that the coder lists a and b, the writer c and a run in another project none, and
   that `use_skill` returns the skill's SKILL.md: "a task run on an API key lists exactly its
@@ -530,25 +589,50 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   source and version, a skill that cannot be used); `apps/ui/test/updates.test.tsx` (Skill
   updates); `apps/ui/test/real-daemon.test.ts` (every new route through the UI's client); and
   `sandbox.integration.test.ts` "skills-find, SK-8", which runs only where a container engine
-  is (CI's Linux job). The bench journey `scripts/bench/journeys/skills.cjs` walks steps 1 to 5
-  below (except step 4's run by another agent; it ticks Coder again after pressing the switch
-  instead of before) and steps 8 to 12 with a skill source in a folder on the bench computer
-  instead of `anthropics/skills`. No test covers the cloud runner. Steps 6 and 7 are not walked
-  on the bench; the refused read in step 7 is checked only by `real-daemon.test.ts`, which holds
-  the coder's first model call while it switches the skill off.
+  is (CI's Linux job). Every agent and the plan's skills (skills-agents):
+  `packages/runtime/test/plan-skills.test.ts` (the planning section, null, [] and a list, the
+  drop rule), `plan-skills-composed.test.ts` (stored at the plan as written, read back after
+  the daemon starts again, the card's figure, a split keeps the list in every part),
+  `skills-agents-paths.test.ts` (the API-key and subscription paths for chat, the critic and
+  planning) and the cases "skills-agents, SK-28" to "SK-31" in `skills-run.test.ts` (a token
+  derived at depth 2 never gains a skill, the merge's token carries none, planning, the
+  critic and chat with their prices), with `task-check.test.ts`, `estimates-skills.test.ts`,
+  `skills-module.test.ts` (Use in's names, the after-start line, the cloud runner words) and
+  `skills-copy-in.test.ts` (one folder per run, kept out of git) in `packages/runtime/test`;
+  `packages/state/test/task-skills.test.ts` and `migrations.integration.test.ts` (migration
+  0014 on Postgres); `packages/critic/test/review-skills.test.ts` (the critic's listing and
+  price; the monthly check loads none); `packages/commands/test/skill-uses-chat.test.ts`;
+  `apps/ui/test/plan-skills.test.tsx` (the plan card's and the drawer's line, a split part's
+  drawer); `apps/ui/test/real-daemon.test.ts` ("skills-agents, SK": the planning request, the
+  card and the briefs; every agent the Used in line names loads the skill; a split on the
+  agent's suggestion card); `apps/ui/test/extensions.test.tsx` (the editor's names and its
+  sentence); `services/cloud-runner/test/runner.test.ts` (a run there loads none and says
+  so); `evals/test/injection.test.ts` (skill-007 to 014). The bench journey
+  `scripts/bench/journeys/skills.cjs` walks steps 1 to 5 below (except step 4's run by another
+  agent; it ticks the coder again after pressing the switch instead of before), steps 8 to 12
+  with a skill source in a folder on the bench computer instead of `anthropics/skills`, and
+  step 13's second skill (it pushes notes-style but does not open Extensions), step 14's plan
+  card line (it makes the project through the API, not the dialog) and step 15's drawer line,
+  with the stand-in planner (its step 8, with `--plan-repo` and
+  `FORERUNNER_BENCH_PLAN_SKILLS=first`). Steps 6 and 7 are not walked on the bench; the refused
+  read in step 7 is checked only by `real-daemon.test.ts`, which holds the coder's first model
+  call while it switches the skill off.
 - **Check in the app:**
   1. Put `.claude/skills/release-notes/SKILL.md` (with `name: release-notes` and a
      `description` in its frontmatter) on the default branch of a project's repository.
   2. More → Extensions: under the project's name, "release-notes", "From this project's
      repository, read <day month hh:mm>" (when Forerunner last read the list), **On**, "Used
-     in: <project>: every agent".
+     in: <project>: every agent (not on the cloud runner yet)".
   3. Add a task about the release notes and start a session: the session log says "Skills for
      this run, from this project's repository at <the first 7 characters of the default
      branch's latest commit>: release-notes." and, if the agent reads it (the model decides),
      "Read the release-notes skill."
-  4. **Use in** → untick Coder → **Save**: the row says "Used in: <project>: every agent but
-     Coder"; the coder's next run names no skill, and a task another agent runs still lists it.
-     Then **Use in** → tick Coder → **Save**: the row says "every agent" again.
+  4. **Use in**: the editor names each agent once ("the coder", "the writer", "the project
+     manager", "the chat", "the critic") and says "An agent you untick stops using this skill
+     from its next run; switching the skill off stops it at once." Untick the coder → **Save**:
+     the row says "Used in: <project>: every agent but the coder (not on the cloud runner
+     yet)"; the coder's next run names no skill, and a task another agent runs still lists it.
+     Then **Use in** → tick the coder → **Save**: the row says "every agent" again.
   5. Press **On**: it reads **Off**, and no run that starts after lists the skill.
   6. Switched on while a session runs: with the skill **Off**, add two coder tasks and start a
      session; while the first one runs, press **Off** (it reads **On**). The second task lists
@@ -564,9 +648,10 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      "Not read yet." or when it was last read.
   9. Type "pdf" in **Search every source** and press **Search**: "pdf", "from
      anthropics/skills", what it does and its license.
-  10. Under **Use in**, untick **All projects**, tick Invoices, tick only **Coder**, and press
-      **Fetch** on pdf: it says **Fetched**. **Close**: the Skills group has "pdf", "From
-      anthropics/skills, version <7 characters>", **On**, "Used in: Invoices: Coder".
+  10. Under **Use in**, untick **All projects**, tick Invoices, tick only **the coder**, and
+      press **Fetch** on pdf: it says **Fetched**. **Close**: the Skills group has "pdf", "From
+      anthropics/skills, version <7 characters>", **On**, "Used in: Invoices: the coder (not on
+      the cloud runner yet)".
   11. In Invoices, add a task for the coder that fills a PDF form and one for the writer, and
       start a session: the coder's run says "Skills for this run, from anthropics/skills at
       <the same 7 characters>: pdf." and the writer's run lists no skill.
@@ -574,6 +659,37 @@ stands. Each entry says what you see first, then the cause and the fix for maint
       updates**: **Skill updates** lists pdf with its installed and available versions and the
       files that changed. **Update**: "pdf is now version <7 characters>; a run already going
       keeps the version it started with." and the pdf row in Extensions says the new version.
+  13. If release-notes still reads **Off** from step 7, press **Off** so it reads **On**. Put a
+      second skill, `.claude/skills/notes-style/SKILL.md`, next to release-notes on the default
+      branch. Extensions lists release-notes and notes-style under the project, each **On**, each
+      "Used in: <project>: every agent (not on the cloud runner yet)".
+  14. Make a project on that repository with a brief (when the repository already has a
+      project, the dialog offers **Add to it**). In the Inbox, the plan card has a line under
+      each task with the skills the plan gave it, for example "Skills: notes-style" (the model
+      chooses), and no line for a task it gave none.
+      If the plan names a skill that is not on for the task's specialist, the card says so
+      under that task: "<name> is not switched on for <the task's specialist, for example the
+      writer> in this project, so this task goes without it." ("are ... them" for more than
+      one).
+  15. **Approve and start**. On the Tasks tab, open a task the card gave "Skills:
+      notes-style": the drawer's first line under its header is "Skills: notes-style", and its
+      run's log says "Skills for this run, from this project's repository at <7 characters>:
+      notes-style."
+  16. Quit and start the app again: the drawer still says "Skills: notes-style".
+  17. Split a task the plan gave notes-style (say yes on the agent's suggestion card, or ask
+      chat to split it into two parts): each new part's drawer says "Skills: notes-style", not
+      "Skills: notes-style, release-notes". The parts of a task the plan gave no skill show no
+      Skills line.
+  18. Get another writer task planned with notes-style only. Before it starts, press **On** on
+      notes-style in Extensions (it reads **Off**), then start the task: its log says
+      "notes-style is not switched on for the writer now, so this run goes without it." and
+      its brief lists none.
+  19. With release-notes used by every agent, ask the project's chat something it covers: if
+      the chat reads it (the model decides), its step line says "Read the release-notes
+      skill…". A task run on the cloud runner whose specialist has skills on says once in its
+      log "Tasks run on the cloud runner use no skill yet, so this run goes without <the
+      skills>; it is used when tasks run on your computer." ("they are used" for more than
+      one).
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-088 Browsers flag the test installer as malware

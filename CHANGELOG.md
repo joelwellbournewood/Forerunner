@@ -44,9 +44,17 @@ Problems and their status, released or not, are tracked in
   session runs is used from the next session, and so is one merged to the default branch or
   ticked for its first agent then; any other Use in change applies from the agent's next run,
   and a skill switched off is not read again. The session log says which skills a run had and
-  which it read. A skill grants no tool, path, domain, secret, budget or autonomy. Chat,
-  planning, the task check, the critic and task runs on the cloud runner use no skill yet
-  (U-099, ADR 0124).
+  which it read. A skill grants no tool, path, domain, secret, budget or autonomy. The project
+  manager (when it plans and when it checks a task), the chat and the critic use the skills
+  switched on for them too; each is priced in the call that carries it. Task runs on the cloud
+  runner use no skill yet, and Extensions says so ("not on the cloud runner yet") (U-099, ADR
+  0124).
+- **The plan says which skills each task gets**: the project manager picks, for each task, from the
+  skills switched on for its specialist, and the plan card says "Skills: release-notes" under the
+  task; the task drawer says the same on its first line under the header. A skill the plan names
+  that is not switched on for that specialist is left out, and the card says so. Each part of a
+  split task keeps the list, and a skill you switch off before the task starts is left out of its
+  run (U-099, ADR 0124).
 - **Find skills** in Extensions → Skills: search the sources you trust (Anthropic's skills to
   start, or a GitHub repository, a git address or a folder you add) and fetch a skill with one
   press for the projects and agents you choose. Its scripts run only where a task may run
