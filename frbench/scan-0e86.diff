@@ -1,0 +1,1559 @@
+diff --git a/apps/ui/src/pages/SkillsGroup.tsx b/apps/ui/src/pages/SkillsGroup.tsx
+index e2e60a6d..82deabaf 100644
+--- a/apps/ui/src/pages/SkillsGroup.tsx
++++ b/apps/ui/src/pages/SkillsGroup.tsx
+@@ -14,7 +14,10 @@ import { useClient } from "../store/context.tsx";
+  * 14:02"), each with its switch, its "Used in" line in the daemon's words and a "Use in" editor
+  * (the agents) that sends exactly the uses PUT /skills/:key/uses parses. A skill added from
+  * elsewhere keeps its extension row (approval, switch, Remove) and gets the same "Used in" line
+- * and editor (the projects and the agents) under it: `SkillUse`.
++ * and editor (the projects and the agents) under it: `SkillUse`. W8j-win-skfindred: a project
++ * whose repository is still being read when the daemon stopped waiting for it gets its heading
++ * and the daemon's sentence ("...still being read...; the next look at this list shows them"),
++ * never "No skills yet"; the list reloads on the `extension.changed` frame its read's end sends.
+  */
+ export function RepositorySkills({
+   view,
+@@ -35,35 +38,52 @@ export function RepositorySkills({
+   if (loading && !view) return <Loading what="skills" />;
+   if (error && !view) return <ErrorBanner message={error} onRetry={onRetry} />;
+   const repo = (view?.skills ?? []).filter((s) => s.projectId !== null);
+-  if (repo.length === 0)
++  const reading = view?.reading ?? [];
++  if (repo.length === 0 && reading.length === 0)
+     return fetchedCount === 0 ? (
+       <p className="text-xs text-neutral-500" data-testid="skills-none">
+         No skills yet. A skill in a project's repository (.claude/skills/ on its default branch)
+         shows here under the project, on for every agent.
+       </p>
+     ) : null;
+-  const byProject = new Map<string, { name: string; rows: SkillView[] }>();
++  const byProject = new Map<string, { name: string; rows: SkillView[]; reading: string | null }>();
+   for (const s of repo) {
+     const id = s.projectId as string;
+-    const group = byProject.get(id) ?? { name: s.projectName ?? "A project", rows: [] };
++    const group = byProject.get(id) ?? {
++      name: s.projectName ?? "A project",
++      rows: [],
++      reading: null,
++    };
+     group.rows.push(s);
+     byProject.set(id, group);
+   }
++  for (const r of reading) {
++    const group = byProject.get(r.projectId) ?? { name: r.projectName, rows: [], reading: null };
++    group.reading = r.line;
++    byProject.set(r.projectId, group);
++  }
+   return (
+     <div className="mt-1 space-y-3" data-testid="skills-repository">
+       {[...byProject.entries()].map(([id, g]) => (
+         <div key={id} data-testid="skills-project" data-project-id={id}>
+           <h3 className="text-sm font-medium">{g.name}</h3>
+-          <ul className="mt-1 space-y-2">
+-            {g.rows.map((s) => (
+-              <RepositorySkillRow
+-                key={s.key}
+-                skill={s}
+-                view={view as SkillsView}
+-                onChange={onChange}
+-              />
+-            ))}
+-          </ul>
++          {g.reading ? (
++            <p className="text-xs text-neutral-500" data-testid="skills-reading">
++              {g.reading}
++            </p>
++          ) : null}
++          {g.rows.length ? (
++            <ul className="mt-1 space-y-2">
++              {g.rows.map((s) => (
++                <RepositorySkillRow
++                  key={s.key}
++                  skill={s}
++                  view={view as SkillsView}
++                  onChange={onChange}
++                />
++              ))}
++            </ul>
++          ) : null}
+         </div>
+       ))}
+     </div>
+diff --git a/apps/ui/test/extensions.test.tsx b/apps/ui/test/extensions.test.tsx
+index aecc805b..0f3cb573 100644
+--- a/apps/ui/test/extensions.test.tsx
++++ b/apps/ui/test/extensions.test.tsx
+@@ -630,6 +630,40 @@ describe("Skills group (U-089, SK-6)", () => {
+     );
+     expect(group).not.toHaveTextContent("None installed");
+   });
++
++  it("a project whose repository is still being read says so under its name, never 'No skills yet', and its skills show when the daemon says the read ended", async () => {
++    // W8j-win-skfindred: GET /skills waits at most 3 s for a project's read. Before, a project
++    // whose first read took longer was left out of the list, and with no other skill the group
++    // said "No skills yet"; nothing made the list look again when the read ended.
++    const harness = createHarness();
++    const atlas = harness.daemon.state.repoSkills.filter((r) => r.projectId === "proj_atlas");
++    expect(atlas.map((r) => r.name)).toEqual(["release-notes"]);
++    harness.daemon.state.repoSkills = [];
++    harness.daemon.state.extensions = harness.daemon.state.extensions.filter(
++      (e) => e.kind !== "skill",
++    );
++    harness.daemon.state.skillsReading = ["proj_atlas"];
++    renderApp("/extensions", harness);
++    const group = await screen.findByTestId("extensions-group-skill");
++    const project = await within(group).findByTestId("skills-project");
++    expect(project).toHaveAttribute("data-project-id", "proj_atlas");
++    expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
++    expect(within(project).getByTestId("skills-reading")).toHaveTextContent(
++      "This project's skills are still being read from its repository; the next look at this list shows them.",
++    );
++    expect(within(group).queryByTestId("skills-none")).toBeNull();
++    expect(group).not.toHaveTextContent("No skills yet");
++    // The read ends: the daemon sends extension.changed and the list is read again.
++    harness.daemon.state.skillsReading = [];
++    harness.daemon.state.repoSkills = atlas;
++    harness.store.dispatch({ type: "extension.changed" });
++    await waitFor(() => expect(within(group).queryByTestId("skills-reading")).toBeNull());
++    const row = within(group).getByTestId("skill");
++    expect(row).toHaveAttribute("data-skill-key", "repo:proj_atlas:release-notes");
++    expect(within(row).getByTestId("skill-from")).toHaveTextContent(
++      "From this project's repository, read",
++    );
++  });
+ });
+ 
+ /**
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index 7126fa11..e6b245c2 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -345,6 +345,7 @@ import {
+ } from "../../../packages/runtime/src/skills/uses.ts";
+ import {
+   REPO_SKILL_ELSEWHERE,
++  REPO_SKILLS_READING_LINE,
+   repoSkillAgents,
+   type SkillViewEntry,
+   skillCannotBeSwitchedOn,
+@@ -1254,6 +1255,11 @@ export interface FakeDaemonState {
+    * of a skill added from elsewhere (its extension row's `config.uses`), by row id.
+    */
+   repoSkills: FakeRepoSkill[];
++  /**
++   * W8j-win-skfindred: the projects whose repository is still being read when GET /skills stops
++   * waiting for it (the daemon's 3 s), by id: listed in `reading` with the daemon's sentence.
++   */
++  skillsReading: string[];
+   skillUses: Record<string, SkillUse[]>;
+   /**
+    * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
+@@ -2315,6 +2321,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     timers: new Set(),
+     extensions: clone(EXTENSIONS),
+     repoSkills: clone(REPO_SKILLS),
++    skillsReading: [],
+     skillUses: {},
+     skillProblems: {},
+     skillSources: clone(FAKE_SKILL_SOURCES),
+@@ -2743,6 +2750,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     state.answering = null;
+     state.extensions = clone(EXTENSIONS);
+     state.repoSkills = clone(REPO_SKILLS);
++    state.skillsReading = [];
+     state.skillUses = {};
+     state.skillProblems = {};
+     state.skillSources = clone(FAKE_SKILL_SOURCES);
+@@ -7834,6 +7842,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+       ),
+       agents: ctx.choices,
+       projects: ctx.projects,
++      reading: state.skillsReading
++        .filter((id) => ctx.projectName(id) !== null)
++        .map((id) => ({
++          projectId: id,
++          projectName: ctx.projectName(id) as string,
++          line: REPO_SKILLS_READING_LINE,
++        })),
+     });
+   });
+   app.put("/skills/:key/uses", async (c) => {
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 3a365464..652dcab8 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -136,6 +136,7 @@ import {
+   parseDaemonEvent,
+   readSseStream,
+   SseParser,
++  type StreamSubscription,
+   subscribeDaemonEvents,
+   subscribeSessionEvents,
+ } from "../src/api/sse.ts";
+@@ -3178,6 +3179,8 @@ async function composeWithRolePlayer(
+   criticCalls: ModelRequest[];
+   /** The specialists' calls (merged-copy: what a run saw of its folder, tool results included). */
+   specialistCalls: ModelRequest[];
++  /** The daemon's app, for a case that opens its event stream (`daemonEventSource`). */
++  app: ReturnType<typeof createDaemonApp>["app"];
+ }> {
+   const home = mkdtempSync(join(tmpdir(), "fr-ui-real-needs-me-"));
+   const bench = benchOptionsFromEnv(
+@@ -3230,7 +3233,7 @@ async function composeWithRolePlayer(
+     },
+     (input, init) => Promise.resolve(app.request(input, init)),
+   );
+-  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls };
++  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls, app };
+ }
+ 
+ /** A PNG of one pixel: what a try's screenshot file holds here. */
+@@ -47810,7 +47813,7 @@ describe("the UI client against the real daemon: a project's repository skills (
+ 
+   beforeAll(async () => {
+     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-"));
+-    for (const name of ["skilled", "skilled-run", "skilled-kept"]) {
++    for (const name of ["skilled", "skilled-run", "skilled-kept", "skilled-slow"]) {
+       const bare = join(dir, `${name}.git`);
+       bares[name] = bare;
+       await run(["git", "init", "--bare", "-b", "main", bare]);
+@@ -47889,6 +47892,104 @@ describe("the UI client against the real daemon: a project's repository skills (
+     }
+   }, 120_000);
+ 
++  /**
++   * W8j-win-skfindred: GET /skills waits at most 3 s for each project's read of its repository
++   * (LIST_WAIT_MS). Before, a project whose first read took longer was left out of the answer
++   * with nothing said: the panel listed none of its skills and, with no other skill, said "No
++   * skills yet", and nothing made the panel look again when the read ended. Now the answer
++   * names the project in `reading`, with the line the panel shows, and the daemon sends an
++   * `extension.changed` frame when the read ends; the next GET lists the project's skills. The
++   * project's read is held on the host's answer for its repository (the first step of the
++   * read), released by the case: the wait is on the read's own state, never on a clock.
++   */
++  it("a project whose first read outlasts the list's wait is in 'reading' with the panel's line, the stream says when its read ends, and the next GET lists its skills", async () => {
++    const held = new MemoryGitHost("alice");
++    await held.createRepo({
++      owner: "o",
++      name: "skilled-slow",
++      private: true,
++      cloneUrl: bares["skilled-slow"] ?? "",
++    });
++    let gate: Promise<void> | null = null;
++    let release = () => {};
++    const getRepo = held.getRepo.bind(held);
++    held.getRepo = async (ref) => {
++      if (gate) await gate;
++      return getRepo(ref);
++    };
++    const { rt, client, app } = await composeWithRolePlayer({}, { gitHost: held });
++    const frames: { type: string; id: string; name: string }[] = [];
++    let sub: StreamSubscription | null = null;
++    try {
++      const project = await client.createProject({
++        name: "Slow skills",
++        goal: "Release notes",
++        repos: ["o/skilled-slow"],
++      });
++      const me = await client.me();
++      sub = subscribeDaemonEvents(
++        client,
++        me.id,
++        {
++          onEvent: (ev) => {
++            if (ev.event === "extension.changed") frames.push(ev.data);
++          },
++        },
++        // Polling would hide what the stream sends.
++        { eventSource: daemonEventSource(app), pollIntervalMs: 600_000 },
++      );
++      const open = sub;
++      await eventually(
++        async () => open.mode === "sse",
++        "the stream to open (10 s)",
++        undefined,
++        10_000,
++      );
++      gate = new Promise<void>((r) => {
++        release = r;
++      });
++
++      const first = await client.skills();
++      expect(first.reading).toEqual([
++        {
++          projectId: project.id,
++          projectName: "Slow skills",
++          line: "This project's skills are still being read from its repository; the next look at this list shows them.",
++        },
++      ]);
++      expect(first.skills.filter((s) => s.projectId === project.id)).toEqual([]);
++      expect(frames).toEqual([]);
++
++      gate = null;
++      release();
++      await eventually(
++        async () => frames.some((f) => f.id === `repo:${project.id}`),
++        "the stream to say the project's read ended (60 s)",
++        async () => JSON.stringify(frames),
++        60_000,
++      );
++      expect(frames.filter((f) => f.id === `repo:${project.id}`)).toEqual([
++        { type: "skills.read", id: `repo:${project.id}`, name: "Slow skills" },
++      ]);
++      const next = await client.skills();
++      expect(next.reading).toEqual([]);
++      expect(next.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
++        "release-notes",
++      ]);
++      expect(next.skills.find((s) => s.projectId === project.id)).toMatchObject({
++        key: `repo:${project.id}:release-notes`,
++        problem: null,
++        enabled: true,
++      });
++    } finally {
++      gate = null;
++      release();
++      sub?.close();
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 120_000);
++
+   it("a session's coder is briefed with release-notes once, with use_skill, and nothing named draft-only; the Session page says which skills the run had and that it read release-notes (SK-9, SK-13)", async () => {
+     const { rt, client, specialistCalls } = await composeWithRolePlayer({}, { gitHost: host });
+     try {
+diff --git a/docs/maintainers/apps.md b/docs/maintainers/apps.md
+index e9098074..5e1fd4b0 100644
+--- a/docs/maintainers/apps.md
++++ b/docs/maintainers/apps.md
+@@ -4639,7 +4639,14 @@ header then leaves its `v<version>` out, so the version is said once. The page's
+ repository skills with the extension rows (SK-6), and never one that cannot be used (skills-find,
+ W8j-skrv-unusablecount): a skill with a problem has no switch (no `skill-toggle`; a skill added
+ from elsewhere has no `extension-toggle`), only its problem sentence, and is counted as off, a
+-skill added from elsewhere by its `GET /skills` view rather than its row's switch. The session page and the Home card's step list
++skill added from elsewhere by its `GET /skills` view rather than its row's switch. A project
++whose repository the daemon is still reading when `GET /skills` stops waiting (3 s; the view's
++`reading`) is shown under its name with the daemon's line (`skills-reading`: "This project's
++skills are still being read from its repository; the next look at this list shows them."), and
++"No skills yet" is not said while one is; the `extension.changed` frame the daemon sends when
++that read ends makes the page read `GET /skills` again (W8j-win-skfindred: before, such a
++project was left out with nothing said, and the page said "No skills yet" until it was opened
++again). The fake daemon's `skillsReading` (project ids) gives such an answer. The session page and the Home card's step list
+ (`lib/session-steps.ts`, `currentFromLog`) take a `task.skill_read` event ("Read the
+ release-notes skill.") as one of the task's steps, and a `task.skill_note` event (a read the
+ hooks refused: "release-notes was switched off while this task ran, so it could not be read.";
+@@ -4647,7 +4654,8 @@ a skill the run left out) too (skills-run fixup; before, the card said "was not
+ use skill"). Tests: `test/extensions.test.tsx` "Skills
+ group (U-089, SK-6)" on the fake daemon's `/skills` routes (which use the runtime's
+ `skills/uses.ts` and `skills/view.ts`), `test/real-daemon.test.ts` "a project's repository
+-skills" and "skills-run fixup, SK: a skill read the run may not make is told in the session
++skills" (with "a project whose first read outlasts the list's wait": the host's answer held,
++the stream's frame awaited) and "skills-run fixup, SK: a skill read the run may not make is told in the session
+ log" (the coder's first call held while `client.toggleSkill` switches the skill off or on, or
+ planted to read a skill the run was not given) and `test/two-installs.test.ts` "skills-run,
+ wave 8: skills".
+diff --git a/docs/maintainers/capabilities.md b/docs/maintainers/capabilities.md
+index 69163f27..fc3c0963 100644
+--- a/docs/maintainers/capabilities.md
++++ b/docs/maintainers/capabilities.md
+@@ -102,7 +102,10 @@ with their milestone.
+   human's PAT and both write under one login. `githost-feedback.test.ts` proves paging,
+   `since`, the reviews and review-comments mapping and the mark against the fake host and the
+   memory host; `github.test.ts` the mark on the stub.
+-- `GitOps` (`git.ts`) runs local git with argv arrays: clone, fetch, branch, commit, rebase onto
++- `GitOps` (`git.ts`) runs local git with argv arrays: clone (`{depth, branch, noCheckout}`;
++  `noCheckout` leaves the work tree empty for a reader that writes the files itself, as the skill
++  sources' reader does, since a checkout on Windows refuses a whole tree that holds one name like
++  `what?.md`: W8j-win-skfindred), fetch, branch, commit, rebase onto
+   the base before a PR (conflicts are reported by file and the rebase aborted, leaving the tree
+   clean), push with `--force-with-lease` only when asked and never on the default branch,
+   `isAncestor(base, of)` (has the base moved past the branch; any git failure throws rather
+diff --git a/docs/maintainers/extensions.md b/docs/maintainers/extensions.md
+index 31e11abe..4fb47797 100644
+--- a/docs/maintainers/extensions.md
++++ b/docs/maintainers/extensions.md
+@@ -314,19 +314,19 @@ Agents use the skills the person switches on, per project and per agent. The mod
+ | File | What it does |
+ | --- | --- |
+ | `name.ts` | The name rule (lowercase letters, digits and hyphens, at most 64) and the token claim `name@version` (`skillClaim`, `skillNameOfClaim`). |
+-| `skill.ts` | The one reader of the Agent Skills folder format: SKILL.md with `name` and `description` frontmatter (read leniently; `allowed-tools`, `model` and every other key grant nothing), caps (`SKILL_CAPS`: SKILL.md 200 KB, folder 10 MB and 300 files, depth 6), links left out, CRLF read as LF, files with a credential shape left out with one sentence (`secret-shapes.ts`, the repository scan's patterns, kept equal by a test). |
+-| `repo.ts` | A project's own skills: `.claude/skills/<name>/` at the default branch's head of this computer's copy (one fetch first, under the docs' copy lock), written once per head under `<cache>/skills/repository/<project>/<commit>/` (three heads kept), so a run reads the version it started with; a folder project reads its folder's `.claude/skills` in place. Never a task branch, a fork's pull request or unmerged work. The fetch carries only that project's credential: `RepoCopyPorts.copy` returns the project's own clone address and `fetch(dir, base, clone)` scopes the token to it (skills-find, W8j-skrv-repoauth; before, the first project on a branch of the same name lent its address). One view is kept per project (`memo`, the head it was read at; `forget` drops a project that is gone), reads of one project at once share one fetch, and the last read (commit, time, base, clone address, names) is kept in `<cache>/skills/repository/<project>/.last.json`, so a project whose fetch fails is listed at its last read (`unreachable`, `readAt`). When the repository cannot be read at all (no copy and the git host out of reach, as after a restart with GitHub down), `copy` gets the remembered base and clone address, and `lastKept` lists the last read from the files this computer kept at that commit; a name whose files are not kept is in `missing` (W8j-skrv-restartnone). |
++| `skill.ts` | The one reader of the Agent Skills folder format: SKILL.md with `name` and `description` frontmatter (read leniently; `allowed-tools`, `model` and every other key grant nothing), caps (`SKILL_CAPS`: SKILL.md 200 KB, folder 10 MB and 300 files, depth 6), links left out, CRLF read as LF, files with a credential shape left out with one sentence (`secret-shapes.ts`, the repository scan's patterns, kept equal by a test). Names Windows cannot hold (SK-14: `windowsCannotName`, `windowsUnsafePaths`: a reserved character, a trailing dot or space, a device name, a path over `SKILL_PATH_CHARS` = 150 characters, two names that differ only in case, or a file and a folder of the same name) are left out with one sentence; `readSkill(folder, name, {absent})` also counts the files a git reader never wrote (below), so the folder on disk and the list of what was left out agree on every platform. `walkOrder` is the reader's order (segment by segment), which the git readers use too. |
++| `repo.ts` | A project's own skills: `.claude/skills/<name>/` at the default branch's head of this computer's copy (one fetch first, under the docs' copy lock), written once per head under `<cache>/skills/repository/<project>/<commit>/` (three heads kept; from the object store, never a checkout, in the reader's order `walkOrder`, a name Windows cannot hold left out), so a run reads the version it started with; a folder project reads its folder's `.claude/skills` in place. Never a task branch, a fork's pull request or unmerged work. The fetch carries only that project's credential: `RepoCopyPorts.copy` returns the project's own clone address and `fetch(dir, base, clone)` scopes the token to it (skills-find, W8j-skrv-repoauth; before, the first project on a branch of the same name lent its address). One view is kept per project (`memo`, the head it was read at; `forget` drops a project that is gone), reads of one project at once share one fetch, and the last read (commit, time, base, clone address, names) is kept in `<cache>/skills/repository/<project>/.last.json`, so a project whose fetch fails is listed at its last read (`unreachable`, `readAt`). When the repository cannot be read at all (no copy and the git host out of reach, as after a restart with GitHub down), `copy` gets the remembered base and clone address, and `lastKept` lists the last read from the files this computer kept at that commit; a name whose files are not kept is in `missing` (W8j-skrv-restartnone). |
+ | `uses.ts` | Use in: `[{project: id or "all", agents: "all" or [names]}]`; agents are `planning`, `chat`, `critic` and each specialist by name; `usedInLine` / `agentsWords` give the row's words ("Atlas: every agent but the critic"). |
+-| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `resolveRunSkillsFor` the set of a run another specialist now runs (the planned specialist's set and then those of its skills on for the one that runs, from the same entries); `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) reads the project once (`forProject`, or its last read when that read fails) and calls `resolveRunSkillsFor` for the executor. `all` reads every project at once and waits at most `LIST_WAIT_MS` (3 s): a project still reading is listed at its last read (`RepoSkills.known`), so `GET /skills` is never held up by one repository. A repository entry carries `readAt` and `unreachable`; a name in the view's `missing` is a problem entry (`REPO_SKILL_MISSING`: "Its files are not on this computer, and this project's repository cannot be read now."), never on, and `resolveRunSkills` says those names in one line (`repoSkillsMissingLine`: "check-links and release-notes are not in this run: this project's repository cannot be read now, and this computer does not keep their files."). A fetched skill is an added `skill` row too, with its uses in `config.uses`. |
++| `resolve.ts` | `SkillCatalog`: every skill this Forerunner knows (`all`, `forProject`: each project's repository skills, read now, and the added `skill` rows; `forPrice` the listing a task would carry, for the estimates; `switchedOn`, read at each `use_skill` call). `resolveRunSkills` gives a run's exact set (switched on, a use covering this project and agent, `declared` null for all on and `[]` for none, at most `RUN_SKILLS_CAP` = 20) with one log line for each skill left out; `resolveRunSkillsFor` the set of a run another specialist now runs (the planned specialist's set and then those of its skills on for the one that runs, from the same entries); `sessionSkills` the session token's set (every skill on in the project for any agent). The daemon's `forRun` port (`daemon/compose.ts`) reads the project once (`forProject`, or its last read when that read fails) and calls `resolveRunSkillsFor` for the executor. `all` reads every project at once and waits at most `LIST_WAIT_MS` (3 s): a project still reading is listed at its last read, so `GET /skills` is never held up by one repository: the last read since the daemon started (`RepoSkills.last`, "it cannot be read now" included when that read failed), else, when none has ended yet, the list kept on disk (`RepoSkills.known`, not marked `unreachable`: no read has failed yet) with the project's id in `all`'s `reading`; a name of that kept list whose files are not on this computer is a problem entry with `REPO_SKILL_READING` ("Its files are not on this computer yet; this project's repository is still being read."), never "cannot be read now". The catalog's `readDone` port is called once when such a read ends (fulfilled or failed), and only for a project no read of which had ended, so a repository that is always slow never makes the panel look again and again; the daemon sends `extension.changed` (`type: "skills.read"`, `id: "repo:<projectId>"`) on it, so the panel looks again (W8j-win-skfindred: before, a project whose first read took longer than 3 s was left out of the list with nothing said, and the panel said "No skills yet" until the person opened it again). A repository entry carries `readAt` and `unreachable`; a name in the view's `missing` is a problem entry (`REPO_SKILL_MISSING`: "Its files are not on this computer, and this project's repository cannot be read now."), never on, and `resolveRunSkills` says those names in one line (`repoSkillsMissingLine`: "check-links and release-notes are not in this run: this project's repository cannot be read now, and this computer does not keep their files."). A fetched skill is an added `skill` row too, with its uses in `config.uses`. |
+ | `tool.ts` | `use_skill` (`{name, file?}`; `USE_SKILL_DESCRIPTION` is asserted word for word). `admit` refuses with `skill_not_allowed` a name outside the token's `allowedSkills` ("… is not one of this run's skills") or one switched off since ("… was switched off while this task ran"); `skillRefusalOf` reads a refusal back strictly (one of the two sentences around a name that passes the name rule) for the person's line; `execute` reads only files the reader kept, from `RunSkillBook` (the executor books a run's skills at its start and clears them at its end). The result has no untrusted mark. |
+ | `tokens.ts` | The listing's input tokens for the `skillTokens` estimate port (an empty listing counts 0). |
+ | `record.ts` | The Run row's `skills` artifact (`runSkillsArtifact` / `runSkillsOf`), the session log's lines (`runSkillsLine` says each place once, in the order the skills came: "Skills for this run, from this project's repository at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf." (`from this project's folder`, `from <source>, version 1.2.0`, `added here`; skills-find, W8j-skrv-runlinelong: the line no longer repeats the place for each skill), `skillReadLine`: "Read the release-notes skill.", `skillRefusedLine`: "release-notes was switched off while this task ran, so it could not be read."), `isUseSkillToolName` for both drivers' names. |
+-| `view.ts`, `routes.ts` | The panel's rows and the checks of a Use in change, shared by the daemon's routes and the UI tests' fake daemon. A repository skill's `from` says when the project's list was read, in the person's zone (`skillFromLine`, `readAtWords`: "From this project's repository, read 5 December 14:02"), and "; it cannot be read now" while it cannot; never a commit id (W8j-skrv-panelcommit). `SkillsRoutesDeps.timeZone` is the daemon's `rt.skills.timeZone`. `GET /skills` (`SkillsView {skills, agents, projects}`), `PUT /skills/:key/uses` (`PutSkillUsesSchema`), `POST /skills/:key/toggle`. A repository skill's key is `repo:<projectId>:<name>` and its choice lives in the project's settings under `repo_skills`; an added skill's key is its extension row id and its uses live in the row's `config.uses`. Each write is one audit row (`skills.uses`, `skills.enable`, `skills.disable`). |
++| `view.ts`, `routes.ts` | The panel's rows and the checks of a Use in change, shared by the daemon's routes and the UI tests' fake daemon. A repository skill's `from` says when the project's list was read, in the person's zone (`skillFromLine`, `readAtWords`: "From this project's repository, read 5 December 14:02"), and "; it cannot be read now" while it cannot; never a commit id (W8j-skrv-panelcommit). `SkillsRoutesDeps.timeZone` is the daemon's `rt.skills.timeZone`. `GET /skills` (`SkillsView {skills, agents, projects, reading}`; `reading` is each project whose read the list stopped waiting for, with its name and `REPO_SKILLS_READING_LINE`: "This project's skills are still being read from its repository; the next look at this list shows them."), `PUT /skills/:key/uses` (`PutSkillUsesSchema`), `POST /skills/:key/toggle`. A repository skill's key is `repo:<projectId>:<name>` and its choice lives in the project's settings under `repo_skills`; an added skill's key is its extension row id and its uses live in the row's `config.uses`. Each write is one audit row (`skills.uses`, `skills.enable`, `skills.disable`). |
+ | `find-words.ts` | The words Find skills shares between the panel, the daemon and the fake daemon (no file, network or process): `OWNER_NAME`, `githubFolderOf`, `sourceLabel` ("anthropics/skills", "anthropics/skills, folder skills"), `readAtWords`, `sourceStatusLine`, `nameTakenLine`, `skillFolderAddressRefusal` (SK-24: a skill folder's address typed in Extensions' URL field is refused with the way to fetch it). |
+ | `sources.ts` | The person's trusted sources (SK-16): `skill-sources.json` in the data folder, written whole and replaced at once; a source is a git repository (`owner/name` on GitHub, an https address, or a repository on this computer) or a folder on this computer, each with an optional folder inside. A new install starts with `anthropics/skills` (`DEFAULT_SOURCE_LOCATORS`), removable like any other. |
+-| `source-git.ts` | The reader of a source (SK-17), on the daemon's own git (argv arrays, never a shell): a shallow copy (`--depth 1`) at the default branch's head, one folder per commit under `<cache>/skills/sources` that never changes; read when it is added, again on Check for updates, and at a search (`GET /skills/search`) when its last read is older than an hour (`SOURCE_MAX_AGE_MS`) or there is none; `GET /skills/sources`, which the dialog opens with, reads nothing. The person's GitHub token goes only to the origin it belongs to (`tokenFor`, `githubTokenHome`: the git remote base, else the GitHub API base without "api."), so a stand-in's or GitHub Enterprise's token never goes to github.com and anthropics/skills is then read without one; another host gets nothing of ours (`skills-sources.test.ts` "the GitHub token goes only to the host it belongs to"). A time limit (2 minutes per command) and a size cap (200 MB); a source out of reach keeps its last read and says why. A plain folder is read in place, its "commit" a hash of its files. |
++| `source-git.ts` | The reader of a source (SK-17), on the daemon's own git (argv arrays, never a shell): a shallow copy (`--depth 1`) at the default branch's head, one folder per commit under `<cache>/skills/sources` that never changes; read when it is added, again on Check for updates, and at a search (`GET /skills/search`) when its last read is older than an hour (`SOURCE_MAX_AGE_MS`) or there is none; `GET /skills/sources`, which the dialog opens with, reads nothing. The person's GitHub token goes only to the origin it belongs to (`tokenFor`, `githubTokenHome`: the git remote base, else the GitHub API base without "api."), so a stand-in's or GitHub Enterprise's token never goes to github.com and anthropics/skills is then read without one; another host gets nothing of ours (`skills-sources.test.ts` "the GitHub token goes only to the host it belongs to"). A time limit (2 minutes per command) and a size cap (200 MB); a source out of reach keeps its last read and says why. A plain folder is read in place, its "commit" a hash of its files. W8j-win-skfindred: the copy is cloned with no checkout (`GitOps.clone(url, {noCheckout: true})`); the reader lists the commit's tree (`git ls-tree -r -z -l`, the size cap read there) and writes each regular file whose path Windows can hold from the object store (`git cat-file --batch`, the blob as stored) into `at/<commit>/`; the paths it did not write are kept in `left/<commit>.json` and `leftOutAt(source, commit, folder)` gives the fetch those of one folder. Before, a checkout put every name on disk: on Windows Git refused the whole checkout of a repository holding `what?.md` ("invalid path"), so the source could not be read at all ("git could not read it") and nothing from it could be fetched. A folder (a person's own, on a disk that holds its names) is read in place as before. |
+ | `search-index.ts` | The index of every SKILL.md in a source at one commit (name, description, license, folder), kept in memory by commit, and the search over every source's index (SK-18, never cut). Search is in the app and shown to the person only: nothing of it reaches a model, no provider is called, it costs no model money. |
+-| `fetch.ts` | `SkillLibrary` (SK-18..SK-23): `sources`, `refresh`, `addSource`, `removeSource`, `search`, `fetch`, `updates`, `update`, `remove`, `pruneStore`. Fetch checks the folder at the source's commit with `skill.ts`'s reader (caps, the name rule, files whose names Windows cannot hold left out, the secret scan: a skill with a file that looks like it holds a key is not fetched at all, SK-19), copies only the files the reader kept, never a link, into `<data>/skills/<name>/<commit>/` (a version that never changes), and writes an extension row of kind `skill`, installed and on, through `ExtensionRegistry.installSkill` (or `replaceSkill` for "Replace the one from ..."), with the uses chosen: no Inbox card, a skill grants nothing. The row's config is `{folder, version, commit, source, sourceId, sourceFolder, sourceLabel, uses, license, leftOut}`; `version` is the commit's first seven characters. `updates` lists a fetched skill whose folder changed at its source's last read (`changedFiles`); `update` keeps its uses; `remove` deletes the row, and `pruneStore` deletes every stored version no row names at the next start (no run holds one then; a file Windows still holds is tried again at a later start). |
++| `fetch.ts` | `SkillLibrary` (SK-18..SK-23): `sources`, `refresh`, `addSource`, `removeSource`, `search`, `fetch`, `updates`, `update`, `remove`, `pruneStore`. Fetch checks the folder at the source's commit with `skill.ts`'s reader (caps, the name rule, files whose names Windows cannot hold left out, those the git reader never wrote included through `leftOutAt`, the secret scan: a skill with a file that looks like it holds a key is not fetched at all, SK-19), copies only the files the reader kept, never a link, into `<data>/skills/<name>/<commit>/` (a version that never changes), and writes an extension row of kind `skill`, installed and on, through `ExtensionRegistry.installSkill` (or `replaceSkill` for "Replace the one from ..."), with the uses chosen: no Inbox card, a skill grants nothing. The row's config is `{folder, version, commit, source, sourceId, sourceFolder, sourceLabel, uses, license, leftOut}`; `version` is the commit's first seven characters. `updates` lists a fetched skill whose folder changed at its source's last read (`changedFiles`); `update` keeps its uses; `remove` deletes the row, and `pruneStore` deletes every stored version no row names at the next start (no run holds one then; a file Windows still holds is tried again at a later start). |
+ | `copy-in.ts` | `SkillCopies` (SK-8): a run's skills copied into `.forerunner-skills/<name>/` (`SKILLS_COPY_DIR`) in its worktree or its own folder, only where the run may run commands: in the sandbox on an API key, through Claude Code's Bash on a subscription only while `sdk.hostCommands` is on. Every file a copy (never a link), only what the reader kept; `.git/info/exclude` keeps it out of git and the push guard refuses it (capabilities.md, Local only); removed when the run ends and, after a crash, at the daemon's next start (`sweep`). `use_skill` adds `skillScriptsLine` ("Its files are also in .forerunner-skills/pdf in your working folder, where you can run its scripts.") or says why not (`NO_SKILL_COMMANDS_LINE`, `NO_SKILL_FOLDER_LINE`). helpers-core's `helpers/run.ts` uses the same API. |
+ 
+ How a run gets its skills (`session/executor.ts` `skillsForRun`): the catalog's set for the
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index d04c33b4..b617850b 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -2098,6 +2098,12 @@ then the instructions) and any files beside it.
+   new skill merged while a session runs is used from the next session. A project that is a folder
+   on this computer reads the folder's own `.claude/skills` as it is on disk, whatever branch is
+   checked out there.
++- **While a repository is still being read.** Skills waits at most 3 seconds for each project's
++  repository. A project still being read then is shown under its name with "This project's
++  skills are still being read from its repository; the next look at this list shows them.", and
++  Skills looks again by itself when the read ends. A skill already listed from an earlier read
++  stays listed meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is
++  not fetched, below) is left out, on every computer, and the row names it.
+ - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
+   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
+   use the skills as they were read then. A skill whose files this computer does not keep says
+@@ -2163,8 +2169,9 @@ press.
+   names Windows cannot hold (a name with `:`, `?`, `*`, `<`, `>`, `|` or a quote, a name such as
+   `CON` or `NUL`, a name that ends in a dot or a space, the same name as another in other
+   capitals, or a path too long) are left out of the fetched skill on every computer, and its row
+-  in Skills names them; the rest of the skill is fetched. A skill with the same name as one you
+-  already have offers **Replace the one from <source>** instead.
++  in Skills names them; the rest of the skill is fetched. A source on GitHub that holds such
++  names is read on Windows too: Forerunner writes only the files Windows can hold. A skill with
++  the same name as one you already have offers **Replace the one from <source>** instead.
+ - **Its scripts.** A skill can come with scripts. On your API key, a task copies its skills into
+   `.forerunner-skills` in its working folder, inside the sandbox, where the agent can run them;
+   the copy is removed when the task ends and is never committed or pushed. On a Claude
+diff --git a/packages/capabilities/src/githost/git.ts b/packages/capabilities/src/githost/git.ts
+index d7798060..3953af17 100644
+--- a/packages/capabilities/src/githost/git.ts
++++ b/packages/capabilities/src/githost/git.ts
+@@ -376,12 +376,17 @@ export class GitOps {
+   /**
+    * Clone into opts.cwd (created). The clone's own config says `core.autocrlf=false` from the
+    * start (`--config`), as `pinLineEndings` keeps it: any other git used in the folder reads and
+-   * writes files as ours does.
++   * writes files as ours does. `noCheckout` (W8j-win-skfindred): no files are checked out (the
++   * caller reads the tree itself; a checkout on Windows refuses names like `what?.md`).
+    */
+-  async clone(url: string, opts: { depth?: number; branch?: string } = {}): Promise<void> {
++  async clone(
++    url: string,
++    opts: { depth?: number; branch?: string; noCheckout?: boolean } = {},
++  ): Promise<void> {
+     const args = ["clone", "--no-tags", "--config", "core.autocrlf=false"];
+     if (opts.depth) args.push("--depth", String(opts.depth));
+     if (opts.branch) args.push("--branch", opts.branch);
++    if (opts.noCheckout) args.push("--no-checkout");
+     args.push(url, this.opts.cwd);
+     this.must(await this.git(args, { cwd: undefined }, url), "clone");
+   }
+diff --git a/packages/runtime/src/daemon/api-types.ts b/packages/runtime/src/daemon/api-types.ts
+index 454c22d2..aa8a4d36 100644
+--- a/packages/runtime/src/daemon/api-types.ts
++++ b/packages/runtime/src/daemon/api-types.ts
+@@ -4160,6 +4160,13 @@ export const SkillsView = z.object({
+   agents: z.array(z.object({ id: z.string(), label: z.string() })),
+   /** The projects a skill added from elsewhere can be used in, by name. */
+   projects: z.array(z.object({ id: z.string(), name: z.string() })),
++  /**
++   * W8j-win-skfindred: the projects whose repository is still being read when the list stopped
++   * waiting for it (3 s), each with the panel's sentence ("This project's skills are still being
++   * read from its repository; the next look at this list shows them."). Its skills, when a last
++   * list is known, are in `skills`; the daemon sends `extension.changed` when the read ends.
++   */
++  reading: z.array(z.object({ projectId: z.string(), projectName: z.string(), line: z.string() })),
+ });
+ export type SkillsView = z.infer<typeof SkillsView>;
+ export const PutSkillUsesBody = z.object({ uses: z.array(SkillUseView) });
+@@ -4353,7 +4360,7 @@ export const DAEMON_ROUTES = {
+   extensionPermissions: "PUT /extensions/:id/permissions { permissions }",
+   removeExtension: "DELETE /extensions/:id",
+   skills:
+-    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; no model call, no money)",
++    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; waits at most 3 s for a project's read, a project still being read is in 'reading' and an extension.changed frame follows when its read ends; no model call, no money)",
+   skillUses:
+     "PUT /skills/:key/uses { uses } (-> SkillView: where the skill is used, [{ project: a project's id or all, agents: all or agent ids }]; a repository skill is used in its own project only, and an unknown project or agent is refused (400 validation); one skills.uses audit row; the next run and the next session read it, a run going on keeps its skills)",
+   toggleSkill:
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index dc60e5e5..4e4e374f 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -3498,6 +3498,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+           config: (r.config ?? {}) as Record<string, unknown>,
+           source_url: r.source_url ?? null,
+         })),
++    // W8j-win-skfindred: a project's read the skills list stopped waiting for has ended: the
++    // panel that said "still being read" looks again (`extension.changed`).
++    readDone: (p) =>
++      events.emit("extension", { type: "skills.read", extensionId: `repo:${p.id}`, name: p.name }),
+   });
+   // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted sources
+   // (skill-sources.json in the data folder), their reader on the daemon's git (a shallow copy per
+diff --git a/packages/runtime/src/skills/fetch.ts b/packages/runtime/src/skills/fetch.ts
+index 427d6ec1..ead2a684 100644
+--- a/packages/runtime/src/skills/fetch.ts
++++ b/packages/runtime/src/skills/fetch.ts
+@@ -277,7 +277,11 @@ export class SkillLibrary {
+         "validation",
+         `${name} is not a skill name (lowercase letters, digits and hyphens), so it was not fetched.`,
+       );
+-    const read = readSkill(path, name);
++    // W8j-win-skfindred: the files the source's reader did not write (a name Windows cannot
++    // hold) are named with the ones this reader leaves out.
++    const read = readSkill(path, name, {
++      absent: this.deps.reader.leftOutAt(source, snap.commit as string, folder),
++    });
+     if (!read.ok) throw new ForerunnerError("validation", namedProblem(name, read.problem));
+     const keyed = read.skill.leftOut.filter((l) => l.why === "secret").map((l) => l.path);
+     if (keyed.length)
+diff --git a/packages/runtime/src/skills/repo.ts b/packages/runtime/src/skills/repo.ts
+index 6ccb9b5a..71fe83b5 100644
+--- a/packages/runtime/src/skills/repo.ts
++++ b/packages/runtime/src/skills/repo.ts
+@@ -20,6 +20,7 @@ import {
+   SKILL_CAPS,
+   SKILL_FILE,
+   type SkillRead,
++  walkOrder,
+   windowsUnsafePaths,
+ } from "./skill.ts";
+ 
+@@ -367,7 +368,8 @@ async function materialize(dir: string, head: string, root: string): Promise<voi
+     }
+     // skills-find (SK-14): a name Windows could not hold is never written here (on Windows a
+     // "name:x" would be written as a hidden stream); readSkill says it was left out.
+-    const unsafe = windowsUnsafePaths(entries.map((e) => e.rel).sort());
++    entries.sort((a, b) => walkOrder(a.rel, b.rel));
++    const unsafe = windowsUnsafePaths(entries.map((e) => e.rel));
+     const files = entries.filter((e) => {
+       if (unsafe.has(e.rel)) leftOut.push({ path: e.rel, why: "windows" });
+       else if (e.mode === "120000") leftOut.push({ path: e.rel, why: "link" });
+diff --git a/packages/runtime/src/skills/resolve.ts b/packages/runtime/src/skills/resolve.ts
+index caae853e..a43e9907 100644
+--- a/packages/runtime/src/skills/resolve.ts
++++ b/packages/runtime/src/skills/resolve.ts
+@@ -68,6 +68,14 @@ export const LIST_WAIT_MS = 3_000;
+ export const REPO_SKILL_MISSING =
+   "Its files are not on this computer, and this project's repository cannot be read now.";
+ 
++/**
++ * W8j-win-skfindred: the row's problem for a skill of the last list kept whose files this
++ * computer does not keep, while the repository is still being read (not known to be out of
++ * reach).
++ */
++export const REPO_SKILL_READING =
++  "Its files are not on this computer yet; this project's repository is still being read.";
++
+ /**
+  * skills-find (W8j-skrv-restartnone): the session log's one sentence when a run lacks skills
+  * the project's repository lists because it cannot be read and this computer does not keep
+@@ -101,6 +109,8 @@ export function parseRepoSkillKey(key: string): { projectId: string; name: strin
+ 
+ export class SkillCatalog {
+   private readonly lastEntries = new Map<string, SkillEntry[]>();
++  /** W8j-win-skfindred: projects whose read a list stopped waiting for, until it ends. */
++  private readonly readingNow = new Set<string>();
+ 
+   constructor(
+     private readonly deps: {
+@@ -111,6 +121,11 @@ export class SkillCatalog {
+       fetchedRows(): Promise<FetchedSkillRow[]>;
+       /** skills-find: how long GET /skills waits for a project's read (default 3 s). */
+       listWaitMs?: number;
++      /**
++       * W8j-win-skfindred: told once when a read the list stopped waiting for ends (the panel
++       * that said "still being read" looks again: the daemon's `extension.changed` frame).
++       */
++      readDone?: (project: CatalogProject) => void;
+     },
+   ) {}
+ 
+@@ -128,8 +143,12 @@ export class SkillCatalog {
+    * (W8j-skrv-repoauth): the projects are read side by side, each at most once at a time, and
+    * the list waits at most `listWaitMs` for them: a project still being read then shows its last
+    * list (its read goes on, and the next list has it). Projects that are gone are forgotten.
++   * W8j-win-skfindred: such a project, when no read of it has ended since the daemon started,
++   * is in `reading` (the list says its skills are still being read, never that it has none), a
++   * last list kept on disk is not said to be out of reach (only the read's end knows), and
++   * `readDone` is told when the read ends.
+    */
+-  async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[] }> {
++  async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[]; reading: string[] }> {
+     const projects = await this.deps.projects();
+     const fetched = await this.fetchedEntries();
+     this.deps.repo.forget(new Set(projects.map((p) => p.id)));
+@@ -140,27 +159,52 @@ export class SkillCatalog {
+     const late = new Promise<"late">((resolve) => {
+       timer = setTimeout(() => resolve("late"), waitMs);
+     });
++    const waitedOut = new Set<string>();
+     try {
+       const views = await Promise.all(
+         projects.map(async (p) => {
+           const reading = this.deps.repo.read(p);
+           reading.catch(() => undefined);
+           const got = await Promise.race([reading, late]);
+-          return got === "late" ? (this.deps.repo.known(p.id) ?? EMPTY_VIEW) : got;
++          if (got !== "late") return got;
++          // A read of it ended since the daemon started: its list as that read left it ("it
++          // cannot be read now" included), as before; the panel is not told again, so a
++          // repository that is always slow never makes it look again and again.
++          const ended = this.deps.repo.last(p.id);
++          if (ended) return ended;
++          waitedOut.add(p.id);
++          this.tellWhenRead(p, reading);
++          const known = this.deps.repo.known(p.id);
++          return known ? { ...known, unreachable: false } : EMPTY_VIEW;
+         }),
+       );
+       const entries: SkillEntry[] = [];
+       projects.forEach((p, i) => {
+-        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW);
++        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW, waitedOut.has(p.id));
+         this.lastEntries.set(p.id, [...repo, ...fetched]);
+         entries.push(...repo);
+       });
+-      return { entries: [...entries, ...fetched], projects };
++      return {
++        entries: [...entries, ...fetched],
++        projects,
++        reading: projects.filter((p) => waitedOut.has(p.id)).map((p) => p.id),
++      };
+     } finally {
+       clearTimeout(timer);
+     }
+   }
+ 
++  /** W8j-win-skfindred: `readDone` once per read a list stopped waiting for, when it ends. */
++  private tellWhenRead(project: CatalogProject, reading: Promise<unknown>): void {
++    if (this.readingNow.has(project.id)) return;
++    this.readingNow.add(project.id);
++    const done = () => {
++      this.readingNow.delete(project.id);
++      this.deps.readDone?.(project);
++    };
++    reading.then(done, done);
++  }
++
+   /** What the last read found for the project, without reading again (the price port). */
+   last(projectId: string): SkillEntry[] {
+     return this.lastEntries.get(projectId) ?? [];
+@@ -211,7 +255,11 @@ export class SkillCatalog {
+     return this.repoEntriesOf(project, await this.deps.repo.read(project));
+   }
+ 
+-  private repoEntriesOf(project: CatalogProject, view: RepoSkillsView): SkillEntry[] {
++  private repoEntriesOf(
++    project: CatalogProject,
++    view: RepoSkillsView,
++    reading = false,
++  ): SkillEntry[] {
+     const out: SkillEntry[] = [];
+     for (const s of view.skills) {
+       const choice = repoSkillChoice(project.settings, s.name);
+@@ -246,7 +294,7 @@ export class SkillCatalog {
+         uses: [{ project: project.id, agents: choice.agents }],
+         folder: null,
+         files: [],
+-        problem: REPO_SKILL_MISSING,
++        problem: reading ? REPO_SKILL_READING : REPO_SKILL_MISSING,
+         note: null,
+         source: null,
+         ...this.readOf(view),
+diff --git a/packages/runtime/src/skills/routes.ts b/packages/runtime/src/skills/routes.ts
+index 7c953cc3..547ecab4 100644
+--- a/packages/runtime/src/skills/routes.ts
++++ b/packages/runtime/src/skills/routes.ts
+@@ -23,6 +23,7 @@ import {
+ } from "./uses.ts";
+ import {
+   REPO_SKILL_ELSEWHERE,
++  REPO_SKILLS_READING_LINE,
+   repoSkillAgents,
+   skillCannotBeSwitchedOn,
+   skillUsesRefusal,
+@@ -166,11 +167,17 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
+ 
+   app.get("/skills", async (c) => {
+     const ctx = await context();
+-    const { entries } = await deps.catalog.all();
++    const { entries, projects, reading } = await deps.catalog.all();
+     const view: SkillsView = {
+       skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices, ctx.zone)),
+       agents: ctx.choices,
+       projects: ctx.projects.map((p) => ({ id: p.id, name: p.name })),
++      // W8j-win-skfindred: a project whose read the list stopped waiting for says so.
++      reading: reading.map((id) => ({
++        projectId: id,
++        projectName: ctx.projectName(id) ?? projects.find((p) => p.id === id)?.name ?? id,
++        line: REPO_SKILLS_READING_LINE,
++      })),
+     };
+     return c.json(view);
+   });
+diff --git a/packages/runtime/src/skills/skill.ts b/packages/runtime/src/skills/skill.ts
+index 680627a8..4a85b083 100644
+--- a/packages/runtime/src/skills/skill.ts
++++ b/packages/runtime/src/skills/skill.ts
+@@ -54,8 +54,15 @@ export const SKILL_FILE = "SKILL.md";
+  * Read the skill in `folder`. `expectedName` (the folder's own name) must match the name its
+  * SKILL.md gives. A link is left out (never followed), so nothing outside the folder is read; a
+  * file with a credential shape is left out with its path; any cap over refuses the whole skill.
++ * `absent` (W8j-win-skfindred): the files the folder's writer left out before they reached this
++ * disk (a skill source's reader writes no name Windows cannot hold, on any computer), named in
++ * the skill's left-out list as if the reader had found them; their paths are inside `folder`.
+  */
+-export function readSkill(folder: string, expectedName?: string): SkillReadResult {
++export function readSkill(
++  folder: string,
++  expectedName?: string,
++  opts: { absent?: readonly { path: string; why: LeftOutWhy }[] } = {},
++): SkillReadResult {
+   const leftOut: { path: string; why: LeftOutWhy }[] = [];
+   const files: string[] = [];
+   let total = 0;
+@@ -101,11 +108,15 @@ export function readSkill(folder: string, expectedName?: string): SkillReadResul
+     }
+   };
+   walk(folder, "", 0);
++  const absent = opts.absent ?? [];
++  for (const a of absent) if (a.why !== "windows") leftOut.push({ path: a.path, why: a.why });
+   // skills-find (SK-14): a file Windows could not hold is left out on every computer, so a skill
+-  // reads the same everywhere; spaces and letters beyond ASCII are kept as they are.
++  // reads the same everywhere; spaces and letters beyond ASCII are kept as they are. One its
++  // writer already left out (`absent`) is named with them, in the order a walk would find it.
+   const unsafe = windowsUnsafePaths(files);
+-  if (unsafe.size) {
+-    for (const f of unsafe) leftOut.push({ path: f, why: "windows" });
++  const windows = [...unsafe, ...absent.filter((a) => a.why === "windows").map((a) => a.path)];
++  if (windows.length) {
++    for (const f of windows.sort(walkOrder)) leftOut.push({ path: f, why: "windows" });
+     files.splice(0, files.length, ...files.filter((f) => !unsafe.has(f)));
+   }
+   if (!files.includes(SKILL_FILE)) {
+@@ -239,32 +250,57 @@ export function windowsLeftOutLine(
+ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+ const WINDOWS_BAD_CHARS = new Set(["<", ">", ":", '"', "|", "?", "*", "\\"]);
+ 
+-function windowsCannotName(segment: string): boolean {
++/** skills-find (SK-14): true when Windows cannot hold a file or folder with this one name. */
++export function windowsCannotName(segment: string): boolean {
+   if (WINDOWS_RESERVED.test(segment) || /[. ]$/.test(segment)) return true;
+   for (const ch of segment) if (WINDOWS_BAD_CHARS.has(ch) || ch.charCodeAt(0) < 32) return true;
+   return false;
+ }
+ 
+ /**
+- * skills-find (SK-14): the paths (posix, sorted) a Windows folder could not hold: a name with a
+- * character Windows refuses, a device name, a name ending in a dot or a space, a path longer
+- * than SKILL_PATH_CHARS, or a path that differs from an earlier one only in capitals (the first
+- * in sorted order is kept, the same on every computer).
++ * The order a walk of sorted folders finds two posix paths in (readSkill's order): folder by
++ * folder, each name in JavaScript's sort order.
+  */
+-export function windowsUnsafePaths(paths: readonly string[]): Set<string> {
++export function walkOrder(a: string, b: string): number {
++  const x = a.split("/");
++  const y = b.split("/");
++  for (let i = 0; i < Math.min(x.length, y.length); i++) {
++    const p = x[i] as string;
++    const q = y[i] as string;
++    if (p !== q) return p < q ? -1 : 1;
++  }
++  return x.length - y.length;
++}
++
++/**
++ * skills-find (SK-14): the paths (posix, in walk order) a Windows folder could not hold: a name
++ * with a character Windows refuses, a device name, a name ending in a dot or a space, a path
++ * longer than `maxChars` (SKILL_PATH_CHARS inside a skill), or a path that differs from an
++ * earlier one only in capitals, as a file or as a folder of one (the first in order is kept, the
++ * same on every computer).
++ */
++export function windowsUnsafePaths(
++  paths: readonly string[],
++  opts: { maxChars?: number } = {},
++): Set<string> {
++  const max = opts.maxChars ?? SKILL_PATH_CHARS;
+   const out = new Set<string>();
+-  const seen = new Set<string>();
++  const files = new Set<string>();
++  const folders = new Set<string>();
+   for (const p of paths) {
+-    if (p.length > SKILL_PATH_CHARS || p.split("/").some(windowsCannotName)) {
++    if (p.length > max || p.split("/").some(windowsCannotName)) {
+       out.add(p);
+       continue;
+     }
+-    const folded = p.toLowerCase();
+-    if (seen.has(folded)) {
++    const parts = p.toLowerCase().split("/");
++    const above = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join("/"));
++    const folded = parts.join("/");
++    if (files.has(folded) || folders.has(folded) || above.some((f) => files.has(f))) {
+       out.add(p);
+       continue;
+     }
+-    seen.add(folded);
++    files.add(folded);
++    for (const f of above) folders.add(f);
+   }
+   return out;
+ }
+diff --git a/packages/runtime/src/skills/source-git.ts b/packages/runtime/src/skills/source-git.ts
+index e73b8c0a..6f8c65a3 100644
+--- a/packages/runtime/src/skills/source-git.ts
++++ b/packages/runtime/src/skills/source-git.ts
+@@ -1,3 +1,4 @@
++import { execFile, spawn } from "node:child_process";
+ import { createHash, randomUUID } from "node:crypto";
+ import {
+   existsSync,
+@@ -10,6 +11,7 @@ import {
+   writeFileSync,
+ } from "node:fs";
+ import { pathToFileURL } from "node:url";
++import { promisify } from "node:util";
+ import {
+   GitOps,
+   type GitTokenSource,
+@@ -17,10 +19,13 @@ import {
+   resolveGitToken,
+ } from "@forerunner/capabilities/githost/git";
+ import { errorMessage } from "@forerunner/platform";
+-import { join } from "@forerunner/platform/paths";
++import { dirname, join } from "@forerunner/platform/paths";
+ import { sourceLabel } from "./find-words.ts";
++import { type LeftOutWhy, walkOrder, windowsUnsafePaths } from "./skill.ts";
+ import type { SkillSourceRecord } from "./sources.ts";
+ 
++const run = promisify(execFile);
++
+ /**
+  * skills-find (SK-17): the daemon's reader of a trusted source, on its own git (argv arrays,
+  * never a shell): a shallow copy (`--depth 1`) of the source at its default branch's head, kept
+@@ -31,6 +36,15 @@ import type { SkillSourceRecord } from "./sources.ts";
+  * and a size cap; a source out of reach keeps its last read, and says why it cannot be read now.
+  * A folder on this computer that is not a repository is read in place, its "commit" a hash of
+  * its files. These reads are not an agent's web reads, and nothing read here reaches a model.
++ *
++ * W8j-win-skfindred (SK-14): git never checks the source out. A checkout on Windows refuses a
++ * name like `what?.md` (Git for Windows' NTFS check) and fails the whole read, so one such file
++ * anywhere in a skills repository made the source unreadable there. The clone has no checkout
++ * (`--no-checkout`); the reader lists the commit's tree (`git ls-tree`) and writes each regular
++ * file's blob as stored (`git cat-file --batch`), on every computer, and only those Windows can
++ * hold: a name Windows refuses or one differing from an earlier one only in capitals is not
++ * written, a link or a submodule never is. What was not written is kept beside the commit's
++ * folder (`left/<commit>.json`), and Fetch names it with the files its reader leaves out.
+  */
+ 
+ /**
+@@ -155,6 +169,29 @@ export class SourceReader {
+     return source.folder ? join(top, ...source.folder.split("/")) : top;
+   }
+ 
++  /**
++   * W8j-win-skfindred: the files under `folder` (inside the source's own folder) the read of
++   * `commit` did not write, paths inside `folder`, in walk order; empty for a plain folder and
++   * for a copy an older reader wrote (its files are all on disk).
++   */
++  leftOutAt(
++    source: SkillSourceRecord,
++    commit: string,
++    folder: string,
++  ): { path: string; why: LeftOutWhy }[] {
++    let all: { path: string; why: LeftOutWhy }[] = [];
++    try {
++      all = JSON.parse(readFileSync(join(this.base(source.id), "left", `${commit}.json`), "utf8"));
++    } catch {
++      return [];
++    }
++    const prefix = [source.folder, folder].filter(Boolean).join("/");
++    const under = prefix ? `${prefix}/` : "";
++    return all
++      .filter((l) => typeof l?.path === "string" && l.path.startsWith(under))
++      .map((l) => ({ path: l.path.slice(under.length), why: l.why }));
++  }
++
+   /** The last read, without reading. */
+   last(source: SkillSourceRecord): SourceSnapshot {
+     const s = this.stateOf(source.id);
+@@ -237,25 +274,41 @@ export class SourceReader {
+     const token = await this.tokenFor(url);
+     const dir = this.base(source.id);
+     mkdirSync(join(dir, "at"), { recursive: true });
+-    const tmp = join(dir, `tmp-${randomUUID().slice(0, 8)}`);
++    const tag = randomUUID().slice(0, 8);
++    const clone = join(dir, `tmp-${tag}`);
++    const tree = join(dir, `tmp-${tag}-files`);
++    const timeoutMs = this.deps.timeoutMs ?? 120_000;
+     try {
+       const git = new GitOps({
+-        cwd: tmp,
++        cwd: clone,
+         auth: gitAuthFor(token, url),
+         untranslated: true,
+-        timeoutMs: this.deps.timeoutMs ?? 120_000,
++        timeoutMs,
+       });
+-      await git.clone(url, { depth: 1 });
++      // W8j-win-skfindred: no checkout (Git for Windows refuses a name like `what?.md` there).
++      await git.clone(url, { depth: 1, noCheckout: true });
+       const commit = await git.headSha();
+-      rmSync(join(tmp, ".git"), { recursive: true, force: true });
+-      if (treeBytes(tmp, this.deps.maxBytes ?? DEFAULT_MAX_BYTES) === null)
+-        throw new SourceProblem("it is larger than 200 MB");
+       const at = join(dir, "at", commit);
+-      if (existsSync(at)) rmSync(tmp, { recursive: true, force: true });
+-      else renameSync(tmp, at);
++      if (!existsSync(at)) {
++        const entries = await listTree(clone, commit);
++        const bytes = entries.reduce((n, e) => n + (isRegular(e.mode) ? e.size : 0), 0);
++        if (bytes > (this.deps.maxBytes ?? DEFAULT_MAX_BYTES))
++          throw new SourceProblem("it is larger than 200 MB");
++        const { write, left } = filesToWrite(entries);
++        mkdirSync(tree, { recursive: true });
++        await writeBlobs(
++          clone,
++          write.map((e) => ({ oid: e.oid, to: join(tree, ...e.path.split("/")) })),
++          timeoutMs,
++        );
++        mkdirSync(join(dir, "left"), { recursive: true });
++        writeFileSync(join(dir, "left", `${commit}.json`), JSON.stringify(left));
++        renameSync(tree, at);
++      }
+       return commit;
+     } finally {
+-      rmSync(tmp, { recursive: true, force: true });
++      rmSync(clone, { recursive: true, force: true });
++      rmSync(tree, { recursive: true, force: true });
+     }
+   }
+ 
+@@ -292,46 +345,157 @@ export class SourceReader {
+     return h.digest("hex").slice(0, 40);
+   }
+ 
+-  /** Keep the commit read now and the one before; older copies go. */
++  /** Keep the commit read now and the one before (and what each left out); older copies go. */
+   private prune(source: SkillSourceRecord, commit: string, previous: string | null): void {
+-    const at = join(this.base(source.id), "at");
+-    let names: string[] = [];
+-    try {
+-      names = readdirSync(at);
+-    } catch {
+-      return;
++    const keep = new Set([commit, `${commit}.json`, previous, `${previous}.json`]);
++    for (const folder of ["at", "left"]) {
++      const under = join(this.base(source.id), folder);
++      let names: string[] = [];
++      try {
++        names = readdirSync(under);
++      } catch {
++        continue;
++      }
++      for (const n of names)
++        if (!keep.has(n)) rmSync(join(under, n), { recursive: true, force: true });
+     }
+-    for (const n of names)
+-      if (n !== commit && n !== previous) rmSync(join(at, n), { recursive: true, force: true });
+   }
+ }
+ 
+ class SourceProblem extends Error {}
+ 
+-/** The bytes of the files under `dir` (no `.git`), or null once over `max`. */
+-function treeBytes(dir: string, max: number): number | null {
+-  let total = 0;
+-  const walk = (d: string): boolean => {
+-    let names: string[];
+-    try {
+-      names = readdirSync(d);
+-    } catch {
+-      return true;
+-    }
+-    for (const n of names) {
+-      if (n === ".git") continue;
+-      const abs = join(d, n);
+-      const st = lstatSync(abs);
+-      if (st.isDirectory()) {
+-        if (!walk(abs)) return false;
+-      } else if (st.isFile()) {
+-        total += st.size;
+-        if (total > max) return false;
++interface TreeEntry {
++  mode: string;
++  oid: string;
++  size: number;
++  /** Posix, from the repository's top. */
++  path: string;
++}
++
++const isRegular = (mode: string) => mode === "100644" || mode === "100755";
++
++/** Every file of `rev`'s tree (`git ls-tree -r -z -l`, read raw), in walk order. */
++async function listTree(cwd: string, rev: string): Promise<TreeEntry[]> {
++  const r = await run("git", ["-c", "core.autocrlf=false", "ls-tree", "-r", "-z", "-l", rev], {
++    cwd,
++    windowsHide: true,
++    maxBuffer: 64 * 1024 * 1024,
++  });
++  const out: TreeEntry[] = [];
++  for (const raw of String(r.stdout).split("\0")) {
++    if (!raw) continue;
++    const tab = raw.indexOf("\t");
++    const [mode = "", , oid = "", size = "0"] = raw.slice(0, tab).split(/\s+/);
++    out.push({ mode, oid, size: Number(size) || 0, path: raw.slice(tab + 1) });
++  }
++  return out.sort((a, b) => walkOrder(a.path, b.path));
++}
++
++/**
++ * W8j-win-skfindred (SK-14): the regular files written, and what is not: a name Windows cannot
++ * hold (no length cap here: a skill's own reader caps its paths), a link, a submodule. The same
++ * on every computer, so a source reads the same on Linux, macOS and Windows.
++ */
++function filesToWrite(entries: readonly TreeEntry[]): {
++  write: TreeEntry[];
++  left: { path: string; why: LeftOutWhy }[];
++} {
++  const regular = entries.filter((e) => isRegular(e.mode));
++  const unsafe = windowsUnsafePaths(
++    regular.map((e) => e.path),
++    { maxChars: Number.POSITIVE_INFINITY },
++  );
++  const left: { path: string; why: LeftOutWhy }[] = [];
++  const write: TreeEntry[] = [];
++  for (const e of entries) {
++    if (!isRegular(e.mode))
++      left.push({ path: e.path, why: e.mode === "120000" ? "link" : "other" });
++    else if (unsafe.has(e.path)) left.push({ path: e.path, why: "windows" });
++    else write.push(e);
++  }
++  return { write, left };
++}
++
++/**
++ * Write each blob, as stored, to its file: one `git cat-file --batch` for all of them (one git
++ * process, not one per file). Rejects when git stops early, answers with something not a blob, or
++ * runs past `timeoutMs`.
++ */
++function writeBlobs(
++  cwd: string,
++  files: readonly { oid: string; to: string }[],
++  timeoutMs: number,
++): Promise<void> {
++  if (files.length === 0) return Promise.resolve();
++  return new Promise<void>((resolve, reject) => {
++    const child = spawn("git", ["cat-file", "--batch"], { cwd, windowsHide: true });
++    let done = 0;
++    let need: number | null = null;
++    let chunks: Buffer[] = [];
++    let have = 0;
++    let stderr = "";
++    let failed = false;
++    const fail = (e: Error) => {
++      if (failed) return;
++      failed = true;
++      clearTimeout(timer);
++      child.kill();
++      reject(e);
++    };
++    const timer = setTimeout(() => fail(new Error("git cat-file timed out")), timeoutMs);
++    const joined = (): Buffer => {
++      const b = chunks.length === 1 ? (chunks[0] as Buffer) : Buffer.concat(chunks, have);
++      chunks = [b];
++      return b;
++    };
++    const keep = (b: Buffer) => {
++      chunks = [b];
++      have = b.length;
++    };
++    const pump = () => {
++      while (!failed && done < files.length) {
++        if (need === null) {
++          const b = joined();
++          const nl = b.indexOf(10);
++          if (nl < 0) return;
++          const header = b.subarray(0, nl).toString("utf8");
++          keep(b.subarray(nl + 1));
++          const m = /^[0-9a-f]+ blob (\d+)$/.exec(header);
++          if (!m) return fail(new Error(`git cat-file answered: ${header}`));
++          need = Number(m[1]);
++        }
++        if (have < need + 1) return;
++        const b = joined();
++        const file = files[done] as { oid: string; to: string };
++        mkdirSync(dirname(file.to), { recursive: true });
++        writeFileSync(file.to, b.subarray(0, need));
++        keep(b.subarray(need + 1));
++        need = null;
++        done += 1;
+       }
+-    }
+-    return true;
+-  };
+-  return walk(dir) ? total : null;
++    };
++    child.stdout.on("data", (chunk: Buffer) => {
++      chunks.push(chunk);
++      have += chunk.length;
++      try {
++        pump();
++      } catch (e) {
++        fail(e instanceof Error ? e : new Error(String(e)));
++      }
++    });
++    child.stderr.on("data", (d: Buffer) => {
++      stderr += d.toString("utf8");
++    });
++    child.on("error", (e) => fail(e));
++    child.on("close", () => {
++      clearTimeout(timer);
++      if (failed) return;
++      if (done === files.length) resolve();
++      else fail(new Error(`git cat-file stopped: ${stderr.trim()}`));
++    });
++    child.stdin.on("error", () => undefined);
++    child.stdin.end(files.map((f) => `${f.oid}\n`).join(""));
++  });
+ }
+ 
+ /** "anthropics/skills cannot be read now: it was not found at that address." */
+diff --git a/packages/runtime/src/skills/view.ts b/packages/runtime/src/skills/view.ts
+index c1e9169a..4fd14437 100644
+--- a/packages/runtime/src/skills/view.ts
++++ b/packages/runtime/src/skills/view.ts
+@@ -9,6 +9,14 @@ import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } fr
+  * here: the routes read the catalog, the fake its own state).
+  */
+ 
++/**
++ * W8j-win-skfindred: the skills list's words for a project whose repository is still being read
++ * when the list stops waiting for it (LIST_WAIT_MS, 3 s): its list is not known yet, so the
++ * panel never says the project has no skills.
++ */
++export const REPO_SKILLS_READING_LINE =
++  "This project's skills are still being read from its repository; the next look at this list shows them.";
++
+ /**
+  * Where a skill comes from, in the row's words. skills-find (W8j-skrv-panelcommit,
+  * W8j-skrv-restartnone): a repository skill says when its list was read, never a commit id (the
+diff --git a/packages/runtime/test/skills-find-repo.test.ts b/packages/runtime/test/skills-find-repo.test.ts
+index 0a72c6d0..114b12c6 100644
+--- a/packages/runtime/test/skills-find-repo.test.ts
++++ b/packages/runtime/test/skills-find-repo.test.ts
+@@ -201,8 +201,12 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
+ 
+   it("a project whose read hangs shows its last list and the others are listed within the wait", async () => {
+     const w = world();
+-    // First read: both lists are read, and kept on disk.
++    // First read: both lists are read, and kept on disk. W8j-win-skfindred: the list waits at
++    // most 300 ms and its reads go on after it (on Windows even the fast one took longer), so
++    // the setup waits for the reads themselves: a read still going on is shared, one done is
++    // made again; either way both lists are on disk before the next start.
+     await w.catalog.all();
++    await Promise.all(w.projects.map((p) => w.repo.read(p)));
+     // The next start: the slow project's fetch never answers.
+     const slowCopy = w.repos.slow.copy;
+     const fetched: string[] = [];
+@@ -237,6 +241,75 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
+       "fast:fast-notes",
+       "slow:slow-notes",
+     ]);
++    // W8j-win-skfindred: the hung project is still being read: said so, and its kept list is
++    // not said to be out of reach (only the read's end could know that). (The fast project's
++    // read may outlast 300 ms on a slow computer too: then it is listed as being read as well.)
++    expect(view.reading).toContain("slow");
++    expect(view.entries.find((e) => e.projectId === "slow")?.unreachable).toBe(false);
++  }, 30_000);
++
++  it("a project whose first read outlasts the wait is listed as still being read, never as having no skills, and the list is told when the read ends", async () => {
++    // W8j-win-skfindred: before, the list said nothing of such a project (the panel said "No
++    // skills yet" when nothing else was there) and nothing told the panel to look again.
++    const w = world();
++    let release: () => void = () => undefined;
++    let gate = new Promise<void>((resolve) => {
++      release = resolve;
++    });
++    const told: string[] = [];
++    const repo = new RepoSkills({
++      cacheRoot: join(w.root, "cache-first"),
++      ports: {
++        copy: async (p) => ({
++          dir: w.repos[p.id as "fast" | "slow"].copy,
++          base: "main",
++          clone: w.repos[p.id as "fast" | "slow"].bare,
++        }),
++        fetch: async (dir) => {
++          if (dir === w.repos.slow.copy) await gate;
++          git(dir, "fetch", "origin");
++        },
++        withCopy: (id, fn) => fn(id === "fast" ? w.repos.fast.copy : w.repos.slow.copy),
++      },
++    });
++    // Only the slow project, whose first read waits for the gate: late on every computer.
++    const slow = w.projects.filter((p) => p.id === "slow");
++    const catalog = new SkillCatalog({
++      repo,
++      project: async (id) => slow.find((p) => p.id === id) ?? null,
++      projects: async () => slow,
++      fetchedRows: async () => [],
++      listWaitMs: 300,
++      readDone: (p) => told.push(p.id),
++    });
++    const first = await catalog.all();
++    expect(first.reading).toEqual(["slow"]);
++    expect(first.entries).toEqual([]);
++    // A second look while the read goes on says the same; the end is told once, not twice.
++    expect((await catalog.all()).reading).toEqual(["slow"]);
++    expect(told).toEqual([]);
++    release();
++    await repo.read(slow[0] as CatalogProject);
++    expect(told).toEqual(["slow"]);
++    // The next look shows its skills (read again now, or, while that read goes on, the list
++    // the first read kept).
++    const next = await catalog.all();
++    expect(next.entries.map((e) => `${e.projectId}:${e.name}`)).toEqual(["slow:slow-notes"]);
++    // Its read ended once: a later slow read shows that list, is not said to be still being
++    // read, and its end is not told again (a repository that is always slow never makes the
++    // panel look again and again).
++    await repo.read(slow[0] as CatalogProject);
++    gate = new Promise<void>((resolve) => {
++      release = resolve;
++    });
++    const later = await catalog.all();
++    expect(later.reading).toEqual([]);
++    expect(later.entries.map((e) => `${e.projectId}:${e.name}:${e.unreachable}`)).toEqual([
++      "slow:slow-notes:false",
++    ]);
++    release();
++    await repo.read(slow[0] as CatalogProject);
++    expect(told).toEqual(["slow"]);
+   }, 30_000);
+ 
+   it("two lists asked at once read each project once", async () => {
+diff --git a/packages/runtime/test/skills-sources.test.ts b/packages/runtime/test/skills-sources.test.ts
+index 71995e2a..c8d14324 100644
+--- a/packages/runtime/test/skills-sources.test.ts
++++ b/packages/runtime/test/skills-sources.test.ts
+@@ -16,8 +16,13 @@ import { MemoryVault } from "@forerunner/vault";
+ import { afterAll, beforeAll, describe, expect, it } from "vitest";
+ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
+ import { createDaemonApp } from "../src/daemon/server.ts";
+-import { resolveRunSkills } from "../src/skills/index.ts";
+-import { readSkill, secretLeftOutLine, windowsUnsafePaths } from "../src/skills/skill.ts";
++import { RepoSkills, resolveRunSkills, SourceReader } from "../src/skills/index.ts";
++import {
++  readSkill,
++  type SkillReadResult,
++  secretLeftOutLine,
++  windowsUnsafePaths,
++} from "../src/skills/skill.ts";
+ import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
+ 
+ /**
+@@ -439,6 +444,16 @@ describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace",
+  * A name with a space or letters beyond ASCII is kept; a name Windows cannot hold (':' '?', a
+  * device name, a trailing dot), a name another file has in other capitals and a path too long
+  * for Windows are left out, said in one sentence on the skill's row, and never stored at Fetch.
++ *
++ * W8j-win-skfindred: no Windows disk can hold `what?.md`, so such a name reaches a person on
++ * Windows only inside a git repository: a skill source (Find skills, Fetch) or a project's own
++ * repository (`.claude/skills`), never a folder on their disk. The fixture is therefore a
++ * repository built with git plumbing (hash-object, update-index --cacheinfo, write-tree,
++ * commit-tree): nothing is checked out, so the same tree exists on every computer, as it does in
++ * a skills repository on GitHub. Every case reads it on every computer, Linux and Windows, with
++ * the same expected values. A folder on this disk holding the names is read too wherever the
++ * disk holds each of them as its own file (`diskHolds`, a probe, not a platform check): there it
++ * proves the same claim once more.
+  */
+ describe("skills-find, SK-14: names Windows cannot hold", () => {
+   const homes: string[] = [];
+@@ -458,6 +473,69 @@ describe("skills-find, SK-14: names Windows cannot hold", () => {
+   };
+   const WINDOWS_LINE = `CON.txt, a:b.txt, ${LONG}, readme.md, trail. and what?.md are left out because Windows cannot hold them (a name with : ? * < > | or a quote, the same name in other capitals, or a path too long).`;
+ 
++  /**
++   * A bare repository whose main holds `files`, built with git plumbing only: no file is written
++   * to this disk. `core.protectNTFS=false` lets Git for Windows put a name like `what?.md` in an
++   * index (it refuses it there by default, as it refuses to check one out).
++   */
++  function plumbedRepo(name: string, files: Record<string, string>): string {
++    const bare = join(root, `${name}.git`);
++    git(root, "init", "-q", "--bare", "-b", "main", bare);
++    const env = { ...process.env, GIT_INDEX_FILE: join(root, `${name}.index`) };
++    for (const [path, text] of Object.entries(files)) {
++      const oid = execFileSync("git", ["hash-object", "-w", "--stdin"], {
++        cwd: bare,
++        input: text,
++        encoding: "utf8",
++      }).trim();
++      execFileSync(
++        "git",
++        [
++          "-c",
++          "core.protectNTFS=false",
++          "update-index",
++          "--add",
++          "--cacheinfo",
++          `100644,${oid},${path}`,
++        ],
++        { cwd: bare, env, stdio: ["ignore", "pipe", "pipe"] },
++      );
++    }
++    const tree = execFileSync("git", ["write-tree"], { cwd: bare, env, encoding: "utf8" }).trim();
++    git(bare, "update-ref", "refs/heads/main", git(bare, "commit-tree", tree, "-m", "skills"));
++    rmSync(env.GIT_INDEX_FILE, { force: true });
++    return bare;
++  }
++
++  /** Every file under `dir` (posix, walk order); a link fails the case. */
++  const listing = (dir: string, rel = ""): string[] =>
++    readdirSync(join(dir, ...rel.split("/").filter(Boolean)))
++      .sort()
++      .flatMap((n) => {
++        const path = rel ? `${rel}/${n}` : n;
++        const st = lstatSync(join(dir, ...path.split("/")));
++        expect(st.isSymbolicLink()).toBe(false);
++        return st.isDirectory() ? listing(dir, path) : [path];
++      });
++
++  /**
++   * True when `files` written under `dir` read back as those files, each its own file with its
++   * own text: a Linux disk. Windows refuses `what?.md` (and writes `a:b.txt` as a hidden stream);
++   * a disk that folds capitals keeps one of README.md and readme.md.
++   */
++  function diskHolds(dir: string, files: Record<string, string>): boolean {
++    try {
++      write(dir, files);
++      const found = listing(dir);
++      return (
++        JSON.stringify(found) === JSON.stringify(Object.keys(files).sort()) &&
++        found.every((f) => readFileSync(join(dir, ...f.split("/")), "utf8") === files[f])
++      );
++    } catch {
++      return false;
++    }
++  }
++
+   beforeAll(() => {
+     root = mkdtempSync(join(tmpdir(), "fr-skills-windows-"));
+   });
+@@ -466,85 +544,145 @@ describe("skills-find, SK-14: names Windows cannot hold", () => {
+     rmSync(root, { recursive: true, force: true });
+   });
+ 
+-  it("the reader keeps spaces and accents and leaves out the rest with one sentence", () => {
+-    const folder = join(root, "read");
+-    write(folder, FILES);
+-    const read = readSkill(join(folder, "tricky"), "tricky");
+-    if (!read.ok) throw new Error(read.problem);
+-    expect(read.skill.files).toEqual([
+-      "SKILL.md",
++  it("the reader keeps spaces and accents and leaves out the rest with one sentence", async () => {
++    const reads: { route: string; read: SkillReadResult }[] = [];
++    // A skill source (Find skills, Fetch): its reader writes the commit's files with no
++    // checkout, and never a name Windows cannot hold (a checkout on Windows refuses what?.md and
++    // failed the whole source); Fetch's reader names what it did not write.
++    const reader = new SourceReader({
++      cacheRoot: join(root, "sources"),
++      now: () => "2026-12-05T09:00:00Z",
++    });
++    const source = {
++      id: "src_tricky",
++      locator: { kind: "local" as const, path: plumbedRepo("tricky-source", FILES) },
++      folder: null,
++      addedAt: null,
++    };
++    const snap = await reader.read(source);
++    expect(snap.problem).toBeNull();
++    expect(listing(String(snap.root))).toEqual([
++      "tricky/README.md",
++      "tricky/SKILL.md",
++      `tricky/${LONG}`,
++      "tricky/notes with spaces.md",
++      "tricky/résumé.md",
++    ]);
++    reads.push({
++      route: "skill source",
++      read: readSkill(join(String(snap.root), "tricky"), "tricky", {
++        absent: reader.leftOutAt(source, String(snap.commit), "tricky"),
++      }),
++    });
++    // A project's own repository: read from its copy's objects (git ls-tree, git cat-file), never
++    // from a checkout; the copy here is cloned with no checkout, as Windows could not make one.
++    const project = plumbedRepo(
++      "tricky-project",
++      Object.fromEntries(Object.entries(FILES).map(([p, t]) => [`.claude/skills/${p}`, t])),
++    );
++    const copy = join(root, "tricky-project-copy");
++    git(root, "clone", "-q", "--no-checkout", project, copy);
++    const repo = new RepoSkills({
++      cacheRoot: join(root, "repository"),
++      ports: {
++        copy: async () => ({ dir: copy, base: "main", clone: null }),
++        fetch: async (dir) => {
++          git(dir, "fetch", "-q", "origin");
++        },
++        withCopy: (_id, fn) => fn(copy),
++      },
++    });
++    const view = await repo.read({ id: "p1", repos: ["ada/tricky"] });
++    const fromRepo = view.skills.find((s) => s.name === "tricky");
++    if (!fromRepo) throw new Error(JSON.stringify(view.problems));
++    expect(listing(fromRepo.folder)).toEqual([
+       "README.md",
++      "SKILL.md",
+       "notes with spaces.md",
+       "résumé.md",
+     ]);
+-    expect(read.skill.leftOut).toEqual([
+-      { path: "CON.txt", why: "windows" },
+-      { path: "a:b.txt", why: "windows" },
+-      { path: LONG, why: "windows" },
+-      { path: "readme.md", why: "windows" },
+-      { path: "trail.", why: "windows" },
+-      { path: "what?.md", why: "windows" },
+-    ]);
+-    expect(secretLeftOutLine(read.skill.leftOut)).toBe(WINDOWS_LINE);
++    reads.push({ route: "project repository", read: { ok: true, skill: fromRepo.skill } });
++    // A folder on this disk, where the disk holds every name as its own file.
++    const folder = join(root, "read");
++    if (diskHolds(folder, FILES))
++      reads.push({ route: "folder", read: readSkill(join(folder, "tricky"), "tricky") });
++    for (const { route, read } of reads) {
++      if (!read.ok) throw new Error(`${route}: ${read.problem}`);
++      expect(read.skill.files, route).toEqual([
++        "SKILL.md",
++        "README.md",
++        "notes with spaces.md",
++        "résumé.md",
++      ]);
++      expect(read.skill.leftOut, route).toEqual([
++        { path: "CON.txt", why: "windows" },
++        { path: "a:b.txt", why: "windows" },
++        { path: LONG, why: "windows" },
++        { path: "readme.md", why: "windows" },
++        { path: "trail.", why: "windows" },
++        { path: "what?.md", why: "windows" },
++      ]);
++      expect(secretLeftOutLine(read.skill.leftOut), route).toBe(WINDOWS_LINE);
++    }
+     expect(windowsUnsafePaths(["a b/ü.md", "A b/x.md", "COM1", "lpt9.txt", "nul.tar.gz"])).toEqual(
+       new Set(["COM1", "lpt9.txt", "nul.tar.gz"]),
+     );
++    // A file and a folder whose names differ only in capitals cannot both be on Windows.
++    expect(windowsUnsafePaths(["README/x.md", "readme", "Docs/a.md", "docs/b.md"])).toEqual(
++      new Set(["readme"]),
++    );
+   });
+ 
+   it("Fetch stores only what Windows can hold, as files, and the row says what was left out, also after a restart", async () => {
++    // From a skill source that is a git repository on every computer (on Windows its reader
++    // never checks the source out); from a folder on this disk where the disk holds the names.
++    const addresses = [plumbedRepo("fetch-source", FILES)];
+     const folder = join(root, "plain-source");
+-    write(folder, FILES);
+-    const home = mkdtempSync(join(tmpdir(), "fr-skills-windows-home-"));
+-    homes.push(home);
++    if (diskHolds(folder, FILES)) addresses.push(folder);
+     const clock = new SimulatedClock("2026-12-05T09:00:00Z");
+     const provider = new ScriptedProvider([{ text: "Done." }], clock);
+-    const one = await compose(home, clock, provider);
+-    let key = "";
+-    let stored = "";
+-    try {
+-      const added = await one.call("POST", "/skills/sources", { address: folder });
+-      expect(added.status).toBe(201);
+-      const fetched = await one.call("POST", "/skills/fetch", {
+-        sourceId: added.json.id,
+-        folder: "tricky",
+-        uses: [{ project: "all", agents: "all" }],
+-      });
+-      expect(fetched.status).toBe(201);
+-      key = fetched.json.key as string;
+-      expect(fetched.json.note).toBe(WINDOWS_LINE);
+-      const row = await one.rt.store.extension.get(key);
+-      stored = String(row?.config.folder);
+-      const listing = (dir: string, rel = ""): string[] =>
+-        readdirSync(join(dir, ...rel.split("/").filter(Boolean)))
+-          .sort()
+-          .flatMap((n) => {
+-            const path = rel ? `${rel}/${n}` : n;
+-            const st = lstatSync(join(dir, ...path.split("/")));
+-            expect(st.isSymbolicLink()).toBe(false);
+-            return st.isDirectory() ? listing(dir, path) : [path];
+-          });
+-      expect(listing(stored)).toEqual([
+-        "README.md",
+-        "SKILL.md",
+-        "notes with spaces.md",
+-        "résumé.md",
+-      ]);
+-      expect(readFileSync(join(stored, "README.md"), "utf8")).toBe("upper\n");
+-    } finally {
+-      await settleSessions(one.rt);
+-      await one.rt.close();
+-    }
+-    const two = await compose(home, clock, provider);
+-    try {
+-      const listed = (await two.call("GET", "/skills")).json.skills as Json[];
+-      expect(listed.find((s) => s.key === key)).toMatchObject({
+-        name: "tricky",
+-        problem: null,
+-        note: WINDOWS_LINE,
+-      });
+-    } finally {
+-      await settleSessions(two.rt);
+-      await two.rt.close();
++    for (const address of addresses) {
++      const home = mkdtempSync(join(tmpdir(), "fr-skills-windows-home-"));
++      homes.push(home);
++      const one = await compose(home, clock, provider);
++      let key = "";
++      let stored = "";
++      try {
++        const added = await one.call("POST", "/skills/sources", { address });
++        expect(added.status, address).toBe(201);
++        const fetched = await one.call("POST", "/skills/fetch", {
++          sourceId: added.json.id,
++          folder: "tricky",
++          uses: [{ project: "all", agents: "all" }],
++        });
++        expect(fetched.status, JSON.stringify(fetched.json)).toBe(201);
++        key = fetched.json.key as string;
++        expect(fetched.json.note).toBe(WINDOWS_LINE);
++        const row = await one.rt.store.extension.get(key);
++        stored = String(row?.config.folder);
++        expect(listing(stored)).toEqual([
++          "README.md",
++          "SKILL.md",
++          "notes with spaces.md",
++          "résumé.md",
++        ]);
++        expect(readFileSync(join(stored, "README.md"), "utf8")).toBe("upper\n");
++      } finally {
++        await settleSessions(one.rt);
++        await one.rt.close();
++      }
++      const two = await compose(home, clock, provider);
++      try {
++        const listed = (await two.call("GET", "/skills")).json.skills as Json[];
++        expect(listed.find((s) => s.key === key)).toMatchObject({
++          name: "tricky",
++          problem: null,
++          note: WINDOWS_LINE,
++        });
++      } finally {
++        await settleSessions(two.rt);
++        await two.rt.close();
++      }
+     }
+     expect(provider.calls).toHaveLength(0);
+   }, 120_000);

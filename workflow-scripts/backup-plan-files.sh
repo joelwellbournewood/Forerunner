@@ -18,7 +18,7 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
 ( cd /tmp/frbench && find . \( -type d \( -name node_modules -o -path './pm5-new' -o -path './pm5-old' -o -path './wt-*' -o -path './merge-sk-oldcode' \) -prune \) -o -type f \
     ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.png' ! -name '*.jpg' \
-    ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' \
+    ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' ! -name 'bench.json' ! -name 'githost.json' ! -name 'results.sarif' \
     ! -path './*/home/*' ! -path './*/browser-profile/*' ! -name 'vault*.key' ! -name 'vault*.json' ! -name '.vault*' \
     -size -20M -print0 | xargs -0 -r cp -p --parents -t "$STAGE/frbench" )
 # Leave out git worktrees and any other checkout (a directory holding .git): git would store them as empty commit links.
