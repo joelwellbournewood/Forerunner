@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "../src/api/client.ts";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { formatClock } from "../src/lib/time.ts";
-import { createHarness, fetchFromApp, type Harness, renderApp, testConfig } from "./helpers.tsx";
+import {
+  createHarness,
+  fetchFromApp,
+  type Harness,
+  postedCalls,
+  renderApp,
+  testConfig,
+} from "./helpers.tsx";
 
 /**
  * Project: Sessions (the owner's decision D2 of 2026-11-09, d1109-sessions, ADR 0116): "every
@@ -626,5 +633,50 @@ describe("w8h-own-devices-rest, wave 8: a gone computer's session does not pulse
     const second = tabs.at(-1) as HTMLElement;
     const mine = await within(second).findByTestId("session-row-working");
     expect(mine.querySelector(".animate-pulse")).not.toBeNull();
+  });
+});
+
+/**
+ * sk-stopfix (W8j-sgfu-laterow, W8j-sgfu-stopmiss): a session reads the project's skills before
+ * its plan (GitHub can take a while). From the moment it is said to have started it has its row
+ * on the Sessions tab and on the run bar, and the row says what it does now: 'Atlas · reads the
+ * project's skills'. Stop now on it sends the stop. Before, the run read the skills before its row
+ * was written (no row, nothing to stop), and the bar said 'plans the session' for the read.
+ * Real twin: apps/ui/test/stop-window-real.test.ts case (b), the same words through the daemon's
+ * GET /projects/:id/sessions.
+ */
+describe("sk-stopfix: a session that reads the project's skills has its row and its line, and Stop now stops it (W8j-sgfu-laterow)", () => {
+  it("the Sessions tab's working row and the run bar say 'Atlas · reads the project's skills'; Stop now sends POST /sessions/:id/stop and the bar goes", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const s = working(harness);
+    // Just started: no task yet, nothing spent.
+    s.startedAt = new Date(Date.now() - 10_000).toISOString();
+    s.currentTask = null;
+    s.spent = money(0);
+    harness.daemon.state.runPlanning = { [s.id]: { preparing: "skills" } };
+    renderApp("/projects/proj_atlas/sessions", harness);
+    const tab = await screen.findByTestId("sessions-tab");
+    const live = await within(tab).findByTestId("session-row-working");
+    expect(within(live).getByTestId("session-row-gist")).toHaveTextContent(
+      /^Atlas · reads the project's skills$/,
+    );
+    expect(within(live).getByTestId("session-row-line")).toHaveTextContent(
+      `${formatClock(s.startedAt)} · just started`,
+    );
+    const bar = await screen.findByTestId("run-indicator-bar");
+    await waitFor(() =>
+      expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+        "Atlas · reads the project's skills",
+      ),
+    );
+    await user.click(within(bar).getByTestId("run-stop"));
+    expect(screen.getByTestId("run-stop-head")).toHaveTextContent(
+      "Atlas · reads the project's skills",
+    );
+    await user.click(screen.getByTestId("run-stop-now"));
+    await user.click(screen.getByTestId("run-stop-now-confirm"));
+    await waitFor(() => expect(postedCalls(harness, "/sessions/sess_live/stop")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByTestId("run-indicator-bar")).toBeNull());
   });
 });

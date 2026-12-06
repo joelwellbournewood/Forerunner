@@ -841,9 +841,11 @@ export interface FakeDaemonState {
    * w8i-fake-drift (W8h-wr7-fakeplanning), as the daemon's run fold: a running session in its
    * planning phase, by session id (the bar's 'plans the session'); `continues` when it is the
    * continuation of the person's session of `at` (W8g-sm2-runbar: 'goes on with your session of
-   * 10:00'). A test sets it; absent: no session plans.
+   * 10:00'). A test sets it; absent: no session plans. sk-stopfix (W8j-sgfu-laterow): `preparing:
+   * "skills"` while the session reads the project's skills (the bar and its Sessions row: 'reads
+   * the project's skills').
    */
-  runPlanning?: Record<string, { continues?: { at: string | null } }>;
+  runPlanning?: Record<string, { continues?: { at: string | null }; preparing?: "skills" }>;
   /**
    * l4-starts-sessions (the review of run L4g), as the daemon's `plan.startedBy.continues`: the
    * session each Continue went on with, by the new session's id.
@@ -2447,6 +2449,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         // whose session it goes on with.
         ...(runState === "planning" && planning?.continues
           ? { continues: planning.continues }
+          : {}),
+        // sk-stopfix (W8j-sgfu-laterow), as the daemon: the skills read says so while it runs.
+        ...(runState === "planning" && planning?.preparing
+          ? { preparing: planning.preparing }
           : {}),
       };
       // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session says when it was

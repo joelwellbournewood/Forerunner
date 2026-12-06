@@ -12,6 +12,7 @@ import {
   type AgentRow,
   heldBy,
   type JsonObject,
+  monotonicId,
   type ProjectRow,
   SESSION_TRANSITIONS,
   type SessionRow,
@@ -201,6 +202,7 @@ import {
   planIdOf,
   planKeyOf,
 } from "./plan-approval.ts";
+import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "./preparing-events.ts";
 import { cutFollowers, followersOf } from "./promise.ts";
 import { namesOf } from "./recovery.ts";
 import {
@@ -375,6 +377,31 @@ export interface PlanItem {
    * left can hold it (`workRunCapOf`). Absent: nothing kept.
    */
   reviewRoomUsdMicro?: number;
+}
+
+/** sk-stopfix: a stop the kill switch sent ends the run here (the catch below words it). */
+function stopIfAsked(signal: AbortSignal): void {
+  if (signal.aborted) throw new ForerunnerError("killed", "session stopped");
+}
+
+/**
+ * sk-stopfix (W8j-sgfu-laterow): a preparing step the run leaves as soon as a stop comes (the
+ * step itself ends on its own; nothing waits for it).
+ */
+async function untilStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  stopIfAsked(signal);
+  let onAbort: (() => void) | undefined;
+  const stopped = new Promise<never>((_, reject) => {
+    onAbort = () => reject(new ForerunnerError("killed", "session stopped"));
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  // The step's own end after a stop is nobody's to hear.
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([work, stopped]);
+  } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }
 }
 
 /** A plan's summary with how many of its items the budget cut, when it cut any. */
@@ -923,6 +950,14 @@ export interface SessionStartOptions {
      */
     allowedSkills?: string[];
   };
+  /**
+   * sk-stopfix (W8j-sgfu-laterow, ADR 0124 amended 2026-12-06): the session's skills read, once,
+   * after its row is written and its stop is registered, instead of `grant.allowedSkills` read
+   * before the start. The read can wait on GitHub; meanwhile the row is in the Sessions list
+   * ("reads the project's skills") and Stop or Stop all ends the session at once. `readFailed`:
+   * the project's repository could not be read now (the claims are the last list read).
+   */
+  readSkills?: () => Promise<{ claims: string[]; readFailed: boolean }>;
   checklist?: Partial<Pick<ChecklistInput, "git" | "sync" | "repoDirs" | "planUsageShare">>;
   /** Called for every session event (live view). */
   onEvent?: (type: string, payload: Record<string, unknown>) => void;
@@ -1616,59 +1651,69 @@ export class SessionRunner {
             : {}),
         }
       : undefined;
-    let session = await store.session.insert({
-      agent_id: agent.id,
-      project_id: project?.id ?? null,
-      trigger: opts.trigger,
-      plan: (startedBy ? { startedBy } : {}) as never,
-      // A row born with a plan says why (spec B.5): who asked for the session.
-      ...(startedBy ? { reason: "who asked for the session" } : {}),
-      budget_cap_usd_micro: opts.budgetCapUsdMicro,
-      ...(opts.budgetCapChfMicro ? { budget_cap_chf_micro: opts.budgetCapChfMicro } : {}),
-      step_cap: stepCap,
-      spent_usd_micro: 0,
-      steps: 0,
-      started_at: clock.nowIso(),
-      status: "planned",
-      summary: "",
-      handoff: {},
-      runner: opts.runner ?? "pc",
-      device_id: opts.deviceId ?? null,
-      author_agent: agent.id,
+    // sk-stopfix (W8j-sgfu-stopmiss): the run's stop is registered before its row is written,
+    // so no row the person can see is ever without one: Stop on it takes the running session's
+    // path (the kill switch, heard before any model call) and Stop all counts it and names its
+    // project for Continue. Before, it was registered after the context step, and a Stop in that
+    // window took the ended session's path: it answered "stopped" while the run went on and did
+    // its task. A Stop all pressed first is heard here too (`register` aborts a frozen scope).
+    const sessionId = monotonicId(clock.now());
+    const controller = new AbortController();
+    const unregister = this.deps.kill.register({
+      agentId: agent.id,
+      sessionId,
+      controller,
+      label: `session ${sessionId}`,
     });
-    session = await store.session.start(session.id, session.version);
+    let session: SessionRow;
     const emit = async (type: string, payload: Record<string, unknown> = {}, cost = 0) => {
       await store.event.append(session.id, type, payload as never, cost);
       opts.onEvent?.(type, payload);
     };
-    // S-10: the person's session going on after its credential wait says so first, as its log's
-    // first line ("Goes on with your session of 14:05."), before the budget line.
-    if (startedBy?.by === "continuation")
-      await emit(CONTINUES_EVENT, {
-        continues: opts.continues ?? null,
-        at: startedBy.continuesAt ?? null,
+    try {
+      session = await store.session.insert({
+        id: sessionId,
+        agent_id: agent.id,
+        project_id: project?.id ?? null,
+        trigger: opts.trigger,
+        plan: (startedBy ? { startedBy } : {}) as never,
+        // A row born with a plan says why (spec B.5): who asked for the session.
+        ...(startedBy ? { reason: "who asked for the session" } : {}),
+        budget_cap_usd_micro: opts.budgetCapUsdMicro,
+        ...(opts.budgetCapChfMicro ? { budget_cap_chf_micro: opts.budgetCapChfMicro } : {}),
+        step_cap: stepCap,
+        spent_usd_micro: 0,
+        steps: 0,
+        started_at: clock.nowIso(),
+        status: "planned",
+        summary: "",
+        handoff: {},
+        runner: opts.runner ?? "pc",
+        device_id: opts.deviceId ?? null,
+        author_agent: agent.id,
       });
-    await emit("session.started", {
-      trigger: opts.trigger,
-      ...(startedBy ? { by: startedBy.by } : {}),
-      ...(opts.continues ? { continues: opts.continues } : {}),
-      budgetCapUsdMicro: opts.budgetCapUsdMicro,
-      // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the cap was set in, so its line reads the
-      // same figure at any later rate (the row's, which the store filled at the day's rate).
-      budgetCapChfMicro: session.budget_cap_chf_micro,
-      stepCap,
-      autonomy,
-    });
-    // Context layer: resolve the project's compression policy now; when it asked for Headroom
-    // and the proxy is not usable, say so once per session (never silently native).
-    const sessionContext = await this.deps.context?.forSession(session.id, project?.id);
-    if (sessionContext?.selection.notice) {
-      await emit("context.headroom_unavailable", {
-        warning: sessionContext.selection.notice,
-        status: sessionContext.selection.headroom?.status ?? "disabled",
-        policy: sessionContext.selection.policy,
-        mode: sessionContext.selection.mode,
+      session = await store.session.start(session.id, session.version);
+      // S-10: the person's session going on after its credential wait says so first, as its
+      // log's first line ("Goes on with your session of 14:05."), before the budget line.
+      if (startedBy?.by === "continuation")
+        await emit(CONTINUES_EVENT, {
+          continues: opts.continues ?? null,
+          at: startedBy.continuesAt ?? null,
+        });
+      await emit("session.started", {
+        trigger: opts.trigger,
+        ...(startedBy ? { by: startedBy.by } : {}),
+        ...(opts.continues ? { continues: opts.continues } : {}),
+        budgetCapUsdMicro: opts.budgetCapUsdMicro,
+        // w8j-start-truth (W8j-rvchf-sessioncap): the CHF the cap was set in, so its line reads
+        // the same figure at any later rate (the row's, which the store filled at the day's rate).
+        budgetCapChfMicro: session.budget_cap_chf_micro,
+        stepCap,
+        autonomy,
       });
+    } catch (e) {
+      unregister();
+      throw e;
     }
 
     const budget = new SessionBudget({
@@ -1678,13 +1723,9 @@ export class SessionRunner {
       deadlineMs: clock.now() + wallClockMs,
       reserveShare,
     });
-    const controller = new AbortController();
-    const unregister = this.deps.kill.register({
-      agentId: agent.id,
-      sessionId: session.id,
-      controller,
-      label: `session ${session.id}`,
-    });
+    // skills-run (ADR 0124): every skill on in the project for any agent, given at the start or
+    // read once below (sk-stopfix: `readSkills`, after the row is written and the stop registered).
+    let sessionSkills = opts.grant.allowedSkills ?? [];
     // The token's `planApproved` claim is what the hooks read (level 1 frees routine actions
     // on it). A bound id is verified against the plan computed below; until then the claim is
     // false, and the token is re-issued once the plan is known to be the approved one.
@@ -1700,7 +1741,7 @@ export class SessionRunner {
         allowedPaths: opts.grant.allowedPaths,
         allowedDomains: opts.grant.allowedDomains,
         grantedSecrets: opts.grant.grantedSecrets,
-        allowedSkills: opts.grant.allowedSkills ?? [],
+        allowedSkills: sessionSkills,
         budgetUsdMicro: opts.budgetCapUsdMicro,
         depth: 0,
         maxDepth: opts.grant.maxDepth ?? 2,
@@ -1708,6 +1749,9 @@ export class SessionRunner {
         planApproved,
         expiresAt: new Date(clock.now() + wallClockMs).toISOString(),
       });
+    // sk-stopfix: issued again in the preparing steps below, once the session's skills are read.
+    // This first one (the skills given at the start) is the one the end of a run that failed
+    // before then hands on, so no end path ever holds no token.
     let token = issueToken(opts.planApproved === true);
 
     const completed: string[] = [];
@@ -2098,6 +2142,35 @@ export class SessionRunner {
     };
 
     try {
+      // sk-stopfix (W8j-sgfu-stopmiss, W8j-sgfu-laterow): the steps that prepare the run come
+      // after its row and its stop, inside this try, so a Stop or Stop all while they run ends
+      // the session here ("Stopped by you", no task, no push, no docs status), before any model
+      // call. The context step is waited for (a slow Headroom probe has its own timeout) and the
+      // stop checked after it; the skills read, which can wait on GitHub for long, is left as
+      // soon as a stop comes (it ends by itself; its list is kept for the next read).
+      //
+      // Context layer: resolve the project's compression policy now; when it asked for Headroom
+      // and the proxy is not usable, say so once per session (never silently native).
+      const sessionContext = await this.deps.context?.forSession(session.id, project?.id);
+      if (sessionContext?.selection.notice) {
+        await emit("context.headroom_unavailable", {
+          warning: sessionContext.selection.notice,
+          status: sessionContext.selection.headroom?.status ?? "disabled",
+          policy: sessionContext.selection.policy,
+          mode: sessionContext.selection.mode,
+        });
+      }
+      stopIfAsked(controller.signal);
+      // skills-run (ADR 0124): the project's skills, read once per run, now that the row is
+      // in the Sessions list ("reads the project's skills") and a stop is heard.
+      if (opts.readSkills) {
+        await emit(SKILLS_READING_EVENT, {});
+        const read = await untilStopped(opts.readSkills(), controller.signal);
+        sessionSkills = read.claims;
+        await emit(SKILLS_READ_EVENT, { count: read.claims.length, readFailed: read.readFailed });
+      }
+      stopIfAsked(controller.signal);
+      token = issueToken(opts.planApproved === true);
       // 0. Lapsed claims (a crashed session's) and claims nobody holds go back to ready
       // first, so the brief and the plan see them (spec §347; U-013). The claims this process's
       // runs and reviews still hold are renewed before (W8f-left-7): never lapsed here.

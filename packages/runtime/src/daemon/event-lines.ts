@@ -12,6 +12,7 @@ import { quotedWords, saidByName } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
 import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "../session/money-words.ts";
+import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import {
   endWordsReason,
   KEPT_PR_STILL_WAITS_END,
@@ -791,6 +792,21 @@ export function moreEventLines(type: string, p: Payload, chfPerUsd: number): str
       return `${s("warning") || "The merge step failed; the pull request stays open."}`;
     case "context.headroom_unavailable":
       return `Context compression: ${s("warning")}`;
+    // sk-stopfix (W8j-sgfu-laterow): the skills read that runs once the session is listed. A
+    // read that failed never says the project has none: the session has the last list read.
+    case SKILLS_READING_EVENT:
+      return "Reading the project's skills.";
+    case SKILLS_READ_EVENT: {
+      const count = n("count");
+      const on = `${count} ${count === 1 ? "skill" : "skills"}`;
+      if (p.readFailed === true)
+        return count > 0
+          ? `Could not read the project's skills now; the session has the ${on} read before.`
+          : "Could not read the project's skills now; the session goes on without them.";
+      return count > 0
+        ? `Read the project's skills: ${on} on for this session.`
+        : "Read the project's skills: none is on.";
+    }
     case "chat.forwarded":
       return "Passed your message to the running session.";
     case "voice.turn": {

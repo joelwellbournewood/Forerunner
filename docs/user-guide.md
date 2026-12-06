@@ -1870,7 +1870,9 @@ While a session works, a bar directly under the header says so on every page and
 window size: **Quote page · the coder works on "Style the page"**, with how long it has been
 doing that and **Stop ▾**. The words follow the session as it goes: '... · the critic checks
 "Style the page"', '... · picks the next task', '... · wraps up "X" at its budget', '... · stops
-after "X"'; a session you started for another project that waits for this one adds '· then
+after "X"'; just after it starts, '... · reads the project's skills', then '... · plans the
+session'. A session is in the bar and in Sessions from the moment it starts, and **Stop** on it
+always stops it: it never says "Stopped by you" while the session still works. A session you started for another project that waits for this one adds '· then
 Garden site'. Click the words to open the session. **Stop ▾** offers **Stop after this task**,
 **Stop now** (asked once) and **Stop all** (asked once, see "Kill switch"). The window's title
 starts with ● and the project's name while a session runs. Home's and the Overview's
@@ -2142,7 +2144,14 @@ then the instructions) and any files beside it.
   once, naming the skills they go without: "Tasks run on the cloud runner use no skill yet, so this
   run goes without release-notes; it is used when tasks run on your computer." That is why a
   skill used by a specialist says "Used in: <project>: every agent (not on the cloud runner yet)".
-- **What you see in a session.** When a task starts with skills, the session log says which, each
+- **What you see in a session.** A session first reads which skills are on for the project (on
+  GitHub, for a project with a repository). While it does, its row in Sessions and the bar under
+  the header say "Quote page · reads the project's skills", and its log says "Reading the project's
+  skills." and then "Read the project's skills: 2 skills on for this session." (or "none is on").
+  If GitHub cannot be read then, the log says "Could not read the project's skills now; the
+  session has the 2 skills read before." and the session goes on with them. **Stop now** or
+  **Stop all** while it reads ends it at once: nothing is spent and no task starts. When a task
+  starts with skills, the session log says which, each
   place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
   release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current

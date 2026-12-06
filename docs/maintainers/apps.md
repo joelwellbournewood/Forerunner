@@ -4161,7 +4161,15 @@ These cases run the UI's own client against the real daemon (no UI source change
 - apps/ui/test/fake-daemon.ts `state.runPlanning` (W8h-wr7-fakeplanning): a running session in its planning phase, by
   session id, as the daemon's run fold; GET /running says "plans the session", and with `continues: { at }` "goes on
   with your session of 10:00" (W8g-sm2-runbar, the daemon's `runWhat`). Tests: fake-drift-w8i.test.tsx (the run bar
-  through the UI); the real twin is real-daemon.test.ts' W8g-sm2-runbar case.
+  through the UI); the real twin is real-daemon.test.ts' W8g-sm2-runbar case. sk-stopfix (W8j-sgfu-laterow):
+  `preparing: "skills"` while the session reads the project's skills, as the daemon's run fold: the bar and the
+  Sessions tab's working row say "Atlas · reads the project's skills". Test: sessions-tab.test.tsx "sk-stopfix" (the
+  row, its line, the bar and Stop now); its real twin is stop-window-real.test.ts case (b).
+- apps/ui/test/stop-window-real.test.ts (sk-stopfix, W8j-sgfu-stopmiss and W8j-sgfu-laterow): the UI client against
+  the real daemon while a session prepares, each slow step held on real state the test releases (a Headroom probe
+  stand-in that waits; the stand-in git host's `getRepo` that waits): Stop on the row and Stop all in the window
+  between "started" and the registered kill, and the row of a GitHub-linked project while it reads the project's
+  skills. Each counts the model calls where they leave the provider. runtime.md "Stop while a session prepares".
 - apps/ui/test/fake-daemon.ts split Undo (W8h-ct8-fakesplit): an approved task proposal records `split_waits` (what
   each task that waited for the split task, and each part, waits for as the split left it); the Undo is refused as
   the daemon's `waitsChangedSinceSplit` refuses it: "\"X\" was made to wait for \"Y\" after the split; undo would drop

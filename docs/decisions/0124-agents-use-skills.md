@@ -405,3 +405,36 @@ Alternatives considered for this amendment:
   than the person allowed.
 - **A column per task with the skills' versions.** Rejected: a version is read at the run's start
   (item 8); storing it at approval would load an old version after the skill was updated.
+
+## Amendment 2026-12-06 (sk-stopfix): the session's skills read comes after its row and its stop
+
+The session token's skills (every skill on in the project for any agent, item 7 and the
+skills-agents amendment) were read by the daemon before the run began: `runSession` and the
+handover job awaited `sessionSkillClaims` (the project's repository read on GitHub and a
+`git fetch` in this computer's copy) inside the start, before `SessionRunner.start` wrote the
+session's row. While GitHub answered slowly the Start had answered, yet the Sessions list showed
+no session and there was nothing to press Stop on: a probe with GitHub held showed the row only
+after 60 s (W8j-sgfu-laterow).
+
+Now the read is the run's own first step (`SessionStartOptions.readSkills`), after its row is
+written and its stop is registered with the kill switch, still once per session start. While it
+reads, the row and the run bar say "Quote page · reads the project's skills" and the log
+"Reading the project's skills."; then "Read the project's skills: 2 skills on for this session."
+or "none is on". A read that could not reach the repository says "Could not read the project's
+skills now; the session has the 2 skills read before." (never that the project has none) and the
+session goes on with the last list read, as before. Stop or Stop all during the read ends the
+session at once ("Stopped by you" or "Stopped: Stop all", killed, no model call, no task started);
+the read itself ends on its own and keeps its list for the next read. The session token is issued
+after the read, with the list it gave.
+
+Unchanged: what is read, from which branch, cached by the head commit (item 5); one read of the
+project's skills per session start and one per task run (the amendment "one read per run", whose
+count `skills-read-once.test.ts` keeps); the Start dialog's check reads the price from the last
+read; the cloud runner still loads none (item 28).
+
+Alternatives considered:
+
+- **Keep the read before the start and show a placeholder row.** Rejected: a row with no run
+  behind it is the stop that missed before (Stop found nothing to stop and answered "stopped").
+- **Give the read a shorter limit.** Rejected: a slow GitHub is not an error, and a fixed wait
+  would cut a read that would have answered; the person can stop the session instead.

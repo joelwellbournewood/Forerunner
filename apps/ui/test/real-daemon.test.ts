@@ -11252,6 +11252,15 @@ describe("the UI client against the real daemon: the plan card's figure is the S
       const shown = card.planTasks.filter((t) => t.specialist !== null && guess.has(t.key ?? ""));
       expect(shown.length).toBeGreaterThan(0);
 
+      // W8j-sgfu-stopcleanup: the session Approve and start begins, heard when the daemon says it
+      // started (its row is in the Sessions list from then on).
+      let onSession: (e: { type: string; projectId?: string | null }) => void = () => undefined;
+      const sessionStarted = new Promise<void>((resolve) => {
+        onSession = (e) => {
+          if (e.type === "session.started" && e.projectId === project.id) resolve();
+        };
+        rt.events.on("session", onSession);
+      });
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       const tasks = await rt.store.task.list({ project_id: project.id } as never, { limit: 50 });
       for (const t of shown) {
@@ -11277,17 +11286,28 @@ describe("the UI client against the real daemon: the plan card's figure is the S
         );
       }
       // Nothing is left running for the next case: Stop now on the session Approve and start
-      // began, in any status a session that has not ended has (as `endWhatRuns`), then a wait for
-      // the agent to be free. W8j-sg-planfigrace: the answer returns once the scheduler took the
-      // start, and the run writes its row only after it read what the session may use (since
-      // skills-run, the project's skill claims too), first as 'planned'. This read saw 'planned',
-      // so a loop that stopped only 'running' stopped nothing and the case waited for the
-      // session's whole run (30.8 s on Linux, 31 to 35 s on the Windows runner) inside
-      // `eventually`'s 6000 fixed polls (with a `git` that takes 0.12 s: 33.9 s, 5523 of them).
-      for (const s of await client.sessions({ projectId: project.id }))
-        if (["planned", "running", "paused"].includes(s.status))
-          await client.stopSession(s.id).catch(() => undefined);
+      // began, then a wait for the agent to be free. W8j-sg-planfigrace: the answer returns once
+      // the scheduler took the start, so a read right after it can find no row yet.
+      // W8j-sgfu-stopcleanup (sk-stopfix): a read that found nothing, or a Stop that missed,
+      // passed slowly (untilAgentFree waited out the session's whole run, 31 to 37 s). So the
+      // cleanup waits until the daemon says the session started, finds its row there, checks
+      // that the run can be stopped (its stop is registered in the daemon's kill switch: since
+      // sk-stopfix, before its row is written), stops it, and checks that the Stop ended it: a
+      // Stop that misses fails here at once instead of passing slowly.
+      await sessionStarted;
+      rt.events.off("session", onSession);
+      const open = (await client.sessions({ projectId: project.id })).filter((s) =>
+        ["planned", "running", "paused"].includes(s.status),
+      );
+      expect(open.map((s) => s.status)).toEqual(["running"]);
+      const sessionId = open[0]?.id ?? "";
+      expect(rt.kill.activeCount({ sessionId })).toBe(1);
+      const answer = await client.stopSession(sessionId);
+      // Never "stopped" while the run still ends.
+      expect(answer.status).not.toBe("stopped");
       await untilAgentFree(rt, client);
+      const stopped = await client.session(sessionId);
+      expect([stopped.status, stopped.statusText]).toEqual(["killed", "Stopped by you"]);
     } finally {
       await rt.close();
     }

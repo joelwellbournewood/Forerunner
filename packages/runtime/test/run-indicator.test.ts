@@ -840,6 +840,44 @@ type RunningWaitArg = Parameters<typeof runText>[0]["wait"] & object;
 // it goes on with, the Sessions row's words (before: 'Quote page · plans the session'); once it
 // works on a task, the bar says the task as for any session. The route case is real-daemon.test.ts
 // "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (GET /running).
+/**
+ * sk-stopfix (W8j-sgfu-laterow): while the session reads the project's skills (before its plan,
+ * after its row is written), the bar and the Sessions row say so; when the read ends it plans.
+ */
+describe("sk-stopfix: the bar while the session reads the project's skills", () => {
+  const at = (seq: number, type: string, payload: Record<string, unknown> = {}) => ({
+    seq,
+    type,
+    payload,
+  });
+  it("'reads the project's skills' from the read's start to its end, then 'plans the session'", () => {
+    let f = foldRunEvents(emptyRunFold(), [at(1, "session.started", { trigger: "manual" })]);
+    expect(f).toMatchObject({ phase: "planning", preparing: null });
+    f = foldRunEvents(f, [at(2, "session.skills_reading")]);
+    expect(f).toMatchObject({ phase: "planning", preparing: "skills" });
+    expect(runText({ projectName: "Quote page", state: "planning", preparing: "skills" })).toBe(
+      "Quote page · reads the project's skills",
+    );
+    // A chat message passed on meanwhile does not end the read.
+    f = foldRunEvents(f, [at(3, "chat.forwarded")]);
+    expect(f.preparing).toBe("skills");
+    f = foldRunEvents(f, [at(4, "session.skills_read", { count: 1, readFailed: false })]);
+    expect(f).toMatchObject({ phase: "planning", preparing: null });
+    expect(runText({ projectName: "Quote page", state: "planning" })).toBe(
+      "Quote page · plans the session",
+    );
+    // The read's words come before a continuation's: the read is what it does now.
+    expect(
+      runText({
+        projectName: "Quote page",
+        state: "planning",
+        preparing: "skills",
+        continues: { at: "10:00" },
+      }),
+    ).toBe("Quote page · reads the project's skills");
+  });
+});
+
 describe("w8h-words-redo, wave 8: the bar while a continuation plans (W8g-sm2-runbar)", () => {
   const P = "Quote page";
   it("names the session it goes on with, within 80 characters, and only while it plans", () => {

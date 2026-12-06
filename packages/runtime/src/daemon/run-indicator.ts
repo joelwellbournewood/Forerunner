@@ -538,6 +538,8 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
       // w8h-words-redo (W8g-sm2-runbar): a continuation that plans says whose session it goes
       // on with, as its Sessions row does (before: '<project> · plans the session').
       ...(startedByContinuation(row) ? { continues: { at: continuesAtOf(row) } } : {}),
+      // sk-stopfix (W8j-sgfu-laterow): '<project> · reads the project's skills' while it does.
+      ...(state === "planning" && fold.preparing ? { preparing: fold.preparing } : {}),
     };
     // w8g-own-devices (W8f-left-8): another device's session says where it runs, and when that
     // computer was not seen within the claim's TTL, when it was last seen (never that it works).
@@ -663,5 +665,7 @@ export async function sessionRunText(
     state,
     taskTitle: state === "between" || state === "planning" ? null : fold.taskTitle,
     specialist: fold.specialist,
+    // sk-stopfix (W8j-sgfu-laterow): as the bar, while it reads the project's skills.
+    ...(state === "planning" && fold.preparing ? { preparing: fold.preparing } : {}),
   });
 }

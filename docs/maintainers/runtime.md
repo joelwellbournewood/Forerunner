@@ -7593,7 +7593,10 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   `admit`'s two sentences around a name that passes the name rule, else nothing).
 - **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the
   project for any agent (`sessionSkills`); a skill switched on later waits for the next session
-  (`skillAfterSessionLine`). A step that called `use_skill` successfully becomes a
+  (`skillAfterSessionLine`). The daemon's starts pass the read as `readSkills` (compose's
+  `sessionSkillRead`), and the run reads it once, after its row is written and its stop
+  registered, before the token naming them is issued (sk-stopfix, ADR 0124 amendment
+  2026-12-06; see "Stop while a session prepares" below). A step that called `use_skill` successfully becomes a
   `task.skill_read` line ("Read the release-notes skill.", or a file of it; `skillReadOf` reads
   `{name, file?}`). A refused read becomes a `task.skill_note` line, written from
   `refusedSkill` (`skillRefusedLine`: "release-notes was switched off while this task ran, so
@@ -8585,7 +8588,8 @@ sentences from it); `daemon/run-indicator.ts` reads the store and re-exports the
   (`runCalibration` registers it with the kill switch; `running.stopCalibration`).
 - **The words** (`runText`, at most 80 characters, titles shortened by `runFit`): 'Quote page ·
   the coder works on "Style the page"', '... · the critic checks "X"', '... · picks the next
-  task', '... · plans the session', '... · wraps up "X" at its budget', '... · stops after "X"',
+  task', '... · plans the session' ('... · reads the project's skills' while the run's skills
+  read runs, sk-stopfix), '... · wraps up "X" at its budget', '... · stops after "X"',
   "· then Garden site" for a person's start that waits behind it, and for a person's session
   that ended to wait for its Claude credential with its continuation kept (`waitingContinuations`
   from `limits.waiting[].kept`, d1109-starts-engine S-10): "Quote page · waiting until 15:40,
@@ -14456,3 +14460,88 @@ and read at 1.25 showed CHF 70.00 left but refused every budget above CHF 53.13.
 real-daemon.test.ts "W8i-chf-anchor" cases (USD 40 at 1.25 then USD 40 at 0.70: CHF 22.00 left,
 was CHF 44.00; the fake's month figures at 1.25: CHF 70.00 left, USD 56) and
 fake-drift-w8i.test.tsx "CHF 100 set, then the rate moves to 1.25".
+
+## Stop while a session prepares (sk-stopfix, 2026-12-06)
+
+**W8j-sgfu-stopmiss (never cut: a Stop that missed).** `SessionRunner.start` wrote the row, set it
+running and emitted `session.started` (POST /sessions answers there), then awaited the context step
+(`context.forSession`, a Headroom probe of up to 500 ms) and only then called `kill.register`. A
+Stop in that window found `kill.activeCount({ sessionId }) === 0`, took the ended-session path
+(`endDeadSession`) and answered "stopped" and "Stopped by you" while the run went on, did its task
+and paid for it; Stop all in that window answered `stoppedRuns: 0` and left the project out of
+`stoppedProjects`, so Continue where it stopped did not name it.
+
+The choice: **the stop is registered before the session is reported started**, not a Stop recorded
+for later. `start` makes the session's id first (`monotonicId(clock.now())`, the id the store
+would have made), registers the kill under it, then inserts the row with that id, starts it and
+emits `session.started`; if the insert or the start throws, the registration is undone. So no row
+the person can see is ever without a registered stop: Stop takes the running session's path
+(`kill.stop`, answered with the row as it is, "running", until the run ends it `killed`, "Stopped
+by you"), and Stop all counts it and names its project. A Stop all pressed before the start is heard
+too: `KillSwitch.register` aborts a frozen scope at once. Why not record the Stop and honour it at
+the first model call: the ended-session path would still answer "stopped" for a run that goes on
+(the person's words would be false until the run noticed), and every preparing step (the context
+step, the skills read, the lapsed-claims sweep) would need its own check; one registration before
+the row makes every later step stoppable by the kill switch the rest of the run already obeys.
+
+The preparing steps now run inside the run's main `try`, after the row: the context step is awaited
+(a real probe has its own 500 ms limit; racing it would leave the context manager's re-probe
+running), then `stopIfAsked` checks the signal; the skills read (below) is raced against the stop
+(`untilStopped`); the token is issued again after it (a first one, with the skills given at the
+start, is issued before the `try`, so a run whose preparing step fails ends holding one). A stop
+in any of them throws the kill's
+`ForerunnerError("killed")`, which the run's catch ends as every kill: `killed`, the stop's words,
+its task back to Ready, no task started, no push, no docs status written.
+
+**W8j-sgfu-laterow (never cut: no row to stop).** compose's `runSession` and the handover job
+awaited `sessionSkillClaims` (SkillCatalog.forProject: the project's repository read on GitHub and
+a `git fetch`) before `runner.start` wrote the row. With GitHub slow the Start had answered, yet the
+Sessions list had no row and Stop had nothing to press (a probe: the row came after 60 s). Now they
+pass `readSkills: () => sessionSkillRead(projectId)`, which the run calls once, after the row and
+the stop, between `session.skills_reading` ("Reading the project's skills.") and
+`session.skills_read` ({ count, readFailed }: "Read the project's skills: 2 skills on for this
+session.", "... none is on.", or, when the repository could not be read, "Could not read the
+project's skills now; the session has the 2 skills read before." / "... goes on without them.";
+never "No skills yet" for a read that failed). The event names are in `session/preparing-events.ts`
+(no imports, so run-words and event-lines read them). The run fold (`run-words.ts`) sets
+`preparing: "skills"` from `session.skills_reading` until `session.skills_read` (or a new
+`session.started`), and `runDoes`' planning branch says "reads the project's skills" ahead of a
+continuation's words; `runViews` and `sessionRunText` pass it, so the run bar and the Sessions
+tab's working row say "Quote page · reads the project's skills". One read per session start, as
+before (ADR 0124 amended 2026-12-06); the Start dialog's check still prices from the last read
+(`forPrice`). The cloud runner keeps its static grant (no read); its stop is registered before its
+row too (the same `start`).
+
+Every path that starts a session goes through these two calls: POST /sessions, Start on the plan
+card (Approve and start), Continue, a queued continuation, the scheduler's starts (all
+`runSession`) and the handover job (`handoverRunner.start`).
+
+Known, not changed: `KillSwitch.stop` removes the registration, so a second Stop on the same session
+while its run still ends takes the ended-session path; the run ends at its next check in either
+case.
+
+Tests (each failed on 9cc1aee7 and passes now): apps/ui/test/stop-window-real.test.ts, the UI
+client against the real daemon with the bench stand-in model and the slow step held on real state
+the test releases (no timer): (a) Stop on the row while the context step holds (a Headroom probe
+stand-in that waits): the answer is "running", never "stopped" or "Stopped by you"; it ends killed,
+"Stopped by you", task Ready, no `task.started`, no `docs.status_written`, no model call after the
+Stop (on the base: answered "stopped"); (c) Stop all in the same window: `stoppedRuns` 1,
+`stoppedProjects` names the project, it ends "Stopped: Stop all" with no model call (on the base:
+`stoppedRuns` 0); (b) a GitHub-linked project whose `getRepo` is held: GET /sessions lists the
+session "running" and GET /projects/:id/sessions its working row "Skills app · reads the project's
+skills" before POST /sessions answers; Stop ends it killed with no model call, its log holds
+"Reading the project's skills." and no `session.skills_read` (on the base: no row). The UI's own
+suite: sessions-tab.test.tsx "sk-stopfix" (the fake daemon's `runPlanning[id].preparing`: the
+working row and its line, the bar, Stop now). Unit: event-lines.test.ts and run-indicator.test.ts
+"sk-stopfix".
+
+**W8j-sgfu-stopcleanup.** real-daemon.test.ts' plan-figure case ("after three samples of a kind at
+half the guess ...") read the sessions once right after Approve and start answered and stopped
+what it found; a read that found no row, or a Stop that missed, passed slowly (untilAgentFree waited
+out the whole run, 31 to 37 s). Its cleanup now waits for the daemon's `session.started` of the
+project (`rt.events`), finds the session "running" in GET /sessions, checks that its stop is
+registered (`rt.kill.activeCount({ sessionId })` is 1), presses Stop, checks the answer is not
+"stopped", waits for the agent to be free and checks the session ended `killed`, "Stopped by you".
+With the kill registered 400 ms after `session.started` (the review's experiment) it fails at once
+("expected +0 to be 1"; without that check, "expected 'stopped' not to be 'stopped'"), in 3.4 s.
+

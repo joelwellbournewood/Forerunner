@@ -630,3 +630,25 @@ describe("l4-chat-carried, run L4: the measured line names the replaced tasks (S
     );
   });
 });
+
+/**
+ * sk-stopfix (W8j-sgfu-laterow): the session reads the project's skills once its row is in the
+ * Sessions list. Its log says so while it reads and what the read gave; a read that failed never
+ * says the project has no skills.
+ */
+describe("sk-stopfix: the skills read's lines in the session log", () => {
+  it("says it reads, then how many skills are on, and a failed read says it could not read them", () => {
+    expect(describeEvent("session.skills_reading", {})).toBe("Reading the project's skills.");
+    const read = (count: number, readFailed: boolean) =>
+      describeEvent("session.skills_read", { count, readFailed });
+    expect(read(2, false)).toBe("Read the project's skills: 2 skills on for this session.");
+    expect(read(1, false)).toBe("Read the project's skills: 1 skill on for this session.");
+    expect(read(0, false)).toBe("Read the project's skills: none is on.");
+    expect(read(2, true)).toBe(
+      "Could not read the project's skills now; the session has the 2 skills read before.",
+    );
+    expect(read(0, true)).toBe(
+      "Could not read the project's skills now; the session goes on without them.",
+    );
+  });
+});
