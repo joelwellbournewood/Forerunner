@@ -1,0 +1,12 @@
+672 cases; status {'passed': 672}
+  real-daemon-budgets.test.ts: 58
+  real-daemon-core.test.ts: 190
+  real-daemon-github-waits.test.ts: 22
+  real-daemon-merge.test.ts: 30
+  real-daemon-quit.test.ts: 10
+  real-daemon-repository.test.ts: 59
+  real-daemon-sessions.test.ts: 74
+  real-daemon-skills.test.ts: 20
+  real-daemon-start-check.test.ts: 33
+  real-daemon-takeout.test.ts: 8
+  real-daemon-tasks.test.ts: 168

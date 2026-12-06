@@ -1569,3 +1569,8 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 21:18 UTC (check-in 163)
 - wf_be90143c-5ea: review:split PASS (own TS comparison; faithful). review:firstfail PASS. review:stop FIX-NEEDED (pause lost while preparing). fixup:sk-stopfix running since ~20:5x: uncommitted WIP 9 files +223/-39 (runner.ts leaves this session's own pause message unread in the brief take-in so recheckInbox stops before the first task; stop-window-real.test.ts renamed to real-daemon-stop-window.test.ts; user guide, runtime.md, testing.md, apps.md, run-indicator, sessions-tab). WIP saved /tmp/frbench/wip/sk-stopfix-fixup-2118.patch (433 lines; index untouched). Backup 162 pushed 4a0008ff.
 - Next: review2, then merge if green.
+
+## 21:59 UTC (check-in 164)
+- fixup:sk-stopfix done: 99b3f05f (runner.ts take-in leaves the session's own pause message unread; real-daemon-stop-window.test.ts cases (d) skills read held, (e) context step held: fail on b259884a (Done, pushed, PR open) and on base; pass 5/5). Full validation green: check 7089, integration 30, e2e 28, UI 2257 (496 s), Playwright 48, split re-verified. Pushed FF to backup/sk-stopfix. not_done (to route): double Stop status/two ended events; Stop all ms window count; getRepo start gate; firstfail sourceProblemOf wording (GitHub API refusal blamed on git; secondary rate-limit 403 reads 'needs a sign-in') -> never cut (false sentence).
+- CI 47704009015 on 99b3f05f: all test jobs green on Windows and Linux; gitleaks red (dispatch scan, as before). Desktop 47704011305: builds, window check, Ubuntu UI green; Windows UI running.
+- review2:sk-stopfix running since ~21:5x.
