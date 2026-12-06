@@ -7789,8 +7789,17 @@ executor's "Waiting for your answers in the Inbox ...") reads '"X" waits for you
 summary decides (`ASKED_YOU`, `PERSON_TASK_WAITS`): `real-daemon-core.test.ts` 'w15-words, wave 15
 run B' runs a specialist that asks and reads its line, so a change to the executor's sentence
 fails there.
-A reviewed run's own line is a detail when it could not do the work or is a retry; the critic's
-line says it: `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+A reviewed run's own line is a detail when it could not do the work; the critic's line says it,
+with the run's CHF beside the review's (live-early, W8j-lce-retrylogcost: the runner writes the
+run's spend as `runCostUsdMicro` on `critic.verdict`, `critic.review_failed` and
+`critic.review_paused`, and `eventView` gives that line `lineCost`, the review's and the run's,
+from `lineCostUsdMicro` in `daemon/event-audience.ts`; the session page shows `lineCost` with
+Details off and each line's own `cost` under Details, so neither view tells a figure twice). A
+retry the critic sent back keeps its own line with its CHF: 'The coder tried "X" again
+(CHF 0.02).' (before, its line was a detail and the critic's line after it showed only the
+review's figure, so the live check's person lines said CHF 0.16 against the session's CHF 0.17;
+`apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines against the session's
+spend). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks
@@ -10924,8 +10933,10 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   (`waitsForFirstLine`). The plan card's foot line (`planCredentialLine`) does the same from its
   tasks' runs-on lines and says "the work waits for it." when every task waits.
 - **A run that goes on after a pause** (L4i-left-58, L4-money-110): the runner marks its
-  `task.finished` `continued`, and `eventAudience` keeps that line for the person (a reviewed
-  retry the critic sent back stays a detail), so the person's lines carry its CHF.
+  `task.finished` `continued`, and `eventAudience` keeps that line for the person, so the
+  person's lines carry its CHF. live-early (W8j-lce-retrylogcost): a reviewed retry the critic
+  sent back keeps its line too ('The coder tried "X" again (CHF 0.02).'), and a run that could
+  not do the work has its CHF on the critic's line (`lineCost`); see "the session log" above.
 - **The session plan card** (L4i-left-27): `requestWords` shows the `plan:` card's options as
   "Approve" ("Starts the session with these tasks, in this order.") and "Reject" ("Nothing runs;
   the tasks stay ready and your next session asks again."); the stored options stay `approve`

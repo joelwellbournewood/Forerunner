@@ -1038,6 +1038,12 @@ export const EventView = z.object({
   text: z.string(),
   payload: z.unknown(),
   cost: Money,
+  /**
+   * live-early (W8j-lce-retrylogcost): the figure the person's line shows when it differs from
+   * the event's own `cost`: a critic's line that tells a run that could not do the work also
+   * shows that run's spend (its own line is a detail). Details shows `cost`.
+   */
+  lineCost: Money.optional(),
   at: z.string(),
   /** Escalations and warnings are highlighted. */
   level: z.enum(["info", "warning", "escalation", "error"]),

@@ -104,6 +104,16 @@ export interface SessionPullRequest {
 }
 
 /**
+ * live-early (W8j-lce-retrylogcost): the CHF figure a log line shows. The person's lines show the
+ * daemon's `lineCost` where it has one (a critic's line that tells a run that could not do the
+ * work shows that run's spend too, its own line being a detail), so they add up to the session's
+ * spend; Details shows each line's own figure, so it adds up as well.
+ */
+export function shownCost(e: EventView, details: boolean): EventView["cost"] {
+  return details ? e.cost : (e.lineCost ?? e.cost);
+}
+
+/**
  * The pull requests the session's tasks went to, from the log (`task.files` carries the PR and
  * its branch, ADR 0106), each once, the last word on a task winning. Before (GitHub walk,
  * 2026-11-02) the session page named neither the PR nor the branch.
@@ -771,8 +781,8 @@ export function SessionPage() {
                   />
                 ) : null}
                 <EventText type={e.type} text={e.text} className="font-sans text-sm" />
-                {e.cost.chfMicro > 0 ? (
-                  <Money value={e.cost} className="ml-auto text-neutral-500" />
+                {shownCost(e, details).chfMicro > 0 ? (
+                  <Money value={shownCost(e, details)} className="ml-auto text-neutral-500" />
                 ) : null}
               </div>
               {e.changeId ? <ChangeUndo line={e} /> : null}

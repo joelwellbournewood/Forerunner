@@ -333,8 +333,13 @@ describe("d1109-oversize-pause, run C: the pause keeps, checks and goes on (OP-2
     expect(eventAudience("task.finished", finished[0]?.payload as Record<string, unknown>)).toBe(
       "person",
     );
-    // A retry the critic sent back stays told by the critic's line (unchanged).
-    expect(eventAudience("task.finished", { review: true, again: true })).toBe("detail");
+    // live-early (W8j-lce-retrylogcost; this case had kept the old rule for a retry the critic
+    // sent back, so the regression passed it): that retry keeps its own line with its CHF too.
+    // Only a run that could not do the work is told by the critic's line, with its CHF there.
+    expect(eventAudience("task.finished", { review: true, again: true })).toBe("person");
+    expect(eventAudience("task.finished", { review: true, again: true, couldNot: "x" })).toBe(
+      "detail",
+    );
   }, 60_000);
 
   it("OP-4, OP-5: run again, the second pause got no further: one card that asks, no third run, never 'goes on by itself'", async () => {

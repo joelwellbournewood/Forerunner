@@ -4463,6 +4463,11 @@ export class SessionRunner {
                 taskId: task.id,
                 title: task.title,
                 source,
+                // live-early (W8j-lce-retrylogcost): the run that could not do the work is told
+                // by no line of its own; this line shows its CHF.
+                ...(couldNot !== null && !result.reviewOnly && result.costUsdMicro > 0
+                  ? { couldNot, runCostUsdMicro: result.costUsdMicro }
+                  : {}),
                 text: reviewPausedWords(task.title, stop, (n) =>
                   formatChf(usdToChfMicro(Math.max(0, Math.round(n)), rate)),
                 ),
@@ -4547,6 +4552,9 @@ export class SessionRunner {
                 title: task.title,
                 specialist: result.specialist ?? runItem.specialist,
                 ...(couldNot !== null ? { couldNot } : {}),
+                ...(couldNot !== null && !result.reviewOnly && result.costUsdMicro > 0
+                  ? { runCostUsdMicro: result.costUsdMicro }
+                  : {}),
                 warning: `critic review failed: ${reviewed.error}${
                   humanRequestId ? "; asked you to rework, accept or cancel" : ""
                 }`,
@@ -6662,6 +6670,11 @@ export class SessionRunner {
         title: request.task.title,
         specialist: ranBy,
         ...(couldNot !== null ? { couldNot } : {}),
+        // live-early (W8j-lce-retrylogcost): this line tells the run, whose own line is a detail,
+        // so it shows the run's CHF too (`lineCostUsdMicro`); a review-only pass ran no work here.
+        ...(couldNot !== null && !request.result.reviewOnly && request.result.costUsdMicro > 0
+          ? { runCostUsdMicro: request.result.costUsdMicro }
+          : {}),
         reviewId: outcome.reviewId,
         tier: outcome.tier,
         verdict: outcome.verdict,

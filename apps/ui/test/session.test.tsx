@@ -546,6 +546,69 @@ describe("l4-selftasks-check, run L4: the task check's line is a person line (L4
 });
 
 /**
+ * live-early (W8j-lce-retrylogcost): the critic's line that tells a run that could not do the work
+ * shows that run's CHF with the review's (the run's own line is under Details), so the person's
+ * lines add up to the session's spend; Details shows each line's own figure. The real daemon's
+ * lines and sums: real-daemon-session-log-money.test.ts.
+ */
+describe("live-early: the CHF beside a critic's line that tells a run that could not do the work (W8j-lce-retrylogcost)", () => {
+  it("shows the run's and the review's CHF with Details off, and each line's own under Details", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const base = harness.daemon.state.events[0];
+    if (!base) throw new Error("no fixture");
+    const couldNot = "The work needs something I do not have here";
+    harness.daemon.state.events.push(
+      {
+        ...base,
+        id: "ev_run",
+        seq: 301,
+        type: "task.finished",
+        text: 'The coder could not do "Write the scope": "The work needs something I do not have here".',
+        payload: { taskId: "t1", review: true, couldNot, costUsdMicro: 20_000 },
+        cost: { usdMicro: 20_000, chfMicro: 16_000 },
+        audience: "detail",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_verdict",
+        seq: 302,
+        type: "critic.verdict",
+        text: 'The coder could not do "Write the scope": "The work needs something I do not have here". Trying again.',
+        payload: { taskId: "t1", couldNot, decision: "retry", runCostUsdMicro: 20_000 },
+        cost: { usdMicro: 37_500, chfMicro: 30_000 },
+        lineCost: { usdMicro: 57_500, chfMicro: 46_000 },
+        audience: "person",
+        level: "info",
+      },
+    );
+    renderApp("/sessions/sess_1", harness);
+    const log = await screen.findByTestId("event-log");
+    await waitFor(() => expect(log).toHaveTextContent("Trying again."));
+    const told = () =>
+      screen.getAllByTestId("event-row").find((r) => r.textContent?.includes("Trying again."));
+    expect(told()?.textContent).toContain("CHF 0.05");
+    expect(
+      screen.getAllByTestId("event-row").some((r) => r.getAttribute("data-seq") === "301"),
+    ).toBe(false);
+
+    await user.click(screen.getByTestId("details-toggle"));
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId("event-row").some((r) => r.getAttribute("data-seq") === "301"),
+      ).toBe(true),
+    );
+    expect(told()?.textContent).toContain("CHF 0.03");
+    expect(told()?.textContent).not.toContain("CHF 0.05");
+    const run = screen
+      .getAllByTestId("event-row")
+      .find((r) => r.getAttribute("data-seq") === "301");
+    expect(run?.textContent).toContain("CHF 0.02");
+  });
+});
+
+/**
  * w8h-own-devices-rest, wave 8 (W8g-od2-sessionpage, never cut: a false sentence). The session
  * page of a session the person's other computer runs (reached through 'Open the running
  * session') read "Working" and "Live" and offered Stop after this task and Stop now for a gone

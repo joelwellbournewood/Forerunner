@@ -105,7 +105,7 @@ import type {
 } from "./api-types.ts";
 import { PERFORMANCE_DEFAULT_DAYS, PERFORMANCE_MAX_DAYS } from "./api-types.ts";
 import { costByCredentialWords } from "./credential-policy-view.ts";
-import { LEFT_TO_OTHERS_REASONS } from "./event-audience.ts";
+import { LEFT_TO_OTHERS_REASONS, lineCostUsdMicro } from "./event-audience.ts";
 import {
   autonomyWords,
   chfOf,
@@ -1008,6 +1008,7 @@ export function withStartedChf(
 
 export function eventView(e: EventRow, chfPerUsd: number): EventView {
   const payload = (e.payload ?? {}) as Record<string, unknown>;
+  const lineUsdMicro = lineCostUsdMicro(e.type, payload, e.cost_usd_micro);
   const level: EventView["level"] = /error|failed/.test(e.type)
     ? "error"
     : /escalat/.test(e.type) || payload.escalation
@@ -1024,6 +1025,7 @@ export function eventView(e: EventRow, chfPerUsd: number): EventView {
     text: describeEvent(e.type, payload, chfPerUsd),
     payload: e.payload,
     cost: money(e.cost_usd_micro, chfPerUsd),
+    ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro, chfPerUsd) } : {}),
     // w8f-own-devices (W8e-left-34): a session's end the restart wrote reads when it ended (the
     // last moment it worked), not when the restart wrote the line.
     at:

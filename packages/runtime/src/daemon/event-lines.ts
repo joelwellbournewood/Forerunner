@@ -296,6 +296,11 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
       }
       const said = couldNotWords(summary);
       if (said !== null) return couldNotLine(p, said);
+      // live-early (W8j-lce-retrylogcost): a retry the critic sent back keeps its own line with
+      // its CHF; the critic's line before it said "Trying again." and the one after it says what
+      // came of it.
+      if (p.again === true && p.review === true && p.continued !== true)
+        return `${capital(who)} tried ${taskName(p)} again${cost}.`;
       return `${capital(who)} finished ${taskName(p)}${cost}.`;
     }
     case "critic.verdict": {

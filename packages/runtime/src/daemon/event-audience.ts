@@ -175,17 +175,37 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
   // another one taking over is not.
   if (type === "task.started" && p.again === true && typeof p.handedFrom !== "string")
     return "detail";
-  // The critic's line says how a reviewed run ended: for a run that could not do the work it is
-  // the design's one line ('The designer could not …: "…". Trying again.'), and for a retry it
-  // says what came of it. The run's own line is then a detail.
-  // w8-l4-leftovers (L4i-left-58, L4-money-110): a run that went on in the session after its
-  // pause (`continued`) is no retry the critic sent back: its own line carries its spend, which
-  // the critic's line does not (before, the person's lines showed no CHF for it).
-  if (
-    type === "task.finished" &&
-    p.review === true &&
-    (typeof p.couldNot === "string" || (p.again === true && p.continued !== true))
-  )
+  // The critic's line says how a reviewed run that could not do the work ended: the design's one
+  // line ('The designer could not …: "…". Trying again.'), which also shows the run's CHF
+  // (`lineCostUsdMicro`). The run's own line is then a detail.
+  // live-early (W8j-lce-retrylogcost; L4-money-110 back): every other run keeps its own line
+  // with its CHF, a retry the critic sent back included ('The coder tried "X" again (CHF 0.02).'),
+  // so the person's lines add up to the session's spend. Before, a retry's line was a detail and
+  // the critic's line after it showed only the review's figure.
+  if (type === "task.finished" && p.review === true && typeof p.couldNot === "string")
     return "detail";
   return "person";
+}
+
+/**
+ * live-early (W8j-lce-retrylogcost): the CHF a person line shows, in USD micro. A critic's line
+ * that tells a run that could not do the work (`couldNot`; that run's own line is a detail) also
+ * shows the run's spend, which the runner writes as `runCostUsdMicro`; Details shows each line's
+ * own figure, so neither view tells a figure twice.
+ */
+export function lineCostUsdMicro(
+  type: string,
+  p: Record<string, unknown>,
+  ownUsdMicro: number,
+): number {
+  const run = p.runCostUsdMicro;
+  return (type === "critic.verdict" ||
+    type === "critic.review_failed" ||
+    type === "critic.review_paused") &&
+    typeof p.couldNot === "string" &&
+    typeof run === "number" &&
+    Number.isFinite(run) &&
+    run > 0
+    ? ownUsdMicro + Math.round(run)
+    : ownUsdMicro;
 }

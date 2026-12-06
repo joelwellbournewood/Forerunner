@@ -394,7 +394,10 @@ reuses the provider's `streamOptions` (`useStreamOptions`), so tests poll fast. 
 the events whose `audience` is `person` (design §3.7: names, no event type names, at most about
 eight lines per task; the fake daemon splits its lines with the daemon's `eventAudience` and the
 line's payload, `fakeEventAudience`, so the marks `again`, `handedFrom`, `review`, `couldNot` and
-a killed run split them on the screen tests as on the daemon, `fake-daemon-audience.test.ts`);
+a killed run split them on the screen tests as on the daemon, `fake-daemon-audience.test.ts`;
+the CHF beside a line is `shownCost`: the daemon's `lineCost` with Details off, so a critic's line
+that tells a run that could not do the work shows that run's CHF too, and each line's own `cost`
+under Details, live-early W8j-lce-retrylogcost, `session.test.tsx`);
 **Details** (`details-toggle`, the page's one Details checkbox) adds the
 `detail` events with their seq and type (`event-type`), the level filters and the raw payloads
 (`event-raw`). Its badge shows
