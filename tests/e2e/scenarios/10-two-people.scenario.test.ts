@@ -177,6 +177,27 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       await startAndWait(ada, made.id);
       const adaTasks = await ada.client.tasks(made.id);
       expect(adaTasks.length, await statusesOf(ada, made.id)()).toBeGreaterThan(2);
+      // W8j-ci-sc10retries (C-10: the stand-in's own plans meet their criteria): every task of
+      // Ada's first session is accepted in its first run. Runs are counted from her stand-in's
+      // model calls, one per run id of a specialist call labelled with the task's title (a run
+      // the retry ladder gives another specialist counts for the same task), and the status is
+      // the one her Tasks tab reads. Before, the sitemap and README tasks named index.html, which
+      // only the home task's pull request holds: each ran 4 times, was sent back each time and
+      // ended needing her, and the six extra runs pushed this session past the 60 s wait on a
+      // slow Windows runner (CI 47653778539).
+      const adaRuns = new Map<string, Set<string>>();
+      for (const r of ada.modelCalls) {
+        const role = detectRole(r);
+        if (role.role !== "specialist" || !role.task) continue;
+        const runId = r.origin?.runId;
+        if (!runId) throw new Error(`a specialist call on "${role.task}" has no run id`);
+        adaRuns.set(role.task, (adaRuns.get(role.task) ?? new Set()).add(runId));
+      }
+      expect(
+        adaTasks.map(
+          (t) => `${t.title}=${t.status} after ${adaRuns.get(t.title)?.size ?? 0} run(s)`,
+        ),
+      ).toEqual(adaTasks.map((t) => `${t.title}=done after 1 run(s)`));
 
       // 3 Bob's New project on team/shared: refused with Work together only; Work together
       // makes the same project and writes nothing to GitHub; his Overview says what it means.

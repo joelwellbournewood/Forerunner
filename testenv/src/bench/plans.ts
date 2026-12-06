@@ -277,7 +277,11 @@ function pagesTasks(pages: readonly string[], text: string): PlanTaskOut[] {
       key: "sitemap",
       title: "List the pages in sitemap.xml",
       outcome: "sitemap.xml lists the site's pages.",
-      acceptanceCriteria: ["sitemap.xml exists and names index.html"],
+      // W8j-ci-sc10retries (C-10): the sitemap and the README wait on nothing, so their criteria
+      // name only the file their own run writes. They named index.html, which only the home
+      // task's pull request holds: the stand-in critic sent each back on all 4 of its runs and both
+      // ended needing the person (CI 47653778539, scenario 10 on Windows).
+      acceptanceCriteria: ["sitemap.xml exists and lists the site's pages"],
       priority: "low",
       dependsOn: [],
       specialist: "coder",
@@ -286,7 +290,7 @@ function pagesTasks(pages: readonly string[], text: string): PlanTaskOut[] {
       key: "readme",
       title: "Write the README: what the site holds and how to open it",
       outcome: "README.md says in a few lines what the site holds and how to open it locally.",
-      acceptanceCriteria: ["README.md explains how to open index.html in a browser"],
+      acceptanceCriteria: ["README.md explains how to open the site in a browser"],
       priority: "low",
       dependsOn: [],
       specialist: "writer-marketing",
@@ -425,7 +429,11 @@ function chainTasks(web: boolean): PlanTaskOut[] {
         ["Pick a random quote in script.js", "script.js", "coder"],
         ["Style the page in styles.css", "styles.css", "designer"],
         ["Add a 'New quote' button in button.js", "button.js", "coder"],
-        ["Check every file loads in check-notes.md", "check-notes.md", "tester"],
+        // A tester writes its notes in checks/<its title as a slug>.md (role-player): the step
+        // names that file. It named check-notes.md, which a tester never writes: the stand-in
+        // critic sent the tester's runs back until the retry ladder gave the step to a coder,
+        // three runs in all (W8j-ci-sc10retries, C-10).
+        ["Check every file loads", `checks/${slug("Check every file loads")}.md`, "tester"],
         ["Write the README.md", "README.md", "writer-marketing"],
       ]
     : [1, 2, 3, 4, 5, 6, 7].map((n) => [
@@ -860,7 +868,7 @@ export function intakeProposal(input: IntakeInput, opts: PlanOptions): Record<st
 
 /** A file name in a brief, a dotted one too ("test/main.test.js"; before, it was not seen). */
 const FILE_RE =
-  /(?:^|[\s(`'"])((?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.(?:html|css|js|mjs|ts|md|json|txt|py|yml|yaml|csv|svg))\b/gi;
+  /(?:^|[\s(`'"])((?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.(?:html|css|js|mjs|ts|md|json|txt|py|yml|yaml|csv|svg|xml))\b/gi;
 
 /** Files a brief names (title, outcome, criteria), in order, at most six. */
 export function filesNamed(text: string): string[] {
@@ -1083,6 +1091,16 @@ export function contentFor(
     return `${JSON.stringify({ name: slug(task.title), private: true }, null, 2)}\n`;
   if (lower.endsWith(".py"))
     return `# ${task.title}\nprint(${JSON.stringify(task.outcome.slice(0, 80))})\n`;
+  // W8j-ci-sc10retries: "List the pages in sitemap.xml" writes a sitemap (before, the .xml was
+  // not seen as a file and the coder wrote notes/coder-list-the-pages-in-sitemap-xml.md).
+  if (lower.endsWith(".xml"))
+    return [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      "  <url><loc>index.html</loc></url>",
+      "</urlset>",
+      "",
+    ].join("\n");
   if (lower.endsWith("readme.md")) {
     return [
       quotes ? "# A random quote" : `# ${task.title.replace(/^Write (the )?/i, "")}`,
