@@ -9,6 +9,7 @@ import {
 } from "../api/client.ts";
 import { ExternalLink } from "../components/ExternalLink.tsx";
 import { Button, ErrorBanner, INPUT_CLASS, Loading } from "../components/ui.tsx";
+import { formatChf } from "../lib/money.ts";
 import { refreshIdentity, useClient, useUiState, useUiStore } from "../store/context.tsx";
 
 /**
@@ -279,10 +280,29 @@ export function firstStep(s: SetupStatusView, claudeRefused: boolean): Step {
   return "Welcome";
 }
 
+/**
+ * live-early (W8j-lce-setupcap, design §5 rule 7): the Done step's money sentence names this
+ * install's monthly cap as GET /me holds it (before: 'CHF 150 a month' as fixed text, while the
+ * cap was CHF 23.06), with two decimals, and the default budget a new project's session starts
+ * with (the daemon's `DEFAULT_SESSION_CAP_CHF`, CHF 5.00 at any rate). With no /me read yet it
+ * names no cap figure.
+ */
+export function setupSpendingWords(monthlyCap: { chfMicro: number } | null | undefined): string {
+  const month =
+    monthlyCap && monthlyCap.chfMicro > 0
+      ? `${formatChf(monthlyCap.chfMicro)} a month`
+      : "a monthly cap";
+  return `Spending is capped by the program, not by the agent: ${month}, and ${formatChf(SESSION_DEFAULT_CHF_MICRO)} per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.`;
+}
+
+/** The session budget a new project starts with (`DEFAULT_SESSION_CAP_CHF` in billing). */
+const SESSION_DEFAULT_CHF_MICRO = 5_000_000;
+
 export function SetupPage() {
   const client = useClient();
   const store = useUiStore();
   const vaultBackend = useUiState((s) => s.connection.health?.vaultBackend ?? null);
+  const monthlyCap = useUiState((s) => s.me?.monthlyCap ?? null);
   const navigate = useNavigate();
   const [status, setStatus] = useState<SetupStatusView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -697,11 +717,11 @@ export function SetupPage() {
                 : " Without GitHub your agent works in each project's own folder on this computer."}
             </p>
           ) : null}
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            Spending is capped by the program, not by the agent: CHF 150 a month and CHF 5 per
-            session to start with. Change both in Settings: Monthly spending cap, and Budget per
-            session for each project. For safer coding tasks, install Docker Desktop; Forerunner
-            works without it.
+          <p
+            className="text-sm text-neutral-600 dark:text-neutral-400"
+            data-testid="setup-done-spending"
+          >
+            {setupSpendingWords(monthlyCap)}
           </p>
           {restarting ? (
             <Loading what="the background service with your new keys" />

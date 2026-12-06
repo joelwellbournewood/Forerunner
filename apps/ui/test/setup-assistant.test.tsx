@@ -336,6 +336,38 @@ describe("setup assistant", () => {
   });
 });
 
+/**
+ * live-early (W8j-lce-setupcap, never cut: a false money sentence). The Done step said 'CHF 150 a
+ * month and CHF 5 per session to start with' while this install's cap was CHF 23.06 (fixed text
+ * that never read GET /me). It names the cap /me returns, with two decimals; the real daemon's
+ * figure after budget.set: real-daemon-setup-cap.test.ts.
+ */
+describe("live-early: the Done step names this install's monthly cap (W8j-lce-setupcap)", () => {
+  it("with the cap at CHF 23.06, Done reads 'CHF 23.06 a month, and CHF 5.00 per session for each new project'", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      ...FRESH,
+      me: { monthlyCap: { usdMicro: 28_825_000, chfMicro: 23_060_000 } },
+    });
+    renderApp("/setup", harness);
+    await screen.findByTestId("setup-page");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-anthropic-input");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-github-input");
+    await user.click(screen.getByTestId("setup-next"));
+    const done = await screen.findByTestId("setup-done");
+    await waitFor(() =>
+      expect(done).toHaveTextContent(
+        "Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project.",
+      ),
+    );
+    expect(done).not.toHaveTextContent("CHF 150");
+    // Every figure has two decimals (design §5 rule 7).
+    expect(done.textContent ?? "").not.toMatch(/CHF \d+(?![.\d])/);
+  });
+});
+
 describe("w8-shared-repo, wave 8: the profile step names the agent (W8-repo-2)", () => {
   const LINE =
     "Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.";
