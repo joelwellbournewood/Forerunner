@@ -1051,7 +1051,10 @@ describe("d1109-selftasks-run, run C: the change log's 'session' source (ST-5)",
           ],
         );
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13, 14], version: 14 });
+      expect(await migrate(db, { clock })).toEqual({
+        applied: [9, 10, 11, 12, 13, 14],
+        version: 14,
+      });
       expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
 
       const repos = createRepos(db, clock);

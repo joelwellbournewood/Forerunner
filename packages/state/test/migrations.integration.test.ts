@@ -110,7 +110,10 @@ describe.skipIf(!PG)(
               `Renamed task ${i}.`,
             ],
           );
-        expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13, 14], version: 14 });
+        expect(await migrate(db, { clock })).toEqual({
+          applied: [9, 10, 11, 12, 13, 14],
+          version: 14,
+        });
         const repos = createRepos(db, clock);
         for (const [i, source] of sources.entries())
           expect(await repos.changeLog.mustGet(`c${i}`)).toMatchObject({
@@ -226,7 +229,10 @@ describe.skipIf(!PG)(
         await task("tB", 120_000, 2);
         await ledger("l3", "tB", 120_000);
         await task("tC", 70_000, 3);
-        expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13, 14], version: 14 });
+        expect(await migrate(db, { clock })).toEqual({
+          applied: [10, 11, 12, 13, 14],
+          version: 14,
+        });
         const repos = createRepos(db, clock);
         const read = async () =>
           Promise.all(
