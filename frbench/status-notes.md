@@ -1593,3 +1593,11 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Push CI 47711982616 and Desktop 47711982603 on 5aa4d5fe still running at 22:50 (gitleaks on push: success). Dispatch Desktop 47704011305 on 99b3f05f: Windows UI unit tests 37 min (21:27-22:04), all green.
 - Dashboard v318 (step 1 done, step 2 now, counts 169/44, hours 85-105).
 - Before live-early's merge: add an EXTRA "live-early" entry to build-sk-merge.cjs.
+
+## 23:22 UTC, 6 Dec: check-in 166
+- CI 47711982616 on 5aa4d5fe: completed success, all 9 jobs (Windows unit 1/2 22:45-22:56, 2/2 22:45-23:10, check windows 22:45-22:59, gitleaks success).
+- Desktop 47711982603: UI unit tests ubuntu success, tauri build ubuntu + windows success, desktop window check windows success (23:07-23:10); UI unit tests windows still running at 23:21 (started 22:45).
+- live-early (wi0rgeyte, wf_9bd40464-0ea, worktree wf_9bd40464-0ea-1): bcb65e83 signed (footernudge, caveatabsent, budgetrecord, absentwords); now on retrylogcost/setupcap/pycache-repo.
+- build-sk-merge.cjs: EXTRA "live-early" added (backup .bak-liveearly); dry build OK (merge-sk-live-early.js, regenerate at merge with the then-current origin head).
+- Usage: no new reading since 17% at 16:20.
+- Open owner questions unchanged (narrow step 5; gitleaks dispatch scan). Not acting.

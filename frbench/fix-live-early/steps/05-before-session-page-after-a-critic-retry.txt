@@ -1,0 +1,59 @@
+Forerunner
+Quote page before
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page before · session at 22:58
+Done
+Robin's agent
+Open the project
+All sessions
+Steps
+54
+Spent of this session's budget
+CHF 0.07 of CHF 5.00 (1%)
+Tasks in this session
+"Build the random quote page in index.html, styles.css and script.js"
+Done
+CHF 0.05
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.02
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together". Nothing left. CHF 0.07.
+
+Read aloud
+Details
+Follow
+22:58
+You started the session with a budget of CHF 5.00.
+22:58
+The coder started "Build the random quote page in index.html, styles.css and…" (about CHF 0.13).
+22:58
+Changed index.html, script.js and styles.css.
+22:58
+The coder finished "Build the random quote page in index.html, styles.css and…" (CHF 0.01).
+CHF 0.01
+22:58
+The critic sent "Build the random quote page in index.html, styles.css and…" back: The change does not meet the first acceptance criterion as written. Trying again.
+CHF 0.01
+22:58
+The critic accepted "Build the random quote page in index.html, styles.css and…".
+CHF 0.01
+22:58
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+22:58
+Changed checks/check-that-index-html-styles-css-and-scr.md.
+22:58
+The tester finished "Check that index.html, styles.css and script.js work…" (CHF 0.01).
+CHF 0.01
+22:58
+The critic accepted "Check that index.html, styles.css and script.js work…".
+CHF 0.01
+22:58
+Session over: 2 done. CHF 0.07.

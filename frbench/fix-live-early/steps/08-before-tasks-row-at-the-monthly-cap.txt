@@ -1,0 +1,52 @@
+Forerunner
+Month cap before
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Month cap before
+Done: all 1 task.
+Open your files
+Create a repository
+Start session
+
+A guide
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the guide for the month
+Light review · Medium priority
+	Done	coder	CHF 0.01	Reviewed	
+Redo
