@@ -6,14 +6,14 @@ import { composeRuntime, type RuntimeApp } from "@forerunner/runtime/daemon/comp
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, describe, expect, it } from "vitest";
+import { benchPriceOf } from "../../../packages/runtime/src/cli/main.ts";
 import {
   ABSENT_NUDGE,
   CLAIM_NUDGE,
   lookedUpNote,
 } from "../../../packages/runtime/src/conversation/claims.ts";
-import { benchPriceOf } from "../../../packages/runtime/src/cli/main.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
-import { type ModelCallRecord, ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
+import { ModelCallLog, type ModelCallRecord } from "../../../testenv/src/bench/call-log.ts";
 import {
   RECALL_HOME_NOW,
   type RecallHome,
@@ -228,7 +228,8 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   // the absence nudge, three more Sonnet calls and a reply that opened with a made-up correction.
   it("POST /chat: a caveat about files after a read tool, or in the closer look, is no absence claim; 'I haven't searched the records' without a lookup still is", async () => {
     const a = await open({
-      FORERUNNER_BENCH_THOROUGH_SAYS: "I'm going by the coder's report. I haven't checked the files.",
+      FORERUNNER_BENCH_THOROUGH_SAYS:
+        "I'm going by the coder's report. I haven't checked the files.",
       FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
         "what does the copy button task say": {
           tools: [{ name: "task_get", input: { task: "Add a copy button" } }],
@@ -280,16 +281,16 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     const a = await open({
       FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
         "readme merged": {
-          say: 'The README task has been renamed "Write the guide", and that task is merged. I don\'t have the exact merge date in front of me, so I\'d need to look up the records to give you the day.',
+          say: "The README task has been renamed \"Write the guide\", and that task is merged. I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day.",
         },
         "bakery work cost": {
           say: "I don't have the bakery's cost figures for that week. To get them I'd need to look up the spending records of that week for Bakery. Shall I do that?",
         },
-        "newsletter": {
+        newsletter: {
           say: "I'd need to look through the records to check. Should I do that?",
         },
         "which font": {
-          say: 'I don\'t have a font choice recorded for Quote Page in the current facts. I\'d need to search the records for "font", and I can do that if you want.',
+          say: "I don't have a font choice recorded for Quote Page in the current facts. I'd need to search the records for \"font\", and I can do that if you want.",
         },
       }),
     });
@@ -346,12 +347,15 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         .flatMap((m) => (typeof m.content === "string" ? [] : m.content))
         .map((b) => (b.type === "text" ? b.text : ""))
         .find((t) => t.startsWith("The app looked it up with recall")) as string;
-      const found = /^The app looked it up with recall, with the person's words:\n([\s\S]*)\nAnswer from these records/.exec(
-        note,
-      )?.[1];
+      const found =
+        /^The app looked it up with recall, with the person's words:\n([\s\S]*)\nAnswer from these records/.exec(
+          note,
+        )?.[1];
       expect(found).toMatch(/Write the guide/);
       expect(note).toBe(lookedUpNote(found as string));
-      expect(r.reply).toMatch(/^\[stand-in model\] From the record of [^:]*\d[^:]*: .*Write the guide/);
+      expect(r.reply).toMatch(
+        /^\[stand-in model\] From the record of [^:]*\d[^:]*: .*Write the guide/,
+      );
       expect(r.reply).not.toMatch(/I don't have/);
       await settleSessions(a.rt);
     } finally {

@@ -145,9 +145,9 @@ import { READ_TOOL_NAMES, readTools } from "./read-tools.ts";
 import {
   localDate,
   namedSources,
+  RECALL_ORIGIN,
   RecallScope,
   type RecordSource,
-  RECALL_ORIGIN,
   STATUS_DOC_RE,
 } from "./recall.ts";
 import { stepLine } from "./recall-steps.ts";
@@ -2396,8 +2396,7 @@ export class ConversationAgent {
     // live-early (W8j-lce-caveatabsent): any read tool is a lookup for "I haven't checked …".
     const readItUp = () =>
       events.some(
-        (ev) =>
-          ev.type === "tool_call" && (READ_TOOL_NAMES as readonly string[]).includes(ev.name),
+        (ev) => ev.type === "tool_call" && (READ_TOOL_NAMES as readonly string[]).includes(ev.name),
       );
     // Each kind is judged by what the turn did. l4-chat-answers (L4-chat-102): "asks" (a yes asked
     // in words) stands when this turn's command read a change back, or an earlier turn's card still

@@ -17,7 +17,7 @@ describe("live-early: claims the live models made", () => {
     "The README task has been renamed \"Write the guide\", and that task is merged. I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day.",
     "I don't have the bakery's cost figures for that week. To get them I'd need to look up the spending records of that week for Bakery. Shall I do that?",
     "I'd need to look through the records to check. Should I do that?",
-    'I don\'t have a font choice recorded for Quote Page in the current facts. I\'d need to search the records for "font", and I can do that if you want.',
+    "I don't have a font choice recorded for Quote Page in the current facts. I'd need to search the records for \"font\", and I can do that if you want.",
     "I don't have a record of a newsletter decision.",
     "I looked through the decisions recorded for Quote Page and found no decisions to check for conflicts.",
     "Dazu habe ich keine Angaben.",
@@ -66,7 +66,9 @@ describe("live-early: claims the live models made", () => {
 
   // W8j-lce-absentwords: the app's own lookup, word for word (model-facing).
   it("lookedUpNote is the model-facing text, word for word", () => {
-    expect(lookedUpNote("r1 [task, merged 4 Nov, Quote Page, strong] Write the guide: merged.")).toBe(
+    expect(
+      lookedUpNote("r1 [task, merged 4 Nov, Quote Page, strong] Write the guide: merged."),
+    ).toBe(
       "The app looked it up with recall, with the person's words:\nr1 [task, merged 4 Nov, Quote Page, strong] Write the guide: merged.\nAnswer from these records and name their dates. Say that something is not recorded only when they do not hold it.",
     );
   });
