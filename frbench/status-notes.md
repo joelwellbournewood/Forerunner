@@ -1560,3 +1560,8 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Stop fix CI 47689542101 (dispatch, b259884a): every test job green on Windows and Linux; only gitleaks red (above). Desktop 47689544985 all green incl. installers; UI unit tests windows 36 min (was 55 of 60 before the split), ubuntu 10 min.
 - wf_be90143c-5ea: review:firstfail PASS (non-blocking: sourceProblemOf blames git when GitHub's API refused, e.g. rate limit/502 -> route as a false-sentence item; 401/403 mapping note). review:stop and review:split running.
 - GitHub API rate limit hit at ~19:56 (shared 5000/h): no gh calls until reset.
+
+## 20:37 UTC (check-in 162)
+- wf_be90143c-5ea: review:stop FIX-NEEDED (blocking, money): "Stop after this task" (POST /sessions/:id/pause) pressed while the session prepares (context step or skills read) is lost: answers "Stopping after this task", then pays for the task, pushes, leaves a PR open, ends Done. Root cause: runner.ts brief inbox take-in (~2310) marks the pause message read without acting; recheckInbox never sees it. Base: same window answered 'stopped' while work went on. User-guide sentence "Stop always stops it" false until fixed. Non-blocking: double Stop -> 'stopped' + two session.ended; Stop all ms window before kill.register not counted; start gate waits on getRepo (slow answer, no money); new route cases in stop-window-real.test.ts not a real-daemon-<topic> file; run-indicator describe placement. review:firstfail PASS. review:split still running. The workflow's own Fixup phase (fixup:sk-stopfix then review2) runs after review:split.
+- GitHub API: 14966 left (reset passed). Backup 161 pushed d558af6e.
+- The fixup's CI dispatch will send one more gitleaks failure email (owner not yet answered on narrowing).
