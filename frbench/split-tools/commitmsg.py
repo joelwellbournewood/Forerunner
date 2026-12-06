@@ -13,16 +13,16 @@ msg = f"""ui: split the real-daemon file into eleven files by topic (W8j-ci-uiwi
 
 Why: vitest runs a test file on one worker, so the UI suite lasted at least as long as
 apps/ui/test/real-daemon.test.ts, whatever the number of workers. The file held 239 top-level
-describes and {sum(t['cases'].values())} cases and took {round(t['before_alone'])} s alone here (1 420 s on ubuntu-latest, 3 324 s and
-2 587 s on windows-latest in the Desktop app workflow). Root cause of the long step: one file,
+describes and {sum(t['cases'].values())} cases and took {round(t['before_alone'])} s alone here (1420 s on ubuntu-latest, 3324 s and
+2587 s on windows-latest in the Desktop app workflow). Root cause of the long step: one file,
 so one worker, however many describes could run side by side. No behaviour changes and no case
 failed before: this moves test code only.
 
-The describes move word for word, grouped by topic and by the Linux seconds each took alone on
-a6a1f155, into eleven files that vitest runs in parallel; the 25 top-level helpers move
-unchanged (with `export`) to apps/ui/test/real-daemon-harness.ts. Every file keeps
-`// @vitest-environment node` and the old file's comment, and sets up only what its own
-describes set up (each composes its own runtime on its own temporary home, as before):
+The describes move word for word into eleven files that vitest runs in parallel, grouped by
+topic and by the Linux seconds each took in the old file run alone on a6a1f155; the 25
+top-level helpers move unchanged (with `export`) to apps/ui/test/real-daemon-harness.ts.
+Every file keeps `// @vitest-environment node` and the old file's comment, and sets up only
+what its own describes set up (each composes its own runtime on its own temporary home, as before):
 
 {chr(10).join(rows)}
 

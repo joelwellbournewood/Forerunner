@@ -18,3 +18,5 @@ locked 18:17:03
 suite 2 exit=0 wall=522.678182937 s end 18:25:45
 == suite 3 queued 18:25:45
 locked 18:25:45
+suite 3 exit=0 wall=529.655333663 s end 18:34:35
+== ALL DONE 18:34:35

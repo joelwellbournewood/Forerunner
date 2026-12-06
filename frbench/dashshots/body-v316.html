@@ -1,0 +1,374 @@
+<div class="wrap">
+<header>
+  <h1>What is left on Forerunner</h1>
+  <p class="lede"><b>Ten steps are left, and step 1 is nearly done.</b> My part, steps 1 to 7, should be done about 14–15 December. Then you install the new version and walk your checklist. Fixing what it finds, and the phone app, follow in the week of 20 December. If the work runs longer, it moves into the next week, and the later steps move with it.</p>
+  <p class="stamp">Updated Sunday 6 December 2026, __STAMP__ UTC. All times are UTC.</p>
+  <div class="figs" role="list">
+    <div class="fig" role="listitem"><div class="n">Step 1 <small>of 10</small></div><div class="l">running now: the Stop fix, its last checks</div></div>
+    <div class="fig" role="listitem"><div class="n">165</div><div class="l">items to fix in steps 1 to 5; 43 of them are <a href="#mustfix">must-fix</a></div></div>
+    <div class="fig" role="listitem"><div class="n">90–110 <small>h</small></div><div class="l">of work left by my estimate, plus fixing what your checklist finds; past estimates were too low</div></div>
+    <div class="fig" role="listitem"><div class="n">USD 1.38</div><div class="l">of the USD 100 for real-model checks spent so far</div>
+      <div class="meter" aria-label="USD 1.38 of 100 spent"><i style="width:1.4%;background:var(--ink)"></i></div></div>
+    <div class="fig" role="listitem"><div class="n">17%</div><div class="l">of my weekly Claude allowance used (16:20); I stop at 92%</div>
+      <div class="meter" aria-label="Weekly allowance 17% used, stop at 92%"><i style="width:17%;background:var(--blue)"></i><span class="stop" style="left:92%"></span></div></div>
+  </div>
+  <p class="foryou"><b>For you now:</b> one question by Tuesday 8 December: may I narrow step 5? Nothing else is needed from you now. <a href="#decisions">Your decisions</a></p>
+</header>
+
+<div class="main">
+<div>
+  <h2>The ten steps</h2>
+  <p class="sub">In order, one at a time. Each step says what you will have when it is done. The filled blue dot is running now; an amber tag marks something for you.</p>
+  <ol class="route" aria-label="The ten steps left, in order">
+    <li class="donepart first">
+      <div class="mk"><span></span></div>
+      <div class="bd"><h3>Done so far</h3><p class="what muted">The November fixes, working together through GitHub, the five-part money and wording round of 4 Dec, and skills in four parts (the last merged 6 Dec, 11:44). Details at the end of the page.</p></div>
+    </li>
+
+    <li class="zone"><h3>This week, until the pause</h3><p>About Tuesday 8 December, in the evening. Steps 1 to 4; step 5 starts if there is time.</p></li>
+
+    <li class="now">
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">1</span>Finish the Stop fix</h3>
+        <p class="what">Stop now always stops a session that has just started; on a GitHub project the session shows at once, with its Stop button; a project whose skills cannot be read says why; the slow Windows test job keeps a safe margin under its 60 minutes.</p>
+        <p class="meta"><span class="tag t-now">Now</span><span><b>5</b> items</span><span><b>3</b> must-fix</span><span>about <b>4 h</b> left</span></p>
+        <details open><summary>What is in it</summary><ul>
+          <li>Fixed, not merged yet: Stop now pressed in a session's first moment answered "stopped" while the work went on (both tasks ran, CHF 0.04 spent).</li>
+          <li>Fixed, not merged yet: on a GitHub project the session could appear up to about a minute after work began, with nothing to press Stop on.</li>
+          <li>Fixed, not merged yet: a project whose skills could not be read said "No skills yet"; it now says why.</li>
+          <li>Fixed, not merged yet: a test that cleans up after Stop passed slowly instead of failing when its Stop missed.</li>
+          <li>Done, being checked: the Windows UI test job took 31 to 55 of its 60 minutes recently, almost all of it one test file. That file is now 11 smaller files; on my test machine a full run went from 24 to 9 minutes. Windows has not run it yet. No time limit was raised.</li>
+          <li>Left: the full checks, a check by an agent who did not write the fix, the merge, and GitHub's automatic checks (CI) on Windows and Linux.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">2</span>Fix what the real-model check found</h3>
+        <p class="what">Chat looks up what is on record and answers with dates; every CHF figure you read is what was really spent or set; pull requests carry no junk files.</p>
+        <p class="meta"><span><b>21</b> items</span><span><b>11</b> must-fix</span><span>about <b>8 h</b></span><span class="tag t-you">You: readable folder names, or the default stands</span></p>
+        <details><summary>Examples</summary><ul>
+          <li>Asked when the README was merged, or what the bakery work cost, chat said it would need to look it up and asked "Shall I do that?", though all of it is recorded.</li>
+          <li>"Review the decisions for conflicts" got "Nothing matched"; the project has 4 decisions and two of them conflict.</li>
+          <li>"Let's not do the gitignore for now" was read as Cancel, so a Yes would drop a task you only wanted to put off.</li>
+          <li>A footer read "CHF 0.02, 6 s" when the answer really cost CHF 0.043 and took 13.7 s.</li>
+          <li>Both pull requests of a GitHub project carried Python cache files (junk a program leaves behind), and the reviewer accepted them.</li>
+          <li>5 of these 21 problems had been fixed in November, but those fixes were closed before the real model checked them. Step 6 checks all 21 again on the real model.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">3</span>Helpers: the safe core</h3>
+        <p class="what">A specialist can hand one small job at a time to a cheaper helper that reads, researches, checks or drafts in its own separate copy, inside the task's budget. A helper can never change your project, push, merge or comment on GitHub. Helpers stay off until step 4 is done.</p>
+        <p class="meta"><span><b>12</b> items</span><span><b>9</b> must-fix</span><span>about <b>8–10 h</b></span><span class="tag t-you">You: helper spending, or the default stands</span></p>
+        <details><summary>Examples</summary><ul>
+          <li>A helper may read the project, write only in its own copy, and start nothing.</li>
+          <li>Its spending counts inside its specialist's budget; no helper starts when the session or the month is nearly used up.</li>
+          <li>Its checks run in its own copy, and its commands only in a closed-off container.</li>
+          <li>What a helper hands back is treated as outside text, so an instruction hidden in it cannot steer the specialist.</li>
+          <li>The cost estimate before Start counts helpers, and the cloud runner keeps the same rules.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">4</span>Helpers you can see and switch off</h3>
+        <p class="what">Every helper shows in the session log, the task's record and the Performance page, with what it cost and whether its work was used. You can switch helpers off for each specialist in Settings. Only after this step can helpers be switched on.</p>
+        <p class="meta"><span><b>10</b> items</span><span><b>0</b> must-fix</span><span>about <b>8–10 h</b></span><span class="tag t-you">You: which specialists get helpers, or the default stands</span></p>
+        <details><summary>Examples</summary><ul>
+          <li>Log lines such as "The coder asked a helper (Haiku) to draft unit tests", with what it cost.</li>
+          <li>A "Helpers: On / Off" switch for each specialist in Settings, Models.</li>
+          <li>A Helpers row on the Performance page: helper calls per task, share of the spend, how often the helper's work was used.</li>
+          <li>The reviewer is told which parts of the work came from a helper.</li>
+          <li>24 test cases for the coder and the researcher (20 decisions, and 4 with a good or a wrong draft) that measure when handing work to a helper pays off.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li class="pause"><div class="card"><b>Pause.</b> When my weekly Claude allowance reaches 92%, about Tuesday 8 December in the evening, work stops. It starts again after the reset on Sunday 13 December at 05:00.</div></li>
+
+    <li class="zone"><h3>From Sunday 13 December: finish and test</h3><p>Steps 5 to 7, done about 14–15 December (the 14th if you narrow step 5).</p></li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">5</span>The last leftovers</h3>
+        <p class="what">The rest of the skills and two-person work: money figures that agree on every device, safety and privacy gaps, untrue sentences, the larger fixes (Windows working copies, the phone's Continue, a Merge lost at Quit, the two failing two-person steps), then wording, docs, tests and small bugs.</p>
+        <p class="meta"><span><b>117</b> items</span><span><b>20</b> must-fix</span><span>about <b>30 h</b>, or about <b>15–18 h</b> narrowed</span><span class="tag t-you">You: may I narrow it?</span></p>
+        <details><summary>Examples</summary><ul>
+          <li>After a crash the desktop says "CHF 4.99 left" while the phone says "CHF 4.98" for the same budget.</li>
+          <li>The approvals web page's plan card shows no tasks, costs or total, so spending can be approved there unseen.</li>
+          <li>On Windows, a repository holding a file name Windows cannot hold (such as CON.txt) cannot get its working copy.</li>
+          <li>Merge pressed while GitHub is slow, then Quit: the merge never happens and nothing says so.</li>
+          <li>Settings has no Time zone row; only the setup assistant can change it.</li>
+          <li>The two failing two-person steps: after the must-fix items, I first find which change broke each one, then fix it.</li>
+          <li>The list holds 122 items; 5 are step 1's, so 117 remain: 20 must-fix, and of the other 97, 9 major, 38 small bugs, 15 wording, 6 docs and 29 test items.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">6</span>The independent final check</h3>
+        <p class="what">Agents who wrote none of the fixes walk through every main use of the finished app, with the real model where it matters. Failures go back for at most two fix rounds. It includes the app's real window on Windows and a full review in Docker on Linux.</p>
+        <p class="meta"><span><b>8</b> walk-throughs</span><span>about <b>12–16 h</b></span><span>up to about <b>USD 73</b></span><span class="tag t-you">You, optional: a second GitHub account, your Claude login</span></p>
+        <details><summary>What it covers</summary><ul>
+          <li>Eight walk-throughs: the Tasks tab; a chain with a failure and a restart; steering from chat; the Inbox; wording and navigation; start, stop and Settings; a first project end to end on the real model; a project of about 10 tasks with a planted failure and a restart (about USD 3–5).</li>
+          <li>Everything the 6 Dec check found, measured again, plus the two paths it never reached: a pause in the middle of work at a task budget, and a stop in the middle of work at the monthly cap.</li>
+          <li>Helpers measured: the 24 test cases and 3 tasks with helpers on and off (about USD 5).</li>
+          <li>A new planning check: no task may be sent back for a file that only another task's pull request, not yet merged, holds.</li>
+          <li>The two-person check, live, capped at USD 3. Without a second GitHub account both people use yours.</li>
+          <li>The Claude subscription path needs your Claude login; without it the report says it was not run.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">7</span>A real project, run by me</h3>
+        <p class="what">I design a small real project, run it with Forerunner on Linux with the real model and the forerunner-sandbox repository, finish its output, critique it as a user would, and write down what worked and what did not, with the time and money of each step.</p>
+        <p class="meta"><span>about <b>6 h</b></span><span>capped at <b>USD 25</b></span></p>
+        <details><summary>How it runs</summary><ul>
+          <li>The project and every line I will type go on this page before any money is spent.</li>
+          <li>It uses a plan from a brief, a question answered, steering from chat, Stop now and Continue, a task added mid-run, a skill in the repository, a stronger-model answer, recall of an earlier decision, a restart, a Redo and merging pull requests.</li>
+          <li>Problems with money, safety, privacy, your work or an untrue sentence are fixed before the hand-over; the rest go into the hand-over notes.</li>
+          <li>The forerunner-sandbox test token expired once (9 Nov); if it has expired again I will ask you to renew it.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li class="zone"><h3>Then: over to you, and the phone</h3><p>Step 8 about 15–16 December if the week's allowance lasts, otherwise in the week of 20 December. Steps 9 and 10 in the week of 20 December. All ten should be done that week if your checklist finds little.</p></li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">8</span>Hand-over and your checklist</h3>
+        <p class="what">You get the installer, the update log with a "Check in the app" step for each fix, and a list of what was and was not tested. You walk six checklist steps on Linux and on Windows.</p>
+        <p class="meta"><span class="tag t-you">You: install and walk the checklist</span></p>
+        <details><summary>The six steps</summary><ul>
+          <li>Remove the old install and its data, and install fresh.</li>
+          <li>A first project from a brief.</li>
+          <li>Answer a question and see the work continue.</li>
+          <li>Steer from chat; open the result and its pull request in forerunner-sandbox.</li>
+          <li>A task that needs a full review, with Docker Desktop (a free program that runs a task in a closed-off box).</li>
+          <li>Optional: switch Settings to your Claude subscription and run one task.</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">9</span>Fix what your checklist finds</h3>
+        <p class="what">Each problem gets the same treatment as every fix so far: a failing test first, a check by a second agent, and the automatic checks on Windows and Linux. You walk the step again, until every step passes on both systems.</p>
+        <p class="meta"><span>size depends on what you find</span><span class="tag t-you">You: walk the failed steps again</span></p>
+      </div>
+    </li>
+
+    <li>
+      <div class="mk"><span></span></div>
+      <div class="bd">
+        <h3><span class="num">10</span>The phone, last</h3>
+        <p class="what">The phone app gets the desktop's care: a screen-by-screen comparison, walks in phone emulation, the Android emulator scenarios, and a check on your own phone.</p>
+        <p class="meta"><span>about <b>10–15 h</b></span><span class="tag t-you">You: a check on your phone</span></p>
+        <details><summary>Known gaps</summary><ul>
+          <li>Must-fix: no phone screen shows the month's-cap sentence before a plain Start, and two money checks on the phone are still owed.</li>
+          <li>Reviews' Approve marks a task done without the confirmation the desktop asks for.</li>
+          <li>Reviews' links open in a new tab the phone may not handle.</li>
+          <li>The phone never learns your time zone.</li>
+          <li>The phone's Inbox cards, buttons, count and Updates were brought in line with the desktop on 4 Dec; a few wording gaps remain (step 5).</li>
+        </ul></details>
+      </div>
+    </li>
+
+    <li class="end last">
+      <div class="mk"><span></span></div>
+      <div class="bd"><h3>Done</h3><p class="what muted">You go from a brief to finished work you can open, with the real model, on Linux, Windows and your phone, without the app getting stuck or telling you anything untrue.</p></div>
+    </li>
+  </ol>
+  <p class="small muted" id="mustfix" style="margin-top:14px"><b>Must-fix</b> means money, security, privacy, writing to your work or another person's, or the app telling you something untrue, and any missing test of these. Must-fix items are never cut. In each step the other items are done in order as time allows; any left over are named in that step's report and carried to a later step. Hours are my estimates of working time.</p>
+</div>
+
+<aside class="side">
+  <div class="box b-now">
+    <h3>Running now</h3>
+    <p>Step 1's last checks, then a check by an agent who did not write the fix, then the merge: about 4 hours. Step 2 starts right after.</p>
+  </div>
+  <div class="box b-you">
+    <h3>Waiting on you</h3>
+    <ul>
+      <li><b>By Tuesday 8 December:</b> may I narrow step 5? It may start then. Without an answer, all 117 items stay in.</li>
+      <li><b>Defaults that apply first</b>, unless you say otherwise: folder names (step 2, about 7 Dec), helper spending (step 3, about 7–8 Dec), which specialists get helpers (step 4, about 8 Dec).</li>
+      <li><b>Before about 14 December, optional:</b> a second GitHub account; your Claude login for the subscription check.</li>
+      <li><b>About 15–16 December, or the week of 20th:</b> install the new version and walk six steps on Linux and on Windows (one needs Docker Desktop).</li>
+      <li><b>Week of 20 December:</b> a check on your phone.</li>
+    </ul>
+    <p class="small muted">Details and defaults: <a href="#decisions">Your decisions</a>.</p>
+  </div>
+  <div class="box b-prob">
+    <h3>Known problems</h3>
+    <ul>
+      <li>The two-person walk fails 2 of its 43 steps (it last passed in full on 1 Dec): the second person's plan should leave out the first person's work, and they should see that work live. Step 5.</li>
+      <li>Chat's memory of past work is only partly right on the real model: it gave the date in 3 of 12 answers. Step 2; step 6 needs at least 10 of 12.</li>
+      <li>The real model has never reached a pause in the middle of work at a task budget, or a stop in the middle of work at the monthly cap. Step 6 runs both.</li>
+      <li>Two people working together has only run with stand-ins (free fakes of Claude and GitHub used in tests), never with the real model or two real accounts.</li>
+    </ul>
+  </div>
+  <div class="box">
+    <h3>Since yesterday</h3>
+    <ul>
+      <li>Your new instructions: USD 100 for real-model checks, a real project run by me before the hand-over (step 7), and Linux and Windows only.</li>
+      <li>The Windows checks, red since 5 Dec, were green again by 08:10.</li>
+      <li>Skills part 4 merged (11:44): the plan card and the task drawer name each task's skills.</li>
+      <li>An early real-model check (USD 1.38): of 10 features, 2 work, 6 mostly work and 2 only partly. Of its 27 findings, 21 are step 2 (3 more were duplicates of those) and 3 are in step 5.</li>
+      <li>Windows went red again at 13:46 on a two-person test; the fault was in the test's stand-in, fixed at 17:39. Everything green on Windows and Linux at 18:15.</li>
+    </ul>
+  </div>
+</aside>
+</div>
+
+<section class="band" id="decisions">
+  <h2>Your decisions</h2>
+  <p class="sub">Every question has a default that stands if you say nothing. The first matters most: without an answer, step 5 takes about 12–15 more hours.</p>
+  <div class="tw"><table class="stack plain">
+    <thead><tr><th>Question</th><th>Needed by</th><th>If you do not answer</th></tr></thead>
+    <tbody>
+      <tr><td><b>May I narrow step 5?</b> Keep the 21 wording and docs items, checked together by one reviewer instead of one by one (each still gets its test). Move the 29 test-only items to after the hand-over. Keep the small bugs a person meets (such as the missing Time zone setting) and two tests built the same way as one that once failed on Windows; move the other small bugs to after the hand-over. Moved items are not done in these ten steps: they go on a list for after the hand-over, and you decide then which to do. If you agree, I show you both lists first.</td><td>Tue 8 Dec if step 5 starts this week, otherwise 13 Dec</td><td>All 117 items stay in step 5.</td></tr>
+      <tr><td>Should new project folders get readable names instead of an internal id?</td><td>Step 2, about 7 Dec</td><td>Folders keep their id names on disk; the app shows each folder by its project's name either way.</td></tr>
+      <tr><td>How much may one helper spend?</td><td>Step 3, about 7–8 Dec</td><td>At most a quarter of what its specialist's run has left of the task budget, at most four helpers per run, on a cheaper model.</td></tr>
+      <tr><td>Which specialists get helpers?</td><td>Step 4, about 8 Dec</td><td>The coder and the researcher are measured in step 6 and keep helpers only if that shows they help. The other eight get helpers within the same limits, watched on the Performance page's Helpers row; if that row is not built, they stay off until measured.</td></tr>
+      <tr><td>Can you give a second GitHub account for the live two-person check (a token for forerunner-sandbox with Contents, Pull requests and Issues read and write)?</td><td>Step 6, about 14 Dec</td><td>Both people use your account, so another person's access and the take-over rules (who may take over a repository after 14 days) cannot be checked.</td></tr>
+      <tr><td>Can you sign in with your Claude subscription for the final check?</td><td>Step 6, about 14 Dec</td><td>The subscription path is not checked, and the report says so. It last ran on the real model on 20 Oct.</td></tr>
+      <tr><td>Should the final check have a lower spending cap?</td><td>Step 6, about 14 Dec</td><td>It may use what is left of the USD 100 after the real project: about USD 73. An older plan file says at most USD 45; say if you want that.</td></tr>
+      <tr><td>Are the two-person requirements (inbox, receipts, updates within about a minute, claiming work, seeing the other's work, hand-over note) met through GitHub rather than a shared database?</td><td>Step 8, about 15 Dec</td><td>Built as yes; the requirements list changes only after your answer.</td></tr>
+      <tr><td>Not blocking: delete the four merged backup branches (fix-cost, fix-credential-chooser, fix-merge-in-app, fix-merged-copy) and create the forerunner-registry repository. I may not delete branches or create repositories myself.</td><td>Any time</td><td>They stay as they are.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="band">
+  <h2>Money and usage</h2>
+  <div class="money">
+    <div>
+      <h3>The USD 100 for real-model checks</h3>
+      <div class="bar" role="img" aria-label="USD 1.38 spent, USD 25 for the real project, about USD 73.62 for the final check">
+        <i style="width:1.38%;background:var(--ink)"></i><i style="width:25%;background:var(--blue)"></i><i style="width:73.62%;background:var(--bluemid)"></i>
+      </div>
+      <div class="legend"><span style="--c:var(--ink)">Spent: USD 1.38 (6 Dec check)</span><span style="--c:var(--blue)">Real project: USD 25</span><span style="--c:var(--bluemid)">Final check: about USD 73</span></div>
+      <p class="small muted" style="margin-top:12px">Steps 1 to 5 use stand-ins, which cost nothing. The app shows francs (CHF); this budget is in US dollars because Claude bills in dollars. Before 6 Dec, real-model checks spent USD 16.50 of an earlier USD 40, including about USD 4.80 of single-specialist runs not listed below.</p>
+      <div class="tw" style="margin-top:12px"><table class="stack">
+        <thead><tr><th>Real-model check</th><th>Spent</th><th>Problems found</th><th>Led to</th></tr></thead>
+        <tbody>
+          <tr><td>6 Dec</td><td>USD 1.38</td><td>27</td><td>Step 2, and 3 items in step 5</td></tr>
+          <tr><td>17 Nov</td><td>USD 4.47</td><td>98 (24 major)</td><td>The November fixes, 137 items</td></tr>
+          <tr><td>15 Nov</td><td>USD 2.04</td><td>14</td><td>Two fix rounds</td></tr>
+          <tr><td>9 Nov</td><td>USD 4.03</td><td>27</td><td>A fix round and your decisions D1–D9</td></tr>
+          <tr><td>1 Nov</td><td>USD 1.20</td><td>Plans rejected 5 times of 6</td><td>Plans that pass the first time</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>My weekly Claude allowance</h3>
+      <div class="weekline" role="img" aria-label="Weekly allowance: 0% at the Sunday 05:00 reset, 17% at 16:20, stop at 92%">
+        <span class="top" style="left:17%">17%</span>
+        <div class="track"></div><div class="fill" style="width:17%"></div>
+        <span class="mark" style="left:92%"></span>
+        <span class="lab l">0%, Sun 05:00</span>
+        <span class="lab r">92%: stop</span>
+      </div>
+      <p style="margin-top:10px">This allowance, not money, sets the pace of the work. It went from 0% at the reset (Sunday 05:00) to 17% at 16:20, about 1.5% an hour. I stop at 92% to keep a reserve; the pause is marked in the steps above. It resets every Sunday at 05:00.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>How things stand now</h2>
+  <p class="sub">The real-model check of 6 Dec graded 10 features: 2 work, 6 mostly work, 2 only partly. Six more are graded from tests and earlier checks.</p>
+  <details><summary>The 16 features, one line each</summary>
+  <div class="tw" style="margin-top:10px"><table class="stack">
+    <thead><tr><th>Feature</th><th>Now</th><th>What was seen</th><th>Fixed in</th></tr></thead>
+    <tbody>
+      <tr class="grp"><th colspan="4">Graded by the real-model check of 6 Dec</th></tr>
+      <tr><td>A plan from one line, then the work runs</td><td><span class="st s-works">Works</span></td><td>A one-line brief gave a clear two-task plan with costs; the page worked and its tests passed 7 of 7; the money matched the bill. Gap: a task's second try has no cost line in the log.</td><td>Step 2; a planning risk is tested in step 6</td></tr>
+      <tr><td>A run on a repository, stopped by you</td><td><span class="st s-works">Works</span></td><td>Stop now ended a session in 0.6 s with nothing spent after it; the next Start reviewed the kept work without redoing it. Tests later found Stop can miss a session in its first moments.</td><td>Step 1</td></tr>
+      <tr><td>Chat changes tasks and answers in seconds</td><td><span class="st s-mostly">Mostly</span></td><td>Every change was read back and made as read back; "what is left?" answered in under 1.5 s, 10 of 10. But "let's not do X for now" was read as Cancel, and "get the agents working on this" started nothing.</td><td>Step 2</td></tr>
+      <tr><td>Chat remembers past work</td><td><span class="st s-partly">Partly</span></td><td>Its date in only 3 of 12 answers. Twice chat said a recorded fact was missing and offered to look instead of looking; it found no decisions where there are 4.</td><td>Step 2; step 6 needs 10 of 12 dated</td></tr>
+      <tr><td>Thinks longer, or hands over to a stronger model</td><td><span class="st s-mostly">Mostly</span></td><td>Offered on 4 of 4 questions that needed depth and none of 4 quick ones. But Go ahead asked again on 2 of 4 first presses, and one footer showed about half the real cost and time.</td><td>Step 2</td></tr>
+      <tr><td>One repository, one project</td><td><span class="st s-mostly">Mostly</span></td><td>A second project on a repository in use was refused, naming the existing one. But "open it", right after the offer, got "Which project?".</td><td>Step 2</td></tr>
+      <tr><td>Skills with the real model</td><td><span class="st s-mostly">Mostly</span></td><td>The agent read the skill its task named, and plan card, drawer and log named skills rightly. In a planned run the coder read 1 of its 2 named skills and the tester 0 of 1. The reviewer ignores skills.</td><td>Step 5</td></tr>
+      <tr><td>Pause at a task budget, then Continue</td><td><span class="st s-partly">Partly</span></td><td>The pause before the first step, its card, Continue, and nothing pushed while paused all work. A pause in the middle of work was never reached. A task given CHF 0.015 "paused at its budget of CHF 0.02".</td><td>Steps 5 and 6</td></tr>
+      <tr><td>The monthly cap stops spending</td><td><span class="st s-mostly">Mostly</span></td><td>Stopped before the first step with nothing spent, and said what to do. A stop in the middle of work was never reached. The paused task offers "Answer" with nothing to answer.</td><td>Steps 2 and 6</td></tr>
+      <tr><td>First look</td><td><span class="st s-mostly">Mostly</span></td><td>On a new, empty setup (run from source, not the installer), setup was clear and the first brief became a working page. Setup's last screen states the default cap, not the one set, and Your files shows a path with an internal id.</td><td>Step 2; your checklist in step 8</td></tr>
+      <tr class="grp"><th colspan="4">Graded from tests and earlier checks</th></tr>
+      <tr><td>GitHub pull requests</td><td><span class="st s-partly">Partly</span></td><td>On 6 Dec, three reviewed pull requests each held their task's work (one also its dependency's page, by design), on a stand-in GitHub; another plan's pull requests carried Python cache files. Merging was last tried on the real model on 17 Nov.</td><td>Steps 2, 5, 6 and 7</td></tr>
+      <tr><td>Two people, one repository</td><td><span class="st s-mostly">Mostly</span></td><td>Stand-ins only: the release test passes on Windows and Linux; the walk passes 41 of 43 steps. Never run with the real model or two real accounts.</td><td>Steps 5 and 6</td></tr>
+      <tr><td>Install on Windows and Linux</td><td><span class="st s-mostly">Mostly</span></td><td>Installers build and install on both; on Windows the installed app's own window is driven through a first project. Linux gets an install check only. You have not installed this version yet.</td><td>Steps 1, 6 and 8</td></tr>
+      <tr><td>Use a Claude subscription instead of an API key</td><td><span class="st s-unchk">Not checked</span></td><td>Not run on the real model since 20 Oct; fixes since were tested with stand-ins only.</td><td>Step 6 with your login, or step 8</td></tr>
+      <tr><td>The phone app</td><td><span class="st s-unchk">Not reviewed yet</span></td><td>It exists and parts were brought in line with the desktop along the way (latest 4 Dec); its own review is step 10.</td><td>Steps 5 and 10</td></tr>
+      <tr><td>Helpers</td><td><span class="st s-notyet">Not built yet</span></td><td>Built in steps 3 and 4; off for everyone until step 4 is done. Who gets them is under Your decisions.</td><td>Steps 3, 4 and 6</td></tr>
+    </tbody>
+  </table></div>
+  </details>
+  <details><summary>Your eight problems of 1 November</summary>
+  <div class="tw" style="margin-top:10px"><table class="stack">
+    <thead><tr><th>You said</th><th>Now</th><th>What a person sees now</th></tr></thead>
+    <tbody>
+      <tr><td>"Clicking PR on the task list tends to do nothing."</td><td><span class="st s-works">Fixed</span></td><td>Every Windows build of the desktop app clicks the pull-request link in the installed app's window and checks that the app hands it to your browser. You have not tried it yet (step 8).</td></tr>
+      <tr><td>"I can't figure out what Needs me, Mark failed, Cancel, or Depends on is supposed to do."</td><td><span class="st s-mostly">Mostly</span></td><td>Each status shows only its own actions, each with a one-line consequence. Two buttons were wrong on 6 Dec ("Answer" with nothing to answer, twice); step 2.</td></tr>
+      <tr><td>"It seems hard to have a dynamic interaction with the system."</td><td><span class="st s-mostly">Mostly</span></td><td>Chat changes are read back and made as read back; "what is left?" answers in under 1.5 s. Three misreadings remain; step 2.</td></tr>
+      <tr><td>"A large number of features don't work as intended."</td><td><span class="st s-partly">Partly</span></td><td>Of 10 features checked on the real model on 6 Dec, 2 work, 6 mostly and 2 partly. Steps 2 to 6.</td></tr>
+      <tr><td>"The workflows get easily stuck or blocked."</td><td><span class="st s-mostly">Mostly</span></td><td>Stop now and Continue work on the real model. Open: Stop's first moment (step 1), a Start waiting on GitHub without saying so (step 5), the pause in the middle of work (step 6).</td></tr>
+      <tr><td>The "Not in this session" display: a 7-line chain of waits.</td><td><span class="st s-works">Fixed</span></td><td>One status sentence and one plan sentence since November; no new problem on 6 Dec.</td></tr>
+      <tr><td>"The summaries ... are verbose, confusing, badly written."</td><td><span class="st s-mostly">Mostly</span></td><td>After a stop the Last result is short and true. On 6 Dec an internal label, an internal path and a wrong cap still showed (step 2), and nothing says a stopped task's finished work is kept (step 5).</td></tr>
+      <tr><td>"The chat never seems to know anything."</td><td><span class="st s-partly">Partly</span></td><td>Questions about now are fast. Questions about past work failed on 6 Dec: a date in 3 of 12 answers. Step 2, then step 6 needs 10 of 12.</td></tr>
+    </tbody>
+  </table></div>
+  </details>
+</section>
+
+<section class="band">
+  <div class="cols2">
+    <div>
+      <h2>Done so far</h2>
+      <details><summary>What has been merged, newest first</summary><ul>
+        <li><b>6 Dec.</b> Skills part 4: the plan names each task's skills, and chat, planning and reviews use them. Two Windows failures fixed (a skill file name Windows cannot use; a two-person test's stand-in).</li>
+        <li><b>5 Dec.</b> Skills parts 1 to 3: carried must-fix money and phone items; agents use the skills you switch on; finding and fetching skills from trusted sources. The automatic checks split to fit their time limits. A server that crashes after starting is reported with its error.</li>
+        <li><b>4 Dec.</b> A five-part round: every budget you set is kept in CHF; Quit waits for what it must finish; the Start dialog tells the truth; carried items; plain words.</li>
+        <li><b>24 Nov to 4 Dec.</b> Working together through GitHub: each person's Forerunner announces its work on a pinned issue and leaves out what the other already did.</li>
+        <li><b>17 to 24 Nov.</b> The November fixes: 137 items from the 17 Nov check.</li>
+        <li><b>Before.</b> The fixes from your brief of 1 November, the real desktop window on Windows (2 Nov) and three earlier real-model checks.</li>
+      </ul></details>
+    </div>
+    <div>
+      <h2>How the work is done</h2>
+      <details><summary>The method and its rules</summary>
+        <div class="steps4">
+          <div><b>1. A failing test</b>A test that shows the problem, at the place a person meets it.</div>
+          <div><b>2. The fix</b>Until that test passes, with the full checks.</div>
+          <div><b>3. A second agent</b>One who did not write the fix tries to break it.</div>
+          <div><b>4. Merge</b>One at a time, then the automatic checks on Windows and Linux.</div>
+        </div>
+        <p class="small" style="margin-top:12px">Since 6 Dec I also hold myself to four rules (mine, not ones you set): a fix covers the whole rule on every path; a test counts only if it can fail and runs under real conditions; nothing the real model found counts as fixed until step 6 measures it again; and no part of a must-fix item becomes optional.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Sources: the plan files (the area plan, NEXT-SESSION.md and the status notes), the automatic check runs on the claude/nifty-knuth-f9udt0 branch, and the report of the 6 Dec real-model check. Counts were taken from the plan files on 6 Dec and checked by three independent reviewers.</p>
+  <p>The previous version of this page, with its full log, is kept with the plan-file backups as old-build-map-v314.html.</p>
+</footer>
+</div>
+<script>
+document.querySelectorAll("table.stack").forEach(function(t){var h=[].map.call(t.querySelectorAll("thead th"),function(x){return x.textContent});t.querySelectorAll("tbody tr:not(.grp)").forEach(function(r){[].forEach.call(r.children,function(c,i){if(i>0)c.setAttribute("data-l",h[i])})})});
+</script>

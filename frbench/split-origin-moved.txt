@@ -1,0 +1,10 @@
+CHANGELOG.md
+docs/design/core-experience.md
+docs/maintainers/testing.md
+docs/requirements.md
+docs/status/UPDATE-LOG.md
+docs/status/handoff/NEXT-SESSION.md
+scripts/bench/README.md
+testenv/src/bench/plans.ts
+testenv/test/bench-role-player.test.ts
+tests/e2e/scenarios/10-two-people.scenario.test.ts

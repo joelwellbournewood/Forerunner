@@ -1,6 +1,7 @@
 # Re-wraps the prose and comment lines the reference rewrite pushed past 100 characters: the
 # words past the limit move to the start of the paragraph's next line (cascading), or to a new
-# line with the paragraph's indentation at its end. Tables, headings, code fences, code (not
+# line with the paragraph's indentation at its end (also when the next line was already past the
+# limit, which is never re-wrapped). Tables, headings, code fences, code (not
 # comments) and lines without a new real-daemon file name are left alone.
 # Usage: python3 reflow.py <repo>   (acts on the files `git diff` lists as modified)
 import os, re, subprocess, sys
@@ -91,6 +92,10 @@ def reflow(path):
         i = n - 1 + i_shift
         if i >= len(lines) or len(lines[i]) <= W or not NEW.search(lines[i]):
             continue
+        # A line that was past the limit before the rename stays one line, as it was: re-wrapping
+        # it would rewrite text this change does not touch.
+        if len(NEW.sub("real-daemon.test.ts", lines[i])) > W:
+            continue
         while i < len(lines) and len(lines[i]) > W:
             line = lines[i]
             if md:
@@ -100,6 +105,7 @@ def reflow(path):
                 cont = md_indent(lines[i]) if md_kind(line) == "item" else re.match(r"\s*", line).group(0)
                 nxt = lines[i + 1] if i + 1 < len(lines) else None
                 nxt_cont = nxt is not None and md_kind(nxt) == "text" and not in_fence[i + 1]
+                nxt_cont = nxt_cont and len(nxt) <= W
             else:
                 pre = cmt_prefix(line)
                 if pre is None or (yml and not line.lstrip().startswith("#")):
@@ -107,7 +113,7 @@ def reflow(path):
                 lo = len(pre)
                 cont = pre
                 nxt = lines[i + 1] if i + 1 < len(lines) else None
-                nxt_cont = cmt_continues(pre, nxt)
+                nxt_cont = cmt_continues(pre, nxt) and len(nxt) <= W
             b = break_at(line, lo)
             if b is None:
                 b = break_at(line, lo, 1)

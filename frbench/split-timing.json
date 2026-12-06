@@ -1,0 +1,66 @@
+{
+ "files": {
+  "real-daemon-core.test.ts": 73.542238306,
+  "real-daemon-sessions.test.ts": 35.814927504,
+  "real-daemon-quit.test.ts": 19.435390534,
+  "real-daemon-tasks.test.ts": 65.735868273,
+  "real-daemon-start-check.test.ts": 25.351890878000006,
+  "real-daemon-budgets.test.ts": 29.087609112,
+  "real-daemon-merge.test.ts": 78.34582889400001,
+  "real-daemon-takeout.test.ts": 33.041300627000005,
+  "real-daemon-repository.test.ts": 55.202292111000006,
+  "real-daemon-github-waits.test.ts": 42.090663809999995,
+  "real-daemon-skills.test.ts": 30.047376449
+ },
+ "cases": {
+  "real-daemon-core.test.ts": 190,
+  "real-daemon-sessions.test.ts": 74,
+  "real-daemon-quit.test.ts": 10,
+  "real-daemon-tasks.test.ts": 168,
+  "real-daemon-start-check.test.ts": 33,
+  "real-daemon-budgets.test.ts": 58,
+  "real-daemon-merge.test.ts": 30,
+  "real-daemon-takeout.test.ts": 8,
+  "real-daemon-repository.test.ts": 59,
+  "real-daemon-github-waits.test.ts": 22,
+  "real-daemon-skills.test.ts": 20
+ },
+ "before_alone": 1281.2065111079999,
+ "suite_before": [
+  1419.097371535,
+  1481.164260552,
+  1452.929242968
+ ],
+ "suite_before_exit": [
+  0,
+  0,
+  0
+ ],
+ "suite_after": [
+  483.112710663,
+  522.678182937,
+  529.655333663
+ ],
+ "suite_after_exit": [
+  0,
+  0,
+  0
+ ],
+ "passed": {
+  "real-daemon-core.test.ts": 190,
+  "real-daemon-sessions.test.ts": 74,
+  "real-daemon-quit.test.ts": 10,
+  "real-daemon-tasks.test.ts": 168,
+  "real-daemon-start-check.test.ts": 33,
+  "real-daemon-budgets.test.ts": 58,
+  "real-daemon-merge.test.ts": 30,
+  "real-daemon-takeout.test.ts": 8,
+  "real-daemon-repository.test.ts": 59,
+  "real-daemon-github-waits.test.ts": 22,
+  "real-daemon-skills.test.ts": 20
+ },
+ "longest": [
+  "real-daemon-merge.test.ts",
+  78.34582889400001
+ ]
+}

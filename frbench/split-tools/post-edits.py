@@ -146,23 +146,48 @@ sa = timing.get("suite_after", [])
 fmt = lambda xs: ", ".join(str(round(x)) for x in xs)
 measured = ""
 if sb and sa:
+    alone_sum = sum(timing["files"].values())
+    lo = min(timing["files"].values())
     measured = f"""
-On the development machine (4 CPUs, so 3 vitest workers) the old file took {round(before_alone)} s alone, and
-the whole UI suite took {fmt(sb)} s in three runs before the split and {fmt(sa)} s in three runs
-after. The longest file is now `{timing['longest'][0]}` ({round(timing['longest'][1])} s alone).
+The files were grouped by the seconds each describe took inside the old file on the
+development machine (4 CPUs, so 3 vitest workers): 94 to 145 s a file. Alone they take
+{round(lo)} to {round(timing['longest'][1])} s ({round(alone_sum)} s in all, where the old file took
+{round(before_alone)} s: the same describes run faster in a short file). The whole UI suite took
+{fmt(sb)} s in three runs before the split and {fmt(sa)} s in three runs after; its longest files
+are now `two-installs-feed-tail.test.ts` and `two-installs.test.ts` (about 220 and 195 s), not a
+real-daemon file.
 """
+
+
+import re as _re, textwrap as _tw
+
+
+def wrap_md(text):
+    # Wraps each prose paragraph at 100 columns (code spans kept whole); tables and headings stay.
+    out = []
+    for para in text.split("\n\n"):
+        lines = para.split("\n")
+        if any(l.startswith(("|", "#")) for l in lines) or not para.strip():
+            out.append(para)
+            continue
+        joined = " ".join(l.strip() for l in lines)
+        keep = _re.sub(r"`[^`]*`", lambda m: m.group(0).replace(" ", "\x00"), joined)
+        keep = _re.sub(r"(\d) (?=s\b)", "\\1\x00", keep)
+        wrapped = _tw.fill(keep, width=100, break_long_words=False, break_on_hyphens=False)
+        out.append(wrapped.replace("\x00", " "))
+    return "\n\n".join(out)
 
 section = f"""
 ### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
 
 The UI's client against the real daemon (rule 3 of `validation.md`) was one file,
-`apps/ui/test/real-daemon.test.ts`: 239 top-level describes, about 49 700 lines. Vitest runs a
+`apps/ui/test/real-daemon.test.ts`: 239 top-level describes, 49692 lines. Vitest runs a
 file on one worker, so `app tests (ubuntu-latest)` and the Desktop app workflow's UI suite on
 windows-latest lasted at least as long as that file, whatever the number of workers: in the
-Desktop app workflow it took 1 420 s on ubuntu-latest (at 54776bf5) and 3 324 s and 2 587 s on
-windows-latest (at 54776bf5 and d639a9e5). Its
-describes are now in files by topic, which vitest runs side by side; the helpers they share are
-exported from `apps/ui/test/real-daemon-harness.ts` (no test there). Every file starts with
+Desktop app workflow it took 1420 s on ubuntu-latest (at 54776bf5) and 3324 s and 2587 s on
+windows-latest (at 54776bf5 and d639a9e5). Its describes are now in files by topic, which
+vitest runs side by side; the helpers they share are exported from
+`apps/ui/test/real-daemon-harness.ts` (no test there). Every file starts with
 `// @vitest-environment node` (`browser-imports.test.ts` checks that none is a jsdom file) and
 sets up only what its own describes set up: each describe or case composes its own runtime on a
 home of its own under the system's temporary folder and ends it, as before, and no describe
@@ -178,7 +203,7 @@ describes move, word for word, and the harness keeps the shared helpers. To find
 case that an older note, ADR or status entry names in `real-daemon.test.ts`, search its title:
 `grep -l "<title>" apps/ui/test/real-daemon-*.test.ts`.
 
-The split was checked so (scripts kept with the round's notes, not in the repository): the
+The split was checked this way (scripts kept with the round's notes, not in the repository): the
 sorted full names of every case before and after are the same list; every describe, case and
 hook is the same text byte for byte under the same describe path; the counts of `expect` calls are
 the same in total and per describe; and every helper in the harness is the old text with
@@ -189,6 +214,7 @@ edit(
     """after 319); when either nears its limit, split the file.
 """,
     f"""after 319); when either nears its limit, split the file.
-{section}""",
+{wrap_md(section.strip(chr(10)))}
+""".replace("split the file.\n###", "split the file.\n\n###"),
 )
 print("post-edits applied")
