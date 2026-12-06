@@ -1,0 +1,48 @@
+Forerunner
+Skills walk 08:05:25
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Skills walk 08:05:25 · session at 08:05
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.01 of CHF 5.00 (0%)
+Pull requests
+"Write the release notes again in NOTES.md" · pull request #4
+Open
+Tasks in this session
+"Write the release notes again in NOTES.md"
+Done
+CHF 0.01
+
+Did 1 task: "Write the release notes again in NOTES.md". This session left 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.
+
+Read aloud
+Details
+Follow
+08:05
+You started the session with a budget of CHF 5.00.
+08:05
+The coder started "Write the release notes again in NOTES.md" (about CHF 0.03).
+08:05
+Changed NOTES.md, in pull request #4.
+08:05
+The coder finished "Write the release notes again in NOTES.md" (CHF 0.01).
+CHF 0.01
+08:05
+The critic accepted "Write the release notes again in NOTES.md".
+CHF 0.01
+08:05
+Pull request #4 waits for you to merge it: press Merge on the Overview.
+08:05
+Session over: 1 done. CHF 0.01.

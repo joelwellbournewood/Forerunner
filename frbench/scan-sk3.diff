@@ -1,0 +1,578 @@
+diff --git a/docs/maintainers/data-model.md b/docs/maintainers/data-model.md
+index ebc7d052..ccc8d21d 100644
+--- a/docs/maintainers/data-model.md
++++ b/docs/maintainers/data-model.md
+@@ -994,6 +994,7 @@ Carries the common columns (see Invariants).
+ | `reason` | text | no | `""` |  | Reason for the last change (versioned with author). |
+ | `claimed_device` | text | yes |  |  | Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011. |
+ | `budget_chf_micro` | money | no | `0` |  | The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own. |
++| `skills` | json | yes |  |  | The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts. |
+ 
+ Indexes:
+ 
+diff --git a/docs/maintainers/migrations.md b/docs/maintainers/migrations.md
+index ac0729f4..ac77a957 100644
+--- a/docs/maintainers/migrations.md
++++ b/docs/maintainers/migrations.md
+@@ -251,6 +251,19 @@ packages/state/test/budget-chf.test.ts "w8j-start-truth, wave 8" (the v12 to v13
+ reopened at 1.25, 0.70 and 0.80), schema.test.ts and migrations.integration.test.ts (SQLite).
+ The Postgres statements are written to the same rule and not yet run against a Postgres server.
+ 
++## 0014 task-skills (2026-12-06, skills-agents SK-27, ADR 0124's amendment of 2026-12-06)
++
++Adds `task.skills` (nullable json: TEXT in SQLite, JSONB in Postgres) at the end of the task
++table: the skills the project manager named for the task from its specialist's skills on in the
++project. NULL means every skill on for the specialist (a task a person or chat wrote, and every
++task stored before 0014), `[]` means none, a list means those names; the three are kept as
++written. No fill: an old task reads NULL, which is what it ran with before. Neither `version` nor
++`updated_at` moves. It takes the number 0013's note gave the skills area. Tests:
++packages/state/test/task-skills.test.ts (the v13 to v14 step on SQLite, the three values read
++back after the store is opened again), the conformance suite's "skills-agents, wave 44" case
++(SQLite and FORERUNNER_TEST_PG), schema.test.ts and migrations.integration.test.ts (the v13 to
++v14 step on Postgres, run against a PostgreSQL 16 cluster on 2026-12-06).
++
+ ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
+ SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
+ Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.
+diff --git a/packages/capabilities/test/projects-mirror.test.ts b/packages/capabilities/test/projects-mirror.test.ts
+index d887dfae..bc81d2b5 100644
+--- a/packages/capabilities/test/projects-mirror.test.ts
++++ b/packages/capabilities/test/projects-mirror.test.ts
+@@ -165,6 +165,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
+     branch: null,
+     reason: "",
+     claimed_device: null,
++    skills: null,
+     ...overrides,
+   };
+ }
+diff --git a/packages/runtime/src/session/executor.ts b/packages/runtime/src/session/executor.ts
+index 0e0c2846..a26afcde 100644
+--- a/packages/runtime/src/session/executor.ts
++++ b/packages/runtime/src/session/executor.ts
+@@ -954,7 +954,7 @@ export class LoopTaskExecutor implements TaskExecutor {
+           projectId,
+           agent: specialist,
+           agentLabel: specialistWords(specialist),
+-          declared: null,
++          planned: null,
+         })
+         .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
+         .catch((): string[] => []);
+diff --git a/packages/state/src/migrations/0014-task-skills.ts b/packages/state/src/migrations/0014-task-skills.ts
+new file mode 100644
+index 00000000..b1f6ec63
+--- /dev/null
++++ b/packages/state/src/migrations/0014-task-skills.ts
+@@ -0,0 +1,22 @@
++import type { Migration } from "./types.ts";
++
++/**
++ * skills-agents, wave 44 (SK-27; ADR 0124's amendment of 2026-12-06): the skills the project
++ * manager named for a task, from the specialist's skills on in the project. `task.skills` is
++ * NULL for every skill on for the task's specialist (a task a person or chat wrote, and every
++ * task stored before this migration), [] for none, and a list of skill names for those. The run
++ * loads only names that are on for its specialist when it starts.
++ *
++ * One nullable column added at the end of the table, on both dialects (TEXT holding JSON in
++ * SQLite, JSONB in Postgres, as every json column). No fill: an old task reads NULL, which is
++ * what it ran with before. It touches neither `version` nor `updated_at`. Written by hand and
++ * frozen.
++ */
++export const MIGRATION_0014: Migration = {
++  version: 14,
++  name: "task-skills",
++  up: {
++    sqlite: [`ALTER TABLE "task" ADD COLUMN "skills" TEXT`],
++    postgres: [`ALTER TABLE "task" ADD COLUMN IF NOT EXISTS "skills" JSONB`],
++  },
++};
+diff --git a/packages/state/src/migrations/index.ts b/packages/state/src/migrations/index.ts
+index dfaabfc2..305606d0 100644
+--- a/packages/state/src/migrations/index.ts
++++ b/packages/state/src/migrations/index.ts
+@@ -15,6 +15,7 @@ import { MIGRATION_0010 } from "./0010-task-spent-all.ts";
+ import { MIGRATION_0011 } from "./0011-task-claim-device.ts";
+ import { MIGRATION_0012 } from "./0012-budget-chf.ts";
+ import { MIGRATION_0013 } from "./0013-session-cap-chf.ts";
++import { MIGRATION_0014 } from "./0014-task-skills.ts";
+ import { createTableSql } from "./generate.ts";
+ import type { Migration } from "./types.ts";
+ 
+@@ -41,6 +42,7 @@ export {
+   MIGRATION_0011,
+   MIGRATION_0012,
+   MIGRATION_0013,
++  MIGRATION_0014,
+ };
+ 
+ const logger = log("state:migrations");
+@@ -60,6 +62,7 @@ export const MIGRATIONS: readonly Migration[] = [
+   MIGRATION_0011,
+   MIGRATION_0012,
+   MIGRATION_0013,
++  MIGRATION_0014,
+ ];
+ 
+ const MIGRATIONS_TABLE = "schema_migrations";
+diff --git a/packages/state/src/schema.ts b/packages/state/src/schema.ts
+index 4b2b0660..588de08d 100644
+--- a/packages/state/src/schema.ts
++++ b/packages/state/src/schema.ts
+@@ -251,6 +251,11 @@ export const ENTITIES: Record<string, EntityDef> = {
+         "The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own.",
+         { default: 0 },
+       ),
++      json(
++        "skills",
++        "The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts.",
++        { nullable: true },
++      ),
+     ],
+     indexes: [
+       { columns: ["project_id", "status"] },
+diff --git a/packages/state/src/types.ts b/packages/state/src/types.ts
+index 986111be..817ab530 100644
+--- a/packages/state/src/types.ts
++++ b/packages/state/src/types.ts
+@@ -300,6 +300,11 @@ export interface TaskRow extends BaseRow {
+   claimed_device: string | null;
+   /** The task's budget as the person set it, in micro-CHF: the stored value (migration 0012). */
+   budget_chf_micro: number;
++  /**
++   * The skills the project manager named for the task (migration 0014, SK-27): null for every
++   * skill on for its specialist, [] for none, a list for those names.
++   */
++  skills: string[] | null;
+ }
+ export type NewTask = New<TaskRow, "project_id" | "title">;
+ 
+diff --git a/packages/state/test/budget-chf.test.ts b/packages/state/test/budget-chf.test.ts
+index 167cf045..376c8b81 100644
+--- a/packages/state/test/budget-chf.test.ts
++++ b/packages/state/test/budget-chf.test.ts
+@@ -105,7 +105,7 @@ describe("w8j-chf-budgets, wave 8", () => {
+       await task("t2", 0);
+       await task("t3", 1_875_001);
+ 
+-      expect(await migrate(db, { clock })).toEqual({ applied: [12, 13], version: 13 });
++      expect(await migrate(db, { clock })).toEqual({ applied: [12, 13, 14], version: 14 });
+       const read = async () => ({
+         projects: await db.query(
+           `SELECT "id", "budget_usd_micro", "budget_chf_micro", "version", "updated_at" FROM "project" ORDER BY "id"`,
+@@ -347,7 +347,7 @@ describe("w8j-start-truth, wave 8: a session's cap is the CHF set (migration 001
+       // s2: a conversation's session, no cap.
+       await session("s2", 0);
+       await session("s3", 1_875_001);
+-      expect(await migrate(db, { clock })).toEqual({ applied: [13], version: 13 });
++      expect(await migrate(db, { clock })).toEqual({ applied: [13, 14], version: 14 });
+       const read = () =>
+         db.query(
+           `SELECT "id", "budget_cap_usd_micro", "budget_cap_chf_micro", "version", "updated_at" FROM "session" ORDER BY "id"`,
+diff --git a/packages/state/test/migrations.integration.test.ts b/packages/state/test/migrations.integration.test.ts
+index abdae759..917acf8a 100644
+--- a/packages/state/test/migrations.integration.test.ts
++++ b/packages/state/test/migrations.integration.test.ts
+@@ -50,10 +50,10 @@ describe.skipIf(!PG)(
+         // 0004 (shared secrets), 0005 (change reasons), 0006 (merge records), 0007 (take out),
+         // 0008 (rebuild owed), 0009 (the change log's 'session' source), 0010 (each task's figure
+         // counts its reviews, data only).
+-        expect(forward.applied).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+-        expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
++        expect(forward.applied).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
++        expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+         // Idempotent: ADD COLUMN IF NOT EXISTS makes a re-run of the statements harmless too.
+-        expect(await migrate(db, { clock })).toEqual({ applied: [], version: 13 });
++        expect(await migrate(db, { clock })).toEqual({ applied: [], version: 14 });
+ 
+         const repos = createRepos(db, clock);
+         const run = await repos.run.mustGet("r1");
+@@ -110,7 +110,7 @@ describe.skipIf(!PG)(
+               `Renamed task ${i}.`,
+             ],
+           );
+-        expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13], version: 13 });
++        expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13, 14], version: 14 });
+         const repos = createRepos(db, clock);
+         for (const [i, source] of sources.entries())
+           expect(await repos.changeLog.mustGet(`c${i}`)).toMatchObject({
+@@ -175,7 +175,7 @@ describe.skipIf(!PG)(
+           `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "status", "claimed_by", "claim_expires") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
+         );
+-        expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13], version: 13 });
++        expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13, 14], version: 14 });
+         const repos = createRepos(db, clock);
+         expect(await repos.task.mustGet("t1")).toMatchObject({
+           status: "in_progress",
+@@ -226,7 +226,7 @@ describe.skipIf(!PG)(
+         await task("tB", 120_000, 2);
+         await ledger("l3", "tB", 120_000);
+         await task("tC", 70_000, 3);
+-        expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13], version: 13 });
++        expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13, 14], version: 14 });
+         const repos = createRepos(db, clock);
+         const read = async () =>
+           Promise.all(
+@@ -293,7 +293,7 @@ describe.skipIf(!PG)(
+         await task("t2", 0);
+         await task("t3", 1_875_001);
+ 
+-        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13], version: 13 });
++        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13, 14], version: 14 });
+         const read = async () => ({
+           projects: (
+             await db.query(
+@@ -340,5 +340,44 @@ describe.skipIf(!PG)(
+         await db.close();
+       }
+     });
++
++    it("skills-agents, wave 44: migrates a v13 database to v14; an old task reads null and a task keeps null, [] and a list (SK-27)", async () => {
++      const schema = `fr_migrate_test_${randomBytes(4).toString("hex")}`;
++      const db = await openPostgres(PG as string, { schema });
++      try {
++        const clock = new SimulatedClock("2026-12-05T09:00:00.000Z");
++        const at = clock.nowIso();
++        const v13 = MIGRATIONS.filter((m) => m.version <= 13);
++        expect((await migrate(db, { clock, migrations: v13 })).version).toBe(13);
++        await db.query(
++          `INSERT INTO "project" ("id", "created_at", "updated_at", "name") VALUES (?, ?, ?, ?)`,
++          ["p1", at, at, "Club site"],
++        );
++        await db.query(
++          `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "specialist") VALUES (?, ?, ?, ?, ?, ?, ?)`,
++          ["t1", at, at, 4, "p1", "Write the release notes", "writer-marketing"],
++        );
++        expect(await migrate(db, { clock })).toEqual({ applied: [14], version: 14 });
++        // Idempotent: ADD COLUMN IF NOT EXISTS run again changes nothing.
++        for (const sql of MIGRATIONS[13]?.up.postgres ?? []) await db.exec(sql);
++        const repos = createRepos(db, clock);
++        expect(await repos.task.mustGet("t1")).toMatchObject({
++          skills: null,
++          version: 4,
++          updated_at: at,
++        });
++        const none = await repos.task.insert({ project_id: "p1", title: "No skill", skills: [] });
++        const named = await repos.task.insert({
++          project_id: "p1",
++          title: "Release notes",
++          skills: ["release-notes"],
++        });
++        expect((await repos.task.mustGet(none.id)).skills).toEqual([]);
++        expect((await repos.task.mustGet(named.id)).skills).toEqual(["release-notes"]);
++      } finally {
++        await db.exec(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
++        await db.close();
++      }
++    });
+   },
+ );
+diff --git a/packages/state/test/schema.test.ts b/packages/state/test/schema.test.ts
+index 51258208..9983e0cb 100644
+--- a/packages/state/test/schema.test.ts
++++ b/packages/state/test/schema.test.ts
+@@ -26,6 +26,7 @@ import { MIGRATION_0010 } from "../src/migrations/0010-task-spent-all.ts";
+ import { MIGRATION_0011 } from "../src/migrations/0011-task-claim-device.ts";
+ import { MIGRATION_0012 } from "../src/migrations/0012-budget-chf.ts";
+ import { MIGRATION_0013 } from "../src/migrations/0013-session-cap-chf.ts";
++import { MIGRATION_0014 } from "../src/migrations/0014-task-skills.ts";
+ import {
+   createTableSql,
+   generateInitialMigration,
+@@ -223,6 +224,7 @@ describe("migrations", () => {
+     expect(MIGRATIONS[10]).toBe(MIGRATION_0011);
+     expect(MIGRATIONS[11]).toBe(MIGRATION_0012);
+     expect(MIGRATIONS[12]).toBe(MIGRATION_0013);
++    expect(MIGRATIONS[13]).toBe(MIGRATION_0014);
+     expect(MIGRATIONS.map((m) => m.version)).toEqual(MIGRATIONS.map((_, i) => i + 1));
+     // v1 is the generator's output for the v1 subset: the v2 columns, the v3 table
+     // (source_candidate with its indexes) and the v3 enum value, the v4 column
+@@ -230,8 +232,9 @@ describe("migrations", () => {
+     // columns (milestone.reason, session.reason; task.reason, which v1 had, stays) and the
+     // v6 table (merge_record with its indexes, whose v7 take-out and v8 rebuild-owed columns go
+     // with it), the v9 source value (change_log's 'session'), the v11 claim device, the v12
+-    // budget CHF figures (project.budget_chf_micro, task.budget_chf_micro) and the v13 session cap
+-    // CHF figure (session.budget_cap_chf_micro) are the only differences.
++    // budget CHF figures (project.budget_chf_micro, task.budget_chf_micro), the v13 session cap
++    // CHF figure (session.budget_cap_chf_micro) and the v14 task skills (task.skills) are the only
++    // differences.
+     const addedInV5: Record<string, RegExp> = { milestone: /"reason"/, session: /"reason"/ };
+     const generated = generateInitialMigration();
+     const strip = (stmts: string[]) =>
+@@ -244,7 +247,7 @@ describe("migrations", () => {
+             .split("\n")
+             .filter(
+               (line) =>
+-                !/"context_transforms"|"headroom_used"|"headroom_saved_tokens"|"wrap_public_key"|"claimed_device"|"budget_chf_micro"|"budget_cap_chf_micro"/.test(
++                !/"context_transforms"|"headroom_used"|"headroom_saved_tokens"|"wrap_public_key"|"claimed_device"|"budget_chf_micro"|"budget_cap_chf_micro"|"skills"/.test(
+                   line,
+                 ) && !v5?.test(line),
+             )
+@@ -294,7 +297,7 @@ describe("migrations", () => {
+         `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "status", "claimed_by", "claim_expires") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
+       );
+-      expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13], version: 13 });
++      expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13, 14], version: 14 });
+       const repos = createRepos(db, clock);
+       const kept = await repos.task.mustGet("t1");
+       expect(kept).toMatchObject({
+@@ -356,10 +359,10 @@ describe("migrations", () => {
+       expect(v1Columns).not.toContain("context_transforms");
+ 
+       expect(await migrate(db, { clock })).toEqual({
+-        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+-        version: 13,
++        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
++        version: 14,
+       });
+-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
++      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+ 
+       const repos = createRepos(db, clock);
+       const run = await repos.run.mustGet("r1");
+@@ -409,8 +412,8 @@ describe("migrations", () => {
+         ),
+       ).rejects.toThrow();
+       expect(await migrate(db, { clock })).toEqual({
+-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+-        version: 13,
++        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
++        version: 14,
+       });
+ 
+       const repos = createRepos(db, clock);
+@@ -489,10 +492,10 @@ describe("migrations", () => {
+       ).toBe(0);
+ 
+       expect(await migrate(db, { clock })).toEqual({
+-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+-        version: 13,
++        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
++        version: 14,
+       });
+-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
++      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+ 
+       const repos = createRepos(db, clock);
+       const device = await repos.device.mustGet("d1");
+@@ -556,10 +559,10 @@ describe("migrations", () => {
+       }
+ 
+       expect(await migrate(db, { clock })).toEqual({
+-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+-        version: 13,
++        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
++        version: 14,
+       });
+-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
++      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+ 
+       const repos = createRepos(db, clock);
+       const milestone = await repos.milestone.mustGet("m1");
+@@ -636,10 +639,10 @@ describe("migrations", () => {
+       ).toBe(0);
+ 
+       expect(await migrate(db, { clock })).toEqual({
+-        applied: [6, 7, 8, 9, 10, 11, 12, 13],
+-        version: 13,
++        applied: [6, 7, 8, 9, 10, 11, 12, 13, 14],
++        version: 14,
+       });
+-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
++      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+ 
+       const repos = createRepos(db, clock);
+       expect((await repos.task.mustGet("t1")).pr_url).toBe("https://github.com/o/r/pull/4");
+@@ -1048,8 +1051,8 @@ describe("d1109-selftasks-run, run C: the change log's 'session' source (ST-5)",
+           ],
+         );
+ 
+-      expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13], version: 13 });
+-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
++      expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13, 14], version: 14 });
++      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+ 
+       const repos = createRepos(db, clock);
+       for (const [i, source] of SOURCES_BEFORE.entries()) {
+@@ -1154,7 +1157,7 @@ describe("d1116-budget-all, run C: each task's figure counts its reviews (BA-2)"
+       await ledgerRow(db, "l3", "tB", 120_000, at);
+       await task("tC", 70_000, 3);
+ 
+-      expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13], version: 13 });
++      expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13, 14], version: 14 });
+       const repos = createRepos(db, clock);
+       const read = async () =>
+         Promise.all(
+diff --git a/packages/state/test/suite.ts b/packages/state/test/suite.ts
+index c02389eb..256f65fa 100644
+--- a/packages/state/test/suite.ts
++++ b/packages/state/test/suite.ts
+@@ -3214,5 +3214,31 @@ export function defineStateSuite(target: SuiteTarget): void {
+         ).toBe("second");
+       });
+     });
++
++    // skills-agents, wave 44 (SK-27): the skills the project manager named for a task, kept as
++    // written on both dialects: null (every skill on for its specialist), [] (none), a list.
++    describe("skills-agents, wave 44: a task's skills as the plan named them (SK-27)", () => {
++      it("keeps null, [] and a list as written; an Edit of another field keeps them", async () => {
++        const task = (title: string, skills?: string[] | null) =>
++          store.task.insert({
++            project_id: s.project.id,
++            title,
++            specialist: "writer-marketing",
++            ...(skills === undefined ? {} : { skills }),
++          });
++        const all = await task("Every skill on", null);
++        const none = await task("No skill", []);
++        const named = await task("Release notes", ["release-notes", "pdf"]);
++        const unsaid = await task("Written by a person");
++        expect(all.skills).toBeNull();
++        expect(none.skills).toEqual([]);
++        expect(named.skills).toEqual(["release-notes", "pdf"]);
++        expect(unsaid.skills).toBeNull();
++        await store.task.edit(named.id, named.version, { priority: 3 }, "sooner");
++        expect((await store.task.mustGet(named.id)).skills).toEqual(["release-notes", "pdf"]);
++        expect((await store.task.mustGet(none.id)).skills).toEqual([]);
++        expect((await store.task.mustGet(all.id)).skills).toBeNull();
++      });
++    });
+   });
+ }
+diff --git a/packages/state/test/task-skills.test.ts b/packages/state/test/task-skills.test.ts
+new file mode 100644
+index 00000000..8f1a46e5
+--- /dev/null
++++ b/packages/state/test/task-skills.test.ts
+@@ -0,0 +1,105 @@
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join, SimulatedClock } from "@forerunner/platform";
++import { afterEach, describe, expect, it } from "vitest";
++import { openSqlite } from "../src/db/sqlite.ts";
++import { MIGRATION_0014 } from "../src/migrations/0014-task-skills.ts";
++import { MIGRATIONS, migrate } from "../src/migrations/index.ts";
++import { openStore } from "../src/store.ts";
++
++const dirs: string[] = [];
++const tempDb = () => {
++  const dir = mkdtempSync(join(tmpdir(), "fr-task-skills-"));
++  dirs.push(dir);
++  return join(dir, "state.sqlite");
++};
++afterEach(() => {
++  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
++});
++
++/**
++ * skills-agents, wave 44 (SK-27): the skills the project manager named for a task are stored on
++ * the task (`task.skills`, migration 0014): NULL for every skill on for its specialist (a task a
++ * person or chat wrote, and every task stored before), [] for none, a list for those names. The
++ * three are kept as written and read back the same after the store is opened again.
++ */
++describe("skills-agents, wave 44: a task's skills (SK-27)", () => {
++  it("is the fourteenth migration: one nullable column at the end of the task table", () => {
++    expect(MIGRATIONS[13]).toBe(MIGRATION_0014);
++    expect(MIGRATION_0014).toEqual({
++      version: 14,
++      name: "task-skills",
++      up: {
++        sqlite: [`ALTER TABLE "task" ADD COLUMN "skills" TEXT`],
++        postgres: [`ALTER TABLE "task" ADD COLUMN IF NOT EXISTS "skills" JSONB`],
++      },
++    });
++  });
++
++  it("migrates a v13 store to v14 keeping every task: an old task reads null, its version and time unchanged", async () => {
++    const db = await openSqlite(":memory:");
++    try {
++      const clock = new SimulatedClock("2026-12-05T09:00:00.000Z");
++      const at = clock.nowIso();
++      expect(
++        (await migrate(db, { clock, migrations: MIGRATIONS.filter((m) => m.version <= 13) }))
++          .version,
++      ).toBe(13);
++      await db.query(
++        `INSERT INTO "project" ("id", "created_at", "updated_at", "name") VALUES (?, ?, ?, ?)`,
++        ["p1", at, at, "Club site"],
++      );
++      await db.query(
++        `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "specialist") VALUES (?, ?, ?, ?, ?, ?, ?)`,
++        ["t1", at, at, 4, "p1", "Write the release notes", "writer-marketing"],
++      );
++      expect(await migrate(db, { clock })).toEqual({ applied: [14], version: 14 });
++      expect(
++        await db.query(`SELECT "id", "skills", "version", "updated_at" FROM "task"`),
++      ).toEqual([{ id: "t1", skills: null, version: 4, updated_at: at }]);
++      // A second run applies nothing.
++      expect(await migrate(db, { clock })).toEqual({ applied: [], version: 14 });
++    } finally {
++      await db.close();
++    }
++  });
++
++  it("keeps null, [] and a list as written, read back after the store is opened again", async () => {
++    const url = `sqlite:${tempDb()}`;
++    const clock = new SimulatedClock("2026-12-05T09:00:00.000Z");
++    const ids: Record<string, string> = {};
++    {
++      const store = await openStore({ url, clock });
++      try {
++        const p = await store.project.insert({ name: "Club site" });
++        const task = (title: string, skills: string[] | null | undefined) =>
++          store.task.insert({
++            project_id: p.id,
++            title,
++            specialist: "writer-marketing",
++            ...(skills === undefined ? {} : { skills }),
++          });
++        ids.all = (await task("Every skill on", null)).id;
++        ids.none = (await task("No skill", [])).id;
++        ids.named = (await task("Release notes", ["release-notes"])).id;
++        ids.unsaid = (await task("Written by a person", undefined)).id;
++        // A person's Edit of another field keeps the list.
++        const named = await store.task.mustGet(ids.named);
++        await store.task.edit(ids.named, named.version, { title: "The release notes" }, "clearer");
++      } finally {
++        await store.close();
++      }
++    }
++    const store = await openStore({ url, clock });
++    try {
++      const read = async (id: string) => (await store.task.mustGet(id)).skills;
++      expect(await read(ids.all)).toBeNull();
++      expect(await read(ids.none)).toEqual([]);
++      expect(await read(ids.named)).toEqual(["release-notes"]);
++      expect(await read(ids.unsaid)).toBeNull();
++      expect((await store.task.mustGet(ids.named)).title).toBe("The release notes");
++    } finally {
++      await store.close();
++    }
++  });
++});
+diff --git a/services/cloud-runner/src/runner.ts b/services/cloud-runner/src/runner.ts
+index daf80977..73eb3de4 100644
+--- a/services/cloud-runner/src/runner.ts
++++ b/services/cloud-runner/src/runner.ts
+@@ -49,7 +49,7 @@ import {
+ import { sessionCapFromSettings } from "@forerunner/runtime/loop/commands";
+ import { startBudgetAt } from "@forerunner/runtime/session/triggers";
+ import { cloudNoSkillsLine } from "@forerunner/runtime/skills/agents";
+-import { resolveRunSkills } from "@forerunner/runtime/skills/resolve";
++import { resolveRunSkillsFor } from "@forerunner/runtime/skills/resolve";
+ import { RunSkillBook } from "@forerunner/runtime/skills/tool";
+ import {
+   type AgentRow,
+@@ -496,8 +496,8 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
+   // no skill (this runner's grant holds none); a run whose specialist has skills on in its
+   // project says so in its log, naming them, from the one resolver over the synced choices.
+   const cloudSkills = {
+-    forRun: async (input: Parameters<typeof resolveRunSkills>[1]) =>
+-      resolveRunSkills(
++    forRun: async (input: Parameters<typeof resolveRunSkillsFor>[1]) =>
++      resolveRunSkillsFor(
+         await rt.skills.catalog
+           .forProject(input.projectId)
+           .catch(() => (input.projectId ? rt.skills.catalog.last(input.projectId) : [])),

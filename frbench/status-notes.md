@@ -1340,3 +1340,17 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Routed with route-sk-winfix.cjs (tag "(win-skfindred fix)"; backups *.bak-winfix; run twice, same md5): W8j-win-skfindred out of sk-carried-rest; W8j-wf-firstfail never cut at the end of the never-cut block; W8j-wf-wincopy major right after it; stagefolder, lfs, symlink (minor) and diskholds (tests) at the tail. sk-carried-rest: 100 items, 18 never cut, 12 major.
 - SK3 (wf_a429f7b6-874, skills-agents continuation, wave 45) running: worktree wf_a429f7b6-874-1, fix/skills-agents at a3f72e97 (signed merge of 0e86b11e onto c108ffe4); building SK-26, SK-27 (SQLite and Postgres migration) and SK-32.
 - Re-run order for routing now ends: ... route-sk-winred.cjs, route-sk-winfix.cjs.
+
+## 2026-12-06 07:25 UTC (check-in 143)
+- Key test: 401 authentication_error (F still blocked).
+- Plan backup pushed 8ff8b1f5 (check-in 143).
+- Push CI 47620865729 on 0e86b11e: gitleaks success (push scans only the pushed commits), check ubuntu and windows success, unit tests 1/2 windows success, sandbox image, dependency audit, full-review sandbox success; unit tests 2/2 windows and app tests ubuntu running. Desktop app 47620865717: UI unit tests ubuntu success, tauri build ubuntu success; tauri build windows and UI unit tests windows running.
+- SK3 (wf_a429f7b6-874): commits 08bfffe6 (cloud runner's skills port takes the planned specialist, merge fix) and 66004848 (SK-27: a task keeps the skills the project manager named); SK-26 plan.ts being written; untracked apps/ui/playwright.local.config.ts in its worktree (local config, must not be committed).
+- Routing decision: W8j-wf-firstfail kept at the END of the never-cut block (the block is ordered money, then privacy and security, then false sentences; firstfail is a false sentence). The stored check-in 143 prompt said 'first after the money items'; the order inside the never-cut block does not decide what is cut (none is), and firstfail goes first into the next small fix with stopmiss, laterow, stopcleanup and uiwinsplit.
+- Usage 2% at 07:02.
+
+## 2026-12-06 08:10 UTC (check-in 144)
+- Key test: 401 authentication_error (F still blocked).
+- 0e86b11e push fully green on Windows and Linux: CI 47620865729 success (unit tests 2/2 windows 07:02-07:30, app tests ubuntu 07:02-07:25), Desktop app 47620865717 success (UI unit tests windows 41 min of 60, tauri build windows, desktop window check, installers built).
+- SK3 (wf_a429f7b6-874) at lint and typecheck for SK-26 and SK-32 (InboxPage, TaskDrawer, plan-tasks, server, user guide, ADR 0124, new plan-skills-composed test); commits so far 08bfffe6, 66004848 (backed up to claude/nifty-knuth-f9udt0-backup/sk-skills-agents at 07:24); playwright.local.config.ts never committed.
+- Prepared the next small fix: /home/user/Forerunner/.claude/worktrees/_wf-scripts/forerunner-sk-stopfix.js (args {base: <full sha of the pushed head after the skills-agents merge>}): fix:stop (stopmiss, laterow, stopcleanup) -> fix:firstfail -> fix:split (uiwinsplit, last so nothing lands in the old file after it; widens browser-imports.test.ts:181 rather than letting it pass trivially; AGENTS.md:111 and ci.yml:94 name the file) -> three lens reviews in parallel (stop, firstfail, split) -> fixup and review2 if blocking. Probe outputs copied to /tmp/frbench/probe-stopwin.out, probe-laterow.out, probe-laterow.test.ts.txt.

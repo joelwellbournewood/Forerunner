@@ -1,0 +1,15 @@
+0.0s getRepo asked
+20.0s getRepo asked
+40.1s getRepo asked
+55.1s POST /sessions answered 202 result=started session=null
+60.2s session.started
+60.2s getRepo asked
+60.2s first row in GET /sessions: running
+agent active during the gap: true
+80.2s getRepo asked
+100.2s getRepo asked
+120.2s getRepo asked
+128.3s getRepo asked
+148.4s getRepo asked
+148.4s getRepo asked
+168.4s getRepo asked

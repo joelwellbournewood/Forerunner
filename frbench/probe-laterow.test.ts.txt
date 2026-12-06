@@ -1,0 +1,121 @@
+// SCRATCH, not committed: when does a Start's session row appear for a GitHub-linked project
+// whose GitHub answers slowly (the run's skill read comes before the row since skills-run)?
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { MemoryGitHost } from "@forerunner/capabilities";
+import { appDirs, join, SystemClock } from "@forerunner/platform";
+import { MemoryVault } from "@forerunner/vault";
+import { describe, it } from "vitest";
+import { composeRuntime } from "../src/daemon/compose.ts";
+import { createDaemonApp } from "../src/daemon/server.ts";
+import { AcceptingCriticProvider, ScriptedProvider } from "./helpers.ts";
+
+const OUT = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/laterow.out";
+const REGISTRY = join(process.cwd(), "evals", "registry");
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=S", "-c", "user.email=s@example.test", ...args], {
+    cwd,
+    encoding: "utf8",
+  });
+
+describe("scratch: the session row of a Start on a GitHub project", () => {
+  it("GitHub answers in 20 s", async () => {
+    const clock = new SystemClock();
+    const home = mkdtempSync(join(tmpdir(), "fr-scratch-laterow-"));
+    const bare = join(home, "app.git");
+    const seed = join(home, "seed");
+    git(home, "init", "-q", "--bare", "-b", "main", bare);
+    git(home, "clone", "-q", bare, seed);
+    writeFileSync(join(seed, "README.md"), "# app\n");
+    git(seed, "add", "-A");
+    git(seed, "commit", "-q", "-m", "seed");
+    git(seed, "push", "-q", "origin", "HEAD:main");
+    const host = new MemoryGitHost("alice");
+    await host.createRepo({ owner: "alice", name: "app", private: true, cloneUrl: bare });
+    const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
+    mkdirSync(dirs.config, { recursive: true });
+    const scripted = new ScriptedProvider(
+      Array.from({ length: 20 }, () => ({ text: "Done." })),
+      clock,
+    );
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home, FORERUNNER_PLAN_USD_MONTHLY: "100" },
+      dirs,
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({}),
+      provider: new AcceptingCriticProvider(scripted),
+      gitHost: host,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "1.0.0",
+      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+      startServices: false,
+    } as never);
+    const project = await rt.store.project.insert({
+      name: "App",
+      goal: "g",
+      stage: "build",
+      status: "active",
+      budget_usd_micro: 50_000_000,
+      autonomy_level: 2,
+      repos: ["alice/app"],
+    } as never);
+    await rt.store.task.insert({
+      project_id: project.id,
+      title: "Create index.html",
+      outcome: "index.html greets the visitor",
+      acceptance_criteria: ["index.html exists"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+    const t0 = Date.now();
+    const log: string[] = [];
+    const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+    // From the press on: GitHub answers each repository read 20 s late.
+    const getRepo = host.getRepo.bind(host);
+    host.getRepo = (async (ref: never) => {
+      log.push(`${at()} getRepo asked`);
+      await new Promise((r) => setTimeout(r, 20_000));
+      return getRepo(ref);
+    }) as never;
+    rt.events.on("session", (e: { type?: string }) => {
+      if (e.type === "session.started" || e.type === "session.ended") log.push(`${at()} ${e.type}`);
+    });
+    let rowSeen: string | null = null;
+    let activeAtPress = false;
+    const watch = setInterval(async () => {
+      if (rowSeen) return;
+      const r = await app.request("/sessions", { headers });
+      const rows = (await r.json()) as { id: string; status: string }[];
+      if (!activeAtPress && rt.scheduler.isActive(rt.agent.id)) activeAtPress = true;
+      if (rows.length) {
+        rowSeen = `${at()} first row in GET /sessions: ${rows.map((x) => x.status).join()}`;
+        log.push(rowSeen);
+      }
+    }, 100);
+    const res = await app.request("/sessions", {
+      method: "POST",
+      body: JSON.stringify({ agentId: rt.agent.id, projectId: project.id, trigger: "manual" }),
+      headers,
+    });
+    const body = (await res.json()) as { result?: string; session: { id: string } | null };
+    log.push(
+      `${at()} POST /sessions answered ${res.status} result=${body.result} session=${body.session ? "yes" : "null"}`,
+    );
+    for (let i = 0; i < 600 && !rowSeen; i++) await new Promise((r) => setTimeout(r, 100));
+    clearInterval(watch);
+    log.push(`agent active during the gap: ${activeAtPress}`);
+    // Stop all, so nothing of it is left.
+    await app.request("/kill", { method: "POST", headers, body: "{}" }).catch(() => undefined);
+    for (let i = 0; i < 1200 && rt.scheduler.isActive(rt.agent.id); i++)
+      await new Promise((r) => setTimeout(r, 100));
+    appendFileSync(OUT, `${log.join("\n")}\n`);
+    await rt.close();
+  }, 240_000);
+});
