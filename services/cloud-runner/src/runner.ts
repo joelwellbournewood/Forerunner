@@ -49,7 +49,7 @@ import {
 import { sessionCapFromSettings } from "@forerunner/runtime/loop/commands";
 import { startBudgetAt } from "@forerunner/runtime/session/triggers";
 import { cloudNoSkillsLine } from "@forerunner/runtime/skills/agents";
-import { resolveRunSkills } from "@forerunner/runtime/skills/resolve";
+import { resolveRunSkillsFor } from "@forerunner/runtime/skills/resolve";
 import { RunSkillBook } from "@forerunner/runtime/skills/tool";
 import {
   type AgentRow,
@@ -496,8 +496,8 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
   // no skill (this runner's grant holds none); a run whose specialist has skills on in its
   // project says so in its log, naming them, from the one resolver over the synced choices.
   const cloudSkills = {
-    forRun: async (input: Parameters<typeof resolveRunSkills>[1]) =>
-      resolveRunSkills(
+    forRun: async (input: Parameters<typeof resolveRunSkillsFor>[1]) =>
+      resolveRunSkillsFor(
         await rt.skills.catalog
           .forProject(input.projectId)
           .catch(() => (input.projectId ? rt.skills.catalog.last(input.projectId) : [])),

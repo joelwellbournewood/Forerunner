@@ -954,7 +954,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           projectId,
           agent: specialist,
           agentLabel: specialistWords(specialist),
-          declared: null,
+          planned: null,
         })
         .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
         .catch((): string[] => []);
