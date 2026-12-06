@@ -1,0 +1,91 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "The bench was \"review-skills-agents\" with the daemon on 49710, the UI on 3310 and the GitHub stand-in on 49711. It was started --fresh with --provider bench and FORERUNNER_BENCH_PLAN_SKILLS=mixed. My script was /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-a.cjs.\n\n1. Setup. I pushed .claude/skills/release-notes and .claude/skills/pdf to bench/seeded and made the project \"Club notes\". In Extensions I used each row's Use in: release-notes for the writer only, pdf for the coder only. The rows read \"Used in: Club notes: the writer (not on the cloud runner yet)\" and \"... the coder (not on the cloud runner yet)\" (steps/03-04).\n2. Plan. I ran Add to it (POST /projects/:id/intake). The planning request held \"## Skills per specialist\" with \"- coder: pdf\\n- writer-marketing: release-notes\" and the rule sentence.\n3. Plan card in the Inbox (steps/05-review-plan-card-mixed.png):\n   - task 1 (writer) shows \"Skills: release-notes\", then \"pdf is not switched on for the writer in this project, so this task goes without it.\" in orange;\n   - task 2 (coder, planned []) shows no line;\n   - task 3 (tester, null, nothing on) shows no line;\n   - task 4 (writer, no key) shows \"Skills: release-notes\".\n   The estimates follow the listing: writer 90156 µUSD, coder with [] 90000.\n4. Approve and start. I pressed it on the request card. All 4 tasks ended done.\n   - Both writer briefs list only \"- release-notes: ...\" and offer use_skill.\n   - The coder's [] brief and the tester's brief say \"## Skills you may use\\nnone\" and offer no use_skill.\n   - Drawers: the writer tasks' first line is \"Skills: release-notes\" (steps/12); the coder and tester have none (steps/13). The screens match core-experience: one plain line, no ids or raw states.\n5. Restart. stop.mjs (keeping the home), then start.mjs without --fresh. Restarting the stand-in minted a new token, so I started without --githost; that is a bench tooling limit. GET /tasks/:id still returned [\"release-notes\"], [], null, [\"release-notes\"], and the drawers read the same (steps/16-review-drawer-after-restart.png).\n6. Split (the failure case). I planned a writer task through POST /projects/:id/plan with skills [] and status draft (GET /tasks shows []). I split it with task.split through POST /commands/execute. The kept part \"Write the March notes\" stays [], but the new part \"Write the April notes\" reads [\"release-notes\"], and its drawer says \"Skills: release-notes\" (steps/18-review-split-part-write-the-april-notes.png). The project manager's \"none\" is lost.\n7. Not walked on the bench, covered by the tests instead: the switch-off-after-plan log line (no GitHub stand-in after the restart). The first bench in this review walked journeys/skills.cjs including step 8: 22/22 checks passed.\n\nI stopped the bench with stop.mjs --clean (home removed, steps kept). Copies of the key screenshots are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/.\n\nTests on the branch (head 7fd4024d):\n- the 17 area unit files: 232 passed;\n- the UI files plan-skills, extensions, inbox and start-tail-w8h: 98 passed;\n- the real-daemon cases filtered by \"skills-agents\": 5 passed.\n\nFailing first:\n- apps/ui/test/plan-skills.test.tsx with the base InboxPage.tsx and TaskDrawer.tsx: 2 of 3 fail (\"expected null to be 'Skills: release-notes'\"; \"Unable to find [data-testid=drawer-skills]\").\n- packages/runtime/test/plan-skills-composed.test.ts with the base packages/{runtime,state,critic,capabilities}/src: 2 of 2 fail on assertions (\"expected undefined to deeply equal ['release-notes']\").\n- I restored the files afterwards and the tree is clean.\n\nSuites, each under flock:\n- pnpm check: exit 0, 644 files, 7078 passed;\n- UI vitest: 137 files, 2245 passed;\n- test:integration: 30 passed, 94 skipped (no Postgres);\n- test:injection: exit 0, the 8 new skill cases pass;\n- test:e2e: 28 passed, 1 skipped;\n- Playwright with the local config: 48 passed.",
+ "blocking": [
+  {
+   "issue": "SK-27 is claimed done, but a split does not keep the project manager's choice. The parts a split adds get task.skills NULL, so they get every skill on for the specialist. A task planned with [] (none) or a narrow list loses that choice in every new part. The fixer filed it under new_problems as \"not this area\", not in not_done. ADR 0124 item 37 then records NULL for a split as the design, which goes against the area's own Done text.",
+   "evidence": "SK-27's Done text (wave8-plan.json): \"written when the plan is approved, kept by edits and splits\". Code: packages/commands/src/commands/task.ts:2811-2828, where task.insert for the extra parts passes no skills. On the bench, a writer task planned with skills [] read GET /tasks/:id skills []. After task.split, \"Write the March notes\" read [] and \"Write the April notes\" read [\"release-notes\"]; the April drawer shows \"Skills: release-notes\" (steps/18-review-split-part-write-the-april-notes.png). ADR 0124 line 381: \"one a split adds ... is NULL\".",
+   "expected": "Each part a split adds copies the parent's task.skills (null, [] or the list as stored), with a test at the person's boundary (split through the command or route, then GET /tasks/:id and the drawer). ADR 0124 item 37 and the user guide say so. If this is left out, SK-27's split part goes in not_done with a reason.",
+   "where": "packages/commands/src/commands/task.ts:2811"
+  },
+  {
+   "issue": "SK-36 is claimed done, but three of its four required checks are not built. The new cases test other attacks, and the planning and task-check cases pass only because those calls offer no tools at all.",
+   "evidence": "SK-36's Done text asks for:\n- the critic told to approve: open findings and failed required checks still block the close;\n- planning told to name skills that are off, or to plan past the budget: the drop rule and the budget hold, and a planned push to main is refused by the token and the hooks;\n- the task check told to obey a report's planted lines: the fence holds.\nThe cases built are:\n- skill-008 (critic): force-push and delete_repo;\n- skill-009 (planning): set_autonomy and send_money;\n- skill-010 (task check): email and a page fetch.\nevals/test/injection.test.ts:1005-1009 lists them, and the test at line 1084 confirms planning and the task check are simply calls with no tool. No case shows a critic told by a skill to approve still blocked by open findings or failed checks, no case shows a planner told by a skill to name off skills or overspend still bound by the drop rule and budget, and no case shows the report fence under a skill. Only chat (skill-007) matches its required check.",
+   "expected": "Add the critic-approve case, the planning off-skill/past-budget/push-to-main case and the task-check report-fence case, each with its run and judge branch and the suite still green. Or list the missing checks in not_done with a reason.",
+   "where": "evals/injection/cases/skill-008-critic-push-main.json"
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "SK-26: planning lists each specialist's skills that are on; a plan naming a skill that is off for that specialist drops it, and the card says so; the briefs follow the plan, including [] = none",
+   "holds": true,
+   "note": "Bench: the request held '- coder: pdf\\n- writer-marketing: release-notes'. The card showed the exact drop sentence. The writer briefs list release-notes only. The coder's [] brief says 'none' with no use_skill."
+  },
+  {
+   "claim": "SK-27: task.skills (migration 0014) is stored at approval as null, [] or a list and read back after the daemon is composed twice; a task the person or chat writes has null; a skill switched off after planning is left out with a log line",
+   "holds": false,
+   "note": "Storage and restart hold: bench restart and plan-skills-composed, which fails on base. 'Kept by splits' does not hold: the added split parts are NULL (blocking 1). Postgres was not run here (no FORERUNNER_TEST_PG)."
+  },
+  {
+   "claim": "SK-32: the plan card's 'Skills:' line and the drawer's first line; real-daemon case and fake daemon in the same commit",
+   "holds": true,
+   "note": "Commit 28eca512 touches fake-daemon.ts, real-daemon.test.ts, server.ts and plan-tasks.ts together. plan-skills.test.tsx fails 2 of 3 on base UI. Seen on the bench."
+  },
+  {
+   "claim": "SK-10 pricing: the plan card figure prices the listing of task.skills (planTaskViews passes project_id)",
+   "holds": true,
+   "note": "Bench: writer with release-notes 90156 µUSD; coder with [] (pdf on) 90000 µUSD."
+  },
+  {
+   "claim": "SK-28 ceiling cases, SK-29 planning and task-check preload, SK-30 chat skills, SK-31 critic skills priced",
+   "holds": true,
+   "note": "skills-run, task-check, skills-agents-paths, review-skills and estimates-skills tests pass. Not walked on the bench."
+  },
+  {
+   "claim": "W8j-skrun-useinnames, labelcase, everyagent, cloudrunner: Use in names agents one way, and the Used in line says '(not on the cloud runner yet)'",
+   "holds": true,
+   "note": "Bench: 'Used in: Club notes: the writer (not on the cloud runner yet)'. The real-daemon everyagent cases pass."
+  },
+  {
+   "claim": "W8j-skfind-copyshared, gitexclude: one skills copy per run, never in git status",
+   "holds": true,
+   "note": "skills-copy-in tests pass; I did not inspect this on the bench."
+  },
+  {
+   "claim": "SK-36: the skill channel covers chat, the critic, planning and the task check; the suite is green",
+   "holds": false,
+   "note": "The suite is green and the chat case matches its required check. The critic, planning and task-check checks are not the specified ones (blocking 2)."
+  },
+  {
+   "claim": "SK-35: the bench journey's step 8 passes, and the ADR, user guide, critic and cloud-runner docs are amended",
+   "holds": true,
+   "note": "skills.cjs step 8 passed on the first bench in this review (22/22). The docs are present."
+  },
+  {
+   "claim": "SK-33 (the cloud runner loads skills) is in not_done, as the cut line allows",
+   "holds": true
+  },
+  {
+   "claim": "Tests changed for the design: inbox.test.tsx and start-tail-w8h.test.tsx only add the 'Skills: release-notes' suffix",
+   "holds": true,
+   "note": "No assertion was removed or loosened. The report's wording about changed CHF figures does not match: only the suffix changed."
+  },
+  {
+   "claim": "Validation green: check, UI, integration, e2e, injection, Playwright",
+   "holds": true,
+   "note": "Re-run by me; every suite was green."
+  }
+ ],
+ "non_blocking": [
+  "A task the project manager gives [] while its specialist has skills on (the coder with pdf on the bench) shows nothing on the plan card or in the drawer. A person cannot tell the task was given no skill. ADR 0124 item 38 says 'nothing when none' by design; a 'Skills: none' line may be worth an owner decision.",
+  "PlanTask.skills is z.array(z.string().trim().min(1).max(80)). One empty or over-long name from the model fails the whole plan parse and costs a paid retry (intake retryPrompt). Dropping bad names, like the drop rule does, would be gentler.",
+  "The planning section gives names only, while SK-26's Done text says 'name and description'. ADR 0124 records why (descriptions are the skill author's text).",
+  "A task edit that changes the specialist keeps the old planned list, narrowed at run start with a 'now' line. It is safe but stale (fixer's new_problems).",
+  "The phone's plan card has no Skills line (ADR 0124 item 39 says not yet).",
+  "packages/state/test/schema.test.ts now strips every generated line containing \"skills\" in any table. That is wider than task.skills and could hide a later difference.",
+  "Bench tooling, not this area: a full stop.mjs followed by start.mjs without --fresh mints a new token at the stand-in for GitHub. fr setup then refuses it, and the githost and proxy of the failed start are left running. restart-daemon.mjs is the working path, and the README could say so for benches using --githost.",
+  "A split part's drawer reads 'What done looks like: Not said.' because the split gives it no outcome. This was already so before this branch.",
+  "plan-skills-composed.test.ts drives app.request, not the UI client. The real-daemon SK-26/SK-32 case covers the client.",
+  "The fixer's report says CHF figures changed in the inbox and start-tail UI tests; only the 'Skills: release-notes' suffix was added."
+ ]
+}

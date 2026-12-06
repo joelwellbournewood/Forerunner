@@ -15,14 +15,21 @@ const TAIL = [
   { id: "W8j-skag-editspecialist", severity: "minor", text: "A task edit that changes the specialist keeps the old planned skills list: the run narrows it to what the new specialist has on and says which skill was dropped (safe, never more than allowed), but the drawer shows a stale list until then. Clear task.skills to null when an edit changes the specialist, or narrow it at the edit; a case through the edit route and the drawer line (packages/runtime/test/plan-skills.test.ts has the current behaviour)." },
   { id: "W8j-skag-benchpush", severity: "tests", text: "The bench's stand-in git host answers a push to an empty repository (bench/empty) with \"fatal: expected 'acknowledgments', received 'packfile'\" and \"push negotiation failed; proceeding anyway\"; the push lands, but the skills journey's step 8 output carries a fatal line a reader takes for a failure. Make the stand-in answer a push to an empty repository the way GitHub does; a case in the bench's own tests." },
 ];
-const REVIEW = []; // filled from /tmp/frbench/runW8-SK-review-skills-agents.json when the review lands
+const REVIEW = [ // from /tmp/frbench/runW8-SK-review-skills-agents.json (fix-needed; its 2 blockers go to the fix-up; NB4 = W8j-skag-editspecialist, NB5 = W8j-skag-phoneplan, NB9/NB10 need no change)
+  { id: "W8j-skrv3-badname", severity: "major", nc: true, text: "A plan from the real model with one empty or over-long skill name (PlanTask.skills is z.array(z.string().trim().min(1).max(80))) fails the whole plan parse and costs a paid retry (intake retryPrompt). Drop bad names the way the drop rule drops names that are not on, keep the plan, and say nothing new to the person; a case with one empty and one 81-character name shows the plan kept and no second planning call.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB2)" },
+  { id: "W8j-skrv3-nonesay", severity: "minor", nc: false, text: "A task the project manager gives no skill ([]) while its specialist has skills switched on shows nothing on the plan card or in the drawer, so a person cannot tell the task was given none. Show 'Skills: none' in that case only (not when the specialist has no skill on); ADR 0124 item 38 amended to say so.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB1)" },
+  { id: "W8j-skrv3-splitoutcome", severity: "minor", nc: false, text: "A split part's drawer reads 'What done looks like: Not said.' because task.split gives the new part no outcome (so before this branch too). Give each part the outcome its split names, or the parent's outcome narrowed to the part, so the drawer and the critic have one.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB8)" },
+  { id: "W8j-skrv3-descdocs", severity: "docs", nc: false, text: "SK-26's Done text says the planning section lists each skill's 'name and description', but planning gives names only (ADR 0124 records why: descriptions are the skill author's text). Make wave8-plan's SK-26 text, the requirement row and the user guide say the same as the ADR.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB3)" },
+  { id: "W8j-skrv3-schemastrip", severity: "tests", nc: false, text: "packages/state/test/schema.test.ts now strips every generated line containing \"skills\" in any table, wider than task.skills; narrow the strip to the task.skills column so a later difference in another table is not hidden.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB6)" },
+  { id: "W8j-skrv3-benchrestart", severity: "tests", nc: false, text: "Bench: a full stop.mjs then start.mjs without --fresh on a bench with --githost mints a new token at the stand-in GitHub, fr setup refuses it, and the failed start leaves its githost and proxy running. Make start.mjs stop what it started when it fails, and say in scripts/bench/README.md that restart-daemon.mjs is the way to restart such a bench.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB7)" }
+];
 const ALL = [...AFTER_MAJOR, ...TAIL, ...REVIEW];
 const IDS = ALL.map((i) => i.id);
 const AREA = "sk-carried-rest";
-const line = (i) => `[${i.severity}${i.nc ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG} ${SRC}`;
+const line = (i) => `[${i.severity}${i.nc ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG} ${i.src || SRC}`;
 const isNc = (p) => /never cut\]/.test(String(p));
 const isMajor = (p) => /^\[major\]/.test(String(p));
-const triageOf = (i) => ({ n: i.id, item: line(i), decision: "fix", area: AREA, evidence: EVID, note: `${i.nc ? "never cut " : ""}${TAG}` });
+const triageOf = (i) => ({ n: i.id, item: line(i), decision: "fix", area: AREA, evidence: i.src ? "/tmp/frbench/runW8-SK-review-skills-agents.json" : EVID, note: `${i.nc ? "never cut " : ""}${TAG}` });
 const P1 = "/tmp/frbench/phaseE.json", P2 = "/tmp/frbench/wave8-plan.json";
 const d = JSON.parse(fs.readFileSync(P1, "utf8"));
 const lastIdx = (arr, f) => { let k = -1; arr.forEach((x, j) => { if (f(x)) k = j; }); return k; };
@@ -54,7 +61,7 @@ a.items.splice(lastMajor + 1, 0, ...majorsNew.map((i) => i.id));
 let ti = d.triage.findIndex((x) => x.area === AREA && x.n === afterId); if (ti < 0) throw new Error("no triage row for " + afterId);
 d.triage.splice(ti + 1, 0, ...majorsNew.map(triageOf));
 if (ncNew.length) {
-  const fn = a.problems.findIndex((p) => !isNc(p)); const beforeId = a.items[fn];
+  const fn = a.problems.findIndex(isNc); const beforeId = a.items[fn]; // money first: the review's never-cut item (a paid retry) goes to the front of the never-cut block
   a.problems.splice(fn, 0, ...ncNew.map(line)); a.items.splice(fn, 0, ...ncNew.map((i) => i.id));
   const t2 = d.triage.findIndex((x) => x.area === AREA && x.n === beforeId); d.triage.splice(t2, 0, ...ncNew.map(triageOf));
 }

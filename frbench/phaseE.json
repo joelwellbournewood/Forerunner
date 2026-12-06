@@ -11325,6 +11325,7 @@
    "key": "sk-carried-rest",
    "title": "W8j leftovers, second part: tests, races, fake drift and words",
    "problems": [
+    "[major, never cut] W8j-skrv3-badname: A plan from the real model with one empty or over-long skill name (PlanTask.skills is z.array(z.string().trim().min(1).max(80))) fails the whole plan parse and costs a paid retry (intake retryPrompt). Drop bad names the way the drop rule drops names that are not on, keep the plan, and say nothing new to the person; a case with one empty and one 81-character name shows the plan kept and no second planning call. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB2)",
     "[major, never cut] W8j-sgfu-stopmiss: Money and the person's work (never cut, there before this week; sg-followup problem 0): Stop now can miss a session that has just started, and the session keeps working. POST /sessions answers at session.started before kill.register has run (runner.start in packages/runtime awaits context.forSession in between); a Stop in that window takes the dead-session path of POST /sessions/:id/stop, answers 'stopped' and emits session.ended, but the agent stays active: in the probe (Headroom compression probe taking 500 ms) it made 1 specialist call and 2 critic reviews, finished the task 'Create index.html', wrote the docs status, and the row ended 'stopped' with 'Did 1 task'. Without the probe the same Stop killed it (0 calls, 'killed', 'Stopped by you'). Register the kill before session.started, or record a pending stop for a running row with no registered kill that runner.start honours before any model call; the person's Stop must always stop the work and never say 'stopped' while work goes on. Failing first: a real-daemon case that stops in that window (a slow context step) and checks no model call, no task done, no push and the row 'killed' with 'Stopped by you'; also Stop all in the same window. Dates from 7f782289; POST /sessions answers at session.started since d64d0ecb. (sg-followup fix) Source: /tmp/frbench/runW8-SK-winstatuswrite.json (followup: fix:sg-followup, 61a1b11a; probe outputs in the session scratchpad stopwin.out and laterow.out).",
     "[major, never cut] W8j-sgfu-laterow: Money and a false picture (never cut, caused by the skills-run merge; sg-followup problem 1): for a project linked to GitHub the session row can appear long after the session starts, while its agent already works: with the stand-in git host's getRepo delayed 20 s, POST /sessions answered at 55.1 s with 'started' and session null and the row first showed in GET /sessions at 60.2 s, already 'running'. In the gap the Sessions list shows no row and there is no session page to press Stop on (Stop all is still honoured at runner.start). Cause: runSession awaits sessionSkillClaims (SkillCatalog.forProject, RepoSkills.read, the copy port's repoOfProject and gitHost.getRepo, git fetch with a 30 s timeout under docs.withCopy) before runner.start writes the row; the POST route also makes two getRepo reads before requestStart. Write the row first (planned, with a 'Reading the project's skills' line the person sees) or read the skills after the row exists, so the person always sees the session and can stop it from the first second; keep ADR 0124's one read per run (581c5f7a). Failing first: a real-daemon case with a delayed getRepo that reads the row and presses Stop within the first second (no model call, row 'killed'); the UI shows the row while skills are read. (sg-followup fix) Source: /tmp/frbench/runW8-SK-winstatuswrite.json (followup: fix:sg-followup, 61a1b11a; probe outputs in the session scratchpad stopwin.out and laterow.out).",
     "[minor, never cut] W8j-sknc-askcardchf: Money (never cut; fix new problem 0): the ask card's own startCheck still passes no CHF. W8j-rvpw-floorpaths moved only the readers it named to startCheckNow with the CHF set (CommandPorts.startBlocked opts.budgetChfMicro, StartGateDeps.startCheck). Make the ask card read its figures from the CHF set like every other Start reader; a real-daemon case at 1.25 and 0.70 that reads the ask card's figure and the Start dialog's figure and finds them equal. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
@@ -11428,7 +11429,12 @@
     "[minor] W8j-wf-symlink: A source file that is a symlink or a submodule is now recorded as left out ('link' or 'other') and a SKILL.md that is a symlink is not indexed for search. Check the left-out sentence names these in plain words (not 'link'/'other'), and that Find skills says why such a skill is not offered; a case for each. (win-skfindred fix) Source: /tmp/frbench/runW8-SK-win-skfindred.json (fix new_problems and not_done; review non_blocking).",
     "[tests] W8j-wf-diskholds: skills-sources.test.ts: diskHolds catches every error and returns false, so on a runner whose temp folder folds capitals the folder route would drop silently. Assert which routes ran per platform (skill source and project repository always; folder where the disk holds the names) so a dropped route fails the case. (win-skfindred fix) Source: /tmp/frbench/runW8-SK-win-skfindred.json (fix new_problems and not_done; review non_blocking).",
     "[minor] W8j-skag-editspecialist: A task edit that changes the specialist keeps the old planned skills list: the run narrows it to what the new specialist has on and says which skill was dropped (safe, never more than allowed), but the drawer shows a stale list until then. Clear task.skills to null when an edit changes the specialist, or narrow it at the edit; a case through the edit route and the drawer line (packages/runtime/test/plan-skills.test.ts has the current behaviour). (skills-agents fix) Source: /tmp/frbench/runW8-SK-fix-skills-agents.json (new_problems).",
-    "[tests] W8j-skag-benchpush: The bench's stand-in git host answers a push to an empty repository (bench/empty) with \"fatal: expected 'acknowledgments', received 'packfile'\" and \"push negotiation failed; proceeding anyway\"; the push lands, but the skills journey's step 8 output carries a fatal line a reader takes for a failure. Make the stand-in answer a push to an empty repository the way GitHub does; a case in the bench's own tests. (skills-agents fix) Source: /tmp/frbench/runW8-SK-fix-skills-agents.json (new_problems)."
+    "[tests] W8j-skag-benchpush: The bench's stand-in git host answers a push to an empty repository (bench/empty) with \"fatal: expected 'acknowledgments', received 'packfile'\" and \"push negotiation failed; proceeding anyway\"; the push lands, but the skills journey's step 8 output carries a fatal line a reader takes for a failure. Make the stand-in answer a push to an empty repository the way GitHub does; a case in the bench's own tests. (skills-agents fix) Source: /tmp/frbench/runW8-SK-fix-skills-agents.json (new_problems).",
+    "[minor] W8j-skrv3-nonesay: A task the project manager gives no skill ([]) while its specialist has skills switched on shows nothing on the plan card or in the drawer, so a person cannot tell the task was given none. Show 'Skills: none' in that case only (not when the specialist has no skill on); ADR 0124 item 38 amended to say so. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB1)",
+    "[minor] W8j-skrv3-splitoutcome: A split part's drawer reads 'What done looks like: Not said.' because task.split gives the new part no outcome (so before this branch too). Give each part the outcome its split names, or the parent's outcome narrowed to the part, so the drawer and the critic have one. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB8)",
+    "[docs] W8j-skrv3-descdocs: SK-26's Done text says the planning section lists each skill's 'name and description', but planning gives names only (ADR 0124 records why: descriptions are the skill author's text). Make wave8-plan's SK-26 text, the requirement row and the user guide say the same as the ADR. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB3)",
+    "[tests] W8j-skrv3-schemastrip: packages/state/test/schema.test.ts now strips every generated line containing \"skills\" in any table, wider than task.skills; narrow the strip to the task.skills column so a later difference in another table is not hidden. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB6)",
+    "[tests] W8j-skrv3-benchrestart: Bench: a full stop.mjs then start.mjs without --fresh on a bench with --githost mints a new token at the stand-in GitHub, fr setup refuses it, and the failed start leaves its githost and proxy running. Make start.mjs stop what it started when it fails, and say in scripts/bench/README.md that restart-daemon.mjs is the way to restart such a bench. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB7)"
    ],
    "decisions": [
     "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
@@ -11455,7 +11461,7 @@
     "Session lead, 2026-12-05 14:05 UTC (sg-followup review): review:sg-followup (verdict fix-needed) confirmed the case's assertions are unchanged and the slowdown is gone (3.3 s; CI 3.4 s Linux, 3.6 s Windows before the merge). It CONFIRMED W8j-sgfu-stopmiss by experiment: with a 400 ms delay before kill.register, Stop now answered 'stopped' while both tasks ran to done and CHF 0.04 was spent (row 'stopped', 'Did 2 tasks ... CHF 0.04'). Its blocking finding, W8j-sgfu-stopcleanup, is a test that passes slowly when its Stop misses; it goes right after the never-cut block, to be built with W8j-sgfu-stopmiss and W8j-sgfu-laterow (with W8j-ci-uiwinsplit after it) as their own small fix before helpers-core. W8j-sgfu-plannedblind, W8j-sgfu-docfigures at the end. Its notes 3, 5 and 7 need nothing (pool line docs true; the author's 'git fetch' remark is not in any doc; nothing left behind).",
     "Session lead, 2026-12-05 14:45 UTC (win red 8b716ba4): the skills-find merge head 8b716ba4 is red on Windows only (3 new skills cases in 'unit tests 1 of 2 (windows-latest)'). W8j-win-skfindred is built FIRST after the reset as its own small fix on claude/nifty-knuth-f9udt0 (fix, independent review, push, CI green on both), before the skills-agents continuation; then the never-cut Stop items with W8j-sgfu-stopcleanup and W8j-ci-uiwinsplit.",
     "Session lead, 2026-12-06 07:05 UTC (win-skfindred fix): W8j-win-skfindred is done (fix f83fefa3 and 0e86b11e, independent review pass, Windows CI green on the backup ref, pushed as 0e86b11e): taken out of this area. The fix and its review found W8j-wf-firstfail (never cut, a false sentence: at the end of the never-cut block), W8j-wf-wincopy (major, right after the never-cut block) and W8j-wf-stagefolder, W8j-wf-lfs, W8j-wf-symlink, W8j-wf-diskholds (tail).",
-    "Session lead, 2026-12-06 09:35 UTC (skills-agents fix): fix:skills-agents (head 7fd4024d) found W8j-skag-splitskills, W8j-skag-phoneplan (major, after the major block) and W8j-skag-editspecialist, W8j-skag-benchpush (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge."
+    "Session lead, 2026-12-06 09:35 UTC (skills-agents fix): fix:skills-agents (head 7fd4024d) found W8j-skag-splitskills, W8j-skag-phoneplan (major, after the major block), W8j-skrv3-badname (never cut) and W8j-skag-editspecialist, W8j-skag-benchpush, W8j-skrv3-nonesay, W8j-skrv3-splitoutcome, W8j-skrv3-descdocs, W8j-skrv3-schemastrip, W8j-skrv3-benchrestart (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge."
    ],
    "u_entries": [],
    "root_causes": [],
@@ -11467,11 +11473,12 @@
    "depends_on": [],
    "handoff_items": [],
    "owner_questions": [],
-   "size": "One area, 104 items, 18 never cut, 14 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+   "size": "One area, 110 items, 19 never cut, 15 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
    "cut_line": "Never-cut items are never cut; the rest in listed order.",
    "sub_run": "SK",
    "wave": 44,
    "items": [
+    "W8j-skrv3-badname",
     "W8j-sgfu-stopmiss",
     "W8j-sgfu-laterow",
     "W8j-sknc-askcardchf",
@@ -11575,16 +11582,21 @@
     "W8j-wf-symlink",
     "W8j-wf-diskholds",
     "W8j-skag-editspecialist",
-    "W8j-skag-benchpush"
+    "W8j-skag-benchpush",
+    "W8j-skrv3-nonesay",
+    "W8j-skrv3-splitoutcome",
+    "W8j-skrv3-descdocs",
+    "W8j-skrv3-schemastrip",
+    "W8j-skrv3-benchrestart"
    ],
    "counts": {
-    "items": 104,
-    "never_cut": 18,
-    "major": 14,
-    "minor": 48,
+    "items": 110,
+    "never_cut": 19,
+    "major": 15,
+    "minor": 50,
     "words": 14,
-    "docs": 5,
-    "tests": 23
+    "docs": 6,
+    "tests": 25
    },
    "plan_file": "/tmp/frbench/skills-area-plan.json",
    "split_from": "sk-w8j-carried"
@@ -24531,6 +24543,14 @@
    "note": "(SK)"
   },
   {
+   "n": "W8j-skrv3-badname",
+   "item": "[major, never cut] W8j-skrv3-badname: A plan from the real model with one empty or over-long skill name (PlanTask.skills is z.array(z.string().trim().min(1).max(80))) fails the whole plan parse and costs a paid retry (intake retryPrompt). Drop bad names the way the drop rule drops names that are not on, keep the plan, and say nothing new to the person; a case with one empty and one 81-character name shows the plan kept and no second planning call. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB2)",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
+   "note": "never cut (skills-agents fix)"
+  },
+  {
    "n": "W8j-sgfu-stopmiss",
    "item": "[major, never cut] W8j-sgfu-stopmiss: Money and the person's work (never cut, there before this week; sg-followup problem 0): Stop now can miss a session that has just started, and the session keeps working. POST /sessions answers at session.started before kill.register has run (runner.start in packages/runtime awaits context.forSession in between); a Stop in that window takes the dead-session path of POST /sessions/:id/stop, answers 'stopped' and emits session.ended, but the agent stays active: in the probe (Headroom compression probe taking 500 ms) it made 1 specialist call and 2 critic reviews, finished the task 'Create index.html', wrote the docs status, and the row ended 'stopped' with 'Did 1 task'. Without the probe the same Stop killed it (0 calls, 'killed', 'Stopped by you'). Register the kill before session.started, or record a pending stop for a running row with no registered kill that runner.start honours before any model call; the person's Stop must always stop the work and never say 'stopped' while work goes on. Failing first: a real-daemon case that stops in that window (a slow context step) and checks no model call, no task done, no push and the row 'killed' with 'Stopped by you'; also Stop all in the same window. Dates from 7f782289; POST /sessions answers at session.started since d64d0ecb. (sg-followup fix) Source: /tmp/frbench/runW8-SK-winstatuswrite.json (followup: fix:sg-followup, 61a1b11a; probe outputs in the session scratchpad stopwin.out and laterow.out).",
    "decision": "fix",
@@ -25360,6 +25380,46 @@
    "decision": "fix",
    "area": "sk-carried-rest",
    "evidence": "/tmp/frbench/runW8-SK-fix-skills-agents.json",
+   "note": "(skills-agents fix)"
+  },
+  {
+   "n": "W8j-skrv3-nonesay",
+   "item": "[minor] W8j-skrv3-nonesay: A task the project manager gives no skill ([]) while its specialist has skills switched on shows nothing on the plan card or in the drawer, so a person cannot tell the task was given none. Show 'Skills: none' in that case only (not when the specialist has no skill on); ADR 0124 item 38 amended to say so. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB1)",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
+   "note": "(skills-agents fix)"
+  },
+  {
+   "n": "W8j-skrv3-splitoutcome",
+   "item": "[minor] W8j-skrv3-splitoutcome: A split part's drawer reads 'What done looks like: Not said.' because task.split gives the new part no outcome (so before this branch too). Give each part the outcome its split names, or the parent's outcome narrowed to the part, so the drawer and the critic have one. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB8)",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
+   "note": "(skills-agents fix)"
+  },
+  {
+   "n": "W8j-skrv3-descdocs",
+   "item": "[docs] W8j-skrv3-descdocs: SK-26's Done text says the planning section lists each skill's 'name and description', but planning gives names only (ADR 0124 records why: descriptions are the skill author's text). Make wave8-plan's SK-26 text, the requirement row and the user guide say the same as the ADR. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB3)",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
+   "note": "(skills-agents fix)"
+  },
+  {
+   "n": "W8j-skrv3-schemastrip",
+   "item": "[tests] W8j-skrv3-schemastrip: packages/state/test/schema.test.ts now strips every generated line containing \"skills\" in any table, wider than task.skills; narrow the strip to the task.skills column so a later difference in another table is not hidden. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB6)",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
+   "note": "(skills-agents fix)"
+  },
+  {
+   "n": "W8j-skrv3-benchrestart",
+   "item": "[tests] W8j-skrv3-benchrestart: Bench: a full stop.mjs then start.mjs without --fresh on a bench with --githost mints a new token at the stand-in GitHub, fr setup refuses it, and the failed start leaves its githost and proxy running. Make start.mjs stop what it started when it fails, and say in scripts/bench/README.md that restart-daemon.mjs is the way to restart such a bench. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB7)",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
    "note": "(skills-agents fix)"
   }
  ],

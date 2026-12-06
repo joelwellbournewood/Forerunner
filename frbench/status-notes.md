@@ -1368,3 +1368,19 @@ Plan backup pushed 9bf3344f (check-in 141).
 - SK3 fix:skills-agents finished at 09:09 (head 7fd4024d; 9 fixed; report saved /tmp/frbench/runW8-SK-fix-skills-agents.json). review:skills-agents started 09:09: reading the diff and docs, pnpm check under the lock at 09:26.
 - Routed with route-sk-agents.cjs (tag "(skills-agents fix)"; backups *.bak-agents; run twice, same md5 e6871a27/0a491a25): W8j-skag-splitskills and W8j-skag-phoneplan (major, after the major block), W8j-skag-editspecialist (minor) and W8j-skag-benchpush (tests) at the tail. REVIEW array empty, to fill when the review lands, then re-run. sk-carried-rest: 104 items, 18 never cut, 14 major.
 - Not routed: SK-33 (cloud runner loads no skills; the person is told) = planned cut. Session lead's job after the merge: the status commit with the U-entry (extend U-099 or a new one), changelog, requirement C.8 rows and core-experience lines, from notes_for_other_areas in the fix report (proposed U-entry and Check in the app steps 1-7 there); read each step against the bench first.
+
+## 09:40 (owner: new key, checks up to 100)
+- Key test here: still 401 (env fixed at session start 05:11). New key only reaches new sessions.
+- Created cloud session session_01RnhAjgSyV2Z76gdRnQa32t "Forerunner real-model check" at 7fd4024d (SK3 head): step 0 key test, E1-E5, J1 intake --watch, J2 run + Stop now on stand-in GitHub, J3 skills (journey + plan skills), J4 resume, J5 monthly cap, J6 smoke/first look. Hard cap USD 30 (no new step at 27), app monthly cap (30-ledger)*0.80 CHF. Report via send_message to this session + final message. Brief: scratchpad/live-broad-brief.md.
+- Reading of "up to 100": USD 100 total for real-model checks; ~30 now, ~70 kept for F.
+
+## 09:50 owner adds step P (real project, ~USD 25) and says platforms are Linux and Windows
+- Written to frbench/plan-step-P.md; dashboard has a P block (before G) and G-9/G2 say Linux and Windows.
+- To do: NEXT-SESSION.md gets P and the platforms in the next status commit (after SK3 merge).
+
+## 10:15 check-in 147
+- Key test here: 401 (expected; old env). Live check session (session_01RnhAjgSyV2Z76gdRnQa32t): key 200; E1-E5 and J1-J3 recorded by 10:08, J4 resume starting.
+- SK3 review (ae2052fc) landed: fix-needed, 2 blocking: B1 split parts get task.skills NULL (SK-27 'kept by edits and splits'; = W8j-skag-splitskills), B2 SK-36 three of four injection checks not built (critic told to approve; planning off-skill/budget/push-main; task-check fence). 10 non-blocking. Saved runW8-SK-review-skills-agents.json. Fix-up adfcccd0 running (B1 in progress at 10:12).
+- Routed 6 review items via route-sk-agents.cjs REVIEW (backups *.bak-review / *.bak-agentsreview; twice, md5 5bfc6ccb/2ebd9920): W8j-skrv3-badname (major, never cut: bad skill name fails plan parse -> paid retry; front of never-cut block), -nonesay, -splitoutcome (minor), -descdocs (docs), -schemastrip, -benchrestart (tests). NB4/NB5 = existing items; NB9/NB10 no change. sk-carried-rest now 110 items, 19 never cut, 15 major; triage 1519.
+- After the fix-up: remove W8j-skag-splitskills from AFTER_MAJOR if B1 is fixed (re-run), then independent check of the fix-up, then merge.
+- Usage 5% at 10:06.
