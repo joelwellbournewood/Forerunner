@@ -1,0 +1,3 @@
+.github/workflows/ci.yml
+apps/ui/test/real-daemon-harness.ts
+docs/maintainers/testing.md
