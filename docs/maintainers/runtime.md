@@ -4770,7 +4770,15 @@ over the words and the other words (the memory's `rankChunks`, a title and earli
 heading) fused by reciprocal rank with the letter-pattern similarity of titles (the memory's
 `HashedNgramEmbedder`), an exact or quoted title (now or earlier) x3, this conversation's
 project x1.5, the newest first on ties; strong when the score is at least 0.6 of the best and the
-record holds half the terms (or the title is a near letter match), else weak. Each kind's
+record holds half the terms (or the title is a near letter match), else weak. A word that only
+names a kind the call asked for ("decision" among decisions, German too; `withoutKindNames`,
+live-early W8j-lce-recallkind) is no search word, so with no other words that kind is listed
+newest first; a quoted title keeps its words. A search of named kinds that matched nothing says,
+after what it looked through, how many records of those kinds are there ("4 decisions are
+recorded there: search again without words to list them, newest first.", `nothingMatchedCount`),
+and the tool description says both. Before (the real-model check on 7fd4024d), "review the
+decisions for conflicts" read "Nothing matched" for Quote Page's four decisions and the reply said
+none were recorded (`apps/ui/test/real-daemon-chat-truth.test.ts`). Each kind's
 candidates are read once a turn (`RecallScope.candidates`); the references r1 to r8 name the last
 search's hits of this turn only (`RecallScope.refs`). Bounds: 8 hits within 1,500 tokens a search
 and 2,000 an open (`RECALL_SEARCH_TOKENS`, `RECALL_OPEN_TOKENS`, `ConversationDeps.recallSizes`
