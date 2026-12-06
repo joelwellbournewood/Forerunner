@@ -5,3 +5,10 @@
 
  RUN  v4.1.12 /tmp/frbench/wt-sk-stopfix
 
+
+ Test Files  14 passed (14)
+      Tests  28 passed | 1 skipped (29)
+   Start at  13:41:03
+   Duration  172.31s (transform 7.06s, setup 169ms, import 31.92s, tests 138.43s, environment 1ms)
+
+exit 0

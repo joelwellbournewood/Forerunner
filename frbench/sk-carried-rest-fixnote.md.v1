@@ -1,0 +1,45 @@
+Where this area comes from (session lead, 2026-12-06): this is the last skills area. It carries 119 items left by the skills areas, the W8j areas, the early real-model check (live-early, findings 15, 22 and 23) and the merges. Five of them were done by the stop fix that merged before you: W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail and W8j-ci-uiwinsplit. Its reports are /tmp/frbench/runW8-SK-*stopfix*.json. For each of the five, read the report, run the named tests on your base and confirm they pass. Do not redo them. If one is not fully in, say so in new_problems. Its never-cut status stays. That leaves 114 items, 20 of them never cut. live-early, helpers-core and helpers-visible also merged before you: read their notes_for_other_areas and not_done first.
+
+Binding rules. The session lead set these on 2026-12-06 after the owner called the repeated findings bad. They are not the owner's words; quote them as the session lead's.
+(1) Fix the whole rule on every path, not only the reader the item names. Several items are the same rule left half-done by an earlier fix, so the rest of the rule is yours:
+- W8j-sknc-askcardchf (after W8j-rvpw-floorpaths): every Start reader reads startCheckNow with the CHF set. That covers the Start dialog, the ask card, Home, the project header, a start from chat, a scheduled or job start, the phone's Continue and approvals-web. Find them all with a search, list them in the report, and add a case that fails when a new reader skips the CHF set.
+- W8j-sknc-modelcallcap: one month-left figure (StartGate.monthLeftMoney) at the Start and at every model call, for chat, specialist, critic, intake and helper calls.
+- W8j-mgsk-leftcent and W8j-lce-budgetround: one floor-to-whole-cents helper for every figure of what is left or may be spent, on every surface. That means the desktop Update, the Inbox card, the drawer, the Tasks row, the run bar, the plan card, chat, the phone, approvals-web and any notification text. The UI field and the daemon's task bodies both refuse more than two decimals and say why.
+- W8j-mgsk-speclimitchf: the Tasks line and the run's stop read the same CHF.
+- W8j-skagfu-planbudget: every path that stores a task budget. That covers plan apply, intake approval, a task edit, a split, and a change from chat.
+- W8j-skfind-importtoken (after SK-17): every place a token is put on a git or HTTP request uses githubTokenHome. That covers import, skill sources, clone, fetch, push, the docs pull request and the cloud runner. Search for gitRemoteBase and DEFAULT_GIT_REMOTE_BASE.
+- W8j-c1-errorlinesecret: every place outside text enters a finding, a task log, a review or a model call.
+- W8j-sknc-usd50row (after W8i-wnc-capsibling): search for any other default told apart by its value and mark it the same way.
+- W8j-sknc-sessionpagerun (after W8j-rvpw-crashrunning): every page and panel under run-known.
+- W8j-mgsk-webplancost: every card kind on approvals-web.
+- W8j-lce-stopkept-words with W8j-rvcr-readyopenpr: all four places, after Stop now and after a Quit.
+(2) A test counts only if it can fail and runs under real conditions:
+- Never assert words that your own scripted model reply supplies.
+- Money cases use the real price table, for the session's model and one rung below. They run at the rates 0.70, 0.80 and 1.25, with a restart between two rates, and a long history (many booked runs, not one).
+- Use the centime edges the items name: 4,986,712 micro-CHF, CHF 0.015, CHF 0.008, and 15,999 against 16,000.
+- Assert the invariants:
+  - one fact reads one figure on every device: desktop = phone = approvals-web, to the centime;
+  - a figure of what is left is never above what is left;
+  - a Continue starts with exactly the figure it names;
+  - the person's money lines add up to the header;
+  - a stored task budget never exceeds what the plan's budget allows.
+- Security cases build the run's token from the real coder registry tools (W8j-skchk-pushtoken), not the eval suite's token. Remove each guard in turn and show the case then fails; put that proof in the report.
+(3) Red first: show each case fail on your base. For an item that names an earlier fix (the ones in rule 1), say in the report which earlier test missed it and why. Three items were found on the real model: W8j-lce-budgetround (finding 23), W8j-lce-critic-skillread (finding 15) and W8j-lce-stopkept-words (finding 22). W8j-skrv3-badname is about the real model's plans. For these four: read the finding in /tmp/frbench/live-broad/report.json and triage.json, reproduce it with the stand-in, and fix what the app controls. Each gets a live_check step in check_in_the_app that measures the finding's own bar on the real model:
+- budgetround: type 0.015 and read the refusal; a task at CHF 0.02 pauses and its card names no figure above its budget;
+- critic-skillread: a task whose planned skill the coder did not read gets a low finding naming the skill;
+- stopkept-words: Stop now between the coder's finish and the review, and all four places say the finished work is kept and the next Start only reviews it;
+- badname: one planning call for a plan with skills, and no paid retry.
+None of these is called fixed until the session lead's step F re-measures it.
+(4) No part of a never-cut item may become optional, and no never-cut item may end in not_done. If room runs short, stop the minor items, never these. A "check first" item (W8j-sknc-oversizerate, W8j-mgsk-speclimitchf, W8j-c1-errorlinesecret) ends either with the fix or with a committed case that proves the no-fix answer, never with a sentence alone. Do W8j-mgsk-webplancost first, together with W8j-sknc-approvalsplan.
+
+Order:
+1. Money: askcardchf, modelcallcap, usd50row, leftcent with budgetround (one helper and one ADR 0008 amendment), speclimitchf, oversizerate, planbudget, webplancost with approvalsplan.
+2. Security and privacy: pushtoken, importtoken, httptokentest, errorlinesecret.
+3. False sentences: splitoutcome, sessionpagerun, guidehome, macosuentry, updatesempty, changedfiles, badname.
+4. The major items: wincopy, phonecontinue, mergehang, pillflake, ulogids, skillreadwait, phoneplan.
+5. The rest in the listed order.
+Say which items were reached. The session lead runs a continuation for those not reached.
+
+Platforms: the owner uses Linux and Windows; macOS is not walked. Some items only show on Windows: W8j-wf-wincopy, W8j-skfind-winheldfile, W8j-rvquit-winhook, W8j-ci-depmergefile and W8j-ci-fixedwaits. For each, say which case runs on windows-latest in CI. The merge's CI run on Windows is their proof.
+
+CI time: the Windows UI unit job was at 53 of its 60 minutes before the stop fix split it. Measure any new slow case, and never raise a timeout or a wait deadline to pass.

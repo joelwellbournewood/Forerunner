@@ -1434,17 +1434,55 @@ Plan backup pushed 9bf3344f (check-in 141).
 - (2) regressions: both extra repeats confirmed (absentwords <- L4-chat-101, openoffered <- L4-chat-104); owner told at 12:35.
 - (3) usage 11% (seven-day) at 12:59. CI 47650772446 and Desktop 47650772499 on 9cc1aee7 still running.
 
-## 13:35 UTC
+## 13:14 UTC
 - Status docs workflow wf_36d53919-4b3 done: writer, verifier (7 wrong, 2 missing), corrector (all 7 fixed, both missing added). My review: diff read, 5 files only, quoted app sentences grep-checked, test paths exist, owner quote and USD 30 cap checked; secret scan 0/0, model ids 0, emails 0; docs-check ok (5 files), link-check ok (217), gates-verify ok.
 - Committed signed ed339813 and pushed (9cc1aee7..ed339813).
 - CI 47650772446 on 9cc1aee7: success (Windows+Linux). Desktop app 47650772499 on 9cc1aee7 still running. CI 47653778539 on ed339813 running (docs only; no Desktop run for it).
 - Stopfix wf_be90143c-5ea still in fix:stop.
-- 13:45: wrote /tmp/frbench/helpers-core-fixnote.md and helpers-visible-fixnote.md (what merged since be996f5; the four binding fix rules made concrete for helpers: every way a helper ends, both drivers, cloud runner; real prices, centime edges, invariants incl. parent folder byte-for-byte; never-cut list; Linux+Windows; live_check steps for F with USD estimates; HL-14/15/21 are real-model behaviour, built not fixed). Independent check wf_1a8df390-e4d (task wml2inoo4) running against phaseE, helpers-area-plan.json, owner decisions and the code.
-- 13:58: helpers fix-note check wf_1a8df390-e4d: helpers-core 3 confirmed (helper skills = brief's names ∩ parent token, not the parent's whole set; person's log lines are HL-11 in helpers-visible, core counts spend + finished event; task spent invariant includes critic reviews and fixes), 3 dropped by the skeptic; helpers-visible 5 confirmed (HL-14/15/21 done with stand-in acceptance, only the judgement measure is F's; quote the cut line, HL-13 gate met by the Settings switch; invariant includes reviews/fixes; F pass lines verbatim from viability.judgement; coder+researcher 12 cases each, both billing paths, 3 bench tasks). All applied (v1 kept as *.md.v1). Also removed my 'owner-approved' label on the fix rules: the owner did not approve them; I set them after the owner called the repeats bad.
+- (before 13:26) wrote /tmp/frbench/helpers-core-fixnote.md and helpers-visible-fixnote.md (what merged since be996f5; the four binding fix rules made concrete for helpers: every way a helper ends, both drivers, cloud runner; real prices, centime edges, invariants incl. parent folder byte-for-byte; never-cut list; Linux+Windows; live_check steps for F with USD estimates; HL-14/15/21 are real-model behaviour, built not fixed). Independent check wf_1a8df390-e4d (task wml2inoo4) running against phaseE, helpers-area-plan.json, owner decisions and the code.
+- 13:27: helpers fix-note check wf_1a8df390-e4d: helpers-core 3 confirmed (helper skills = brief's names ∩ parent token, not the parent's whole set; person's log lines are HL-11 in helpers-visible, core counts spend + finished event; task spent invariant includes critic reviews and fixes), 3 dropped by the skeptic; helpers-visible 5 confirmed (HL-14/15/21 done with stand-in acceptance, only the judgement measure is F's; quote the cut line, HL-13 gate met by the Settings switch; invariant includes reviews/fixes; F pass lines verbatim from viability.judgement; coder+researcher 12 cases each, both billing paths, 3 bench tasks). All applied (v1 kept as *.md.v1). Also removed my 'owner-approved' label on the fix rules: the owner did not approve them; I set them after the owner called the repeats bad.
 - For F planning: the subscription path needs the owner's Claude login; if F cannot run it, F says so.
-- 14:00: 9cc1aee7 fully green: CI 47650772446 success; Desktop app 47650772499 success (UI unit tests ubuntu 30 min, windows 53 min of the 60 limit: W8j-ci-uiwinsplit in the stop fix is needed; tauri build both; desktop window check; installers).
+- 13:36: 9cc1aee7 fully green: CI 47650772446 success; Desktop app 47650772499 success (UI unit tests ubuntu 30 min, windows 53 min of the 60 limit: W8j-ci-uiwinsplit in the stop fix is needed; tauri build both; desktop window check; installers).
 
-## 14:10 UTC (check-in 152)
+## 13:42 UTC (check-in 152)
 - (1) status commit ed339813 pushed (13:35). (2) 9cc1aee7 green on both. (3) stopfix still in validation (#379).
 - NEW RED: CI 47653778539 on ed339813 (docs only): check (windows-latest) failed in e2e 10-two-people "Ada and Bob each run..." at startAndWait :177, "still waiting after 60 s for Ada's session to end" (sitemap=ready, README=in_review). Not re-run (rules). Timeline (sc10-timeline.cjs): in BOTH the passing 47650772446 and the failing run, Ada's first session runs sitemap and README 4 times each (no merge record), then 2 request_blocking, then ends: 53 s passing vs 74 s failing, against a fixed 60 s deadline. Same code passed at 9cc1aee7 with 7 s margin. Root-cause investigation wf_8a2cd24b-9d0 (task wzihtcxoj): why are the two tasks sent back (product bug / stand-in gap / intended), Linux time, fix and red-first test. Will route as W8j-ci-sc10retries (first item of live-early, or its own small fix before it). Logs saved /tmp/frbench/ci-*-check-win.log.
+- Usage: no newer rate-limit event since 11% at 12:59.
+
+## 13:45 UTC (time correction)
+- The entries from 13:14 to 13:42 above were first written with clock times 20 to 30 minutes ahead of the real clock (13:35, 13:45, 13:58, 14:00, 14:10). Corrected from the commit time of ed339813 (13:13:51), the file times of the helpers fix notes (13:26 and 13:27), the Desktop app run's end time (13:35:53) and the start of wf_8a2cd24b-9d0 (13:42). backup-152 carried the wrong times; the next backup carries these.
+- 13:55: wrote /tmp/frbench/sk-carried-rest-fixnote.md (the stop fix did 5 of the 119 items, 114 left with 20 never cut; the four rules made concrete: every reader/surface/token path listed per item; real prices, rates 0.70/0.80/1.25 with a restart, centime edges, invariants desktop = phone = approvals-web; red first, the earlier test that missed each named; live_check for findings 15, 22, 23 and badname; 'check first' items close only with a committed case; Windows-only items proven on windows-latest CI). Independent check wf_854e1160-429 (task w961uysxj) running (facts lens, rules lens, skeptic per finding).
+- 13:46: CI 47653778539 on ed339813 final: failure. Only check (windows-latest) failed (e2e 10-two-people, the 60 s wait; see 13:42). Every other job passed: check ubuntu, app tests ubuntu, unit tests 1 and 2 of 2 on Windows, sandbox image, Docker full-review, gitleaks, dependency audit. Not re-run (rules); it is fixed through W8j-ci-sc10retries.
+- 14:15: fix-note check wf_854e1160-429 done (26 agents): 21 upheld (some duplicates), 3 dropped. Saved /tmp/frbench/check-skcr-fixnote.txt. All applied to /tmp/frbench/sk-carried-rest-fixnote.md (v1 kept as .md.v1):
+  - The stop fix's three never-cut items: any part not in is built here first. Only stopcleanup and uiwinsplit leftovers may go to new_problems. Stop if the stop fix is not in the base.
+  - Complete every-path lists: the Start readers (including the Inbox plan card's USD-to-CHF), the month-cap checks (CapChecker, chatRoom, one-off offer, ask card, cap wake, 80% warning, approval share), the left-of-month figures, every typed-budget path (UI, chat, daemon bodies refuse sub-centime), and the git token attach sites. GitHub API calls keep their own rule.
+  - planbudget clamps only budgets the planner set; the person's budget is stored as set.
+  - roomdrift goes with oversizerate. 15,999/16,000 is in micro-CHF.
+  - speclimitchf has no no-fix branch.
+  - The red-first exception for test-only and no-fix cases: guard removal is the proof.
+  - badname is not a live finding; its live check only records.
+  - Live checks measure each finding's own bar: budgetround at 0.015/0.008, not 0.02; critic-skillread keeps the SK-31 use_skill half that the skills-agents fix-up never did; stopkept-words names the PR and the branch.
+  - Windows list corrected (fixedwaits out, diskholds in, wincopy plumbed case on every platform).
+  - webplancost goes at its place in the order.
+
+## 14:17 UTC
+- sc10 root cause wf_8a2cd24b-9d0 done; the verifier upheld it. Saved /tmp/frbench/sc10-retries-cause.json. Cause: a stand-in gap, not a product bug and not intended.
+  - The stand-in plan pagesTasks (testenv plans.ts:275-292, from 6ee09edc for W8e-left-47) gives sitemap and README dependsOn [] but criteria that name index.html. Only the home task makes that file, and its PR waits for Ada's merge.
+  - FILE_RE has no xml, so the sitemap coder never writes sitemap.xml.
+  - The stand-in critic sends both tasks back. The ladder runs each 4 times and then files 2 blocking cards.
+  - The 6 extra runs push Ada's first session to 53 s and 74 s against the 60 s wait.
+  - This breaks the bench's own C-10 rule (e370ec3f).
+  - The live risk goes to F (/tmp/frbench/plan-step-F-adds.md): the intake prompt does not stop criteria from naming a sibling's file.
+- Routed as W8j-ci-sc10retries, its own small fix before the stop fix merges, so that merge's CI can be green. Workflow wf_cd7781e3-0f8 (task wa9mwquph) on base ed339813, worktree /tmp/frbench/wt-sc10, branch fix/sc10-standin:
+  - red-first scenario check: runs per task from the model-call log, plus statuses through the client;
+  - an every-plan C-10 guard over all stand-in plans, with a mutation proof;
+  - the testenv fix and docs in both testing.md places and the bench README;
+  - an independent check (failing-first on base, mutation, 3 scenario runs) and one fix-up round.
+  - No deadline change.
+- Stop fix wf_be90143c-5ea: step 1 committed 09c903df (stopmiss, laterow, stopcleanup; red first on 9cc1aee7; 5x green; check, integration and e2e green). Now in fix:firstfail.
+
+## 14:24 UTC (check-in 153)
+- (1) sc10 routed (14:17): its own small fix wf_cd7781e3-0f8 is in fix:sc10. (4) CI 47653778539 recorded (13:46).
+- (2) The stop fix is in fix:firstfail; uncommitted work on SkillsGroup, skills repo/resolve/routes, compose, api-types and tests. Step 1 is committed (09c903df). Its merge waits for the workflow.
+- (3) live-early waits for the stop fix's merge. sk-carried-rest fix note checked and corrected (14:15).
 - Usage: no newer rate-limit event since 11% at 12:59.
