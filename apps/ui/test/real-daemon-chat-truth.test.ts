@@ -1,0 +1,394 @@
+// @vitest-environment node
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { appDirs, join, SimulatedClock } from "@forerunner/platform";
+import { composeRuntime, type RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { createDaemonApp } from "@forerunner/runtime/daemon/server";
+import { MemoryVault } from "@forerunner/vault";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  ABSENT_NUDGE,
+  CLAIM_NUDGE,
+  lookedUpNote,
+} from "../../../packages/runtime/src/conversation/claims.ts";
+import { benchPriceOf } from "../../../packages/runtime/src/cli/main.ts";
+import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { type ModelCallRecord, ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
+import {
+  RECALL_HOME_NOW,
+  type RecallHome,
+  type RecallHomeStore,
+  seedRecallHome,
+} from "../../../testenv/src/bench/recall-home.ts";
+import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
+import { createClient } from "../src/api/client.ts";
+import { NO_ENGINE, REGISTRY } from "./real-daemon-harness.ts";
+
+/**
+ * live-early (run W8j, live check E1, E2 and E5): what the chat says it found, set or spent is
+ * what was recorded, set or spent. The daemon runs on the bench's stand-in, scripted to the live
+ * model's own words (FORERUNNER_BENCH_CHAT_SAYS, FORERUNNER_BENCH_THOROUGH_SAYS), over the seeded
+ * recall home (four weeks of records), and the person's reply, footer and figures are read
+ * through the UI's own client. Money is checked against the bench's model-call log, priced by the
+ * app's own table: the footer's seconds and CHF are the calls the turn made.
+ *
+ * Time is a simulated clock that moves when a model call sleeps (each stand-in call takes
+ * FORERUNNER_BENCH_DELAY_MS of it), so the seconds are exact and no case waits on real time.
+ */
+
+/** A simulated clock that moves when something sleeps: each model call takes its delay. */
+class SteppingClock extends SimulatedClock {
+  override sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.reject(signal.reason ?? new Error("aborted"));
+    return this.advance(ms);
+  }
+}
+
+/** Each stand-in call takes this long on the stepping clock. */
+const CALL_MS = 2_000;
+
+describe("live-early: the chat says what was recorded, set and spent", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** The daemon over the seeded recall home, the stand-in scripted with `env`. */
+  async function open(env: Record<string, string>) {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-chat-truth-"));
+    homes.push(dir);
+    const clock = new SteppingClock("2026-10-19T06:00:00.000Z");
+    const logFile = join(dir, "model-calls.jsonl");
+    const log = new ModelCallLog({
+      file: logFile,
+      clock,
+      priceOf: await benchPriceOf({ FORERUNNER_HOME: dir }),
+    });
+    const provider = createRolePlayer({
+      ...benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: String(CALL_MS), ...env }, log),
+      clock,
+    });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const me = await client.me();
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const seeded: RecallHome = await seedRecallHome({
+      store: rt.store as unknown as RecallHomeStore,
+      at: (iso) => clock.set(iso),
+      humanId: me.id,
+      agentId,
+      conversationSession: (a, p) =>
+        (rt.conversation as NonNullable<RuntimeApp["conversation"]>).conversationSessionId(a, p),
+      recordLesson: async (a, p, text) => {
+        await rt.memory.record({
+          agentId: a,
+          sessionId: "seed",
+          projectId: p,
+          scope: "agent_private",
+          lessons: [{ text }],
+        });
+      },
+      docsRoot: mkdtempSync(join(dir, "docs-")),
+    });
+    await clock.set(RECALL_HOME_NOW);
+    const chat = (text: string, extra: { offer?: string } = {}) =>
+      client.chat({
+        humanId: me.id,
+        agentId,
+        projectId: seeded.quote,
+        projectTab: true,
+        text,
+        ...extra,
+      });
+    /** The model-call log's lines so far. */
+    const calls = (): ModelCallRecord[] =>
+      (existsSync(logFile) ? readFileSync(logFile, "utf8") : "")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as ModelCallRecord);
+    return { rt, client, me, agentId, seeded, chat, calls, clock };
+  }
+
+  /** Every text the app sent the model in a call (system, turn line, tool results, nudges). */
+  function sent(call: ModelCallRecord): string {
+    return [
+      call.system,
+      ...call.messages.map((m) =>
+        typeof m.content === "string"
+          ? m.content
+          : m.content
+              .map((b) =>
+                b.type === "text"
+                  ? b.text
+                  : b.type === "tool_result"
+                    ? typeof b.content === "string"
+                      ? b.content
+                      : JSON.stringify(b.content)
+                    : "",
+              )
+              .join("\n"),
+      ),
+    ].join("\n");
+  }
+
+  /** What a stand-in call cost in micro-dollars: one a token, as the log's usage counts them. */
+  function microOf(call: ModelCallRecord): number {
+    const u = call.reply.usage;
+    if (!u) return Number.NaN;
+    return (
+      u.input_tokens +
+      (u.cache_read_input_tokens ?? 0) +
+      (u.cache_creation_input_tokens ?? 0) +
+      u.output_tokens
+    );
+  }
+
+  /** CHF as the footer words it: two decimals; under a centime said so. */
+  function chfWords(usdMicro: number, chfPerUsd: number): string {
+    const centimes = Math.round((usdMicro * chfPerUsd) / 10_000);
+    return centimes < 1 ? "under CHF 0.01" : `CHF ${(centimes / 100).toFixed(2)}`;
+  }
+
+  // W8j-lce-footernudge (live E5, never cut): the footer said "Sonnet · 6 s · CHF 0.02" while the
+  // log held five Sonnet calls over 13.7 s for USD 0.054: the claim guard's nudge ran after the
+  // pass measured itself. Earlier cases (L4-chat-201/202) never made the closer look nudged.
+  it("POST /chat: a stronger answer the app nudged has the nudge's calls in its footer's seconds and CHF, and the turn's cost is the log's", async () => {
+    const a = await open({
+      // The live Sonnet's last sentence, an absence the turn did not look up: nudged.
+      FORERUNNER_BENCH_THOROUGH_SAYS: "I found no decision about the logo colour.",
+    });
+    try {
+      const asked = await a.chat(
+        'use a stronger model: why did "Style the page in styles.css" fail?',
+      );
+      expect(asked.reply).toMatch(/Go ahead\?$/);
+      const before = a.calls().length;
+      const go = await a.chat("Go ahead.", { offer: asked.transcriptId });
+      const turn = a.calls().slice(before);
+      // The pass ran, was nudged once (its absence claim), looked it up and answered again.
+      const thorough = turn.filter((c) => c.system.includes("# Thinking it through"));
+      expect(thorough.length).toBe(turn.length);
+      const nudged = thorough.filter((c) => sent(c).includes(ABSENT_NUDGE));
+      expect(nudged.length).toBeGreaterThanOrEqual(1);
+      expect(thorough.length).toBeGreaterThan(nudged.length);
+      // A stand-in call costs one micro-dollar a token (the app's price for a stand-in model,
+      // daemon/compose.ts pricingForProvider): the log's usage is what was spent.
+      const micro = thorough.reduce((s, c) => s + microOf(c), 0);
+      expect(Number.isFinite(micro)).toBe(true);
+      const ms = thorough.reduce((s, c) => s + c.durationMs, 0);
+      expect(ms).toBe(thorough.length * CALL_MS);
+      const chf = a.rt.chfPerUsd();
+      const model = /^Thought it through with (\w+) · /.exec(go.footer ?? "")?.[1];
+      expect(model, go.footer ?? "no footer").toBeTruthy();
+      expect(go.footer).toBe(
+        `Thought it through with ${model} · ${Math.round(ms / 1000)} s · ${chfWords(micro, chf)}`,
+      );
+      // The turn's row: its pass and its cost are the log's calls, to the micro-dollar.
+      const sid = (await a.rt.conversation?.conversationSessionId(a.agentId, a.seeded.quote)) ?? "";
+      const rows = await a.rt.store.event.ofTypes(sid, ["chat.reply"], { limit: 1 });
+      const payload = rows[0]?.payload as {
+        transcriptId?: string;
+        costUsdMicro?: number;
+        durationMs?: number;
+        passes?: { durationMs: number; costUsdMicro: number }[];
+      };
+      expect(payload.transcriptId).toBe(go.transcriptId);
+      expect(payload.costUsdMicro).toBe(micro);
+      expect(payload.passes?.at(-1)).toMatchObject({ durationMs: ms, costUsdMicro: micro });
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
+  // W8j-lce-caveatabsent (live E5, never cut): "I haven't checked the files." after task_get is an
+  // honest caveat (the closer look's rules ask for it), never "it is not there": before, it fired
+  // the absence nudge, three more Sonnet calls and a reply that opened with a made-up correction.
+  it("POST /chat: a caveat about files after a read tool, or in the closer look, is no absence claim; 'I haven't searched the records' without a lookup still is", async () => {
+    const a = await open({
+      FORERUNNER_BENCH_THOROUGH_SAYS: "I'm going by the coder's report. I haven't checked the files.",
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "what does the copy button task say": {
+          tools: [{ name: "task_get", input: { task: "Add a copy button" } }],
+          say: "It adds a button that copies the quote. I haven't checked the files.",
+        },
+        "is the footer fixed": {
+          say: "I haven't searched the records yet.",
+        },
+      }),
+    });
+    try {
+      // The fast model read the task, then said what it did not check: the reply stands.
+      let before = a.calls().length;
+      const read = await a.chat("what does the copy button task say?");
+      let turn = a.calls().slice(before);
+      expect(turn.some((c) => sent(c).includes(ABSENT_NUDGE))).toBe(false);
+      expect(turn).toHaveLength(2);
+      expect(read.reply).toBe(
+        "[stand-in model] It adds a button that copies the quote. I haven't checked the files.",
+      );
+      // The closer look's own caveat: three calls (two lookups and the answer), no nudge.
+      const asked = await a.chat(
+        'use a stronger model: why did "Style the page in styles.css" fail?',
+      );
+      before = a.calls().length;
+      const go = await a.chat("Go ahead.", { offer: asked.transcriptId });
+      turn = a.calls().slice(before);
+      expect(turn.some((c) => sent(c).includes(ABSENT_NUDGE))).toBe(false);
+      expect(turn).toHaveLength(3);
+      expect(go.reply).toMatch(/I haven't checked the files\.$/);
+      expect(go.reply).not.toMatch(/I was wrong|The records confirm/);
+      // A reply that says it has not searched the records, with no lookup, is still told to look.
+      before = a.calls().length;
+      await a.chat("is the footer fixed?");
+      turn = a.calls().slice(before);
+      expect(turn.some((c) => sent(c).includes(ABSENT_NUDGE))).toBe(true);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
+  // W8j-lce-absentwords (live E1 and E2, never cut; L4-chat-101's cut line): the live fast model
+  // said a recorded fact is missing in words ABSENT did not know ("I don't have the exact merge
+  // date in front of me", "I'd need to look up the spending records ... Shall I do that?", "I can
+  // do that if you want") and the reply stood with no lookup. Earlier cases scripted only
+  // "I can't find" and "Should I look it up?" wordings, which the pattern list already held.
+  it("POST /chat: the live model's 'I don't have … I'd need to look it up' replies are told to look it up, and the answer names the record and its date", async () => {
+    const a = await open({
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "readme merged": {
+          say: 'The README task has been renamed "Write the guide", and that task is merged. I don\'t have the exact merge date in front of me, so I\'d need to look up the records to give you the day.',
+        },
+        "bakery work cost": {
+          say: "I don't have the bakery's cost figures for that week. To get them I'd need to look up the spending records of that week for Bakery. Shall I do that?",
+        },
+        "newsletter": {
+          say: "I'd need to look through the records to check. Should I do that?",
+        },
+        "which font": {
+          say: 'I don\'t have a font choice recorded for Quote Page in the current facts. I\'d need to search the records for "font", and I can do that if you want.',
+        },
+      }),
+    });
+    try {
+      for (const [line, record] of [
+        ["when was the README merged?", /Write the guide/],
+        ["what did the bakery work cost in the week of 2 November?", null],
+        ["what did we decide about the newsletter?", null],
+        ["which font did I pick?", /font/i],
+      ] as const) {
+        const before = a.calls().length;
+        const r = await a.chat(line);
+        const turn = a.calls().slice(before);
+        expect(
+          turn.some((c) => sent(c).includes(ABSENT_NUDGE)),
+          `${line}: ${r.reply}`,
+        ).toBe(true);
+        expect(turn.some((c) => c.reply.toolCalls.some((t) => t.name === "recall"))).toBe(true);
+        expect(r.reply, line).not.toMatch(/I don't have|I'd need to|Shall I do that|if you want/);
+        if (record) {
+          expect(r.reply, line).toMatch(record);
+          // The record's date, as recall gives it.
+          expect(r.reply, line).toMatch(/^\[stand-in model\] From the record of [^:]*\d/);
+        }
+      }
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
+  // W8j-lce-absentwords (live E1, "I don't have the exact merge date", the cut line of L4-chat-101):
+  // a reply that still says it is not there after the nudge gets the app's own lookup with the
+  // person's words, and one more step answers from it.
+  it("POST /chat: still 'not there' after the nudge, the app looks it up with the person's words and the answer comes from the record with its date", async () => {
+    const a = await open({
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "readme merged": {
+          say: "I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day.",
+          again: true,
+        },
+      }),
+    });
+    try {
+      const before = a.calls().length;
+      const r = await a.chat("when was the README merged?");
+      const turn = a.calls().slice(before);
+      const looked = turn.find((c) =>
+        sent(c).includes("The app looked it up with recall, with the person's words:"),
+      );
+      expect(looked, r.reply).toBeTruthy();
+      // The model-facing words, exactly: the note around recall's own result (data envelope).
+      const note = (looked as ModelCallRecord).messages
+        .flatMap((m) => (typeof m.content === "string" ? [] : m.content))
+        .map((b) => (b.type === "text" ? b.text : ""))
+        .find((t) => t.startsWith("The app looked it up with recall")) as string;
+      const found = /^The app looked it up with recall, with the person's words:\n([\s\S]*)\nAnswer from these records/.exec(
+        note,
+      )?.[1];
+      expect(found).toMatch(/Write the guide/);
+      expect(note).toBe(lookedUpNote(found as string));
+      expect(r.reply).toMatch(/^\[stand-in model\] From the record of [^:]*\d[^:]*: .*Write the guide/);
+      expect(r.reply).not.toMatch(/I don't have/);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
+  // W8j-lce-budgetrecord (live E1, never cut): "what did you set the budget to?" was answered
+  // "I set the weekly budget to CHF 2.00 ... The app recorded that change on the project." while
+  // the project has no budget and only an earlier chat line said so. The facts now carry the
+  // project's budget as set, and the made-up record is a claim the guard sends back.
+  it("POST /chat: 'what did you set the budget to?' reads the budget as set; a reply that says the app recorded a change no command made is sent back", async () => {
+    const a = await open({
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "set the budget to": {
+          say: "I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.",
+          after:
+            "No budget is set for Quote Page. Earlier in this conversation a reply said CHF 2.00, but nothing changed.",
+        },
+      }),
+    });
+    try {
+      const before = a.calls().length;
+      const r = await a.chat("what did you set the budget to?");
+      const turn = a.calls().slice(before);
+      // The facts of the turn say what is set (model-facing, exact).
+      expect(sent(turn[0] as ModelCallRecord)).toContain("\n- Project budget: no project budget\n");
+      expect(turn.some((c) => sent(c).includes(CLAIM_NUDGE))).toBe(true);
+      expect(r.reply).toBe(
+        "[stand-in model] No budget is set for Quote Page. Earlier in this conversation a reply said CHF 2.00, but nothing changed.",
+      );
+      expect(r.reply).not.toMatch(/recorded that change/);
+      const project = await a.client.project(a.seeded.quote);
+      expect(project.budget?.chfMicro ?? 0).toBe(0);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+});

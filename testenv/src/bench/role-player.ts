@@ -200,7 +200,42 @@ export interface BenchOptions {
    * words the person never said, as `chatNote` is a note they never gave.
    */
   chatOutcome?: string;
+  /**
+   * live-early: the fast chat model's reply scripted per line (FORERUNNER_BENCH_CHAT_SAYS), as
+   * the real model worded it in the live check: a JSON object from a piece of the person's line
+   * (any case; the first key the line holds wins) to the reply, or to `{tools, say, again,
+   * after}`: `tools` are called first, one per model call; `say` is the text answer, also the one
+   * after answer_thoroughly; after the app's absence nudge the stand-in looks it up with recall
+   * and answers from the strong hit with its date, or says `say` again with `again: true`; after
+   * any other nudge it says `after` (or `say` again). Plain text is the reply to every line.
+   */
+  chatSays?: Record<string, ChatScript>;
+  /**
+   * live-early: a sentence the thorough pass's answer ends with until the app nudges it
+   * (FORERUNNER_BENCH_THOROUGH_SAYS), as the live Sonnet ended 'I haven't checked the files.';
+   * after an absence nudge the stand-in looks it up with recall and answers without it.
+   */
+  thoroughSays?: string;
   clock?: Clock;
+}
+
+/** One scripted chat reply (FORERUNNER_BENCH_CHAT_SAYS). */
+export interface ChatScript {
+  tools?: { name: string; input: Record<string, unknown> }[];
+  say: string;
+  again?: boolean;
+  after?: string;
+}
+
+/** FORERUNNER_BENCH_CHAT_SAYS read: a JSON object of scripts, or plain text for every line. */
+export function chatSaysOf(raw: string | undefined): Record<string, ChatScript> | undefined {
+  const t = (raw ?? "").trim();
+  if (!t) return undefined;
+  if (!t.startsWith("{")) return { "": { say: t } };
+  const parsed = JSON.parse(t) as Record<string, string | ChatScript>;
+  return Object.fromEntries(
+    Object.entries(parsed).map(([k, v]) => [k, typeof v === "string" ? { say: v } : v]),
+  );
 }
 
 export const ASK_STYLES = ["tool", "plain", "bullets"] as const;
@@ -305,6 +340,12 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
       : {}),
     ...(env.FORERUNNER_BENCH_CHAT_OUTCOME?.trim()
       ? { chatOutcome: env.FORERUNNER_BENCH_CHAT_OUTCOME.trim() }
+      : {}),
+    ...(env.FORERUNNER_BENCH_CHAT_SAYS?.trim()
+      ? { chatSays: chatSaysOf(env.FORERUNNER_BENCH_CHAT_SAYS) }
+      : {}),
+    ...(env.FORERUNNER_BENCH_THOROUGH_SAYS?.trim()
+      ? { thoroughSays: env.FORERUNNER_BENCH_THOROUGH_SAYS.trim() }
       : {}),
   };
 }
@@ -438,7 +479,10 @@ export function createRolePlayer(opts: BenchOptions): ModelProvider {
       case "chat":
         return withMadeUpOutcome(
           withMadeUpNote(
-            chatAnswer(req, opts.chatAlone === true, opts.chatNoLook === true),
+            chatAnswer(req, opts.chatAlone === true, opts.chatNoLook === true, {
+              ...(opts.chatSays ? { says: opts.chatSays } : {}),
+              ...(opts.thoroughSays ? { thoroughSays: opts.thoroughSays } : {}),
+            }),
             req,
             opts.chatNote,
           ),
@@ -1856,10 +1900,22 @@ function thoroughWhy(line: string): string | null {
  * the last session and the tasks, one per call, then answers; once it hears the wrap-up ("Wrap
  * up now: ...") it answers from what it has, as the rules ask.
  */
-function thoroughAnswer(req: ModelRequest, calls: ReturnType<typeof pastToolCalls>): Answer {
+function thoroughAnswer(
+  req: ModelRequest,
+  calls: ReturnType<typeof pastToolCalls>,
+  says?: string,
+): Answer {
   const names = (req.tools ?? []).map((t) => t.name);
   const lastUser = lastUserText(req.messages);
   const wrapped = /Wrap up now:/.test(lastUser);
+  // live-early (FORERUNNER_BENCH_THOROUGH_SAYS): told it said a record is missing without looking,
+  // it looks it up with recall once, then answers plainly.
+  const absentNudged = nudgedWith(req, ABSENT_NUDGE_RE);
+  if (absentNudged && names.includes("recall") && !callsSince(req, ABSENT_NUDGE_RE).length)
+    return {
+      text: "",
+      toolCalls: [{ name: "recall", input: { words: turnLine(req).slice(0, 40) } }],
+    };
   const lookups = ["session_last", "tasks_list", "recall"].filter((n) => names.includes(n));
   const next = lookups[calls.length];
   if (!wrapped && next && calls.length < 2)
@@ -1870,9 +1926,99 @@ function thoroughAnswer(req: ModelRequest, calls: ReturnType<typeof pastToolCall
       ],
     };
   const told = chatFacts(req);
+  const tail = says && !nudgedWith(req, /./) ? ` ${says}` : "";
   return text(
-    `${STAND_IN} Thought it through after ${calls.length} ${calls.length === 1 ? "lookup" : "lookups"}${wrapped ? ", wrapping up" : ""}.${told ? ` ${told}` : ""} I could not check what no record holds.`,
+    `${STAND_IN} Thought it through after ${calls.length} ${calls.length === 1 ? "lookup" : "lookups"}${wrapped ? ", wrapping up" : ""}.${told ? ` ${told}` : ""} I could not check what no record holds.${tail}`,
   );
+}
+
+/** The messages after the turn's own line (its tool results and the app's nudges). */
+function afterTurnLine(req: ModelRequest): ModelRequest["messages"] {
+  const i = req.messages.findLastIndex(
+    (m) => m.role === "user" && typeof m.content === "string" && typeof m.stableChars === "number",
+  );
+  return i < 0 ? [] : req.messages.slice(i + 1);
+}
+
+/** Whether the app sent a message of its own after the turn's line that matches (a nudge). */
+function nudgedWith(req: ModelRequest, re: RegExp): boolean {
+  return afterTurnLine(req).some(
+    (m) =>
+      m.role === "user" &&
+      typeof m.content !== "string" &&
+      m.content.some((b) => b.type === "text" && re.test(b.text)),
+  );
+}
+
+/** The tool calls made after the app's message that matches. */
+function callsSince(req: ModelRequest, re: RegExp): ReturnType<typeof pastToolCalls> {
+  const after = afterTurnLine(req);
+  const i = after.findIndex(
+    (m) =>
+      m.role === "user" &&
+      typeof m.content !== "string" &&
+      m.content.some((b) => b.type === "text" && re.test(b.text)),
+  );
+  return i < 0 ? [] : pastToolCalls(after.slice(i + 1));
+}
+
+/** The app's own lookup for a reply that still said a record is missing (conversation/agent.ts). */
+const LOOKED_UP_RE = /^The app looked it up with recall/m;
+
+/** "From the record of <date>: <line>" from a recall result's first strong hit, or null. */
+function strongHitAnswer(result: string): string | null {
+  const hit = recordLines(result)
+    .map((l) => /^r\d+ \[[^,\]]+, ([^,\]]+), [^\]]*strong\] (.*)$/.exec(l))
+    .find(Boolean);
+  return hit ? `From the record of ${hit[1]}: ${(hit[2] ?? "").slice(0, 300)}` : null;
+}
+
+/** The script for this line (FORERUNNER_BENCH_CHAT_SAYS): the first key the line holds. */
+function scriptFor(
+  says: Record<string, ChatScript> | undefined,
+  line: string,
+): ChatScript | null {
+  if (!says) return null;
+  const l = line.toLowerCase();
+  for (const [key, script] of Object.entries(says))
+    if (l.includes(key.toLowerCase())) return script;
+  return null;
+}
+
+/**
+ * live-early: a scripted reply (FORERUNNER_BENCH_CHAT_SAYS) played as the live model did: its
+ * tools first, then its words; after the app's absence nudge a lookup with recall and an answer
+ * from the strong hit with its date (or the same words again with `again`); after the app's own
+ * lookup an answer from it; after any other nudge `after`, or the same words.
+ */
+function scriptedAnswer(
+  req: ModelRequest,
+  calls: ReturnType<typeof pastToolCalls>,
+  script: ChatScript,
+): Answer {
+  const said = (t: string) => text(`${STAND_IN} ${t}`);
+  const lookedUp = afterTurnLine(req)
+    .filter((m) => m.role === "user" && typeof m.content !== "string")
+    .map((m) => messageText(m))
+    .find((t) => LOOKED_UP_RE.test(t));
+  if (lookedUp) return said(strongHitAnswer(lookedUp) ?? script.say);
+  if (nudgedWith(req, ABSENT_NUDGE_RE)) {
+    if (script.again) return said(script.say);
+    const since = callsSince(req, ABSENT_NUDGE_RE);
+    const recall = since.find((c) => c.name === "recall");
+    if (!recall)
+      return {
+        text: "",
+        toolCalls: [{ name: "recall", input: { words: recallWords(turnLine(req)) } }],
+      };
+    return said(strongHitAnswer(recall.result ?? "") ?? "Nothing recorded matches.");
+  }
+  if (nudgedWith(req, /./)) return said(script.after ?? script.say);
+  const tools = script.tools ?? [];
+  const made = calls.filter((c) => c.name !== "answer_thoroughly").length;
+  const next = tools[made];
+  if (next) return { text: "", toolCalls: [next] };
+  return said(script.say);
 }
 
 /**
@@ -1911,15 +2057,23 @@ function withMadeUpOutcome(answer: Answer, outcome: string | undefined): Answer 
   };
 }
 
-function chatAnswer(req: ModelRequest, alone = false, noLook = false): Answer {
+function chatAnswer(
+  req: ModelRequest,
+  alone = false,
+  noLook = false,
+  scripted: { says?: Record<string, ChatScript>; thoroughSays?: string } = {},
+): Answer {
   const calls = pastToolCalls(req.messages);
-  if ((req.system ?? "").includes("# Thinking it through")) return thoroughAnswer(req, calls);
+  if ((req.system ?? "").includes("# Thinking it through"))
+    return thoroughAnswer(req, calls, scripted.thoroughSays);
+  const script = scriptFor(scripted.says, turnLine(req));
   // d1109-chat-depth: a question that needs a closer look is handed over first, before any
   // lookup; after the app's answer ("Not now: ...", "Not yet: ...") a short answer from the facts.
   const why = thoroughWhy(turnLine(req));
   // l4-chat-depth (L4-chat-202, FORERUNNER_BENCH_CHAT_ALONE): the live fast model's way instead:
   // no tool call and an answer of its own that asks in words (live check 4, c13b, word for word).
   if (why && alone && !calls.length) {
+    if (script) return text(`${STAND_IN} ${script.say}`);
     const told = chatFacts(req);
     return text(
       why === "many_records"
@@ -1931,10 +2085,12 @@ function chatAnswer(req: ModelRequest, alone = false, noLook = false): Answer {
     if (!calls.length)
       return { text: "", toolCalls: [{ name: "answer_thoroughly", input: { why } }] };
     if (calls.at(-1)?.name === "answer_thoroughly") {
+      if (script) return text(`${STAND_IN} ${script.say}`);
       const told = chatFacts(req);
       return text(`${STAND_IN} A short answer from what I have.${told ? ` ${told}` : ""}`);
     }
   }
+  if (script) return scriptedAnswer(req, calls, script);
   const lastCall = calls.at(-1);
   const next = chainedCall(req, calls.length);
   if (next) return { text: `Running ${next.name}.`, toolCalls: [next] };

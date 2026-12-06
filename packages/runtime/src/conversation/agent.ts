@@ -22,6 +22,7 @@ import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { renderSkillsSection } from "../brief.ts";
 import { layoutSystem, volatilePreamble } from "../context/cache-layout.ts";
 import { GITHUB_FEED_LINE_RE } from "../daemon/github-feed.ts";
+import { projectBudgetWords } from "../daemon/join-preview.ts";
 import { LOCAL_BUDGET_SOURCE, SessionBudget } from "../enforcement/budget.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
@@ -75,6 +76,7 @@ import {
   claimNudge,
   claimsOf,
   LOOKING_STEP,
+  lookedUpNote,
   NOTHING_CHANGED_ASKS_REPLY,
   NOTHING_CHANGED_CARD_WAITS_REPLY,
   NOTHING_CHANGED_REPLY,
@@ -139,12 +141,13 @@ import {
   todayLine,
   workingNowBlock,
 } from "./project-facts.ts";
-import { readTools } from "./read-tools.ts";
+import { READ_TOOL_NAMES, readTools } from "./read-tools.ts";
 import {
   localDate,
   namedSources,
   RecallScope,
   type RecordSource,
+  RECALL_ORIGIN,
   STATUS_DOC_RE,
 } from "./recall.ts";
 import { stepLine } from "./recall-steps.ts";
@@ -2390,6 +2393,12 @@ export class ConversationAgent {
       events.some(
         (ev) => ev.type === "tool_call" && (ev.name === "recall" || ev.name === "recall_open"),
       );
+    // live-early (W8j-lce-caveatabsent): any read tool is a lookup for "I haven't checked …".
+    const readItUp = () =>
+      events.some(
+        (ev) =>
+          ev.type === "tool_call" && (READ_TOOL_NAMES as readonly string[]).includes(ev.name),
+      );
     // Each kind is judged by what the turn did. l4-chat-answers (L4-chat-102): "asks" (a yes asked
     // in words) stands when this turn's command read a change back, or an earlier turn's card still
     // waits (a typed yes answers that one); "absent" stands only after a lookup, or when recall was
@@ -2401,10 +2410,41 @@ export class ConversationAgent {
           ? did.changed
           : claim.kind === "asks"
             ? did.asked || did.waiting
-            : !offeredRecall || lookedItUp();
+            : !offeredRecall || lookedItUp() || (!!claim.caveat && readItUp());
+    // The closer look's caveat ("I haven't checked the files") is its rules' own (depth.ts).
     const falseClaim = (text: string): ReplyClaim | null => {
       const did = didNow();
-      return claimsOf(text).find((c) => !backed(c, did)) ?? null;
+      return claimsOf(text, { caveats: !deep }).find((c) => !backed(c, did)) ?? null;
+    };
+    // live-early (W8j-lce-footernudge): the time the guard's own steps took, for the footer, the
+    // pass row and the turn (their cost is merged into `result`).
+    let guardMs = 0;
+    // live-early (W8j-lce-absentwords): a reply that still says a record is missing after the
+    // nudge gets the app's own lookup with the person's words (the recall tool of the pass, its
+    // result in the data envelope), and one more step to answer from it.
+    const lookUpInCode = async (): Promise<string | null> => {
+      const tool = last?.run.tools.get("recall");
+      if (!tool) return null;
+      const found = await tool
+        .execute(
+          { words: question },
+          {
+            runId: `${transcriptId}:lookup`,
+            sessionId,
+            agentId: agent.id,
+            humanId: human.id,
+            ...(projectId ? { projectId } : {}),
+            allowedPaths: [],
+            signal,
+          },
+        )
+        .catch(() => null);
+      if (!found || found.isError || !/, strong\] /.test(found.content)) return null;
+      return wrapUntrusted(
+        found.content,
+        found.untrusted?.source ?? "agent_output",
+        found.untrusted?.origin ?? RECALL_ORIGIN,
+      ).content;
     };
     let claimGuard: (ReplyClaim & { nudged: boolean; replaced: boolean }) | null = null;
     let claimed =
@@ -2431,6 +2471,7 @@ export class ConversationAgent {
       streamed = "";
       step(claimed.kind === "absent" ? LOOKING_STEP : CHECKING_STEP, { reset: true });
       let next: ReplyClaim | null = null;
+      const guardStarted = clock.now();
       if (nudged) {
         const before = result;
         const again = await this.deps.hooksDriver.run({
@@ -2455,13 +2496,40 @@ export class ConversationAgent {
         } else {
           const still = falseClaim(again.finalText);
           if (!still) replaced = false;
-          else if (nudgedKinds.has(still.kind)) replaced = still.kind !== "absent";
-          else {
+          else if (nudgedKinds.has(still.kind)) {
+            replaced = still.kind !== "absent";
+            // live-early (W8j-lce-absentwords): still "not there" after the nudge: the app looks
+            // it up itself with the person's words and the model answers from what it found.
+            const callsLeft = last.maxTurns - result.modelCalls;
+            if (still.kind === "absent" && callsLeft > 0 && !signal.aborted) {
+              const looked = await lookUpInCode();
+              if (looked) {
+                const fromRecords = await this.deps.hooksDriver.run({
+                  ...last.run,
+                  messages: [
+                    ...result.messages,
+                    { role: "user", content: [{ type: "text", text: lookedUpNote(looked) }] },
+                  ],
+                  maxTurns: callsLeft,
+                  onEvent: (ev) => onEvent(ev, false),
+                });
+                const kept = result;
+                result = mergedRuns(result, fromRecords);
+                if (
+                  fromRecords.outcome !== "completed" ||
+                  fromRecords.stopReason === "max_tokens" ||
+                  !fromRecords.finalText.trim()
+                )
+                  result = { ...result, finalText: kept.finalText, stopReason: kept.stopReason };
+              }
+            }
+          } else {
             replaced = false;
             next = still;
           }
         }
       }
+      guardMs += clock.now() - guardStarted;
       claimGuard = { ...claimed, nudged, replaced };
       this.logger.warn("chat reply claimed what no command did", {
         transcriptId,
@@ -2488,28 +2556,32 @@ export class ConversationAgent {
       durationMs: number;
       costUsdMicro: number;
     }[] = [];
+    // live-early (W8j-lce-footernudge): the pass that answered carries the guard's steps, in
+    // seconds and in CHF (`result` is that pass merged with them).
     if (quick)
       passes.push({
         depth: "quick",
         model,
         effort,
-        durationMs: wholeMs(quick.result.durationMs) ?? 0,
-        costUsdMicro: quick.result.costUsdMicro,
+        durationMs: wholeMs(quick.result.durationMs + (deep ? 0 : guardMs)) ?? 0,
+        costUsdMicro: (!deep && result ? result : quick.result).costUsdMicro,
       });
+    const deepMs = deep ? deep.durationMs + guardMs : 0;
+    const deepCost = deep ? (result ?? deep.result).costUsdMicro : 0;
     if (deep)
       passes.push({
         depth: deep.route.rung,
         model: deep.route.model,
         effort: deep.route.effort,
-        durationMs: wholeMs(deep.durationMs) ?? 0,
-        costUsdMicro: (result ?? deep.result).costUsdMicro,
+        durationMs: wholeMs(deepMs) ?? 0,
+        costUsdMicro: deepCost,
       });
     const costUsdMicro =
       (quick && !deep ? (result?.costUsdMicro ?? 0) : (quick?.result.costUsdMicro ?? 0)) +
-      (deep ? (result?.costUsdMicro ?? deep.result.costUsdMicro) : 0) +
+      deepCost +
       // d1109-selftasks-chat: the task check fix_tasks made in this turn.
       fixCost;
-    const durationMs = (quick ? quick.result.durationMs : 0) + (deep ? deep.durationMs : 0);
+    const durationMs = (quick ? quick.result.durationMs : 0) + (deep ? deepMs : guardMs);
     // A reply cut off at max_tokens ends at its last complete sentence, spoken or typed, and
     // the turn is recorded as truncated (never as a completed answer).
     const truncated =
@@ -2730,8 +2802,8 @@ export class ConversationAgent {
           ? footerWords({
               tier: deep.route.tier,
               sameModel: deep.route.sameModel,
-              durationMs: deep.durationMs,
-              costUsdMicro: deep.result.costUsdMicro,
+              durationMs: deepMs,
+              costUsdMicro: deepCost,
               chfPerUsd: chf,
               subscription: credential?.kind === "subscription",
             })
@@ -2831,8 +2903,8 @@ export class ConversationAgent {
               footerFacts: {
                 tier: deep.route.tier,
                 sameModel: deep.route.sameModel,
-                durationMs: wholeMs(deep.durationMs),
-                costUsdMicro: deep.result.costUsdMicro,
+                durationMs: wholeMs(deepMs),
+                costUsdMicro: deepCost,
                 subscription: credential?.kind === "subscription",
               },
             }
@@ -3397,6 +3469,9 @@ export class ConversationAgent {
               /^Research reads:\s*/,
               "",
             ),
+            // live-early (W8j-lce-budgetrecord): the project's budget as stored, so "what did you
+            // set the budget to?" is answered from what is set, never from an earlier reply.
+            "Project budget": projectBudgetWords(project, chf),
           }
         : {}),
     });
