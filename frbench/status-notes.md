@@ -1494,3 +1494,9 @@ Plan backup pushed 9bf3344f (check-in 141).
 - (3) live-early waits for the stop fix merge.
 - Usage: no newer rate-limit event since 11% at 12:59. backup-153 pushed 415c7058.
 - 15:06: dashboard v307. Check-in 155 at 15:47 (trig_01QX6JbQdVzXwye9Yu9bEbJo).
+
+## 15:48 UTC (check-in 155)
+- (1) The sc10 fix wf_cd7781e3-0f8 is still in fix:sc10. testenv plans.ts is now changed (the fix is in, not committed). Its pnpm check has waited about 38 min for heavy.lock (flock -w 2400).
+- (2) The stop fix wf_be90143c-5ea, fix:firstfail, is in validation: Playwright holds heavy.lock (about 10 min). Not committed yet; step 1 (09c903df) is.
+- Usage 16% (seven-day) at 15:33. backup-154 pushed 8eda6376.
+- 15:48: dashboard v308. Check-in 156 at 16:28 (trig_01XkBVNX1kzSEr1j7syQCefD).
