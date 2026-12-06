@@ -563,7 +563,6 @@ export interface ExecutorSkillsPort {
   notHere?(names: readonly string[]): string;
 }
 
-/** A specialist in a person's words: "the tester", "the data analyst". */
 /**
  * A specialist in a skills line, as the session log and the cards name it ("the writer" for
  * writer-marketing; skills-agents W8j-skrv-labelcase: one form everywhere, `specialistLabel`).
