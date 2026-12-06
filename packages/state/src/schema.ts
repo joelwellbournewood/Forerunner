@@ -251,6 +251,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         "The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own.",
         { default: 0 },
       ),
+      json(
+        "skills",
+        "The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts.",
+        { nullable: true },
+      ),
     ],
     indexes: [
       { columns: ["project_id", "status"] },

@@ -165,6 +165,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     branch: null,
     reason: "",
     claimed_device: null,
+    skills: null,
     ...overrides,
   };
 }

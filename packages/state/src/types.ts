@@ -300,6 +300,11 @@ export interface TaskRow extends BaseRow {
   claimed_device: string | null;
   /** The task's budget as the person set it, in micro-CHF: the stored value (migration 0012). */
   budget_chf_micro: number;
+  /**
+   * The skills the project manager named for the task (migration 0014, SK-27): null for every
+   * skill on for its specialist, [] for none, a list for those names.
+   */
+  skills: string[] | null;
 }
 export type NewTask = New<TaskRow, "project_id" | "title">;
 

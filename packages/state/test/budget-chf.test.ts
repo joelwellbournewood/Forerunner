@@ -105,7 +105,7 @@ describe("w8j-chf-budgets, wave 8", () => {
       await task("t2", 0);
       await task("t3", 1_875_001);
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [12, 13], version: 13 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [12, 13, 14], version: 14 });
       const read = async () => ({
         projects: await db.query(
           `SELECT "id", "budget_usd_micro", "budget_chf_micro", "version", "updated_at" FROM "project" ORDER BY "id"`,
@@ -347,7 +347,7 @@ describe("w8j-start-truth, wave 8: a session's cap is the CHF set (migration 001
       // s2: a conversation's session, no cap.
       await session("s2", 0);
       await session("s3", 1_875_001);
-      expect(await migrate(db, { clock })).toEqual({ applied: [13], version: 13 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [13, 14], version: 14 });
       const read = () =>
         db.query(
           `SELECT "id", "budget_cap_usd_micro", "budget_cap_chf_micro", "version", "updated_at" FROM "session" ORDER BY "id"`,
