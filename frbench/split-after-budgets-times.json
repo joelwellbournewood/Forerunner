@@ -1,0 +1,584 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-budgets.test.ts",
+  "duration": 29087.609112,
+  "collectDuration": 8519.191406,
+  "setupDuration": 191.27452999999997,
+  "environmentLoad": 0.09772800000000359,
+  "prepareDuration": 3.966241000000011,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: a budget stop is a clean pause (budget-stop, ADR 0112)",
+    "duration": 741.8931709999997,
+    "startTime": 1796580222926,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a budget stop is a clean pause (budget-stop, ADR 0112) > a task whose budget is a few times its run's reserve hears the wrap-up and pauses: its words say so, no critic reviews it, its report is kept",
+      "duration": 572.3897149999993,
+      "startTime": 1796580223094,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a session ended at this month's cap names it (review of budget-stop)",
+    "duration": 440.10898500000076,
+    "startTime": 1796580223669,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a session ended at this month's cap names it (review of budget-stop) > the session page, its result, its log and the Inbox Update say this month's cap, not the session's budget",
+      "duration": 361.9953569999998,
+      "startTime": 1796580223744,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a paused task keeps its work and continues from it (budget-resume, ADR 0112 amended)",
+    "duration": 3373.099354,
+    "startTime": 1796580224109,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a paused task keeps its work and continues from it (budget-resume, ADR 0112 amended) > the pause is a commit on the task's branch (nothing pushed); Continue (CHF N more) starts a session at once whose brief starts where it stopped; after main moved the run goes on from the branch, is reviewed once and files no new card",
+      "duration": 2015.2968980000005,
+      "startTime": 1796580224288,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a paused task keeps its work and continues from it (budget-resume, ADR 0112 amended) > with 'Push unfinished work to GitHub' on (Settings), a pause pushes its branch; Cancel names the stuck task, sets the work aside and deletes the branch there; Undo brings the work back",
+      "duration": 1170.4762769999998,
+      "startTime": 1796580226304,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l3-money-engine, run L3",
+    "duration": 1567.5303379999987,
+    "startTime": 1796580227482,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l3-money-engine, run L3 > L3-run-5: a call Stop now cuts off is booked once: the task, the session, Costs and the month say one figure, also after a restart",
+      "duration": 480.4275539999999,
+      "startTime": 1796580227482,
+      "state": "pass"
+     },
+     {
+      "name": "l3-money-engine, run L3 > L3-run-2: the session page's Details set the work against the plan's figure the person saw, after the critic sent the task back once",
+      "duration": 712.3693240000011,
+      "startTime": 1796580227962,
+      "state": "pass"
+     },
+     {
+      "name": "l3-money-engine, run L3 > L3-run-8: a session whose only task asked the person questions says the work waits for their answers",
+      "duration": 374.550838000001,
+      "startTime": 1796580228675,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l3-money-screens, run L3",
+    "duration": 1038.8152259999988,
+    "startTime": 1796580229049,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l3-money-screens, run L3 > L3-run-3: while the second run works after a review, the row's spent, actual and the ledger agree and its budget line is 'of CHF 0.20 budget'; that run's 'This run may spend' stays within what is left",
+      "duration": 623.0357560000011,
+      "startTime": 1796580229049,
+      "state": "pass"
+     },
+     {
+      "name": "l3-money-screens, run L3 > L3-run-4: each booked call moves the task's spend and its run's cost on the routes the drawer's re-read key follows, and never the task's version",
+      "duration": 415.5888649999997,
+      "startTime": 1796580229673,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-money-pause, run L4",
+    "duration": 3442.6402850000013,
+    "startTime": 1796580230088,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-money-pause, run L4 > L4-money-102: POST /sessions: the task after a larger one runs with what its wrap-up left; no session, row or line says the budget is used",
+      "duration": 708.9128460000011,
+      "startTime": 1796580230088,
+      "state": "pass"
+     },
+     {
+      "name": "l4-money-pause, run L4 > L4-money-103: under a project budget of CHF 0.06 the session's log through the client names what is left of it as the run's figure, and nothing passes the budget",
+      "duration": 469.05007599999954,
+      "startTime": 1796580230797,
+      "state": "pass"
+     },
+     {
+      "name": "l4-money-pause, run L4 > L4-money-103 (review): with its review's room kept inside the project's budget, the run's start line through the client is whole, every figure in it",
+      "duration": 584.0437980000024,
+      "startTime": 1796580231266,
+      "state": "pass"
+     },
+     {
+      "name": "l4-money-pause, run L4 > L4-money-112: a task sent back once and then accepted over its estimate: the session review's line says what it noted, never 'sent back'",
+      "duration": 750.2230870000021,
+      "startTime": 1796580231850,
+      "state": "pass"
+     },
+     {
+      "name": "l4-money-pause, run L4 > L4-github-110: Approve and start on a plan of two tasks, the second waiting on the first: the session's Details state its size once, as its promise, and the brief it used is never a note 'for the next session'",
+      "duration": 777.4245439999977,
+      "startTime": 1796580232601,
+      "state": "pass"
+     },
+     {
+      "name": "l4-money-pause, run L4 > L4-money-109: GET /settings: the project's review reserve row says it is kept for the critic's reviews",
+      "duration": 103.80483900000036,
+      "startTime": 1796580233379,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-l4-leftovers, wave 8: a pause at the project's budget is said one way, true to what was spent (L4i-left-28)",
+    "duration": 412.4490769999975,
+    "startTime": 1796580233531,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-l4-leftovers, wave 8: a pause at the project's budget is said one way, true to what was spent (L4i-left-28) > a run that went past the budget: the result, the badge, the task rows, the Sessions row, the card and the log say 'at' it",
+      "duration": 412.32513299999846,
+      "startTime": 1796580233531,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)",
+    "duration": 666.1382080000003,
+    "startTime": 1796580233943,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate) > FORERUNNER_CHF_PER_USD=1.25: the card's rows and total as the card shows them (GET /inbox) and Approve and start's start line (GET /sessions/:id/events) say one CHF figure",
+      "duration": 666.0084180000013,
+      "startTime": 1796580233943,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget)",
+    "duration": 108.54058900000018,
+    "startTime": 1796580234610,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget) > FORERUNNER_CHF_PER_USD=1.25, a project with no budget: GET /projects/:id carries the rate; New task's CHF 1 is stored as USD 0.80 and read back as CHF 1.00, and Edit's CHF 2 as USD 1.60",
+      "duration": 108.42713100000037,
+      "startTime": 1796580234610,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown)",
+    "duration": 200.13109899999836,
+    "startTime": 1796580234718,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown) > FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and GET /projects/:id/start-check say CHF 150.00, also after a restart",
+      "duration": 194.5204870000016,
+      "startTime": 1796580234718,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend)",
+    "duration": 147.08172600000034,
+    "startTime": 1796580234919,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend) > PUT /tasks/:id with the drawer's body and no budgetUsdMicro, the daemon at 1.25: the planner's USD 1.50 stays, and the line says the title only",
+      "duration": 146.94304499999998,
+      "startTime": 1796580234919,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)",
+    "duration": 446.15400299999965,
+    "startTime": 1796580235066,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate) > a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and the start check say CHF 150.00, enforced at USD 120, also after another restart",
+      "duration": 271.1901319999997,
+      "startTime": 1796580235066,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate) > a cap the person set (CHF 100 at 0.80, lowered: no device needed) stays CHF 100.00 when the store is opened at 1.25 (W8i-chf-anchor: its USD at the day's rate)",
+      "duration": 169.2182619999985,
+      "startTime": 1796580235337,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-tests-carried, wave 8: a session interrupted with nothing spent names no money after the restart (W8e-left-75)",
+    "duration": 253.47593499999857,
+    "startTime": 1796580235512,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-tests-carried, wave 8: a session interrupted with nothing spent names no money after the restart (W8e-left-75) > composed twice: 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.', the end line and the row with no CHF",
+      "duration": 250.08625799999936,
+      "startTime": 1796580235512,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' item whole (W8e-left-66)",
+    "duration": 151.4291090000006,
+    "startTime": 1796580235765,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' item whole (W8e-left-66) > a 300-character item whole; a 700-character one at its last whole sentence within 400, never inside a word",
+      "duration": 151.27463100000023,
+      "startTime": 1796580235766,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling)",
+    "duration": 2103.4571990000004,
+    "startTime": 1796580235917,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling) > a store whose default was made at 1.25, started with no rate set (0.80): Settings, GET /me and the start check say CHF 150.00, enforced at USD 187.50, also after another restart",
+      "duration": 298.48427300000185,
+      "startTime": 1796580235917,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling) > a cap the person set (CHF 100 at 0.80), then the rate changed to 1.25 and 0.70: Settings, GET /me and the start check all say CHF 100.00, its USD at the day's rate (W8i-chf-anchor)",
+      "duration": 302.9960319999991,
+      "startTime": 1796580236215,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling) > the default lowered as the person lowers it (CHF 1.60 at 0.80, where start-gate's cases once set USD 2.00 alone), then started at another rate: every screen says CHF 1.60, its USD at the day's rate (W8i-chf-anchor)",
+      "duration": 224.68810699999813,
+      "startTime": 1796580236519,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling) > an old store's default (no mark: made before this version), started at 0.70: Settings, GET /me and the start check say CHF 150.00, its USD at the day's rate, also after another restart (W8i-chf-anchor)",
+      "duration": 309.013761000002,
+      "startTime": 1796580236743,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling) > the person sets the cap back to CHF 150 at the rate the default was stored at (CHF 100, then CHF 150, at 0.80); started at 0.70 every screen says CHF 150.00 (W8i-chf-anchor)",
+      "duration": 292.22912799999904,
+      "startTime": 1796580237052,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling) > the Undo of a lowered cap puts CHF 150 back (USD 187.50); started at 0.70 every screen says CHF 150.00, also when the store kept the mark through the change (an earlier version's) (W8i-chf-anchor)",
+      "duration": 657.6178689999979,
+      "startTime": 1796580237345,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor)",
+    "duration": 2808.8009850000017,
+    "startTime": 1796580238020,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor) > a cap set at CHF 100.00 at 0.80, started at 1.25 and at 0.70: every screen says CHF 100.00, the spend it allows is CHF 100.00, and a start that would pass it in CHF is refused",
+      "duration": 393.79599099999905,
+      "startTime": 1796580238021,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor) > the default CHF 150.00, made at 0.80, started at 1.25 and at 0.70: every screen says CHF 150.00 and its USD follows the day's rate",
+      "duration": 319.84579900000244,
+      "startTime": 1796580238414,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor) > an old store's caps read the same way after the upgrade: an earlier version's default mark, a cap it stored with its CHF figure, and a cap with no CHF figure (kept once at the upgrade's rate)",
+      "duration": 1226.3909359999998,
+      "startTime": 1796580238734,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor) > the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent at 0.80, started at 1.25: GET /me {USD 80, CHF 100}, CHF 70.00 left, and the same refusal the fake gives",
+      "duration": 230.23807099999976,
+      "startTime": 1796580239961,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor) > a project's session budget set at CHF 8.00 at 0.80, started at 1.25: the Start dialog and the session both say CHF 8.00, its USD at the day's rate",
+      "duration": 607.5539900000003,
+      "startTime": 1796580240191,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault)",
+    "duration": 1628.9162170000018,
+    "startTime": 1796580240829,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault) > at 0.70: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate",
+      "duration": 519.6142470000013,
+      "startTime": 1796580240829,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault) > at 0.80: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate",
+      "duration": 506.9727410000014,
+      "startTime": 1796580241349,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault) > at 1.25: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate",
+      "duration": 566.1995519999982,
+      "startTime": 1796580241856,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut)",
+    "duration": 665.9905609999987,
+    "startTime": 1796580242458,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut) > GET /inbox: the paused task's card says how many replies were cut and what they cost, before what it left",
+      "duration": 517.479073999999,
+      "startTime": 1796580242458,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut) > GET /inbox: a run that wrote its note names the cut under 'Where it stopped', after the note",
+      "duration": 148.11245899999994,
+      "startTime": 1796580242976,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate",
+    "duration": 1951.389325,
+    "startTime": 1796580243124,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate > CHF 20.00 for the project, CHF 2.00 for a task (New task) and CHF 8.00 per session, set at 0.80; the daemon started again at 1.25, 0.70 and 0.80: Settings, the project page and card, the task row and the start check say CHF 20.00, 2.00 and 8.00, and the caps enforced are those CHF at the day's rate",
+      "duration": 590.4539719999993,
+      "startTime": 1796580243125,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate > FORERUNNER_CHF_PER_USD=1.25: the drawer's Edit sends the CHF typed; the line says it, Undo puts back the CHF it had, and the chat's task.update with budget_chf_micro keeps the CHF said",
+      "duration": 155.60378199999832,
+      "startTime": 1796580243715,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate > an old store (before migration 0012: the project budget CHF 20.00 set with its CHF pair, another project's budget and a task's in USD alone) upgraded at 0.80 shows what it showed, and the CHF holds at 1.25 and 0.70",
+      "duration": 544.3744200000001,
+      "startTime": 1796580243871,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate > a session at 1.25 under a project budget of CHF 0.06 set at 0.80 stops at CHF 0.06: nothing past it is spent, the result says CHF 0.06, and the caps hook holds USD 0.048",
+      "duration": 649.7729550000004,
+      "startTime": 1796580244415,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set",
+    "duration": 360.7400340000022,
+    "startTime": 1796580245076,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set > CHF 160 a month set at 0.70 reads CHF 160 at 1.25, 0.80 and 0.70 in Settings, with its USD at each day's rate",
+      "duration": 357.8370539999996,
+      "startTime": 1796580245076,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance)",
+    "duration": 350.0895610000007,
+    "startTime": 1796580245437,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance) > CHF 160 a month typed at the setup question at 0.80 reads CHF 160 in Settings at 1.25, 0.70 and 0.80",
+      "duration": 348.0685740000008,
+      "startTime": 1796580245437,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the CHF set",
+    "duration": 409.1379450000022,
+    "startTime": 1796580245787,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the CHF set > the calibration's CHF 8.00 set at 0.80 reads CHF 8.00 at 1.25, 0.70 and 0.80, and the run's cap is its USD at each day's rate",
+      "duration": 406.67043099999864,
+      "startTime": 1796580245787,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set",
+    "duration": 398.75748900000326,
+    "startTime": 1796580246196,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set > the calibration's CHF 6.00, the handover test's CHF 4.00 and the allowance's CHF 160 set in an earlier version at 0.80 read CHF 6.00, 4.00 and 160 at 1.25 and 0.70, and the run caps are those CHF at each day's rate",
+      "duration": 394.855435999998,
+      "startTime": 1796580246196,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)",
+    "duration": 3949.758300999998,
+    "startTime": 1796580246595,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap) > POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at 1.25: the session runs on CHF 8.00 (USD 6400000); its page and its meter say CHF 8.00, also after a restart at 0.7",
+      "duration": 859.777060999997,
+      "startTime": 1796580246595,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap) > POST /sessions with budgetChfMicro (CHF 8.00) kept at 0.80 for the reset and started at 0.7: the session runs on CHF 8.00 (USD 11428571); its page and its meter say CHF 8.00, also after a restart at 1.25",
+      "duration": 926.1832060000015,
+      "startTime": 1796580247455,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap) > a Start an earlier version kept with USD 10.00 only is read at 0.80 (CHF 8.00) and runs on CHF 8.00 at 1.25 (USD 6.40)",
+      "duration": 647.5786439999938,
+      "startTime": 1796580248381,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap) > a session started at 0.80 with CHF 8.00 that ended to wait: after a restart at 1.25 its page, Continue's figure and the session that goes on at the reset all hold CHF 8.00",
+      "duration": 909.5052209999994,
+      "startTime": 1796580249029,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap) > GET start-check with budgetChfMicro (CHF 8.00) at 1.25: the session budget is CHF 8.00 (USD 6400000), and a task larger than the work of the CHF 5.00 default (USD 4000000) runs in it",
+      "duration": 278.88794100000086,
+      "startTime": 1796580249939,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap) > GET start-check with budgetChfMicro (CHF 8.00) at 0.7: the session budget is CHF 8.00 (USD 11428571), and a task larger than the work of the CHF 5.00 default (USD 7142857) runs in it",
+      "duration": 270.06359800000064,
+      "startTime": 1796580250218,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)",
+    "duration": 570.2734950000013,
+    "startTime": 1796580250545,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults) > GET /settings, the calibration's run and the handover's run say CHF 8.00 and CHF 4.00 at 0.70, 0.80 and 1.25",
+      "duration": 563.623676999996,
+      "startTime": 1796580250545,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-plain-words, wave 8: the monthly cap's card says Approve and Reject (W8i-mb-capbuttons)",
+    "duration": 223.57221299999946,
+    "startTime": 1796580251115,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-plain-words, wave 8: the monthly cap's card says Approve and Reject (W8i-mb-capbuttons) > POST /commands/execute budget.set month: the Inbox card's buttons are Approve and Reject with their lines; Approve raises the cap, Reject changes nothing",
+      "duration": 223.2546599999987,
+      "startTime": 1796580251115,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault)",
+    "duration": 215.46084800000244,
+    "startTime": 1796580251339,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault) > FORERUNNER_CHF_PER_USD=1.25: GET /settings/plan-allowance says CHF 40.00 (USD 32), the plan share is worked out on it, also after a restart",
+      "duration": 212.06742099999974,
+      "startTime": 1796580251339,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines)",
+    "duration": 457.79511400000047,
+    "startTime": 1796580251555,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines) > a session booked at 1.25, read at 1.25 and after a restart at 0.70: every figure of what it spent says the same CHF",
+      "duration": 454.2745070000019,
+      "startTime": 1796580251555,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

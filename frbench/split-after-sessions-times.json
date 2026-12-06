@@ -1,0 +1,688 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-sessions.test.ts",
+  "duration": 35814.92750400001,
+  "collectDuration": 8663.440501,
+  "setupDuration": 310.571707,
+  "environmentLoad": 0.0823390000000046,
+  "prepareDuration": 3.8543510000000083,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: a task a session is running",
+    "duration": 1272.5414259999998,
+    "startTime": 1796580038169,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a task a session is running > Cancel on the running task: that task's run stops and the session goes on with the next (U-039)",
+      "duration": 668.5916980000002,
+      "startTime": 1796580038170,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task a session is running > Start while a session runs: each waiting start says how many wait before it; none is replaced (U-043)",
+      "duration": 258.9348009999994,
+      "startTime": 1796580038839,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task a session is running > Stop on the running task: the row says Running with the agent's name; Stop ends that run and it is Paused by you (design §3.5)",
+      "duration": 343.94404100000065,
+      "startTime": 1796580039098,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a start waiting behind a session runs when it ends (wave 1-2 handoff)",
+    "duration": 307.1537989999997,
+    "startTime": 1796580039442,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a start waiting behind a session runs when it ends (wave 1-2 handoff) > 'Starts after the current session' is true at once: the waiting start begins when the running one ends, with no scheduler tick",
+      "duration": 238.23624999999993,
+      "startTime": 1796580039509,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: the Tasks tab's Stop while a session goes on",
+    "duration": 508.04671099999905,
+    "startTime": 1796580039749,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: the Tasks tab's Stop while a session goes on > a task the person stopped is Paused by you, not 'needs your decision': the result and the Inbox do not echo the click (design §2, §5.11)",
+      "duration": 425.9690609999998,
+      "startTime": 1796580039825,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: Stop all and the chat's stop while a task runs",
+    "duration": 778.7856489999995,
+    "startTime": 1796580040257,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Stop all and the chat's stop while a task runs > the header's Stop all is the person's Stop all, not an error: the session, its task, its log and its result say so (design §4.9)",
+      "duration": 403.881668,
+      "startTime": 1796580040257,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: Stop all and the chat's stop while a task runs > 'stop' in the chat is Stop now of the running session: 'Stopped by you', nothing frozen (design §3.9, §4.9)",
+      "duration": 374.7847789999996,
+      "startTime": 1796580040661,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: Continue where it stopped starts only what Stop all stopped (phase E, screens, later #60)",
+    "duration": 1332.970147,
+    "startTime": 1796580041036,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Continue where it stopped starts only what Stop all stopped (phase E, screens, later #60) > POST /kill/resume names the projects whose sessions Stop all ended, in this process and after a restart",
+      "duration": 462.1251890000003,
+      "startTime": 1796580041036,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: Continue where it stopped starts only what Stop all stopped (phase E, screens, later #60) > a Stop all said in the chat is remembered as the header's: after a restart, POST /kill/resume names the project it stopped (answers + screens, later #60)",
+      "duration": 361.56345800000054,
+      "startTime": 1796580041498,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: Continue where it stopped starts only what Stop all stopped (phase E, screens, later #60) > a session the person undid is not started again: POST /kill/resume names only what Stop all stopped (review of later #60)",
+      "duration": 509.0740559999995,
+      "startTime": 1796580041860,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a start on a project with nothing to run while another project's session runs (phase E, screens, later #38)",
+    "duration": 310.387533000001,
+    "startTime": 1796580042369,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a start on a project with nothing to run while another project's session runs (phase E, screens, later #38) > POST /sessions, the Start dialog and the chat refuse it in the start check's words; no session is queued for it",
+      "duration": 228.8661979999997,
+      "startTime": 1796580042447,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: what the bench walks (phase E, bench)",
+    "duration": 781.5157680000011,
+    "startTime": 1796580042680,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: what the bench walks (phase E, bench) > sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's figure and the total the desktop's card says",
+      "duration": 48.96956300000056,
+      "startTime": 1796580042756,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: what the bench walks (phase E, bench) > Change the plan with the stand-in: the new plan card shows the change the person typed",
+      "duration": 75.42349699999977,
+      "startTime": 1796580042805,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: what the bench walks (phase E, bench) > a session Approve and start began: Working now while it runs, then 'Ended: 1 task needs you', the files it changed, and the plan and its record among the decisions (rule 3)",
+      "duration": 578.7995809999993,
+      "startTime": 1796580042881,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: Cancel in the first moment of 'Being reviewed' (stops, L-8)",
+    "duration": 444.9535169999999,
+    "startTime": 1796580043461,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Cancel in the first moment of 'Being reviewed' (stops, L-8) > the review stops at once: no critic call after the Cancel, its files leave the folder, the line is true",
+      "duration": 444.8454729999994,
+      "startTime": 1796580043461,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: 'Skip the … task' in Chat cancels it (stops, L-10)",
+    "duration": 286.6555609999996,
+    "startTime": 1796580043906,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: 'Skip the … task' in Chat cancels it (stops, L-10) > read back as a cancel; Yes cancels it with the line the row's Cancel gives",
+      "duration": 286.5223299999998,
+      "startTime": 1796580043906,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: Cancel promises a removal only while a review goes on (stops, L-7)",
+    "duration": 898.2660670000005,
+    "startTime": 1796580044193,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Cancel promises a removal only while a review goes on (stops, L-7) > a task being reviewed says whether its review goes on here; the chat's read-back and the line follow it",
+      "duration": 393.5489129999987,
+      "startTime": 1796580044193,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: Cancel promises a removal only while a review goes on (stops, L-7) > a task with a pull request: the chat's read-back says its pull request stays open, as the Yes line and the row's Cancel do",
+      "duration": 504.53413100000034,
+      "startTime": 1796580044587,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02)",
+    "duration": 1691.1829500000003,
+    "startTime": 1796580045091,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02) > (a) the creation's Undo while the plan from the brief is being drafted: the plan is never filed for the removed project, also after a restart",
+      "duration": 294.30653600000005,
+      "startTime": 1796580045091,
+      "state": "pass"
+     },
+     {
+      "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02) > (b) POST /sessions on a removed project is refused in one sentence before any session row, also after a restart; the chat's start says the same",
+      "duration": 333.58423200000107,
+      "startTime": 1796580045386,
+      "state": "pass"
+     },
+     {
+      "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02) > (c) a removed project's kept credential wait: the wake starts nothing of it and drops the wait from the key, after a restart",
+      "duration": 320.09254800000053,
+      "startTime": 1796580045719,
+      "state": "pass"
+     },
+     {
+      "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02) > (d) a removed project's handover schedule goes at the next tick, and a start from any trigger (its handover job, a credential's return) is refused with no session row, also after a restart",
+      "duration": 204.6125319999992,
+      "startTime": 1796580046040,
+      "state": "pass"
+     },
+     {
+      "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02) > (e) the creation's Undo while a session of that project runs is refused with its sentence and changes nothing; once it ended, the Undo goes through",
+      "duration": 408.5196189999988,
+      "startTime": 1796580046244,
+      "state": "pass"
+     },
+     {
+      "name": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02) > (e, stopping after its task) the creation's Undo while a session of that project stops after its task says so; stopped now, the Undo goes through (review of fix/w15-tail)",
+      "duration": 129.48439399999916,
+      "startTime": 1796580046653,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-oversize-start, run C",
+    "duration": 1076.5479410000007,
+    "startTime": 1796580046783,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-oversize-start, run C > the only ready task is larger than the work budget: the check warns and is not blocked, POST /sessions starts a session that takes it and says so once",
+      "duration": 382.8824400000012,
+      "startTime": 1796580046783,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-oversize-start, run C > with two tasks that fit first, the warning says what they leave; a second larger task comes after it",
+      "duration": 117.42813999999998,
+      "startTime": 1796580047166,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-oversize-start, run C > OS-5: GET /inbox: the plan card notes a task above the project's session work budget; a task that fits has none",
+      "duration": 107.36885900000198,
+      "startTime": 1796580047283,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-oversize-start, run C > OS-6: 'start a session' in the chat reads the warning back with its question, and Yes starts the session (never refused)",
+      "duration": 468.5595859999994,
+      "startTime": 1796580047390,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-sessions, run C",
+    "duration": 4087.4053970000023,
+    "startTime": 1796580047859,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-sessions, run C > SL-4, SL-8, SL-10: the list of a project's sessions, newest first, a page at a time, the same after a restart",
+      "duration": 1319.5244539999985,
+      "startTime": 1796580047859,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-sessions, run C > SL-5: one figure per session, the ledger's as booked, read when shown: a rate change, a late booking and a restart change no screen apart",
+      "duration": 537.2388869999995,
+      "startTime": 1796580049179,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-sessions, run C > SL-9: the session page lists the tasks it worked on, what each did there and what it is now, each with its CHF from the ledger",
+      "duration": 1055.8159070000002,
+      "startTime": 1796580049716,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-sessions, run C > SL-10: a planning call that failed reads the words the project page showed, after a restart too; it lists no tasks",
+      "duration": 183.2941979999996,
+      "startTime": 1796580050772,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-sessions, run C > SL-11: how a session ended and why it started, as the row and the page say it (rows seeded as the engine and older installs write them)",
+      "duration": 539.0851580000017,
+      "startTime": 1796580050955,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-sessions, run C > SL-9 while a task runs: its CHF is the ledger's for the session and the task as each model call is booked, the figure the session's spend shows",
+      "duration": 451.91216500000155,
+      "startTime": 1796580051495,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-oversize-pause, run C",
+    "duration": 1445.3185330000015,
+    "startTime": 1796580051947,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-oversize-pause, run C > OP-0: GET start-check names the task before the larger one and the one after it; POST /sessions runs them in that order, B with what the larger one leaves",
+      "duration": 925.3718990000016,
+      "startTime": 1796580051947,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-oversize-pause, run C > OP-0 continue next time: GET /inbox and the task row say the next Start takes it; GET start-check counts it; a plain POST /sessions runs it and closes its card; a pause at its own budget is not taken",
+      "duration": 519.6795069999971,
+      "startTime": 1796580052872,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-starts-engine, run C",
+    "duration": 2740.112150000001,
+    "startTime": 1796580053392,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-starts-engine, run C > C2-left-2: with only a paused task whose card asks, the start check names it and opens the Inbox",
+      "duration": 141.98124500000267,
+      "startTime": 1796580053392,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-starts-engine, run C > S-6: GET /projects/:id/start-check promises what the work budget holds: a follower it does not hold is in laterBeyond, not later",
+      "duration": 144.71400600000197,
+      "startTime": 1796580053534,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-starts-engine, run C > S-1: with quiet hours on now POST /sessions starts at once and its session says the person asked; a hands_off start is held",
+      "duration": 471.87060199999905,
+      "startTime": 1796580053679,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-starts-engine, run C > S-9: GET /inbox's Try again says what pressing it does now (no session, the project's session running, the hands-off setting on), and the answer does that",
+      "duration": 1980.9887400000007,
+      "startTime": 1796580054151,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-run-visible, run C",
+    "duration": 3262.9576799999995,
+    "startTime": 1796580056132,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-run-visible, run C > GET /running and /health.running say what a session does now, in the daemon's words, from its first task to its end",
+      "duration": 809.365810000003,
+      "startTime": 1796580056134,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-run-visible, run C > the critic's monthly check reads 'Forerunner · the critic's monthly check on known examples' with Stop now and Stop all and what it is for; Stop now stops it",
+      "duration": 2099.398817999998,
+      "startTime": 1796580056943,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-run-visible, run C > a plan being drafted is no running session: GET /running is empty and /health counts none",
+      "duration": 150.94098499999745,
+      "startTime": 1796580059043,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-run-visible, run C > a session a dead process left is ended at the start, and GET /running is empty after the restart",
+      "duration": 190.00339600000007,
+      "startTime": 1796580059194,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-run-visible, run C: a person's session waiting to go on",
+    "duration": 660.1171800000011,
+    "startTime": 1796580059395,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-run-visible, run C: a person's session waiting to go on > reads 'waiting until 11:40, then it goes on' with Cancel and no Stop, names the end of the quiet hours when later, keeps it after a restart, and is gone after Cancel",
+      "duration": 651.4402179999997,
+      "startTime": 1796580059395,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-run-visible, run C: the page of a session that ended to wait (V-5)",
+    "duration": 620.3047640000004,
+    "startTime": 1796580060055,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-run-visible, run C: the page of a session that ended to wait (V-5) > goes on: the wait with Cancel; after Cancel: stopped, with Continue and the budget left; Continue keeps a Start for the reset: starts again, with Cancel",
+      "duration": 607.9532230000004,
+      "startTime": 1796580060055,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-starts-sessions, run L4",
+    "duration": 5905.386677999999,
+    "startTime": 1796580060676,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-201: a person's Start that stopped at once to wait for a new API key is listed and counted while it waits and after a restart",
+      "duration": 883.267186000001,
+      "startTime": 1796580060676,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-202: GET /inbox's questions card says under Send answers and Go ahead without what pressing does now, and the answer does that",
+      "duration": 1304.9975319999976,
+      "startTime": 1796580061559,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-203: Make ready on a draft larger than the running session's budget says it runs at your next Start, and the session never runs it",
+      "duration": 591.0658559999938,
+      "startTime": 1796580062864,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-204: right after a raise in Settings the Start dialog's check runs the paused task, its card is closed, and the change says so",
+      "duration": 185.78977899999882,
+      "startTime": 1796580063455,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-208: while a session works, the project's line is the bar's words with the count, and nothing has ended yet",
+      "duration": 854.1753119999994,
+      "startTime": 1796580063641,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-209: a start waiting behind another project's session is one start, said on its project, and Cancel drops it",
+      "duration": 583.8768120000022,
+      "startTime": 1796580064496,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-213: a Sessions row of a session that ended on questions says what still waits once, beside what needed the person",
+      "duration": 581.295048,
+      "startTime": 1796580065080,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-sessions, run L4 > L4-money-207: once a later session of the project began, the crash Update offers no Continue, and a Continue sent after it gets only what is left",
+      "duration": 899.5715879999989,
+      "startTime": 1796580065661,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-starts-carried, run L4",
+    "duration": 3681.141266999999,
+    "startTime": 1796580066581,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-starts-carried, run L4 > L4g-left-1: with a task paused at the project's budget and no room, the Start check and chat's start say the limit and that Settings changes it",
+      "duration": 179.75785000000178,
+      "startTime": 1796580066581,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-carried, run L4 > L4g-left-1 (fixup): the Start check marks a held task's blocker and words each waiting dependency by what holds it, never 'needs your answer' without a card",
+      "duration": 244.67919500000426,
+      "startTime": 1796580066761,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-carried, run L4 > L4g-left-2: chat's read-back of Make ready on a draft larger than the running session's budget says it runs at your next Start, as the press does",
+      "duration": 624.9364210000058,
+      "startTime": 1796580067007,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-carried, run L4 > L4d-left-2: with the API key refused and no session kept, POST /sessions is refused with the Start dialog's sentence and starts nothing",
+      "duration": 278.5390950000001,
+      "startTime": 1796580067632,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-carried, run L4 > L4a-left-5: chat's start while the subscription rests is kept for its reset with its own read-back, Undo drops it, and kept again it starts once at the reset",
+      "duration": 963.3937189999997,
+      "startTime": 1796580067911,
+      "state": "pass"
+     },
+     {
+      "name": "l4-starts-carried, run L4 > L4a-left-5 (fixup): the Undo of a start kept from chat drops only that start, after a restart too, and once it ran or was cancelled the Undo is refused in words",
+      "duration": 1387.8625390000016,
+      "startTime": 1796580068874,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-l4-leftovers, wave 8: a review that waits is said one way on the session page and the Sessions row (L4i-left-31)",
+    "duration": 164.80828399999882,
+    "startTime": 1796580070262,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-l4-leftovers, wave 8: a review that waits is said one way on the session page and the Sessions row (L4i-left-31) > the badge, the counts and the end words say the review waits for room",
+      "duration": 164.53827399999864,
+      "startTime": 1796580070262,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)",
+    "duration": 254.54376500000217,
+    "startTime": 1796580070427,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40) > a session stopped for the plan's approval and one a later session continues are listed, before and after a restart",
+      "duration": 235.7443639999983,
+      "startTime": 1796580070427,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-money, wave 8: a continuation's Sessions row while it plans (W8f-left-32)",
+    "duration": 179.67358299999614,
+    "startTime": 1796580070682,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-money, wave 8: a continuation's Sessions row while it plans (W8f-left-32) > the working row says it goes on with the person's earlier session, exact text",
+      "duration": 179.40828699999838,
+      "startTime": 1796580070682,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)",
+    "duration": 111.69278800000029,
+    "startTime": 1796580070862,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73) > GET /projects/:id/sessions: no amount for the session that spent nothing; the figure for one that spent",
+      "duration": 111.50778100000025,
+      "startTime": 1796580070862,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)",
+    "duration": 169.77299800000037,
+    "startTime": 1796580070973,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74) > a session that ended on an error before any task: the Overview's Last result says it stopped on an error and its task is ready to continue, no CHF; its Sessions row names no amount",
+      "duration": 169.55359400000452,
+      "startTime": 1796580070973,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon (W8f-left-34)",
+    "duration": 471.35309899999993,
+    "startTime": 1796580071143,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon (W8f-left-34) > GET /projects/:id: 'Goes on after the session on \"Quote page\"' with Cancel, for the continuation that waits behind it; gone once it is cancelled",
+      "duration": 462.65351000000373,
+      "startTime": 1796580071143,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8i-tc-failedresult)",
+    "duration": 279.22781000000396,
+    "startTime": 1796580071615,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8i-tc-failedresult) > POST /sessions, the store fails the first read: GET /projects/:id/summary says the error, what to do and the ready line; the same after a restart",
+      "duration": 279.02042000000074,
+      "startTime": 1796580071615,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone)",
+    "duration": 550.318419999996,
+    "startTime": 1796580071894,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone) > a Start that waited for the session that did the last task: Last result says only that nothing was left to run",
+      "duration": 550.0849069999967,
+      "startTime": 1796580071894,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)",
+    "duration": 1537.1377180000054,
+    "startTime": 1796580072444,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline) > a Start that found every task done: the session page, its Sessions row and its log's end line say nothing was left to run",
+      "duration": 529.5967339999988,
+      "startTime": 1796580072444,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline) > GET start-check at 0.7 with CHF 5000000: the work budget is exactly CHF 4000000",
+      "duration": 144.13048400000116,
+      "startTime": 1796580072974,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline) > GET start-check at 0.7 with CHF 8000000: the work budget is exactly CHF 6400000",
+      "duration": 158.21957400000247,
+      "startTime": 1796580073118,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline) > GET start-check at 1.25 with CHF 5000000: the work budget is exactly CHF 4000000",
+      "duration": 227.69891199999984,
+      "startTime": 1796580073277,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline) > GET start-check at 1.25 with CHF 8000000: the work budget is exactly CHF 6400000",
+      "duration": 156.63002799999958,
+      "startTime": 1796580073505,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline) > a session an earlier version started (its started line USD only) says the CHF it was set to at every rate, after a restart",
+      "duration": 297.4516369999983,
+      "startTime": 1796580073661,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

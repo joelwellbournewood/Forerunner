@@ -1,0 +1,272 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-github-waits.test.ts",
+  "duration": 42090.66381,
+  "collectDuration": 8525.630305,
+  "setupDuration": 143.86323099999998,
+  "environmentLoad": 0.07370000000000232,
+  "prepareDuration": 3.9879099999999994,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: a task that waits for unmerged work builds on it (C-49, ADR 0106)",
+    "duration": 8450.346456,
+    "startTime": 1796580458176,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a task that waits for unmerged work builds on it (C-49, ADR 0106) > B starts from A's open pull request; B's PR targets main and names A's; B's files and review are its own",
+      "duration": 2241.8582669999996,
+      "startTime": 1796580458476,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that waits for unmerged work builds on it (C-49, ADR 0106) > a project made from a brief: after its session the Docs and Files tabs read the repository as merged, and a merge on the host shows after the next session (C-57)",
+      "duration": 5419.407384000002,
+      "startTime": 1796580460718,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that waits for unmerged work builds on it (C-49, ADR 0106) > a second project on the same repository lists only its own docs pull requests, never the first one's scaffold (L-16)",
+      "duration": 478.1449099999991,
+      "startTime": 1796580466137,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1)",
+    "duration": 1859.421456,
+    "startTime": 1796580466627,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1) > GET /projects/:id/tasks and /summary: 'Waiting for GitHub' and 'Accepted · pull request opens once GitHub answers', each with its one line and its Next line, exact text, before and after a restart; never 'Failed', an address or an error code",
+      "duration": 1831.1261779999986,
+      "startTime": 1796580466627,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-github-work, wave 8: a task another Forerunner's pull request holds reads so on GET /projects/:id/tasks (W8f-left-4)",
+    "duration": 490.66508899999826,
+    "startTime": 1796580468486,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-github-work, wave 8: a task another Forerunner's pull request holds reads so on GET /projects/:id/tasks (W8f-left-4) > the same work in ada's pull request #7 that waits for her Merge: the row and the drawer say it in Next's words, with no readyClause, before and after a restart",
+      "duration": 477.1834720000006,
+      "startTime": 1796580468486,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-money, wave 8: the start check offers the Start that opens a waiting pull request (W8g-ghw-B3)",
+    "duration": 2509.218209999999,
+    "startTime": 1796580468977,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-money, wave 8: the start check offers the Start that opens a waiting pull request (W8g-ghw-B3) > GET /projects/:id/start-check: blocked null and pullRequestsWaiting with the kept task, before and after a restart; POST /sessions starts; with GitHub away the log says it still waits; once GitHub answers it opens with no model call, and the check is refused again",
+      "duration": 2465.456333000002,
+      "startTime": 1796580468977,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)",
+    "duration": 969.554573999998,
+    "startTime": 1796580471486,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2) > ada's merged pull request #7 did the same work: the row, Next, header and start check say so; mark_done of another ready task is 409; mark_done closes it as done, before and after a restart",
+      "duration": 943.3674769999998,
+      "startTime": 1796580471486,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8h-github-words, wave 8: the start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)",
+    "duration": 131.7927770000024,
+    "startTime": 1796580472456,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8h-github-words, wave 8: the start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale) > GET /projects/:id/start-check: a repository project last read a minute ago is read again; a second check at once is not",
+      "duration": 131.42333399999916,
+      "startTime": 1796580472456,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate)",
+    "duration": 12895.254430999998,
+    "startTime": 1796580472587,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate) > holdgone: the hold file removed, GitHub answering again: GET /projects/:id/start-check promises nothing and POST /sessions is refused in its sentence; the row and drawer say the kept work is gone in one line; Next no longer promises it; the same after a restart; no model call",
+      "duration": 2073.8117759999986,
+      "startTime": 1796580472587,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate) > holdgone: a session that finds the kept work gone first (a start nobody pressed, another task ready) says it once in its log, and the row says the same",
+      "duration": 2785.551381999998,
+      "startTime": 1796580474661,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate) > holdgone, two computers: work the laptop kept for GitHub is not gone for her desk (one store, its own folders): the desk's start check promises nothing and refuses its Start, its row, drawer, Next and Last result say the pull request opens on her other computer, and the laptop's next Start opens it",
+      "duration": 2303.7842659999988,
+      "startTime": 1796580477447,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate) > holdgone, two computers: a session her desk runs for other work leaves the work her laptop kept for GitHub waiting: no gone mark and no line about it in the desk's log, its row still says it opens on her other computer, and the laptop's next Start opens it",
+      "duration": 3289.7506520000024,
+      "startTime": 1796580479751,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate) > prupdate: GitHub answers and the person's Start opens the waiting pull request and nothing else: the session ends completed and posts one Inbox Update, 'Kept site: GitHub answered: \"...\" has its pull request #N now.'",
+      "duration": 2223.7693389999986,
+      "startTime": 1796580483041,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header)",
+    "duration": 2253.569055,
+    "startTime": 1796580485483,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header) > GET /projects/:id and GET /projects: one opened, one that opens once GitHub answers; after the Start that opens it, two wait for your merge",
+      "duration": 2220.0680379999976,
+      "startTime": 1796580485483,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-words-nc, wave 8: a grouped pull-request promise after one task's kept work is gone, as the chat is told it (W8h-st2-grouped)",
+    "duration": 2524.2964710000015,
+    "startTime": 1796580487737,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-words-nc, wave 8: a grouped pull-request promise after one task's kept work is gone, as the chat is told it (W8h-st2-grouped) > two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same (B's promise in Next, its Last result shorter)",
+      "duration": 2488.736619000003,
+      "startTime": 1796580487737,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-tests-carried, wave 8: the Last result says a pull request was closed without merging since (W8e-left-70)",
+    "duration": 111.50066499999957,
+    "startTime": 1796580490261,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-tests-carried, wave 8: the Last result says a pull request was closed without merging since (W8e-left-70) > GET /projects/:id/summary: 'Since then: #12 was closed without merging.', beside one merged since",
+      "duration": 111.29114900000422,
+      "startTime": 1796580490261,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once (W8i-rw-fakebeside)",
+    "duration": 208.35850600000413,
+    "startTime": 1796580490373,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once (W8i-rw-fakebeside) > a done task whose pull request waits for GitHub and a stored 'Did 1 task' result: the summary's Last result is short, Next says when it opens; the same after a restart",
+      "duration": 208.23891000000003,
+      "startTime": 1796580490373,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once (W8i-rw-groupedrepeat)",
+    "duration": 232.66142599999876,
+    "startTime": 1796580490581,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once (W8i-rw-groupedrepeat) > two accepted tasks kept for GitHub, one with a long title whose cut ends on a dot: GET /projects/:id/summary's Last result reads 'Their pull requests wait for GitHub.', Next names each; the same after a restart",
+      "duration": 232.50619400000141,
+      "startTime": 1796580490581,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts (W8i-rw-blockerlength)",
+    "duration": 284.62944699999935,
+    "startTime": 1796580490814,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts (W8i-rw-blockerlength) > four accepted tasks whose kept work is gone and a draft: the start check and POST /sessions say one line within 100 characters with drafts 1; the same after a restart; with the draft cancelled, no drafts",
+      "duration": 284.4938820000025,
+      "startTime": 1796580490814,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-start-truth, wave 8: the header's count is what the Overview lists to merge (W8i-ma-donecount)",
+    "duration": 4219.227035999997,
+    "startTime": 1796580491098,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-start-truth, wave 8: the header's count is what the Overview lists to merge (W8i-ma-donecount) > GET /projects/:id, GET /projects and GET /projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later",
+      "duration": 4150.007447000004,
+      "startTime": 1796580491098,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens)",
+    "duration": 3449.9141789999994,
+    "startTime": 1796580495318,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens) > GET /projects/:id/start-check with a ready task and a kept one: the plan names both, and the Start opens both",
+      "duration": 3408.5072810000056,
+      "startTime": 1796580495318,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)",
+    "duration": 1497.769017999999,
+    "startTime": 1796580498768,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag) > at session.ended the docs pull request is counted, and GET /projects/:id says it with no listing read first",
+      "duration": 1469.6112250000006,
+      "startTime": 1796580498768,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

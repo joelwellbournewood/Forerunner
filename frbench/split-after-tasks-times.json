@@ -1,0 +1,1404 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-tasks.test.ts",
+  "duration": 65735.868273,
+  "collectDuration": 7638.981081,
+  "setupDuration": 154.111693,
+  "environmentLoad": 0.07770800000000122,
+  "prepareDuration": 3.9484620000000064,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5)",
+    "duration": 1857.0673550000001,
+    "startTime": 1796580111754,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5) > each run carries its own report and files; the critic's entry is the review, with none of them",
+      "duration": 783.4636680000003,
+      "startTime": 1796580111909,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5) > Reviews: a done task's findings are no open work, each review names its task's status, the evidence has no run ids or prompt hashes (design §3.5)",
+      "duration": 11.670500000000175,
+      "startTime": 1796580112692,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5) > Costs: tasks by title, the work by specialist with the runs the critic accepted, and the period (design §5)",
+      "duration": 18.07984000000033,
+      "startTime": 1796580112704,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5) > fixup-l4-github-merge (L4-money-301): Costs reads a run that paused and the run a Continue started as one try, for the task, its specialist and its model; no CHF figure moves",
+      "duration": 603.5424129999992,
+      "startTime": 1796580112722,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5) > the session log: person lines by default with names and no type names, the internals under Details (design §3.7)",
+      "duration": 280.93500200000017,
+      "startTime": 1796580113326,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: nothing is Done without the right check (ADR 0104)",
+    "duration": 1367.327185,
+    "startTime": 1796580113611,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: nothing is Done without the right check (ADR 0104) > a page task the planner put at tier 0: the critic reviews it, the page is tried, the task says Reviewed and tried, and the drawer opens the evidence",
+      "duration": 309.36796700000014,
+      "startTime": 1796580113686,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: nothing is Done without the right check (ADR 0104) > a task keeps only its latest review's screenshots: a review sent back and tried again replaces the first try's (phase E, C-20)",
+      "duration": 507.4778699999988,
+      "startTime": 1796580113996,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: nothing is Done without the right check (ADR 0104) > a data task whose input file is missing, answered Go ahead without: it ends waiting for you with a card that asks for the file, never Done",
+      "duration": 473.11221899999873,
+      "startTime": 1796580114503,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a retry that changes no file is checked again (review of 2026-11-02)",
+    "duration": 1966.5176759999995,
+    "startTime": 1796580114978,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a retry that changes no file is checked again (review of 2026-11-02) > a code task whose project test always fails: every review runs the test, also after a run that changed nothing, and the task is never Done",
+      "duration": 1896.8948930000006,
+      "startTime": 1796580115045,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: what was checked survives a restart (ADR 0104)",
+    "duration": 449.1368590000002,
+    "startTime": 1796580116945,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: what was checked survives a restart (ADR 0104) > a page task reads 'Reviewed and tried', with its evidence and its screenshot, after the daemon starts again on the same home",
+      "duration": 449.0584859999999,
+      "startTime": 1796580116945,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a command line tool and an API are tried in the task's sandbox (ADR 0110)",
+    "duration": 1713.475387999999,
+    "startTime": 1796580117394,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a command line tool and an API are tried in the task's sandbox (ADR 0110) > a word-count tool: Done · Reviewed and tried, the drawer's evidence shows the command, its sample file and its output, also after a restart",
+      "duration": 536.0520330000018,
+      "startTime": 1796580117394,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a command line tool and an API are tried in the task's sandbox (ADR 0110) > a tiny HTTP API: it is started and the route the brief names is called; the reply is the evidence",
+      "duration": 713.6489660000007,
+      "startTime": 1796580117930,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a command line tool and an API are tried in the task's sandbox (ADR 0110) > a full-review task's tool is tried in the task's container when Docker is ready (the engine is a stand-in; CI's sandbox-full-review job runs the real one)",
+      "duration": 463.5760960000007,
+      "startTime": 1796580118644,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8)",
+    "duration": 2303.1188569999977,
+    "startTime": 1796580119108,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8) > after its retries: one card naming the task, the specialist's words and what waits; Try again prepares it for the person's Start; Mark done anyway is accepted without review",
+      "duration": 1273.8220040000015,
+      "startTime": 1796580119196,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8) > a task only the person can do: Send answers closes it, and the task waiting on it runs at the person's next Start",
+      "duration": 381.75087300000087,
+      "startTime": 1796580120470,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8) > a task waiting for Docker that the person pauses reads Paused by you and can be resumed: its Docker card asks nothing of the task",
+      "duration": 504.7412669999976,
+      "startTime": 1796580120852,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8) > a person's task with nothing waiting on it: the answers close it and no empty session starts",
+      "duration": 50.469959000001836,
+      "startTime": 1796580121357,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: the plan card (design §3.3)",
+    "duration": 934.6221540000006,
+    "startTime": 1796580121411,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > before the approval, 'start a session' in the project's Chat says what the Start dialog says, with no Yes/No card",
+      "duration": 87.56782000000021,
+      "startTime": 1796580121502,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > 'Only these websites' reaches the planner: it is told to plan no research that needs another website ('sites')",
+      "duration": 42.12199300000066,
+      "startTime": 1796580121590,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > a one-line brief without a Goal: the dialog's goal, a small plan, a first reply without tasks asked for once more, one card (live check of 2026-11-01)",
+      "duration": 40.11162599999807,
+      "startTime": 1796580121632,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > a reply that cannot be read, twice: the project page says so in words",
+      "duration": 14.848078999999416,
+      "startTime": 1796580121672,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > Approve and start writes the plan and starts working on it; the card says so",
+      "duration": 81.45560399999886,
+      "startTime": 1796580121687,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > Change the plan drafts a new plan with the person's words, which lands as a new card",
+      "duration": 79.4152009999998,
+      "startTime": 1796580121769,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > Reject writes nothing; the project page offers Draft a new plan, which drafts one again",
+      "duration": 142.8191259999985,
+      "startTime": 1796580121848,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > Change the plan whose new draft fails: the project page says so, and Try again drafts it with the person's words",
+      "duration": 84.50314300000173,
+      "startTime": 1796580121991,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > a second Change the plan keeps the first: the new draft is asked with both changes, in order",
+      "duration": 143.21897199999876,
+      "startTime": 1796580122076,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: the plan card (design §3.3) > planning failed: a chat turn is told why and that Try again drafts the plan again (the live run of 2026-11-01)",
+      "duration": 124.69284999999945,
+      "startTime": 1796580122219,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a one-line brief's work is reviewed by the critic (the owner's decision of 2026-11-01)",
+    "duration": 743.3265800000008,
+    "startTime": 1796580122345,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a one-line brief's work is reviewed by the critic (the owner's decision of 2026-11-01) > New project with a one-line brief, Approve and start: the coder builds, then the critic reviews, before the task is done",
+      "duration": 647.7995040000023,
+      "startTime": 1796580122440,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a run that errors fails its task, which gets a card (design §3.8, §4.4)",
+    "duration": 433.90549499999906,
+    "startTime": 1796580123089,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a run that errors fails its task, which gets a card (design §3.8, §4.4) > the failed task is a card, not 'Nothing waits on you'; Cancel task names what will be stuck",
+      "duration": 358.56499500000064,
+      "startTime": 1796580123161,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "one conversation per project, stored by the daemon (design §3.9)",
+    "duration": 483.5540120000005,
+    "startTime": 1796580123523,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "one conversation per project, stored by the daemon (design §3.9) > the Chat tab and Talk read the same turns; a waiting card stays after another line; the turns and the card survive a restart",
+      "duration": 315.76015299999926,
+      "startTime": 1796580123523,
+      "state": "pass"
+     },
+     {
+      "name": "one conversation per project, stored by the daemon (design §3.9) > 'yes' with nothing waiting says what is true: 'Yes to what?' after a Yes or a No here, what you said after an answer in the Inbox",
+      "duration": 167.63620900000024,
+      "startTime": 1796580123839,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: work continues correctly (phase C, continuity)",
+    "duration": 106.55762400000094,
+    "startTime": 1796580124007,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: work continues correctly (phase C, continuity) > GET /projects/:id/start-check prices a task at most at what is left of its own budget (live walk 2, B3)",
+      "duration": 33.226910999997926,
+      "startTime": 1796580124078,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity)",
+    "duration": 2739.8970630000003,
+    "startTime": 1796580124113,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity) > a task paused at its budget: one card in CHF that the session's result and the Tasks tab agree with; Continue runs it to done (live walk 2, B2; budget-resume)",
+      "duration": 639.807245,
+      "startTime": 1796580124215,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity) > a task the run refused at once: one card that says why, the Tasks tab offers no Resume, Cancel task cancels it (live walk 4)",
+      "duration": 266.93817200000194,
+      "startTime": 1796580124855,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity) > Cancel while the task runs: the reply says its work is removed, its file leaves the folder, Undo brings it back (ADR 0105)",
+      "duration": 1187.2364959999977,
+      "startTime": 1796580125122,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity) > Stop now while the critic reviews: the task is Ready again with its file and no review, and the next session reviews it (design §4.9, phase C review)",
+      "duration": 514.8267269999997,
+      "startTime": 1796580126309,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity) > a task in review whose card waits reads Needs your decision, and Cancel says only that it is cancelled (phase C review)",
+      "duration": 27.426155000001017,
+      "startTime": 1796580126824,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: answers do what the person said (phase E, answers)",
+    "duration": 3373.2051659999997,
+    "startTime": 1796580126853,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > \"go ahead\" on the person's own card is refused in words, typed or from the chat; the card and the task wait",
+      "duration": 156.52189400000134,
+      "startTime": 1796580126957,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > the plan card answered from the chat: its read-back is the chat's, the Inbox keeps one card, and Yes approves the plan from that card",
+      "duration": 198.05095199999778,
+      "startTime": 1796580127113,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > a failed task's card answered Try again from the chat: one card, and Yes tries the task again",
+      "duration": 420.1807880000015,
+      "startTime": 1796580127311,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > a deploy or a migration is stored at the full review however it is made: New task, chat, an edit (phase C leftover C-2)",
+      "duration": 159.43971500000043,
+      "startTime": 1796580127732,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > a coder's task the retry ladder retries stays the coder's at the level it is stored and run at: never a migration's full review and sign-off on the host (phase E review, C-2)",
+      "duration": 1206.6179219999976,
+      "startTime": 1796580127891,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > \"try X again\" in the chat on a task whose failed card is open answers that card, read back in its words; Yes is its Try again (phase E review)",
+      "duration": 667.0655850000003,
+      "startTime": 1796580129098,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > 'start a session' in the chat waits for the run and links the session it started",
+      "duration": 436.32193499999994,
+      "startTime": 1796580129765,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: answers do what the person said (phase E, answers) > a Settings confirmation says in the Answered list what came of it: the change made, or nothing changed (phase C leftover C-29)",
+      "duration": 23.478704000001017,
+      "startTime": 1796580130201,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens)",
+    "duration": 4644.516639000001,
+    "startTime": 1796580130226,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > GET /tasks/:id: each run names its session, its files open on the Files tab, its step lines are in that session's log, a research run names the pages it read (later #46, C-72)",
+      "duration": 705.3842479999985,
+      "startTime": 1796580130316,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > GET /tasks/:id: a review stopped by Stop now says so and who stopped it (C-41)",
+      "duration": 330.3837590000003,
+      "startTime": 1796580131022,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > GET /changes: a session start whose session ended is not undoable and says why, before anyone tries (later #36)",
+      "duration": 452.34116899999935,
+      "startTime": 1796580131352,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > POST /sessions on a project with nothing to run answers the start check's sentence and starts nothing (later #38)",
+      "duration": 32.29971099999966,
+      "startTime": 1796580131805,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > the session log names the specialist that runs: after two failed attempts '… takes over … from the tester', and the finished line and the drawer name the same one (later #75, U-044)",
+      "duration": 795.7327579999983,
+      "startTime": 1796580131837,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > after a hand-over, the stand-in's own failed attempt is told as the stand-in's: its 'could not do' line names who ran it (U-044, review of later #75)",
+      "duration": 1098.0849290000006,
+      "startTime": 1796580132633,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > GET /projects/:id/summary: a task the session left for the person reads what it is now once it moved on (C-54)",
+      "duration": 1016.1147219999984,
+      "startTime": 1796580133731,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: screens that lead somewhere (phase E, screens) > GET /projects: under Stop all a project with ready work offers no Continue the Start dialog would refuse (later #62, #49)",
+      "duration": 119.0352329999987,
+      "startTime": 1796580134747,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "polish-words, wave 13: the Inbox cards through the real daemon",
+    "duration": 217.48534999999902,
+    "startTime": 1796580134871,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "polish-words, wave 13: the Inbox cards through the real daemon > a one-task plan's Approve and start says 'it' and what it does while it works; on a repository, the docs pull request (L-20)",
+      "duration": 72.6528529999996,
+      "startTime": 1796580134976,
+      "state": "pass"
+     },
+     {
+      "name": "polish-words, wave 13: the Inbox cards through the real daemon > a project budget's card opens Settings at Other settings; Cancel promises nothing untrue (P7-18, P7-19)",
+      "duration": 36.946303000000626,
+      "startTime": 1796580135048,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "polish-words, wave 13: Cancel on a ready task holding its work so far (P7-20)",
+    "duration": 1011.3869129999985,
+    "startTime": 1796580135088,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "polish-words, wave 13: Cancel on a ready task holding its work so far (P7-20) > a reopened task whose paused run wrote its file says Cancel sets it aside; one whose run wrote nothing, and one that never ran, do not",
+      "duration": 905.7620829999978,
+      "startTime": 1796580135192,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-run, wave 15",
+    "duration": 2183.868177999997,
+    "startTime": 1796580136100,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-run, wave 15 > W15-14: a researcher at Budget 0.19 that hears the wrap-up and lists only 'Nothing for the acceptance criteria.' and an optional extra is Done and reviewed, with no budget card",
+      "duration": 488.4217510000017,
+      "startTime": 1796580136100,
+      "state": "pass"
+     },
+     {
+      "name": "w15-run, wave 15 > W15-20, W15-21: a running task's spend follows each call, the row and the drawer show what Costs shows, reviews included, and booking never moves the task's version",
+      "duration": 510.6138380000011,
+      "startTime": 1796580136588,
+      "state": "pass"
+     },
+     {
+      "name": "w15-run, wave 15 > W15-21: the person's Stop, sent with the version the Tasks tab read before any call was booked, stops the run without a version_conflict",
+      "duration": 370.1356339999984,
+      "startTime": 1796580137099,
+      "state": "pass"
+     },
+     {
+      "name": "w15-run, wave 15 > W15-18: the Start dialog prices a four-file task with tests above a one-line change, near what it cost live, and the same after a restart",
+      "duration": 249.59924799999862,
+      "startTime": 1796580137469,
+      "state": "pass"
+     },
+     {
+      "name": "w15-run, wave 15 > W15-19: after Approve and start and Stop now during the first task's run, the Start dialog gives each task the plan card's figure, and the same after a restart",
+      "duration": 564.5702509999974,
+      "startTime": 1796580137719,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-review, wave 15",
+    "duration": 420.4335159999973,
+    "startTime": 1796580138284,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-review, wave 15 > W15-51: GET /tasks/:id serves the ruled summary: an accept the report's questions turned into 'needs you' never reads 'Accepted:'",
+      "duration": 331.69305899999745,
+      "startTime": 1796580138370,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-chat, wave 15",
+    "duration": 1381.6982249999928,
+    "startTime": 1796580138704,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-chat, wave 15 > Talk changes the site rule: a narrowing acts at once with no card, a widening asks Yes/No, and the Overview's line follows each (W15-29)",
+      "duration": 173.4186669999981,
+      "startTime": 1796580138704,
+      "state": "pass"
+     },
+     {
+      "name": "w15-chat, wave 15 > an undo confirmation left on Changes reads in words on Home and the Inbox (W15-34, W15-77, W15-76)",
+      "duration": 171.9423819999938,
+      "startTime": 1796580138878,
+      "state": "pass"
+     },
+     {
+      "name": "w15-chat, wave 15 > POST /commands/execute refuses the monthly cap's 0 with the schema's own sentence (W15-35)",
+      "duration": 108.46226100000058,
+      "startTime": 1796580139050,
+      "state": "pass"
+     },
+     {
+      "name": "w15-chat, wave 15 > New project writes one Changes row; its Undo removes the project and makes the previous one active again, also after a restart (W15-36)",
+      "duration": 219.93445899999642,
+      "startTime": 1796580139158,
+      "state": "pass"
+     },
+     {
+      "name": "w15-chat, wave 15 > a Yes in the Inbox the change cannot take any more says so in one line, on its card (W15-75)",
+      "duration": 119.95512600000075,
+      "startTime": 1796580139378,
+      "state": "pass"
+     },
+     {
+      "name": "w15-chat, wave 15 > after New project, 'go back' in Talk makes the project you were on active again (W15-36)",
+      "duration": 170.80735999999888,
+      "startTime": 1796580139498,
+      "state": "pass"
+     },
+     {
+      "name": "w15-chat, wave 15 > after the New project row's Undo, Changes names the removed project in words with no Undo, and the name can be used again, also after a restart (W15-36)",
+      "duration": 416.58708900000056,
+      "startTime": 1796580139669,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w15-tail, wave 15 run B: the plan card says a research task can read no website (W15B-07)",
+    "duration": 170.97931800000515,
+    "startTime": 1796580140086,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w15-tail, wave 15 run B: the plan card says a research task can read no website (W15B-07) > GET /inbox: the researcher's plan task carries the note under an empty 'only' list; with a website listed, or for a coder, none",
+      "duration": 170.84541799999715,
+      "startTime": 1796580140086,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l3-chat-claims, run L3",
+    "duration": 1069.7174700000032,
+    "startTime": 1796580140257,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l3-chat-claims, run L3 > Talk: the second request's history says what the first turn changed; a claimed yes with no command is nudged once and the Yes/No read-back comes; nothing widens before Yes, also after a restart (L3-run-1, L3-run-9)",
+      "duration": 447.94112000000314,
+      "startTime": 1796580140257,
+      "state": "pass"
+     },
+     {
+      "name": "l3-chat-claims, run L3 > Talk: a claim the model makes again after the nudge reaches the person as what is true; no card, nothing in the Inbox, the rule stays (L3-run-1)",
+      "duration": 272.8721510000032,
+      "startTime": 1796580140705,
+      "state": "pass"
+     },
+     {
+      "name": "l3-chat-claims, run L3 > Talk: the reply agrees with its own Yes/No card and with the change it made, and 'I've changed nothing' reaches the person as said (L3-run-1, review)",
+      "duration": 348.50924099999975,
+      "startTime": 1796580140978,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l3-small, run L3",
+    "duration": 202.53861200000392,
+    "startTime": 1796580141327,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l3-small, run L3 > the questions card quotes the specialist's reason without a findings tag (L3-research-3)",
+      "duration": 35.932646000001114,
+      "startTime": 1796580141420,
+      "state": "pass"
+     },
+     {
+      "name": "l3-small, run L3 > a finding the critic named no fix for shows no 'To fix' line, whatever its severity; one with a fix keeps it (L3-research-3)",
+      "duration": 17.891641000001982,
+      "startTime": 1796580141456,
+      "state": "pass"
+     },
+     {
+      "name": "l3-small, run L3 > the task drawer's Review list names what was found for a finding with no fix, never the placeholder; a fix the critic named stays (L3-research-3)",
+      "duration": 18.385456999996677,
+      "startTime": 1796580141474,
+      "state": "pass"
+     },
+     {
+      "name": "l3-small, run L3 > a card that lists the critic's findings shows a finding with no fix by what was found alone (L3-research-3)",
+      "duration": 34.14627699999983,
+      "startTime": 1796580141493,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-chat-recall, run C",
+    "duration": 333.46564500000386,
+    "startTime": 1796580141529,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-chat-recall, run C > POST /chat/stream: 'what did I answer about the opening hours?' looks the card up and names the answer and its date; GET /projects/:id/conversation keeps the card as the turn's source, also after a restart",
+      "duration": 333.14835299999686,
+      "startTime": 1796580141529,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-chat-depth, run C",
+    "duration": 1711.8900159999976,
+    "startTime": 1796580141863,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-chat-depth, run C > POST /chat/stream: a line that reads the last session gets the turn frame first, then the step 'Reading the last session…', then the tokens and the reply; a client that ignores step frames still gets its reply",
+      "duration": 300.2009180000023,
+      "startTime": 1796580141863,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-chat-depth, run C > Stop on a held turn: {stopped: true}, the reply says what it cost; another person's Stop is 403; a finished turn's Stop is {stopped: false}; a dropped stream does not stop a turn; the view's answering and /events' conversation.changed follow it",
+      "duration": 429.42420900000434,
+      "startTime": 1796580142164,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-chat-depth, run C > GET /settings: 'Chat asks first' is CHF 0.10 unset; settings.set chat_ask_above 0.05 acts at once, 1.00 is read back, and the value is the same after the daemon composes again",
+      "duration": 271.5855969999975,
+      "startTime": 1796580142593,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-chat-depth, run C > a line Forerunner closed on before answering reads as interrupted after the daemon composes again on the same home",
+      "duration": 315.65110699999786,
+      "startTime": 1796580142865,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-chat-depth, run C > POST /chat/stream: a reply that claims a change no command made is followed by the step 'Checking what changed…' with reset before the nudge, and nothing streams after it; the reply is the true line",
+      "duration": 174.51103599999624,
+      "startTime": 1796580143181,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-chat-depth, run C > GET /projects/:id/conversation: a model turn whose command made a change offers no Think it through; the quick answer after it does",
+      "duration": 219.33739200000127,
+      "startTime": 1796580143355,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-selftasks-run, run C",
+    "duration": 3192.5798609999983,
+    "startTime": 1796580143575,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-selftasks-run, run C > the card in the Inbox names the project, what showed it and each change; 'Make these changes' after a restart changes the tasks as one change with one Undo, and no session starts",
+      "duration": 1031.096418000001,
+      "startTime": 1796580143575,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-selftasks-run, run C > 'Keep the tasks' changes nothing; a newer suggestion replaces the older card; a change that no longer applies is left out and named",
+      "duration": 1954.4256530000057,
+      "startTime": 1796580144606,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-selftasks-run, run C > POST /commands/execute cannot borrow a session's rules: the 'session' source is refused, and a planFix in the body changes nothing",
+      "duration": 206.60781100000167,
+      "startTime": 1796580146561,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1109-selftasks-chat, run C",
+    "duration": 1461.1053979999997,
+    "startTime": 1796580146768,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1109-selftasks-chat, run C > at Standard 'fix the tasks' makes each change at once as the agent's, each with its Undo on Changes, and files nothing in the Inbox",
+      "duration": 196.46615100000054,
+      "startTime": 1796580146768,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-selftasks-chat, run C > SC-8: the task view of a task the agent added or split says what the agent did (GET /projects/:id/tasks and GET /tasks/:id); a plan task it did not change says nothing",
+      "duration": 209.12792799999443,
+      "startTime": 1796580146964,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-selftasks-chat, run C > at Assisted it is ONE read-back with one card in the Inbox; the Yes after a restart makes the set with no second check",
+      "duration": 266.3729929999972,
+      "startTime": 1796580147174,
+      "state": "pass"
+     },
+     {
+      "name": "d1109-selftasks-chat, run C > SC-6: a session's change lines carry their change and its Undo, after a restart too; the Undo is POST /changes/:id/undo",
+      "duration": 775.134020999998,
+      "startTime": 1796580147440,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-selftasks-check, run L4",
+    "duration": 3374.9778680000018,
+    "startTime": 1796580148229,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-103: a check that changes nothing quotes the line it left out on the session page, as a person line",
+      "duration": 543.7228790000008,
+      "startTime": 1796580148229,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-104: a change the fence refuses is a Details line on the session page that says what and why",
+      "duration": 592.2838249999986,
+      "startTime": 1796580148773,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-112 (d): the suggestion card quotes the agent's own entry at its request and says what an edit changes to",
+      "duration": 821.2113160000008,
+      "startTime": 1796580149365,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-111: a project with no plan at Assisted: the card names the writer as a person does, and no plan it never had",
+      "duration": 668.3520209999988,
+      "startTime": 1796580150187,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-113: at Assisted the fix read-back's footer is the cost line alone; at Standard a change to the person's task says why it asks first",
+      "duration": 206.2255920000025,
+      "startTime": 1796580150855,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-114: Costs names a project's only task-less spend, the task check, as checking the task list; a project with an intake still reads planning",
+      "duration": 170.87938399999985,
+      "startTime": 1796580151061,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-money-302 and L4-selftasks-112 (a): GET /inbox's questions card quotes why the specialist asks, from the live reports",
+      "duration": 168.44602399999712,
+      "startTime": 1796580151232,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-check, run L4 > L4-selftasks-101: GET /inbox's plan card warns under a task whose own budget may leave too little for its review; a task with room says nothing",
+      "duration": 159.7763910000067,
+      "startTime": 1796580151401,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-chat-depth, run L4",
+    "duration": 5412.7966830000005,
+    "startTime": 1796580151604,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-chat-depth, run L4 > POST /chat: Go ahead under 'use a stronger model:' runs Sonnet once, and again after cheap stronger answers, with no ask line said twice",
+      "duration": 289.4962030000024,
+      "startTime": 1796580151604,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > POST /chat on the stand-in's answer-alone mode: 'make a plan for the next two sessions' gets the app's ask line with Go ahead (no thorough call before it); Go ahead runs Sonnet once; 'what is left?' gets no ask",
+      "duration": 235.27284800000052,
+      "startTime": 1796580151894,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > POST /chat/turns/:id/answer-now during 'think it through': the answer comes with no ask line and no Go ahead in the conversation view",
+      "duration": 3190.6769019999992,
+      "startTime": 1796580152129,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > POST /chat and POST /tasks/:id/dependencies: a dependency change says when the task runs; removing the last one says it runs at the next Start",
+      "duration": 235.65692999999737,
+      "startTime": 1796580155320,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > w8f-start-money (W8e-left-13): POST /chat and POST /tasks/:id/dependencies with 'Start a session by itself' on: the line promises no start for a task ready already and names what does start",
+      "duration": 180.8104400000011,
+      "startTime": 1796580155556,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > POST /projects/:closed/plan and the Data tab's Add and Import on a joined project: 409 with the joined sentence, nothing written",
+      "duration": 148.30990499999461,
+      "startTime": 1796580155737,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > POST /chat 'run it now' with a CHF 1.00 session budget reads back 'up to CHF 1.00', its yes says it, and the Changes row too",
+      "duration": 604.5771350000068,
+      "startTime": 1796580155885,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > settings.set chat_ask_above 0, then 0.10 with its tap: GET /changes reads the amounts alone; 0 says what it means after them",
+      "duration": 131.56033000000025,
+      "startTime": 1796580156490,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > POST /chat 'think it through: …' on a project whose budget leaves under the pass's floor: the project's cap line, a quick answer, no longer call",
+      "duration": 150.1791529999973,
+      "startTime": 1796580156623,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-depth, run L4 > GET /costs?projectId: each chat turn on the project grows its 'Planning and chat' row",
+      "duration": 212.8982279999982,
+      "startTime": 1796580156773,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-chat-answers, run L4",
+    "duration": 2477.6888400000025,
+    "startTime": 1796580157017,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat: a yes asked in words is nudged and put right (never a question without a card); the typed yes after it gets 'Yes to what?' with its next step and no model call",
+      "duration": 215.59281599999667,
+      "startTime": 1796580157017,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat: a forged 'The app did:' line is never in the reply or the conversation, also after a restart",
+      "duration": 266.04002399999445,
+      "startTime": 1796580157233,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat on the stand-in's 'answers without looking' mode: 'what happened to the README task?' is looked up after one nudge and answered from the record, never 'There is no record'",
+      "duration": 228.99613200000022,
+      "startTime": 1796580157499,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat in Notes' Chat tab: 'add a task to Site: …' adds to Site; after 'switch to Site', 'add a task there: …' adds to Site too; nothing lands in Notes and no title starts 'There:'",
+      "duration": 254.0103820000004,
+      "startTime": 1796580157728,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat in Notes' Chat tab: after 'switch to Site' here and a header switch to Shop, 'add a task there: …' adds to Site, the project this conversation named",
+      "duration": 286.5841619999992,
+      "startTime": 1796580157982,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat: project_create's definition names no command and only tools the model has; the system part holds the rule against naming tools",
+      "duration": 220.0360259999943,
+      "startTime": 1796580158269,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat 'summary' and the chat model's facts read a cancelled wait's result as '...; then it runs at your next Start.', also after a restart",
+      "duration": 342.50097800000367,
+      "startTime": 1796580158489,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat/stream on a reply from recall's hit line (no recall_open): reply.sources holds the card, and GET /projects/:id/conversation keeps it after a restart",
+      "duration": 293.98267399999895,
+      "startTime": 1796580158832,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-answers, run L4 > POST /chat: ordinary 'add a task to …' lines add at once; only 'there' with two projects asks, and the option pressed adds there with no model call, also after a restart",
+      "duration": 333.4737380000006,
+      "startTime": 1796580159126,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-selftasks-chat, run L4",
+    "duration": 4857.601444,
+    "startTime": 1796580159495,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-other-1: GET /settings/models says the reviewer writes no file (D-2, D-3), null for every specialist with a write tool",
+      "duration": 194.09010899999703,
+      "startTime": 1796580159495,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-other-1 (D-4): a reviewer task with no criteria is briefed and reviewed against its report; a coder task keeps 'not only the report'",
+      "duration": 987.9470769999971,
+      "startTime": 1796580159690,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-116: a change the model reads back on the person's line, confirmed with yes, is the person's on GET /changes and is no GET /inbox Update",
+      "duration": 215.28226999999606,
+      "startTime": 1796580160678,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117: a settings-screen card that still lapses after 10 minutes leaves one Update, an inbox event and a conversation event",
+      "duration": 167.97051600000123,
+      "startTime": 1796580160894,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (real daemon, fake clock): a priority change read back in chat still waits after 10.5 minutes and after a restart, and its Yes makes it",
+      "duration": 345.8171289999955,
+      "startTime": 1796580161062,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (real daemon, fake clock): a 'fix the tasks' read-back still waits after 10.5 minutes and after a restart, and its Yes makes the set",
+      "duration": 318.3749339999995,
+      "startTime": 1796580161408,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (real daemon): after a restart, a 'fix the tasks' Yes whose list changed since the check says so and changes nothing",
+      "duration": 350.0236559999976,
+      "startTime": 1796580161727,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (real daemon): after a restart, the Yes of a read-back whose task was changed elsewhere says what changed and changes nothing",
+      "duration": 370.9853359999979,
+      "startTime": 1796580162077,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (review): a settings-screen card whose ten minutes passed while Forerunner was closed leaves one Update that says it lapsed, with its values",
+      "duration": 267.53528299999743,
+      "startTime": 1796580162448,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (review): a read-back whose task was cancelled before a restart still waits after it; its Yes says what changed, changes nothing, and no Update says the card was lost",
+      "duration": 405.59118099999614,
+      "startTime": 1796580162716,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-127 (real daemon, no Claude credential): 'fix the tasks' says what to do, and nothing is spent",
+      "duration": 213.06229300000268,
+      "startTime": 1796580163122,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-130 (real daemon): the Overview's Last result names what waits on the decision right after it",
+      "duration": 529.9926360000027,
+      "startTime": 1796580163335,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-chat, run L4 > L4-selftasks-117 (review): a chat No, and a Yes refused because the task changed, tell the screens at once (inbox.changed, project.changed)",
+      "duration": 438.99190700000327,
+      "startTime": 1796580163865,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-chat-carried, run L4",
+    "duration": 802.7558509999944,
+    "startTime": 1796580164352,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-chat-carried, run L4 > C4-left-7: a suggestion card a crash left between its mark and its apply is applied once at the next start, as GET /inbox and Changes show it; never 'Making the changes…'",
+      "duration": 473.24682400000165,
+      "startTime": 1796580164353,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-carried, run L4 > C4-left-7: a card a crash left after its changes were made and before its outcome was written is not applied twice: the next start finds its one change",
+      "duration": 323.9585619999998,
+      "startTime": 1796580164826,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-selftasks-carried, run L4",
+    "duration": 4729.6419680000035,
+    "startTime": 1796580165155,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-selftasks-carried, run L4 > L4f-left-1: every close of a chat read-back (the Inbox's No and Yes, a chat No, a refused Yes) tells the screens: inbox.changed, project.changed, its conversation once when no turn of it runs, and the header and the Inbox count follow",
+      "duration": 629.0501820000063,
+      "startTime": 1796580165155,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > L4f-left-5: after the Inbox answers the chat's card the header names the question that still waits; a Settings card that lapses tells the screens",
+      "duration": 440.42820400000346,
+      "startTime": 1796580165785,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > L4f-left-2: a session finishes a task the set does not name between the read-back and the Yes, and the set applies",
+      "duration": 1096.2262230000051,
+      "startTime": 1796580166225,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > L4f-left-2: a session finishes the task the set names between the read-back and the Yes, and the Yes says the tasks changed and changes nothing",
+      "duration": 1494.8189570000031,
+      "startTime": 1796580167322,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > L4f-left-2: a task added to the list (the list's membership) still makes the Yes say the tasks changed, also after a restart",
+      "duration": 324.5558579999997,
+      "startTime": 1796580168817,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > L4f-left-4: GET /changes names both who asked for a merged card's set (byYouAndAgent), the agent alone for its own fix, the person alone for theirs",
+      "duration": 135.85807199999545,
+      "startTime": 1796580169141,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > L4-other-1 (D-5): GET /settings/models names the file the typed words ask for in the reviewer's line, and keeps the plain line for words that only read a file",
+      "duration": 329.3968160000077,
+      "startTime": 1796580169277,
+      "state": "pass"
+     },
+     {
+      "name": "l4-selftasks-carried, run L4 > fixup-l4-selftasks-carried: chat's Try again on a failed task's card carries the note the model passed, read back, stored with the choice and queued for the next brief",
+      "duration": 249.44106199999806,
+      "startTime": 1796580169607,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "l4-chat-final, run L4",
+    "duration": 943.0986490000068,
+    "startTime": 1796580169885,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "l4-chat-final, run L4 > L4h-left-1: POST /chat: the person's own words as a pause's note are not read back, the Yes says 'Your note' and the note is theirs; a note the model made up is read back, 'The note' and the agent's",
+      "duration": 438.1598209999938,
+      "startTime": 1796580169885,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-final, run L4 > L4h-left-1: POST /chat: the person's own words to try a failed task again answer its card's Try again with their note, which is not read back to them, and reach the next brief",
+      "duration": 232.30965500000457,
+      "startTime": 1796580170324,
+      "state": "pass"
+     },
+     {
+      "name": "l4-chat-final, run L4 > fixup-l4-chat-final: POST /chat: the person's own words to mark a failed task done anyway answer its card's Mark done anyway; the read-back says their note is not kept",
+      "duration": 263.0118700000021,
+      "startTime": 1796580170556,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-l4-leftovers-chat, wave 8",
+    "duration": 340.0736120000074,
+    "startTime": 1796580170828,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-l4-leftovers-chat, wave 8 > L4i-left-45: POST /requests/:id/answer: the note given with Try again on a failed task's card is queued as the person's, not the agent's",
+      "duration": 157.25710699999763,
+      "startTime": 1796580170828,
+      "state": "pass"
+     },
+     {
+      "name": "w8-l4-leftovers-chat, wave 8 > L4i-left-45 (sibling): the note given with Continue on a budget card is queued as the person's",
+      "duration": 176.3399439999921,
+      "startTime": 1796580170986,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22)",
+    "duration": 709.2431629999919,
+    "startTime": 1796580171168,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22) > W8b-left-10: GET /tasks/:id: the drawer's stopped review says the session stopped at the project's budget once its spend reached it, and ended before it ran out otherwise",
+      "duration": 179.5794700000115,
+      "startTime": 1796580171169,
+      "state": "pass"
+     },
+     {
+      "name": "w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22) > W8b-left-14: GET /projects/:id/tasks: each row says what a task made ready meets now; with no session running, the next Start",
+      "duration": 171.953085000001,
+      "startTime": 1796580171348,
+      "state": "pass"
+     },
+     {
+      "name": "w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22) > W8b-left-22: an open budget card stored with the old 'at' title while part of the budget is left reads 'paused before ... ran out' after the next start, in GET /inbox",
+      "duration": 348.72331499999564,
+      "startTime": 1796580171521,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24)",
+    "duration": 284.8846670000057,
+    "startTime": 1796580171878,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24) > GET /inbox: a person task's card body names its decision record and, on a repository project, that it is kept in the app on this computer, not in the repository; the same after a restart; the answers open from Decisions",
+      "duration": 281.70766199998616,
+      "startTime": 1796580171878,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-own-devices-tail, wave 8: a suggestion card settles at the person's answer (W8e-left-37)",
+    "duration": 234.57940000000235,
+    "startTime": 1796580172163,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-own-devices-tail, wave 8: a suggestion card settles at the person's answer (W8e-left-37) > another write to the card's row between the sync's list and its mark: the answer's outcome and GET /inbox say the change is made, once",
+      "duration": 230.6304259999888,
+      "startTime": 1796580172163,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42)",
+    "duration": 460.2958579999977,
+    "startTime": 1796580172398,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42) > POST /projects/:id/intake through the client: the planner, told the block holds the work, plans no task; the answer is the sentence (no card, no failure); the status, the Sessions list and Add to it in the background say it, also after the daemon starts again",
+      "duration": 457.2025510000094,
+      "startTime": 1796580172398,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-journey-tail, wave 8: a brief the project holds in part plans its new part (W8f-left-40)",
+    "duration": 731.5078670000075,
+    "startTime": 1796580172858,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-journey-tail, wave 8: a brief the project holds in part plans its new part (W8f-left-40) > POST /projects/:id/intake through the client: the plan holds the guide only, its card shows it, the status is pending with no note; the block quoted the project's tasks",
+      "duration": 261.49433800000406,
+      "startTime": 1796580172858,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-journey-tail, wave 8: a brief the project holds in part plans its new part (W8f-left-40) > POST /projects/:id/intake/close through the client: the status says closed, also after the daemon starts again; a later nothing-new brief is not closed",
+      "duration": 462.9718409999914,
+      "startTime": 1796580173120,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext)",
+    "duration": 419.41960599999584,
+    "startTime": 1796580173590,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext) > POST /tasks/:id/dependencies while the person's session waits to go on: 'It runs after it is done, when your session goes on if it fits, else your next Start.'",
+      "duration": 208.20269199999166,
+      "startTime": 1796580173590,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext) > POST /tasks/:id/dependencies with two long undone titles beside a done one: '... It runs after those tasks are done, at your next Start.'",
+      "duration": 210.68878499999119,
+      "startTime": 1796580173798,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)",
+    "duration": 397.8982949999918,
+    "startTime": 1796580174009,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76) > without Claude, 'fix the tasks' answers 'Fixing the tasks needs Claude: ...' with the link 'Open Settings' to /settings#accounts, in the answer and the conversation kept",
+      "duration": 184.35908399999607,
+      "startTime": 1796580174009,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76) > 'switch to Site' in Notes' own Chat tab says the tab stays on Notes and links Site (its page); 'open Site' and a plain answer carry no link",
+      "duration": 205.9276019999961,
+      "startTime": 1796580174194,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)",
+    "duration": 320.0367680000054,
+    "startTime": 1796580174407,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask) > POST /tasks/:id/dependencies and chat: 'It is yours to do once it is done.', with 'Start a session by itself' on too; a session's task keeps its line",
+      "duration": 319.6754639999999,
+      "startTime": 1796580174407,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-words-nc, wave 8: an action's explain reads the task's own waits (W8h-ct8-explainwaits)",
+    "duration": 217.74622099999397,
+    "startTime": 1796580174727,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-words-nc, wave 8: an action's explain reads the task's own waits (W8h-ct8-explainwaits) > a done task whose dependency was reopened, 'Start a session by itself' on: GET /projects/:id/tasks says it runs once that is done, and its Redo starts no session; a task with nothing to wait for keeps the hands-off words",
+      "duration": 217.36760800000047,
+      "startTime": 1796580174728,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)",
+    "duration": 484.4629750000022,
+    "startTime": 1796580174945,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67) > POST /requests/:id/answer and GET /inbox: the card's line says the Yes was not applied; no Update says it again",
+      "duration": 192.74334899999667,
+      "startTime": 1796580174945,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67) > POST /commands/:id/confirm (chat's yes) refused: the answered card in GET /inbox says the Yes was not applied, the same line; no Update; also after the daemon starts again",
+      "duration": 291.147742000001,
+      "startTime": 1796580175138,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: the intake status always says closed, note and wait (W8g-jt2-fakeclosed)",
+    "duration": 196.26061100000516,
+    "startTime": 1796580175430,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: the intake status always says closed, note and wait (W8g-jt2-fakeclosed) > no plan yet and Close on no nothing-new line answer closed: false with note and wait null; Retry answers drafting with them",
+      "duration": 194.63359299999138,
+      "startTime": 1796580175430,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now (W8h-ghw3-fakecode)",
+    "duration": 300.2128389999998,
+    "startTime": 1796580175627,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now (W8h-ghw3-fakecode) > Mark done and Redo on a ready task: 409 'conflict', cause 'validation', reason 'not_offered', the task as it is now",
+      "duration": 298.8036219999922,
+      "startTime": 1796580175628,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)",
+    "duration": 892.1142980000004,
+    "startTime": 1796580175927,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered) > POST /requests/:id/answer yes, then GET /inbox: the answered line is the change's sentence; a no says nothing changed; also after the daemon starts again",
+      "duration": 507.259659000003,
+      "startTime": 1796580175927,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered) > a change whose sentence ends in Undo: the Inbox's Yes and this PC's confirm say the change without 'Undo.' as text; also after the daemon starts again",
+      "duration": 384.0690869999962,
+      "startTime": 1796580176435,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote)",
+    "duration": 667.8347450000001,
+    "startTime": 1796580176819,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote) > a stored '\"Fix the \"Save\" button\" waits for your answer' after Use API key: GET /projects/:id/summary's Last result says the whole sentence anew; the same after a restart",
+      "duration": 309.2332180000085,
+      "startTime": 1796580176820,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote) > a stored '\"Fix the \"Save\" button\" waits for your answer' after Wait: GET /projects/:id/summary's Last result says the whole sentence anew; the same after a restart",
+      "duration": 357.96189500000037,
+      "startTime": 1796580177129,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

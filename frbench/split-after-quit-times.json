@@ -1,0 +1,120 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-quit.test.ts",
+  "duration": 19435.390534,
+  "collectDuration": 8382.062284,
+  "setupDuration": 178.51645000000002,
+  "environmentLoad": 0.06720799999999372,
+  "prepareDuration": 3.4764880000000034,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: Quit during 'Being reviewed', then the daemon starts again (stops, L-1)",
+    "duration": 1018.7760419999995,
+    "startTime": 1796580083791,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Quit during 'Being reviewed', then the daemon starts again (stops, L-1) > the task reads Ready, the Update says its work is kept for the next Start, which reviews it without running it again",
+      "duration": 1018.3463890000003,
+      "startTime": 1796580083792,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads as the daemon closing, not as a Stop (W8c-left-13)",
+    "duration": 243.86791300000004,
+    "startTime": 1796580084810,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads as the daemon closing, not as a Stop (W8c-left-13) > POST /shutdown while the plan of an Add to brief is drafted: after the start the banner and the project's line say 'Forerunner closed before the plan from your brief was drafted', never 'Planning was stopped', with Try again",
+      "duration": 239.5405840000003,
+      "startTime": 1796580084810,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait)",
+    "duration": 7572.157345000001,
+    "startTime": 1796580085054,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait) > Quit during the push: the work is kept (its hold and its kept result), the next Start reviews it with no specialist call and opens its pull request; nothing said it was pushed or opened before",
+      "duration": 1683.902173999999,
+      "startTime": 1796580085054,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait) > w8j-carried-rest: Quit during the push and GitHub refuses it: the task fails with GitHub's words and its card, nothing is kept, nothing says it is ready again, and the next Start pays for nothing of it",
+      "duration": 1215.5547180000012,
+      "startTime": 1796580086738,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait) > Quit while the push is under way waits for it: /shutdown and /health say it finishes a push in the closing window's words, the process is asked to end only once the push is through, and the next Start reviews it with no specialist call",
+      "duration": 1791.4734959999987,
+      "startTime": 1796580087954,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait) > w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit before the process ends; the restart says the person quit, never 'Interrupted'",
+      "duration": 2801.6614009999976,
+      "startTime": 1796580089745,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under way and says so while it syncs with GitHub (W8i-cm-quitwait)",
+    "duration": 5114.750488999998,
+    "startTime": 1796580092626,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under way and says so while it syncs with GitHub (W8i-cm-quitwait) > Take this work out answered in the Inbox, then Quit: the daemon waits for that answer's sync; while its take-out pushes, /health says it finishes a sync with GitHub in the closing window's words; the process is asked to end only once the take-out is through, and its one pull request is open",
+      "duration": 5091.360000000001,
+      "startTime": 1796580092626,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites)",
+    "duration": 4148.742891000002,
+    "startTime": 1796580097741,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > Merge on a task's pull request, then Quit: /shutdown and /health say it finishes a merge (the next start finishes a cut one); the process is asked to end only once GitHub merged it, and the app's own record says merged before it ends and after the restart",
+      "duration": 2307.4208370000015,
+      "startTime": 1796580097741,
+      "state": "pass"
+     },
+     {
+      "name": "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites) > Merge on Forerunner's docs pull request, then Quit: the closing window says it finishes a merge and that quitting now means pressing Merge again; the process is asked to end only once GitHub merged it",
+      "duration": 1817.568385999999,
+      "startTime": 1796580100049,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "sk-carried-nc: the service stops while a session runs; the window says what is known (W8j-rvpw-stalerealcase)",
+    "duration": 1335.9823000000033,
+    "startTime": 1796580101890,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "sk-carried-nc: the service stops while a session runs; the window says what is known (W8j-rvpw-stalerealcase) > a hard kill, then Forerunner again; Quit, then Forerunner again: never 'runs' while it does not answer, the truth after",
+      "duration": 926.925002,
+      "startTime": 1796580101890,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

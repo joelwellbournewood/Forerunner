@@ -11,3 +11,7 @@ locked 17:08:37
 suite 2 exit=0 wall=1481.164260552 s end 17:33:18
 == suite 3 queued 17:33:18
 locked 17:36:15
+suite 3 exit=0 wall=1452.929242968 s end 18:00:28
+== ALL DONE 18:00:28
+== baseline.sh gone 18:00:29
+== REST DONE 18:00:29

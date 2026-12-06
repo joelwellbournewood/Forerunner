@@ -1,0 +1,84 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-takeout.test.ts",
+  "duration": 33041.300627000004,
+  "collectDuration": 7956.532737,
+  "setupDuration": 166.86861,
+  "environmentLoad": 0.0718260000000015,
+  "prepareDuration": 3.930371000000008,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: Open this version and Take this work out (merged-actions, U-037)",
+    "duration": 9224.858653000001,
+    "startTime": 1796580350012,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: Open this version and Take this work out (merged-actions, U-037) > Open this version on a waiting PR: its version in a folder on this computer, as merging would give it, under the copy's lock; the row says so; the folder goes once the PR is merged",
+      "duration": 2748.940398999999,
+      "startTime": 1796580350266,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: Open this version and Take this work out (merged-actions, U-037) > Take this work out on a merged task of a chain: a pull request that reverts its merge, naming the task that built on it; main untouched; the row and the Overview say so; Merge in the app takes it out",
+      "duration": 2894.5049659999986,
+      "startTime": 1796580353015,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: Open this version and Take this work out (merged-actions, U-037) > a pull request squash-merged on GitHub: Take this work out reverts the squash (main's tree after its merge equals main's before the squash); an unknown shape and a conflict are said in words",
+      "duration": 3323.799252999999,
+      "startTime": 1796580355910,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: a take-out and a preview survive a restart (merged-actions, validation rule 4)",
+    "duration": 4813.377127,
+    "startTime": 1796580359237,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a take-out and a preview survive a restart (merged-actions, validation rule 4) > after the daemon starts again: the row still reads 'Taken out in #N (waiting for you to merge)', the Overview lists the take-out with Merge and the waiting pull request with its folder; Merge and a merge on GitHub then finish the take-outs, and the preview goes once its pull request is merged",
+      "duration": 4812.982087,
+      "startTime": 1796580359237,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests)",
+    "duration": 19002.048731,
+    "startTime": 1796580364051,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests) > Take this work out pressed in the Inbox for a task whose change reached main through another pull request: one take-out pull request that removes only that task's change; after a restart the card, the row and the Overview say the same, the start's sync opens no second one, and Merge on the Overview takes only that change out of main",
+      "duration": 5539.995160999999,
+      "startTime": 1796580364051,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests) > L4-github-122: the rebuild card filed before a restart, its pull request merged on GitHub after it, and Merge pressed in the Inbox with no poll between: the card says '#B was merged on GitHub already.', the record says merged on GitHub, the row reads Merged, and all of it reads the same after the daemon starts again",
+      "duration": 5485.241752999998,
+      "startTime": 1796580369591,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests) > L4-github-116: a task moved by Make one project reads its own run and accept on the kept project's Costs (runs 1, accepted 1); redone there and run again it reads 2 and 2, its CHF figure is its two runs' and the closed project's ledger keeps its own; the same after the daemon starts again",
+      "duration": 4633.751406999996,
+      "startTime": 1796580375076,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests) > a cancelled task's pull request merged on GitHub: the watcher's poll records it merged on GitHub once, the Last result says 'Since then: merged #N.', chat is told it was merged, and after the daemon starts again its first poll reads it as it was and says nothing new",
+      "duration": 3235.471744000002,
+      "startTime": 1796580379710,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

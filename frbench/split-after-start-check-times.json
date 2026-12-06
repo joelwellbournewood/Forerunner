@@ -1,0 +1,354 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-start-check.test.ts",
+  "duration": 25351.890878000006,
+  "collectDuration": 8538.822096,
+  "setupDuration": 172.63677700000002,
+  "environmentLoad": 0.07038699999999665,
+  "prepareDuration": 4.514916999999997,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: estimates start where the work costs ('cost', L-22)",
+    "duration": 304.6877600000007,
+    "startTime": 1796580187755,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: estimates start where the work costs ('cost', L-22) > GET /projects/:id/start-check runs three tasks a person made in a CHF 0.50 session",
+      "duration": 90.59833500000059,
+      "startTime": 1796580187965,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "the UI client against the real daemon: the plan card's figure is the Start dialog's (leftovers7-session)",
+    "duration": 3275.851709999999,
+    "startTime": 1796580188060,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: the plan card's figure is the Start dialog's (leftovers7-session) > after three samples of a kind at half the guess, each plan task's figure equals what the Start dialog prices for the task it writes",
+      "duration": 3275.676544,
+      "startTime": 1796580188060,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "d1116-budget-all, run C",
+    "duration": 405.6261340000001,
+    "startTime": 1796580191335,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "d1116-budget-all, run C > BA-9: a task Make one project moved keeps its whole figure: the row's spent equals its actual and its Costs > By task figure, while the Costs total stays the project's own; the same after the daemon starts again",
+      "duration": 282.2120439999999,
+      "startTime": 1796580191335,
+      "state": "pass"
+     },
+     {
+      "name": "d1116-budget-all, run C > BA-10: the real start check prices a task as the fake daemon does: its own estimate and its review part, within what is left of its budget",
+      "duration": 122.8859220000013,
+      "startTime": 1796580191618,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8-start-money, wave 8: the one start check (L4i-left-1)",
+    "duration": 761.1775370000014,
+    "startTime": 1796580191741,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8-start-money, wave 8: the one start check (L4i-left-1) > POST /sessions above the month's cap and the phone's start with the same budget refuse in one sentence; nothing runs",
+      "duration": 141.68032200000016,
+      "startTime": 1796580191741,
+      "state": "pass"
+     },
+     {
+      "name": "w8-start-money, wave 8: the one start check (L4i-left-1) > Approve and start above the month's cap writes the tasks and starts nothing; the plan card's answered line says why in the start check's words",
+      "duration": 111.76867700000003,
+      "startTime": 1796580191883,
+      "state": "pass"
+     },
+     {
+      "name": "w8-start-money, wave 8: the one start check (L4i-left-1) > GET /projects/:id/start-check prices a task whose kept result waits for its review at its review part",
+      "duration": 127.91885899999943,
+      "startTime": 1796580191995,
+      "state": "pass"
+     },
+     {
+      "name": "w8-start-money, wave 8: the one start check (L4i-left-1) > the plan card and GET /projects/:id/start-check count the brief's GitHub sections from the last status read, one figure on both",
+      "duration": 154.37574800000039,
+      "startTime": 1796580192123,
+      "state": "pass"
+     },
+     {
+      "name": "w8-start-money, wave 8: the one start check (L4i-left-1) > GET /projects/:id/start-check with only a task the person paused names it: 'Nothing can run: \"X\", which you paused.' with Open Tasks",
+      "duration": 125.56113899999946,
+      "startTime": 1796580192277,
+      "state": "pass"
+     },
+     {
+      "name": "w8-start-money, wave 8: the one start check (L4i-left-1) > GET /inbox reads one start check for an open plan card",
+      "duration": 99.55551500000001,
+      "startTime": 1796580192403,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-start-money, wave 8: the month's cap before every start (W8e-left-8)",
+    "duration": 992.5485209999988,
+    "startTime": 1796580192502,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-start-money, wave 8: the month's cap before every start (W8e-left-8) > a start that names no budget: the start check without a budget, POST /sessions' answer and the phone's plain start row say the cap pauses the work; none is refused",
+      "duration": 819.3747570000014,
+      "startTime": 1796580192502,
+      "state": "pass"
+     },
+     {
+      "name": "w8f-start-money, wave 8: the month's cap before every start (W8e-left-8) > a start that names a budget or is measured at the project's is refused in one sentence: the Start dialog, chat's start, the phone's own Start and Continue on a budget card",
+      "duration": 172.79510500000106,
+      "startTime": 1796580193322,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-start-money, wave 8: the start check leaves out what another Forerunner works on (W8e-left-94)",
+    "duration": 155.80104200000096,
+    "startTime": 1796580193495,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-start-money, wave 8: the start check leaves out what another Forerunner works on (W8e-left-94) > GET /projects/:id/start-check prices only the free task, and names a held only task with no Start; POST /sessions refuses in the same sentence",
+      "duration": 155.67070799999965,
+      "startTime": 1796580193495,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-start-money, wave 8: the 'When work is ready' row says the tasks ready now wait (W8e-left-12)",
+    "duration": 98.64412500000071,
+    "startTime": 1796580193651,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-start-money, wave 8: the 'When work is ready' row says the tasks ready now wait (W8e-left-12) > GET /settings: the project's row description, exact text",
+      "duration": 98.541921,
+      "startTime": 1796580193651,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)",
+    "duration": 937.8881700000002,
+    "startTime": 1796580193749,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11) > learned estimate: Approve and start's start line reads 'It promised N tasks, about CHF X.' with the plan card's tasks and figure as the card shows them, read through GET /inbox and GET /sessions/:id/events (w8g-start-money, W8f-left-24)",
+      "duration": 937.7954899999986,
+      "startTime": 1796580193749,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "fixup-w8f-start-money, wave 8: GET /kill says the month's cap before Continue where it stopped (W8e-left-8)",
+    "duration": 468.5403670000014,
+    "startTime": 1796580194687,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "fixup-w8f-start-money, wave 8: GET /kill says the month's cap before Continue where it stopped (W8e-left-8) > GET /kill names the project Stop all stopped and says the cap pauses its work before Continue; Continue's start answers the same and is not refused; with room left nothing is said",
+      "duration": 458.56955799999923,
+      "startTime": 1796580194687,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9)",
+    "duration": 427.2779359999986,
+    "startTime": 1796580195156,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9) > GET /projects/:id and /summary name what is left now; raised in Settings, the line goes and Next keeps the fact with no figure; the next start clears it",
+      "duration": 427.11843300000146,
+      "startTime": 1796580195156,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)",
+    "duration": 171.15319200000158,
+    "startTime": 1796580195583,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25) > GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said",
+      "duration": 170.99554699999862,
+      "startTime": 1796580195583,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck (W8f-left-26)",
+    "duration": 129.80036299999847,
+    "startTime": 1796580195755,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck (W8f-left-26) > GET /projects/:id: 'Not started at HH:MM: raise this month's cap in Settings' with Open Settings; with a failed task another waits on, the Stuck line, and Next still says the missed fact first",
+      "duration": 129.68251399999644,
+      "startTime": 1796580195755,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29)",
+    "duration": 270.09872499999983,
+    "startTime": 1796580195884,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29) > GET /inbox: 'The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.'",
+      "duration": 158.81925700000284,
+      "startTime": 1796580195884,
+      "state": "pass"
+     },
+     {
+      "name": "w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29) > GET /inbox: the follow-up of a late answer names the task cut to 60 characters, in two sentences",
+      "duration": 111.03622600000017,
+      "startTime": 1796580196043,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate)",
+    "duration": 690.1621990000021,
+    "startTime": 1796580196155,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate) > local project: the laptop that ran the work prices the kept review at its review part; her desk (same store, its own folders) prices the whole task in GET /projects/:id/start-check, also after a restart, and its session's start line says the same figure while the coder runs again",
+      "duration": 677.1039449999989,
+      "startTime": 1796580196155,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7)",
+    "duration": 9850.143338000002,
+    "startTime": 1796580196845,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7) > (a) done, Redo, done: the Start dialog's and the plan card's figures are the same before and after each restart",
+      "duration": 1468.5072020000007,
+      "startTime": 1796580196845,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7) > (b) failed, Try again (the Inbox), done: the figures are the same before and after each restart, for a task that failed its tries and one whose model call failed",
+      "duration": 3053.1522559999976,
+      "startTime": 1796580198313,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7) > (d) failed its tries, then cancelled in the Inbox: the figures are the same before and after each restart",
+      "duration": 1462.020970999998,
+      "startTime": 1796580201367,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7) > (c) done with its pull request, then merged on GitHub and read by the watcher: the figures are the same before and after each restart",
+      "duration": 3795.2253740000015,
+      "startTime": 1796580202829,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag)",
+    "duration": 2631.3414459999985,
+    "startTime": 1796580206695,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag) > after a Redo, GET /costs/estimates no longer counts the task's sample, before any other screen is read; after it is done again it counts it once",
+      "duration": 1007.0866769999993,
+      "startTime": 1796580206695,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag) > after a Redo, 'start a session' in chat reads back the larger-task warning the redone task's figure now needs, as the Start dialog says it",
+      "duration": 782.8363360000003,
+      "startTime": 1796580207702,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag) > after a Redo of the only done task while the subscription rests, chat's start is kept for the reset ('at 11:40'), nothing starts",
+      "duration": 840.9614470000015,
+      "startTime": 1796580208485,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy)",
+    "duration": 217.33941399999821,
+    "startTime": 1796580209326,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy) > GET /inbox with two open plan cards and GET /kill with two stopped projects each refresh once; the next GET refreshes again",
+      "duration": 217.1171600000016,
+      "startTime": 1796580209326,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)",
+    "duration": 3561.271205000001,
+    "startTime": 1796580209544,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase) > POST /sessions right after a Redo: the start line promises the task's fresh figure, not the one its first run taught",
+      "duration": 1138.1424200000001,
+      "startTime": 1796580209544,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase) > chat's 'start a session' then 'yes' right after a Redo: the start line promises the task's fresh figure",
+      "duration": 1131.0535470000032,
+      "startTime": 1796580210682,
+      "state": "pass"
+     },
+     {
+      "name": "w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase) > the phone's Start right after a Redo: its start check passes and the start line promises the task's fresh figure",
+      "duration": 1291.7687700000024,
+      "startTime": 1796580211813,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1538,3 +1538,11 @@ Plan backup pushed 9bf3344f (check-in 141).
 - (2) Stop fix wf_be90143c-5ea still in fix:split. The agent is active (last write 17:46): it is taking baseline timings, base UI suite run 3 in /tmp/frbench/wt-split-base (about 23 min per run), before its after-split runs.
 - Usage: no newer reading in the latest event page; last known 17% at 16:20.
 - 17:53: dashboard v313. backup-158 started. Check-in 159 at 18:33 (trig_01VQNqybZtvi8M7tN4T9hXMw).
+- 18:15: CI 47680396403 and Desktop 47680396503 for e0870115 both green, every job on windows-latest and ubuntu. The sc10 fix holds on windows-latest (check windows 14 min; it failed before at scenario 10). Job times: UI unit windows 31 min, unit windows 19 and 35 min, check ubuntu 21 min, tauri windows 18 min.
+
+## 18:34 UTC (check-in 159)
+- (1) Done at 18:15: CI and Desktop green on both platforms for e0870115 (noted above).
+- (2) Stop fix split timing: base UI suite 1419/1481/1453 s (16:42-18:00); after the split 483/523 s (suites 1-2, 18:09-18:25), suite 3 running. About 3x faster locally. Then full validation, commit, independent check, merge.
+- Owner asked (18:2x) why progress is slow and for a brief overview of what is left; answered in chat with the ordered list and estimates (90-110 active hours; build about 14-15 Dec; hand-over week of 20 Dec), corrected my earlier mislabel (only 21 of the 88 cuttable items are wording/docs; 38 small bugs, 29 tests) and the inconsistent area estimate. Open owner decision: defer the 29 test-only items and bench-only small bugs of sk-carried-rest.
+- Owner asked for a redesigned dashboard: input workflow wf_22c4bcdc-c3f (task wtk0ff1cm: critique, what is left, feature status) running; then rewrite the page at the same URL and an independent check.
+- Usage: no newer reading; last 17% at 16:20.

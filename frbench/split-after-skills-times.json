@@ -1,0 +1,196 @@
+[
+ {
+  "file": "/tmp/frbench/wt-sk-stopfix/apps/ui/test/real-daemon-skills.test.ts",
+  "duration": 30047.376449000003,
+  "collectDuration": 7935.842224,
+  "setupDuration": 184.98049500000002,
+  "environmentLoad": 0.061096000000006256,
+  "prepareDuration": 4.303992000000008,
+  "suites": [
+   {
+    "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6)",
+    "duration": 10649.498275,
+    "startTime": 1796580509685,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6) > GET /skills lists release-notes under the project before any session, on for every agent, and nothing from a task branch; a skill merged later is listed by the next GET",
+      "duration": 568.2950609999989,
+      "startTime": 1796580510738,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6) > a project whose first read outlasts the list's wait is in 'reading' with the panel's line, the stream says when its read ends, and the next GET lists its skills",
+      "duration": 3343.188066999999,
+      "startTime": 1796580511307,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6) > a project whose first read fails with nothing kept is in 'unreadable' with why, never listed as having no skills, and its skills show once a read works (W8j-wf-firstfail)",
+      "duration": 309.2146809999995,
+      "startTime": 1796580514650,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6) > a project whose first read outlasts the list's wait and then fails is in 'reading', the stream says when the read ends, and the next GET says why its skills cannot be read now (W8j-wf-firstfail)",
+      "duration": 3321.1506789999985,
+      "startTime": 1796580514959,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6) > a session's coder is briefed with release-notes once, with use_skill, and nothing named draft-only; the Session page says which skills the run had and that it read release-notes (SK-9, SK-13)",
+      "duration": 1415.154602999999,
+      "startTime": 1796580518280,
+      "state": "pass"
+     },
+     {
+      "name": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6) > Use in and the switch are kept in the project's settings, read back after the daemon starts again, and the settings route refuses repo_skills",
+      "duration": 568.6840330000014,
+      "startTime": 1796580519696,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3)",
+    "duration": 8915.255182,
+    "startTime": 1796580520335,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3) > a read of a skill the run was not given is refused, and the person's lines and the Current task card say 'pdf is not one of this run's skills'",
+      "duration": 1341.1311459999997,
+      "startTime": 1796580520814,
+      "state": "pass"
+     },
+     {
+      "name": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3) > switched off through the UI's client while the coder's run waits: its read is refused, and the person's lines say 'release-notes was switched off while this task ran'",
+      "duration": 1212.824367000001,
+      "startTime": 1796580522155,
+      "state": "pass"
+     },
+     {
+      "name": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3) > switched on through the UI's client while the session runs: the next coder task leaves it out, and the person's lines say it is used from the next session",
+      "duration": 1920.3890849999989,
+      "startTime": 1796580523368,
+      "state": "pass"
+     },
+     {
+      "name": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3) > skills-agents (W8j-skdoc-afterstartline): a skill on with no agent, ticked for the coder in Use in while the session runs, is said to be set to be used by the coder, not switched on",
+      "duration": 1894.0550299999995,
+      "startTime": 1796580525289,
+      "state": "pass"
+     },
+     {
+      "name": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3) > skills-agents (W8j-skdoc-afterstartline): a skill merged to the project's repository while the session runs is said to be added to the repository, not switched on",
+      "duration": 2013.0884689999984,
+      "startTime": 1796580527183,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-find, SK: the UI client against the real daemon: a skill that cannot be used is never on (W8j-skrv-unusablecount)",
+    "duration": 545.2372230000001,
+    "startTime": 1796580529250,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-find, SK: the UI client against the real daemon: a skill that cannot be used is never on (W8j-skrv-unusablecount) > GET /skills lists Bad_Name and nodesc with their problem and off, and switching one on is refused",
+      "duration": 420.6496229999975,
+      "startTime": 1796580529363,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove (SK-16..SK-23)",
+    "duration": 385.9541700000009,
+    "startTime": 1796580529795,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove (SK-16..SK-23) > lists anthropics/skills, removes it, adds the team's repository, finds and fetches pdf for the coder in Invoices, refuses it twice, lists its update after a commit, updates it with its uses kept and removes it",
+      "duration": 274.95150400000057,
+      "startTime": 1796580529898,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-find, SK-22: the UI client against the real daemon: Check for updates lists a fetched skill whose source changed",
+    "duration": 515.4948550000008,
+    "startTime": 1796580530181,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-find, SK-22: the UI client against the real daemon: Check for updates lists a fetched skill whose source changed > Check for updates after the source changed lists pdf in Skill updates; Update empties the list",
+      "duration": 419.78995799999757,
+      "startTime": 1796580530268,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered)",
+    "duration": 1517.6368750000001,
+    "startTime": 1796580530697,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered) > GET /skills after a restart with the git host down lists the skills last read, says when and that it cannot be read now; without their files each says why",
+      "duration": 543.9902169999987,
+      "startTime": 1796580530892,
+      "state": "pass"
+     },
+     {
+      "name": "skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered) > a fetched skill named Bad_Name stops its task before any model call; the task row and the Inbox card say which skill, what is wrong and what to do",
+      "duration": 762.986789999999,
+      "startTime": 1796580531436,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent)",
+    "duration": 2316.2463609999977,
+    "startTime": 1796580532214,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent) > the line says every agent but not the cloud runner, and the coder, the critic, the chat and the project manager's planning each load release-notes",
+      "duration": 1493.5288660000006,
+      "startTime": 1796580532506,
+      "state": "pass"
+     },
+     {
+      "name": "skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent) > unticked for the chat and the project manager: the line names the others, and neither the chat nor planning loads it",
+      "duration": 505.35625199999777,
+      "startTime": 1796580533999,
+      "state": "pass"
+     }
+    ]
+   },
+   {
+    "name": "skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32)",
+    "duration": 5200.671639,
+    "startTime": 1796580534531,
+    "state": "pass",
+    "tests": [
+     {
+      "name": "skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32) > the planning request lists each specialist's skills; the card says Skills: per task and drops pdf for the writer; the briefs list what the card said",
+      "duration": 4512.275284999996,
+      "startTime": 1796580534706,
+      "state": "pass"
+     },
+     {
+      "name": "skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32) > a split on the agent's suggestion card keeps the plan's skills in every new part: the drawer says release-notes for a list of one and nothing for none",
+      "duration": 491.3469120000009,
+      "startTime": 1796580539218,
+      "state": "pass"
+     }
+    ]
+   }
+  ]
+ }
+]
