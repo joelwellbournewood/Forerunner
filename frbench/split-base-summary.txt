@@ -1,3 +1,10 @@
 install exit=0 16:20:50
 == alone start 16:20:50
 locked 16:20:50
+exit=0
+end 16:42:27
+== suite 1 queued 16:42:27
+locked 16:42:29
+suite 1 exit=0 wall=1419.097371535 s end 17:06:08
+== suite 2 queued 17:06:08
+locked 17:08:37

@@ -1,0 +1,8 @@
+names only: 54 files
+hand-edited: .github/pull_request_template.md
+hand-edited: .github/workflows/ci.yml
+hand-edited: AGENTS.md
+hand-edited: apps/ui/test/browser-imports.test.ts
+hand-edited: docs/maintainers/apps.md
+hand-edited: docs/maintainers/testing.md
+hand-edited: docs/maintainers/validation.md

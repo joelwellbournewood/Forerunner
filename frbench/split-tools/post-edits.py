@@ -119,6 +119,16 @@ since W8g""",
 )
 edit(
     "docs/maintainers/testing.md",
+    """  integration tests. The whole step slowed with the runner, not one file: the App tests step lasts
+  as long as `apps/ui/test/real-daemon.test.ts` (658 cases, one file, so one vitest worker), which
+  took 1101, 1160, 1525 and 1609 seconds in those four runs (1160 and 1525 on the same commit).""",
+    """  integration tests. The whole step slowed with the runner, not one file: the App tests step lasted
+  as long as `apps/ui/test/real-daemon.test.ts` (658 cases, one file, so one vitest worker; split
+  since, "The real-daemon files" below), which took 1101, 1160, 1525 and 1609 seconds in those
+  four runs (1160 and 1525 on the same commit).""",
+)
+edit(
+    "docs/maintainers/testing.md",
     "`untilAgentFree(rt, client)` (real-daemon.test.ts) now waits for the state the case means, the",
     "`untilAgentFree(rt, client)` (real-daemon-harness.ts) now waits for the state the case means, the",
 )
@@ -148,13 +158,15 @@ section = f"""
 The UI's client against the real daemon (rule 3 of `validation.md`) was one file,
 `apps/ui/test/real-daemon.test.ts`: 239 top-level describes, about 49 700 lines. Vitest runs a
 file on one worker, so `app tests (ubuntu-latest)` and the Desktop app workflow's UI suite on
-windows-latest lasted at least as long as that file, whatever the number of workers. Its
+windows-latest lasted at least as long as that file, whatever the number of workers: in the
+Desktop app workflow it took 1 420 s on ubuntu-latest (at 54776bf5) and 3 324 s and 2 587 s on
+windows-latest (at 54776bf5 and d639a9e5). Its
 describes are now in files by topic, which vitest runs side by side; the helpers they share are
 exported from `apps/ui/test/real-daemon-harness.ts` (no test there). Every file starts with
 `// @vitest-environment node` (`browser-imports.test.ts` checks that none is a jsdom file) and
-sets up what its own describes set up: each describe composes its own runtime on its own temporary
-home in its `beforeAll` and ends it in its `afterAll`, as before, so no case reads another file's
-state.
+sets up only what its own describes set up: each describe or case composes its own runtime on a
+home of its own under the system's temporary folder and ends it, as before, and no describe
+reads state another one leaves, so no case reads another file's state.
 
 | File | Topic | Describes | Cases | Seconds alone (Linux) |
 | --- | --- | --- | --- | --- |

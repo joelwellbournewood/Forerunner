@@ -1517,3 +1517,9 @@ Plan backup pushed 9bf3344f (check-in 141).
 - The stop fix committed firstfail a6a1f155 ('a project whose repository cannot be read says why, never "No skills yet"'). It is now in fix:split (W8j-ci-uiwinsplit), measuring the times before the split.
 - Usage 17% (seven-day) at 16:20. backup-155 pushed 15d21079.
 - 16:29: dashboard v309. Check-in 157 at 17:10 (trig_01UMhoRxCGPmKS215JZfNuL4).
+
+## 17:12 UTC (check-in 157)
+- sc10 fix wf_cd7781e3-0f8: check:sc10 still running (started 16:21). No verdict yet.
+- Stop fix wf_be90143c-5ea: fix:split still running (started 15:52). Worktree shows real-daemon.test.ts removed, a harness plus 11 files (budgets, core, github-waits, merge, quit, repository, sessions, skills, start-check, takeout, tasks), and references updated in about 60 files. event-lines.ts change is only a comment's file name (checked).
+- Usage: no newer reading found in the event pages read; last known 17% at 16:20.
+- 17:12: dashboard v310. backup-157 started. Check-in 158 at 17:52 (trig_01JJR3UyHondbut6GhgHaBBT).

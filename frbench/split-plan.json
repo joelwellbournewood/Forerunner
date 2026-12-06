@@ -10,25 +10,68 @@
    "name": "real-daemon-core.test.ts",
    "comment": [
     "Here: every screen's read call in the shape the screen parses, GET /health, the",
-    "setup assistant's profile, your agent's name, Settings → Sandbox (Docker) and a",
-    "project name another project has."
+    "setup assistant's profile, your agent's name, Settings → Sandbox (Docker), Claude",
+    "credentials (no key, keys and the subscription, limits, the chooser, research on",
+    "the web), your own devices and records (another computer, refused settings keys",
+    "and starts, a project this computer does not have) and the words routes and",
+    "commands say."
    ],
    "describes": [
     0,
     6,
+    15,
     17,
+    22,
+    25,
+    34,
+    35,
+    39,
+    43,
+    49,
+    50,
+    53,
+    54,
+    57,
     66,
+    67,
+    83,
+    87,
+    89,
+    94,
     119,
+    126,
     127,
+    129,
+    130,
+    131,
+    138,
+    139,
+    140,
+    141,
+    142,
     143,
-    144
+    144,
+    145,
+    147,
+    152,
+    153,
+    154,
+    155,
+    165,
+    171,
+    172,
+    176,
+    177,
+    187,
+    197,
+    211
    ]
   },
   {
    "name": "real-daemon-sessions.test.ts",
    "comment": [
-    "Here: sessions (Start, Stop, Stop all, Quit, the Sessions list, the session page,",
-    "continuations and what a session that ended says)."
+    "Here: sessions (Start, Stop, Stop all, Cancel, the Sessions list, the session",
+    "page, continuations and what a session that ended says)."
    ],
    "describes": [
     1,
@@ -38,7 +81,6 @@
     26,
     27,
     28,
-    30,
     31,
     32,
     33,
@@ -53,26 +95,36 @@
     98,
     101,
     111,
-    123,
     148,
     160,
     185,
     188,
     196,
     204,
+    222,
+    225
+   ]
+  },
+  {
+   "name": "real-daemon-quit.test.ts",
+   "comment": [
+    "Here: Quit and the service stopping (what Quit waits for and says, a push or a",
+    "sync it cuts short, the daemon starting again)."
+   ],
+   "describes": [
+    30,
+    123,
     217,
     218,
-    222,
     224,
-    225,
     229
    ]
   },
   {
    "name": "real-daemon-tasks.test.ts",
    "comment": [
-    "Here: tasks (the Tasks tab, the task drawer, dependencies, Cancel, Redo, briefs and",
-    "plans, Inbox actions on a task)."
+    "Here: tasks and chat (the Tasks tab, the task drawer, checks, dependencies,",
+    "briefs and plans, the Inbox's cards and answers, the conversation)."
    ],
    "describes": [
     4,
@@ -84,54 +136,156 @@
     12,
     13,
     14,
+    16,
     18,
     20,
+    23,
     24,
+    55,
     56,
     60,
     61,
+    62,
     65,
+    73,
     74,
+    76,
+    79,
     81,
     88,
     90,
+    91,
+    93,
     97,
+    99,
     100,
+    102,
+    115,
+    116,
+    117,
+    146,
     149,
     161,
     169,
+    178,
     181,
     182,
+    183,
     199,
-    200
+    200,
+    203,
+    208
    ]
   },
   {
-   "name": "real-daemon-github.test.ts",
+   "name": "real-daemon-start-check.test.ts",
    "comment": [
-    "Here: GitHub (pull requests, merges, the feed, take-over and Work together, kept",
-    "work, the Done line and the Last result)."
+    "Here: the money a start needs (the start check, the estimates and the plan",
+    "card's figure, the start line, the month's cap before a start)."
    ],
    "describes": [
-    21,
-    29,
-    36,
+    19,
+    48,
+    82,
+    128,
+    132,
+    133,
+    134,
+    135,
+    136,
+    137,
+    157,
+    158,
+    159,
+    168,
+    186,
+    194,
+    202,
+    210
+   ]
+  },
+  {
+   "name": "real-daemon-budgets.test.ts",
+   "comment": [
+    "Here: budgets and caps (a pause at a budget, the month's cap, the CHF the",
+    "person sets at the day's rate, what was spent)."
+   ],
+   "describes": [
+    37,
+    38,
+    42,
+    71,
+    72,
+    92,
+    112,
+    166,
+    170,
+    174,
+    175,
+    180,
+    189,
+    191,
+    193,
+    195,
+    198,
+    201,
+    212,
+    213,
+    214,
+    215,
+    216,
+    221,
+    223,
+    226,
+    227,
+    228
+   ]
+  },
+  {
+   "name": "real-daemon-merge.test.ts",
+   "comment": [
+    "Here: Merge in the app (the press, its refusals, a pull request closed or merged",
+    "on GitHub before it)."
+   ],
+   "describes": [
     40,
-    41,
-    44,
-    45,
     46,
     47,
     51,
     52,
     58,
+    70,
+    96
+   ]
+  },
+  {
+   "name": "real-daemon-takeout.test.ts",
+   "comment": [
+    "Here: Open this version and Take this work out, and the lines that write to the",
+    "person's work across a restart."
+   ],
+   "describes": [
+    44,
+    45,
+    209
+   ]
+  },
+  {
+   "name": "real-daemon-repository.test.ts",
+   "comment": [
+    "Here: a project's repository (the link, this computer's copy and a task's",
+    "folder, Work together, the take-over, the status issue, the GitHub feed,",
+    "repository create)."
+   ],
+   "describes": [
+    21,
+    29,
+    41,
     59,
     63,
-    70,
     75,
     80,
     95,
-    96,
     103,
     104,
     105,
@@ -148,173 +302,34 @@
     122,
     124,
     125,
+    164,
+    184,
+    190
+   ]
+  },
+  {
+   "name": "real-daemon-github-waits.test.ts",
+   "comment": [
+    "Here: work that waits for GitHub (kept work, waiting pull requests, Mark",
+    "done, the Done line, the Last result, the header's count)."
+   ],
+   "describes": [
+    36,
     150,
     151,
     156,
     162,
     163,
-    164,
     167,
     173,
     179,
-    184,
-    190,
     192,
     205,
     206,
     207,
-    209,
     219,
     220,
     230
-   ]
-  },
-  {
-   "name": "real-daemon-money.test.ts",
-   "comment": [
-    "Here: money (budgets, caps, estimates, the start check, CHF at the day's rate)."
-   ],
-   "describes": [
-    19,
-    37,
-    38,
-    42,
-    48,
-    71,
-    72,
-    82,
-    92,
-    112,
-    128,
-    132,
-    133,
-    134,
-    135,
-    136,
-    137,
-    157,
-    158,
-    159,
-    166,
-    168,
-    170,
-    174,
-    175,
-    180,
-    186,
-    189,
-    191,
-    193,
-    194,
-    195,
-    198,
-    201,
-    202,
-    210,
-    212,
-    213,
-    214,
-    215,
-    216,
-    221,
-    223,
-    226,
-    227,
-    228
-   ]
-  },
-  {
-   "name": "real-daemon-credentials.test.ts",
-   "comment": [
-    "Here: Claude credentials (no key, keys and the subscription, limits, the",
-    "chooser, research on the web)."
-   ],
-   "describes": [
-    15,
-    22,
-    25,
-    34,
-    35,
-    39,
-    43,
-    49,
-    50,
-    53,
-    83,
-    87,
-    89,
-    94
-   ]
-  },
-  {
-   "name": "real-daemon-chat.test.ts",
-   "comment": [
-    "Here: chat and the Inbox's cards (questions, suggestions, change cards, replies)."
-   ],
-   "describes": [
-    16,
-    23,
-    55,
-    62,
-    73,
-    76,
-    79,
-    91,
-    93,
-    99,
-    102,
-    115,
-    116,
-    117,
-    146,
-    178,
-    183,
-    203,
-    208
-   ]
-  },
-  {
-   "name": "real-daemon-devices.test.ts",
-   "comment": [
-    "Here: your own devices and records (another computer, refused settings keys and",
-    "starts, a project this computer does not have)."
-   ],
-   "describes": [
-    129,
-    130,
-    131,
-    138,
-    139,
-    140,
-    141,
-    142,
-    145,
-    147,
-    152,
-    153,
-    154,
-    155,
-    165,
-    171,
-    172,
-    176,
-    187,
-    211
-   ]
-  },
-  {
-   "name": "real-daemon-words.test.ts",
-   "comment": [
-    "Here: the words routes and commands say (polish-words, polish-screens, w15-words,",
-    "the commands' refusals)."
-   ],
-   "describes": [
-    54,
-    57,
-    67,
-    126,
-    177,
-    197
    ]
   },
   {
