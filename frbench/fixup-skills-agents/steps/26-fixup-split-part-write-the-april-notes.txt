@@ -1,0 +1,138 @@
+Forerunner
+Skills plan 11:29:47
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Skills plan 11:29:47
+4 of 10 done; 6 drafts to make ready
+Open Tasks
+Start session
+
+Release notes for each merged change
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write down the scope in docs/scope.md
+Light review · High priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+
+Build the first working version in src/main.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Add a check for src/main.js in test/main.test.js
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	tester	CHF 0.02	Reviewed	
+Redo
+
+Write the March notes
+Light review · Medium priority
+	Draft	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Make ready
+Cancel
+
+Write the May notes
+Light review · Medium priority
+	Draft	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Make ready
+Cancel
+
+Write the July notes
+Light review · Medium priority
+	Draft	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Make ready
+Cancel
+
+Write the April notes
+Light review · Medium priority
+	Draft	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Make ready
+Cancel
+
+Write the June notes
+Light review · Medium priority
+	Draft	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Make ready
+Cancel
+
+Write the August notes
+Light review · Medium priority
+	Draft	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Make ready
+Cancel
+
+Write the README with how to run it
+Light review · Low priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+Write the April notes
+×
+Draft
+Light review · Medium priority · writer
+
+No session picks it up until you make it ready.
+
+What done looks like
+
+Not said.
+
+Write the April notes lists that month's changes
+What you can do
+Make ready
+Ready to run: it runs at your next Start.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it.
+Runs
+
+No run yet.

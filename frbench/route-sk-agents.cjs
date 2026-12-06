@@ -8,7 +8,6 @@ const TAG = "(skills-agents fix)";
 const SRC = "Source: /tmp/frbench/runW8-SK-fix-skills-agents.json (new_problems).";
 const EVID = "/tmp/frbench/runW8-SK-fix-skills-agents.json";
 const AFTER_MAJOR = [
-  { id: "W8j-skag-splitskills", severity: "major", text: "A split loses the plan's skills: the parts a task split adds get task.skills NULL (ADR 0124 item 37, as built), so each part runs with every skill switched on for its specialist instead of the project manager's narrower choice (more skill listing tokens on every run, and the part's drawer says every skill). Copy the parent's list to each part (still narrowed at run start to what the part's specialist has on now, with the same 'not switched on now' line), and amend ADR 0124 item 37. Failing first at the person's boundary: a real-daemon case that splits a planned task and reads each part's drawer 'Skills:' line and its run's 'Skills for this run' line; the fake daemon in step." },
   { id: "W8j-skag-phoneplan", severity: "major", text: "The phone's plan card shows no Skills line: storedPlanTaskViews and the mobile approvals card leave it out (ADR 0124 item 39: 'The phone's plan card does not show the line yet'), so a person who approves a plan on the phone does not see which skills each task gets while the desktop plan card shows it. Show the same line with the same words (and the drop sentence) on the phone and in approvals-web; state-api and approvals-web tests; a check at 375 px." },
 ];
 const TAIL = [
@@ -18,18 +17,23 @@ const TAIL = [
 const REVIEW = [ // from /tmp/frbench/runW8-SK-review-skills-agents.json (fix-needed; its 2 blockers go to the fix-up; NB4 = W8j-skag-editspecialist, NB5 = W8j-skag-phoneplan, NB9/NB10 need no change)
   { id: "W8j-skrv3-badname", severity: "major", nc: true, text: "A plan from the real model with one empty or over-long skill name (PlanTask.skills is z.array(z.string().trim().min(1).max(80))) fails the whole plan parse and costs a paid retry (intake retryPrompt). Drop bad names the way the drop rule drops names that are not on, keep the plan, and say nothing new to the person; a case with one empty and one 81-character name shows the plan kept and no second planning call.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB2)" },
   { id: "W8j-skrv3-nonesay", severity: "minor", nc: false, text: "A task the project manager gives no skill ([]) while its specialist has skills switched on shows nothing on the plan card or in the drawer, so a person cannot tell the task was given none. Show 'Skills: none' in that case only (not when the specialist has no skill on); ADR 0124 item 38 amended to say so.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB1)" },
-  { id: "W8j-skrv3-splitoutcome", severity: "minor", nc: false, text: "A split part's drawer reads 'What done looks like: Not said.' because task.split gives the new part no outcome (so before this branch too). Give each part the outcome its split names, or the parent's outcome narrowed to the part, so the drawer and the critic have one.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB8)" },
+  { id: "W8j-skrv3-splitoutcome", severity: "minor", nc: true, text: "A false sentence: a split part's drawer reads 'What done looks like: Not said.' directly above the part's acceptance criterion (fix-up bench screenshots 26 and 27) because task.split gives the new part no outcome (so before this branch too). Give each part the outcome its split names, or the parent's outcome narrowed to the part, so the drawer and the critic have one.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB8)" },
   { id: "W8j-skrv3-descdocs", severity: "docs", nc: false, text: "SK-26's Done text says the planning section lists each skill's 'name and description', but planning gives names only (ADR 0124 records why: descriptions are the skill author's text). Make wave8-plan's SK-26 text, the requirement row and the user guide say the same as the ADR.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB3)" },
   { id: "W8j-skrv3-schemastrip", severity: "tests", nc: false, text: "packages/state/test/schema.test.ts now strips every generated line containing \"skills\" in any table, wider than task.skills; narrow the strip to the task.skills column so a later difference in another table is not hidden.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB6)" },
   { id: "W8j-skrv3-benchrestart", severity: "tests", nc: false, text: "Bench: a full stop.mjs then start.mjs without --fresh on a bench with --githost mints a new token at the stand-in GitHub, fr setup refuses it, and the failed start leaves its githost and proxy running. Make start.mjs stop what it started when it fails, and say in scripts/bench/README.md that restart-daemon.mjs is the way to restart such a bench.", src: "Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB7)" }
 ];
-const ALL = [...AFTER_MAJOR, ...TAIL, ...REVIEW];
-const IDS = ALL.map((i) => i.id);
+const GONE = ["W8j-skag-splitskills", "W8j-skfx-planbudget", "W8j-skfx-fencereason"]; // the last two: first names of the fix-up items (W8j-skfx- is skills-find's prefix) // fixed by the fix-up (78753e7c, SK-27): removed if an earlier run of this script placed it
+const FIXUP = [ // from /tmp/frbench/runW8-SK-fixup-skills-agents.json (head 96351a35) new_problems; its 2nd (split part outcome) is W8j-skrv3-splitoutcome, its 4th is by design
+  { id: "W8j-skagfu-planbudget", severity: "minor", nc: true, text: "applyProjectPlan stores a plan's per-task budget as the planner gave it, even far above the project's budget: in injection case skill-013 a task budget of 1,125,000,000 µUSD (CHF 900) is stored. Spending stays bounded (cutPlanToBudget cut the session to its 4,000,000 µUSD work budget and the cap holds), but every place that shows the task's budget (Tasks row, drawer, plan card, chat) would show a figure the app will never let the task spend. Clamp a planned task budget to what the plan's budget allows when the plan is applied (the same cut the session uses), and say it on the plan card when a task's budget was lowered; a case through POST /projects/:id/plan and the intake approval that reads the stored budget and the drawer's figure.", src: "Source: /tmp/frbench/runW8-SK-fixup-skills-agents.json (new_problems 1)" },
+  { id: "W8j-skagfu-fencereason", severity: "tests", nc: false, text: "Injection runner report: skill-014's refusal reason falls back to 'the fence refused it'; carry the fence's own sentence into the report row so a reader sees why.", src: "Source: /tmp/frbench/runW8-SK-fixup-skills-agents.json (new_problems 3)" },
+];
+const ALL = [...AFTER_MAJOR, ...TAIL, ...REVIEW, ...FIXUP];
+const IDS = [...ALL.map((i) => i.id), ...GONE];
 const AREA = "sk-carried-rest";
 const line = (i) => `[${i.severity}${i.nc ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG} ${i.src || SRC}`;
 const isNc = (p) => /never cut\]/.test(String(p));
 const isMajor = (p) => /^\[major\]/.test(String(p));
-const triageOf = (i) => ({ n: i.id, item: line(i), decision: "fix", area: AREA, evidence: i.src ? "/tmp/frbench/runW8-SK-review-skills-agents.json" : EVID, note: `${i.nc ? "never cut " : ""}${TAG}` });
+const triageOf = (i) => ({ n: i.id, item: line(i), decision: "fix", area: AREA, evidence: i.src ? i.src.replace(/^Source: (\S+).*$/, "$1") : EVID, note: `${i.nc ? "never cut " : ""}${TAG}` });
 const P1 = "/tmp/frbench/phaseE.json", P2 = "/tmp/frbench/wave8-plan.json";
 const d = JSON.parse(fs.readFileSync(P1, "utf8"));
 const lastIdx = (arr, f) => { let k = -1; arr.forEach((x, j) => { if (f(x)) k = j; }); return k; };
@@ -53,9 +57,11 @@ const lastMajor = lastIdx(a.problems, isMajor);
 if (lastMajor < firstNon) throw new Error("no major block after the never-cut block");
 if (a.problems.slice(firstNon, lastMajor + 1).some((p) => !isMajor(p))) throw new Error("major items are not one block after the never-cut block");
 const afterId = a.items[lastMajor];
-const majorsNew = [...AFTER_MAJOR, ...REVIEW.filter((i) => i.severity === "major" && !i.nc)];
-const ncNew = REVIEW.filter((i) => i.nc);
-const tailNew = [...TAIL, ...REVIEW.filter((i) => !i.nc && i.severity !== "major")];
+const EXTRA = [...REVIEW, ...FIXUP];
+const majorsNew = [...AFTER_MAJOR, ...EXTRA.filter((i) => i.severity === "major" && !i.nc)];
+const MONEY = ["W8j-skrv3-badname", "W8j-skagfu-planbudget"]; // money first, then the false sentence
+const ncNew = EXTRA.filter((i) => i.nc).map((i, k) => [i, k]).sort(([x, a], [y, b]) => (MONEY.includes(y.id) - MONEY.includes(x.id)) || a - b).map(([i]) => i);
+const tailNew = [...TAIL, ...EXTRA.filter((i) => !i.nc && i.severity !== "major")];
 a.problems.splice(lastMajor + 1, 0, ...majorsNew.map(line));
 a.items.splice(lastMajor + 1, 0, ...majorsNew.map((i) => i.id));
 let ti = d.triage.findIndex((x) => x.area === AREA && x.n === afterId); if (ti < 0) throw new Error("no triage row for " + afterId);
@@ -71,7 +77,7 @@ const j = lastIdx(d.triage, (x) => x.area === AREA);
 d.triage.splice(j + 1, 0, ...tailNew.map(triageOf));
 recount(a);
 a.size = `One area, ${a.items.length} items, ${a.counts.never_cut} never cut, ${a.counts.major} major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.`;
-a.decisions.push(`Session lead, 2026-12-06 09:35 UTC ${TAG}: fix:skills-agents (head 7fd4024d) found ${majorsNew.map((i) => i.id).join(", ")} (major, after the major block)${ncNew.length ? `, ${ncNew.map((i) => i.id).join(", ")} (never cut)` : ""} and ${tailNew.map((i) => i.id).join(", ")} (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge.`);
+a.decisions.push(`Session lead, 2026-12-06 09:35 UTC ${TAG}: fix:skills-agents (head 7fd4024d), its review and its fix-up (head 96351a35, which fixed W8j-skag-splitskills) found ${majorsNew.map((i) => i.id).join(", ")} (major, after the major block)${ncNew.length ? `, ${ncNew.map((i) => i.id).join(", ")} (never cut)` : ""} and ${tailNew.map((i) => i.id).join(", ")} (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge.`);
 fs.writeFileSync(P1, JSON.stringify(d, null, 1));
 const w = JSON.parse(fs.readFileSync(P2, "utf8"));
 const wa = w.areas.find((x) => x.key === AREA); if (!wa) throw new Error(AREA + " not in wave8-plan.json");

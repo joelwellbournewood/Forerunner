@@ -1,0 +1,143 @@
+{
+  "checks": [
+    {
+      "name": "Write the March and April notes: planned as []",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "Write the May and June notes: planned as [\"notes-style\"]",
+      "ok": true,
+      "detail": "[\"notes-style\"]"
+    },
+    {
+      "name": "Write the July and August notes: planned as null",
+      "ok": false,
+      "detail": "[\"notes-style\",\"release-notes\"]"
+    },
+    {
+      "name": "Write the March notes keeps []",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "Write the May notes keeps [\"notes-style\"]",
+      "ok": true,
+      "detail": "[\"notes-style\"]"
+    },
+    {
+      "name": "Write the July notes keeps null",
+      "ok": false,
+      "detail": "[\"notes-style\",\"release-notes\"]"
+    },
+    {
+      "name": "Write the April notes keeps []",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "Write the June notes keeps [\"notes-style\"]",
+      "ok": true,
+      "detail": "[\"notes-style\"]"
+    },
+    {
+      "name": "Write the August notes keeps null",
+      "ok": false,
+      "detail": "[\"notes-style\",\"release-notes\"]"
+    },
+    {
+      "name": "six parts",
+      "ok": true,
+      "detail": "Write the March notes; Write the May notes; Write the July notes; Write the April notes; Write the June notes; Write the August notes"
+    },
+    {
+      "name": "Write the March notes: no Skills line (planned none)",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "name": "Write the April notes: no Skills line (planned none)",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "name": "Write the May notes: Skills: notes-style",
+      "ok": true,
+      "detail": "Skills: notes-style"
+    },
+    {
+      "name": "Write the June notes: Skills: notes-style",
+      "ok": true,
+      "detail": "Skills: notes-style"
+    }
+  ],
+  "parts": [
+    {
+      "title": "Write the March notes",
+      "specialist": "writer-marketing",
+      "status": "draft",
+      "skills": []
+    },
+    {
+      "title": "Write the May notes",
+      "specialist": "writer-marketing",
+      "status": "draft",
+      "skills": [
+        "notes-style"
+      ]
+    },
+    {
+      "title": "Write the July notes",
+      "specialist": "writer-marketing",
+      "status": "draft",
+      "skills": [
+        "notes-style",
+        "release-notes"
+      ]
+    },
+    {
+      "title": "Write the April notes",
+      "specialist": "writer-marketing",
+      "status": "draft",
+      "skills": []
+    },
+    {
+      "title": "Write the June notes",
+      "specialist": "writer-marketing",
+      "status": "draft",
+      "skills": [
+        "notes-style"
+      ]
+    },
+    {
+      "title": "Write the August notes",
+      "specialist": "writer-marketing",
+      "status": "draft",
+      "skills": [
+        "notes-style",
+        "release-notes"
+      ]
+    }
+  ],
+  "drawers": {
+    "Write the March notes": null,
+    "Write the May notes": "Skills: notes-style",
+    "Write the July notes": "Skills: notes-style, release-notes",
+    "Write the April notes": null,
+    "Write the June notes": "Skills: notes-style",
+    "Write the August notes": "Skills: notes-style, release-notes"
+  },
+  "projectId": "01a24b1e-002d-73cc-b139-0902623f59f9",
+  "split-none": {
+    "status": "done",
+    "sentence": "Split \"Write the March and April notes\" into \"Write the March notes\" and \"Write the April notes\"."
+  },
+  "split-narrow": {
+    "status": "done",
+    "sentence": "Split \"Write the May and June notes\" into \"Write the May notes\" and \"Write the June notes\"."
+  },
+  "split-unset": {
+    "status": "done",
+    "sentence": "Split \"Write the July and August notes\" into \"Write the July notes\" and \"Write the August notes\"."
+  }
+}

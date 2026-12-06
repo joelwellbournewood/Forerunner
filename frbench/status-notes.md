@@ -1403,3 +1403,12 @@ Plan backup pushed 9bf3344f (check-in 141).
 - SK3 fix-up (agent adfcccd0b4358b44c) has two commits in wf_a429f7b6-874-3 on 7fd4024d: 78753e7c (SK-27: split parts keep the plan's skills) and 96351a35 (SK-36: critic close, plan drop rule and budget, task-check fence). It is running pnpm check under heavy.lock. Journal 6 lines; no result yet. fix/skills-agents still 7fd4024d.
 - Independent check script written: _wf-scripts/forerunner-sk3-fixupcheck.js (two lenses, failing-first on 7fd4024d). Launch with args {head} when the fix-up returns.
 - live-early routed (21 items) before helpers-core. Usage: last reading 5% at 10:06 (no newer rate-limit event).
+- 11:05: wrote /tmp/frbench/build-sk-area.cjs (one-area SK workflow, fix/review/fixup, no merge, from SK3's body) and /tmp/frbench/live-early-fixnote.md. At launch: node /tmp/frbench/build-sk-area.cjs live-early 46 <base 40 hex> "<base note>" /tmp/frbench/live-early-fixnote.md, then Workflow scriptPath _wf-scripts/forerunner-sk-live-early.js. Same builder for helpers-core (47), helpers-visible (48), sk-carried-rest (49) with their own notes.
+
+## 11:10 UTC (SK3 done)
+- SK3 (wf_a429f7b6-874) finished: fix-up head 96351a35 (78753e7c SK-27 split keeps skills, 96351a35 SK-36 cases), signed. All suites green (check 7085, integration, e2e 28, injection 136/136, UI 2247, Playwright 48, bench 22/22). Saved /tmp/frbench/runW8-SK-fixup-skills-agents.json. fix/skills-agents fast-forwarded to 96351a35 (worktree -874-1 detached first). Backed up as claude/nifty-knuth-f9udt0-backup/sk-skills-agents-fixup (secret scan 0/0).
+- Routed: W8j-skag-splitskills removed (fixed); new W8j-skagfu-planbudget (never cut, money: a plan task budget stored far above the project budget), W8j-skagfu-fencereason (tests); W8j-skrv3-splitoutcome made never cut (false sentence "Not said." above the criterion). sk-carried-rest 114 items, 22 never cut. md5 fcc93053 / 5d79e17a.
+- Launched the independent fix-up check wf_f73fdf7e-3e3 (task wx63l5tz5). Regressions investigation wf_5278c914-859 (task wqs2yoi2h) running for the owner.
+
+## 11:37 UTC (check-in 149)
+- Usage 8% (11:35). Part (1) of check-in 149 was already done at 11:10 (fix-up saved, routed, check launched, branch backed up). The independent check wf_f73fdf7e-3e3 has its two lenses running (B1 split, B2 injection); merge waits for its pass. Regressions investigation wf_5278c914-859: 3 traces done, verifying.
