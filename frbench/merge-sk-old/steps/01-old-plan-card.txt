@@ -1,0 +1,39 @@
+Forerunner
+Old store notes
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Old store notes
+just now
+
+Plan for "Old store notes": 4 tasks
+
+Nothing is written until you approve it.
+
+Write down the scope in docs/scope.md · writer · about CHF 0.07
+Build the first working version in src/main.js · coder · about CHF 0.07 · after "Write down the scope in docs/scope.md"
+Add a check for src/main.js in test/main.test.js · tester · about CHF 0.13 · after "Build the first working version in src/main.js"
+Write the README with how to run it · writer · about CHF 0.07 · after "Build the first working version in src/main.js"
+
+About CHF 0.34 for the 4 tasks; the docs go to the project's repository as a pull request.
+
+Decision: the smallest version that does what the brief asks, in plain JavaScript run with Node.js.
+
+The full decision record
+Approve and start
+Writes these 4 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+Updates
+
+No updates.

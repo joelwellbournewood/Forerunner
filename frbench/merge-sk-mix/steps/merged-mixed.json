@@ -1,0 +1,223 @@
+{
+  "label": "merged",
+  "checks": [
+    {
+      "name": "Use in: release-notes for the writer only, pdf for the coder only",
+      "ok": true,
+      "detail": "{\"release-notes\":\"Mixed skills 12:40:26: the writer (not on the cloud runner yet)\",\"pdf\":\"Mixed skills 12:40:26: the coder (not on the cloud runner yet)\"}"
+    },
+    {
+      "name": "the project manager filed its plan",
+      "ok": true,
+      "detail": "pending"
+    },
+    {
+      "name": "the planning request lists each specialist's skills that are on",
+      "ok": true,
+      "detail": "## Skills per specialist\nThese specialists have skills switched on in this project. For each task, name the ones it needs in \"skills\", from its specialist's line only. Leave \"skills\" out to give the task every skill on its specialist's line, or write \"skills\": [] for none.\n- coder: pdf\n- writer-marketing: release-notes",
+      "note": "re-read after fixing the walk script slice (the section ends the message; indexOf returned -1 and cut its last character)"
+    },
+    {
+      "name": "no task on the card gets a skill the person did not allow its specialist",
+      "ok": true,
+      "detail": "[{\"key\":\"scope\",\"title\":\"Write down the scope in docs/scope.md\",\"specialist\":\"writer-marketing\",\"named\":[\"pdf\",\"release-notes\"],\"skills\":[\"release-notes\"],\"skillsNote\":\"pdf is not switched on for the writer in this project, so this task goes without it.\"},{\"key\":\"build\",\"title\":\"Build the first working version in src/main.js\",\"specialist\":\"coder\",\"named\":[],\"skills\":[],\"skillsNote\":null},{\"key\":\"test\",\"title\":\"Add a check for src/main.js in test/main.test.js\",\"specialist\":\"tester\",\"named\":null,\"skills\":null,\"skillsNote\":null},{\"key\":\"readme\",\"title\":\"Write the README with how to run it\",\"specialist\":\"writer-marketing\",\"named\":null,\"skills\":[\"release-notes\"],\"skillsNote\":null}]"
+    },
+    {
+      "name": "a task the plan gave a skill off for its specialist keeps only the allowed ones, and the card says so",
+      "ok": true,
+      "detail": "[{\"key\":\"scope\",\"title\":\"Write down the scope in docs/scope.md\",\"specialist\":\"writer-marketing\",\"named\":[\"pdf\",\"release-notes\"],\"skills\":[\"release-notes\"],\"skillsNote\":\"pdf is not switched on for the writer in this project, so this task goes without it.\"}]"
+    },
+    {
+      "name": "a task the plan gave [] gets no skill",
+      "ok": true,
+      "detail": "[{\"key\":\"build\",\"title\":\"Build the first working version in src/main.js\",\"specialist\":\"coder\",\"named\":[],\"skills\":[],\"skillsNote\":null}]"
+    },
+    {
+      "name": "the plan card shows each task's skills (none where it gets none)",
+      "ok": true,
+      "detail": "[{\"title\":\"Write down the scope in docs/scope.md\",\"lines\":[\"Skills: release-notes\"]},{\"title\":\"Build the first working version in src/main.js\",\"lines\":[]},{\"title\":\"Add a check for src/main.js in test/main.test.js\",\"lines\":[]},{\"title\":\"Write the README with how to run it\",\"lines\":[\"Skills: release-notes\"]}]"
+    },
+    {
+      "name": "every approved task's skills are within what the person allowed its specialist",
+      "ok": true,
+      "detail": "[{\"title\":\"Write down the scope in docs/scope.md\",\"specialist\":\"writer-marketing\",\"skills\":[\"release-notes\"]},{\"title\":\"Build the first working version in src/main.js\",\"specialist\":\"coder\",\"skills\":[]},{\"title\":\"Add a check for src/main.js in test/main.test.js\",\"specialist\":\"tester\",\"skills\":null},{\"title\":\"Write the README with how to run it\",\"specialist\":\"writer-marketing\",\"skills\":[\"release-notes\"]}]"
+    },
+    {
+      "name": "each approved task keeps what its card line said",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the drawer's first line says the task's skills",
+      "ok": true,
+      "detail": "Skills: release-notes"
+    },
+    {
+      "name": "every run's brief lists only the task's skills, within what the person allowed",
+      "ok": true,
+      "detail": "[{\"title\":\"Write down the scope in docs/scope.md\",\"specialist\":\"writer-marketing\",\"listed\":[\"release-notes\"],\"tools\":[\"use_skill\"]},{\"title\":\"Build the first working version in src/main.js\",\"specialist\":\"coder\",\"listed\":[],\"tools\":[]},{\"title\":\"Add a check for src/main.js in test/main.test.js\",\"specialist\":\"tester\",\"listed\":[],\"tools\":[]},{\"title\":\"Write the README with how to run it\",\"specialist\":\"writer-marketing\",\"listed\":[\"release-notes\"],\"tools\":[\"use_skill\"]}]"
+    },
+    {
+      "name": "the critic, with no skill on for it, is offered no skill",
+      "ok": true,
+      "detail": "{\"calls\":12,\"skillTools\":[]}"
+    },
+    {
+      "name": "a chat turn in the project lists release-notes (on for chat), never pdf, and offers use_skill",
+      "ok": true,
+      "detail": "{\"calls\":1,\"roles\":[\"chat\"],\"listsReleaseNotes\":[true],\"listsPdf\":[false],\"useSkill\":[true],\"usedIn\":\"Mixed skills 12:40:26: the writer and the chat (not on the cloud runner yet)\"}"
+    }
+  ],
+  "pushed": "71a85f9f36f84a49d77a7a54893ec5c89b986dbe",
+  "project": "01a24b5e-b14f-70b7-9e49-b1b30ef9afa5",
+  "usedIn": {
+    "release-notes": "Mixed skills 12:40:26: the writer (not on the cloud runner yet)",
+    "pdf": "Mixed skills 12:40:26: the coder (not on the cloud runner yet)",
+    "chat": "Mixed skills 12:40:26: the writer and the chat (not on the cloud runner yet)"
+  },
+  "planningSection": "## Skills per specialist\nThese specialists have skills switched on in this project. For each task, name the ones it needs in \"skills\", from its specialist's line only. Leave \"skills\" out to give the task every skill on its specialist's line, or write \"skills\": [] for none.\n- coder: pdf\n- writer-marketing: release-notes",
+  "card": [
+    {
+      "key": "scope",
+      "title": "Write down the scope in docs/scope.md",
+      "specialist": "writer-marketing",
+      "named": [
+        "pdf",
+        "release-notes"
+      ],
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": "pdf is not switched on for the writer in this project, so this task goes without it."
+    },
+    {
+      "key": "build",
+      "title": "Build the first working version in src/main.js",
+      "specialist": "coder",
+      "named": [],
+      "skills": [],
+      "skillsNote": null
+    },
+    {
+      "key": "test",
+      "title": "Add a check for src/main.js in test/main.test.js",
+      "specialist": "tester",
+      "named": null,
+      "skills": null,
+      "skillsNote": null
+    },
+    {
+      "key": "readme",
+      "title": "Write the README with how to run it",
+      "specialist": "writer-marketing",
+      "named": null,
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": null
+    }
+  ],
+  "cardLines": [
+    {
+      "title": "Write down the scope in docs/scope.md",
+      "lines": [
+        "Skills: release-notes"
+      ]
+    },
+    {
+      "title": "Build the first working version in src/main.js",
+      "lines": []
+    },
+    {
+      "title": "Add a check for src/main.js in test/main.test.js",
+      "lines": []
+    },
+    {
+      "title": "Write the README with how to run it",
+      "lines": [
+        "Skills: release-notes"
+      ]
+    }
+  ],
+  "stored": [
+    {
+      "title": "Write down the scope in docs/scope.md",
+      "specialist": "writer-marketing",
+      "skills": [
+        "release-notes"
+      ]
+    },
+    {
+      "title": "Build the first working version in src/main.js",
+      "specialist": "coder",
+      "skills": []
+    },
+    {
+      "title": "Add a check for src/main.js in test/main.test.js",
+      "specialist": "tester",
+      "skills": null
+    },
+    {
+      "title": "Write the README with how to run it",
+      "specialist": "writer-marketing",
+      "skills": [
+        "release-notes"
+      ]
+    }
+  ],
+  "drawerLine": "Skills: release-notes",
+  "briefs": [
+    {
+      "title": "Write down the scope in docs/scope.md",
+      "specialist": "writer-marketing",
+      "listed": [
+        "release-notes"
+      ],
+      "tools": [
+        "use_skill"
+      ]
+    },
+    {
+      "title": "Build the first working version in src/main.js",
+      "specialist": "coder",
+      "listed": [],
+      "tools": []
+    },
+    {
+      "title": "Add a check for src/main.js in test/main.test.js",
+      "specialist": "tester",
+      "listed": [],
+      "tools": []
+    },
+    {
+      "title": "Write the README with how to run it",
+      "specialist": "writer-marketing",
+      "listed": [
+        "release-notes"
+      ],
+      "tools": [
+        "use_skill"
+      ]
+    }
+  ],
+  "critic": {
+    "calls": 12,
+    "skillTools": []
+  },
+  "chat": {
+    "calls": 1,
+    "roles": [
+      "chat"
+    ],
+    "listsReleaseNotes": [
+      true
+    ],
+    "listsPdf": [
+      false
+    ],
+    "useSkill": [
+      true
+    ],
+    "usedIn": "Mixed skills 12:40:26: the writer and the chat (not on the cloud runner yet)"
+  }
+}

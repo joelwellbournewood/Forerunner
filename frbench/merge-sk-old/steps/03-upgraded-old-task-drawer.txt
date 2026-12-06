@@ -1,0 +1,99 @@
+Forerunner
+Old store notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Old store notes
+Ready: 1 task waits for your Start
+Start session
+
+Release notes for each merged change
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write down the scope in docs/scope.md
+Light review · High priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+
+Build the first working version in src/main.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Add a check for src/main.js in test/main.test.js
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	tester	CHF 0.02	Reviewed	
+Redo
+
+Write the June notes
+Light review · Medium priority
+	Ready	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Pause
+Cancel
+
+Write the README with how to run it
+Light review · Low priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+Write the June notes
+×
+Ready
+Light review · Medium priority · writer
+
+Skills: release-notes
+
+What done looks like
+
+NOTES.md has the June changes
+
+NOTES.md lists June
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+
+No run yet.

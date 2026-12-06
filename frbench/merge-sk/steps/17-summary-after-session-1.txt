@@ -30,7 +30,7 @@ Nothing left. CHF 0.04.
 just now · Open the session · All 2 sessions
 
 Your files
-/tmp/frbench/merge-sk/home/data/projects/01a24667-34ec-7710-abc4-248d3aecde75/workspace
+/tmp/frbench/merge-sk/home/data/projects/01a24b5f-9c78-7678-8ee0-3b6f87652d88/workspace
 Copy path
 
 Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md
@@ -38,7 +38,7 @@ Changed by the last session: index.html, script.js, styles.css, checks/check-tha
 See every file
 Research reads: any public website · Change
 Decisions
-The plan for Quote page: Approved. (Robin, 5 Dec)
+The plan for Quote page: Approved. (Robin, 6 Dec)
 
 Decision record: A plain static page, no build step
 

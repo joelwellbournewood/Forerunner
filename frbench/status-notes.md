@@ -1421,3 +1421,15 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Merge wf_c63e8159-977: merge commit 9cc1aee7 made in the main checkout; suites running (UI vitest at 12:18). Not pushed yet.
 - Regressions investigation wf_5278c914-859: 3 traces verified (all upheld): retrylogcost = never fully fixed (pause-only fix by design; critic-retry and couldNot halves never covered; no live re-check); goaheadfloor = never fully fixed (second cause split off as optional sketch (3), put in not_done; tests flat pricing short history; no live re-check); factdates = never fixed (date half of L4-chat-101 never built; test's date typed by the scripted reply; no live re-check because the key was refused until 6 Dec). None "came back". Sweep: 3 more findings match earlier items closed as fixed (absentwords + duplicate 8 <- L4-chat-101; openoffered <- L4-chat-104); its skeptic still running.
 - Usage: last reading 8% at 11:35.
+- 12:35: regressions workflow done; saved /tmp/frbench/regressions-trace-2026-12-06.json. The sweep skeptic confirmed both extra repeats: W8j-lce-absentwords (findings 0 and 8, one item) <- L4-chat-101 (the guard's word list never caught the live wordings; claimsOf returns [] for all four live replies at 95f89920 and 7fd4024d), and W8j-lce-openoffered <- L4-chat-104 (reproduced at the real-daemon boundary at 7fd4024d: pressing 'Site' gives 'Switched the active project to Site. Undo.' with no link; the Chat tab does not navigate because 'Site' does not start with 'open'). Both already in live-early; the fix note's repeat rules cover them.
+
+## 12:50 UTC
+- skills-agents MERGED and PUSHED: 9cc1aee7 (merge wf_c63e8159-977; all suites; Postgres upgrade 13->14; old SQLite store upgrade 6/6; injection 136/136 incl. 22 skill cases; bench skills 22/22, smoke 25/25; 23 commits signed). Saved /tmp/frbench/runW8-SK-merge-skills-agents.json. problems_left all already routed.
+- CI 47650772446 and Desktop app 47650772499 running on 9cc1aee7.
+- Stop fix launched on 9cc1aee7: wf_be90143c-5ea (task wjp7zgp07).
+- Status docs workflow wf_36d53919-4b3 (task wsqv3cgmr): writer edits UPDATE-LOG U-099, CHANGELOG, requirements C.8, core-experience, NEXT-SESSION.md (new dated section with step P, Linux+Windows, USD 100, live-early, new fix rules) in the main checkout; verifier; correction. The session lead reviews the diff and commits/pushes.
+
+## 13:00 UTC (check-in 151)
+- (1) merge pushed 9cc1aee7 (saved). Status commit: writer of wf_36d53919-4b3 is editing the 5 docs now; review, commit and push follow. Stopfix wf_be90143c-5ea started on base 9cc1aee7 (worktree /tmp/frbench/wt-sk-stopfix set up).
+- (2) regressions: both extra repeats confirmed (absentwords <- L4-chat-101, openoffered <- L4-chat-104); owner told at 12:35.
+- (3) usage 11% (seven-day) at 12:59. CI 47650772446 and Desktop 47650772499 on 9cc1aee7 still running.

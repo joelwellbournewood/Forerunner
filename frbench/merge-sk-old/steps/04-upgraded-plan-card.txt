@@ -1,0 +1,47 @@
+Forerunner
+Old store notes
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Old store notes
+just now
+
+Plan for "Old store notes": 5 tasks
+
+Nothing is written until you approve it.
+
+Create the page skeleton in index.html · coder · about CHF 0.06
+Skills: release-notes
+Add the page behaviour in script.js · coder · about CHF 0.05 · after "Create the page skeleton in index.html"
+Skills: release-notes
+Style the page in styles.css · designer · about CHF 0.13 · after "Create the page skeleton in index.html"
+Skills: release-notes
+Check that index.html, styles.css and script.js work together · tester · about CHF 0.05 · after "Add the page behaviour in script.js", "Style the page in styles.css"
+Skills: release-notes
+Write the README: what the page does and how to open it · writer · about CHF 0.04 · after "Add the page behaviour in script.js"
+Skills: release-notes
+
+About CHF 0.33 for the 5 tasks.
+
+Approve and start
+Writes these 5 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+Updates
+Mark all read (1)
+
+Old store notes: did 4 tasks: "Write down the scope in docs/scope.md", "Build the first working version in src/main.js", "Add a check for src/main.js in test/main.test.js"…
+
+Agent · 2 min ago
+Mark read
+Answered (1)

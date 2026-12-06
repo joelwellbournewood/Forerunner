@@ -126,7 +126,8 @@ async function main() {
     );
     const asked = calls.length ? textOf((calls.at(-1).messages ?? []).at(-1) ?? {}) : "";
     const at = asked.indexOf("## Skills per specialist");
-    result.planningSection = at >= 0 ? asked.slice(at, asked.indexOf("\n\n", at + 30)) : "";
+    const end = asked.indexOf("\n\n", at + 30);
+    result.planningSection = at >= 0 ? asked.slice(at, end < 0 ? asked.length : end) : "";
     check(
       "the planning request lists each specialist's skills that are on",
       result.planningSection.includes("- coder: pdf") &&
@@ -300,6 +301,59 @@ async function main() {
           );
         }),
       JSON.stringify(result.briefs),
+    );
+    // The critic: no skill is on for it here, so its calls never offer use_skill.
+    const critic = R.modelCalls(NAME, "critic");
+    const criticTools = critic.map((c) =>
+      (c.tools ?? []).map((t) => t.name ?? t).filter((t) => /skill/i.test(String(t))),
+    );
+    result.critic = { calls: critic.length, skillTools: criticTools.flat() };
+    check(
+      "the critic, with no skill on for it, is offered no skill",
+      critic.length > 0 && criticTools.every((t) => t.length === 0),
+      JSON.stringify(result.critic),
+    );
+    // Chat: the person turns release-notes on for chat in this project; a chat turn lists it, not pdf.
+    const rn2 = await R.api(NAME, "PUT", `/skills/${enc(keys[0])}/uses`, {
+      uses: [{ project: project.id, agents: ["writer-marketing", "chat"] }],
+    });
+    result.usedIn.chat = rn2.usedIn;
+    const me = await R.api(NAME, "GET", "/me");
+    const agents = await R.api(NAME, "GET", "/agents");
+    const before = R.modelCalls(NAME).length;
+    const CHAT = "What should the release notes for the last change say?";
+    await R.api(NAME, "POST", "/chat", {
+      humanId: me.id,
+      agentId: (Array.isArray(agents) ? agents : (agents.agents ?? []))[0]?.id,
+      projectId: project.id,
+      projectTab: true,
+      text: CHAT,
+      source: "text",
+    }).catch((e) => {
+      result.chatError = e.message;
+    });
+    const chatCalls = R.modelCalls(NAME)
+      .slice(before)
+      .filter((c) => JSON.stringify(c.messages ?? []).includes(CHAT));
+    const sys = chatCalls.map((c) =>
+      typeof c.system === "string" ? c.system : JSON.stringify(c.system ?? ""),
+    );
+    const chatTools = chatCalls.map((c) => (c.tools ?? []).map((t) => t.name ?? t));
+    result.chat = {
+      calls: chatCalls.length,
+      roles: [...new Set(chatCalls.map((c) => c.role))],
+      listsReleaseNotes: sys.map((s) => /release-notes/.test(s)),
+      listsPdf: sys.map((s) => /\bpdf\b/.test(s)),
+      useSkill: chatTools.map((t) => t.includes("use_skill")),
+      usedIn: rn2.usedIn,
+    };
+    check(
+      "a chat turn in the project lists release-notes (on for chat), never pdf, and offers use_skill",
+      chatCalls.length > 0 &&
+        result.chat.listsReleaseNotes.every(Boolean) &&
+        !result.chat.listsPdf.some(Boolean) &&
+        result.chat.useSkill.every(Boolean),
+      JSON.stringify(result.chat),
     );
   } finally {
     await browser.close();

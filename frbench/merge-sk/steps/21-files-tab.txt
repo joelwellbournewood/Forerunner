@@ -21,7 +21,7 @@ Tasks
 Chat
 Files
 More ▾
-/tmp/frbench/merge-sk/home/data/projects/01a24667-34ec-7710-abc4-248d3aecde75/workspace
+/tmp/frbench/merge-sk/home/data/projects/01a24b5f-9c78-7678-8ee0-3b6f87652d88/workspace
 Copy path
 .gitignore 165 B · just now
 AGENTS.md 1.5 KB · just now
@@ -32,7 +32,7 @@ docs/
 architecture.md 297 B · just now
 data.md 245 B · just now
 decisions/
-2026-12-05-plain-static-page.md 638 B · just now
+2026-12-06-plain-static-page.md 638 B · just now
 README.md 421 B · just now
 overview.md 283 B · just now
 runbook.md 244 B · just now

@@ -1,0 +1,128 @@
+{
+  "checks": [
+    {
+      "name": "every task the base code wrote reads back with the same status",
+      "ok": true,
+      "detail": "[[\"Write down the scope in docs/scope.md\",\"done\",\"done\"],[\"Build the first working version in src/main.js\",\"done\",\"done\"],[\"Add a check for src/main.js in test/main.test.js\",\"done\",\"done\"],[\"Write the June notes\",\"ready\",\"ready\"],[\"Write the README with how to run it\",\"done\",\"done\"]]"
+    },
+    {
+      "name": "the old tasks (stored NULL) get every skill on for their specialist: release-notes",
+      "ok": true,
+      "detail": "[[\"Write down the scope in docs/scope.md\",[\"release-notes\"]],[\"Build the first working version in src/main.js\",[\"release-notes\"]],[\"Add a check for src/main.js in test/main.test.js\",[\"release-notes\"]],[\"Write the June notes\",[\"release-notes\"]],[\"Write the README with how to run it\",[\"release-notes\"]]]"
+    },
+    {
+      "name": "the base code's sessions are still listed with their status",
+      "ok": true,
+      "detail": "[[\"8a70da\",\"completed\"],[\"c9fa5a\",\"completed\"]]"
+    },
+    {
+      "name": "an old task's drawer says Skills: release-notes",
+      "ok": true,
+      "detail": "Skills: release-notes"
+    },
+    {
+      "name": "a plan made on the upgraded store names each task's skills, within what is on",
+      "ok": true,
+      "detail": "[{\"title\":\"Create the page skeleton in index.html\",\"skills\":[\"release-notes\"],\"skillsNote\":null},{\"title\":\"Add the page behaviour in script.js\",\"skills\":[\"release-notes\"],\"skillsNote\":null},{\"title\":\"Style the page in styles.css\",\"skills\":[\"release-notes\"],\"skillsNote\":null},{\"title\":\"Check that index.html, styles.css and script.js work together\",\"skills\":[\"release-notes\"],\"skillsNote\":null},{\"title\":\"Write the README: what the page does and how to open it\",\"skills\":[\"release-notes\"],\"skillsNote\":null}]"
+    },
+    {
+      "name": "the plan card shows Skills: release-notes lines",
+      "ok": true,
+      "detail": "[\"Skills: release-notes\",\"Skills: release-notes\",\"Skills: release-notes\",\"Skills: release-notes\",\"Skills: release-notes\"]"
+    }
+  ],
+  "tasks": [
+    {
+      "title": "Write down the scope in docs/scope.md",
+      "statusBefore": "done",
+      "statusNow": "done",
+      "skills": [
+        "release-notes"
+      ]
+    },
+    {
+      "title": "Build the first working version in src/main.js",
+      "statusBefore": "done",
+      "statusNow": "done",
+      "skills": [
+        "release-notes"
+      ]
+    },
+    {
+      "title": "Add a check for src/main.js in test/main.test.js",
+      "statusBefore": "done",
+      "statusNow": "done",
+      "skills": [
+        "release-notes"
+      ]
+    },
+    {
+      "title": "Write the June notes",
+      "statusBefore": "ready",
+      "statusNow": "ready",
+      "skills": [
+        "release-notes"
+      ]
+    },
+    {
+      "title": "Write the README with how to run it",
+      "statusBefore": "done",
+      "statusNow": "done",
+      "skills": [
+        "release-notes"
+      ]
+    }
+  ],
+  "skillsRows": [
+    {
+      "key": "repo:01a24b59-23be-71c2-87b1-a8cb194901cf:release-notes",
+      "usedIn": "Old store notes: every agent (not on the cloud runner yet)"
+    }
+  ],
+  "drawerLine": "Skills: release-notes",
+  "intake": "pending",
+  "card": [
+    {
+      "title": "Create the page skeleton in index.html",
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": null
+    },
+    {
+      "title": "Add the page behaviour in script.js",
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": null
+    },
+    {
+      "title": "Style the page in styles.css",
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": null
+    },
+    {
+      "title": "Check that index.html, styles.css and script.js work together",
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": null
+    },
+    {
+      "title": "Write the README: what the page does and how to open it",
+      "skills": [
+        "release-notes"
+      ],
+      "skillsNote": null
+    }
+  ],
+  "cardLines": [
+    "Skills: release-notes",
+    "Skills: release-notes",
+    "Skills: release-notes",
+    "Skills: release-notes",
+    "Skills: release-notes"
+  ]
+}

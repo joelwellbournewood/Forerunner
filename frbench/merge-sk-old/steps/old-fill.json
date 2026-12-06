@@ -1,0 +1,60 @@
+{
+  "bench": "merge-sk-old",
+  "pushed": "fcc8083cab8df7f46e23450b2da908c27f08d107",
+  "project": "01a24b59-23be-71c2-87b1-a8cb194901cf",
+  "intake": "pending",
+  "ownTask": "01a24b59-6130-7565-9a25-62db7d2e0de5",
+  "tasks": [
+    {
+      "id": "01a24b59-3035-7213-af46-6fdad289f74d",
+      "title": "Write down the scope in docs/scope.md",
+      "specialist": "writer-marketing",
+      "status": "done",
+      "hasSkillsField": false
+    },
+    {
+      "id": "01a24b59-3036-74aa-88b5-ecff90a95b2e",
+      "title": "Build the first working version in src/main.js",
+      "specialist": "coder",
+      "status": "done",
+      "hasSkillsField": false
+    },
+    {
+      "id": "01a24b59-3036-74ab-9fce-cf1c497f38d6",
+      "title": "Add a check for src/main.js in test/main.test.js",
+      "specialist": "tester",
+      "status": "done",
+      "hasSkillsField": false
+    },
+    {
+      "id": "01a24b59-6130-7565-9a25-62db7d2e0de5",
+      "title": "Write the June notes",
+      "specialist": "writer-marketing",
+      "status": "ready",
+      "hasSkillsField": false
+    },
+    {
+      "id": "01a24b59-3036-74ac-96c8-c0d98c2f695d",
+      "title": "Write the README with how to run it",
+      "specialist": "writer-marketing",
+      "status": "done",
+      "hasSkillsField": false
+    }
+  ],
+  "sessions": [
+    {
+      "id": "01a24b59-32d5-77ab-9f81-a3e8fa8a70da",
+      "status": "completed"
+    },
+    {
+      "id": "01a24b59-23cf-7412-a9fb-17b090c9fa5a",
+      "status": "completed"
+    }
+  ],
+  "skillsRows": [
+    {
+      "key": "repo:01a24b59-23be-71c2-87b1-a8cb194901cf:release-notes",
+      "usedIn": "Old store notes: every agent"
+    }
+  ]
+}
