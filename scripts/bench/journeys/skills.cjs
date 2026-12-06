@@ -22,6 +22,14 @@
 //    not.
 // 7. Changes pdf at its source; Updates, Check for updates: "Skill updates" lists pdf; Update:
 //    the row's version is the new commit.
+// 8. skills-agents (SK-26, SK-32, ADR 0124 amendment 2026-12-06): pushes release-notes and a
+//    second skill, notes-style, to another repository (--plan-repo, default bench/empty: a
+//    repository is one project) and makes a project on it with a brief, so both are on for the
+//    writer. The bench is started with --env FORERUNNER_BENCH_PLAN_SKILLS=first, so
+//    the stand-in planner gives each task the first skill of its specialist's line: the plan card
+//    says "Skills: notes-style" under the writer's task, not release-notes, and the planning
+//    request listed both ("- writer-marketing: notes-style, release-notes"). Approve and start:
+//    the writer's task keeps notes-style, and its drawer's first line says "Skills: notes-style".
 // Steps are <bench>/steps/NN-<label>-*.png and .txt; the result is <bench>/steps/<label>-skills.json.
 "use strict";
 const fs = require("node:fs");
@@ -37,6 +45,8 @@ const argOf = (flag) => {
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const REPO = argOf("--repo") ?? "bench/seeded";
+// Step 8's project: a repository is one project, so the plan step needs a repository of its own.
+const PLAN_REPO = argOf("--plan-repo") ?? "bench/empty";
 const SKILL = "release-notes";
 const LISTING = "## Skills you may use";
 // A run with no skills: the brief's section says so (brief.ts renderSkillsSection).
@@ -53,7 +63,7 @@ const SKILL_MD = [
   "",
 ].join("\n");
 
-const result = { label: LABEL, repo: REPO, checks: [], runs: {}, panel: {} };
+const result = { label: LABEL, repo: REPO, planRepo: PLAN_REPO, checks: [], runs: {}, panel: {} };
 const out = (s) => console.log(`[skills ${LABEL}] ${s}`);
 const check = (name, ok, detail = "") => {
   result.checks.push({ name, ok: !!ok, detail });
@@ -75,11 +85,11 @@ function git(cwd, args) {
   ).trim();
 }
 
-/** The git host's bare repository for REPO (start.mjs --githost). */
-function bareRepo() {
+/** The git host's bare repository for `repo` (start.mjs --githost). */
+function bareRepo(repo = REPO) {
   const b = R.bench(NAME);
   if (!b.githost) throw new Error("the bench has no git host: start it with --githost <port>");
-  const bare = path.join(path.dirname(b.home), "githost", ...REPO.split("/"));
+  const bare = path.join(path.dirname(b.home), "githost", ...repo.split("/"));
   return fs.existsSync(bare) ? bare : `${bare}.git`;
 }
 
@@ -334,6 +344,184 @@ async function walk(page) {
 
   // Steps 6 and 7: find, fetch, use and update a skill from a source.
   await findAndFetch(page, project.id, name);
+
+  // Step 8: the project manager gives the writer's task one of its two skills.
+  await planStep(page);
+}
+
+/** Push release-notes and a second skill, notes-style, to PLAN_REPO (step 8). */
+function pushPlanSkills() {
+  const bare = bareRepo(PLAN_REPO);
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), "frbench-skills-"));
+  try {
+    git(work, ["clone", "-q", bare, "copy"]);
+    const dir = path.join(work, "copy");
+    // bench/empty has no commit yet: symbolic-ref names its branch where rev-parse cannot.
+    const base = git(dir, ["symbolic-ref", "--short", "HEAD"]);
+    const first = path.join(dir, ".claude", "skills", SKILL);
+    fs.mkdirSync(first, { recursive: true });
+    fs.writeFileSync(path.join(first, "SKILL.md"), SKILL_MD);
+    fs.writeFileSync(path.join(dir, "CHANGES.md"), "# Changes\n\n- The intro page has a title.\n");
+    const folder = path.join(dir, ".claude", "skills", "notes-style");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, "SKILL.md"),
+      [
+        "---",
+        "name: notes-style",
+        "description: Keep notes short, one change per line.",
+        "---",
+        "",
+        "Write one short line per change.",
+        "",
+      ].join("\n"),
+    );
+    git(dir, ["add", "-A"]);
+    if (git(dir, ["status", "--porcelain"])) {
+      git(dir, ["commit", "-q", "-m", "Add the release-notes and notes-style skills"]);
+      git(dir, ["push", "-q", "origin", `HEAD:${base}`]);
+    }
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function planStep(page) {
+  const b = R.bench(NAME);
+  pushPlanSkills();
+  const name = `Skills plan ${new Date().toISOString().slice(11, 19)}`;
+  const project = await R.api(NAME, "POST", "/projects", {
+    name,
+    goal: "Release notes for each merged change",
+    repos: [PLAN_REPO],
+    brief:
+      "A small command-line tool that prints the club's release notes from CHANGES.md, with a README that says how to run it.",
+    intake: true,
+  });
+  result.planProject = project.id;
+  const state = await R.until(
+    async () => {
+      const s = await R.api(NAME, "GET", `/projects/${enc(project.id)}/intake`);
+      return s.state === "pending" || s.state === "failed" ? s : null;
+    },
+    600_000,
+    2000,
+    "the intake to file its plan or fail",
+  );
+  check("the project manager filed its plan", state.state === "pending", state.state);
+  // The planning request listed both of the writer's skills.
+  const calls = R.modelCalls(NAME, "intake").filter((c) =>
+    JSON.stringify(c.messages ?? []).includes("## Skills per specialist"),
+  );
+  const asked = JSON.stringify(calls.at(-1)?.messages ?? []);
+  check(
+    "the planning request lists the writer's two skills",
+    asked.includes("- writer-marketing: notes-style, release-notes"),
+    asked.slice(
+      asked.indexOf("## Skills per specialist"),
+      asked.indexOf("## Skills per specialist") + 400,
+    ),
+  );
+  const inbox = await R.api(NAME, "GET", "/inbox");
+  const card = (inbox.requests ?? []).find(
+    (r) => r.projectId === project.id && r.status === "open" && r.planTasks,
+  );
+  const plan = card?.changeCard?.proposal?.plan ?? {};
+  const planned = [...(plan.milestones ?? []).flatMap((m) => m.tasks ?? []), ...(plan.tasks ?? [])];
+  const writerKeys = planned.filter((t) => t.specialist === "writer-marketing").map((t) => t.key);
+  const writerTasks = (card?.planTasks ?? []).filter((t) => writerKeys.includes(t.key));
+  result.planCard = (card?.planTasks ?? []).map((t) => ({
+    key: t.key,
+    title: t.title,
+    skills: t.skills ?? null,
+    skillsNote: t.skillsNote ?? null,
+  }));
+  check(
+    "the writer's task gets notes-style, one of its two skills",
+    writerTasks.length > 0 &&
+      writerTasks.every(
+        (t) => JSON.stringify(t.skills) === JSON.stringify(["notes-style"]) && !t.skillsNote,
+      ),
+    JSON.stringify(result.planCard),
+  );
+  await page.goto(`${b.uiUrl}/inbox`);
+  const shown = page.getByTestId("request").filter({ hasText: `Plan for "${name}"` });
+  await shown
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .catch(() => undefined);
+  await shown
+    .first()
+    .scrollIntoViewIfNeeded()
+    .catch(() => undefined);
+  const lines = [];
+  for (const t of writerTasks) {
+    const row = shown.getByTestId("intake-task").filter({ hasText: t.title }).first();
+    lines.push(
+      await row
+        .getByTestId("intake-task-skills")
+        .innerText()
+        .catch(() => ""),
+    );
+  }
+  result.planCardLines = lines;
+  check(
+    "the plan card says Skills: notes-style under the writer's task",
+    lines.length > 0 && lines.every((l) => l === "Skills: notes-style"),
+    JSON.stringify(lines),
+  );
+  await R.step(page, `${LABEL} plan card skills`);
+
+  // Approve and start: the writer's task keeps the plan's choice, and its drawer says it first.
+  await shown.first().getByRole("button", { name: "Approve and start", exact: true }).click();
+  await page.waitForTimeout(2500);
+  const tasks = await R.until(
+    async () => {
+      const rows = await R.api(NAME, "GET", `/projects/${enc(project.id)}/tasks`);
+      const list = rows.tasks ?? rows;
+      return Array.isArray(list) && list.length > 0 ? list : null;
+    },
+    60_000,
+    1000,
+    "the approved plan's tasks",
+  );
+  const writerTitle = writerTasks[0]?.title ?? "";
+  const writer = tasks.find((t) => t.title === writerTitle);
+  const detail = writer ? await R.api(NAME, "GET", `/tasks/${enc(writer.id)}`) : null;
+  result.planDrawer = { title: writerTitle, skills: detail?.skills ?? null };
+  check(
+    "the writer's task keeps notes-style after Approve and start",
+    JSON.stringify(detail?.skills) === JSON.stringify(["notes-style"]),
+    JSON.stringify(result.planDrawer),
+  );
+  await page.goto(`${b.uiUrl}/projects/${enc(project.id)}/tasks`);
+  await page.waitForTimeout(2000);
+  const row = page.getByTestId("task-row").filter({ hasText: writerTitle }).first();
+  if (await row.count()) {
+    // The title is the button that opens the drawer (TasksTab task-title).
+    await row.getByTestId("task-title").click();
+    await page
+      .getByTestId("drawer-skills")
+      .first()
+      .waitFor({ timeout: 15_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(1500);
+    const drawerLine = await page
+      .getByTestId("drawer-skills")
+      .first()
+      .innerText()
+      .catch(() => "");
+    result.planDrawer.line = drawerLine;
+    check(
+      "the task drawer's first line says Skills: notes-style",
+      drawerLine === "Skills: notes-style",
+      drawerLine,
+    );
+    await R.step(page, `${LABEL} task drawer skills`);
+    await page.keyboard.press("Escape").catch(() => undefined);
+  } else {
+    check("the writer's task is on the Tasks tab", false, writerTitle);
+  }
 }
 
 /** A repository on this computer holding skills/pdf, for Find skills (no network). */
@@ -460,7 +648,7 @@ async function findAndFetch(page, projectId, projectName) {
   check(
     "Extensions shows the fetched row's source and version and Used in: the project, the coder",
     seen.from === `From ${source.dir}, version ${short}` &&
-      seen.usedIn === `Used in: ${projectName}: the coder`,
+      seen.usedIn === `Used in: ${projectName}: the coder (not on the cloud runner yet)`,
     JSON.stringify(seen),
   );
 
@@ -525,7 +713,7 @@ async function findAndFetch(page, projectId, projectName) {
     "after Update the row's version is the new commit and it is still used by the coder",
     !!after &&
       after.from === `From ${source.dir}, version ${next.slice(0, 7)}` &&
-      after.usedIn === `${projectName}: the coder`,
+      after.usedIn === `${projectName}: the coder (not on the cloud runner yet)`,
     JSON.stringify(after),
   );
   const seenAfter = await seenRow();
