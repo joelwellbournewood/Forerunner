@@ -171,6 +171,13 @@ function DrawerBody({
           ) : null}
         </span>
       </div>
+      {/* skills-agents (SK-32): the skills its next run gets, as the plan card said them;
+          nothing when none. First under the header (a later Helpers section goes below it). */}
+      {detail.skills && detail.skills.length > 0 ? (
+        <p className="text-neutral-700 dark:text-neutral-300" data-testid="drawer-skills">
+          Skills: {detail.skills.join(", ")}
+        </p>
+      ) : null}
       {d.detail ? <p className="text-neutral-700 dark:text-neutral-300">{d.detail}</p> : null}
       {/* d1109-selftasks-chat (SC-8): what the agent did to the task, in the daemon's words. */}
       {task.agentChange ? (

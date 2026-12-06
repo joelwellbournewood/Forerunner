@@ -7617,6 +7617,92 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   `task.skill_note` (`SKILL_NOTE_EVENT`: a refused read, a left-out skill) are the person's
   lines; the UI's `session-steps.ts` shows a read and a note as the task's steps.
 
+### Skills for every agent (skills-agents, [ADR 0124](../decisions/0124-agents-use-skills.md) amendment 2026-12-05)
+
+Every agent resolves its set with the one resolver (`resolveRunSkills` over
+`SkillCatalog.forProject`, falling back to `last(projectId)` when the read fails), wired in
+`daemon/compose.ts`:
+
+- **Chat** (`conversation/agent.ts`, `ConversationDeps.skills {forChat, tool, book}`): a turn's
+  `chatSkillsFor(projectId)` (agent `chat`; a chat outside any project gets the skills used in
+  all projects) is rendered by `renderSkillsSection` after `CHAT_TASK_RULES` in the
+  instructions, so both passes and the turn's room (`countRequest` counts the system prompt)
+  include it. `toolsFor` registers `use_skill` (with its step line) only when the set is not
+  empty; `runOf` books the set in `RunSkillBook` under the pass's run id, clears it when the turn
+  ends (`TurnHold.skillRuns`), and puts the names in the turn token's `allowedSkills`. The step
+  line is "Read the release-notes skill…" (`recall-steps.ts`, `stepLine`; a name that fails the
+  name rule reads "Reading a skill…"). The subscription path is `provider/claude-code.ts`, which
+  serves the same tool through the in-process server.
+- **The critic** (`loop/critic.ts`, `CriticLoopDeps.skills {forReview, tool, book}`):
+  `reviewSkillsFor(task)` (public; `null` with no port, no project or an empty set) prepares
+  `ReviewSkills` for `@forerunner/critic` (see critic.md "Skills and the critic"); the critic
+  token's `allowedSkills` is the set filtered by the session token. `reviewCallUsdMicro(tier,
+  settings, skillTokens)` adds the listing to the review's price; `estimates/model.ts`
+  `RunTally.reviewSkills` takes it out of the review samples; compose's `skillTokensNow` adds
+  the critic's listing to a task's figure.
+- **Planning and the task check** (`session/intake.ts`, `session/task-check.ts`,
+  `planningSkills(projectId)`): `skills/preload.ts` `preloadSkills` builds "## Skills for
+  planning" (`PRELOAD_INTRO`, each `SKILL.md` under "### <name>", sorted, up to
+  `PRELOAD_TOKEN_CAP` 6,000 tokens; `preloadOverLine` for a skill past the room, logged once).
+  The section follows the call's own message, so it is inside the call's cap, its room check
+  and its booked cost. No tool, no claim.
+- **The cloud runner** (`ExecutorSkillsPort.notHere`, `skills/agents.ts` `cloudNoSkillsLine`):
+  set only by the cloud runner (cloud-runner.md). `skillsForRun` then resolves the specialist's
+  set only to name it, returns no skill, and the one dropped line becomes the run's
+  `task.skill_note`. `skills/uses.ts` `usedInLine` adds `NOT_ON_CLOUD_RUNNER` (" (not on the
+  cloud runner yet)") when a use names a specialist.
+- **Copies** (`skills/copy-path.ts`): `SkillCopies.copyIn(workDir, skills, runId)` copies to
+  `.forerunner-skills/<runCopyKey(runId)>/<name>` and removes only its own folder;
+  `inOtherRunsCopy(path, runId)` is checked by the hooks for every tool's path fields and by the
+  daemon tools (`list_dir` leaves other runs' copies out).
+- **After-start lines** (`skills/agents.ts`): `afterSessionCause` reads the audit rows since the
+  session started (`skills.enable`/`extensions.enable`, `skills.uses`, else added) and
+  `skillAfterSessionLine(name, cause, {agentLabel, origin})` words it.
+- **Tests on both billing paths** (`test/skills-agents-paths.test.ts`, composed on
+  `cred-world.ts` with no injected provider): on an API key every call goes through the
+  Anthropic provider to testenv's Messages API stand-in (`credWorld({ keyReplies })` scripts
+  the model per request; `keyReviews()` holds the reviews), so the asserts read each request as
+  the stand-in read its body: the task run's brief, chat's system prompt and the review list
+  exactly the run's skills with `use_skill`, `use_skill`'s answer is the `SKILL.md`, and
+  planning carries the text with no tool. On the subscription the same chat, review and
+  planning calls go through the `query()` seam (`setProviderScript`), chat's read included.
+  `ScriptedProvider` also takes a function that answers each request as it reads it.
+
+### Which skills each task gets (skills-agents SK-26, SK-27, SK-32; ADR 0124 amendment 2026-12-06)
+
+`skills/plan.ts` holds the plan's side; the run's side is the one resolver.
+
+- **The planning call** (`session/intake.ts`, `IntakeDeps.specialistSkills(projectId)`, wired
+  in compose as `specialistSkillsNow`: `skillsOnFor` over `SkillCatalog.forProject` for each
+  runnable specialist) appends `planSkillsSection` after the plan's message and before the
+  preload: "## Skills per specialist", `PLAN_SKILLS_RULE`, one "- <specialist>: a, b" line per
+  specialist with a skill on, names only. No specialist with one: no section.
+- **The plan's task** (`session/project-plan.ts`): `PlanTask.skills` (absent or null: every
+  skill on; []: none; a list; one string is a list of one), `ShapedTask.skills`.
+  `applyProjectPlan(..., { skillsOn })` stores `plannedSkills(task.skills, skillsOn(specialist ??
+  "coder")).skills` in `task.skills`; the intake's approval passes the specialists' skills read
+  at approval, `POST /projects/:id/plan` passes `rt.skills.onFor` after `readForPrice`. Without
+  `skillsOn` the list is stored as planned (the run's start still narrows it).
+- **The plan card** (`daemon/plan-tasks.ts`, `PlanTasksDeps.skillsOn`, the Inbox passes
+  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow`: the planned names on now, or
+  every one on when it named none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped
+  names) are set only when there is something to say. The task's figure (`estimate.of`) passes
+  the planned list and the card's `project_id` to `rt.skills.tokens`, so it prices only that
+  listing. Before skills-agents it passed no project, and `skillTokensNow` priced no listing on
+  the card (the Start dialog and the runner did).
+- **The task drawer** (`GET /tasks/:id`, `TaskDetailView.skills`): `taskSkillsNow(task.skills,
+  rt.skills.onFor(project, specialist ?? "coder"))` after `readForPrice`; null for the person's
+  task or a task with no project.
+- **The run** (`session/executor.ts`): `ExecutorSkillsPort.forRun({ declared: task.skills })`;
+  `resolveRunSkillsFor` drops a declared name not on now with `notOnNowLine` (a ladder retry
+  keeps its own line), and `skillTokensNow` prices `declared` the same way.
+- **Tests**: `test/plan-skills.test.ts` (the exact section, rule and sentences, parse and shape,
+  the resolver's `declared`), `test/plan-skills-composed.test.ts` (an on-disk store composed
+  twice: the stored lists through `POST /projects/:id/plan`, a person's and chat's task null, the
+  drawer, the plan card's figures, a skill switched off since dropped with its log line), and
+  `apps/ui/test/real-daemon.test.ts` "skills-agents, SK: the project manager names each task's
+  skills" (the bench stand-in names them; the card, the drawer, the briefs and the Run records).
+
 ### Small fixes in the daemon (U-077)
 
 - `POST /sessions` under Stop all answers 409 with code `killed` and

@@ -91,7 +91,9 @@ export interface AgentChoice {
 
 /**
  * The agents a skill can be used by, in the panel's order (the specialists by name, then the
- * project manager, the chat and the critic), with their names in words.
+ * project manager, the chat and the critic), each named as the rest of the app names it
+ * (skills-agents, W8j-skrv-labelcase): "the coder", "the writer" (writer-marketing), "the
+ * project manager", "the chat", "the critic", one form everywhere in Use in.
  */
 export function agentChoices(specialists: readonly string[]): AgentChoice[] {
   return [
@@ -102,9 +104,23 @@ export function agentChoices(specialists: readonly string[]): AgentChoice[] {
   ];
 }
 
+/**
+ * The registry's specialists whose id is not how a person names them. The UI imports this file,
+ * so it does not import `@forerunner/critic`; `saidByName` there holds the same words, and
+ * skills-module.test.ts holds them equal for every registry specialist.
+ */
+const SPECIALIST_WORDS: Readonly<Record<string, string>> = {
+  "writer-marketing": "writer",
+  "migration-specialist": "migration specialist",
+  "data-analyst": "data analyst",
+  "ops-deploy": "deployment specialist",
+  "science-evaluator": "evaluator",
+};
+
+/** A specialist as the session log and the cards name it: "the coder", "the writer". */
 export function specialistLabel(name: string): string {
-  const words = name.replace(/[-_]+/g, " ").trim();
-  return words ? `${words[0]?.toUpperCase()}${words.slice(1)}` : name;
+  const id = name.trim().toLowerCase();
+  return `the ${SPECIALIST_WORDS[id] ?? (id.replace(/[-_\s]+/g, " ").trim() || name)}`;
 }
 
 function joinWords(words: readonly string[]): string {
@@ -112,38 +128,53 @@ function joinWords(words: readonly string[]): string {
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
-/** The agents of one use in words: "every agent", "every agent but the critic", "Coder and the critic". */
+/**
+ * The agents of one use in words: "every agent", "every agent but the critic", "the coder and
+ * the critic". skills-agents (W8j-skrun-useinnames): only agents there are; a stored name that
+ * is no agent (an old row, a specialist since removed) is never said, since no run would use it.
+ */
 export function agentsWords(agents: SkillAgents, choices: readonly AgentChoice[]): string {
   if (agents === ALL) return "every agent";
   const chosen = new Set(agents);
   const missing = choices.filter((c) => !chosen.has(c.id));
   if (missing.length === 0) return "every agent";
-  if (agents.length === 0) return "no agent";
+  const named = choices.filter((c) => chosen.has(c.id)).map((c) => c.label);
+  if (named.length === 0) return "no agent";
   if (missing.length <= 2 && choices.length > 3) {
     return `every agent but ${joinWords(missing.map((m) => m.label))}`;
   }
-  const labelOf = new Map(choices.map((c) => [c.id, c.label] as const));
-  const ordered = [
-    ...choices.filter((c) => chosen.has(c.id)).map((c) => c.label),
-    ...agents.filter((a) => !labelOf.has(a)).map(specialistLabel),
-  ];
-  return joinWords(ordered);
+  return joinWords(named);
 }
 
 /**
- * The "Used in" line of a skill's row: "Invoices: every agent"; "All projects: Coder and the
- * critic"; uses joined by "; ". Names, never ids.
+ * skills-agents (W8j-skdoc-cloudrunner, W8j-skrv-everyagent): what a Used in line that names a
+ * specialist adds, since tasks run on the cloud runner load no skill (ADR 0124 amendment
+ * 2026-12-05); every other agent it names loads the skill on this computer.
+ */
+export const NOT_ON_CLOUD_RUNNER = " (not on the cloud runner yet)";
+
+const NOT_SPECIALISTS: ReadonlySet<string> = new Set([AGENT_PLANNING, AGENT_CHAT, AGENT_CRITIC]);
+
+/**
+ * The "Used in" line of a skill's row: "Invoices: every agent (not on the cloud runner yet)";
+ * "All projects: the chat and the critic"; uses joined by "; ". Names, never ids.
  */
 export function usedInLine(
   uses: readonly SkillUse[],
   projectName: (id: string) => string | null,
   choices: readonly AgentChoice[],
 ): string {
+  const specialists = new Set(choices.filter((c) => !NOT_SPECIALISTS.has(c.id)).map((c) => c.id));
+  let tasks = false;
   const parts = uses
     .map((u) => {
       const where = u.project === ALL ? "All projects" : projectName(u.project);
-      return where ? `${where}: ${agentsWords(u.agents, choices)}` : null;
+      if (!where) return null;
+      if (u.agents === ALL ? specialists.size > 0 : u.agents.some((a) => specialists.has(a)))
+        tasks = true;
+      return `${where}: ${agentsWords(u.agents, choices)}`;
     })
     .filter((p): p is string => p !== null);
-  return parts.length ? parts.join("; ") : "Not used by any agent yet.";
+  if (!parts.length) return "Not used by any agent yet.";
+  return `${parts.join("; ")}${tasks ? NOT_ON_CLOUD_RUNNER : ""}`;
 }

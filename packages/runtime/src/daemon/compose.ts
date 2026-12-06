@@ -393,6 +393,10 @@ import {
 import { fillPlanChfOfSettingsSave } from "../setup/plan-allowance-routes.ts";
 import { readConfig, rememberBoundHuman, SECRET_NAMES, type SetupConfig } from "../setup/wizard.ts";
 import {
+  AGENT_CHAT,
+  AGENT_CRITIC,
+  AGENT_PLANNING,
+  afterSessionCauseOf,
   githubTokenHome,
   listingTokens,
   RepoSkills,
@@ -404,8 +408,11 @@ import {
   SkillLibrary,
   SkillSources,
   SourceReader,
+  type SpecialistSkills,
   sessionSkills,
   skillClaim,
+  skillsOnFor,
+  USE_SKILL_TOOL,
   useSkillTool,
 } from "../skills/index.ts";
 import { SourceDiscovery } from "../sources/discovery.ts";
@@ -1286,7 +1293,18 @@ export interface RuntimeApp {
      * skills on for its specialist, from the catalog's last read for the project), and that
      * read again for a price (`SkillCatalog.forPrice`: no fetch when the repository was read).
      */
-    tokens(task: { project_id: string | null; specialist: string | null }): number;
+    tokens(task: {
+      project_id: string | null;
+      specialist: string | null;
+      /** SK-26, SK-27: the skills the plan named for the task; null or absent for every one. */
+      skills?: readonly string[] | null;
+    }): number;
+    /**
+     * skills-agents (SK-26, SK-32): the names of the skills on now for a specialist in a project
+     * (from the catalog's last read for the project), the list a planned task's skills are kept
+     * within on the plan card and the task drawer.
+     */
+    onFor(projectId: string, specialist: string): string[];
     readForPrice(projectId: string): Promise<void>;
     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
     library: SkillLibrary;
@@ -3094,6 +3112,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     }),
     // w8i-redo-minor-b (W8i-ma-reviewusd): the session review says money at the day's rate.
     chfPerUsd,
+    // skills-agents (SK-31; ADR 0124): the skills on for the critic in a project, by the one
+    // resolver; a task review lists them and reads them with use_skill from the same book.
+    ...(tools.get(USE_SKILL_TOOL)
+      ? {
+          skills: {
+            forReview: async (projectId: string) =>
+              resolveRunSkills(
+                await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+                { projectId, agent: AGENT_CRITIC, agentLabel: "the critic", declared: null },
+              ).skills,
+            tool: tools.get(USE_SKILL_TOOL) as ToolSpec,
+            book: skillBook,
+          },
+        }
+      : {}),
   });
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
@@ -3140,6 +3173,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           ),
         book: skillBook,
         copies: skillCopies,
+        // skills-agents (W8j-skdoc-afterstartline): what the person did to a skill since the
+        // session started, from the audit rows the skills routes and the registry write.
+        afterSessionCause: async ({ key, since }) =>
+          afterSessionCauseOf(
+            (
+              await Promise.all(
+                ["skills.enable", "extensions.enable", "skills.uses"].map((tool) =>
+                  store.auditLog.list({ tool, from: since }, { limit: 500 }),
+                ),
+              )
+            ).flat(),
+            key,
+          ),
       },
       tools,
       toolsFor: toolsForRun,
@@ -3750,12 +3796,35 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * the planning mode's row, the principal's own planning override, under the project's highest
    * model (before, the planning row's tier alone).
    */
+  // skills-agents (SK-29; ADR 0124): the skills on for the project manager in a project now,
+  // whose text planning and the task check carry (one resolver for every agent).
+  const planningSkillsNow = async (projectId: string) =>
+    resolveRunSkills(
+      await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
+      {
+        projectId,
+        agent: AGENT_PLANNING,
+        agentLabel: "the project manager",
+        declared: null,
+      },
+    ).skills;
+  // skills-agents (SK-26, SK-27): each runnable specialist's skills on in a project now, by name:
+  // the planning call lists them and the approval keeps a task's planned names within them.
+  const specialistSkillsNow = async (projectId: string): Promise<SpecialistSkills[]> => {
+    const entries = await skillCatalog
+      .forProject(projectId)
+      .catch(() => skillCatalog.last(projectId));
+    return registry
+      .runnableSpecialists()
+      .map((d) => ({ specialist: d.name, skills: skillsOnFor(entries, projectId, d.name) }));
+  };
   const taskCheckDeps: TaskCheckDeps | null =
     intakeProvider && provider
       ? {
           store,
           clock,
           tokens,
+          planningSkills: planningSkillsNow,
           driver,
           provider: () => intakeProvider,
           model: async (project: ProjectRow, p: ModelProvider) => {
@@ -3811,17 +3880,28 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const skillTokensNow = (task: {
     project_id: string | null;
     specialist: string | null;
+    skills?: readonly string[] | null;
   }): number => {
     if (!task.project_id) return 0;
     // The specialist the plan names for it (a task with none is the coder's, as planned).
     const agent = canonicalSpecialistName(task.specialist ?? "coder");
+    // skills-agents (SK-26, SK-27): the listing of the skills the plan named for the task (all
+    // on for its specialist when it named none), as its run would be given.
     const { skills } = resolveRunSkills(skillCatalog.last(task.project_id), {
       projectId: task.project_id,
       agent,
       agentLabel: agent,
-      declared: null,
+      declared: task.skills ?? null,
     });
-    return listingTokens(skills);
+    // skills-agents (SK-31): the critic's listing in its review, input of the review's calls,
+    // in the task's figure the same way (the review samples' fold takes it out).
+    const critic = resolveRunSkills(skillCatalog.last(task.project_id), {
+      projectId: task.project_id,
+      agent: AGENT_CRITIC,
+      agentLabel: "the critic",
+      declared: null,
+    }).skills;
+    return listingTokens(skills) + listingTokens(critic);
   };
   const skillsReadForPrice = async (projectId: string): Promise<void> => {
     await skillCatalog.forPrice(projectId).catch((e: unknown) => {
@@ -3980,6 +4060,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // into the project's workspace under the projects root) and the first-session plan onto the
   // summary cache and the queue. Without a provider `propose` is `unavailable`.
   const intake = new IntakeService({
+    planningSkills: planningSkillsNow,
+    specialistSkills: specialistSkillsNow,
     store,
     clock,
     tokens,
@@ -7084,6 +7166,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(provider ? { pricingFor: (model: string) => livePricing(provider, () => model) } : {}),
     billingSourceId,
     hooksDriver: driver,
+    // skills-agents (SK-30, ADR 0124 amendment 2026-12-05): the skills on for chat in the turn's
+    // project (outside any project: those used in all projects), from the one resolver; the
+    // turn's token holds them and use_skill reads them on both billing paths (chat's own loop).
+    ...(tools.get(USE_SKILL_TOOL)
+      ? {
+          skills: {
+            forChat: async (projectId: string | null) =>
+              resolveRunSkills(
+                await skillCatalog
+                  .forProject(projectId)
+                  .catch(() => (projectId ? skillCatalog.last(projectId) : [])),
+                { projectId, agent: AGENT_CHAT, agentLabel: "the chat", declared: null },
+              ).skills,
+            tool: tools.get(USE_SKILL_TOOL) as ToolSpec,
+            book: skillBook,
+          },
+        }
+      : {}),
     startSession: (req) => scheduler.request(req),
     prompt: registry.principals.get("conversation-agent")?.prompt,
     maxEffort: registry.principals.get("conversation-agent")?.max_effort,
@@ -7941,6 +8041,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       catalog: skillCatalog,
       specialists: () => registry.runnableSpecialists().map((d) => d.name),
       tokens: (task) => skillTokensNow(task),
+      onFor: (projectId, specialist) =>
+        skillsOnFor(skillCatalog.last(projectId), projectId, specialist),
       readForPrice: (projectId) => skillsReadForPrice(projectId),
       library: skillLibrary,
       timeZone: zoneNow,

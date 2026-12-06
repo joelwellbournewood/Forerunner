@@ -41,8 +41,12 @@ export class ScriptedProvider implements ModelProvider {
   readonly name = "fake";
   readonly calls: ModelRequest[] = [];
   private i = 0;
+  /**
+   * `replies`: the answers in order (the last one repeats), or (skills-agents,
+   * W8j-skdoc-apikeytest) a function that answers each request as it reads it.
+   */
   constructor(
-    private readonly replies: ScriptReply[],
+    private readonly replies: ScriptReply[] | ((req: ModelRequest, n: number) => ScriptReply),
     private readonly clock: Clock,
   ) {}
   async listModels(): Promise<ModelRef[]> {
@@ -53,7 +57,10 @@ export class ScriptedProvider implements ModelProvider {
   }
   async *stream(req: ModelRequest): AsyncIterable<StreamEvent> {
     this.calls.push({ ...req, messages: structuredClone(req.messages) });
-    const r = this.replies[Math.min(this.i, this.replies.length - 1)] ?? { text: "" };
+    const r =
+      typeof this.replies === "function"
+        ? this.replies(req, this.i)
+        : (this.replies[Math.min(this.i, this.replies.length - 1)] ?? { text: "" });
     this.i++;
     yield { type: "message_start", model: req.model };
     if (r.ttftMs) await this.clock.sleep(r.ttftMs, req.signal);

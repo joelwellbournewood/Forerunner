@@ -120,13 +120,16 @@ import {
   type RunSkillsResult,
   runSkillsArtifact,
   runSkillsOf,
+  type SkillAfterCause,
   type SkillCopies,
   type SkillEntry,
   type SkillRefusal,
+  skillAfterSessionLine,
   skillClaim,
   skillNameOfClaim,
   skillRefusalOf,
   skillScriptsLine,
+  specialistLabel,
   USE_SKILL_TOOL,
 } from "../skills/index.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
@@ -539,13 +542,33 @@ export interface ExecutorSkillsPort {
      * (W8j-sg-skillreadwait; ADR 0124 amendment "one read per run").
      */
     planned: string | null;
+    /**
+     * skills-agents (SK-26, SK-27): the skills the plan named for the task (`task.skills`): null
+     * or absent for every skill on for the agent, [] for none, a list for those names (one no
+     * longer on is left out with a line).
+     */
+    declared?: readonly string[] | null;
   }): Promise<RunSkillsResult>;
   book: RunSkillBook;
+  /**
+   * skills-agents (W8j-skdoc-afterstartline): what the person did to a skill on now for the
+   * run's agent that the session did not hold at its start (`since`): switched it on, added it,
+   * or set this agent to use it. Absent: "switched on" (the words before).
+   */
+  afterSessionCause?(input: { key: string; since: string }): Promise<SkillAfterCause>;
+  /**
+   * skills-agents (W8j-skdoc-cloudrunner): set where runs load no skill (the cloud runner): a
+   * run whose specialist has skills on gets this one line in its log, naming them, and none.
+   */
+  notHere?(names: readonly string[]): string;
 }
 
-/** A specialist in a person's words: "the tester", "the data analyst". */
+/**
+ * A specialist in a skills line, as the session log and the cards name it ("the writer" for
+ * writer-marketing; skills-agents W8j-skrv-labelcase: one form everywhere, `specialistLabel`).
+ */
 function specialistWords(name: string): string {
-  return `the ${name.replace(/[-_]+/g, " ").trim()}`;
+  return specialistLabel(name);
 }
 
 /**
@@ -563,11 +586,6 @@ export function skillNameRefusedLine(name: string): string {
       .slice(0, 40),
   );
   return `This task did not start: the skill ${shown} has a name a skill cannot have (lowercase letters, digits and hyphens); remove it in Extensions, then press Try again.`;
-}
-
-/** skills-run (SK-3): the session log's line for a skill switched on after the session began. */
-export function skillAfterSessionLine(name: string): string {
-  return `${name} was switched on after this session started; it is used from the next session.`;
 }
 
 /** skills-run fixup (SK-2): a refused use_skill step's `refusedSkill`, when its reason is ours. */
@@ -935,11 +953,26 @@ export class LoopTaskExecutor implements TaskExecutor {
     task: TaskRow,
     specialist: string,
     sessionSkills: readonly string[],
+    sessionStarted: string | null,
   ): Promise<{ skills: SkillEntry[]; dropped: string[]; refused: string | null }> {
     const port = this.deps.skills;
+    const projectId = task.project_id || null;
+    // skills-agents (W8j-skdoc-cloudrunner): where runs load no skill, the log says so plainly.
+    if (port?.notHere) {
+      const on = await port
+        .forRun({
+          projectId,
+          agent: specialist,
+          agentLabel: specialistWords(specialist),
+          planned: null,
+          declared: task.skills ?? null,
+        })
+        .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
+        .catch((): string[] => []);
+      return { skills: [], dropped: on.length ? [port.notHere(on)] : [], refused: null };
+    }
     if (!port || !(this.deps.toolsFor?.() ?? this.deps.tools).get(USE_SKILL_TOOL))
       return { skills: [], dropped: [], refused: null };
-    const projectId = task.project_id || null;
     const planned = task.specialist ? canonicalSpecialistName(task.specialist) : specialist;
     // W8j-sg-skillreadwait: one read of the project's skills for the run, also when another
     // specialist now runs the task (before, a second read fetched the copy again for the same
@@ -949,6 +982,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       agent: specialist,
       agentLabel: specialistWords(specialist),
       planned: planned !== specialist ? planned : null,
+      // SK-26, SK-27: the skills the plan named for the task; null for every one on.
+      declared: task.skills ?? null,
     });
     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };
@@ -956,8 +991,23 @@ export class LoopTaskExecutor implements TaskExecutor {
     const dropped = pick.dropped.map((d) => d.line);
     const skills: SkillEntry[] = [];
     for (const s of pick.skills) {
-      if (held.has(s.name)) skills.push(s);
-      else dropped.push(skillAfterSessionLine(s.name));
+      if (held.has(s.name)) {
+        skills.push(s);
+        continue;
+      }
+      // skills-agents (W8j-skdoc-afterstartline): the line says what the person did.
+      const cause =
+        sessionStarted && port.afterSessionCause
+          ? await port
+              .afterSessionCause({ key: s.key, since: sessionStarted })
+              .catch((): SkillAfterCause => "switched_on")
+          : "switched_on";
+      dropped.push(
+        skillAfterSessionLine(s.name, cause, {
+          agentLabel: specialistWords(specialist),
+          origin: s.origin,
+        }),
+      );
     }
     return { skills, dropped, refused: null };
   }
@@ -1335,7 +1385,12 @@ export class LoopTaskExecutor implements TaskExecutor {
     // specialist that runs it, inside the session token; the brief's '## Skills you may use' is
     // their only listing (and the search offer's count below includes it). A skill name that
     // fails the name rule (a tampered row) starts no run: no Run row, no cost.
-    const runSkills = await this.skillsForRun(task, spec.name, token.claims.allowedSkills ?? []);
+    const runSkills = await this.skillsForRun(
+      task,
+      spec.name,
+      token.claims.allowedSkills ?? [],
+      session.started_at ?? token.claims.issuedAt ?? null,
+    );
     if (runSkills.refused) {
       this.deps.onEvent?.(task.id, { type: "warning", message: runSkills.refused });
       return { outcome: "needs_human", summary: runSkills.refused, costUsdMicro: 0 };
@@ -1757,9 +1812,11 @@ export class LoopTaskExecutor implements TaskExecutor {
     const searchSeen: SearchSeen[] = [];
     // skills-find (SK-8): where the run may run commands (in the sandbox on an API key; through
     // Claude Code's Bash on a subscription only with sdk.hostCommands on), its skills are copied
-    // into .forerunner-skills in its working folder, never as links; otherwise use_skill says
+    // into its own .forerunner-skills/<run key> in its working folder (skills-agents,
+    // W8j-skfind-copyshared: never another run's), never as links; otherwise use_skill says
     // their scripts cannot run here and nothing of them runs on this computer.
     const skillCopy = this.copySkillsIn(runSkills.skills, {
+      runId,
       driver: choice.driver,
       workDir: worktree ?? sdkCwd,
       commands:
@@ -2370,6 +2427,7 @@ export class LoopTaskExecutor implements TaskExecutor {
   private copySkillsIn(
     skills: RunSkillsResult["skills"],
     at: {
+      runId: string;
       driver: "sdk" | "loop";
       workDir: string | undefined;
       commands: boolean;
@@ -2385,6 +2443,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       copied = copies.copyIn(
         at.workDir,
         skills.map((s) => ({ name: s.name, folder: s.folder as string, files: s.files })),
+        at.runId,
       );
     } catch (e) {
       at.onEvent({

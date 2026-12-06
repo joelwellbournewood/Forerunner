@@ -81,6 +81,9 @@ import {
 import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { SETUP_ASSISTANT_PATH } from "../setup/no-model.ts";
+import { planSkillsSection, type SpecialistSkills } from "../skills/plan.ts";
+import { preloadSkills } from "../skills/preload.ts";
+import type { SkillEntry } from "../skills/resolve.ts";
 import {
   INSTALL_MARKER_FILE,
   type InstallMarkerWrite,
@@ -550,6 +553,19 @@ export interface IntakeDeps {
   store: StateStore;
   clock: Clock;
   tokens: TokenIssuer;
+  /**
+   * skills-agents (SK-29; ADR 0124): the skills on for the project manager (agent 'planning')
+   * in the project now; their text goes into the planning call, up to about 6,000 tokens, priced
+   * as the call's prompt. Absent: none.
+   */
+  planningSkills?: (projectId: string) => Promise<readonly SkillEntry[]>;
+  /**
+   * skills-agents (SK-26, SK-27; ADR 0124's amendment of 2026-12-06): the skills on now for each
+   * specialist in the project, by name. The planning call's message lists them ("## Skills per
+   * specialist") so the plan can say which a task gets, and the approval stores only names still
+   * on for the task's specialist. Absent: no section, and a plan's lists are stored as planned.
+   */
+  specialistSkills?: (projectId: string) => Promise<readonly SpecialistSkills[]>;
   driver: LoopAgentDriver;
   /** Null when the install has no model credential: `propose` is then `unavailable`. */
   provider: ModelProvider | null;
@@ -2265,10 +2281,34 @@ export class IntakeService {
         deadlineMs: clock.now() + INTAKE_CALLS * planning.timeoutMs,
         reserveShare: 0,
       });
+      // skills-agents (SK-29): the skills on for planning, their text in the call's message
+      // (so in its price, inside this budget, booked on its Run row); one over the room is named
+      // there and logged here.
+      const preload = preloadSkills(
+        (await this.deps.planningSkills?.(project.id).catch(() => [])) ?? [],
+        { countTokens: (t) => provider.countTokens(t) },
+      );
+      for (const name of preload.over)
+        this.logger.info("a skill on for planning did not fit in the planning call", {
+          projectId: project.id,
+          skill: name,
+        });
+      const planMessage = this.userMessage(
+        project,
+        brief,
+        truncated,
+        ask.size,
+        ask.planOnly ?? null,
+      );
+      // skills-agents (SK-26): each specialist's skills on in the project, by name, so the plan
+      // can say which a task gets; no section when no specialist has one.
+      const perSpecialist = planSkillsSection(
+        (await this.deps.specialistSkills?.(project.id).catch(() => [])) ?? [],
+      );
       const messages: ChatMessage[] = [
         {
           role: "user",
-          content: this.userMessage(project, brief, truncated, ask.size, ask.planOnly ?? null),
+          content: [planMessage, perSpecialist, preload.section].filter((s) => s).join("\n\n"),
         },
       ];
       for (let call = 1; ; call++) {
@@ -2900,8 +2940,25 @@ export class IntakeService {
     const { store, clock } = this.deps;
     const author = { humanId: this.deps.human.id, agentId: this.deps.agent.id };
     const named = keyedTasks(proposal.plan);
+    // SK-26, SK-27: a task's planned skills are stored as the skills on now for its specialist
+    // allow (the plan card dropped the others when it was shown; one switched off since is
+    // dropped here).
+    const on = this.deps.specialistSkills
+      ? new Map(
+          (await this.deps.specialistSkills(project.id).catch(() => [])).map((l) => [
+            l.specialist,
+            l.skills,
+          ]),
+        )
+      : null;
     const applied = await store.transaction(async (tx) => {
-      const plan = await applyProjectPlan(tx, project, proposal.plan, author);
+      const plan = await applyProjectPlan(
+        tx,
+        project,
+        proposal.plan,
+        author,
+        on ? { skillsOn: (specialist) => on.get(specialist) ?? [] } : {},
+      );
       const items = proposal.firstSession.items.map((item) => {
         const t = named.get(item.key) as PlanTaskNamed;
         const taskId = plan.keyed[item.key] as string;

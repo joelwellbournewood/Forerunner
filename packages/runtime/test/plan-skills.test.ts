@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import { PlanTask, shapeProjectPlan } from "../src/session/project-plan.ts";
+import {
+  notOnForTaskLine,
+  notOnNowLine,
+  PLAN_SKILLS_RULE,
+  plannedSkills,
+  planSkillsSection,
+  resolveRunSkillsFor,
+  type SkillEntry,
+  skillsOnFor,
+  taskSkillsNow,
+} from "../src/skills/index.ts";
+
+function entry(over: Partial<SkillEntry> & { name: string }): SkillEntry {
+  return {
+    key: `repo:p1:${over.name}`,
+    description: `${over.name} skill`,
+    version: "abc1234",
+    origin: "repository",
+    projectId: "p1",
+    enabled: true,
+    uses: [{ project: "p1", agents: "all" }],
+    folder: "/x",
+    files: ["SKILL.md"],
+    problem: null,
+    note: null,
+    source: null,
+    ...over,
+  };
+}
+
+/**
+ * skills-agents (SK-26, SK-27, SK-32; ADR 0124's amendment of 2026-12-06): the project manager
+ * names which of a specialist's skills each task gets. The planning message's section and the
+ * sentences are model-facing and person-facing text: asserted exactly.
+ */
+describe("skills-agents, SK-26: the plan names each task's skills", () => {
+  it("the planning message's section lists each specialist's skills, sorted; none when no specialist has one", () => {
+    expect(
+      planSkillsSection([
+        { specialist: "writer-marketing", skills: ["release-notes", "brand-voice"] },
+        { specialist: "tester", skills: [] },
+        { specialist: "coder", skills: ["pdf", "pdf"] },
+      ]),
+    ).toBe(
+      [
+        "## Skills per specialist",
+        'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.',
+        "- coder: pdf",
+        "- writer-marketing: brand-voice, release-notes",
+      ].join("\n"),
+    );
+    expect(PLAN_SKILLS_RULE).toBe(
+      'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.',
+    );
+    expect(planSkillsSection([{ specialist: "coder", skills: [] }])).toBe("");
+    expect(planSkillsSection([])).toBe("");
+  });
+
+  it("a plan task's skills: absent, null, [] and a list are read as written; one name is a list of one", () => {
+    const base = { title: "Write the notes", outcome: "NOTES.md" };
+    expect(PlanTask.parse(base).skills).toBeUndefined();
+    expect(PlanTask.parse({ ...base, skills: null }).skills).toBeNull();
+    expect(PlanTask.parse({ ...base, skills: [] }).skills).toEqual([]);
+    expect(PlanTask.parse({ ...base, skills: ["release-notes"] }).skills).toEqual([
+      "release-notes",
+    ]);
+    expect(PlanTask.parse({ ...base, skills: "release-notes" }).skills).toEqual(["release-notes"]);
+    expect(PlanTask.safeParse({ ...base, skills: [""] }).success).toBe(false);
+    const shaped = shapeProjectPlan(
+      {
+        milestones: [],
+        tasks: [
+          { key: "a", title: "Task A", outcome: "Out A", skills: ["pdf", "pdf", "release-notes"] },
+          { key: "b", title: "Task B", outcome: "Out B", skills: [] },
+          { key: "c", title: "Task C", outcome: "Out C" },
+        ],
+      },
+      { name: "P", small_project_mode: false },
+    );
+    expect(shaped.unassigned.map((t) => t.skills)).toEqual([["pdf", "release-notes"], [], null]);
+  });
+
+  it("the drop rule: names not on for the specialist are dropped; null stays every one", () => {
+    expect(plannedSkills(null, ["release-notes"])).toEqual({ skills: null, dropped: [] });
+    expect(plannedSkills(undefined, ["release-notes"])).toEqual({ skills: null, dropped: [] });
+    expect(plannedSkills([], ["release-notes"])).toEqual({ skills: [], dropped: [] });
+    expect(plannedSkills(["pdf", "release-notes", "pdf"], ["release-notes"])).toEqual({
+      skills: ["release-notes"],
+      dropped: ["pdf"],
+    });
+  });
+
+  it("the card's and the drawer's skills: the plan's names that are on, every one when it named none, nothing when none is on", () => {
+    expect(taskSkillsNow(["pdf", "release-notes"], ["release-notes"])).toEqual({
+      skills: ["release-notes"],
+      dropped: ["pdf"],
+    });
+    expect(taskSkillsNow(null, ["release-notes", "brand-voice"])).toEqual({
+      skills: ["brand-voice", "release-notes"],
+      dropped: [],
+    });
+    expect(taskSkillsNow([], ["release-notes"])).toEqual({ skills: [], dropped: [] });
+    expect(taskSkillsNow(null, [])).toEqual({ skills: null, dropped: [] });
+  });
+
+  it("the sentences, exactly", () => {
+    expect(notOnForTaskLine(["pdf"], "writer-marketing")).toBe(
+      "pdf is not switched on for the writer in this project, so this task goes without it.",
+    );
+    expect(notOnForTaskLine(["pdf", "xlsx", "docx"], "coder")).toBe(
+      "pdf, xlsx and docx are not switched on for the coder in this project, so this task goes without them.",
+    );
+    expect(notOnNowLine("pdf", "the writer")).toBe(
+      "pdf is not switched on for the writer now, so this run goes without it.",
+    );
+  });
+});
+
+describe("skills-agents, SK-27: a run gets the skills its task names, never one that is off", () => {
+  const entries = [
+    entry({ name: "release-notes", uses: [{ project: "p1", agents: ["writer-marketing"] }] }),
+    entry({ name: "brand-voice", uses: [{ project: "p1", agents: ["writer-marketing"] }] }),
+    entry({ name: "pdf", uses: [{ project: "p1", agents: ["coder"] }] }),
+    entry({ name: "draft", enabled: false }),
+  ];
+  const run = (declared: readonly string[] | null | undefined) =>
+    resolveRunSkillsFor(entries, {
+      projectId: "p1",
+      agent: "writer-marketing",
+      agentLabel: "the writer",
+      planned: null,
+      ...(declared !== undefined ? { declared } : {}),
+    });
+
+  it("null or absent: every skill on for the specialist; []: none; a list: those names", () => {
+    expect(run(undefined).skills.map((s) => s.name)).toEqual(["brand-voice", "release-notes"]);
+    expect(run(null).skills.map((s) => s.name)).toEqual(["brand-voice", "release-notes"]);
+    expect(run([]).skills).toEqual([]);
+    expect(run(["release-notes"]).skills.map((s) => s.name)).toEqual(["release-notes"]);
+    expect(run(["release-notes"]).dropped).toEqual([]);
+  });
+
+  it("a name switched off since the plan (or never on for the specialist) is left out with a log line", () => {
+    const r = run(["release-notes", "pdf", "draft"]);
+    expect(r.skills.map((s) => s.name)).toEqual(["release-notes"]);
+    expect(r.dropped).toEqual([
+      {
+        name: "pdf",
+        line: "pdf is not switched on for the writer now, so this run goes without it.",
+      },
+      {
+        name: "draft",
+        line: "draft is not switched on for the writer now, so this run goes without it.",
+      },
+    ]);
+  });
+
+  it("a task that now goes to another specialist keeps its planned names, within what that one has on", () => {
+    const r = resolveRunSkillsFor(entries, {
+      projectId: "p1",
+      agent: "coder",
+      agentLabel: "the coder",
+      planned: "writer-marketing",
+      declared: ["release-notes"],
+    });
+    expect(r.skills).toEqual([]);
+    expect(r.dropped).toEqual([
+      {
+        name: "release-notes",
+        line: "release-notes is not switched on for the coder, which this task now goes to.",
+      },
+    ]);
+  });
+
+  it("the skills on for a specialist: usable, switched on, Use in covering it, by name", () => {
+    expect(skillsOnFor(entries, "p1", "writer-marketing")).toEqual([
+      "brand-voice",
+      "release-notes",
+    ]);
+    expect(skillsOnFor(entries, "p1", "coder")).toEqual(["pdf"]);
+    expect(skillsOnFor(entries, "p1", "tester")).toEqual([]);
+    expect(
+      skillsOnFor([...entries, entry({ name: "broken", problem: "unreadable" })], "p1", "tester"),
+    ).toEqual([]);
+  });
+});

@@ -45,6 +45,7 @@ import { createModelWatchRoutes } from "../models/watch-routes.ts";
 import type { NotificationEventPayload } from "../notifications/emitter.ts";
 import { createNotificationRoutes } from "../notifications/routes.ts";
 import { providerCapabilities } from "../provider/types.ts";
+import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { createSharedSecretRoutes } from "../secrets/routes.ts";
 import { createRunnerUnlockRoutes } from "../secrets/runner-unlock-routes.ts";
 import { applySharedGrantAnswer } from "../secrets/shared-grants.ts";
@@ -92,6 +93,7 @@ import { startBudgetAt, startByOf } from "../session/triggers.ts";
 import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
 import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
 import { createSetupRoutes } from "../setup/routes.ts";
+import { taskSkillsNow } from "../skills/plan.ts";
 import { createSkillsRoutes } from "../skills/routes.ts";
 import { isLinkRefusal, isLinkRefusalCause, type LinkCheck } from "../sources/repository-use.ts";
 import { createSourcesRoutes } from "../sources/routes.ts";
@@ -1788,7 +1790,17 @@ export function createDaemonApp(
     const t = await rt.store.task.mustGet(c.req.param("id"));
     const views = await projectTaskViews(t.project_id);
     const view = views.find((v) => v.id === t.id) ?? taskView(t, chf(), specialistLimit);
-    return c.json(await taskDetail(rt.store, view, t, views, chf()));
+    const detail = await taskDetail(rt.store, view, t, views, chf());
+    // skills-agents (SK-32): the skills its next run would get, as the plan card said them (the
+    // project's skills read once if they were not since the daemon started; a task with no
+    // specialist is the coder's, as the executor runs it).
+    let skills: string[] | null = null;
+    if (t.project_id && !isPersonTask(t)) {
+      await rt.skills.readForPrice(t.project_id);
+      const runsAs = canonicalSpecialistName(t.specialist ?? "coder");
+      skills = taskSkillsNow(t.skills, rt.skills.onFor(t.project_id, runsAs)).skills;
+    }
+    return c.json({ ...detail, skills });
   });
 
   // ADR 0104: a screenshot the critic's review of the task kept ("Reviewed and tried"), for
@@ -1952,7 +1964,16 @@ export function createDaemonApp(
     const closed = closedProjectAnswer(project);
     if (closed) return c.json(closed, 409);
     const body = await parse(c, ProjectPlanBody);
-    const applied = await applyProjectPlan(rt.store, project, body, { humanId: rt.human.id });
+    // skills-agents (SK-26, SK-27): a task's planned skills are kept within those on now for its
+    // specialist, as an approved plan card's are (the project's skills read once if need be).
+    await rt.skills.readForPrice(project.id);
+    const applied = await applyProjectPlan(
+      rt.store,
+      project,
+      body,
+      { humanId: rt.human.id },
+      { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) },
+    );
     rt.events.emit("project", { id: project.id });
     const view: PlanProjectView = {
       milestones: applied.milestones.map(milestoneView),
@@ -3295,6 +3316,9 @@ export function createDaemonApp(
       const planTasks = await planTaskViews(row, {
         has: (name) => rt.specialists(name) !== undefined,
         forTask: (input) => chooseFor(input),
+        // skills-agents (SK-26, SK-32): each task's skills within those on for its specialist
+        // (the project's skills were read above, as for the price).
+        skillsOn: (projectId, specialist) => rt.skills.onFor(projectId, specialist),
         // w8g-start-tail (W8g-sm2-rate): each figure in CHF at the rate the start line uses.
         chfPerUsd: chf(),
         // W15B-07: who reads web pages, as the credential chooser reads the registry entry.

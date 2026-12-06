@@ -3,6 +3,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -10,23 +11,28 @@ import {
 } from "node:fs";
 import { excludeNeverPushed } from "@forerunner/capabilities";
 import { basename, dirname, isInside, join } from "@forerunner/platform/paths";
+import { runCopyKey, SKILLS_COPY_DIR } from "./copy-path.ts";
 
 /**
  * skills-find (SK-8; ADR 0124 amendment 2026-12-05): a run's skills copied into its working
  * folder, so their scripts can run where the run may run commands: in the sandbox on an API key
  * (the sandbox mounts only the worktree), and on this computer through Claude Code's Bash on a
- * subscription only while `sdk.hostCommands` is on. The folder is `.forerunner-skills` in the
- * worktree or the run's own folder, one folder per skill; every file is a copy, never a link,
- * and only the files the skill's reader kept (a file that looks like it holds a key is never
- * copied). Git never sees it (`.git/info/exclude`) and no push carries it (`NEVER_PUSHED`). It
- * is removed when the run ends, and after a crash at the daemon's next start (the record below).
+ * subscription only while `sdk.hostCommands` is on. Every file is a copy, never a link, and only
+ * the files the skill's reader kept (a file that looks like it holds a key is never copied). Git
+ * never sees it (`.git/info/exclude`, also through a linked worktree's `.git` file) and no push
+ * carries it (`NEVER_PUSHED`). It is removed when the run ends, and after a crash at the daemon's
+ * next start (the record below).
  *
- * The API (`SkillCopies.copyIn`, `.remove`, `.sweep`; `skillScriptsLine`) is also used by
- * helpers-core's helpers/run.ts: change it only with a note there.
+ * skills-agents (W8j-skfind-copyshared): each run has its own folder,
+ * `.forerunner-skills/<run key>/<skill>/` (`copy-path.ts`). Two runs of one project without a
+ * repository share its workspace folder; a writer running beside a coder has none of the coder's
+ * files in its copy, and the hooks refuse its path into the coder's.
+ *
+ * The API (`SkillCopies.copyIn(workDir, skills, runId)`, `.remove`, `.sweep`; `skillScriptsLine`)
+ * is also used by helpers-core's helpers/run.ts: change it only with a note there. A helper
+ * passes its own run id, so its copy is its own too.
  */
-// The same name as `SKILLS_DIR` in capabilities (`NEVER_PUSHED`; a test holds them equal), written
-// here because capabilities imports the runtime: its constant is not set yet when this loads.
-export const SKILLS_COPY_DIR = ".forerunner-skills";
+export { SKILLS_COPY_DIR } from "./copy-path.ts";
 
 /** The default on a subscription (commands are not offered to Claude Code here). */
 export const NO_SKILL_COMMANDS_LINE =
@@ -50,9 +56,9 @@ export interface SkillToCopy {
 }
 
 export interface CopiedSkills {
-  /** `<workDir>/.forerunner-skills`. */
+  /** `<workDir>/.forerunner-skills/<run key>`: this run's own folder. */
   root: string;
-  /** Each skill's folder relative to the working folder (`.forerunner-skills/pdf`), by name. */
+  /** Each skill's folder relative to the working folder (`.forerunner-skills/<run key>/pdf`). */
   rel: Record<string, string>;
 }
 
@@ -61,28 +67,20 @@ export interface CopiedSkills {
  * between the copy and its removal is cleaned up at the next start (`sweep`).
  */
 export class SkillCopies {
-  /**
-   * The runs holding each copy now. Two runs of one project without a repository share its
-   * workspace folder: the copy goes when the last of them ends.
-   */
-  private readonly held = new Map<string, number>();
-
   constructor(private readonly deps: { recordFile: string }) {}
 
   /**
-   * Copy `skills` into `<workDir>/.forerunner-skills`; the first run there starts from an empty
-   * folder (a copy a crash left behind goes first).
+   * Copy `skills` into this run's own `<workDir>/.forerunner-skills/<run key>`, from an empty
+   * folder (a copy a crash left under the same key goes first). Another run's copy in the same
+   * working folder is never touched.
    */
-  copyIn(workDir: string, skills: readonly SkillToCopy[]): CopiedSkills {
-    const root = join(workDir, SKILLS_COPY_DIR);
-    const holders = this.held.get(root) ?? 0;
-    if (holders === 0) {
-      this.record(root, true);
-      rmSync(root, { recursive: true, force: true });
-    }
-    this.held.set(root, holders + 1);
+  copyIn(workDir: string, skills: readonly SkillToCopy[], runId: string): CopiedSkills {
+    const key = runCopyKey(runId);
+    const root = join(workDir, SKILLS_COPY_DIR, key);
+    this.record(root, true);
+    rmSync(root, { recursive: true, force: true });
     try {
-      return { root, rel: this.copyEach(workDir, root, skills) };
+      return { root, rel: this.copyEach(workDir, root, key, skills) };
     } catch (e) {
       this.remove({ root, rel: {} });
       throw e;
@@ -92,6 +90,7 @@ export class SkillCopies {
   private copyEach(
     workDir: string,
     root: string,
+    key: string,
     skills: readonly SkillToCopy[],
   ): Record<string, string> {
     excludeNeverPushed(workDir, [SKILLS_COPY_DIR]);
@@ -113,20 +112,14 @@ export class SkillCopies {
         mkdirSync(dirname(to), { recursive: true });
         copyFileSync(from, to);
       }
-      rel[s.name] = `${SKILLS_COPY_DIR}/${s.name}`;
+      rel[s.name] = `${SKILLS_COPY_DIR}/${key}/${s.name}`;
     }
     return rel;
   }
 
-  /** A run's copy is done with; the folder goes with the last run holding it. */
+  /** A run's copy is done with: its folder goes, and `.forerunner-skills` once it is empty. */
   remove(copied: CopiedSkills | null): void {
     if (!copied) return;
-    const left = (this.held.get(copied.root) ?? 1) - 1;
-    if (left > 0) {
-      this.held.set(copied.root, left);
-      return;
-    }
-    this.held.delete(copied.root);
     removeCopy(copied.root);
     this.record(copied.root, false);
   }
@@ -163,11 +156,19 @@ export class SkillCopies {
   }
 }
 
-/** Removes only a folder named `.forerunner-skills` (never another path a record names). */
+/**
+ * Removes only a run's folder directly under a `.forerunner-skills` folder (never another path a
+ * record names), then that `.forerunner-skills` folder when no other run's copy is left in it.
+ * A record from before per-run folders (the `.forerunner-skills` folder itself) goes whole.
+ */
 function removeCopy(root: string): boolean {
-  if (basename(root) !== SKILLS_COPY_DIR || !existsSync(root)) return false;
+  const parent = dirname(root);
+  const perRun = basename(parent) === SKILLS_COPY_DIR;
+  if ((!perRun && basename(root) !== SKILLS_COPY_DIR) || !existsSync(root)) return false;
   try {
     rmSync(root, { recursive: true, force: true });
+    if (perRun && readdirSync(parent).length === 0)
+      rmSync(parent, { recursive: true, force: true });
     return true;
   } catch {
     return false;

@@ -50,10 +50,10 @@ describe.skipIf(!PG)(
         // 0004 (shared secrets), 0005 (change reasons), 0006 (merge records), 0007 (take out),
         // 0008 (rebuild owed), 0009 (the change log's 'session' source), 0010 (each task's figure
         // counts its reviews, data only).
-        expect(forward.applied).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
-        expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+        expect(forward.applied).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+        expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
         // Idempotent: ADD COLUMN IF NOT EXISTS makes a re-run of the statements harmless too.
-        expect(await migrate(db, { clock })).toEqual({ applied: [], version: 13 });
+        expect(await migrate(db, { clock })).toEqual({ applied: [], version: 14 });
 
         const repos = createRepos(db, clock);
         const run = await repos.run.mustGet("r1");
@@ -110,7 +110,10 @@ describe.skipIf(!PG)(
               `Renamed task ${i}.`,
             ],
           );
-        expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13], version: 13 });
+        expect(await migrate(db, { clock })).toEqual({
+          applied: [9, 10, 11, 12, 13, 14],
+          version: 14,
+        });
         const repos = createRepos(db, clock);
         for (const [i, source] of sources.entries())
           expect(await repos.changeLog.mustGet(`c${i}`)).toMatchObject({
@@ -175,7 +178,7 @@ describe.skipIf(!PG)(
           `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "status", "claimed_by", "claim_expires") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
         );
-        expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13], version: 13 });
+        expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13, 14], version: 14 });
         const repos = createRepos(db, clock);
         expect(await repos.task.mustGet("t1")).toMatchObject({
           status: "in_progress",
@@ -226,7 +229,10 @@ describe.skipIf(!PG)(
         await task("tB", 120_000, 2);
         await ledger("l3", "tB", 120_000);
         await task("tC", 70_000, 3);
-        expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13], version: 13 });
+        expect(await migrate(db, { clock })).toEqual({
+          applied: [10, 11, 12, 13, 14],
+          version: 14,
+        });
         const repos = createRepos(db, clock);
         const read = async () =>
           Promise.all(
@@ -293,7 +299,7 @@ describe.skipIf(!PG)(
         await task("t2", 0);
         await task("t3", 1_875_001);
 
-        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13], version: 13 });
+        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13, 14], version: 14 });
         const read = async () => ({
           projects: (
             await db.query(
@@ -335,6 +341,45 @@ describe.skipIf(!PG)(
           budget_chf_micro: 2_000_000,
           budget_usd_micro: 1_600_000,
         });
+      } finally {
+        await db.exec(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+        await db.close();
+      }
+    });
+
+    it("skills-agents, wave 44: migrates a v13 database to v14; an old task reads null and a task keeps null, [] and a list (SK-27)", async () => {
+      const schema = `fr_migrate_test_${randomBytes(4).toString("hex")}`;
+      const db = await openPostgres(PG as string, { schema });
+      try {
+        const clock = new SimulatedClock("2026-12-05T09:00:00.000Z");
+        const at = clock.nowIso();
+        const v13 = MIGRATIONS.filter((m) => m.version <= 13);
+        expect((await migrate(db, { clock, migrations: v13 })).version).toBe(13);
+        await db.query(
+          `INSERT INTO "project" ("id", "created_at", "updated_at", "name") VALUES (?, ?, ?, ?)`,
+          ["p1", at, at, "Club site"],
+        );
+        await db.query(
+          `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "specialist") VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          ["t1", at, at, 4, "p1", "Write the release notes", "writer-marketing"],
+        );
+        expect(await migrate(db, { clock })).toEqual({ applied: [14], version: 14 });
+        // Idempotent: ADD COLUMN IF NOT EXISTS run again changes nothing.
+        for (const sql of MIGRATIONS[13]?.up.postgres ?? []) await db.exec(sql);
+        const repos = createRepos(db, clock);
+        expect(await repos.task.mustGet("t1")).toMatchObject({
+          skills: null,
+          version: 4,
+          updated_at: at,
+        });
+        const none = await repos.task.insert({ project_id: "p1", title: "No skill", skills: [] });
+        const named = await repos.task.insert({
+          project_id: "p1",
+          title: "Release notes",
+          skills: ["release-notes"],
+        });
+        expect((await repos.task.mustGet(none.id)).skills).toEqual([]);
+        expect((await repos.task.mustGet(named.id)).skills).toEqual(["release-notes"]);
       } finally {
         await db.exec(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
         await db.close();

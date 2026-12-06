@@ -15,6 +15,7 @@ import type { ToolSpec } from "../agent/tools.ts";
 import { getPath } from "../agent/tools.ts";
 import { type InjectionReport, wrapUntrusted } from "../injection/scan.ts";
 import type { Usage } from "../provider/types.ts";
+import { inOtherRunsCopy } from "../skills/copy-path.ts";
 import { ALWAYS_HUMAN, type AutonomyDecision, decideAutonomy } from "./autonomy.ts";
 import type { RunWrapUpLine, SessionBudget } from "./budget.ts";
 import type { KillSwitch } from "./killswitch.ts";
@@ -379,6 +380,13 @@ export class EnforcementHooks {
         const abs = ctx.cwd ? resolvePath(ctx.cwd, v) : resolvePath(v);
         if (!claims.allowedPaths.some((root) => pathInsideRoot(root, abs))) {
           throw await deny("path_not_allowed", `path outside the run's allowed roots: ${v}`, {
+            field,
+          });
+        }
+        // skills-agents (W8j-skfind-copyshared): another run's skills copy in a shared working
+        // folder is not this run's: each agent reads only the skills it was given.
+        if (inOtherRunsCopy(abs, claims.runId)) {
+          throw await deny("path_not_allowed", `path in another run's skills copy: ${v}`, {
             field,
           });
         }

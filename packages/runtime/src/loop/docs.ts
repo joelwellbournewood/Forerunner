@@ -13,6 +13,7 @@ import {
   ensureBaseBranch,
   ensureWorkspaceGitignore,
   excludeNeverPushed,
+  FORERUNNER_OWN_DIRS,
   forerunnerMarker,
   type GitAuth,
   type GitHost,
@@ -31,7 +32,6 @@ import {
   regularFilesUnder,
   resolveGitToken,
   sessionWords,
-  TRY_DIR,
   WORKSPACE_IDENTITY,
 } from "@forerunner/capabilities";
 import {
@@ -1346,8 +1346,10 @@ export class ProjectDocs implements ProjectDocsPort {
           }),
         );
       ensureWorkspaceGitignore(dir);
-      // W6-26: a review's try folder a dead daemon left is never committed with the session.
-      excludeNeverPushed(dir, [TRY_DIR]);
+      // W6-26: a review's try folder a dead daemon left is never committed with the session,
+      // nor a run's skills copy (skills-agents, W8j-skfind-gitexclude: another session's run
+      // in this folder may hold one while this commit is made).
+      excludeNeverPushed(dir, FORERUNNER_OWN_DIRS);
       const done = update.done.length
         ? `Did ${update.done.map((t) => `"${t}"`).join(", ")}`
         : "Work of the session";
@@ -1750,7 +1752,9 @@ export class ProjectDocs implements ProjectDocsPort {
     const tracked = hasBase ? ((await git.trackedUnder(base, [LOCAL_ONLY_DIR])) ?? []) : [];
     // Never removes the Local only line an earlier settle wrote: when the repository starts
     // tracking such a folder, the person's own files left in it stay out of git.
-    excludeNeverPushed(dir, tracked.length ? [TRY_DIR] : NEVER_PUSHED);
+    // skills-agents (W8j-skfind-gitexclude): a skills copy is Forerunner's own as the try is,
+    // kept out of git here too though no run works in this copy.
+    excludeNeverPushed(dir, tracked.length ? FORERUNNER_OWN_DIRS : NEVER_PUSHED);
     let localOnly: CopyRecord["localOnly"] = "none";
     if (tracked.length)
       localOnly = (await this.personsFilesIn(git, dir, tracked)) ? "taken" : "tracked";

@@ -3214,5 +3214,31 @@ export function defineStateSuite(target: SuiteTarget): void {
         ).toBe("second");
       });
     });
+
+    // skills-agents, wave 44 (SK-27): the skills the project manager named for a task, kept as
+    // written on both dialects: null (every skill on for its specialist), [] (none), a list.
+    describe("skills-agents, wave 44: a task's skills as the plan named them (SK-27)", () => {
+      it("keeps null, [] and a list as written; an Edit of another field keeps them", async () => {
+        const task = (title: string, skills?: string[] | null) =>
+          store.task.insert({
+            project_id: s.project.id,
+            title,
+            specialist: "writer-marketing",
+            ...(skills === undefined ? {} : { skills }),
+          });
+        const all = await task("Every skill on", null);
+        const none = await task("No skill", []);
+        const named = await task("Release notes", ["release-notes", "pdf"]);
+        const unsaid = await task("Written by a person");
+        expect(all.skills).toBeNull();
+        expect(none.skills).toEqual([]);
+        expect(named.skills).toEqual(["release-notes", "pdf"]);
+        expect(unsaid.skills).toBeNull();
+        await store.task.edit(named.id, named.version, { priority: 3 }, "sooner");
+        expect((await store.task.mustGet(named.id)).skills).toEqual(["release-notes", "pdf"]);
+        expect((await store.task.mustGet(none.id)).skills).toEqual([]);
+        expect((await store.task.mustGet(all.id)).skills).toBeNull();
+      });
+    });
   });
 }

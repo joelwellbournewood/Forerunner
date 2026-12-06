@@ -3708,7 +3708,7 @@ describe("skills-run, wave 8: skills", () => {
         uses: [{ project: made.id, agents: "all" }],
         description: "Write the release notes for a merged change.",
       });
-      expect(adaRow?.usedIn).toMatch(/: every agent$/);
+      expect(adaRow?.usedIn).toMatch(/: every agent \(not on the cloud runner yet\)$/);
       // skills-find (W8j-skrv-panelcommit): when the list was read, never the commit id.
       expect(adaRow?.from).toMatch(
         /^From this project's repository, read \d{1,2} [A-Z][a-z]+ \d{2}:\d{2}$/,

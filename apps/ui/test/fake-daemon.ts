@@ -287,6 +287,7 @@ import {
   NO_MODEL_CHAT_REPLY,
   SETUP_ASSISTANT_PATH,
 } from "@forerunner/runtime/setup/no-model";
+import { taskSkillsNow } from "@forerunner/runtime/skills/plan";
 import { type ChooserFacts, DEFAULT_CHOOSER_FACTS } from "@forerunner/runtime/wiring/billing-pick";
 import {
   acceptsAnswer,
@@ -342,6 +343,7 @@ import {
   agentChoices,
   PutSkillUsesSchema,
   type SkillUse,
+  usesCover,
 } from "../../../packages/runtime/src/skills/uses.ts";
 import {
   REPO_SKILL_ELSEWHERE,
@@ -1261,6 +1263,11 @@ export interface FakeDaemonState {
    */
   skillsReading: string[];
   skillUses: Record<string, SkillUse[]>;
+  /**
+   * skills-agents (SK-26, SK-27), as the daemon's `task.skills`: the skills the plan named for a
+   * task, by task id (absent or null: every one on for its specialist; []: none). A test sets it.
+   */
+  taskSkills: Record<string, string[] | null>;
   /**
    * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
    * files not on this computer, its SKILL.md unreadable), by row id, as the daemon's reader says.
@@ -2323,6 +2330,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     repoSkills: clone(REPO_SKILLS),
     skillsReading: [],
     skillUses: {},
+    taskSkills: {},
     skillProblems: {},
     skillSources: clone(FAKE_SKILL_SOURCES),
     skillOrigins: {},
@@ -2752,6 +2760,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.repoSkills = clone(REPO_SKILLS);
     state.skillsReading = [];
     state.skillUses = {};
+    state.taskSkills = {};
     state.skillProblems = {};
     state.skillSources = clone(FAKE_SKILL_SOURCES);
     state.skillOrigins = {};
@@ -4305,15 +4314,25 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const task = state.tasks.find((t) => t.id === c.req.param("id"));
     if (!task) return errorBody(c, 404, "not_found", "no such task");
     const views = taskViewsOf(task.projectId);
-    return c.json(
-      fakeTaskDetail(
+    // skills-agents (SK-32), as the daemon: the skills its next run gets, as the card said them
+    // (a task with no specialist is the coder's; none for the person's own task).
+    const skills =
+      task.projectId && task.specialist !== "person"
+        ? taskSkillsNow(
+            state.taskSkills[task.id] ?? null,
+            skillsOnNow(task.projectId, task.specialist ?? "coder"),
+          ).skills
+        : null;
+    return c.json({
+      ...fakeTaskDetail(
         views.find((v) => v.id === task.id) ?? task,
         views,
         state.requests,
         state.runs.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         state.reviewEvidence.get(task.id),
       ),
-    );
+      skills,
+    });
   });
   // As the daemon (ADR 0104): a screenshot the task's review kept, and nothing else.
   app.get("/tasks/:id/evidence", (c) => {
@@ -5730,6 +5749,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           has: (name) => name in FAKE_REGISTRY_TOOLS,
           forTask: async ({ specialist, projectId, task }) =>
             runsOnFor(specialist, projectId, task),
+          // skills-agents (SK-26, SK-32), as the daemon: each task's skills within those on for
+          // its specialist in the project (the Skills group's rows and their Use in).
+          skillsOn: (projectId, specialist) => skillsOnNow(projectId, specialist),
           // w8g-start-tail (W8g-sm2-rate), as the daemon: each figure as Money at its rate.
           chfPerUsd: state.chfPerUsd ?? 0.8,
           // W15B-07, as the daemon: who reads web pages, from the registry entry.
@@ -5944,6 +5966,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               },
               `Split from "${was}" by the agent`,
             );
+            // skills-agents (SK-27), as the daemon's split: each part keeps the list the plan
+            // gave the task (absent stays absent: every skill on for its specialist).
+            if (target.id in state.taskSkills) {
+              const kept = state.taskSkills[target.id];
+              state.taskSkills[made.id] = kept ? [...kept] : null;
+            }
             madeIds.push(made.id);
             previous = made;
           }
@@ -7834,6 +7862,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return [...repo, ...fetched];
   };
   const skillOf = (key: string) => skillEntries().find((e) => e.key === key) ?? null;
+  // skills-agents (SK-26, SK-32), as the daemon's `skillsOnFor`: the names of the skills on now
+  // for a specialist in a project (usable, switched on, Use in covering both), sorted.
+  function skillsOnNow(projectId: string, specialist: string): string[] {
+    const names = skillEntries()
+      .filter((e) => e.enabled && e.problem === null && usesCover(e.uses, projectId, specialist))
+      .map((e) => e.name);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  }
   app.get("/skills", (c) => {
     const ctx = skillsContext();
     return c.json({

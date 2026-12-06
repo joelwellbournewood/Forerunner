@@ -15,6 +15,8 @@ import { TASK_CHECK_RUN_SPECIALIST } from "../models/ladder.ts";
 import { PRIORITY_VALUES } from "../priority.ts";
 import type { ModelProvider } from "../provider/types.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+import { preloadSkills } from "../skills/preload.ts";
+import type { SkillEntry } from "../skills/resolve.ts";
 import type { CredentialWait } from "./credential-wait.ts";
 import { intakeKey } from "./intake.ts";
 import { type TaskChangeFact, taskCheckedLine } from "./result.ts";
@@ -430,6 +432,12 @@ export interface TaskCheckDeps {
   store: StateStore;
   clock: Clock;
   tokens: TokenIssuer;
+  /**
+   * skills-agents (SK-29; ADR 0124): the skills on for the project manager (agent 'planning')
+   * in the project now; their text goes into the check's message, so its input count, its cap
+   * and its room check include it. Absent: none.
+   */
+  planningSkills?: (projectId: string) => Promise<readonly SkillEntry[]>;
   driver: { run(req: RunRequest): Promise<RunResult> };
   /**
    * The planning call's provider, routed as the intake's (purpose interactive, ADR 0100), so the
@@ -552,7 +560,17 @@ export async function runTaskCheck(
     status: m.status,
   }));
   const brief = (input.project.summary_cache as { brief?: unknown } | null)?.brief;
-  const message = taskCheckMessage({
+  // skills-agents (SK-29): the skills on for planning, after the check's own message.
+  const preload = preloadSkills(
+    (await deps.planningSkills?.(input.project.id).catch(() => [])) ?? [],
+    { countTokens: (t) => provider.countTokens(t) },
+  );
+  for (const name of preload.over)
+    logger.info("a skill on for planning did not fit in the task check", {
+      projectId: input.project.id,
+      skill: name,
+    });
+  const checkMessage = taskCheckMessage({
     project: { name: input.project.name, goal: input.project.goal },
     milestones,
     tasks: await taskCheckTasks(
@@ -564,6 +582,7 @@ export async function runTaskCheck(
     ...(input.request ? { request: input.request } : {}),
     ...(typeof brief === "string" && brief.trim() ? { brief } : {}),
   });
+  const message = preload.section ? `${checkMessage}\n\n${preload.section}` : checkMessage;
   // The input as sent (system and message, with a margin for the request's frame) plus the whole
   // output cap.
   const inputTokens = Math.ceil(

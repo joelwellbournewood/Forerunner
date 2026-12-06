@@ -48,6 +48,9 @@ import {
 } from "@forerunner/runtime";
 import { sessionCapFromSettings } from "@forerunner/runtime/loop/commands";
 import { startBudgetAt } from "@forerunner/runtime/session/triggers";
+import { cloudNoSkillsLine } from "@forerunner/runtime/skills/agents";
+import { resolveRunSkillsFor } from "@forerunner/runtime/skills/resolve";
+import { RunSkillBook } from "@forerunner/runtime/skills/tool";
 import {
   type AgentRow,
   type DeviceRow,
@@ -489,6 +492,20 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
   // The composed runtime's specialists: the registry's `cc:` tool names mapped for the driver
   // the runtime runs them on (ADR 0043), so the loop executor below offers the built-ins.
   const specialists = rt.specialists;
+  // skills-agents (W8j-skdoc-cloudrunner; ADR 0124 amendment 2026-12-05): a task run here loads
+  // no skill (this runner's grant holds none); a run whose specialist has skills on in its
+  // project says so in its log, naming them, from the one resolver over the synced choices.
+  const cloudSkills = {
+    forRun: async (input: Parameters<typeof resolveRunSkillsFor>[1]) =>
+      resolveRunSkillsFor(
+        await rt.skills.catalog
+          .forProject(input.projectId)
+          .catch(() => (input.projectId ? rt.skills.catalog.last(input.projectId) : [])),
+        input,
+      ),
+    book: new RunSkillBook(),
+    notHere: cloudNoSkillsLine,
+  };
   const makeLoop = (worktree?: string) =>
     new LoopTaskExecutor({
       store,
@@ -503,6 +520,7 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
       context: rt.context,
       billingSourceId: billing.sourceId,
       specialists,
+      skills: cloudSkills,
       ...(worktree ? { worktreeFor: async () => worktree } : {}),
       onEvent: (taskId, ev) => rt.events.emit("run", { taskId, ev }),
     });

@@ -513,8 +513,10 @@ Run: `pnpm vitest run --project unit packages/runtime/test/extensions-*.test.ts`
   so.
 - Specialists are catalogued as rows only; their loader (`src/registry`) does not yet consult
   the registry for enabled state. Skills are used as "Skills" above says (a row's switch and its
-  Use in); in skills-run only a task run loads them, and chat, planning and the critic load none
-  until skills-agents.
+  Use in); since skills-agents every agent on this computer loads its own (runtime.md "Skills for
+  every agent"), and a task run on the cloud runner loads none: its log says so, and a Used in
+  line that names a specialist ends " (not on the cloud runner yet)" (`NOT_ON_CLOUD_RUNNER`,
+  `skills/uses.ts`).
 - Legacy rows that share a tool name (written before the ownership rule) resolve to the
   oldest row; new grants cannot create such a collision.
 

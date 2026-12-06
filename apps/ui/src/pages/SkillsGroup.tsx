@@ -348,6 +348,12 @@ function UseInEditor({
           </label>
         ))}
       </fieldset>
+      {/* skills-agents (W8j-skdoc-untickmidrun, ADR 0124 amendment): a run's skills are read at its
+          start; only the switch stops a skill in a run that is already going. */}
+      <p className="text-xs text-neutral-600 dark:text-neutral-400" data-testid="skill-use-in-when">
+        An agent you untick stops using this skill from its next run; switching the skill off stops
+        it at once.
+      </p>
       <div className="flex gap-1">
         <Button type="submit" variant="primary" disabled={busy} data-testid="skill-use-in-save">
           Save

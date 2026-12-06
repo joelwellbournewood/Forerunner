@@ -994,6 +994,7 @@ Carries the common columns (see Invariants).
 | `reason` | text | no | `""` |  | Reason for the last change (versioned with author). |
 | `claimed_device` | text | yes |  |  | Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011. |
 | `budget_chf_micro` | money | no | `0` |  | The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own. |
+| `skills` | json | yes |  |  | The skills the project manager named for the task from its specialist's skills on in the project (migration 0014, skills-agents SK-27, ADR 0124's amendment of 2026-12-06): NULL for every skill on for the specialist (a task a person or chat wrote, and every task stored before 0014), [] for none, a list of skill names for those. A run loads only names on for its specialist when it starts. |
 
 Indexes:
 

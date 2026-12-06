@@ -870,8 +870,24 @@ paying for it); before, the signal was read only between eval tasks.
 
 ## Skills and the critic (skills-run, 2026-12-05, [ADR 0124](../decisions/0124-agents-use-skills.md))
 
-In skills-run the critic loads no skill: its token's `allowedSkills` is empty (`issue()`'s
-default) and `use_skill` is added only to a task run whose set is not empty (the executor), never
-to a review; the calibration's and the monthly check's briefs say "## Skills you may use" none
-(`evidenceFor` passes `skills: []`). The skills-agents area gives the critic its own skills by
-the same rule as a specialist (the panel's Use in, agent "critic").
+In skills-run the critic loaded no skill. Since skills-agents (ADR 0124 amendment 2026-12-05) a
+task's review uses the skills on for the critic (the panel's Use in, agent "critic") in the
+task's project:
+
+- `ReviewContext.skills` (`ReviewSkills`: `claims`, `section`, `tokens`, `tool`, `artifact`,
+  `open(runId)`) is prepared by the runtime (`loop/critic.ts` `reviewSkillsFor`), since this
+  package does not import the runtime's skills module. `modelReview` appends `section` (the
+  `renderSkillsSection` listing) after the review message, offers `tool` (`use_skill`) beside
+  `submit_review`, books the set for the review's run (`open`, cleared when the review ends),
+  keeps `artifact` on the critic's Run row, and the token it runs under carries `claims` as
+  `allowedSkills`, filtered by the session token. Absent: the review is exactly as before.
+- `reviewCallUsdMicro(tier, settings, skillTokens = 0)` adds the listing's tokens to the review's
+  price, so the start check, the plan figure and the task's figure hold it.
+- `calibration.ts` strips `skills` from the context: the calibration, the monthly check and the
+  model watch's evals load none, and their briefs still say "## Skills you may use" none
+  (`evidenceFor` passes `skills: []`).
+- A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow only its
+  specialist's listing. The critic's listing is still the skills on for the critic in the task's
+  project, whatever the plan named for the task, and its price is added as before.
+- The helpers-visible area adds its Helpers block after these fields, here and in
+  `loop/critic.ts`.

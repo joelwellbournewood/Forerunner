@@ -3,6 +3,7 @@ import type { HumanRequestRow, ProjectRow, TaskRow } from "@forerunner/state";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { PERSON_SPECIALIST } from "../session/person-questions.ts";
 import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
+import { notOnForTaskLine, taskSkillsNow } from "../skills/plan.ts";
 import { webAccessOf } from "../wiring/web-access.ts";
 import type { CredentialRunsOn, HumanRequestView } from "./api-types.ts";
 import { oversizedPlanNote, reviewMayWaitUnderRow } from "./oversize-words.ts";
@@ -44,6 +45,13 @@ export interface PlanTasksDeps {
    */
   chfPerUsd?: number;
   /**
+   * skills-agents (SK-26, SK-32): the names of the skills on now for a specialist in the project
+   * (`RuntimeApp.skills.onFor`). A task's `skills` is what its run would get of these: the names
+   * the plan gave it that are on (`skillsNote` says which are not), or every one when the plan
+   * named none. Absent: no task says skills.
+   */
+  skillsOn?(projectId: string, specialist: string): readonly string[];
+  /**
    * What a task of the plan is estimated to cost now, as the Start dialog prices the task the
    * plan writes (`planEstimateUsdMicro` over the learned estimates; the leftovers of wave 7:
    * the card showed the plan's bounded guess while the Start dialog showed that figure times
@@ -63,7 +71,7 @@ export interface PlanTasksDeps {
         | "budget_usd_micro"
         | "actual_cost_usd_micro"
       > &
-        Partial<Pick<TaskRow, "outcome" | "acceptance_criteria">>,
+        Partial<Pick<TaskRow, "outcome" | "acceptance_criteria" | "skills" | "project_id">>,
     ): number;
   };
 }
@@ -73,6 +81,9 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+/** SK-26: the skills a plan task names, as the plan reads them (one name alone is a list). */
+const plannedNames = (v: unknown): string[] | null =>
+  typeof v === "string" ? [v.trim()] : Array.isArray(v) ? strings(v).map((s) => s.trim()) : null;
 
 /** The plan's tasks in the order the card lists them: each milestone's, then the loose ones. */
 function planTasksOfCard(card: unknown): Record<string, unknown>[] | null {
@@ -163,6 +174,10 @@ export async function planTaskViews(
       // the row the plan writes (its outcome and criteria), so the two say one figure.
       outcome: t.outcome,
       acceptance_criteria: t.acceptanceCriteria,
+      // SK-26, SK-27: the listing of the skills the plan names for it (every one on when none),
+      // read from the card's project (without it the listing priced nothing: skills-agents).
+      skills: t.skills,
+      ...(row.project_id ? { project_id: row.project_id } : {}),
     });
   };
   // D4: the note under a task larger than the project's session work budget (once per card).
@@ -191,6 +206,8 @@ export async function planTaskViews(
       actual_cost_usd_micro: 0,
       outcome: t.outcome,
       acceptance_criteria: t.acceptanceCriteria,
+      skills: t.skills,
+      ...(row.project_id ? { project_id: row.project_id } : {}),
     });
     if (whole < t.budgetUsdMicro) return null;
     const chfMicro = usdToChfMicro(t.budgetUsdMicro, deps.workBudget.chfPerUsd);
@@ -208,6 +225,14 @@ export async function planTaskViews(
     // D4: said only when the task is larger than a session (absent otherwise, as from an
     // older service).
     const oversized = oversizedNote(estimateUsdMicro);
+    // SK-26, SK-32: the skills its run would get now (a task with no specialist named is the
+    // coder's, as the executor runs it); none said for the person's questions or a specialist
+    // this install does not have.
+    const runsAs = person ? null : (known ?? (named ? null : "coder"));
+    const skillsNow =
+      runsAs && row.project_id && deps.skillsOn
+        ? taskSkillsNow(plannedNames(t.skills), deps.skillsOn(row.project_id, runsAs))
+        : null;
     out.push({
       key: str(t.key),
       title,
@@ -243,6 +268,13 @@ export async function planTaskViews(
           .filter((n): n is string => !!n)
           .join(" ") || null,
       ...(oversized ? { oversized } : {}),
+      // SK-26, SK-32: said only when there is something to say (absent otherwise, as from an
+      // older service): the skills its run would get, and the names the plan gave it that are
+      // not on for its specialist.
+      ...(skillsNow?.skills ? { skills: skillsNow.skills } : {}),
+      ...(skillsNow && runsAs && skillsNow.dropped.length > 0
+        ? { skillsNote: notOnForTaskLine(skillsNow.dropped, runsAs) }
+        : {}),
     });
   }
   return onceForThePlan(out);

@@ -69,6 +69,7 @@ import {
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
+import { applyProjectPlan, ProjectPlanBody } from "@forerunner/runtime/session/project-plan";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import {
   keepPending,
@@ -101,6 +102,7 @@ import {
   AcceptingCriticProvider,
   removeHomes,
   ScriptedProvider,
+  type ScriptReply,
   settleSessions,
 } from "../../../packages/runtime/test/helpers.ts";
 import { openSqlite } from "../../../packages/state/src/db/sqlite.ts";
@@ -14069,7 +14071,7 @@ class DefinitionReader {
   countTokens(text: string): number {
     return Math.ceil(text.length / 4);
   }
-  private replyTo(req: ModelRequest): ConstructorParameters<typeof ScriptedProvider>[0][number] {
+  private replyTo(req: ModelRequest): ScriptReply {
     const last = req.messages.at(-1);
     const blocks = Array.isArray(last?.content) ? last.content : [];
     const result = blocks.find((b) => (b as { type?: string }).type === "tool_result") as
@@ -47858,7 +47860,7 @@ describe("the UI client against the real daemon: a project's repository skills (
         projectName: "Skilled",
         enabled: true,
         uses: [{ project: project.id, agents: "all" }],
-        usedIn: "Skilled: every agent",
+        usedIn: "Skilled: every agent (not on the cloud runner yet)",
         description: "Write the release notes for a merged change.",
         problem: null,
       });
@@ -48071,7 +48073,7 @@ describe("the UI client against the real daemon: a project's repository skills (
       const view = await first.client.skills();
       const everyBut = view.agents.map((a) => a.id).filter((id) => id !== "critic");
       const set = await first.client.setSkillUses(key, [{ project: project.id, agents: everyBut }]);
-      expect(set.usedIn).toBe("Kept: every agent but the critic");
+      expect(set.usedIn).toBe("Kept: every agent but the critic (not on the cloud runner yet)");
       // A repository skill is used in its own project only; an unknown agent is refused.
       await expect(
         first.client.setSkillUses(key, [{ project: "all", agents: "all" }]),
@@ -48079,9 +48081,18 @@ describe("the UI client against the real daemon: a project's repository skills (
         status: 400,
         message: "A skill from a project's repository is used in that project only.",
       });
+      // skills-agents (W8j-skrun-useinnames): the registry's writing specialist is
+      // writer-marketing; "writer" is refused with the agents there are, by the names the app
+      // shows (before: "writer is not one of your agents.", and nothing said who they are).
+      const labels = view.agents.map((a) => a.label);
+      expect(view.agents.find((a) => a.id === "writer-marketing")?.label).toBe("the writer");
+      for (const l of labels) expect(l).toMatch(/^the [a-z][a-z ]*$/);
       await expect(
-        first.client.setSkillUses(key, [{ project: project.id, agents: ["nobody"] }]),
-      ).rejects.toMatchObject({ status: 400, message: "nobody is not one of your agents." });
+        first.client.setSkillUses(key, [{ project: project.id, agents: ["writer"] }]),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: `"writer" is not one of your agents; they are ${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}.`,
+      });
       const off = await first.client.toggleSkill(key, false);
       expect(off.enabled).toBe(false);
       await expect(first.client.toggleSkill("repo:nope:none", true)).rejects.toMatchObject({
@@ -48111,7 +48122,10 @@ describe("the UI client against the real daemon: a project's repository skills (
       const row = (await second.client.skills()).skills.find(
         (s) => s.key === `repo:${projectId}:release-notes`,
       );
-      expect(row).toMatchObject({ enabled: false, usedIn: "Kept: every agent but the critic" });
+      expect(row).toMatchObject({
+        enabled: false,
+        usedIn: "Kept: every agent but the critic (not on the cloud runner yet)",
+      });
     } finally {
       await settleSessions(second.rt);
       await second.rt.close();
@@ -48146,7 +48160,13 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-refused-"));
-    for (const name of ["refused-pdf", "refused-off", "refused-on"]) {
+    for (const name of [
+      "refused-pdf",
+      "refused-off",
+      "refused-on",
+      "refused-agent",
+      "refused-added",
+    ]) {
       const bare = join(dir, `${name}.git`);
       await run(["git", "init", "--bare", "-b", "main", bare]);
       const work = join(dir, `seed-${name}`);
@@ -48377,6 +48397,107 @@ describe("skills-run fixup, SK: a skill read the run may not make is told in the
       await rt.close();
     }
   }, 120_000);
+
+  /**
+   * skills-agents (W8j-skdoc-afterstartline, never cut): the session log's line says what the
+   * person did. Before, a skill ticked for its first agent, or merged to the project's
+   * repository, after the session started was said to be "switched on" when nobody switched
+   * anything. Two coder tasks; the change is made while the first one's call waits.
+   */
+  const afterStart = async (
+    repo: string,
+    before: (client: DaemonClient, key: string, projectId: string) => Promise<void>,
+    during: (client: DaemonClient, key: string, projectId: string) => Promise<void>,
+  ) => {
+    const { h, first } = hold();
+    const provider = standIn(first);
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, provider });
+    try {
+      const project = await client.createProject({
+        name: repo,
+        goal: "Notes",
+        repos: [`o/${repo}`],
+      });
+      const key = `repo:${project.id}:release-notes`;
+      await before(client, key, project.id);
+      for (const title of [
+        "Write the release notes in NOTES.md",
+        "Write the change list in CHANGES.md",
+      ])
+        await client.createTask(project.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = client.startSession({ agentId, projectId: project.id });
+      await eventually(
+        async () => h.reached,
+        "the first coder call",
+        async () => "",
+        30_000,
+      );
+      await during(client, key, project.id);
+      h.release();
+      const events = await sessionEnds(client, project.id, started);
+      expect(events.filter((e) => e.type === "task.started")).toHaveLength(2);
+      noToolName(events);
+      return events.filter((e) => e.audience === "person").map((e) => e.text);
+    } finally {
+      h.release();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  };
+
+  it("skills-agents (W8j-skdoc-afterstartline): a skill on with no agent, ticked for the coder in Use in while the session runs, is said to be set to be used by the coder, not switched on", async () => {
+    const person = await afterStart(
+      "refused-agent",
+      async (client, key, projectId) => {
+        const none = await client.setSkillUses(key, [{ project: projectId, agents: [] }]);
+        expect(none.usedIn).toBe("refused-agent: no agent");
+      },
+      async (client, key, projectId) => {
+        const set = await client.setSkillUses(key, [{ project: projectId, agents: ["coder"] }]);
+        expect(set.usedIn).toBe("refused-agent: the coder (not on the cloud runner yet)");
+      },
+    );
+    expect(
+      person.filter(
+        (l) =>
+          l ===
+          "release-notes was set to be used by the coder after this session started; it is used from the next session.",
+      ),
+    ).toHaveLength(1);
+    expect(person.some((l) => l.includes("was switched on after"))).toBe(false);
+  }, 120_000);
+
+  it("skills-agents (W8j-skdoc-afterstartline): a skill merged to the project's repository while the session runs is said to be added to the repository, not switched on", async () => {
+    const person = await afterStart(
+      "refused-added",
+      async () => {},
+      async () => {
+        // The person's change lands on the default branch: a second skill, check-links.
+        const work = join(dir, "seed-refused-added");
+        const seed = new GitOps({
+          cwd: work,
+          identity: { name: "Seed", email: "seed@example.test" },
+        });
+        skillFile(work, "check-links", "Check every link of a page before it ships.");
+        await seed.commitAll("Add check-links");
+        await seed.push("main");
+      },
+    );
+    expect(
+      person.filter(
+        (l) =>
+          l ===
+          "check-links was added to this project's repository after this session started; it is used from the next session.",
+      ),
+    ).toHaveLength(1);
+    expect(person.some((l) => l.includes("was switched on after"))).toBe(false);
+  }, 120_000);
 });
 
 /**
@@ -48542,7 +48663,7 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
         name: "pdf",
         origin: "fetched",
         enabled: true,
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
         problem: null,
       });
       expect(fetched.version).toMatch(/^[0-9a-f]{7}$/);
@@ -48584,7 +48705,7 @@ describe("skills-find, SK: the UI client against the real daemon: sources, searc
         key: fetched.key,
         version: updates[0]?.available,
         description: "Fill, read and merge PDF forms.",
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
       });
       expect((await client.skillUpdates()).updates).toEqual([]);
 
@@ -48665,7 +48786,7 @@ describe("skills-find, SK-22: the UI client against the real daemon: Check for u
       const updated = await client.updateSkill(fetched.key);
       expect(updated).toMatchObject({
         version: checked.skills[0]?.available,
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
       });
       expect((await client.checkUpdates()).skills).toEqual([]);
     } finally {
@@ -48864,6 +48985,487 @@ describe("skills-find, SK: the UI client against the real daemon: repository ski
       // No model call for the task, no Run row.
       expect(specialistCalls).toHaveLength(0);
       expect(await rt.store.run.forTask(task.id)).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * skills-agents (W8j-skrv-everyagent, never cut; SK-29, SK-30, SK-31; ADR 0124 amendment
+ * 2026-12-05): every agent the Used in line names loads the skill. Before, the row said "Skilled:
+ * every agent" while only a task's specialist loaded it: the project manager's planning call, the
+ * chat and the critic's review carried none. A repository skill on for every agent now reaches
+ * each of them, read from what the stand-in model received; the line says the cloud runner's tasks
+ * use none (that runner's own case is in services/cloud-runner); an agent unticked in Use in is
+ * not named and loads none.
+ */
+describe("skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent)", () => {
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+  const BODY = "Read CHANGES.md, then write the notes.";
+  const LISTED = "- release-notes: Write the release notes for a merged change.";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-every-"));
+    for (const name of ["every", "every-plan", "every-but"]) {
+      const bare = join(dir, `${name}.git`);
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${name}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${name}\n`);
+      const folder = join(work, ".claude", "skills", "release-notes");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, "SKILL.md"),
+        `---\nname: release-notes\ndescription: Write the release notes for a merged change.\n---\n${BODY}\n`,
+      );
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await host.createRepo({ owner: "o", name, private: true, cloneUrl: bare });
+    }
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const told = (c: ModelRequest | undefined) =>
+    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
+  const toolNames = (c: ModelRequest | undefined) => (c?.tools ?? []).map((t) => t.name);
+
+  it("the line says every agent but not the cloud runner, and the coder, the critic, the chat and the project manager's planning each load release-notes", async () => {
+    const { rt, client, intakeCalls, chatCalls, criticCalls, specialistCalls } =
+      await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Every",
+        goal: "Release notes",
+        repos: ["o/every"],
+      });
+      const row = (await client.skills()).skills.find(
+        (s) => s.key === `repo:${project.id}:release-notes`,
+      );
+      expect(row?.usedIn).toBe("Every: every agent (not on the cloud runner yet)");
+
+      // The coder and the critic: a session with one task, reviewed.
+      await client.createTask(project.id, {
+        title: "Write the release notes in NOTES.md",
+        outcome: "NOTES.md lists the change",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        90_000,
+      );
+      const coder = specialistCalls[0];
+      expect(coder, "the coder was called").toBeDefined();
+      expect(told(coder).split(LISTED)).toHaveLength(2);
+      expect(toolNames(coder)).toContain("use_skill");
+      const review = criticCalls[0];
+      expect(review, "the critic reviewed the task").toBeDefined();
+      expect(told(review)).toContain("## Skills you may use");
+      expect(told(review).split(LISTED)).toHaveLength(2);
+      expect(toolNames(review)).toEqual(expect.arrayContaining(["submit_review", "use_skill"]));
+
+      // The chat, in the project's Chat tab.
+      const me = await client.me();
+      const before = chatCalls.length;
+      await client.chat({
+        humanId: me.id,
+        agentId: rt.agent.id,
+        projectId: project.id,
+        projectTab: true,
+        text: "What should the release notes say?",
+        source: "text",
+      });
+      const chat = chatCalls[before];
+      expect(chat, "the chat was called").toBeDefined();
+      expect(JSON.stringify(chat?.system ?? "")).toContain(LISTED);
+      expect(toolNames(chat)).toContain("use_skill");
+
+      // The project manager: planning a brief is one call with the skill's text in it.
+      const planned = await client.createProject({
+        name: "Every plan",
+        goal: "Release notes",
+        repos: ["o/every-plan"],
+        brief: "A changelog page for the club's site, with release notes for each change.",
+        intake: true,
+      });
+      await rt.intake.inFlight(planned.id);
+      const plan = intakeCalls.at(-1);
+      expect(plan, "planning was called").toBeDefined();
+      expect(told(plan)).toContain("## Skills for planning");
+      expect(told(plan)).toContain("### release-notes");
+      expect(told(plan)).toContain(BODY.replace(/\n/g, ""));
+      expect(toolNames(plan)).not.toContain("use_skill");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  it("unticked for the chat and the project manager: the line names the others, and neither the chat nor planning loads it", async () => {
+    const { rt, client, bench, intakeCalls, chatCalls } = await composeWithRolePlayer(
+      {},
+      { gitHost: host },
+    );
+    try {
+      // The first plan fails (the stand-in answers out of shape), so Try again plans again
+      // after Use in changed.
+      bench.intake = "malformed";
+      const project = await client.createProject({
+        name: "Every but",
+        goal: "Release notes",
+        repos: ["o/every-but"],
+        brief: "A changelog page for the club's site, with release notes for each change.",
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+      bench.intake = "ok";
+      expect(told(intakeCalls.at(-1))).toContain("## Skills for planning");
+      const key = `repo:${project.id}:release-notes`;
+      const view = await client.skills();
+      const others = view.agents
+        .map((a) => a.id)
+        .filter((id) => id !== "chat" && id !== "planning");
+      const set = await client.setSkillUses(key, [{ project: project.id, agents: others }]);
+      expect(set.usedIn).toBe(
+        "Every but: every agent but the project manager and the chat (not on the cloud runner yet)",
+      );
+      const me = await client.me();
+      const before = chatCalls.length;
+      await client.chat({
+        humanId: me.id,
+        agentId: rt.agent.id,
+        projectId: project.id,
+        projectTab: true,
+        text: "What should the release notes say?",
+        source: "text",
+      });
+      const chat = chatCalls[before];
+      expect(chat, "the chat was called").toBeDefined();
+      expect(told(chat)).not.toContain(LISTED);
+      expect(toolNames(chat)).not.toContain("use_skill");
+      const intakeBefore = intakeCalls.length;
+      await client.retryIntake(project.id);
+      await rt.intake.inFlight(project.id);
+      const plan = intakeCalls[intakeBefore];
+      expect(plan, "planning was called").toBeDefined();
+      expect(told(plan)).not.toContain("## Skills for planning");
+      expect(told(plan)).not.toContain(BODY);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * skills-agents (SK-26, SK-27, SK-32; ADR 0124's amendment of 2026-12-06): the project manager
+ * names which of a specialist's skills each task gets, from the skills on for that specialist in
+ * the project; the plan card says it per task ("Skills: release-notes"), a name not on for the
+ * task's specialist is dropped with one sentence, and the run gets what the card said: the
+ * writer's brief lists release-notes only, a task planned with "skills": [] lists none, and one
+ * planned without the key lists every skill on for its specialist. Before, the plan could not
+ * say which skills a task gets, and every run listed every skill on for its specialist.
+ */
+describe("skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32)", () => {
+  const host = new MemoryGitHost("alice");
+  let dir = "";
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-plan-"));
+    // One repository per case: a repository is one project, and the first case's project
+    // leaves its mark on it.
+    for (const repo of ["plan", "plan-split"]) {
+      const bare = join(dir, `${repo}.git`);
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${repo}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${repo}\n`);
+      for (const [name, description] of [
+        ["release-notes", "Write the release notes for a merged change."],
+        ["pdf", "Read and fill PDF forms."],
+      ] as const) {
+        const folder = join(work, ".claude", "skills", name);
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(
+          join(folder, "SKILL.md"),
+          `---\nname: ${name}\ndescription: ${description}\n---\nFollow the steps.\n`,
+        );
+      }
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await host.createRepo({ owner: "o", name: repo, private: true, cloneUrl: bare });
+    }
+  }, 120_000);
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const told = (c: ModelRequest | undefined) =>
+    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
+  const SECTION = [
+    "## Skills per specialist",
+    'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.',
+    "- coder: pdf",
+    "- writer-marketing: release-notes",
+  ].join("\n");
+
+  it("the planning request lists each specialist's skills; the card says Skills: per task and drops pdf for the writer; the briefs list what the card said", async () => {
+    const { rt, client, bench, intakeCalls, specialistCalls } = await composeWithRolePlayer(
+      { FORERUNNER_BENCH_PLAN_SKILLS: "mixed" },
+      { gitHost: host },
+    );
+    try {
+      // The first plan fails (the stand-in answers out of shape), so Try again plans once Use in
+      // says release-notes is for the writer and pdf for the coder.
+      bench.intake = "malformed";
+      const project = await client.createProject({
+        name: "Club notes",
+        goal: "Release notes",
+        repos: ["o/plan"],
+        brief:
+          "A small command-line tool that prints the club's release notes from CHANGES.md, with a README that says how to run it.",
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+      bench.intake = "ok";
+      await client.setSkillUses(`repo:${project.id}:release-notes`, [
+        { project: project.id, agents: ["writer-marketing"] },
+      ]);
+      await client.setSkillUses(`repo:${project.id}:pdf`, [
+        { project: project.id, agents: ["coder"] },
+      ]);
+      const before = intakeCalls.length;
+      await client.retryIntake(project.id);
+      await rt.intake.inFlight(project.id);
+      // SK-26: the planning request lists each specialist's skills on in the project, exactly.
+      expect(told(intakeCalls[before])).toContain(JSON.stringify(SECTION).slice(1, -1));
+
+      // SK-32: the plan card, through the UI client (GET /inbox).
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      const byKey = new Map((card.planTasks ?? []).map((t) => [t.key, t]));
+      // The stand-in named every skill of the section for the writer's first task: pdf is not on
+      // for the writer, so it is dropped with one sentence.
+      expect(byKey.get("scope")).toMatchObject({
+        skills: ["release-notes"],
+        skillsNote:
+          "pdf is not switched on for the writer in this project, so this task goes without it.",
+      });
+      // "skills": [] for the coder's task: none (the card says nothing).
+      expect(byKey.get("build")?.skills).toEqual([]);
+      expect(byKey.get("build")?.skillsNote).toBeUndefined();
+      // No skill is on for the tester: nothing to say.
+      expect(byKey.get("test")?.skills).toBeUndefined();
+      expect(byKey.get("test")?.skillsNote).toBeUndefined();
+      // No "skills" key: every skill on for the writer.
+      expect(byKey.get("readme")?.skills).toEqual(["release-notes"]);
+      expect(byKey.get("readme")?.skillsNote).toBeUndefined();
+
+      // The planning calls are sessions of their own: the work's session is the one after them.
+      const planning = (await client.sessions({ projectId: project.id })).length;
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      const tasks = await client.tasks(project.id);
+      const id = (title: RegExp) => tasks.find((t) => title.test(t.title))?.id ?? "";
+      const scope = id(/scope/);
+      const build = id(/first working version/);
+      const readme = id(/README/);
+      // SK-27: what the approval stored, as written once the dropped name is left out.
+      expect((await rt.store.task.mustGet(scope)).skills).toEqual(["release-notes"]);
+      expect((await rt.store.task.mustGet(build)).skills).toEqual([]);
+      expect((await rt.store.task.mustGet(readme)).skills).toBeNull();
+      // SK-32: the task drawer says the card's line.
+      expect((await client.task(scope)).skills).toEqual(["release-notes"]);
+      expect((await client.task(build)).skills).toEqual([]);
+      expect((await client.task(readme)).skills).toEqual(["release-notes"]);
+
+      const states = async () =>
+        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      // Approve and start starts the work's session once the plan is applied: wait for its end.
+      await eventually(
+        async () => {
+          const sessions = await client.sessions({ projectId: project.id });
+          const ended = ["completed", "failed", "stopped", "killed"];
+          return sessions.length > planning && sessions.every((s) => ended.includes(s.status));
+        },
+        "the session to end",
+        states,
+        150_000,
+      );
+      const briefOf = (title: string) => told(specialistCalls.find((c) => told(c).includes(title)));
+      const skillsPart = (b: string) => b.slice(b.indexOf("## Skills you may use"));
+      const writer = skillsPart(briefOf("Write down the scope in docs/scope.md"));
+      expect(writer).toContain("- release-notes: Write the release notes for a merged change.");
+      expect(writer).not.toContain("- pdf:");
+      const coder = skillsPart(briefOf("Build the first working version in src/main.js"));
+      expect(coder.startsWith("## Skills you may use\\nnone")).toBe(true);
+      const readmeBrief = skillsPart(briefOf("Write the README with how to run it"));
+      expect(readmeBrief).toContain(
+        "- release-notes: Write the release notes for a merged change.",
+      );
+      // The Run record says the same: the writer's run keeps release-notes alone, the coder's
+      // run none (no skills record).
+      const skillsRecord = async (taskId: string, specialist: string) => {
+        const run = (await rt.store.run.forTask(taskId)).find((r) => r.specialist === specialist);
+        const entry = (run?.artifacts ?? []).find(
+          (a) => typeof a === "object" && a !== null && "skills" in a,
+        ) as { skills: { list: { name: string }[] } } | undefined;
+        return entry ? entry.skills.list.map((k) => k.name) : [];
+      };
+      expect(await skillsRecord(scope, "writer-marketing")).toEqual(["release-notes"]);
+      expect(await skillsRecord(build, "coder")).toEqual([]);
+      expect(await skillsRecord(readme, "writer-marketing")).toEqual(["release-notes"]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 240_000);
+
+  /**
+   * fixup-skills-agents (SK-27, "kept by edits and splits"): the person presses "Make these
+   * changes" on the agent's suggestion to split two planned tasks; every part the split adds
+   * keeps the plan's list, so the task drawer (GET /tasks/:id through the UI client) says what
+   * the plan said. Before, each new part was stored with no list (NULL) and so got every skill
+   * on for the writer: "Skills: pdf, release-notes" for a task the project manager gave one
+   * skill, and the same for one it gave none.
+   */
+  it("a split on the agent's suggestion card keeps the plan's skills in every new part: the drawer says release-notes for a list of one and nothing for none", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Club notes",
+        goal: "Release notes",
+        repos: ["o/plan-split"],
+        autonomyLevel: 1,
+      });
+      // Both skills on for the writer: a list of one and none differ from every skill on.
+      for (const name of ["release-notes", "pdf"])
+        await client.setSkillUses(`repo:${project.id}:${name}`, [
+          { project: project.id, agents: ["writer-marketing"] },
+        ]);
+      // The approved plan as the daemon stores it (POST /projects/:id/plan, an approved card).
+      await rt.skills.readForPrice(project.id);
+      const planned = await applyProjectPlan(
+        rt.store,
+        await rt.store.project.mustGet(project.id),
+        ProjectPlanBody.parse({
+          tasks: [
+            {
+              key: "notes",
+              title: "Write the release notes",
+              outcome: "CHANGES.md has the release notes",
+              acceptanceCriteria: ["the notes name each change", "the notes thank the club"],
+              specialist: "writer-marketing",
+              skills: ["release-notes"],
+            },
+            {
+              key: "thanks",
+              title: "Write the thank-you page",
+              outcome: "thanks.md thanks the club",
+              acceptanceCriteria: ["the page names the helpers", "the page links the notes"],
+              specialist: "writer-marketing",
+              skills: [],
+            },
+          ],
+        }),
+        { humanId: rt.human.id },
+        { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) },
+      );
+      const idOf = (key: string) => planned.keyed[key] ?? "";
+      expect((await client.task(idOf("notes"))).skills).toEqual(["release-notes"]);
+      expect((await client.task(idOf("thanks"))).skills).toEqual([]);
+
+      const splitOf = (key: string, title: string, criteria: readonly [string, string]) => ({
+        change: {
+          kind: "split",
+          task: title,
+          parts: [
+            { title: `${title}: first part`, acceptanceCriteria: [criteria[0]] },
+            { title: `${title}: second part`, acceptanceCriteria: [criteria[1]] },
+          ],
+          order: "in_turn",
+        },
+        why: "The writer said it is two jobs.",
+        taskIds: [idOf(key)],
+        call: {
+          name: "task.split",
+          params: {
+            task: idOf(key),
+            parts: [
+              { title: `${title}: first part`, acceptance_criteria: [criteria[0]] },
+              { title: `${title}: second part`, acceptance_criteria: [criteria[1]] },
+            ],
+            order: "in_turn",
+            why: "The writer said it is two jobs.",
+          },
+        },
+      });
+      const splits = [
+        splitOf("notes", "Write the release notes", [
+          "the notes name each change",
+          "the notes thank the club",
+        ]),
+        splitOf("thanks", "Write the thank-you page", [
+          "the page names the helpers",
+          "the page links the notes",
+        ]),
+      ];
+      const cardId =
+        (await fileTaskProposal(rt.store, {
+          project: await rt.store.project.mustGet(project.id),
+          humanId: rt.human.id,
+          agentId: rt.agent.id,
+          sessionId: null,
+          notes: [],
+          fence: {
+            changes: splits.map(({ change, why, taskIds }) => ({ change, why, taskIds })),
+            quotes: [],
+            askFirst: [],
+          } as never,
+          callsOf: async (f: { taskIds: string[] }) =>
+            splits.filter((s) => s.taskIds[0] === f.taskIds[0]).map((s) => s.call),
+        } as never)) ?? "";
+      expect(cardId).not.toBe("");
+      const card = (await client.inbox((await client.me()).id)).requests.find(
+        (r) => r.id === cardId,
+      );
+      expect(card?.options[0]).toBe("Make these changes");
+      const answered = await client.answerRequest(cardId, {
+        version: card?.version ?? 0,
+        answer: card?.options[0],
+      });
+      expect(answered.outcome).toBe("Changed 2 tasks; your next Start runs them.");
+
+      const tasks = await client.tasks(project.id);
+      const part = (title: string) => tasks.find((t) => t.title === title)?.id ?? "";
+      // The kept first parts and the new second parts alike: the plan's list, through the client.
+      for (const n of ["first", "second"]) {
+        expect((await client.task(part(`Write the release notes: ${n} part`))).skills).toEqual([
+          "release-notes",
+        ]);
+        expect((await client.task(part(`Write the thank-you page: ${n} part`))).skills).toEqual([]);
+      }
     } finally {
       await settleSessions(rt);
       await rt.close();

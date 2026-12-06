@@ -251,6 +251,19 @@ packages/state/test/budget-chf.test.ts "w8j-start-truth, wave 8" (the v12 to v13
 reopened at 1.25, 0.70 and 0.80), schema.test.ts and migrations.integration.test.ts (SQLite).
 The Postgres statements are written to the same rule and not yet run against a Postgres server.
 
+## 0014 task-skills (2026-12-06, skills-agents SK-27, ADR 0124's amendment of 2026-12-06)
+
+Adds `task.skills` (nullable json: TEXT in SQLite, JSONB in Postgres) at the end of the task
+table: the skills the project manager named for the task from its specialist's skills on in the
+project. NULL means every skill on for the specialist (a task a person or chat wrote, and every
+task stored before 0014), `[]` means none, a list means those names; the three are kept as
+written. No fill: an old task reads NULL, which is what it ran with before. Neither `version` nor
+`updated_at` moves. It takes the number 0013's note gave the skills area. Tests:
+packages/state/test/task-skills.test.ts (the v13 to v14 step on SQLite, the three values read
+back after the store is opened again), the conformance suite's "skills-agents, wave 44" case
+(SQLite and FORERUNNER_TEST_PG), schema.test.ts and migrations.integration.test.ts (the v13 to
+v14 step on Postgres, run against a PostgreSQL 16 cluster on 2026-12-06).
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

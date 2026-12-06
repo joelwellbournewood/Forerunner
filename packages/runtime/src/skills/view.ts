@@ -90,7 +90,13 @@ export function skillCannotBeSwitchedOn(name: string): string {
   return `${name} cannot be used, so it cannot be switched on.`;
 }
 
-/** Why these uses cannot be set (a project not here, an agent that is not one), or null. */
+/**
+ * Why these uses cannot be set (a project not here, an agent that is not one), or null.
+ * skills-agents (W8j-skrun-useinnames): a name that is no agent (the registry's writing specialist
+ * is writer-marketing, not writer) is refused with the agents there are, by the names the app
+ * shows: '"writer" is not one of your agents; they are the coder, the writer, the project
+ * manager, the chat and the critic.' The name is the caller's, quoted and cut, as data.
+ */
 export function skillUsesRefusal(
   uses: readonly SkillUse[],
   projectName: (id: string) => string | null,
@@ -101,10 +107,20 @@ export function skillUsesRefusal(
     if (u.project !== ALL && !projectName(u.project))
       return "One of those projects is not on this computer.";
     if (u.agents !== ALL)
-      for (const a of u.agents)
-        if (!agentIds.has(a)) return `${a.slice(0, 64)} is not one of your agents.`;
+      for (const a of u.agents) if (!agentIds.has(a)) return notAnAgentLine(a, choices);
   }
   return null;
+}
+
+/** '"writer" is not one of your agents; they are the coder, ... and the critic.' */
+export function notAnAgentLine(name: string, choices: readonly AgentChoice[]): string {
+  const shown = JSON.stringify(name.replace(/\s+/g, " ").slice(0, 40));
+  const labels = choices.map((c) => c.label);
+  const they =
+    labels.length <= 1
+      ? (labels[0] ?? "")
+      : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+  return `${shown} is not one of your agents; they are ${they}.`;
 }
 
 /** A repository skill is used in its own project only. */

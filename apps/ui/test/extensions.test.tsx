@@ -1,8 +1,11 @@
+import { readdirSync } from "node:fs";
+import { join } from "@forerunner/platform/paths";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { PutSkillUsesSchema } from "../../../packages/runtime/src/skills/uses.ts";
 import type { VoiceStatusView } from "../src/api/client.ts";
+import { specialistName } from "../src/lib/task-actions.ts";
 import { summarizePermissions, voiceBadges } from "../src/pages/ExtensionsPage.tsx";
 import { EXTENSIONS, VOICE_STATUS } from "./fixtures.ts";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
@@ -494,7 +497,7 @@ describe("Skills group (U-089, SK-6)", () => {
       "From this project's repository, read 5 December 14:02",
     );
     expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
-      "Used in: Atlas: every agent",
+      "Used in: Atlas: every agent (not on the cloud runner yet)",
     );
     expect(within(row).getByTestId("skill-toggle")).toHaveAttribute("aria-checked", "true");
     expect(group).not.toHaveTextContent("None installed");
@@ -525,7 +528,7 @@ describe("Skills group (U-089, SK-6)", () => {
     await user.click(within(editor).getByTestId("skill-use-in-save"));
     await waitFor(() =>
       expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
-        "Used in: Atlas: every agent but the critic",
+        "Used in: Atlas: every agent but the critic (not on the cloud runner yet)",
       ),
     );
     const calls = usesCalls(harness, "repo:proj_atlas:release-notes");
@@ -546,6 +549,48 @@ describe("Skills group (U-089, SK-6)", () => {
       "planning",
       "chat",
     ]);
+  });
+
+  it("skills-agents (W8j-skrv-labelcase, W8j-skdoc-untickmidrun): Use in names every registry specialist one way, as the cards do, and says an untick applies from the agent's next run", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const registry = readdirSync(
+      join(process.cwd(), "..", "..", "evals", "registry", "specialists"),
+    );
+    expect(registry).toContain("writer-marketing");
+    const like = harness.daemon.state.modelSettings.specialists[0];
+    if (!like) throw new Error("no specialist in the fake daemon");
+    harness.daemon.state.modelSettings.specialists = registry.map((name) => ({ ...like, name }));
+    renderApp("/extensions", harness);
+    const row = await screen.findByTestId("skill");
+    await user.click(within(row).getByTestId("skill-use-in"));
+    const editor = within(row).getByTestId("skill-use-in-editor");
+    const labels = within(editor)
+      .getAllByTestId("skill-use-in-agent")
+      .map((t) => ({ id: t.dataset.agentId, label: t.closest("label")?.textContent }));
+    // Before: "Coder", "Writer marketing", "Ops deploy" beside "the critic".
+    expect(labels).toEqual([
+      ...[...registry].sort().map((id) => ({ id, label: `the ${specialistName(id)}` })),
+      { id: "planning", label: "the project manager" },
+      { id: "chat", label: "the chat" },
+      { id: "critic", label: "the critic" },
+    ]);
+    expect(labels.find((l) => l.id === "writer-marketing")?.label).toBe("the writer");
+    expect(within(editor).getByTestId("skill-use-in-when")).toHaveTextContent(
+      "An agent you untick stops using this skill from its next run; switching the skill off stops it at once.",
+    );
+    // Unticking the writer names the writer as the rest of the app does.
+    const writer = within(editor)
+      .getAllByTestId("skill-use-in-agent")
+      .find((t) => t.dataset.agentId === "writer-marketing");
+    if (!writer) throw new Error("no writer tick");
+    await user.click(writer);
+    await user.click(within(editor).getByTestId("skill-use-in-save"));
+    await waitFor(() =>
+      expect(within(row).getByTestId("skill-used-in")).toHaveTextContent(
+        "Used in: Atlas: every agent but the writer (not on the cloud runner yet)",
+      ),
+    );
   });
 
   it("switching a repository skill off sends its toggle and the row reads Off", async () => {
@@ -607,7 +652,7 @@ describe("Skills group (U-089, SK-6)", () => {
     await user.click(within(editor).getByTestId("skill-use-in-save"));
     await waitFor(() =>
       expect(within(use).getByTestId("skill-used-in")).toHaveTextContent(
-        "Used in: Atlas: Coder and the critic",
+        "Used in: Atlas: the coder and the critic (not on the cloud runner yet)",
       ),
     );
     const calls = usesCalls(harness, "ext_pdf_skill");
@@ -817,11 +862,11 @@ describe("skills-find, SK-20: the Find skills dialog", () => {
     ).toEqual(["proj_atlas"]);
     for (const tick of within(dialog).getAllByTestId("find-use-in-agent"))
       if (tick.dataset.agentId !== "coder") await user.click(tick);
-    expect(within(dialog).getByTestId("find-use-in")).toHaveTextContent("Atlas: Coder");
+    expect(within(dialog).getByTestId("find-use-in")).toHaveTextContent("Atlas: the coder");
     const results = await searchFor(user, dialog, "pdf");
     await user.click(within(results).getByTestId("skill-fetch"));
     expect(await within(dialog).findByTestId("find-skills-notice")).toHaveTextContent(
-      "pdf fetched. Used in: Atlas: Coder.",
+      "pdf fetched. Used in: Atlas: the coder (not on the cloud runner yet).",
     );
     expect(postedCalls(harness, "/skills/fetch").map((c) => c.body)).toEqual([
       {
@@ -848,7 +893,7 @@ describe("skills-find, SK-20: the Find skills dialog", () => {
     });
     expect(row).toHaveTextContent("c0ffee1");
     expect(await within(row).findByTestId("skill-used-in")).toHaveTextContent(
-      "Used in: Atlas: Coder",
+      "Used in: Atlas: the coder (not on the cloud runner yet)",
     );
   });
 

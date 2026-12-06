@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MemoryGitHost } from "@forerunner/capabilities";
 import { EmailSettingsStore, TestMailbox } from "@forerunner/capabilities/email/index";
 import { join, SimulatedClock } from "@forerunner/platform";
@@ -486,5 +486,89 @@ describe("cloud runner", () => {
       outcome: "task",
       sessionId: session.id,
     });
+  });
+});
+
+/**
+ * skills-agents (W8j-skdoc-cloudrunner; ADR 0124 amendment 2026-12-05): a task run on the cloud
+ * runner loads no skill (its grant holds none), and its session log says so plainly, naming the
+ * skills on for its specialist in its project; a specialist with none on gets no line.
+ */
+describe("cloud runner: tasks run here use no skill, and the session log says so", () => {
+  it("a coder run with release-notes on says it goes without it, lists none and is offered no use_skill", async () => {
+    w = await world({ schedules: [] });
+    // A skill the person added (a fetched row, synced with the person's choices), on for the
+    // coder in the seed project. (The runner's projects are GitHub repositories, never a folder
+    // on the person's computer, so a repository skill would need a clone; the row is the same
+    // catalog entry to the resolver.)
+    const dir = join(w.home, "skills", "release-notes");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "SKILL.md"),
+      "---\nname: release-notes\ndescription: Write release notes.\n---\nList each change.\n",
+    );
+    await w.store.extension.insert({
+      kind: "skill",
+      name: "release-notes",
+      ext_version: "1",
+      enabled: true,
+      permissions: {},
+      config: {
+        folder: dir,
+        version: "1",
+        uses: [{ project: w.seed.project.id, agents: ["coder"] }],
+      },
+      source_url: "https://example.test/skills/release-notes",
+      status: "installed",
+    } as never);
+    const task = await addReadyTask(w.store, w.seed.project.id, "Write the readme", {
+      specialist: "coder",
+    });
+    expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
+      "started",
+    );
+    const session = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
+    const notes = (await w.store.event.list(session.id))
+      .filter((e) => e.type === "task.skill_note")
+      .map((e) => (e.payload as { taskId?: string; text?: string }) ?? {});
+    expect(notes).toEqual([
+      expect.objectContaining({
+        taskId: task.id,
+        text: "Tasks run on the cloud runner use no skill yet, so this run goes without release-notes; it is used when tasks run on your computer.",
+      }),
+    ]);
+    for (const c of w.provider.calls) {
+      expect(JSON.stringify(c.request.messages)).not.toContain("- release-notes:");
+      expect((c.request.tools ?? []).map((t) => t.name)).not.toContain("use_skill");
+    }
+    // The coder's Run row carries no skills artifact.
+    const runs = (await w.store.run.forTask(task.id)).filter((r) => r.specialist === "coder");
+    expect(runs.length).toBeGreaterThanOrEqual(1);
+    for (const r of runs) expect(JSON.stringify(r.artifacts ?? [])).not.toContain("release-notes");
+  });
+
+  it("a run whose specialist has no skill on gets no line", async () => {
+    w = await world({ schedules: [] });
+    await addReadyTask(w.store, w.seed.project.id, "Write the readme", { specialist: "coder" });
+    expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
+      "started",
+    );
+    const session = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
+    const notes = (await w.store.event.list(session.id)).filter(
+      (e) => e.type === "task.skill_note",
+    );
+    expect(notes).toEqual([]);
   });
 });

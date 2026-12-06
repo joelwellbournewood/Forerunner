@@ -330,6 +330,13 @@ export interface ReviewContext {
    * paths and the hooks. Without it the critic reads only the rendered evidence.
    */
   project?: { root: string; tools: readonly ToolSpec[] };
+  /**
+   * skills-agents (SK-31; ADR 0124 amendment 2026-12-05): the skills on for the critic in the
+   * task's project, which a task review lists after its evidence and may read with use_skill.
+   * Never the worker's skills (the critic has not seen the worker's reasoning). A session review
+   * and the monthly check (`calibrate`) carry none.
+   */
+  skills?: ReviewSkills;
   /** Human to address a sign-off request to. Default: the session token's owner. */
   humanId?: string | null;
   /**
@@ -339,6 +346,32 @@ export interface ReviewContext {
    */
   questionsCardInstead?: boolean;
   onEvent?: (ev: RunEvent) => void;
+}
+
+/**
+ * skills-agents (SK-31): a task review's skills, prepared by the runtime's resolver. The critic
+ * token's `allowedSkills` are these claims, kept only where the session's token holds the name
+ * (a review never holds a skill its session may not use).
+ */
+export interface ReviewSkills {
+  /** `name@version` of each skill on for the critic in the project. */
+  claims: readonly string[];
+  /** The listing after the evidence, exactly as the model reads it. */
+  section: string;
+  /** The listing's input tokens, priced into the review call (`reviewCallUsdMicro`). */
+  tokens: number;
+  /** `use_skill`, registered beside `submit_review`. */
+  tool: ToolSpec;
+  /** The Run row's skills artifact (its names, versions and the listing's tokens). */
+  artifact: JsonObject;
+  /** Books the skills for the review's run id before its first call; returns the clear. */
+  open(runId: string): () => void;
+}
+
+/** The name of a `name@version` claim (skill names hold no '@'). */
+function claimName(claim: string): string {
+  const at = claim.lastIndexOf("@");
+  return at > 0 ? claim.slice(0, at) : claim;
 }
 
 /** Model calls a review that may read the project's files gets (it reads, then submits). */
@@ -478,11 +511,17 @@ export class CriticService {
   reviewCallUsdMicro(
     tier: Exclude<ReviewTier, 0>,
     projectSettings: JsonObject | null,
+    /**
+     * skills-agents (SK-31): the tokens of the critic's skill listing in this project (0: none),
+     * input of every call of the review like its system prompt.
+     */
+    skillTokens = 0,
   ): ReviewCallPrice {
     const pick = this.pickFor(tier, mergeSettings({ projectSettings }));
     const pricing = this.deps.pricing(pick.model);
     const provider = this.deps.providers.get(this.deps.providerName);
-    const system = provider.countTokens(`${this.deps.prompt.prompt}${SYSTEM_SUFFIX}`);
+    const system =
+      provider.countTokens(`${this.deps.prompt.prompt}${SYSTEM_SUFFIX}`) + Math.max(0, skillTokens);
     const out = this.deps.maxTokensPerCall ?? REVIEW_TOKENS_PER_CALL;
     const maxEffort = pick.effort === "max";
     const cap = maxEffort ? Math.max(out, MAX_EFFORT_TOKENS_CEILING) : out;
@@ -574,6 +613,13 @@ export class CriticService {
     const readRoot = readTools.length ? ctx.project?.root : undefined;
     if (readTools.length && ctx.timeoutMs === undefined)
       pick.timeoutMs = Math.max(pick.timeoutMs, READING_REVIEW_TIMEOUT_MS);
+    // skills-agents (SK-31): a task review's skills, only those the session's token holds.
+    const held = new Set((parent.allowedSkills ?? []).map(claimName));
+    const skillClaims =
+      input.subject.kind === "task" && ctx.skills
+        ? ctx.skills.claims.filter((c) => held.has(claimName(c)))
+        : [];
+    const skills = skillClaims.length && ctx.skills ? ctx.skills : null;
     // The critic's own token: the session's ids and budget, the submit tool and the read tools
     // when it may read the task's folder (only that folder), nothing else (H.1).
     const token = this.deps.tokens.issue({
@@ -583,10 +629,15 @@ export class CriticService {
       ownerHumanId: parent.ownerHumanId,
       projectId: parent.projectId,
       taskId: taskId ?? parent.taskId,
-      allowedTools: [SUBMIT_REVIEW_TOOL, ...readTools.map((t) => t.name)],
+      allowedTools: [
+        SUBMIT_REVIEW_TOOL,
+        ...readTools.map((t) => t.name),
+        ...(skills ? [skills.tool.name] : []),
+      ],
       allowedPaths: readRoot ? [readRoot] : [],
       allowedDomains: [],
       grantedSecrets: [],
+      ...(skills ? { allowedSkills: skillClaims } : {}),
       budgetUsdMicro: Math.min(ctx.budgetUsdMicro ?? parent.budgetUsdMicro, parent.budgetUsdMicro),
       depth: Math.min(parent.depth + 1, parent.maxDepth),
       maxDepth: parent.maxDepth,
@@ -615,7 +666,8 @@ export class CriticService {
           .pricing(runModel)
           .estimate(
             provider.countTokens(`${this.deps.prompt.prompt}${SYSTEM_SUFFIX}`) +
-              REVIEW_EVIDENCE_ALLOWANCE_TOKENS,
+              REVIEW_EVIDENCE_ALLOWANCE_TOKENS +
+              (skills?.tokens ?? 0),
             REVIEW_TOKENS_PER_CALL,
           );
     const tools = new ToolRegistry().register(
@@ -627,6 +679,7 @@ export class CriticService {
       ),
     );
     for (const t of readTools) tools.register(t);
+    if (skills) tools.register(skills.tool);
     const label = subjectLabel(input.subject);
     if (fast.kind !== "off") {
       if (persist)
@@ -639,6 +692,8 @@ export class CriticService {
     }
 
     let result: RunResult;
+    // skills-agents (SK-31): use_skill reads the versions booked for this review's run.
+    const closeSkills = skills ? skills.open(runId) : () => undefined;
     try {
       result = await this.deps.driver.run({
         token,
@@ -647,12 +702,17 @@ export class CriticService {
         model: pick.model,
         billingSourceId: this.deps.billingSourceId,
         system: `${this.deps.prompt.prompt}${SYSTEM_SUFFIX}`,
-        messages: [{ role: "user", content: rendered.text }],
+        messages: [
+          {
+            role: "user",
+            content: skills ? `${rendered.text}\n\n${skills.section}` : rendered.text,
+          },
+        ],
         tools,
         pricing: this.deps.pricing(runModel),
         ...(fast.kind === "applied" ? { speed: "fast" as const } : {}),
         timeoutMs: pick.timeoutMs,
-        maxTurns: this.deps.maxTurns ?? (readTools.length ? READING_REVIEW_TURNS : 3),
+        maxTurns: this.deps.maxTurns ?? (readTools.length || skills ? READING_REVIEW_TURNS : 3),
         ...(readRoot ? { cwd: readRoot } : {}),
         // l4-selftasks-101: a review its task's budget caps sizes each call to the room, between
         // the minimum and the usual cap; every other review asks for the usual cap.
@@ -682,6 +742,8 @@ export class CriticService {
       // The driver reports limits as outcomes; anything that still throws is an internal error.
       this.logger.error("critic run threw", { error: errorMessage(e), runId });
       result = failedRun(runId, errorMessage(e));
+    } finally {
+      closeSkills();
     }
 
     const verdictCaptured = (captured as SubmitReview | null) !== null;
@@ -770,6 +832,9 @@ export class CriticService {
         timed_out: result.outcome === "timeout",
         tokens_before_compression: rendered.compression.reduce((s, r) => s + r.tokensBefore, 0),
         tokens_after_compression: rendered.compression.reduce((s, r) => s + r.tokensAfter, 0),
+        // skills-agents (SK-31): the review's skills and its listing's tokens, so the review
+        // samples' fold takes the listing's price out of what a review costs.
+        ...(skills ? { artifacts: [skills.artifact] } : {}),
         author_agent: this.deps.criticAgentId,
       });
     } catch (e) {

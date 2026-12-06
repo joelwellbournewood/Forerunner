@@ -749,6 +749,14 @@ export const TaskDetailView = z.object({
     .nullable(),
   /** Inbox cards about this task that are still open. */
   cards: z.array(z.object({ requestId: z.string(), question: z.string() })),
+  /**
+   * skills-agents (SK-32): the skills its next run would get now, by name, sorted, as the plan
+   * card said them: those the plan named for it that are still on for its specialist, or every
+   * one on when it named none; [] for none; null when its specialist has none on (and for the
+   * person's own task). The drawer says "Skills: release-notes" first, nothing when none.
+   * Absent from an older daemon.
+   */
+  skills: z.array(z.string()).nullable().optional(),
 });
 export type TaskDetailView = z.infer<typeof TaskDetailView>;
 
@@ -1222,6 +1230,20 @@ export const HumanRequestView = z.object({
          * Absent from an older service.
          */
         oversized: z.string().nullable().optional(),
+        /**
+         * skills-agents (SK-26, SK-32): the skills the task's run would get now, by name, sorted:
+         * those the plan names for it that are on for its specialist in the project, or every one
+         * on when it names none; [] for none. The card says "Skills: release-notes", nothing
+         * when none. Absent when its specialist has none on and the plan names none (and for the
+         * person's questions), and from an older service.
+         */
+        skills: z.array(z.string()).nullable().optional(),
+        /**
+         * SK-26: the names the plan gave the task that are not on for its specialist, in one
+         * sentence ("pdf is not switched on for the writer in this project, so this task goes
+         * without it."). Absent when none, and from an older service.
+         */
+        skillsNote: z.string().nullable().optional(),
       }),
     )
     .nullable()

@@ -881,7 +881,11 @@ run C").
   Each part's waits as the split made them are kept on the row (`after.parts[].depends_on`; a
   row from before is read as the split's `in_turn` order made them). The steps of the same
   change (a task check's split plus a step before, one row) are no later change:
-  `CommandDef.undoBlocked` gets the whole change's steps as its fifth argument.
+  `CommandDef.undoBlocked` gets the whole change's steps as its fifth argument. Each new part
+  copies the task's `skills` as stored (skills-agents SK-27, ADR 0124 item 37: NULL, [] or the
+  names the project manager gave it; the kept first part keeps its own), so a split never widens
+  what the plan gave the task; before, a new part was stored NULL and got every skill on for its
+  specialist. The run's start narrows a part's list to what its specialist has on.
 - **`task.create` `before` and `why`**: a step added before named Draft or Ready tasks of the
   same project ('Added "X" before "Y".'; a cycle is refused: '"X" cannot both wait for "Y" and
   come before it. Nothing was added.'); its Undo takes it out of what they wait for first. (The

@@ -1,4 +1,5 @@
 import { isSkillName } from "./name.ts";
+import { notOnNowLine } from "./plan.ts";
 import type { RepoSkills, RepoSkillsProject, RepoSkillsView } from "./repo.ts";
 import { readSkill, secretLeftOutLine } from "./skill.ts";
 import { repoSkillChoice, rowUses, type SkillUse, usedInProject, usesCover } from "./uses.ts";
@@ -389,6 +390,11 @@ export function resolveRunSkills(
     /** The agent's words in a drop line ("the tester"). */
     agentLabel: string;
     declared: readonly string[] | null;
+    /**
+     * skills-agents (SK-26): the line for a declared name not on for the agent; absent, the
+     * ladder's ("pdf is not switched on for the coder, which this task now goes to.").
+     */
+    dropLine?: (name: string) => string;
   },
 ): RunSkillsResult {
   const dropped: { name: string; line: string }[] = [];
@@ -449,7 +455,9 @@ export function resolveRunSkills(
       if (!byName.has(name)) {
         dropped.push({
           name,
-          line: `${name} is not switched on for ${input.agentLabel}, which this task now goes to.`,
+          line:
+            input.dropLine?.(name) ??
+            `${name} is not switched on for ${input.agentLabel}, which this task now goes to.`,
         });
       }
     }
@@ -481,22 +489,32 @@ export function resolveRunSkillsFor(
     agentLabel: string;
     /** The specialist the task was planned for, when another one now runs it; else null. */
     planned: string | null;
+    /**
+     * skills-agents (SK-26, SK-27): the skills the plan named for the task (`task.skills`): null
+     * or absent for every skill on, [] for none, a list for those names.
+     */
+    declared?: readonly string[] | null;
   },
 ): RunSkillsResult {
-  const declared =
-    input.planned !== null && input.planned !== input.agent
-      ? resolveRunSkills(entries, {
-          projectId: input.projectId,
-          agent: input.planned,
-          agentLabel: input.planned,
-          declared: null,
-        }).skills.map((s) => s.name)
-      : null;
+  const ladder = input.planned !== null && input.planned !== input.agent;
+  const named = input.declared ?? null;
+  const declared = ladder
+    ? (named ??
+      resolveRunSkills(entries, {
+        projectId: input.projectId,
+        agent: input.planned as string,
+        agentLabel: input.planned as string,
+        declared: null,
+      }).skills.map((s) => s.name))
+    : named;
   return resolveRunSkills(entries, {
     projectId: input.projectId,
     agent: input.agent,
     agentLabel: input.agentLabel,
     declared,
+    // A name the plan gave the task that is no longer on for its own specialist: switched off
+    // (or Use in changed) after the plan was approved.
+    ...(ladder ? {} : { dropLine: (name: string) => notOnNowLine(name, input.agentLabel) }),
   });
 }
 
@@ -526,4 +544,26 @@ function storedLeftOut(config: Record<string, unknown>): { path: string; why: "w
   return paths
     .filter((p): p is string => typeof p === "string")
     .map((path) => ({ path, why: "windows" as const }));
+}
+
+/**
+ * skills-agents (SK-26, SK-32): the names of the skills on now for an agent in a project, what a
+ * run of it may get when its task names none; the plan's lists are kept within these.
+ */
+export function skillsOnFor(
+  entries: readonly SkillEntry[],
+  projectId: string,
+  agent: string,
+): string[] {
+  const names = entries
+    .filter(
+      (e) =>
+        e.problem === null &&
+        e.folder !== null &&
+        e.enabled &&
+        isSkillName(e.name) &&
+        usesCover(e.uses, projectId, agent),
+    )
+    .map((e) => e.name);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }

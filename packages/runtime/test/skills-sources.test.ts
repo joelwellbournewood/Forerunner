@@ -313,7 +313,7 @@ describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace", 
         problem: null,
         uses: [{ project: invoices.id, agents: ["coder"] }],
       });
-      expect(fetched.json.usedIn).toBe("Invoices: Coder");
+      expect(fetched.json.usedIn).toBe("Invoices: the coder (not on the cloud runner yet)");
       key = fetched.json.key as string;
 
       // The row's config carries the source's locator, the folder and the commit.
@@ -410,7 +410,11 @@ describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace", 
     try {
       const listed = (await two.call("GET", "/skills")).json.skills as Json[];
       const pdf = listed.find((s) => s.key === key);
-      expect(pdf).toMatchObject({ enabled: true, usedIn: "Invoices: Coder", problem: null });
+      expect(pdf).toMatchObject({
+        enabled: true,
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
+        problem: null,
+      });
       expect(existsSync(join(storedAt, "SKILL.md"))).toBe(true);
 
       // ...and Replace gives the row the other source's version and keeps its uses.
@@ -428,7 +432,7 @@ describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace", 
         key,
         description: "Another PDF helper.",
         uses: [{ project: invoicesId, agents: ["coder"] }],
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
       });
       expect(replaced.json.from).toContain(other);
     } finally {
@@ -806,7 +810,7 @@ describe("skills-find, SK-22/SK-23: Skill updates, Update and Remove", () => {
         version: second.slice(0, 7),
         description: "Fill, read and merge PDF forms.",
         uses: [{ project: invoices.id, agents: ["coder"] }],
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
       });
       newFolder = join(one.dirs.data, "skills", "pdf", second);
       expect((await one.rt.store.extension.get(key))?.config).toMatchObject({
@@ -840,7 +844,7 @@ describe("skills-find, SK-22/SK-23: Skill updates, Update and Remove", () => {
       );
       expect(pdf).toMatchObject({
         version: second.slice(0, 7),
-        usedIn: "Invoices: Coder",
+        usedIn: "Invoices: the coder (not on the cloud runner yet)",
         problem: null,
       });
       expect(existsSync(join(newFolder, "SKILL.md"))).toBe(true);
