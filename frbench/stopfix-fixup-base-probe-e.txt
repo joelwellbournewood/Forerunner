@@ -1,0 +1,4 @@
+Base 9cc1aee7, case (e) with the answer assertion replaced by a print (probe file removed after):
+PROBE answer {"status":"stopped","statusText":"Stopped after the task, as asked"}
+PROBE end {"status":"stopped","statusText":"Stopped","task":"done","started":true,"callsAfterPress":6}
+The log: "Stopped after the task, as asked: nothing done." then the plan, the coder, the critic, "Session over: 1 done. CHF 0.01."

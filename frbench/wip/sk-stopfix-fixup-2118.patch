@@ -1,0 +1,433 @@
+diff --git a/apps/ui/test/browser-imports.test.ts b/apps/ui/test/browser-imports.test.ts
+index c85df08c..dc362a9a 100644
+--- a/apps/ui/test/browser-imports.test.ts
++++ b/apps/ui/test/browser-imports.test.ts
+@@ -150,11 +150,18 @@ function sqliteChain(
+   return null;
+ }
+ 
+-/** The UI's test files that run in jsdom (no `@vitest-environment node` pragma). */
++/**
++ * The UI's test files that run in jsdom (the config's environment): every one that does not name
++ * node. The pragma is read as vitest reads it: the first `@vitest-environment` (or
++ * `@jest-environment`) in the file names the environment, so a later mention of
++ * "@vitest-environment node" (in a comment, a string) does not make a jsdom file a node one.
++ */
+ function jsdomTestFiles(): string[] {
+-  return filesOf(UI_TEST).filter(
+-    (f) => /\.test\.tsx?$/.test(f) && !readFileSync(f, "utf8").includes("@vitest-environment node"),
+-  );
++  return filesOf(UI_TEST).filter((f) => {
++    if (!/\.test\.tsx?$/.test(f)) return false;
++    const env = /@(?:vitest|jest)-environment\s+([\w-]+)/.exec(readFileSync(f, "utf8"))?.[1];
++    return env !== "node";
++  });
+ }
+ 
+ describe("w8i-redo-minor-b, wave 8: no jsdom test reaches node:sqlite (W8i-tc-uiguard)", () => {
+diff --git a/apps/ui/test/stop-window-real.test.ts b/apps/ui/test/real-daemon-stop-window.test.ts
+similarity index 72%
+rename from apps/ui/test/stop-window-real.test.ts
+rename to apps/ui/test/real-daemon-stop-window.test.ts
+index 9169b210..fc994774 100644
+--- a/apps/ui/test/stop-window-real.test.ts
++++ b/apps/ui/test/real-daemon-stop-window.test.ts
+@@ -307,6 +307,133 @@ describe("sk-stopfix: Stop while a session prepares (the real daemon through the
+   });
+ });
+ 
++/** A repository `alice/app` on the stand-in host, its `main` seeded with one commit. */
++async function seededRepo(a: Opened, host: MemoryGitHost) {
++  const git = (cwd: string, ...args: string[]) =>
++    execFileSync("git", ["-c", "user.name=S", "-c", "user.email=s@example.test", ...args], {
++      cwd,
++      encoding: "utf8",
++    });
++  const bare = join(a.home, "app.git");
++  const seed = join(a.home, "seed");
++  git(a.home, "init", "-q", "--bare", "-b", "main", bare);
++  git(a.home, "init", "-q", "-b", "main", seed);
++  git(seed, "remote", "add", "origin", bare);
++  writeFileSync(join(seed, "README.md"), "# app\n");
++  git(seed, "add", "-A");
++  git(seed, "commit", "-q", "-m", "seed");
++  git(seed, "push", "-q", "origin", "HEAD:main");
++  await host.createRepo({ owner: "alice", name: "app", private: true, cloneUrl: bare });
++  /** The branches the repository on the host has now. */
++  const branches = () =>
++    git(bare, "for-each-ref", "--format=%(refname:short)", "refs/heads")
++      .split("\n")
++      .filter((l) => l.trim().length > 0);
++  return { branches };
++}
++
++/**
++ * sk-stopfix fix-up (review, lens stop): Stop after this task (the bar's Stop menu and the session
++ * page, POST /sessions/:id/pause) pressed while the session prepares. The app answers "Stopping
++ * after this task", so no task may start: the session ends "Stopped after the task, as asked" with
++ * no model call, no push, no pull request and the task still ready, as when it is pressed after
++ * the brief. Before, the brief's take-in of the inbox marked the pause message read without acting
++ * on it, and the re-check before the first task never saw it: the session ran its task, pushed its
++ * branch, left its pull request open and ended "Done".
++ */
++describe("sk-stopfix: Stop after this task while a session prepares (the real daemon through the UI client)", () => {
++  it("(d) Stop after this task while GitHub holds the project's skills read: no task starts; it ends 'Stopped after the task, as asked' with no model call, no push and no pull request", async () => {
++    const host = new MemoryGitHost("alice");
++    const a = await open("fr-ui-real-stopwin-d-", { gitHost: host });
++    const repoRead = gate();
++    try {
++      const repo = await seededRepo(a, host);
++      const { project, task } = await projectWithTask(a, {
++        name: "Skills app",
++        repos: ["alice/app"],
++      });
++      await a.client.startCheck(project.id);
++      // What the host holds before the press: the project's docs scaffold, made when it was
++      // linked (its branch and its pull request), and `main`.
++      const pullRequests = async () =>
++        (await host.listPullRequests({ owner: "alice", name: "app" }, { state: "all" })).map(
++          (p) => [p.number, p.head.ref],
++        );
++      const branchesBefore = repo.branches();
++      const pullRequestsBefore = await pullRequests();
++      expect(branchesBefore).toContain("main");
++      // From the press on, every read of the repository waits until the test lets it go.
++      const getRepo = host.getRepo.bind(host);
++      host.getRepo = (async (ref: Parameters<typeof getRepo>[0]) => {
++        repoRead.reached();
++        await repoRead.opened;
++        return getRepo(ref);
++      }) as typeof host.getRepo;
++      const pressed = a.client.startSession({ agentId: a.agentId, projectId: project.id });
++      await repoRead.asked;
++      const rows = await a.client.sessions({ projectId: project.id });
++      expect(rows.map((r) => r.status)).toEqual(["running"]);
++      const sessionId = rows[0]?.id ?? "";
++      const callsAtPause = a.calls();
++      const answer = await a.client.pauseSession(sessionId);
++      expect(answer).toMatchObject({ status: "paused", statusText: "Stopping after this task" });
++      // GitHub answers; the session goes on preparing, and stops before its first task.
++      repoRead.open();
++      expect((await pressed).result).toBe("started");
++      await settleSessions(a.rt);
++      const end = await ended(a, sessionId, task.id);
++      expect(end, end.lines.join(" | ")).toMatchObject({
++        status: "stopped",
++        statusText: "Stopped after the task, as asked",
++        task: "ready",
++      });
++      // Its log says so, and that the task did not start.
++      expect(end.lines).toContain("Stopped after the task, as asked: 1 not started.");
++      expect(end.types).not.toContain("task.started");
++      expect(end.types).not.toContain("docs.status_written");
++      expect(a.calls()).toBe(callsAtPause);
++      // Nothing of a task reached GitHub: no branch pushed, no pull request opened.
++      expect(repo.branches()).toEqual(branchesBefore);
++      expect(await pullRequests()).toEqual(pullRequestsBefore);
++    } finally {
++      repoRead.open();
++      await settleSessions(a.rt);
++      await a.rt.close();
++    }
++  });
++
++  it("(e) Stop after this task while the context step runs: no task starts; it ends 'Stopped after the task, as asked' with no model call", async () => {
++    const headroom = new HeldHeadroom();
++    const a = await open("fr-ui-real-stopwin-e-", { headroom });
++    try {
++      const { project, task } = await projectWithTask(a, { name: "Greeting", headroom: true });
++      const started = await a.client.startSession({ agentId: a.agentId, projectId: project.id });
++      expect(started.result).toBe("started");
++      const sessionId = started.session?.id ?? "";
++      expect(sessionId).not.toBe("");
++      await headroom.held.asked;
++      const callsAtPause = a.calls();
++      const answer = await a.client.pauseSession(sessionId);
++      expect(answer).toMatchObject({ status: "paused", statusText: "Stopping after this task" });
++      headroom.held.open();
++      await settleSessions(a.rt);
++      const end = await ended(a, sessionId, task.id);
++      expect(end, end.lines.join(" | ")).toMatchObject({
++        status: "stopped",
++        statusText: "Stopped after the task, as asked",
++        task: "ready",
++      });
++      expect(end.lines).toContain("Stopped after the task, as asked: 1 not started.");
++      expect(end.types).not.toContain("task.started");
++      expect(a.calls()).toBe(callsAtPause);
++    } finally {
++      headroom.held.open();
++      await settleSessions(a.rt);
++      await a.rt.close();
++    }
++  });
++});
++
+ /**
+  * sk-carried-rest (W8j-wf-firstfail): the session's own read of the project's skills, through the
+  * same client. Before, a run whose read of the repository failed with nothing kept from an earlier
+diff --git a/apps/ui/test/sessions-tab.test.tsx b/apps/ui/test/sessions-tab.test.tsx
+index eb5b553e..d5a730ea 100644
+--- a/apps/ui/test/sessions-tab.test.tsx
++++ b/apps/ui/test/sessions-tab.test.tsx
+@@ -642,7 +642,7 @@ describe("w8h-own-devices-rest, wave 8: a gone computer's session does not pulse
+  * on the Sessions tab and on the run bar, and the row says what it does now: 'Atlas · reads the
+  * project's skills'. Stop now on it sends the stop. Before, the run read the skills before its row
+  * was written (no row, nothing to stop), and the bar said 'plans the session' for the read.
+- * Real twin: apps/ui/test/stop-window-real.test.ts case (b), the same words through the daemon's
++ * Real twin: apps/ui/test/real-daemon-stop-window.test.ts case (b), the same words through the daemon's
+  * GET /projects/:id/sessions.
+  */
+ describe("sk-stopfix: a session that reads the project's skills has its row and its line, and Stop now stops it (W8j-sgfu-laterow)", () => {
+diff --git a/docs/maintainers/apps.md b/docs/maintainers/apps.md
+index cf7a8629..e78c3d88 100644
+--- a/docs/maintainers/apps.md
++++ b/docs/maintainers/apps.md
+@@ -4168,12 +4168,14 @@ These cases run the UI's own client against the real daemon (no UI source change
+   through the UI); the real twin is real-daemon-sessions.test.ts' W8g-sm2-runbar case. sk-stopfix (W8j-sgfu-laterow):
+   `preparing: "skills"` while the session reads the project's skills, as the daemon's run fold: the bar and the
+   Sessions tab's working row say "Atlas · reads the project's skills". Test: sessions-tab.test.tsx "sk-stopfix" (the
+-  row, its line, the bar and Stop now); its real twin is stop-window-real.test.ts case (b).
+-- apps/ui/test/stop-window-real.test.ts (sk-stopfix, W8j-sgfu-stopmiss and W8j-sgfu-laterow): the UI client against
+-  the real daemon while a session prepares, each slow step held on real state the test releases (a Headroom probe
+-  stand-in that waits; the stand-in git host's `getRepo` that waits): Stop on the row and Stop all in the window
+-  between "started" and the registered kill, and the row of a GitHub-linked project while it reads the project's
+-  skills. Each counts the model calls where they leave the provider. runtime.md "Stop while a session prepares".
++  row, its line, the bar and Stop now); its real twin is real-daemon-stop-window.test.ts case (b).
++- apps/ui/test/real-daemon-stop-window.test.ts (sk-stopfix, W8j-sgfu-stopmiss and W8j-sgfu-laterow): the UI client
++  against the real daemon while a session prepares, each slow step held on real state the test releases (a Headroom
++  probe stand-in that waits; the stand-in git host's `getRepo` that waits): Stop on the row and Stop all in the window
++  between "started" and the registered kill, the row of a GitHub-linked project while it reads the project's skills,
++  and Stop after this task pressed while it reads the skills or while the context step holds (no task starts; it ends
++  "Stopped after the task, as asked" with no push and no pull request). Each counts the model calls where they leave
++  the provider. runtime.md "Stop while a session prepares".
+ - apps/ui/test/fake-daemon.ts split Undo (W8h-ct8-fakesplit): an approved task proposal records `split_waits` (what
+   each task that waited for the split task, and each part, waits for as the split left it); the Undo is refused as
+   the daemon's `waitsChangedSinceSplit` refuses it: "\"X\" was made to wait for \"Y\" after the split; undo would drop
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index e1a7e949..27630fab 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -1135,7 +1135,12 @@ route runs the pause port (`sessionPausePorts.pauseSession`: the row goes `pause
+ "Stopping after this task", and the runner gets the pause message), so the task in flight
+ finishes; the runner does not re-plan while its row is `paused` and the end-of-session inbox
+ re-check ends it `stopped` with "Stopped after the task, as asked". A session nothing in this
+-process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`).
++process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`). Pressed while
++the session still prepares (its context step, its skills read, before its brief), the pause
++message is in the brief's unread inbox: the brief's take-in leaves this session's own pause
++message unread (`pausedSessionOf(body) === session.id`), so the re-check before the first task
++reads it and ends the session there, no task started ("Stopped after the task, as asked: 1 not
++started."); see "Stop while a session prepares".
+ 
+ **Live steps (design §4.14, U-086).** The executor reports every `model_call_end` and every
+ `tool_result`/`tool_denied` of the task's run through `ctx.onStep` (`TaskStep`); the runner
+@@ -14527,7 +14532,7 @@ project's skills now; the session has the 2 skills read before." / "... goes on
+ never "No skills yet" for a read that failed). `readFailed` is also set when the read failed
+ with nothing kept (`RepoSkillsView.cannotRead`; sk-carried-rest, W8j-wf-firstfail: before, that
+ empty view was taken for a read that worked and the log said "... none is on.";
+-`stop-window-real.test.ts` "its log says it could not read the project's skills now"). The event names are in `session/preparing-events.ts`
++`real-daemon-stop-window.test.ts` "its log says it could not read the project's skills now"). The event names are in `session/preparing-events.ts`
+ (no imports, so run-words and event-lines read them). The run fold (`run-words.ts`) sets
+ `preparing: "skills"` from `session.skills_reading` until `session.skills_read` (or a new
+ `session.started`), and `runDoes`' planning branch says "reads the project's skills" ahead of a
+@@ -14541,11 +14546,31 @@ Every path that starts a session goes through these two calls: POST /sessions, S
+ card (Approve and start), Continue, a queued continuation, the scheduler's starts (all
+ `runSession`) and the handover job (`handoverRunner.start`).
+ 
++**Stop after this task while a session prepares (review fix-up, lens stop).** The window the two
++fixes above made visible (the row is listed and live while the run reads the project's skills,
++as long as GitHub takes) offers Stop after this task too: the bar's Stop menu
++(`stopChoices("planning")`) and the session page. That press was lost: the pause port marked the
++row `paused` and sent the pause message, but the brief, built after the preparing steps, carried
++that message among its unread ones, and the brief's take-in of the inbox (receipts, spec F) marked
++every unread message read without acting on it. The re-check before the first task
++(`recheckInbox`) then found nothing, and the row's `paused` is only read when the queue is empty,
++so the session ran every task it planned (model calls, a push, a pull request left open) and ended
++"Done"; on the base, the same press answered "Stopped after the task, as asked" while the work
++went on. Now the take-in leaves this session's own pause message unread
++(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes); the re-check before
++the first task reads it, acts on it and ends the session `stopped`, `stopped_by_message`, "Stopped
++after the task, as asked: 1 not started.", with no task started, no model call, no push and no
++docs status (no task changed state), the same as a pause pressed after the brief. Not chosen: a
++check of the row's `paused` before each task (session.test.ts "writes the plan against a fresh
++read of the row" sets the row `paused` without a message and expects its task to run), and acting
++on the pause in the take-in itself (the re-check is the one place a pause is read, named in the
++log, acted on and counted).
++
+ Known, not changed: `KillSwitch.stop` removes the registration, so a second Stop on the same session
+ while its run still ends takes the ended-session path; the run ends at its next check in either
+ case.
+ 
+-Tests (each failed on 9cc1aee7 and passes now): apps/ui/test/stop-window-real.test.ts, the UI
++Tests (each failed on 9cc1aee7 and passes now): apps/ui/test/real-daemon-stop-window.test.ts, the UI
+ client against the real daemon with the bench stand-in model and the slow step held on real state
+ the test releases (no timer): (a) Stop on the row while the context step holds (a Headroom probe
+ stand-in that waits): the answer is "running", never "stopped" or "Stopped by you"; it ends killed,
+@@ -14555,7 +14580,13 @@ Stop (on the base: answered "stopped"); (c) Stop all in the same window: `stoppe
+ `stoppedRuns` 0); (b) a GitHub-linked project whose `getRepo` is held: GET /sessions lists the
+ session "running" and GET /projects/:id/sessions its working row "Skills app · reads the project's
+ skills" before POST /sessions answers; Stop ends it killed with no model call, its log holds
+-"Reading the project's skills." and no `session.skills_read` (on the base: no row). The UI's own
++"Reading the project's skills." and no `session.skills_read` (on the base: no row); (d) Stop
++after this task while `getRepo` is held and (e) while the context step is held: the answer is
++"paused", "Stopping after this task"; once released it ends `stopped`, "Stopped after the task,
++as asked", its log says "Stopped after the task, as asked: 1 not started.", the task is Ready, no
++`task.started`, no model call, and in (d) no branch and no pull request beyond the project's docs
++scaffold (on the head before the fix-up both ran the task and ended "Done"; on the base (d) had no
++row and (e) answered "stopped"). The UI's own
+ suite: sessions-tab.test.tsx "sk-stopfix" (the fake daemon's `runPlanning[id].preparing`: the
+ working row and its line, the bar, Stop now). Unit: event-lines.test.ts and run-indicator.test.ts
+ "sk-stopfix".
+diff --git a/docs/maintainers/testing.md b/docs/maintainers/testing.md
+index 7c635840..ef1612d7 100644
+--- a/docs/maintainers/testing.md
++++ b/docs/maintainers/testing.md
+@@ -2972,7 +2972,7 @@ asking "Should I go ahead?" in its own words, so the app's ask-only backstop (it
+ with Go ahead) can be walked and tested (`real-daemon-tasks.test.ts` "l4-chat-depth, run L4");
+ before, the stand-in called the tool from a regex and every test passed against behaviour the real
+ model did not show. The role prompt it reads is conversation-agent 1.5.0
+-(`evals/registry/principals/ conversation-agent.md`: "Thinking longer" says the app writes the ask,
++(`evals/registry/principals/conversation-agent.md`: "Thinking longer" says the app writes the ask,
+ and is the quick answer's section). The bench README lists the variable.
+ l4-chat-answers (run L4, L4-chat-101, L4-chat-108): `FORERUNNER_BENCH_CHAT_NOLOOK=1`
+ (`chatNoLook`, `recallPlay(req, calls, noLook)`) plays live check 4's fast model on a question
+@@ -3066,8 +3066,7 @@ is approved so its tasks run). The stand-in's limit window ("limited for N minut
+ first call") is kept per process: after `restart-daemon.mjs` the key is limited for another N
+ minutes, so a walk across a restart sees a second wait before the work starts. The real-daemon
+ case of a refused key (`apps/ui/test/real-daemon-core.test.ts`, the credential-limits block)
+-composes
+-the same way with the role-player behind the stand-in. Tests: `testenv/test/bench-role-player.test.ts` (the stand-in against
++composes the same way with the role-player behind the stand-in. Tests: `testenv/test/bench-role-player.test.ts` (the stand-in against
+ the runtime's own intake parser, plan writer and critic schema; the live wrapper over a stubbed
+ provider), `packages/runtime/test/cli-daemon-provider.test.ts` (the live path end to end
+ against a stub of the Messages API: prices, no part of the key), `scripts/bench-scripts.test.ts`
+@@ -3178,8 +3177,12 @@ d639a9e5). Its describes are now in files by topic, which vitest runs side by si
+ share are exported from `apps/ui/test/real-daemon-harness.ts` (no test there). Every file starts
+ with `// @vitest-environment node` (`browser-imports.test.ts` checks that none is a jsdom file) and
+ sets up only what its own describes set up: each describe or case composes its own runtime on a home
+-of its own under the system's temporary folder and ends it, as before, and no describe reads state
+-another one leaves, so no case reads another file's state.
++of its own under the system's temporary folder and ends it, as before, and no describe depends on
++state another one leaves, so no case depends on another file's state. One setting does outlive its
++describe: the stale-run case in `real-daemon-quit.test.ts` ("the service stops while a session
++runs") drives the UI's store, which sets the person's time zone for the UI's time words
++(`setPersonZone`, Europe/Zurich) for the rest of that file (vitest gives each file its own
++modules); no later describe there reads it.
+ 
+ | File | Topic | Describes | Cases | Seconds alone (Linux) |
+ | --- | --- | --- | --- | --- |
+@@ -3194,10 +3197,13 @@ another one leaves, so no case reads another file's state.
+ | `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 27 | 59 | 55 |
+ | `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 16 | 22 | 42 |
+ | `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them) | 8 | 20 | 30 |
++| `real-daemon-stop-window.test.ts` | Stop, Stop all and Stop after this task while a session prepares (its context step, the project's skills read), and the row while it reads the skills | 3 | 6 | 9 |
+ 
+-The files were grouped by the seconds each describe took inside the old file on the development
+-machine (4 CPUs, so 3 vitest workers): 94 to 145 s a file. Alone they take 19 to 78 s (488 s in all,
+-where the old file took 1281 s: the same describes run faster in a short file). The whole UI suite
++`real-daemon-stop-window.test.ts` was not part of the split: its cases were written on the same
++branch (sk-stopfix) and the file was named for its topic after review. The other files were grouped
++by the seconds each describe took inside the old file on the development machine (4 CPUs, so 3
++vitest workers): 94 to 145 s a file. Alone they take 19 to 78 s (488 s in all, where the old file
++took 1281 s: the same describes run faster in a short file). The whole UI suite
+ took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in three runs after; its
+ longest files are now `two-installs-feed-tail.test.ts` and `two-installs.test.ts` (about 220 and
+ 195 s), not a real-daemon file.
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index f9aa704e..4dd4865f 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -1114,14 +1114,16 @@ failed".
+ 
+ **Stopping and crashes.** A session's page has two stops. **Stop after this task** (the usual
+ one) lets the task in flight finish, starts no other, and ends the session ("Stopped after the
+-task, as asked"). **Stop now** asks once, then stops the task at once: it goes back to Ready with
+-"Stopped by you", and what it wrote so far stays in the project's folder. A step Stop now cuts
+-off is still billed for what Claude had read by then; that amount is counted once and the same
+-everywhere: on the task, the session, Costs and what is left this month. A task the critic was
+-reviewing goes back to Ready too, and its finished work is kept: the next session reviews it
+-without running the specialist again, so the work is paid for once (unless its files changed
+-meanwhile; then it runs again). The session reads
+-"Stopped by you", not an error, and the Inbox gets no line about your own click unless the
++task, as asked"). Pressed before the first task starts (while the session reads the project's
++skills or plans), it starts no task: the log counts the tasks it did not start ("Stopped after
++the task, as asked: 1 not started."). **Stop now** asks once, then stops the task at once: it goes
++back to Ready with "Stopped by you", and what it wrote so far stays in the project's folder. A
++step Stop now cuts off is still billed for what Claude had read by then; that amount is counted
++once and the same everywhere: on the task, the session, Costs and what is left this month. A task
++the critic was reviewing goes back to Ready too, and its finished work is kept: the next session
++reviews it without running the specialist again, so the work is paid for once (unless its files
++changed meanwhile; then it runs again). The session reads "Stopped by you", not an error, and
++the Inbox gets no line about your own click unless the
+ session finished something first. **Stop all** in the header (or the tray, `fr kill`, a kill from
+ your phone, or "stop everything" typed in Chat) stops every session the same way: they read
+ "Stopped: Stop all", their tasks go back to Ready with that reason, and no session starts until
+@@ -2161,9 +2163,10 @@ then the instructions) and any files beside it.
+   session has the 2 skills read before." and the session goes on with them; when none was ever
+   read, it says "Could not read the project's skills now; the session goes on without them."
+   **Stop now** or **Stop all** while it reads ends it at once: nothing is spent and no task
+-  starts. When a task starts with skills, the session log says which, each
+-  place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
+-  release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
++  starts. **Stop after this task** while it reads ends it before its first task: no task starts
++  and the session says "Stopped after the task, as asked". When a task starts with skills, the
++  session log says which, each place once: "Skills for this run, from this project's repository
++  at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
+   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current
+   task card say which and why: "release-notes was switched off while this task ran, so it could
+   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you
+diff --git a/packages/runtime/src/session/runner.ts b/packages/runtime/src/session/runner.ts
+index dad0be9b..11afc3be 100644
+--- a/packages/runtime/src/session/runner.ts
++++ b/packages/runtime/src/session/runner.ts
+@@ -107,6 +107,7 @@ import {
+ } from "../skills/record.ts";
+ import type { SkillRefusal } from "../skills/tool.ts";
+ import type { SchemaSyncPort } from "../update/sync.ts";
++import { pausedSessionOf } from "../wiring/session-ports.ts";
+ import { decisionSentence, plainRows } from "../wiring/state-ports.ts";
+ import {
+   BILLING_BACK_EVENT,
+@@ -2311,6 +2312,13 @@ export class SessionRunner {
+       // plan. Questions and requests count as acted on only once a reply exists (checked at the
+       // end of the session). Messages this agent sent that nobody acted on resurface here.
+       for (const m of brief.inbox.unread) {
++        // sk-stopfix fix-up (review, lens stop): Stop after this task pressed while the session
++        // prepared (its context step, its skills read) sent this session's pause message before
++        // the brief read the inbox. It is left unread here: the re-check before the first task
++        // reads it and stops the session there ("Stopped after the task, as asked"), with no task
++        // started, as a pause pressed after the brief. Before, it was marked read with the rest
++        // and never acted on: the session ran every task it planned and ended "Done".
++        if (pausedSessionOf(m.body) === session.id) continue;
+         await store.message.markDelivered(m.id);
+         await store.message.markRead(m.id);
+         if (m.requiresAck && ACK_BY_READING.has(m.type)) {
+diff --git a/packages/runtime/test/run-indicator.test.ts b/packages/runtime/test/run-indicator.test.ts
+index 1cc344be..7df3b83c 100644
+--- a/packages/runtime/test/run-indicator.test.ts
++++ b/packages/runtime/test/run-indicator.test.ts
+@@ -836,11 +836,6 @@ describe("d1109-cred-screens, run C: the indicator's credential words (CS-7)", (
+ 
+ type RunningWaitArg = Parameters<typeof runText>[0]["wait"] & object;
+ 
+-// w8h-words-redo, wave 8 (W8g-sm2-runbar): a continuation that plans says on the bar whose session
+-// it goes on with, the Sessions row's words (before: 'Quote page · plans the session'); once it
+-// works on a task, the bar says the task as for any session. The route case is
+-// real-daemon-sessions.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it
+-// plans" (GET /running).
+ /**
+  * sk-stopfix (W8j-sgfu-laterow): while the session reads the project's skills (before its plan,
+  * after its row is written), the bar and the Sessions row say so; when the read ends it plans.
+@@ -879,6 +874,11 @@ describe("sk-stopfix: the bar while the session reads the project's skills", ()
+   });
+ });
+ 
++// w8h-words-redo, wave 8 (W8g-sm2-runbar): a continuation that plans says on the bar whose session
++// it goes on with, the Sessions row's words (before: 'Quote page · plans the session'); once it
++// works on a task, the bar says the task as for any session. The route case is
++// real-daemon-sessions.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it
++// plans" (GET /running).
+ describe("w8h-words-redo, wave 8: the bar while a continuation plans (W8g-sm2-runbar)", () => {
+   const P = "Quote page";
+   it("names the session it goes on with, within 80 characters, and only while it plans", () => {
