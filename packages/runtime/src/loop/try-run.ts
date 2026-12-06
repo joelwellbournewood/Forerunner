@@ -36,6 +36,12 @@ export const COMMAND_KEEPS_RUNNING_MS = 5_000;
 /** A server gets this long to listen, and each call this long to be answered. */
 export const SERVER_START_MS = 15_000;
 export const SERVER_CALL_MS = 5_000;
+/**
+ * After a call that got no answer, the driver waits up to this long for the guard to say whether
+ * the server stopped, so a crash is told with its exit code and error line. The guard says it
+ * as soon as the server exits; the wait is only that long when the server is still running.
+ */
+export const SERVER_STOP_MS = 2_000;
 /** Output kept per try for the evidence. */
 const OUTPUT_CHARS = 1500;
 /** The marker the driver prints its result after. */
@@ -232,13 +238,14 @@ async function tryServer(
     routes: s.routes.map((r) => r.path),
     startMs: SERVER_START_MS,
     callMs: SERVER_CALL_MS,
+    stopMs: SERVER_STOP_MS,
   };
   let r: Awaited<ReturnType<Sandbox["run"]>>;
   try {
     r = await ctx.sandbox.run([ctx.node, driver], {
       env: TRY_ENV,
       input: JSON.stringify(config),
-      timeoutMs: SERVER_START_MS + SERVER_CALL_MS * s.routes.length + 15_000,
+      timeoutMs: SERVER_START_MS + SERVER_CALL_MS * s.routes.length + SERVER_STOP_MS + 15_000,
       maxOutputBytes: 256 * 1024,
       ...(ctx.signal ? { signal: ctx.signal } : {}),
     });
@@ -287,6 +294,12 @@ async function tryServer(
         },
       };
     }
+    // It ended by itself (exit 0) without listening, as a file that only exports its app does:
+    // it was not given the time to listen, so the line does not say it was.
+    if (d.exit)
+      return {
+        notTried: `${s.target} was not tried: it ended (exit 0) without listening on a port, so its routes were not called`,
+      };
     return {
       notTried: `${s.target} was not tried: it was started but did not listen on a port within ${SERVER_START_MS / 1000} s, so its routes were not called`,
     };
@@ -322,10 +335,17 @@ async function tryServer(
   }
   if (s.skippedRoutes.length)
     lines.push(`not called: ${s.skippedRoutes.join(", ")} (the try calls GET routes only)`);
+  // A server that stopped once it listened: the stop is told first, with its exit code and error
+  // line as a stop before it listened is, since the calls it left unanswered follow from it. An
+  // app that opens its port and then fails to read its config stops before any call is answered
+  // (on Windows CI at aea8f536 the try's look at the port is inferred to have landed in that
+  // moment; not measured on Windows): that is not "while it was being called", and "GET /health
+  // did not answer" alone hid the crash.
   if (d.exitedDuring) {
     const err = errorLine(log);
-    problems.push({
-      text: `it stopped while it was being called (exit ${d.exitedDuring.code ?? d.exitedDuring.signal})${err ? `: ${err}` : ""}`,
+    const answered = (d.calls ?? []).some((c) => !c.error);
+    problems.unshift({
+      text: `it stopped ${answered ? "while it was being called" : "after it listened, before it answered a call"} (exit ${d.exitedDuring.code ?? d.exitedDuring.signal})${err ? `: ${err}` : ""}`,
       blocking: true,
     });
   }
@@ -666,8 +686,23 @@ async function main(cfg) {
   const argv = cfg.argv.map((a) => (a === "$NODE" ? process.execPath : a));
   let log = "";
   const keep = (d) => { log = (log + d).slice(-4000); };
+  const shown = () => log.split("\n").filter((line) => line.indexOf(GUARD) !== 0).join("\n");
   let exited = null;
   let spawnError = null;
+  // What the guard reported, read as soon as it says it: how the server stopped comes before the
+  // guard itself has ended (on Windows that waits for a taskkill) and long before "close".
+  let said = {};
+  let heard = "";
+  const hear = (d) => {
+    heard += d;
+    for (let nl = heard.indexOf("\n"); nl >= 0; nl = heard.indexOf("\n")) {
+      const line = heard.slice(0, nl);
+      heard = heard.slice(nl + 1);
+      if (line.indexOf(GUARD) !== 0) continue;
+      try { said = Object.assign(said, JSON.parse(line.slice(GUARD.length))); } catch (e) {}
+    }
+    if (heard.length > 8000) heard = heard.slice(-1000);
+  };
   // The guard starts the server; its standard input stays open as long as this driver lives.
   const child = spawn(process.execPath, [__filename, "--guard"], {
     env: Object.assign({}, process.env, { PORT: String(port), FR_TRY_ARGV: JSON.stringify(argv) }),
@@ -677,16 +712,11 @@ async function main(cfg) {
   });
   child.stdin.on("error", () => {});
   child.stdout.on("data", keep);
-  child.stderr.on("data", keep);
+  child.stderr.on("data", (d) => { keep(d); hear(String(d)); });
   child.on("error", (e) => { spawnError = e.message; });
   // "close": the guard has ended and everything it said has been read, its report included.
   child.on("close", (code, signal) => {
-    let said = {};
-    log = log.split("\n").filter((line) => {
-      if (line.indexOf(GUARD) !== 0) return true;
-      try { said = Object.assign(said, JSON.parse(line.slice(GUARD.length))); } catch (e) {}
-      return false;
-    }).join("\n");
+    hear("\n");
     if (said.spawnError) spawnError = said.spawnError;
     exited = said.exit || { code, signal };
   });
@@ -708,15 +738,24 @@ async function main(cfg) {
     await sleep(150);
   }
   if (!listening) {
+    // Out of time: the try stops it, and that stop is no exit of its own (before, "it stopped
+    // before it listened (exit SIGKILL)", exit 1 on Windows, sent the task back for it).
+    const outOfTime = !exited && !said.exit && !spawnError;
     kill();
     for (let i = 0; i < 20 && !exited && !spawnError; i++) await sleep(50);
-    return done({ started: false, spawnError, exit: exited, log });
+    return done({ started: false, spawnError, exit: outOfTime ? null : said.exit || exited, log: shown() });
   }
   const calls = [];
   for (const path of cfg.routes) calls.push(Object.assign({ path }, await get(listening, path, cfg.callMs)));
-  await sleep(100);
-  const exitedDuring = exited;
+  // A call that got no answer may be the server stopping (an app that listens and then crashes
+  // stops before the first call): wait for the guard to say so, so the stop is told with its exit
+  // code. After answers, a moment for a server that stops right after it answered.
+  const settle = Date.now() + (calls.some((c) => c.error) ? cfg.stopMs : 100);
+  while (!said.exit && !exited && Date.now() < settle) await sleep(25);
+  const exitedDuring = said.exit || exited;
   kill();
-  done({ started: true, port: listening, calls, exitedDuring, log });
+  // What it printed before it stopped is read to the end (its standard output is a pipe of its own).
+  if (exitedDuring) for (let i = 0; i < 20 && !exited; i++) await sleep(50);
+  done({ started: true, port: listening, calls, exitedDuring, log: shown() });
 }
 `;

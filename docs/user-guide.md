@@ -486,7 +486,9 @@ them as you left them; an open file or task stays on its own tab.
   who stopped it), the critic's review in words
   with **See what was checked** (the project's checks with their output, each page tried with
   what it showed and its screenshots, each command run with its sample input and output, each
-  server started with the calls and replies, and anything that could not be run or tried, and
+  server started with the calls and replies, and how it stopped if it crashed, with the error it
+  printed, for example "it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing", and anything that could not be run or tried, and
   why, for example "the project's Python tests were not run: pytest is not installed where the
   checks run"; the screenshots are kept in Forerunner's data folder under `evidence`, only those
   of the task's latest review: a new review replaces them),
@@ -2096,6 +2098,12 @@ then the instructions) and any files beside it.
   new skill merged while a session runs is used from the next session. A project that is a folder
   on this computer reads the folder's own `.claude/skills` as it is on disk, whatever branch is
   checked out there.
+- **While a repository is still being read.** Skills waits at most 3 seconds for each project's
+  repository. A project still being read then is shown under its name with "This project's
+  skills are still being read from its repository; the next look at this list shows them.", and
+  Skills looks again by itself when the read ends. A skill already listed from an earlier read
+  stays listed meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is
+  not fetched, below) is left out, on every computer, and the row names it.
 - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
   use the skills as they were read then. A skill whose files this computer does not keep says
@@ -2158,9 +2166,10 @@ press.
   each source says when it was last read, or why it cannot be read now. **Remove** takes one off
   the list. **Add a source** takes a GitHub repository as owner/name, the https address of a git
   repository, or a folder on this computer, with an optional **Folder inside**. Forerunner reads a
-  source when you open Find skills and its copy is more than an hour old, and when you press
-  **Check for updates** on the Updates page. Your GitHub token goes only to the GitHub you set
-  up in Forerunner.
+  source when you add it, when you press **Check for updates** on the Updates page, and when you
+  search while its last read is more than an hour old or it was never read. Opening Find skills
+  reads nothing, so a source can say "Not read yet." until your first search. Your GitHub token
+  goes only to the GitHub you set up in Forerunner.
 - **Search.** Type in **Search every source** (for example "pdf"). The search runs in the app
   only: no model sees it and it costs nothing. Each result shows its name, what it does, its
   source and its license ("Its SKILL.md names no license." when it names none).
@@ -2170,15 +2179,23 @@ press.
   used ("Used in: Invoices: Coder"). A task in Invoices that the coder does has it; the writer's
   does not.
 - **What is not fetched.** A skill with a file that looks like it holds a key or password is not
-  fetched at all, and the dialog says which file. A name a skill cannot have, a name Windows
-  cannot hold, or a folder over the size limits is refused with the reason. A skill with the
-  same name as one you already have offers **Replace the one from <source>** instead.
+  fetched at all, and the dialog says which file. A name a skill cannot have (lowercase letters,
+  digits and hyphens) or a folder over the size limits is refused with the reason. Files whose
+  names Windows cannot hold (a name with `:`, `?`, `*`, `<`, `>`, `|` or a quote, a name such as
+  `CON` or `NUL`, a name that ends in a dot or a space, the same name as another in other
+  capitals, or a path too long) are left out of the fetched skill on every computer, and its row
+  in Skills names them; the rest of the skill is fetched. A source on GitHub that holds such
+  names is read on Windows too: Forerunner writes only the files Windows can hold. A skill with
+  the same name as one you already have offers **Replace the one from <source>** instead.
 - **Its scripts.** A skill can come with scripts. On your API key, a task copies its skills into
   `.forerunner-skills` in its working folder, inside the sandbox, where the agent can run them;
   the copy is removed when the task ends and is never committed or pushed. On a Claude
-  subscription, tasks cannot run commands here (see What each can do here), so the agent reads
-  the skill's text and files and does not run its scripts; it is told so. A skill's scripts never
-  run on this computer outside those places.
+  subscription, tasks run no commands here (see What each can do here) unless host commands are
+  switched on (`FORERUNNER_SDK_HOST_COMMANDS=1` when Forerunner starts; off by default): with
+  them off, the agent reads the skill's text and files and does not run its scripts, and it is
+  told so; with them on, the task's skills are copied in the same way and the agent can run their
+  scripts with Claude Code's own shell, on this computer and outside the sandbox, as it can run
+  any other command then. A skill's scripts run nowhere else.
 - **Updates.** Updates → **Check for updates** reads every source again; **Skill updates** lists
   each fetched skill whose files changed at its source, with the files that changed. **Update**
   takes it to the new version and keeps where it is used; the row's version changes.

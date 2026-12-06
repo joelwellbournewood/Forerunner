@@ -376,12 +376,17 @@ export class GitOps {
   /**
    * Clone into opts.cwd (created). The clone's own config says `core.autocrlf=false` from the
    * start (`--config`), as `pinLineEndings` keeps it: any other git used in the folder reads and
-   * writes files as ours does.
+   * writes files as ours does. `noCheckout` (W8j-win-skfindred): no files are checked out (the
+   * caller reads the tree itself; a checkout on Windows refuses names like `what?.md`).
    */
-  async clone(url: string, opts: { depth?: number; branch?: string } = {}): Promise<void> {
+  async clone(
+    url: string,
+    opts: { depth?: number; branch?: string; noCheckout?: boolean } = {},
+  ): Promise<void> {
     const args = ["clone", "--no-tags", "--config", "core.autocrlf=false"];
     if (opts.depth) args.push("--depth", String(opts.depth));
     if (opts.branch) args.push("--branch", opts.branch);
+    if (opts.noCheckout) args.push("--no-checkout");
     args.push(url, this.opts.cwd);
     this.must(await this.git(args, { cwd: undefined }, url), "clone");
   }

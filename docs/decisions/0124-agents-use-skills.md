@@ -159,6 +159,32 @@ started was a Details note too. Items 7, 11 and 13 now read:
 - No step line names the tool: a read, a failed read and a refused read say what was read
   ("could not read templates/notes.md of the release-notes skill").
 
+## Amendment 2026-12-05: one read per run
+
+A run whose task another specialist now runs than the one it was planned for (the retry
+ladder's stand-in, a web hand-over) read the project's skills twice at its start, one read after
+the other: once for the planned specialist's set and once for the set of the one that runs. Each
+read is a repository read on GitHub and a `git fetch --prune origin` in this computer's copy
+under the copy's lock (the lock the docs' session end also waits for), for the same head. A
+Windows CI run (47493468618) that timed out a docs session-end case had this in question; that
+case runs no skill read and makes the same git work before and after skills-run, so it was not
+the cause (runner load: its sibling case with the same pull-request work also ran about four
+times its usual time in that run), but the second read was work the person waited for at a
+run's start for nothing.
+
+Items 5 and 8 now read, for a run's start: the project's skills are read once, at the default
+branch's current head (one fetch first, cached by the head commit, as before), and both the
+planned specialist's set and the set of the one that runs come from that one read
+(`resolveRunSkillsFor`, `session/executor.ts` `skillsForRun`). What is read, when, and from
+which branch is unchanged: a merge made after the session started is still listed at the next
+run's start. The test `packages/runtime/test/skills-read-once.test.ts` counts, for a ladder run,
+one read of the skills, one fetch in the copy and no more repository reads on GitHub than a run
+by its planned specialist makes (before: two reads, two fetches).
+
+Still open (W8j-sg-skillreadwait): when GitHub does not answer, the run's start waits for the
+repository read and the fetch to fail before it uses the copy's last fetch, and the session log
+does not say so; neither the wait with GitHub held nor a shorter wait has been measured or built.
+
 ## Amendment 2026-12-05 (skills-find): find and fetch skills from sources you trust; their scripts run where the run may run commands
 
 The owner's addendum asked "to easily fetch and search for trusted skills and implement them per
@@ -172,8 +198,9 @@ item 13's run line and item 8's refused run read as below.
     registry (item 7) is added the same way.
 17. **The reader.** The daemon's own git (argv arrays, never a shell) makes a shallow copy of a
     source at its default branch's head, one folder per commit that never changes, under the
-    install's cache. It reads again when the person presses Check for updates, or opens Find
-    skills with a copy older than an hour. The person's GitHub token goes only to the host it
+    install's cache. It reads a source when the person adds it, and again when the person
+    presses Check for updates or searches in Find skills while the copy is older than an hour
+    (opening Find skills reads nothing). The person's GitHub token goes only to the host it
     belongs to (the configured GitHub; a stand-in's or GitHub Enterprise's token never goes to
     github.com); another host gets nothing of Forerunner's. Each read has a time limit and a size cap;
     a source out of reach keeps its last read and says why.
@@ -182,14 +209,14 @@ item 13's run line and item 8's refused run read as below.
     provider is called and there is no model cost. What a source says is data on a page, never
     instructions to anyone.
 19. **Fetch with one press.** The folder at the source's commit goes through item 3's reader
-    (caps, the name rule, names Windows cannot hold) and the secret scan; a skill with any file
-    that looks like it holds a key is not fetched at all (stricter than item 15, which leaves the
-    one file out of a repository skill: nothing of a fetched skill is the person's own). Only the
-    files the reader kept are copied, never a link, into the install's store as a version that
-    never changes (`skills/<name>/<commit>/`), and an extension row of kind skill is written,
-    installed and on, with the uses the person ticked (item 6). There is no Inbox card: a skill
-    grants nothing (item 4). The license each SKILL.md names is shown before Fetch. A name the
-    person already has offers "Replace the one from <source>" instead.
+    (caps, the name rule, files whose names Windows cannot hold left out) and the secret scan; a
+    skill with any file that looks like it holds a key is not fetched at all (stricter than item
+    15, which leaves the one file out of a repository skill: nothing of a fetched skill is the
+    person's own). Only the files the reader kept are copied, never a link, into the install's
+    store as a version that never changes (`skills/<name>/<commit>/`), and an extension row of
+    kind skill is written, installed and on, with the uses the person ticked (item 6). There is
+    no Inbox card: a skill grants nothing (item 4). The license each SKILL.md names is shown
+    before Fetch. A name the person already has offers "Replace the one from <source>" instead.
 20. **Updates and Remove.** Check for updates reads every source again; the Updates page's
     "Skill updates" lists each fetched skill whose folder changed at its source, with the files
     that changed, and Update takes it to the new commit keeping its uses. A project's repository

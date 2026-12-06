@@ -463,7 +463,17 @@ skipped visibly without it): `runner.integration.test.ts` unlocks the real blob 
 challenge the "device" answers in the shared Postgres, advances eight simulated hours with no
 desktop device registered, and asserts the 02:00 schedule ran one cloud session that completed
 two tasks on the fake provider, with every run and ledger row on the human's API-key source
-(the subscription skipped on a shared runner) and the key absent from the shared state; then a
+(the subscription skipped on a shared runner) and the key absent from the shared state. The
+clock moves to the schedule, a second at a time from 01:00 UTC until the scheduler has started
+the session, stands still while the session works, and then moves on to 07:30; the fake model
+answers after 300 ms of real time (`WallTimeProvider`), as on a busy runner. Up to 7a7a9324
+the case moved the clock in half-hour steps while the session ran, about 8 simulated hours per
+real second, so a run whose real work (its database writes, its model call) took a few hundred
+milliseconds passed the coder's 30-minute run timeout in simulated time: the task failed with
+"run timeout", its failed-task card asked the human (`request_blocking`) and no session
+completed. CI run 47497609655 failed so (the notice about 1 s into the night); its re-run on
+the same commit passed. A session on the real clock has 30 real minutes per run, so a person
+never saw this. Then a
 kill enqueued from a paired phone stops a running session within 2 s of simulated and wall
 time and the task's claim is released.
 

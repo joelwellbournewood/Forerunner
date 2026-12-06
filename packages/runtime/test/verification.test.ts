@@ -1138,9 +1138,13 @@ describe("verification: a command line tool, an API and a Python project are tri
   }, 60_000);
 
   it("C-1: an API that crashes when it starts is sent back with the error it printed", async () => {
+    // It throws before it listens. (It used to listen first and throw in the same turn: whether
+    // the try's port check landed in that moment decided which of two sentences it read. That
+    // fixture is the next case, which accepts either; listening and then crashing at a certain
+    // moment are the cases after it.)
     const root = taskFolder({
       "server.js":
-        'require("http").createServer(() => {}).listen(process.env.PORT);\nthrow new Error("config.json is missing");\n',
+        'throw new Error("config.json is missing");\nrequire("http").createServer(() => {}).listen(process.env.PORT);\n',
     });
     const w = await loopWorld({
       diff: null,
@@ -1161,6 +1165,142 @@ describe("verification: a command line tool, an API and a Python project are tri
     expect(found).toContain(
       "Tried node server.js: it stopped before it listened (exit 1): Error: config.json is missing",
     );
+    await w.close();
+  }, 30_000);
+
+  // The fixture of the Windows CI failure at aea8f536, kept so that race stays under test where it
+  // happens: it listens and throws in the same turn, so its port is open only while it dies.
+  // Whether the try's connect lands in that moment decides which sentence it reads, and both name
+  // the crash, its exit code and its error line. At aea8f536 a connect that landed there read only
+  // "GET /health did not answer" once the guard's report came after the driver stopped looking;
+  // that must never be all it reads.
+  it("C-1: an API that listens and throws in the same turn (the Windows CI failure at aea8f536) is sent back with its crash and the error it printed, whichever moment the try saw", async () => {
+    const root = taskFolder({
+      "server.js":
+        'require("http").createServer(() => {}).listen(process.env.PORT);\nthrow new Error("config.json is missing");\n',
+    });
+    const w = await loopWorld({
+      diff: null,
+      replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
+      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
+    });
+    const task = await w.addTask("Write server.js", {
+      acceptance_criteria: ["GET /health answers 200"],
+    });
+    const r = await w.start(
+      w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
+      { budgetCapUsdMicro: 1_000_000 },
+    );
+    expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
+    const before = "it stopped before it listened (exit 1): Error: config.json is missing";
+    const after =
+      "it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing";
+    const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
+      (f) => f.description,
+    );
+    expect(found.length).toBeGreaterThan(0);
+    // Each review's finding is one of the two (the loop reviews more than once, and each review
+    // may land either way).
+    for (const f of new Set(found))
+      expect([`Tried node server.js: ${before}`, `Tried node server.js: ${after}`]).toContain(f);
+    // "See what was checked": the crash is the first problem, and the call it left unanswered
+    // follows it only when the try saw it listen.
+    const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
+    expect([
+      [`problem: ${before}`],
+      [`problem: ${after}`, "problem: GET /health did not answer"],
+    ]).toContainEqual(output.split("\n").filter((l) => l.startsWith("problem: ")));
+    await w.close();
+  }, 30_000);
+
+  // A server that listens and then crashes at once (an app that opens its port before it reads
+  // its config) was read as "GET /health did not answer", with no word of the crash: the try had
+  // seen the port open, and the route's empty answer was the first problem. Each fixture makes
+  // the moment certain: the crash comes with the try's own look at the port, or with the call.
+  it.each([
+    [
+      "as soon as something connects to its port",
+      'const server = require("http").createServer(() => {}).listen(process.env.PORT);\nserver.on("connection", () => {\n  throw new Error("config.json is missing");\n});\n',
+    ],
+    [
+      "on its first request",
+      'require("http")\n  .createServer(() => {\n    throw new Error("config.json is missing");\n  })\n  .listen(process.env.PORT);\n',
+    ],
+  ])(
+    "C-1: an API that listens and then crashes %s is sent back with the crash and the error it printed, not only a route that did not answer",
+    async (_when, server) => {
+      const root = taskFolder({ "server.js": server });
+      const w = await loopWorld({
+        diff: null,
+        replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
+        critic: { sandbox: processSandbox([]), hasCommand: async () => true },
+      });
+      const task = await w.addTask("Write server.js", {
+        acceptance_criteria: ["GET /health answers 200"],
+      });
+      const r = await w.start(
+        w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
+        { budgetCapUsdMicro: 1_000_000 },
+      );
+      expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
+      const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
+        (f) => f.description,
+      );
+      expect(found.length).toBeGreaterThan(0);
+      expect([...new Set(found)]).toEqual([
+        "Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing",
+      ]);
+      // "See what was checked": it listened, the call got no answer, and the crash is the problem
+      // named first.
+      const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
+      expect(output).toContain("; it listened\nGET /health (named in the brief) -> no answer (");
+      expect(output.split("\n").filter((l) => l.startsWith("problem: "))).toEqual([
+        "problem: it stopped after it listened, before it answered a call (exit 1): Error: config.json is missing",
+        "problem: GET /health did not answer",
+      ]);
+      await w.close();
+    },
+    30_000,
+  );
+
+  it("C-1: an API that answers one route and crashes on the next is sent back with the crash and the error it printed", async () => {
+    const root = taskFolder({
+      "server.js": [
+        'require("http")',
+        "  .createServer((req, res) => {",
+        '    if (req.url === "/health") return res.end("ok");',
+        '    throw new Error("members.json is missing");',
+        "  })",
+        "  .listen(process.env.PORT);",
+        "",
+      ].join("\n"),
+    });
+    const w = await loopWorld({
+      diff: null,
+      replies: [submitReply({ grade: 92 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
+      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
+    });
+    const task = await w.addTask("Write the members API", {
+      acceptance_criteria: ["GET /health answers 200", "GET /items lists the members"],
+    });
+    const r = await w.start(
+      w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })),
+      { budgetCapUsdMicro: 1_000_000 },
+    );
+    expect(r.reviews[0]).toMatchObject({ taskId: task.id, verdict: "revise" });
+    const found = (await w.store.finding.list({ task_id: task.id } as never)).map(
+      (f) => f.description,
+    );
+    expect(found.length).toBeGreaterThan(0);
+    expect([...new Set(found)]).toEqual([
+      "Tried node server.js: it stopped while it was being called (exit 1): Error: members.json is missing",
+    ]);
+    const output = (await verificationOfTask(w, task.id))?.tried[0]?.output ?? "";
+    expect(output).toContain("GET /health (named in the brief) -> 200 ");
+    expect(output.split("\n").filter((l) => l.startsWith("problem: "))).toEqual([
+      "problem: it stopped while it was being called (exit 1): Error: members.json is missing",
+      "problem: GET /items did not answer",
+    ]);
     await w.close();
   }, 30_000);
 
@@ -1185,6 +1325,31 @@ describe("verification: a command line tool, an API and a Python project are tri
     expect(v?.tried).toEqual([]);
     expect(v?.notChecked).toEqual([
       "node server.js was started, but it stopped before it listened (exit 1): Error: DATABASE_URL is not set; the brief says nothing about running it, so this is not held against the task",
+    ]);
+    await w.close();
+  }, 30_000);
+
+  it("C-1: a server file a task only edited, that listens and then crashes, is told with its crash and not held against the task", async () => {
+    // The same big app, but it opens its port before it reaches its database: the note names the
+    // crash, not only the route the try called.
+    const root = taskFolder({
+      "server.js":
+        'const server = require("http").createServer(() => {}).listen(process.env.PORT || 3000);\nserver.on("connection", () => {\n  throw new Error("DATABASE_URL is not set");\n});\n',
+    });
+    const w = await loopWorld({
+      diff: null,
+      replies: [submitReply({ grade: 90 }), closingReply()],
+      critic: { sandbox: processSandbox([]), hasCommand: async () => true },
+    });
+    const task = await w.addTask("Fix the typo in the log line of server.js", {
+      acceptance_criteria: ["The log line reads 'listening'"],
+    });
+    await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles: ["server.js"] })));
+    expect((await w.store.task.mustGet(task.id)).status).toBe("done");
+    const v = await verificationOfTask(w, task.id);
+    expect(v?.tried).toEqual([]);
+    expect(v?.notChecked).toEqual([
+      "node server.js was started, but it stopped after it listened, before it answered a call (exit 1): Error: DATABASE_URL is not set; the brief says nothing about running it, so this is not held against the task",
     ]);
     await w.close();
   }, 30_000);

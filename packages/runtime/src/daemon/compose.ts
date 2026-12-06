@@ -402,6 +402,7 @@ import {
   RepoSkills,
   RunSkillBook,
   resolveRunSkills,
+  resolveRunSkillsFor,
   SkillCatalog,
   SkillCopies,
   SkillLibrary,
@@ -3144,11 +3145,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       pricingTable: () => pricingTable,
       // A run's result names amounts in CHF (design §5 rule 7; live walk 2, B2).
       chfPerUsd,
-      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project and
-      // specialist; use_skill reads them from the book.
+      // skills-run (SK-1, ADR 0124): each run's skills, read fresh for its project once at its
+      // start (both specialists' sets when another one now runs the task: amendment "one read
+      // per run"); use_skill reads them from the book.
       skills: {
         forRun: async (input) =>
-          resolveRunSkills(
+          resolveRunSkillsFor(
             input.projectId
               ? await skillCatalog
                   .forProject(input.projectId)
@@ -3529,6 +3531,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           config: (r.config ?? {}) as Record<string, unknown>,
           source_url: r.source_url ?? null,
         })),
+    // W8j-win-skfindred: a project's read the skills list stopped waiting for has ended: the
+    // panel that said "still being read" looks again (`extension.changed`).
+    readDone: (p) =>
+      events.emit("extension", { type: "skills.read", extensionId: `repo:${p.id}`, name: p.name }),
   });
   // skills-find (SK-16..SK-23; ADR 0124 amendment 2026-12-05): the person's trusted sources
   // (skill-sources.json in the data folder), their reader on the daemon's git (a shallow copy per

@@ -137,6 +137,7 @@ import {
   parseDaemonEvent,
   readSseStream,
   SseParser,
+  type StreamSubscription,
   subscribeDaemonEvents,
   subscribeSessionEvents,
 } from "../src/api/sse.ts";
@@ -621,16 +622,11 @@ describe("the UI client against the real daemon", () => {
     const started = await client.startSession({ agentId, projectId, trigger: "manual" });
     expect(["started", "queued"]).toContain(started.result);
     // Leave nothing running or waiting for the next case: a queued start now runs as soon as
-    // the session before it ends (no scheduler tick needed), so wait until it has run.
-    await eventually(
-      async () =>
-        !rt.scheduler.isActive(agentId) && rt.scheduler.pendingStarts(agentId).length === 0,
-      "the agent to be free",
-      async () =>
-        `active ${rt.scheduler.isActive(agentId)}, ${rt.scheduler.pendingStarts(agentId).length} waiting`,
-      10_000,
-    );
-  });
+    // the session before it ends (no scheduler tick needed), so wait until it has run. The wait
+    // is for that state, however long the Start works (`untilAgentFree`): this Start also runs
+    // the ready tasks earlier cases left, which took up to 17.5 s on the Windows runner.
+    await untilAgentFree(rt, client);
+  }, 120_000);
 
   it("start check: what runs and what follows, why nothing would, the default budget, the month left (design §3.6)", async () => {
     const project = await client.createProject({ name: "Chain", goal: "Steps in order" });
@@ -2164,6 +2160,78 @@ async function eventually(
 }
 
 /**
+ * Desktop app run 47484019808 (windows-latest, on 38a13a69): "stop on a session nothing runs"
+ * waited for its Start to end with `eventually`'s fixed 2000 polls (about 13 s on that runner).
+ * That Start also runs the ready tasks earlier cases left, eight runs and about 150 git
+ * processes: the case took up to 17.5 s on the Windows runner (104 Desktop app runs, median
+ * 9.5 s), under 1 s on Linux. On that run the wait gave up at 13.4 s while the session still
+ * worked, and the session ran on into the next case. A wait for the agent to be free is a wait
+ * for a state, not for a speed: it goes on while the agent's work moves and fails only when
+ * nothing moved for this long, the longest quiet spell a stuck session is allowed.
+ */
+const AGENT_NO_PROGRESS_MS = 45_000;
+/** With `endWhatRuns`' own 20 s, below the 120 s a case that waits here gives itself. */
+const AGENT_FREE_LIMIT_MS = 90_000;
+
+/**
+ * Waits in real time until the agent is free: no session of it runs and no start of it waits
+ * (the scheduler's own state). Progress is what the person could see move: the agent's open
+ * sessions (status, steps, spend, current task, status words, log length) and its waiting
+ * starts. It fails when nothing moved for `AGENT_NO_PROGRESS_MS` or it waited past
+ * `AGENT_FREE_LIMIT_MS`; then it first ends what runs (`endWhatRuns`), so nothing of it reaches
+ * the next case, and says what it saw last.
+ */
+async function untilAgentFree(rt: RuntimeApp, client: DaemonClient): Promise<void> {
+  const agentId = rt.agent.id;
+  const free = () =>
+    !rt.scheduler.isActive(agentId) && rt.scheduler.pendingStarts(agentId).length === 0;
+  const seen = async () => {
+    const open = (await client.sessions({ agentId })).filter((s) =>
+      ["planned", "running", "paused"].includes(s.status),
+    );
+    const sessions = await Promise.all(
+      open.map(async (s) => ({
+        id: s.id,
+        status: s.status,
+        steps: s.steps,
+        spent: s.spent,
+        task: s.currentTask?.title ?? null,
+        statusText: s.statusText ?? null,
+        events: (await client.sessionEvents(s.id)).length,
+      })),
+    );
+    return JSON.stringify({
+      active: rt.scheduler.isActive(agentId),
+      waiting: rt.scheduler.pendingStarts(agentId).length,
+      sessions,
+    });
+  };
+  const started = Date.now();
+  let last = "";
+  let movedAt = started;
+  for (;;) {
+    if (free()) return;
+    const at = await seen();
+    const now = Date.now();
+    if (at !== last) {
+      last = at;
+      movedAt = now;
+    }
+    const why =
+      now - movedAt > AGENT_NO_PROGRESS_MS
+        ? `nothing moved for ${Math.round((now - movedAt) / 1000)} s`
+        : now - started > AGENT_FREE_LIMIT_MS
+          ? `still working after ${Math.round((now - started) / 1000)} s`
+          : null;
+    if (why) {
+      await endWhatRuns(rt, client);
+      throw new Error(`timed out waiting for the agent to be free (${why}; ended what ran): ${at}`);
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+/**
  * w8h-start-tests (W8f-left-35): holds the first Messages API call until `release()`, so a case
  * can press Start through POST /sessions while that call (a planning call) is at the API and its
  * answer (a refused key) is not known yet. `reached` resolves when the call arrives.
@@ -3112,6 +3180,8 @@ async function composeWithRolePlayer(
   criticCalls: ModelRequest[];
   /** The specialists' calls (merged-copy: what a run saw of its folder, tool results included). */
   specialistCalls: ModelRequest[];
+  /** The daemon's app, for a case that opens its event stream (`daemonEventSource`). */
+  app: ReturnType<typeof createDaemonApp>["app"];
 }> {
   const home = mkdtempSync(join(tmpdir(), "fr-ui-real-needs-me-"));
   const bench = benchOptionsFromEnv(
@@ -3164,7 +3234,7 @@ async function composeWithRolePlayer(
     },
     (input, init) => Promise.resolve(app.request(input, init)),
   );
-  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls };
+  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls, app };
 }
 
 /** A PNG of one pixel: what a try's screenshot file holds here. */
@@ -11205,16 +11275,18 @@ describe("the UI client against the real daemon: the plan card's figure is the S
           guess.get(t.key ?? "") ?? 0,
         );
       }
-      // Nothing is left running for the next case.
+      // Nothing is left running for the next case: Stop now on the session Approve and start
+      // began, in any status a session that has not ended has (as `endWhatRuns`), then a wait for
+      // the agent to be free. W8j-sg-planfigrace: the answer returns once the scheduler took the
+      // start, and the run writes its row only after it read what the session may use (since
+      // skills-run, the project's skill claims too), first as 'planned'. This read saw 'planned',
+      // so a loop that stopped only 'running' stopped nothing and the case waited for the
+      // session's whole run (30.8 s on Linux, 31 to 35 s on the Windows runner) inside
+      // `eventually`'s 6000 fixed polls (with a `git` that takes 0.12 s: 33.9 s, 5523 of them).
       for (const s of await client.sessions({ projectId: project.id }))
-        if (s.status === "running") await client.stopSession(s.id).catch(() => undefined);
-      await eventually(
-        async () =>
-          (await client.sessions({ projectId: project.id })).every((s) => s.status !== "running"),
-        "the session Approve and start began to end",
-        async () => (await client.sessions({ projectId: project.id })).map((s) => s.status).join(),
-        30_000,
-      );
+        if (["planned", "running", "paused"].includes(s.status))
+          await client.stopSession(s.id).catch(() => undefined);
+      await untilAgentFree(rt, client);
     } finally {
       await rt.close();
     }
@@ -47742,7 +47814,7 @@ describe("the UI client against the real daemon: a project's repository skills (
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-"));
-    for (const name of ["skilled", "skilled-run", "skilled-kept"]) {
+    for (const name of ["skilled", "skilled-run", "skilled-kept", "skilled-slow"]) {
       const bare = join(dir, `${name}.git`);
       bares[name] = bare;
       await run(["git", "init", "--bare", "-b", "main", bare]);
@@ -47816,6 +47888,104 @@ describe("the UI client against the real daemon: a project's repository skills (
         "release-notes",
       ]);
     } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  /**
+   * W8j-win-skfindred: GET /skills waits at most 3 s for each project's read of its repository
+   * (LIST_WAIT_MS). Before, a project whose first read took longer was left out of the answer
+   * with nothing said: the panel listed none of its skills and, with no other skill, said "No
+   * skills yet", and nothing made the panel look again when the read ended. Now the answer
+   * names the project in `reading`, with the line the panel shows, and the daemon sends an
+   * `extension.changed` frame when the read ends; the next GET lists the project's skills. The
+   * project's read is held on the host's answer for its repository (the first step of the
+   * read), released by the case: the wait is on the read's own state, never on a clock.
+   */
+  it("a project whose first read outlasts the list's wait is in 'reading' with the panel's line, the stream says when its read ends, and the next GET lists its skills", async () => {
+    const held = new MemoryGitHost("alice");
+    await held.createRepo({
+      owner: "o",
+      name: "skilled-slow",
+      private: true,
+      cloneUrl: bares["skilled-slow"] ?? "",
+    });
+    let gate: Promise<void> | null = null;
+    let release = () => {};
+    const getRepo = held.getRepo.bind(held);
+    held.getRepo = async (ref) => {
+      if (gate) await gate;
+      return getRepo(ref);
+    };
+    const { rt, client, app } = await composeWithRolePlayer({}, { gitHost: held });
+    const frames: { type: string; id: string; name: string }[] = [];
+    let sub: StreamSubscription | null = null;
+    try {
+      const project = await client.createProject({
+        name: "Slow skills",
+        goal: "Release notes",
+        repos: ["o/skilled-slow"],
+      });
+      const me = await client.me();
+      sub = subscribeDaemonEvents(
+        client,
+        me.id,
+        {
+          onEvent: (ev) => {
+            if (ev.event === "extension.changed") frames.push(ev.data);
+          },
+        },
+        // Polling would hide what the stream sends.
+        { eventSource: daemonEventSource(app), pollIntervalMs: 600_000 },
+      );
+      const open = sub;
+      await eventually(
+        async () => open.mode === "sse",
+        "the stream to open (10 s)",
+        undefined,
+        10_000,
+      );
+      gate = new Promise<void>((r) => {
+        release = r;
+      });
+
+      const first = await client.skills();
+      expect(first.reading).toEqual([
+        {
+          projectId: project.id,
+          projectName: "Slow skills",
+          line: "This project's skills are still being read from its repository; the next look at this list shows them.",
+        },
+      ]);
+      expect(first.skills.filter((s) => s.projectId === project.id)).toEqual([]);
+      expect(frames).toEqual([]);
+
+      gate = null;
+      release();
+      await eventually(
+        async () => frames.some((f) => f.id === `repo:${project.id}`),
+        "the stream to say the project's read ended (60 s)",
+        async () => JSON.stringify(frames),
+        60_000,
+      );
+      expect(frames.filter((f) => f.id === `repo:${project.id}`)).toEqual([
+        { type: "skills.read", id: `repo:${project.id}`, name: "Slow skills" },
+      ]);
+      const next = await client.skills();
+      expect(next.reading).toEqual([]);
+      expect(next.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
+        "release-notes",
+      ]);
+      expect(next.skills.find((s) => s.projectId === project.id)).toMatchObject({
+        key: `repo:${project.id}:release-notes`,
+        problem: null,
+        enabled: true,
+      });
+    } finally {
+      gate = null;
+      release();
+      sub?.close();
       await settleSessions(rt);
       await rt.close();
     }

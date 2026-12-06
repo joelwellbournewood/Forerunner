@@ -47,6 +47,13 @@ Problems and their status, released or not, are tracked in
   which it read. A skill grants no tool, path, domain, secret, budget or autonomy. Chat,
   planning, the task check, the critic and task runs on the cloud runner use no skill yet
   (U-099, ADR 0124).
+- **Find skills** in Extensions → Skills: search the sources you trust (Anthropic's skills to
+  start, or a GitHub repository, a git address or a folder you add) and fetch a skill with one
+  press for the projects and agents you choose. Its scripts run only where a task may run
+  commands (in the sandbox on an API key, or on a Claude subscription with host commands switched
+  on), and its copy is never committed or pushed. Updates → Check for updates lists a newer
+  version under Skill updates with Update. Your GitHub token goes only to the GitHub you set up
+  (U-099, ADR 0124).
 
 ### Changed
 
@@ -65,6 +72,10 @@ Problems and their status, released or not, are tracked in
 
 ### Fixed
 
+- A server a task made that opens its port and then crashes (it fails to read its config, say)
+  is sent back with its crash and the error it printed, not as "GET /health did not answer"; a
+  server that never listens is no longer sent back for "it stopped before it listened (exit
+  SIGKILL)", a stop the try made itself (U-100).
 - On Windows, the app no longer waits for a background service that has stopped, believing it
   slow, instead of starting it (U-065). Commits in a project's folder work on a computer
   where git knows neither your name nor your address; they are made as "Forerunner" unless

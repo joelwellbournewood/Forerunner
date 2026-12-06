@@ -102,7 +102,10 @@ with their milestone.
   human's PAT and both write under one login. `githost-feedback.test.ts` proves paging,
   `since`, the reviews and review-comments mapping and the mark against the fake host and the
   memory host; `github.test.ts` the mark on the stub.
-- `GitOps` (`git.ts`) runs local git with argv arrays: clone, fetch, branch, commit, rebase onto
+- `GitOps` (`git.ts`) runs local git with argv arrays: clone (`{depth, branch, noCheckout}`;
+  `noCheckout` leaves the work tree empty for a reader that writes the files itself, as the skill
+  sources' reader does, since a checkout on Windows refuses a whole tree that holds one name like
+  `what?.md`: W8j-win-skfindred), fetch, branch, commit, rebase onto
   the base before a PR (conflicts are reported by file and the rebase aborted, leaving the tree
   clean), push with `--force-with-lease` only when asked and never on the default branch,
   `isAncestor(base, of)` (has the base moved past the branch; any git failure throws rather

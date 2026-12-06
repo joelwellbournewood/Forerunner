@@ -38,7 +38,7 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 ## Current version
 
 - Released: **1.0.4** (2026-10-30), with U-013 to U-017.
-- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088 and U-099 are open; U-036 is
+- Next release: not scheduled. U-012, U-018 to U-035, U-037 to U-088, U-099 and U-100 are open; U-036 is
   won't fix. U-089 to U-098 are already named in commits and plans (U-089 to U-096 by run C,
   `docs/status/handoff/NEXT-SESSION.md`); their entries are not written here yet.
 
@@ -118,7 +118,8 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 | U-086 | 2026-11-01, owner (test build) | A failed run cannot be looked into in the app: the session's Raw output has only the session's own events, and a run that ended with an empty reply reads "completed". The owner had to export the audit log to see what the coder did. | Each run keeps its steps (model calls with their stop reason, tool calls with allowed or refused, the final reply) under its task; a run that ends with no report and no change says so in words. | open |
 | U-087 | 2026-11-01, owner (test build) | Every session opens a new docs status pull request (#1, #2, #3 after three sessions), so they pile up. | One standing status pull request that each session updates until it is merged. | open |
 | U-088 | 2026-11-01, owner (test build) | Firefox blocks the test build's download: "contains malware". | The installer's stop-Forerunner step no longer runs a hidden PowerShell command with `-ExecutionPolicy Bypass` that force-ends processes (a pattern scanners take for malware); the installers are code-signed (the owner's decision: a certificate or a signing service costs money). Until then: check the download's SHA-256 against the artifact's digest on the run page before allowing it. | open |
-| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Chat, planning, the task check, the critic and task runs on the cloud runner load none yet. The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-099 | 2026-11-30, owner (D10) | Your agents use no skills: no run loads one, a skill in a project's own repository (`.claude/skills/`) is never read, and the Skills group on the Extensions page lists none of them; nor can you find or fetch a skill from elsewhere. | Every task run on this computer lists the skills switched on for its project and its agent and reads them with Forerunner's own `use_skill`, on a Claude subscription and on an API key alike; a skill on the project's default branch is on for every agent of that project at once; Extensions lists it under its project with where it is used, **Use in** and its switch; the session log says which skills a run had and which it read (ADR 0124). Extensions → Skills → **Find skills** searches the sources you trust (Anthropic's skills to start) and fetches a skill with one press into the projects and agents you choose; a run gets a copy of its skills' scripts only where it may run commands, never committed or pushed; **Check for updates** lists a newer version under Skill updates with **Update** (ADR 0124, amendment 2026-12-05). Chat, planning, the task check, the critic and task runs on the cloud runner load none yet. The skills commits and tests say U-089, a number already used (see the entry). | open (fix committed; fixed once CI is green and the owner has tried it) |
+| U-100 | 2026-12-05, Windows CI at aea8f536 | A server a task made that opens its port and then crashes (it fails to read its config, say) can come back as "Tried node server.js: GET /health did not answer", with no word of the crash; a server that never listens is sent back for "it stopped before it listened (exit SIGKILL)", a stop the try made itself. | A stop after it listened is the finding, with its exit code and the error it printed; a server the try stopped after 15 s "did not listen on a port within 15 s"; one that ends with exit 0 at once "ended (exit 0) without listening on a port" (ADR 0110). | open (fix committed; fixed once CI is green and the owner has tried it) |
 
 ### U-012 The Windows installed-app check cannot make a folder read-only
 
@@ -332,11 +333,74 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   it and nothing appears in the Inbox; Cancel adds nothing.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
+### U-100 A server that listens and then crashes was told as a route that did not answer
+
+- **Found:** 2026-12-05, by CI: on Windows at aea8f536 the case "C-1: an API that crashes when it
+  starts is sent back with the error it printed" read two findings, and "it stopped before it
+  listened (exit 1): Error: config.json is missing" was not one of them. Its
+  server.js called `listen(process.env.PORT)` and then threw in the same turn.
+- **Cause:** the try's driver (`SERVER_DRIVER`, `loop/try-run.ts`) decides a server listened when
+  one connect to its port succeeds, every 150 ms. A server that opens its port and then crashes
+  at once is seen either way, by when that connect lands. When it landed in between, the calls
+  got no answer and the first problem, the one the finding names, was "GET /health did not
+  answer"; the crash was only a later line, or not even that when the guard ended late: the
+  guard reports the server's stop and only then ends (on Windows after a `taskkill`), and the
+  driver read the report when the guard had ended, 100 ms after the calls, so it could miss the
+  stop. That this is what happened on Windows is inferred, not measured there (no Windows
+  machine was at hand): the run read two findings, neither the stop, in 1466 ms for both
+  reviews, so its calls failed at once rather than after their 5 s, which leaves a connect that
+  landed in between; and on Linux the driver at aea8f536 reads just that for this fixture once a
+  dying server keeps its port open 300 ms and the guard's end is delayed 500 ms (10 of 10 tries
+  read only "GET /health did not answer"; with the guard's delay alone, 10 of 10 read "it
+  stopped before it listened"). On Linux the moment is about a millisecond and the connects
+  never landed in it (0 of 300 runs under load); a crash 100 ms after listening was seen as
+  listening in 13 of 60 runs, and with the guard's end delayed by 500 ms the driver at aea8f536
+  lost the stop in 20 of 20. In the same function: a server the try stopped after its 15 s read
+  "it stopped before it listened (exit SIGKILL)" (exit 1 on Windows), a problem that sent the
+  task back for a stop the try made, and a file that ends at once with exit 0 read "did not
+  listen on a port within 15 s".
+- **Fix:** the driver reads the guard's report as soon as it is written and, after a call that
+  got no answer, waits up to 2 s for it (`SERVER_STOP_MS`). A stop after it listened is the
+  first problem, with its exit code and error line: "it stopped after it listened, before it
+  answered a call (exit 1): Error: config.json is missing", or "it stopped while it was being
+  called" once a call was answered; the unanswered calls follow it, and the note on a server
+  nobody asked to run names it too. A server that throws in the same turn as it listens, as the
+  CI case did, is open only while it dies, so which of the two stops it reads still depends on
+  when the connect lands: "it stopped before it listened (exit 1): Error: config.json is
+  missing" or "it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing"; both name the crash and its error line. The try's own stop is no exit
+  of the server's: it reads "did not listen on a port within 15 s", not held against the task;
+  an exit 0 without listening reads "it ended (exit 0) without listening on a port".
+- **Tests:** `runtime/test/verification.test.ts`: servers that listen and then crash at a
+  certain moment (on the try's connect, on the first request, on the second route, and one
+  nobody asked to run) read the crash in the finding and in "See what was checked"; all four
+  failed before the fix. The "crashes when it starts" case now throws before it listens, as it
+  says, and the CI failure's own fixture (listen, then throw in the same turn) has a case of its
+  own that accepts either stop, each ending "(exit 1): Error: config.json is missing", and
+  nothing else, so a finding of an unanswered call alone fails it: it passed 20 runs in a row,
+  and with the driver at aea8f536 under the delays above it failed 3 of 3 runs on the finding
+  "Tried node server.js: GET /health did not answer", a finding without the stop, as the CI
+  case's two findings were. `runtime/test/try-run.test.ts`: a server that never listens and one
+  that ends with exit 0; both failed before the fix. The check below's own server.js, run
+  through the try 10 times, read "it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing" then "GET /health did not answer" each time (and 5 of 5 under the
+  delays above).
+- **Check in the app:** give a task a server.js that listens and crashes on its first request,
+  `require("http").createServer(() => { throw new Error("config.json is missing"); }).listen(process.env.PORT);`,
+  with "GET /health answers 200" as a criterion: the task is sent back and its finding reads
+  "Tried node server.js: it stopped after it listened, before it answered a call (exit 1): Error:
+  config.json is missing"; **See what was checked** shows that it listened, the call to GET
+  /health with no answer, the error it printed, and the crash as the first problem with "GET
+  /health did not answer" under it. (A server.js that throws in the same turn as it listens is
+  not this check: it may read "it stopped before it listened (exit 1): …" instead.)
+- **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
+
 ### U-099 Your agents use the skills you switch on, per project and per agent
 
 - **Found:** 2026-11-30, the owner's decision D10 (ADR 0124): "Of course, agents should be able
-  to use skills, and they should be able to use them as we decide and declare." Its addendum
-  asks to "implement them per project and per agent".
+  to use skills, and they should be able to use them as we decide and declare." Its addendum:
+  "we should be able to easily fetch and search for trusted skills and implement them per
+  project and per agent".
 - **Its number:** the fix's commits, its test names, the bench journey and the maintainer docs
   that quote those names say U-089. U-089 was already taken by a task larger than one session
   (the owner's D4, ADR 0115; run C's numbers in `docs/status/handoff/NEXT-SESSION.md`), whose
@@ -344,17 +408,23 @@ stands. Each entry says what you see first, then the cause and the fix for maint
 - **Cause:** the Extensions page had a Skills group and the data model a `skill` kind, but no run
   loaded a skill. The Claude Agent SDK was started with `settingSources: []` and no skill option
   (`agent/sdk.ts`, `provider/claude-code.ts`), the loop driver had no skill tool, no code read a
-  project's `.claude/skills/`, and neither the run token nor the brief had a skills field.
+  project's `.claude/skills/`, and neither the run token nor the brief had a skills field. There
+  was no list of trusted sources, no search and no way to fetch a skill.
 - **Fix (ADR 0124, `packages/runtime/src/skills/`):** one mechanism on both billing paths, for
   the task runs of the Forerunner on this computer.
-  - A project's own skills, `.claude/skills/<name>/SKILL.md` on its default branch, are on for
-    every agent of that project at once. They are read from this computer's copy of the
-    repository after one fetch of the default branch, never from a task branch or a pull
-    request. With GitHub out of reach the copy's last fetch is read, but only once Forerunner
-    has reached GitHub since it started: right after a restart with GitHub out of reach, the
-    Extensions page lists none of the project's skills and its runs have none, and nothing says
-    why. A project linked to a folder reads the folder's own `.claude/skills` as it is on disk
-    (whatever branch is checked out there, uncommitted changes included).
+  - A project's own skills, `.claude/skills/<name>/SKILL.md` on its default branch, are on for every
+    agent of that project at once. They are read from this computer's copy of the repository after
+    one fetch of the default branch, never from a task branch or a pull request. Each project's copy
+    is fetched with that project's own credential, and the Skills list waits at most 3 seconds for
+    one project before it shows that project's last read (`skills/repo.ts`; `LIST_WAIT_MS` in
+    `skills/resolve.ts`). With GitHub out of reach the last list read is kept, also across a
+    restart: the row says "From this project's repository, read <day month hh:mm>; it cannot be read
+    now" and runs use the skills as they were read then. A skill whose files this computer does not
+    keep says "Its files are not on this computer, and this project's repository cannot be read
+    now." and cannot be switched on, and a run that would have had it says "<name> is not in this
+    run: this project's repository cannot be read now, and this computer does not keep its files." A
+    project linked to a folder reads the folder's own `.claude/skills` as it is on disk (whatever
+    branch is checked out there, uncommitted changes included).
   - The switch and **Use in** are kept in the project's settings by your Forerunner: on a
     project you share with someone, they change only your own runs.
   - A task run's skills are read fresh at its start: switched on, **Use in** covering its project
@@ -381,21 +451,56 @@ stands. Each entry says what you see first, then the cause and the fix for maint
     looks like it holds a key is left out of the skill, and the skill's row on the Extensions
     page names it.
   - Extensions: `GET /skills`, `PUT /skills/:key/uses` and `POST /skills/:key/toggle`; the Skills
-    group lists a project's skills under the project with where each comes from (the default
-    branch's commit Forerunner last read), "Used in", a **Use in** editor and the switch, and the
-    header's count includes them. The editor also offers the project manager, the chat and the
-    critic, and "every agent" includes them, but they load no skill yet. A skill that cannot be
-    used (its row says why) is still counted in the header, and its disabled switch still reads
-    **On**.
-  - The session log says which skills a run had and each one it read; a skill left out of a run
-    and a read the hooks refuse are lines in the log too (the ADR's amendment of 2026-12-05). The
-    Run row keeps each skill with its version, and every estimate prices the listing.
-  - The injection suite has a `skill` channel.
-- **Not in this fix:** skills fetched from elsewhere and a skill's own scripts (the skills-find
-  area); skills for chat, planning, the task check and the critic (the skills-agents area), which
-  load none until then. Task runs on the cloud runner load none either: its task executor is
-  built without the skills port (`services/cloud-runner/src/runner.ts`), so their briefs say
-  "none" and the session log has no skills line.
+    group lists a project's skills under the project with where each comes from and when
+    Forerunner last read the list ("From this project's repository, read 5 December 14:02"; the
+    commit is named only in the run's log line), "Used in", a **Use in** editor and the switch,
+    and the header's count includes them. The editor also offers the project manager, the chat
+    and the critic, and "every agent" includes them, but they load no skill yet. A skill that
+    cannot be used (its row says why) has no switch, is not counted in the header, and
+    `POST /skills/:key/toggle` refuses to switch it on.
+  - A skill whose stored name was changed to one a skill cannot have stops its task before it
+    starts, and the task and its Inbox card say which skill and what to do ("remove it in
+    Extensions, then press Try again").
+  - The session log says which skills a run had, each place once ("Skills for this run, from
+    this project's repository at 1a2b3c4: release-notes; from anthropics/skills at c0ffee1:
+    pdf."), and each one it read; a skill left out of a run and a read the hooks refuse are lines
+    in the log too (the ADR's amendment of 2026-12-05). The Run row keeps each skill with its
+    version, and every estimate prices the listing.
+  - **Find skills** (ADR 0124, amendment 2026-12-05; `skills/fetch.ts`, `skills/source-git.ts`,
+    `apps/ui/src/pages/FindSkillsDialog.tsx`): Extensions → Skills → **Find skills** lists the
+    sources you trust, starting with `anthropics/skills`; **Add a source** takes a GitHub
+    repository as owner/name, an https git address or a folder on this computer. A source is read
+    when it is added, on **Check for updates**, and at a search when its last read is more than
+    an hour old or there is none; opening the dialog reads nothing. The search runs in the app
+    and asks no model. **Fetch** stores the skill in one press, switched on, for the projects and
+    agents ticked under **Use in**, with no Inbox card; its row says "From <source>, version <7
+    characters>" and "Used in: <project>: <agent>". A skill with a file that looks like it holds
+    a key, a name a skill cannot have, or a folder over the size limits is refused with the
+    reason; files whose names Windows cannot hold are left out on every computer and the row
+    names them; a skill with a name already taken offers **Replace the one from <source>**, which
+    keeps where it is used. The GitHub token goes only to the GitHub host it belongs to, never
+    from a GitHub Enterprise or stand-in install to github.com. A GitHub skill folder address in
+    Extensions' **Add** URL field is refused with a pointer to Find skills.
+  - A skill's scripts (`skills/copy-in.ts`): a run's skills are copied into `.forerunner-skills`
+    in its working folder only where it may run commands: on an API key in its worktree with the
+    sandbox and `run_command`, and on a subscription only while host commands are on
+    (`FORERUNNER_SDK_HOST_COMMANDS=1`, off by default), where Claude Code's shell runs them on
+    this computer. `use_skill` says where the copy is or that the scripts cannot run here. Every
+    file is a copy, never a link; git never sees the folder (`.git/info/exclude`), a push that
+    carries it is refused (`NEVER_PUSHED`), and it is removed when the run ends, or at the next
+    start after a crash.
+  - Updates: **Check for updates** reads every source again, and **Skill updates** on the
+    Updates page lists each fetched skill whose files changed at its source, with the changed
+    files and **Update**, which keeps where it is used ("pdf is now version <7 characters>; a
+    run already going keeps the version it started with."). **Remove** on a fetched skill's row
+    takes it from every later run; its stored versions are deleted at the next start.
+  - The injection suite has a `skill` channel, with a case for a fetched skill's script.
+- **Not in this fix:** skills for chat, planning, the task check and the critic (the
+  skills-agents area), which load none until then. Task runs on the cloud runner load none
+  either: its task executor is built without the skills port
+  (`services/cloud-runner/src/runner.ts`), so their briefs say "none" and the session log has no
+  skills line. Deleting a stored version that Windows holds open is retried at a later start,
+  but no test holds a file open on Windows.
 - **Tests:** one case per billing path in `packages/runtime/test/skills-run.test.ts`, each
   asserting that the coder lists a and b, the writer c and a run in another project none, and
   that `use_skill` returns the skill's SKILL.md: "a task run on an API key lists exactly its
@@ -412,21 +517,35 @@ stands. Each entry says what you see first, then the cause and the fix for maint
   the run's and when it is switched off while the run waits, a skill switched on while the
   session runs); `apps/ui/test/two-installs.test.ts` (a shared project's skill: one person's
   switch changes only their own runs); `evals/test/injection.test.ts` (the `skill` channel);
-  `testenv/test/bench-role-player.test.ts`; and the bench journey
-  `scripts/bench/journeys/skills.cjs` (steps 1 to 5 below, except step 4's run by another agent;
-  it ticks Coder again after pressing the switch instead of before). No test covers the cloud
-  runner. Steps 6 and 7 are not walked on the bench; the refused read in step 7 is checked only
-  by `real-daemon.test.ts`, which holds the coder's first model call while it switches the skill
-  off.
+  `testenv/test/bench-role-player.test.ts`. Finding and fetching: `skills-sources.test.ts`
+  (sources, search, refresh, a source out of reach, Fetch and its refusals, Replace, the names
+  Windows cannot hold, Skill updates, Update and Remove, the token's host, no model request),
+  `skills-copy-in.test.ts` (the copy on an API key and in the sandbox, removed and never
+  committed; the subscription's default line; the host-commands copy; the crash sweep),
+  `skills-find-repo.test.ts` (each project's own credential, a slow project, one fetch, one
+  memo per project), `skills-find-restart.test.ts` (a restart with GitHub down, the row's read
+  time, the grouped run line, a tampered name) in `packages/runtime/test`;
+  `packages/capabilities/test/git.test.ts` (a push carrying `.forerunner-skills` is refused);
+  `apps/ui/test/extensions.test.tsx` (the Find skills dialog, the URL refusal, a fetched row's
+  source and version, a skill that cannot be used); `apps/ui/test/updates.test.tsx` (Skill
+  updates); `apps/ui/test/real-daemon.test.ts` (every new route through the UI's client); and
+  `sandbox.integration.test.ts` "skills-find, SK-8", which runs only where a container engine
+  is (CI's Linux job). The bench journey `scripts/bench/journeys/skills.cjs` walks steps 1 to 5
+  below (except step 4's run by another agent; it ticks Coder again after pressing the switch
+  instead of before) and steps 8 to 12 with a skill source in a folder on the bench computer
+  instead of `anthropics/skills`. No test covers the cloud runner. Steps 6 and 7 are not walked
+  on the bench; the refused read in step 7 is checked only by `real-daemon.test.ts`, which holds
+  the coder's first model call while it switches the skill off.
 - **Check in the app:**
   1. Put `.claude/skills/release-notes/SKILL.md` (with `name: release-notes` and a
      `description` in its frontmatter) on the default branch of a project's repository.
   2. More → Extensions: under the project's name, "release-notes", "From this project's
-     repository, at <the first 7 characters of the default branch's latest commit>" (it changes
-     with every merge), **On**, "Used in: <project>: every agent".
+     repository, read <day month hh:mm>" (when Forerunner last read the list), **On**, "Used
+     in: <project>: every agent".
   3. Add a task about the release notes and start a session: the session log says "Skills for
-     this run: release-notes (this project's repository, <the same 7 characters>)." and, if the
-     agent reads it (the model decides), "Read the release-notes skill."
+     this run, from this project's repository at <the first 7 characters of the default
+     branch's latest commit>: release-notes." and, if the agent reads it (the model decides),
+     "Read the release-notes skill."
   4. **Use in** → untick Coder → **Save**: the row says "Used in: <project>: every agent but
      Coder"; the coder's next run names no skill, and a task another agent runs still lists it.
      Then **Use in** → tick Coder → **Save**: the row says "every agent" again.
@@ -441,6 +560,20 @@ stands. Each entry says what you see first, then the cause and the fix for maint
      "release-notes was switched off while this task ran, so it could not be read." in the
      session log; that moment cannot be timed by hand, so the line is checked by the test
      above, not here.
+  8. Extensions → Skills → **Find skills**: under "Sources you trust", "anthropics/skills" with
+     "Not read yet." or when it was last read.
+  9. Type "pdf" in **Search every source** and press **Search**: "pdf", "from
+     anthropics/skills", what it does and its license.
+  10. Under **Use in**, untick **All projects**, tick Invoices, tick only **Coder**, and press
+      **Fetch** on pdf: it says **Fetched**. **Close**: the Skills group has "pdf", "From
+      anthropics/skills, version <7 characters>", **On**, "Used in: Invoices: Coder".
+  11. In Invoices, add a task for the coder that fills a PDF form and one for the writer, and
+      start a session: the coder's run says "Skills for this run, from anthropics/skills at
+      <the same 7 characters>: pdf." and the writer's run lists no skill.
+  12. Once `anthropics/skills` has a newer commit that changes pdf: Updates → **Check for
+      updates**: **Skill updates** lists pdf with its installed and available versions and the
+      files that changed. **Update**: "pdf is now version <7 characters>; a run already going
+      keeps the version it started with." and the pdf row in Extensions says the new version.
 - **Status:** open (fix committed; fixed once CI is green and the owner has tried it).
 
 ### U-088 Browsers flag the test installer as malware

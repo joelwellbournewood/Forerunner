@@ -4646,7 +4646,14 @@ header then leaves its `v<version>` out, so the version is said once. The page's
 repository skills with the extension rows (SK-6), and never one that cannot be used (skills-find,
 W8j-skrv-unusablecount): a skill with a problem has no switch (no `skill-toggle`; a skill added
 from elsewhere has no `extension-toggle`), only its problem sentence, and is counted as off, a
-skill added from elsewhere by its `GET /skills` view rather than its row's switch. The session page and the Home card's step list
+skill added from elsewhere by its `GET /skills` view rather than its row's switch. A project
+whose repository the daemon is still reading when `GET /skills` stops waiting (3 s; the view's
+`reading`) is shown under its name with the daemon's line (`skills-reading`: "This project's
+skills are still being read from its repository; the next look at this list shows them."), and
+"No skills yet" is not said while one is; the `extension.changed` frame the daemon sends when
+that read ends makes the page read `GET /skills` again (W8j-win-skfindred: before, such a
+project was left out with nothing said, and the page said "No skills yet" until it was opened
+again). The fake daemon's `skillsReading` (project ids) gives such an answer. The session page and the Home card's step list
 (`lib/session-steps.ts`, `currentFromLog`) take a `task.skill_read` event ("Read the
 release-notes skill.") as one of the task's steps, and a `task.skill_note` event (a read the
 hooks refused: "release-notes was switched off while this task ran, so it could not be read.";
@@ -4654,7 +4661,8 @@ a skill the run left out) too (skills-run fixup; before, the card said "was not 
 use skill"). Tests: `test/extensions.test.tsx` "Skills
 group (U-089, SK-6)" on the fake daemon's `/skills` routes (which use the runtime's
 `skills/uses.ts` and `skills/view.ts`), `test/real-daemon.test.ts` "a project's repository
-skills" and "skills-run fixup, SK: a skill read the run may not make is told in the session
+skills" (with "a project whose first read outlasts the list's wait": the host's answer held,
+the stream's frame awaited) and "skills-run fixup, SK: a skill read the run may not make is told in the session
 log" (the coder's first call held while `client.toggleSkill` switches the skill off or on, or
 planted to read a skill the run was not given) and `test/two-installs.test.ts` "skills-run,
 wave 8: skills".
@@ -4677,8 +4685,9 @@ source** (`skill-search`, `client.searchSkills`, `GET /skills/search`) lists res
 (`skill-result-license`, "Its SKILL.md names no license." when none) and **Fetch** (`skill-fetch`,
 `client.fetchSkill`, `POST /skills/fetch`), "Fetched" once it is here, or "Replace the one from
 <source>" (`skill-replace`) when the name is taken. The dialog opens with `client.skillSources`,
-which reads a source again when its copy is more than an hour old. A daemon refusal shows in the
-dialog in the daemon's words.
+which reads no source (each shows its last read, or "Not read yet."); a search reads a source
+again when its last read is more than an hour old. A daemon refusal shows in the dialog in the
+daemon's words.
 
 A fetched skill's extension row has **Remove** (`extension-remove`, then
 `extension-remove-confirm`): `client.removeSkill`, `DELETE /skills/:key`. Extensions' URL field

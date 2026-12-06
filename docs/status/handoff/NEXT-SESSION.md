@@ -15,6 +15,122 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-05 14:50 UTC (wave 8 W8h to W8j merged; skills parts 1 to 3 merged; paused before the 92% line; part 3 red on Windows)
+
+**Head: 77a583c1** (pushed; every commit signed and verified by GitHub; this note is committed on top). CI on e01c51ba (the split
+jobs) passed on Windows and Linux: check (ubuntu-latest) 15 of its 45 minutes, app tests
+(ubuntu-latest) 27 of 45, check (windows-latest) 10 of 60, unit tests 1 and 2 of 2 (windows-latest)
+18 and 26 of 60. **CI on 8b716ba4 (skills part 3) is red on Windows only**: `unit tests 1 of 2
+(windows-latest)` failed three cases that merge added (W8j-win-skfindred below, the first fix after the
+reset). Every other job passed: check (ubuntu-latest) 14 minutes, app tests (ubuntu-latest) 14, check
+(windows-latest) 12, unit tests 2 of 2 (windows-latest) 28; the SK-8 container case (a run's skill copy in
+the Docker sandbox) ran and passed in check (ubuntu-latest). The Desktop app run on 8b716ba4: both tauri
+builds and the Linux UI tests passed; the Windows UI job was still running at the stop. CI on 77a583c1
+(docs and ci.yml comments only) was running at the stop; it is expected to show the same Windows failure. Weekly usage reached 90% at 14:33 UTC, so the work stopped before the owner's 92% line (owner,
+1 Dec: "ok lets say 92%"); work continues after the reset on Sunday 2026-12-06 at 05:00 UTC (a continuation is scheduled
+for 05:10 UTC).
+
+**The real-model check (plan step F) is blocked.** The Anthropic key in the environment
+(`FORERUNNER_ANTHROPIC_API_KEY`) has been refused by api.anthropic.com with 401 authentication_error
+since 4 Dec at about 21:50 UTC, when the early check stopped at its first call, and at every
+check-in since. Step F, and the early real-model check the owner approved ("yes check.",
+at most USD 2.00, no new step after USD 1.70, the app's monthly cap at CHF 1.60, the stand-in GitHub
+only), wait for a working key. Test it with the status-only check (prints the HTTP status, never the
+key); never print, log or commit the key, never ask the owner to paste it.
+
+- **Merged this week** (each area fixed, reviewed independently on the bench, fixed up where the
+  review found blocking problems, and merged with the full validation: unit, UI, Playwright,
+  integration, e2e, injection, smoke):
+  - W8h areas 4 to 8 (3b15e9f0 to f8e8bb60, 2 Dec);
+  - W8i, 10 areas (7544f563 to 3ca9f16b, 3 Dec);
+  - W8j, 5 parts (4 Dec): every budget the person sets is kept in CHF (84b8305a), Quit waits for
+    what it must finish (6afcf07a), the Start dialog tells the truth (64312082), the carried items
+    (9f0d2587), plain words (d639a9e5);
+  - SK part 1, the carried never-cut items (54776bf5); part 2, agents use the skills the person
+    switches on (38a13a69, logged as U-099; docs aea8f536);
+  - C-1: a server that listens and then crashes is told with its crash (08995cfe, 58f46fa1;
+    U-100; the check step fe933779);
+  - a run reads its project's skills once (581c5f7a);
+  - the cloud-runner overnight case: the Linux failure was the test's own clock (it moved the
+    simulated clock about 8 hours per real second while a run worked, so a 30-minute run timeout
+    fired after a few hundred ms of real work on a busy runner); not a product fault, no person
+    affected, no money; the test now holds the clock while the session works (8b003557, review ok);
+  - CI: the Linux and Windows checks are split into jobs that fit their limits; no limit was raised
+    (e01c51ba);
+  - a test case that had become ten times slower since the skills-run merge stops its session again, and the docs
+    say what the Windows pool message is (aed4da55, 61a1b11a);
+  - SK part 3, finding and fetching skills (16518b63, logged under U-099 with e75401c4, merged with origin in
+    8b716ba4; every commit signed and verified; red on Windows, see above);
+  - the CI split's review (verdict fix-needed: one false sentence) and its doc fix: the Windows unit
+    shards can move a file near the cut, and the CI times are as measured (77a583c1; ci.yml comments only).
+- **In progress at the stop**:
+  skills-agents (SK part 4) stopped at c108ffe4, backed up as
+  `claude/nifty-knuth-f9udt0-backup/sk-skills-agents`; nothing uncommitted (WIP patch
+  `/tmp/frbench/wip-skills-agents-140.patch` is empty). Its branch starts at fix/skills-find (ee965bf0)
+  and has 11 commits of its own: Use in names each agent one way and only agents there are, and the
+  after-start line says what the person did; one skills copy per run, never in git status; planning
+  and the task check carry the project manager's skills, priced (SK-29); chat and a task's review use
+  their skills, priced (SK-30, SK-31); every agent the Used in line names loads the skill, and the cloud
+  runner says it uses none; the injection channel covers chat, the critic, planning and the task check
+  (SK-36); the API-key and subscription cases (SK-35); ADR 0124 says what is left unbuilt; lint and
+  typecheck fixes; apps.md. **Not built**: plan skills (SK-26), the migration (SK-27), the plan card
+  and drawer (SK-32). Its validation, bench step and report were not finished, and it has had no
+  independent review.
+- **Plan files and scripts**: `/tmp/frbench/phaseE.json` (indent 1) and `wave8-plan.json` (indent 2,
+  areas mirrored) hold the SK areas still to do: skills-agents, helpers-core, helpers-visible,
+  sk-carried-rest (95 items, 17 never cut, 11 major). Every leftover was routed by a tagged, idempotent script
+  (`frbench/route-sk-*.cjs`; back up, run twice, compare md5). Order when one is re-run:
+  route-sk-winstopghost.cjs (with
+  `SG_DONE=W8j-sg-planfigrace,W8j-sg-poolmsg,W8j-sg-siblingrecord`), then route-sk-skillsfind-review.cjs,
+  route-sk-cloudrunner-review.cjs, route-sk-sgfollowup.cjs, route-sk-mergeskfind.cjs, route-sk-citime.cjs and
+  route-sk-sgfureview.cjs, then route-sk-winred.cjs.
+  Do NOT re-run place-sk-areas.cjs.
+- **First in sk-carried-rest** (may be built as their own small fix before helpers-core, after
+  W8j-win-skfindred, which goes first of all, see step 3 below): two never-cut
+  Stop problems the person meets, W8j-sgfu-stopmiss (Stop just after a session starts can answer
+  'stopped' while the agent keeps working and spending) and W8j-sgfu-laterow (for a project linked to
+  GitHub the session row can appear up to a minute late, with nothing to press Stop on; the independent
+  review confirmed the first by experiment: Stop answered 'stopped' while both tasks ran and CHF 0.04 was
+  spent), then W8j-sgfu-stopcleanup (the review's blocking finding on aed4da55: the plan-figure case's
+  cleanup passes slowly instead of failing when its Stop misses), then W8j-ci-uiwinsplit: the Desktop app's Windows UI test job takes 54 to 55 of its 60 minutes, almost all
+  of it apps/ui/test/real-daemon.test.ts; split the file, never raise the limit. Reports are
+  `frbench/runW8-SK-*.json`; the session log is `frbench/status-notes.md`.
+
+**To continue (Sunday 6 Dec, after the reset):**
+
+1. Restore `/tmp/frbench` from `claude/nifty-knuth-f9udt0-backup/plan-files` if it is missing
+   (`git fetch origin 'refs/heads/claude/nifty-knuth-f9udt0-backup/*:refs/remotes/origin/backup/*'`,
+   then `git archive origin/backup/plan-files frbench | tar -x -C /tmp`, and
+   `git archive origin/backup/plan-files workflow-scripts | tar -x -C /tmp/frbench`; copy the
+   `forerunner-phase-e6-SK2.js` and `merge-sk-*.js` files to `.claude/worktrees/_wf-scripts/`).
+2. Key test (status only). If it works, run the early real-model check with the caps above
+   (script `forerunner-live-early-chat-wf_f8bfb8b5-925.js` in the workflow scripts).
+3. Then, before any other work, make CI green on Windows again (W8j-win-skfindred, its own small fix on
+   claude/nifty-knuth-f9udt0: fix, independent review, push, CI green on Windows and Linux). Two
+   SK-14 cases in packages/runtime/test/skills-sources.test.ts write a fixture file named `what?.md`,
+   which Windows cannot create (ENOENT), so they never reach their checks there; build the fixture so it
+   exists on every computer and keep every assertion. The case 'a project whose read hangs shows its last
+   list ...' in packages/runtime/test/skills-find-repo.test.ts got an empty list instead of two entries on
+   Windows: find whether the test or the product is at fault, and fix the product if a person would see no
+   skills. The failure lines are in
+   `/tmp/frbench/ci-8b71-unit1-win-failures.txt`; the full log is
+   `gh api repos/joelwellbournewood/forerunner/actions/jobs/145697143586/logs`.
+4. skills-agents: do NOT simply resume SK2 (wf_4ba92a5a-1ca): its fix stage starts over in a fresh
+   worktree and would reset the branch. Build a continuation agent that checks out
+   `claude/nifty-knuth-f9udt0-backup/sk-skills-agents` (c108ffe4), applies
+   `/tmp/frbench/wip-skills-agents-140.patch` (empty at this stop: everything is committed),
+   and finishes the area's items in order (never-cut first; what is done is in the commits'
+   subjects), then the review and the merge (`node /tmp/frbench/build-sk-merge.cjs skills-agents
+   <origin head> fix/skills-find`, copy to `_wf-scripts`, launch with scriptPath).
+5. Then the first items of sk-carried-rest as their own small fix (W8j-sgfu-stopmiss,
+   W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-ci-uiwinsplit), then helpers-core, helpers-visible and
+   the rest of sk-carried-rest the same way (fix, independent review,
+   fix-up if blocking, per-area merge), then F (needs a working key), G (hand-over), G2 and H
+   (phone).
+6. Each check-in: key test, journals, reports, routing, merges, WIP patches and backup branches,
+   journals copied, usage, CI and the Desktop app on Windows and Linux, status note, plan-file
+   backup, dashboard (https://claude.ai/artifact/RvYzCVB4ueAM6P8B2PeaXY), short owner status.
+
 ## Status at 2026-12-02 09:00 UTC (wave 8 through W8g merged, W8h half merged; paused at the weekly limit)
 
 **Head: 0402fb6** (pushed; every commit signed). CI run 379 on it is green on Windows and Linux.

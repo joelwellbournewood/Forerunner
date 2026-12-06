@@ -3303,20 +3303,45 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   `FORCE_COLOR`, which CI and some people set: before, on CI at c8c16fb, `console.log(9)`
   reached "See what was checked" and the critic as `\x1b[33m9\x1b[39m`); a server
   through `SERVER_DRIVER` (`.forerunner-try/serve.cjs`, input on stdin: argv with `$NODE`, ports,
-  routes, 15 s to listen, 5 s a call), which prints its result after `@@FR-TRY@@`. The driver
+  routes, 15 s to listen, 5 s a call, and up to 2 s after a call that got no answer to hear
+  whether the server stopped: `startMs`, `callMs`, `stopMs`, from `SERVER_START_MS`,
+  `SERVER_CALL_MS`, `SERVER_STOP_MS`), which prints its result after `@@FR-TRY@@`. The driver
   starts the server through a guard (the same file with `--guard`), which leads a process group
   of its own and reads a pipe from the driver that is never written: however the driver ends
   (Stop, a session's end, Quit, the lease's time limit; the process sandbox kills only the
   driver), the pipe closes and the guard kills its group, the server and what it started; when
   the server ends by itself the guard reports how after `@@FR-GUARD@@` and takes the server's
-  children with it (`try-run.test.ts`). A stopped review stops its try: `runTries` throws the
+  children with it (`try-run.test.ts`). The driver reads that report as soon as it is written,
+  not when the guard has ended (on Windows the guard runs a `taskkill` before it ends, so a
+  driver that waited for its end could miss the stop), and after a call that got no answer it
+  waits up to `SERVER_STOP_MS` (2 s) for it.
+  "Listening" is the driver's connect to the port succeeding once; a server that listens and
+  then crashes at once (an app that opens its port before it reads its config) is seen either
+  way, depending on when that connect lands: before, the second way read "GET /health did not
+  answer" with no word of the crash. That on Windows CI at aea8f536 the connect landed in the
+  moment between is inferred, not measured on Windows: from that run (two findings, neither the
+  stop, 1466 ms for two reviews, so the calls failed at once rather than after their 5 s) and
+  from Linux runs of the aea8f536 driver with that fixture: with the guard's end delayed 500 ms
+  and the dying server's port kept open 300 ms, 10 of 10 read only "GET /health did not
+  answer". Now a stop after it listened is the first problem, with its exit code and error line
+  as a stop before it listened is: "it stopped after it listened, before it answered a call
+  (exit 1): Error: config.json is missing", or "it stopped while it was being called" once a
+  call was answered; the unanswered calls follow it (`verification.test.ts`, the listen-then-crash cases, each with a crash whose
+  moment is certain). A server that throws in the same turn as it listens still reads either
+  stop, "it stopped before it listened (exit 1): …" or "it stopped after it listened, before it
+  answered a call (exit 1): …", by when the connect lands; both name the crash and its error
+  line, and the case with the CI failure's own fixture accepts either and nothing else. A server that never listened says what happened: one that
+  ends with exit 0 (a file that only exports its app) "ended (exit 0) without listening on a
+  port", one the try stops after its 15 s "did not listen on a port within 15 s"; the try's own
+  stop is no exit of the server's (before, that read "it stopped before it listened (exit
+  SIGKILL)", exit 1 on Windows, and sent the task back), both `notTried` (`try-run.test.ts`). A stopped review stops its try: `runTries` throws the
   signal's reason instead of reporting "it exited with code null". `node` is the daemon's
   `process.execPath` in the process sandbox and `node` in the container. The evidence says where
   it ran: "in the task's Docker container, the network off", or for the process sandbox "on this
   computer, not in a container (a program that ignores proxy settings can still reach the
   network)", since that sandbox only points the proxy settings at a refusing proxy (ADR 0007).
   The result is `TriedEvidence` with `kind` "command" or "server", `blocking` on a problem that
-  stops a person (a failing exit, a timeout, a server that stopped before or while it was called,
+  stops a person (a failing exit, a timeout, a server that stopped before or after it listened,
   a named route whose answer is not the status or error its sentence names, any 5xx or no
   answer); a named route that answers 4xx where nothing says what it answers is a problem that
   does not block (a low finding the critic weighs), and a 401 or 403 on a route the brief calls
@@ -7548,19 +7573,22 @@ data.
 
 The module and the panel are in extensions.md "Skills". What the runtime does with them:
 
-- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start (the
-  `skills` port's `forRun`: the specialist that runs the task, only the planned specialist's
-  skills that are also on for it when another runs it, then only names the session token
-  holds), refuses the run when a name fails the name rule (`skillNameRefusedLine`), books the
-  set in `RunSkillBook` for `use_skill`, puts it in the brief and in the child token's
-  `allowedSkills`, adds `use_skill` to the run's tools only when the set is not empty, keeps the
-  `skills` artifact on the Run row and writes `task.skills` ("Skills for this run, from this
-  project's repository at 1a2b3c4: release-notes." — each place once, skills-find) for the
-  session log; where the run may run commands it copies its skills into `.forerunner-skills`
-  before the run and removes them after (`ExecutorSkillsPort.copies`, `skills/copy-in.ts`,
-  extensions.md); a refused name says "This task did not start: the skill ..." as the task's
-  reason and Inbox card (skills-find W8j-skrv-tampered); each left-out skill is one `skill_note` step, the person's `task.skill_note`
-  line (skills-run fixup; before, a Details note with no full stop). A `tool_denied` with code
+- **Executor** (`session/executor.ts`): `skillsForRun` reads the run's set at its start with one
+  call of the `skills` port's `forRun` (the specialist that runs the task and, when another runs
+  it, the `planned` one: only the planned specialist's skills that are also on for it, from the
+  same read, so a ladder run fetches the copy once; ADR 0124 amendment "one read per run"), then
+  only names the session token holds, refuses the run when a name fails the name rule
+  (`skillNameRefusedLine`), books the set in `RunSkillBook` for `use_skill`, puts it in the
+  brief and in the child token's `allowedSkills`, adds `use_skill` to the run's tools only when
+  the set is not empty, keeps the `skills` artifact on the Run row and writes `task.skills`
+  ("Skills for this run, from this project's repository at 1a2b3c4: release-notes." — each
+  place once, skills-find) for the session log; where the run may run commands it copies its
+  skills into `.forerunner-skills` before the run and removes them after
+  (`ExecutorSkillsPort.copies`, `skills/copy-in.ts`, extensions.md); a refused name says "This
+  task did not start: the skill ..." as the task's reason and Inbox card (skills-find
+  W8j-skrv-tampered); each left-out skill is one `skill_note` step, the person's
+  `task.skill_note` line (skills-run fixup; before, a Details note with no full stop). A
+  `tool_denied` with code
   `skill_not_allowed` carries `refusedSkill` (`skillRefusalOf`, `skills/tool.ts`: exactly one of
   `admit`'s two sentences around a name that passes the name rule, else nothing).
 - **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the

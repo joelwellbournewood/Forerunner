@@ -18,6 +18,10 @@ env:
   PNPM_VERSION: 10.28.0
 
 jobs:
+  # The Linux checks run as two jobs side by side, each under its 45 minutes (testing.md,
+  # "The CI jobs and why they are split"). In one job they took 37.4 and 39.9 minutes on a normal
+  # runner, and a slow runner ran out of time: the same commit's App tests took 19.6 and then
+  # 25.7 minutes. App tests are now their own job, below.
   check-linux:
     name: check (ubuntu-latest)
     runs-on: ubuntu-latest
@@ -55,8 +59,6 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests (fake provider, no network)
         run: pnpm test:unit
-      - name: App tests (UI and approvals web, jsdom)
-        run: pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test
       - name: Integration tests (stand-ins)
         run: pnpm test:integration
       - name: Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
@@ -88,6 +90,45 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  # The UI's and the approvals web's suites (jsdom). Their length is one file's:
+  # apps/ui/test/real-daemon.test.ts (658 cases) took 18 to 27 minutes, and vitest runs a file
+  # on one worker. No Postgres: no suite here reads FORERUNNER_TEST_PG.
+  app-tests-linux:
+    name: app tests (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: App tests (UI and approvals web, jsdom)
+        run: pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test
+      # The scan reads this machine's log folders, so the job that runs the tests scans them.
+      - name: Secret scan (test logs)
+        run: pnpm secrets:scan --logs
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-ubuntu-app-tests
+          path: |
+            .forerunner-dev/**/*.log
+            test-results/
+          if-no-files-found: ignore
+
+  # The Windows checks run as three jobs side by side, each under its 60 minutes (testing.md,
+  # "The CI jobs and why they are split"). In one job they took 52.1 to 54.8 minutes on a slow
+  # runner, up to 41.8 of them unit tests. The unit tests are now two shards in the job after this
+  # one.
   check-windows:
     name: check (windows-latest)
     runs-on: windows-latest
@@ -116,8 +157,6 @@ jobs:
           "FORERUNNER_TEST_PG=postgres://postgres:forerunner@localhost:5432/forerunner_test" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Typecheck
         run: pnpm typecheck
-      - name: Unit tests (fake provider, no network)
-        run: pnpm test:unit
       - name: Integration tests (stand-ins)
         run: pnpm test:integration
       - name: Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
@@ -133,6 +172,49 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-logs-windows
+          path: |
+            .forerunner-dev/**/*.log
+            test-results/
+          if-no-files-found: ignore
+
+  # `pnpm test:unit` on Windows in two halves (vitest --shard: the files sorted by a hash of
+  # their path and cut in two, so the two shards together are every unit file, each once; adding
+  # files can move one near the cut to the other half). The half with
+  # packages/runtime/test/dependent-branches-merge.test.ts is the longer one: that file alone took
+  # 1121 to 2081 s on windows-latest (fast to slow runner). No Postgres: no unit test reads
+  # FORERUNNER_TEST_PG. Both shards run to their end even when the other fails (fail-fast off), as
+  # the one step did.
+  unit-windows:
+    name: unit tests ${{ matrix.shard }} of 2 (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Unit tests (fake provider, no network), shard ${{ matrix.shard }} of 2
+        run: pnpm test:unit --shard=${{ matrix.shard }}/2
+      # The scan reads this machine's log folders, so the job that runs the tests scans them.
+      - name: Secret scan (test logs)
+        run: pnpm secrets:scan --logs
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-windows-unit-${{ matrix.shard }}
           path: |
             .forerunner-dev/**/*.log
             test-results/

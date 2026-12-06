@@ -69,6 +69,14 @@ export const REPO_SKILL_MISSING =
   "Its files are not on this computer, and this project's repository cannot be read now.";
 
 /**
+ * W8j-win-skfindred: the row's problem for a skill of the last list kept whose files this
+ * computer does not keep, while the repository is still being read (not known to be out of
+ * reach).
+ */
+export const REPO_SKILL_READING =
+  "Its files are not on this computer yet; this project's repository is still being read.";
+
+/**
  * skills-find (W8j-skrv-restartnone): the session log's one sentence when a run lacks skills
  * the project's repository lists because it cannot be read and this computer does not keep
  * their files: "release-notes and check-links are not in this run: this project's repository
@@ -101,6 +109,8 @@ export function parseRepoSkillKey(key: string): { projectId: string; name: strin
 
 export class SkillCatalog {
   private readonly lastEntries = new Map<string, SkillEntry[]>();
+  /** W8j-win-skfindred: projects whose read a list stopped waiting for, until it ends. */
+  private readonly readingNow = new Set<string>();
 
   constructor(
     private readonly deps: {
@@ -111,6 +121,11 @@ export class SkillCatalog {
       fetchedRows(): Promise<FetchedSkillRow[]>;
       /** skills-find: how long GET /skills waits for a project's read (default 3 s). */
       listWaitMs?: number;
+      /**
+       * W8j-win-skfindred: told once when a read the list stopped waiting for ends (the panel
+       * that said "still being read" looks again: the daemon's `extension.changed` frame).
+       */
+      readDone?: (project: CatalogProject) => void;
     },
   ) {}
 
@@ -128,8 +143,12 @@ export class SkillCatalog {
    * (W8j-skrv-repoauth): the projects are read side by side, each at most once at a time, and
    * the list waits at most `listWaitMs` for them: a project still being read then shows its last
    * list (its read goes on, and the next list has it). Projects that are gone are forgotten.
+   * W8j-win-skfindred: such a project, when no read of it has ended since the daemon started,
+   * is in `reading` (the list says its skills are still being read, never that it has none), a
+   * last list kept on disk is not said to be out of reach (only the read's end knows), and
+   * `readDone` is told when the read ends.
    */
-  async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[] }> {
+  async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[]; reading: string[] }> {
     const projects = await this.deps.projects();
     const fetched = await this.fetchedEntries();
     this.deps.repo.forget(new Set(projects.map((p) => p.id)));
@@ -140,25 +159,50 @@ export class SkillCatalog {
     const late = new Promise<"late">((resolve) => {
       timer = setTimeout(() => resolve("late"), waitMs);
     });
+    const waitedOut = new Set<string>();
     try {
       const views = await Promise.all(
         projects.map(async (p) => {
           const reading = this.deps.repo.read(p);
           reading.catch(() => undefined);
           const got = await Promise.race([reading, late]);
-          return got === "late" ? (this.deps.repo.known(p.id) ?? EMPTY_VIEW) : got;
+          if (got !== "late") return got;
+          // A read of it ended since the daemon started: its list as that read left it ("it
+          // cannot be read now" included), as before; the panel is not told again, so a
+          // repository that is always slow never makes it look again and again.
+          const ended = this.deps.repo.last(p.id);
+          if (ended) return ended;
+          waitedOut.add(p.id);
+          this.tellWhenRead(p, reading);
+          const known = this.deps.repo.known(p.id);
+          return known ? { ...known, unreachable: false } : EMPTY_VIEW;
         }),
       );
       const entries: SkillEntry[] = [];
       projects.forEach((p, i) => {
-        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW);
+        const repo = this.repoEntriesOf(p, views[i] ?? EMPTY_VIEW, waitedOut.has(p.id));
         this.lastEntries.set(p.id, [...repo, ...fetched]);
         entries.push(...repo);
       });
-      return { entries: [...entries, ...fetched], projects };
+      return {
+        entries: [...entries, ...fetched],
+        projects,
+        reading: projects.filter((p) => waitedOut.has(p.id)).map((p) => p.id),
+      };
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /** W8j-win-skfindred: `readDone` once per read a list stopped waiting for, when it ends. */
+  private tellWhenRead(project: CatalogProject, reading: Promise<unknown>): void {
+    if (this.readingNow.has(project.id)) return;
+    this.readingNow.add(project.id);
+    const done = () => {
+      this.readingNow.delete(project.id);
+      this.deps.readDone?.(project);
+    };
+    reading.then(done, done);
   }
 
   /** What the last read found for the project, without reading again (the price port). */
@@ -211,7 +255,11 @@ export class SkillCatalog {
     return this.repoEntriesOf(project, await this.deps.repo.read(project));
   }
 
-  private repoEntriesOf(project: CatalogProject, view: RepoSkillsView): SkillEntry[] {
+  private repoEntriesOf(
+    project: CatalogProject,
+    view: RepoSkillsView,
+    reading = false,
+  ): SkillEntry[] {
     const out: SkillEntry[] = [];
     for (const s of view.skills) {
       const choice = repoSkillChoice(project.settings, s.name);
@@ -246,7 +294,7 @@ export class SkillCatalog {
         uses: [{ project: project.id, agents: choice.agents }],
         folder: null,
         files: [],
-        problem: REPO_SKILL_MISSING,
+        problem: reading ? REPO_SKILL_READING : REPO_SKILL_MISSING,
         note: null,
         source: null,
         ...this.readOf(view),
@@ -416,6 +464,40 @@ export function resolveRunSkills(
     });
   }
   return { skills: chosen, dropped, badName };
+}
+
+/**
+ * A run's set from one read of the project's skills (ADR 0124 amendment "one read per run",
+ * W8j-sg-skillreadwait): for a task another specialist now runs than the one it was planned for,
+ * the planned specialist's set and then those of its skills on for the one that runs, from the
+ * same entries; otherwise `resolveRunSkills` for the one that runs.
+ */
+export function resolveRunSkillsFor(
+  entries: readonly SkillEntry[],
+  input: {
+    projectId: string | null;
+    agent: string;
+    /** The agent's words in a drop line ("the tester"). */
+    agentLabel: string;
+    /** The specialist the task was planned for, when another one now runs it; else null. */
+    planned: string | null;
+  },
+): RunSkillsResult {
+  const declared =
+    input.planned !== null && input.planned !== input.agent
+      ? resolveRunSkills(entries, {
+          projectId: input.projectId,
+          agent: input.planned,
+          agentLabel: input.planned,
+          declared: null,
+        }).skills.map((s) => s.name)
+      : null;
+  return resolveRunSkills(entries, {
+    projectId: input.projectId,
+    agent: input.agent,
+    agentLabel: input.agentLabel,
+    declared,
+  });
 }
 
 /**

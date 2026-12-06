@@ -13,6 +13,7 @@ import {
 } from "../src/vault-unlock.ts";
 import {
   addReadyTask,
+  advanceUntil,
   flush,
   type Seed,
   seedWorld,
@@ -26,8 +27,9 @@ import {
  * a real Postgres (FORERUNNER_TEST_PG). The runner unlocks its encrypted vault blob with a key
  * the human's device releases through the shared state, runs a nightly schedule with no PC
  * daemon registered while the clock advances eight simulated hours, completes two tasks on the
- * fake provider and bills them to the human's own source. A second runner shows that a kill
- * enqueued from a paired phone stops a running cloud session within 2 s.
+ * fake provider and bills them to the human's own source; the clock stands still while the
+ * session works (`WallTimeProvider`). A second runner shows that a kill enqueued from a paired
+ * phone stops a running cloud session within 2 s.
  */
 const PG = process.env.FORERUNNER_TEST_PG;
 const REGISTRY = join(process.cwd(), "evals", "registry");
@@ -37,6 +39,28 @@ const tables = Object.values(ENTITIES)
   .map((e) => `"${e.table}"`)
   .join(", ");
 const SCRYPT = { N: 1024, r: 8, p: 1 };
+/** Real time each answer of the overnight case's model takes, as on a busy CI runner. */
+const MODEL_WALL_MS = 300;
+
+/**
+ * The fake model, answering after `wallMs` of real time and no simulated time, as a run's work
+ * takes real time on a busy runner. A test that moved the night along meanwhile would take the
+ * run past the coder's 30-minute run timeout in simulated time: the task fails with "run
+ * timeout", its card asks the human and no session completes (CI run 47497609655 on 7a7a9324).
+ */
+class WallTimeProvider extends FakeProvider {
+  constructor(
+    opts: ConstructorParameters<typeof FakeProvider>[0],
+    private readonly wallMs: number,
+  ) {
+    super(opts);
+  }
+
+  override async *stream(req: Parameters<FakeProvider["stream"]>[0]) {
+    await new Promise((r) => setTimeout(r, this.wallMs));
+    yield* super.stream(req);
+  }
+}
 
 describe.skipIf(!PG)(
   PG
@@ -135,7 +159,10 @@ describe.skipIf(!PG)(
     }
 
     it("completes an overnight session with no PC daemon registered, billed to the human's own source", async () => {
-      const provider = new FakeProvider({ clock, latency: "none", replies: [], onNoMatch: "echo" });
+      const provider = new WallTimeProvider(
+        { clock, latency: "none", replies: [], onNoMatch: "echo" },
+        MODEL_WALL_MS,
+      );
       await addReadyTask(store, seed.project.id, "Write the readme");
       await addReadyTask(store, seed.project.id, "Add the changelog");
       const runner = await boot({ provider });
@@ -146,22 +173,46 @@ describe.skipIf(!PG)(
         expect(await store.device.list({ kind: "desktop" })).toHaveLength(0);
         expect(runner.scheduler.list()).toHaveLength(1);
 
-        // 23:30 UTC to 07:30 UTC in half-hour steps; the schedule is due at 01:00 UTC.
-        for (let i = 0; i < 16; i++) {
-          await clock.advance(30 * 60_000);
+        // 23:30 UTC to 07:30 UTC; the schedule is due at 01:00 UTC (02:00 in Zurich). Nothing is
+        // due before it, so the clock moves there in half-hour steps, then a second at a time (one
+        // per 50 ms of real time) until the scheduler has started the session.
+        const due = Date.parse("2026-03-03T01:00:00Z");
+        const morning = Date.parse("2026-03-03T07:30:00Z");
+        while (clock.now() < due) {
+          await clock.advance(Math.min(30 * 60_000, due - clock.now()));
           await flush();
         }
-        const session = await waitFor(async () => {
+        const scheduled = () =>
+          runner.scheduler.log.find((e) => e.req.trigger === "schedule" && e.result === "started");
+        await advanceUntil(clock, () => scheduled() !== undefined, 5 * 60_000);
+        expect(scheduled(), "the 01:00 UTC schedule started a session").toBeDefined();
+        // The clock stands still while the session works. Its model calls take real time here
+        // (`WallTimeProvider`); a night that moved on under them would pass the coder's 30-minute
+        // run timeout in simulated time, which no session on the real clock does.
+        const sessionsSeen = async () => {
           const rows = await store.session.list({ agent_id: seed.agent.id });
-          return rows.find((s) => s.status === "completed");
-        });
+          const tasks = await store.task.list({ project_id: seed.project.id });
+          return `sessions ${JSON.stringify(rows.map((s) => s.status))}, tasks ${JSON.stringify(tasks.map((t) => t.status))}, at ${clock.nowIso()}`;
+        };
+        const session = await waitFor(
+          async () => {
+            const rows = await store.session.list({ agent_id: seed.agent.id });
+            return rows.find((s) => s.status === "completed");
+          },
+          { saw: sessionsSeen },
+        );
+        // Then the rest of the night in half-hour steps: nothing else starts.
+        while (clock.now() < morning) {
+          await clock.advance(Math.min(30 * 60_000, morning - clock.now()));
+          await flush();
+        }
         expect(session).toMatchObject({
           runner: "cloud",
           trigger: "schedule",
           device_id: runner.device.id,
           project_id: seed.project.id,
         });
-        // Due at 01:00 UTC; the simulated clock keeps moving while the real database answers.
+        // Due at 01:00 UTC; the clock moved a second at a time until the start was asked.
         const startedAt = Date.parse(session.started_at ?? "");
         expect(startedAt).toBeGreaterThanOrEqual(Date.parse("2026-03-03T01:00:00Z"));
         expect(startedAt).toBeLessThan(Date.parse("2026-03-03T01:30:00Z"));

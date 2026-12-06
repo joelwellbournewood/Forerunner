@@ -534,8 +534,13 @@ export interface ExecutorSkillsPort {
     agent: string;
     /** The agent in a drop line ("the tester"). */
     agentLabel: string;
-    /** null: every skill on for the agent; []: none; a list: those names only. */
-    declared: readonly string[] | null;
+    /**
+     * The specialist the task was planned for when another one now runs it (the ladder's
+     * stand-in, a web hand-over): only its skills that are on for `agent` are given. null: every
+     * skill on for `agent`. Both sets come from one read of the project's skills
+     * (W8j-sg-skillreadwait; ADR 0124 amendment "one read per run").
+     */
+    planned: string | null;
   }): Promise<RunSkillsResult>;
   book: RunSkillBook;
   /**
@@ -929,9 +934,10 @@ export class LoopTaskExecutor implements TaskExecutor {
    * skills-run (SK-1, SK-3; ADR 0124): a run's skills. Every skill on now for the specialist that
    * runs it in its project (the person's declaration in the panel); for a task another
    * specialist now runs (the ladder's stand-in, a web hand-over), only those of the planned
-   * specialist's that are on for this one; then only names the session token holds. Each skill
-   * left out gives one log line that says why and what follows. A name that fails the name rule
-   * refuses the run.
+   * specialist's that are on for this one; then only names the session token holds. The
+   * project's skills are read once, at the run's start, for both specialists (ADR 0124 amendment
+   * "one read per run"). Each skill left out gives one log line that says why and what follows. A
+   * name that fails the name rule refuses the run.
    */
   private async skillsForRun(
     task: TaskRow,
@@ -957,21 +963,14 @@ export class LoopTaskExecutor implements TaskExecutor {
     if (!port || !(this.deps.toolsFor?.() ?? this.deps.tools).get(USE_SKILL_TOOL))
       return { skills: [], dropped: [], refused: null };
     const planned = task.specialist ? canonicalSpecialistName(task.specialist) : specialist;
-    let declared: string[] | null = null;
-    if (planned !== specialist) {
-      const before = await port.forRun({
-        projectId,
-        agent: planned,
-        agentLabel: specialistWords(planned),
-        declared: null,
-      });
-      declared = before.skills.map((s) => s.name);
-    }
+    // W8j-sg-skillreadwait: one read of the project's skills for the run, also when another
+    // specialist now runs the task (before, a second read fetched the copy again for the same
+    // head while the person waited).
     const pick = await port.forRun({
       projectId,
       agent: specialist,
       agentLabel: specialistWords(specialist),
-      declared,
+      planned: planned !== specialist ? planned : null,
     });
     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };
