@@ -16,8 +16,8 @@ import { world } from "./helpers.ts";
  * lead's decision of 2026-12-03 08:15 UTC, which replaces the 03:50 one): the monthly cap is the
  * CHF figure the person set, and its USD amount is built from it at the day's rate wherever a cap
  * is built, so the mark changes nothing (the daemon's start takes it off). The real daemon's cases
- * are in apps/ui/test/real-daemon.test.ts ('w8i-fake-drift, wave 8: the monthly cap is the CHF
- * figure the person set, at any rate').
+ * are in apps/ui/test/real-daemon-budgets.test.ts ('w8i-fake-drift, wave 8: the monthly cap is the
+ * CHF figure the person set, at any rate').
  */
 
 function done(r: ExecuteResult): Extract<ExecuteResult, { status: "done" }> {

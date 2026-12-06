@@ -14,7 +14,7 @@ import { type ResultFacts, sessionResultLines } from "../src/session/result.ts";
 
 /**
  * w8i-redo-minor-b (wave 8, sub-run W8i): the unit cases of the area's word fixes. Each describe
- * names the item it closes; the person's boundary cases are in apps/ui/test/real-daemon.test.ts.
+ * names the item it closes; the person's boundary cases are in apps/ui/test/real-daemon-*.test.ts.
  */
 
 /** A session's facts with nothing done, nothing spent and nothing else said. */
@@ -235,7 +235,8 @@ describe("w8i-redo-minor-b, wave 8: the Last result beside Next compares by mean
  * titles of up to 60 characters each (about 230 characters), and the stopped bar's kept Continue
  * kept twelve characters of the name even when that passed 100. Both are consequence lines of at
  * most 100 characters (design section 5 rule 1). The dialog's Make ready hint beside the
- * kept-gone blocker is asserted in apps/ui (redo-minor-b-w8i.test.tsx, real-daemon.test.ts).
+ * kept-gone blocker is asserted in apps/ui (redo-minor-b-w8i.test.tsx,
+ * real-daemon-github-waits.test.ts).
  */
 describe("w8i-redo-minor-b, wave 8: the start blockers stay within 100 characters (W8i-rw-blockerlength)", () => {
   const ABOUT = "Write the about page in about.md";

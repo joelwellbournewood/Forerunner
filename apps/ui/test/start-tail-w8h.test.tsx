@@ -5,7 +5,7 @@ import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.t
 
 /**
  * w8g-start-tail, wave 8 (W8h): the start-money tail, on the screens the person uses (the fake
- * daemon answers as the daemon does; each case has its real-daemon twin in real-daemon.test.ts,
+ * daemon answers as the daemon does; each case has its real-daemon twin in real-daemon-*.test.ts,
  * describe blocks named 'w8g-start-tail, wave 8').
  */
 

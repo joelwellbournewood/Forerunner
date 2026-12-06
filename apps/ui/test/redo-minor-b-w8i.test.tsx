@@ -14,7 +14,7 @@ import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from 
 /**
  * w8i-redo-minor-b, wave 8: the fake daemon answers as the real one does, so the UI's own suite
  * tests what the person meets (validation rule 3). Each case names its real-daemon twin in
- * apps/ui/test/real-daemon.test.ts ('w8i-redo-minor-b, wave 8: ...').
+ * apps/ui/test/real-daemon-*.test.ts ('w8i-redo-minor-b, wave 8: ...').
  */
 
 const clientOf = (daemon: ReturnType<typeof createFakeDaemon>): DaemonClient =>
@@ -237,7 +237,7 @@ describe("w8i-redo-minor-b, wave 8: Inbox > Answered shows a Yes that was not ap
  * w8i-redo-minor-b, wave 8 (W8i-wnc-answered, design section 3.8: a Done line says what happened
  * or what happens next): a change card's Yes in the Inbox read 'Done: You answered "yes".'. The
  * line is the change's sentence now, as a Yes in Chat reads; a No says nothing changed. Real
- * twin: real-daemon.test.ts 'w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says
+ * twin: real-daemon-tasks.test.ts 'w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says
  * what changed'.
  */
 describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)", () => {
@@ -453,7 +453,7 @@ describe("w8i-redo-minor-b, wave 8: the kept-gone blocker is one line and keeps 
  * their length limit paused at the project's budget. Its card's body said the cut first, three
  * sentences ('Two of its replies were cut off at their length limit (CHF 0.07). It stopped before
  * it wrote anything. Ready again once ...'). The body says what happened and what is next; the cut
- * is the item under "Where it stopped", as after a note. Real twins: real-daemon.test.ts
+ * is the item under "Where it stopped", as after a note. Real twins: real-daemon-budgets.test.ts
  * 'w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit' and
  * budget-pause.test.ts (the same, through the runner).
  */

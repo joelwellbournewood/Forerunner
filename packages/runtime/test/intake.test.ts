@@ -226,7 +226,7 @@ describe("PM intake (A.2): the brief becomes docs, milestones, tasks and a first
       appVersion: "0.1.0-test",
       // No scheduler: "Approve and start" (design §3.3) writes the plan and starts nothing
       // here, so the cases below read the approved tasks as they were written. The start is
-      // tested on the composed daemon in apps/ui/test/real-daemon.test.ts ("the plan card").
+      // tested on the composed daemon in apps/ui/test/real-daemon-tasks.test.ts ("the plan card").
       startServices: false,
     });
     ({ app, token } = createDaemonApp(rt));
@@ -2113,7 +2113,7 @@ describe("l4-github-link, run L4", () => {
         .change_card as JsonObject;
       const docs = (card.proposal as JsonObject).docs as Record<string, string>;
       // The stored record whole; what the Inbox card shows from it is pinned in
-      // apps/ui/test/real-daemon.test.ts ("l4-github-link, run L4", L4-github-104).
+      // apps/ui/test/real-daemon-repository.test.ts ("l4-github-link, run L4", L4-github-104).
       // W8-guide-3: kept under the day's name (the world's clock: 2026-03-05).
       expect(docs["docs/decisions/2026-03-05-stack.md"]).toBe(record);
       expect(docs["docs/decisions/0001-stack.md"]).toBeUndefined();

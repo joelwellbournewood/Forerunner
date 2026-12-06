@@ -9,7 +9,7 @@ import { createHarness, fetchFromApp, type Harness, renderApp, testConfig } from
 /**
  * w8i-fake-drift, wave 8: the fake daemon answers as the real one does, so the UI's own suite
  * tests what the person meets (validation rule 3). Each case names its real-daemon twin in
- * apps/ui/test/real-daemon.test.ts ('w8i-fake-drift, wave 8: ...').
+ * apps/ui/test/real-daemon-*.test.ts ('w8i-fake-drift, wave 8: ...').
  */
 
 const clientOf = (daemon: ReturnType<typeof createFakeDaemon>): DaemonClient =>
@@ -117,13 +117,13 @@ function addTask(harness: Harness, id: string, title: string, extra: Partial<Tas
  * in the daemon's `preparedExplain` words from the fake's own state, as `preparedContextOf` reads
  * the daemon's. Before, the fake read only a session of the project running: with the hands-off
  * setting on, Stop all, quiet hours, a waiting continuation or another project's session it still
- * said "it runs at your next Start". Real twin: real-daemon.test.ts 'w8i-words-nc, wave 8: an
+ * said "it runs at your next Start". Real twin: real-daemon-tasks.test.ts 'w8i-words-nc, wave 8: an
  * action's explain reads the task's own waits' ("a session starts for it by itself").
  */
 /**
  * W8i-chf-anchor's sibling (the session budget): the project's session budget is the CHF figure the
  * person set, its USD at the daemon's rate. Before, the fake kept the USD amount at 0.80 (USD 10
- * for CHF 8), so at 1.25 its Start dialog said CHF 12.50. Real twin: real-daemon.test.ts 'a
+ * for CHF 8), so at 1.25 its Start dialog said CHF 12.50. Real twin: real-daemon-budgets.test.ts 'a
  * project's session budget set at CHF 8.00 at 0.80, started at 1.25'.
  */
 describe("w8i-fake-drift, wave 8: the fake's session budget is the CHF figure set, at the daemon's rate (W8i-chf-anchor)", () => {
@@ -238,8 +238,9 @@ describe("w8i-fake-drift, wave 8: Make ready says what the fake's own state meet
 /**
  * W8f-left-37 (W8e-left-21, L4i-left-37): while the project's own session waits to go on, a Start
  * of it is refused with the daemon's one sentence, "Your session of 09:00 goes on by itself at
- * 11:40." (real-daemon.test.ts 'S-10: the person's session that waited goes on once ...'). Before,
- * the fake answered the wait's head: "Waiting until 11:40 (...); then your session goes on."
+ * 11:40." (real-daemon-core.test.ts 'S-10: the person's session that waited goes on once ...').
+ * Before, the fake answered the wait's head: "Waiting until 11:40 (...); then your session goes
+ * on."
  */
 describe("w8i-fake-drift, wave 8: the fake's one-wait refusal in the daemon's words (W8f-left-37)", () => {
   it("POST /sessions while the session of 09:00 waits until 11:40, and while a Start is kept for 15:40", async () => {
@@ -358,7 +359,8 @@ describe("w8i-fake-drift, wave 8: raising a limit wakes its paused task, in the 
  * words (one match is it; several are refused naming them), and with no name the open project,
  * else "No project is open; say which project it is for.". Before, the fake matched the exact name
  * only and said "This computer has no such project. Open one from Home." for every miss. Real
- * twin: real-daemon.test.ts 'w8i-fake-drift, wave 8: the commands name their project by its words'.
+ * twin: real-daemon-core.test.ts 'w8i-fake-drift, wave 8: the commands name their project by its
+ * words'.
  */
 describe("w8i-fake-drift, wave 8: the fake's commands name their project as the daemon's do (W8h-wr7-fakeresolve)", () => {
   const SEVERAL = 'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.';
@@ -414,7 +416,7 @@ describe("w8i-fake-drift, wave 8: the fake's commands name their project as the 
  * W8h-wr7-fakeplanning (W8g-sm2-runbar): the fake models a running session in its planning
  * phase, so the run bar's words are tested in the UI's own suite too: 'Atlas · plans the session',
  * and for the continuation of the person's session that waited, 'Atlas · goes on with your session
- * of 10:00' (real twin: real-daemon.test.ts 'w8h-words-redo, wave 8' W8g-sm2-runbar case: the
+ * of 10:00' (real twin: real-daemon-core.test.ts 'w8h-words-redo, wave 8' W8g-sm2-runbar case: the
  * same text through GET /running). Before, a running session of the fake was working or between
  * tasks, never planning.
  */
@@ -466,7 +468,7 @@ describe("w8i-fake-drift, wave 8: a running session in its planning phase on the
  * daemon's `switchedHere` (conversation/agent.ts), "there" is the project the newest switch of
  * this conversation made active, while that switch is not undone; with none, chat asks which
  * project. Before, the fake asked "Which project: ...?" even right after "switch to Beacon".
- * Real twin: the daemon's chat cases in real-daemon.test.ts and packages/runtime's chat tests
+ * Real twin: the daemon's chat cases in real-daemon-*.test.ts and packages/runtime's chat tests
  * (L4c-left-10).
  */
 describe("w8i-fake-drift, wave 8: 'there' after a switch in this conversation (W8h-ct8-fakesplit)", () => {

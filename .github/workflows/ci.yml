@@ -90,9 +90,11 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
-  # The UI's and the approvals web's suites (jsdom). Their length is one file's:
-  # apps/ui/test/real-daemon.test.ts (658 cases) took 18 to 27 minutes, and vitest runs a file
-  # on one worker. No Postgres: no suite here reads FORERUNNER_TEST_PG.
+  # The UI's and the approvals web's suites (jsdom). Vitest runs a file on one worker, so the
+  # step lasts at least as long as the longest file: the real daemon's cases were one file
+  # (apps/ui/test/real-daemon.test.ts, 18 to 27 minutes here) until W8j-ci-uiwinsplit split them
+  # into apps/ui/test/real-daemon-*.test.ts, which run side by side (docs/maintainers/testing.md,
+  # "The real-daemon files"). No Postgres: no suite here reads FORERUNNER_TEST_PG.
   app-tests-linux:
     name: app tests (ubuntu-latest)
     runs-on: ubuntu-latest

@@ -287,7 +287,7 @@ with their milestone.
   "Task <id>, session ..." line pull requests opened before wave 15 end with) is never resumed:
   a task that stored such a name before the fix moves to its own (`unusedBranch`, the name or
   `-r<n>`). Tests: `pr-executor.test.ts` "leftovers of wave 7, merge side"; the real daemon
-  (`real-daemon.test.ts`, same describe) lists two pull requests for two such tasks.
+  (`real-daemon-merge.test.ts`, same describe) lists two pull requests for two such tasks.
   **No id in what a person reads on GitHub** (W15-08, live check 2 F9): a task's pull request
   body ends "Opened by Forerunner in the session started 2026-11-09 04:12 UTC." and the hidden
   mark `<!-- forerunner:pr project=<id> task=<id> session=<id> -->` (`forerunnerMarker`,
@@ -1389,5 +1389,5 @@ push" (a stop with the push not through: `killed`, the hold with `cutShort`, the
 twice and never dropped, then `openWaitingPullRequest` opens it; a failure with no stop: no hold,
 the result dropped; a push that goes through: no hold, the last kept result names the pull
 request; a push GitHub refuses after a stop: `failed`, no hold, the result dropped; `pushCutShort`
-on git's words); real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short" (the cut
+on git's words); real-daemon-quit.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short" (the cut
 there is the push's git ended by a signal; GitHub's refusal after Quit is its own case).

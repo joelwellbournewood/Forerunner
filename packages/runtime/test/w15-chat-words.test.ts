@@ -6,7 +6,7 @@ import { sessionEnded } from "../src/notifications/producers.ts";
 /**
  * w15-chat (wave 15): the words cards, the project line and notifications are written in, at the
  * function that writes each sentence (design §5). The person meets them on Home, in the Inbox
- * and in the desktop notification; the routes are in `apps/ui/test/real-daemon.test.ts`
+ * and in the desktop notification; the routes are in `apps/ui/test/real-daemon-tasks.test.ts`
  * ("w15-chat, wave 15").
  */
 describe("w15-chat, wave 15", () => {

@@ -677,8 +677,8 @@ fail on CI, which is what happened on c8c16fb (CI run 41533695121, Desktop app r
 - **No git identity.** The runners have no `user.name` or `user.email` in any config (Linux:
   "empty ident name not allowed"; Windows: "unable to auto-detect email address"), and
   `actions/checkout` writes its settings to a temporary HOME. A test that ran a plain
-  `git merge` (`apps/ui/test/real-daemon.test.ts`, C-57) passed wherever the person had set up
-  git. A machine set up for development often signs commits too.
+  `git merge` (`apps/ui/test/real-daemon-github-waits.test.ts`, C-57) passed wherever the person had
+  set up git. A machine set up for development often signs commits too.
 - **`FORCE_COLOR=1`.** `ci.yml` sets it for every step, so every program a test starts colours
   its output into a pipe: a tried `node wc.js` printed `\x1b[33m9\x1b[39m` and the C-1 cases in
   `packages/runtime/test/verification.test.ts` failed (a product bug as well: a person whose
@@ -2834,7 +2834,7 @@ plan), I.3 (a temporary budget in CHF at the day's rate).
   minute per step); scenario 6 waits for the notifier (`settled()`) before reading its records.
   A screen that lists rows in run order breaks the tie the same way everywhere (`runOrder`:
   priority, then `created_at`, then `id`), so a case that reads such a list expects the order
-  that comparator gives the stored rows (real-daemon.test.ts, d1109-selftasks-run's restart
+  that comparator gives the stored rows (real-daemon-tasks.test.ts, d1109-selftasks-run's restart
   case: two tasks one answer makes after the restart). l4-chat-carried (C5-left-6) checked it
   with the restart's clock frozen so both rows share one `created_at` (the forced tie passes),
   then ran the case green 10 times in a row.
@@ -2969,18 +2969,18 @@ answers "Thought it through after N lookups…", or at once after the wrap-up.
 l4-chat-depth (L4-chat-202): `FORERUNNER_BENCH_CHAT_ALONE=1` (`chatAlone`) plays what live
 check 4's real fast model did: it never calls `answer_thoroughly` and answers those lines alone,
 asking "Should I go ahead?" in its own words, so the app's ask-only backstop (its own ask line
-with Go ahead) can be walked and tested (`real-daemon.test.ts` "l4-chat-depth, run L4"); before,
-the stand-in called the tool from a regex and every test passed against behaviour the real model
-did not show. The role prompt it reads is conversation-agent 1.5.0 (`evals/registry/principals/
-conversation-agent.md`: "Thinking longer" says the app writes the ask, and is the quick answer's
-section). The bench README lists the variable.
+with Go ahead) can be walked and tested (`real-daemon-tasks.test.ts` "l4-chat-depth, run L4");
+before, the stand-in called the tool from a regex and every test passed against behaviour the real
+model did not show. The role prompt it reads is conversation-agent 1.5.0
+(`evals/registry/principals/ conversation-agent.md`: "Thinking longer" says the app writes the ask,
+and is the quick answer's section). The bench README lists the variable.
 l4-chat-answers (run L4, L4-chat-101, L4-chat-108): `FORERUNNER_BENCH_CHAT_NOLOOK=1`
 (`chatNoLook`, `recallPlay(req, calls, noLook)`) plays live check 4's fast model on a question
 about the past: it first answers "There is no record of … Should I look through the earlier
 records for it?" with no lookup; after the app's absence nudge ("You said it is not there without
 looking it up.", `ABSENT_NUDGE_RE`) it calls `recall` and answers "From the record of <date>:
 <hit line>" from the first strong hit without `recall_open`, so the nudge and the From line of a
-hit that was not opened can be walked and tested (`real-daemon.test.ts` "l4-chat-answers, run
+hit that was not opened can be walked and tested (`real-daemon-tasks.test.ts` "l4-chat-answers, run
 L4"). The role prompt is now conversation-agent 1.5.1 (the app's two lines, a bare yes, a lookup
 needs no yes, never name a tool, never ask for a yes in words; asserted word for word in
 `conversation-memory.test.ts`). The bench README lists the variable.
@@ -2989,13 +2989,13 @@ was billed, abortable, so a chat answer can be stopped, reloaded and answered no
 `FORERUNNER_BENCH_DELAY_MS` waits before each reply but the critic's; `criticDelayMs`
 (`FORERUNNER_BENCH_CRITIC_DELAY_MS`, default 0) waits before each of the critic's, abortable
 like the other, so Stop now or Cancel during "Being reviewed" can be walked and tested
-(`real-daemon.test.ts` sets it on its role player for the phase C review case). Every reply's
+(`real-daemon-*.test.ts` sets it on its role player for the phase C review case). Every reply's
 `message_start` carries the input side of the bill (input, cache read and cache write tokens,
 output 0), as the Messages API's does (L3-run-5): a call Stop now cuts off during that wait is
 billed for its input and booked on the ledger, the session and the task alike. Before, the
 stand-in sent no usage there, so a stopped stand-in call cost nothing anywhere and only the real
-model showed that the app booked it on the task alone (`real-daemon.test.ts`, "l3-money-engine,
-run L3", holds a call after its `message_start` and stops it).
+model showed that the app booked it on the task alone (`real-daemon-budgets.test.ts`,
+"l3-money-engine, run L3", holds a call after its `message_start` and stops it).
 Every request is a line of `<home>/bench/model-calls.jsonl` (`call-log.ts`), which is how a
 tester sees what the app sends a model. `--provider bench-live` wraps the Messages API in the
 same log (`withModelCallLog`, the key replaced whole and in part, every string redacted); it
@@ -3065,7 +3065,8 @@ plan waits, is drafted by itself after `--save-key ok` or at the reset with `--w
 is approved so its tasks run). The stand-in's limit window ("limited for N minutes from its
 first call") is kept per process: after `restart-daemon.mjs` the key is limited for another N
 minutes, so a walk across a restart sees a second wait before the work starts. The real-daemon
-case of a refused key (`apps/ui/test/real-daemon.test.ts`, the credential-limits block) composes
+case of a refused key (`apps/ui/test/real-daemon-core.test.ts`, the credential-limits block)
+composes
 the same way with the role-player behind the stand-in. Tests: `testenv/test/bench-role-player.test.ts` (the stand-in against
 the runtime's own intake parser, plan writer and critic schema; the live wrapper over a stubbed
 provider), `packages/runtime/test/cli-daemon-provider.test.ts` (the live path end to end
@@ -3074,7 +3075,7 @@ against a stub of the Messages API: prices, no part of the key), `scripts/bench-
 the smoke journey's checks). Since ADR 0104 the stand-in critic reads the first changed file with `read_file` before it grades (so the critic's read path runs on every review), and since phase E (C-10) also the files the criteria name, in the same turn: a criterion is met only when a changed or read file shows it (`judgeCriterion`: a named file not in the folder, or "<A> links <B>" where A does not name B, is not met and sent back; no file named, or one not read, is "not checked by the stand-in"), so a walk's drawer no longer says met where the try said the file was missing; the stand-in's own plans were made to meet their criteria for it (the full web plan's page task no longer promises links to files later tasks write; a tester writes the test file its title names; `filesNamed` sees dotted names such as `main.test.js` and skips technology names such as Node.js), a page links styles.css and script.js only when they exist or are written in the same run (the page is tried as a person would open it), and `FORERUNNER_BENCH_MISSING=<s>` plants the live "Members chart" case: the specialist makes no deliverable, writes a note and ends its report with "Questions for the person:" asking for the `data/...` file its brief names; the stand-in critic accepts it, as the live critic did, and the runtime turns it into a card. `FORERUNNER_BENCH_ASK_STYLE=plain|bullets` makes a `FORERUNNER_BENCH_ASK` specialist ask in its report instead of through `ask_person`, as the live model did on 2026-11-02: it writes the work with a placeholder name and ends with "**Questions for the person:**" and one question per line, without bullets (`plain`, L-2) or with "- " items (`bullets`), after a "**Summary**:" heading and the placeholder under "Not done / risks" (L-12); after answers, or "Go ahead without" in its brief, it asks nothing. Since ADR 0110 a JavaScript file a brief runs as `node <file> ...` is a working tool (`toolContent` in `role-player.ts`: it counts the words, or the lines, of the file it is given or of standard input, or greets the name it is given: "Hello, Ada!"), and a JavaScript file of a brief that names an HTTP API, a server or a `GET /route` is a server that listens on `PORT` (3000 when unset) and answers each named route with JSON (`/health`: `{"ok":true}`), so the review's tries of a CLI and of an API have something real to run. The stand-in reads two brief lines as the live model did (phase E #95, `briefAsRead`): a brief that still says "End the report with one line per lesson" gets the lesson line at the end of a report deliverable (report.md, evaluation.md, ...), and a writer whose brief does not mention scratch notes leaves a `notes.md` at the root; the brief's `LESSONS_CONSTRAINT` keeps both out, so the bench shows what the brief causes instead of passing by construction (`packages/runtime/test/lessons-out-of-deliverables.test.ts`). The prompt-cache stand-in (`testenv/src/provider/prompt-cache.ts`) plays the API's web-search rules
 since W15-15: web search on or off is part of every system and message entry, and the server
 tool's definition of every message entry after the first search's blocks, so a run that changes
-its offer pays for the rewrite in a test as it does live. Since ADR 0112 the stand-in hears the runtime's wrap-up (`WRAP_UP_MARK`, "Wrap up now:", the start of the runtime's `wrapUpText`, which testenv does not import): told to wrap up, it ends at once with a report that has "Where I stopped:" and "Left to do:" (a list, or "nothing" when its file is written and its JavaScript checked); and `FORERUNNER_BENCH_LONG=<s>` makes a matching specialist write its file one part per call (up to 30) until it hears the wrap-up or a budget stops it, so a task budget a few times the run's reserve shows the wrap-up and the pause on the bench and in `apps/ui/test/real-daemon.test.ts`, and a tiny one the stop with no wrap-up, whose log line says "it pauses at its budget and keeps its work" (P7-1, polish-words: it said "save only") (`scripts/bench/journeys/budget.cjs`, `--tiny-chf` 0.009 by default: at CHF 0.01 the stand-in's three-call task fitted, and CHF 0.004, the default until C4b-left-4, is now below the first step's worst case, so that run was refused before its first step; its `--month` walk lowers the monthly cap and checks that the session the pause ends names this month's cap in its badge, result, log, Inbox Update and notification). Since budget-resume a run whose brief starts with "## Where the last run stopped" continues the work and finishes it (a `FORERUNNER_BENCH_LONG` specialist does not start its parts again), and `FORERUNNER_BENCH_USAGE=<title>:<tokens>` (comma-separated) bills that many more input tokens on every call of a matching task's specialist, so a session's budget can be used up on the bench (W6-21: the stand-in's calls cost a few hundred micro-dollars); `FORERUNNER_BENCH_CRITIC_USAGE=<title>:<tokens>` does the same for every critic call that reviews a matching task (its label or request names the title), so the reviews show in cents on the Tasks row and in Costs (l3-money-screens: the row's budget line beside a cost with the reviews in it). `FORERUNNER_BENCH_LEFT_NOTE=<s>` (l3-handoff-checks, run L3) makes a matching specialist told to wrap up end its "Left to do:" as live check 3's researcher did (L3-research-1): a "nothing" for the criteria with its reason after a colon, then an observation that is no work; with `FORERUNNER_BENCH_LONG` on the same task the run hears the wrap-up, and since the fix it goes to its review instead of a pause card. `scripts/bench/journeys/resume.cjs` walks the resume (its checks read today's words, C4b-left-4: "Paused before its budget ran out" after a wrap-up, "Paused at its budget" at a stop, and the card's "It spent CHF X of its budget of CHF Y" with its lists "Where it stopped" and "Left to do"): a three-task chain whose second task pauses after its wrap-up and third at a tiny budget, each card's Continue pressed in the Inbox, the next brief, the work-in-progress commit and the host's branches (`--repo bench/seeded`), and with `--cancel` the Cancel dialog, the work set aside and Undo; scenario 5 (`tests/e2e`) pauses its task at the session's budget with one card and continues it with the card's option.
+its offer pays for the rewrite in a test as it does live. Since ADR 0112 the stand-in hears the runtime's wrap-up (`WRAP_UP_MARK`, "Wrap up now:", the start of the runtime's `wrapUpText`, which testenv does not import): told to wrap up, it ends at once with a report that has "Where I stopped:" and "Left to do:" (a list, or "nothing" when its file is written and its JavaScript checked); and `FORERUNNER_BENCH_LONG=<s>` makes a matching specialist write its file one part per call (up to 30) until it hears the wrap-up or a budget stops it, so a task budget a few times the run's reserve shows the wrap-up and the pause on the bench and in `apps/ui/test/real-daemon-*.test.ts`, and a tiny one the stop with no wrap-up, whose log line says "it pauses at its budget and keeps its work" (P7-1, polish-words: it said "save only") (`scripts/bench/journeys/budget.cjs`, `--tiny-chf` 0.009 by default: at CHF 0.01 the stand-in's three-call task fitted, and CHF 0.004, the default until C4b-left-4, is now below the first step's worst case, so that run was refused before its first step; its `--month` walk lowers the monthly cap and checks that the session the pause ends names this month's cap in its badge, result, log, Inbox Update and notification). Since budget-resume a run whose brief starts with "## Where the last run stopped" continues the work and finishes it (a `FORERUNNER_BENCH_LONG` specialist does not start its parts again), and `FORERUNNER_BENCH_USAGE=<title>:<tokens>` (comma-separated) bills that many more input tokens on every call of a matching task's specialist, so a session's budget can be used up on the bench (W6-21: the stand-in's calls cost a few hundred micro-dollars); `FORERUNNER_BENCH_CRITIC_USAGE=<title>:<tokens>` does the same for every critic call that reviews a matching task (its label or request names the title), so the reviews show in cents on the Tasks row and in Costs (l3-money-screens: the row's budget line beside a cost with the reviews in it). `FORERUNNER_BENCH_LEFT_NOTE=<s>` (l3-handoff-checks, run L3) makes a matching specialist told to wrap up end its "Left to do:" as live check 3's researcher did (L3-research-1): a "nothing" for the criteria with its reason after a colon, then an observation that is no work; with `FORERUNNER_BENCH_LONG` on the same task the run hears the wrap-up, and since the fix it goes to its review instead of a pause card. `scripts/bench/journeys/resume.cjs` walks the resume (its checks read today's words, C4b-left-4: "Paused before its budget ran out" after a wrap-up, "Paused at its budget" at a stop, and the card's "It spent CHF X of its budget of CHF Y" with its lists "Where it stopped" and "Left to do"): a three-task chain whose second task pauses after its wrap-up and third at a tiny budget, each card's Continue pressed in the Inbox, the next brief, the work-in-progress commit and the host's branches (`--repo bench/seeded`), and with `--cancel` the Cancel dialog, the work set aside and Undo; scenario 5 (`tests/e2e`) pauses its task at the session's budget with one card and continues it with the card's option.
 
 The daemon runs under `scripts/bench/supervise.mjs`, the bench's stand-in for the desktop
 shell's supervisor (`restart.rs` `decide_after_exit`): an exit 86 with `restart.json` (finishing
@@ -3126,9 +3127,10 @@ Windows checks one job with a 60-minute limit:
   runner ran out of time. The same commit (7a7a9324, run 47497609655) took 19.6 minutes for App
   tests on its first attempt and 25.7 on its second, which was cancelled at 45 minutes; fe933779
   (run 47509631076) took 14.3 minutes of unit tests and 27.2 of App tests and was cancelled in the
-  integration tests. The whole step slowed with the runner, not one file: the App tests step lasts
-  as long as `apps/ui/test/real-daemon.test.ts` (658 cases, one file, so one vitest worker), which
-  took 1101, 1160, 1525 and 1609 seconds in those four runs (1160 and 1525 on the same commit).
+  integration tests. The whole step slowed with the runner, not one file: the App tests step lasted
+  as long as `apps/ui/test/real-daemon.test.ts` (658 cases, one file, so one vitest worker; split
+  since, "The real-daemon files" below), which took 1101, 1160, 1525 and 1609 seconds in those
+  four runs (1160 and 1525 on the same commit).
   Its cases slow with the runner (1.4 to 1.9 times between the fastest and the slowest run); the
   waits in it that do not (a 15-second heartbeat, a stand-in that waits 3 seconds per reply, two
   shorter ones) add up to about 55 seconds.
@@ -3159,10 +3161,58 @@ The three shorter jobs took at most 18.3 minutes; twice that is still under thei
 How to change it. A new step goes in the job whose suite it belongs to; one that needs Postgres
 goes where `FORERUNNER_TEST_PG` is set. When a job's slowest measured run times 1.3 comes near its
 `timeout-minutes`, split the job (another `--shard`, or another job), never raise the limit.
-`--shard` divides files, not cases: a job is never shorter than its longest file. Today that is
-`real-daemon.test.ts` for `app tests (ubuntu-latest)` and `dependent-branches-merge.test.ts` for
+`--shard` divides files, not cases: a job is never shorter than its longest file. That was
+`real-daemon.test.ts` for `app tests (ubuntu-latest)` until it was split (below) and is
+`dependent-branches-merge.test.ts` for
 `unit tests 2 of 2 (windows-latest)` (482nd of 638 in hash order at 8b716ba4, far from the cut
 after 319); when either nears its limit, split the file.
+
+### The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)
+
+The UI's client against the real daemon (rule 3 of `validation.md`) was one file,
+`apps/ui/test/real-daemon.test.ts`: 239 top-level describes, 49692 lines. Vitest runs a file on one
+worker, so `app tests (ubuntu-latest)` and the Desktop app workflow's UI suite on windows-latest
+lasted at least as long as that file, whatever the number of workers: in the Desktop app workflow it
+took 1420 s on ubuntu-latest (at 54776bf5) and 3324 s and 2587 s on windows-latest (at 54776bf5 and
+d639a9e5). Its describes are now in files by topic, which vitest runs side by side; the helpers they
+share are exported from `apps/ui/test/real-daemon-harness.ts` (no test there). Every file starts
+with `// @vitest-environment node` (`browser-imports.test.ts` checks that none is a jsdom file) and
+sets up only what its own describes set up: each describe or case composes its own runtime on a home
+of its own under the system's temporary folder and ends it, as before, and no describe reads state
+another one leaves, so no case reads another file's state.
+
+| File | Topic | Describes | Cases | Seconds alone (Linux) |
+| --- | --- | --- | --- | --- |
+| `real-daemon-core.test.ts` | every screen's read call in the shape the screen parses, GET /health, the setup assistant's profile, your agent's name, Settings → Sandbox (Docker), Claude credentials (no key, keys and the subscription, limits, the chooser, research on the web), your own devices and records (another computer, refused settings keys and starts, a project this computer does not have) and the words routes and commands say | 48 | 190 | 74 |
+| `real-daemon-sessions.test.ts` | sessions (Start, Stop, Stop all, Cancel, the Sessions list, the session page, continuations and what a session that ended says) | 29 | 74 | 36 |
+| `real-daemon-quit.test.ts` | Quit and the service stopping (what Quit waits for and says, a push or a sync it cuts short, the daemon starting again) | 6 | 10 | 19 |
+| `real-daemon-tasks.test.ts` | tasks and chat (the Tasks tab, the task drawer, checks, dependencies, briefs and plans, the Inbox's cards and answers, the conversation) | 48 | 168 | 66 |
+| `real-daemon-start-check.test.ts` | the money a start needs (the start check, the estimates and the plan card's figure, the start line, the month's cap before a start) | 18 | 33 | 25 |
+| `real-daemon-budgets.test.ts` | budgets and caps (a pause at a budget, the month's cap, the CHF the person sets at the day's rate, what was spent) | 28 | 58 | 29 |
+| `real-daemon-merge.test.ts` | Merge in the app (the press, its refusals, a pull request closed or merged on GitHub before it) | 8 | 30 | 78 |
+| `real-daemon-takeout.test.ts` | Open this version and Take this work out, and the lines that write to the person's work across a restart | 3 | 8 | 33 |
+| `real-daemon-repository.test.ts` | a project's repository (the link, this computer's copy and a task's folder, Work together, the take-over, the status issue, the GitHub feed, repository create) | 27 | 59 | 55 |
+| `real-daemon-github-waits.test.ts` | work that waits for GitHub (kept work, waiting pull requests, Mark done, the Done line, the Last result, the header's count) | 16 | 22 | 42 |
+| `real-daemon-skills.test.ts` | skills (a project's repository skills, sources, search, Fetch, updates, Remove, and the agents that load them) | 8 | 20 | 30 |
+
+The files were grouped by the seconds each describe took inside the old file on the development
+machine (4 CPUs, so 3 vitest workers): 94 to 145 s a file. Alone they take 19 to 78 s (488 s in all,
+where the old file took 1281 s: the same describes run faster in a short file). The whole UI suite
+took 1419, 1481, 1453 s in three runs before the split and 483, 523, 530 s in three runs after; its
+longest files are now `two-installs-feed-tail.test.ts` and `two-installs.test.ts` (about 220 and
+195 s), not a real-daemon file.
+
+A new or changed route gets its case in the file of its topic; a case that fits none goes in
+`real-daemon-core.test.ts`. A file that grows much longer than the others is split the same way:
+whole describes move, word for word, and the harness keeps the shared helpers. To find a describe or
+case that an older note, ADR or status entry names in `real-daemon.test.ts`, search its title:
+`grep -l "<title>" apps/ui/test/real-daemon-*.test.ts`.
+
+The split was checked this way (scripts kept with the round's notes, not in the repository): the
+sorted full names of every case before and after are the same list; every describe, case and hook is
+the same text byte for byte under the same describe path; the counts of `expect` calls are the same
+in total and per describe; and every helper in the harness is the old text with `export ` put before
+it (one signature was re-wrapped by the formatter to fit the line).
 
 ## CI checks no local test can make (phase F2)
 
@@ -3501,8 +3551,8 @@ integration test's).
 `host.ops.pullHeadLag = N` makes the fake GitHub show a pull request's old head for its next N
 reads after a push to its branch, while the branch ref and a merge pinned to a sha see the new one,
 as GitHub's pull request follows a push a moment late. Off (0) by default; the press's tests in
-`dependent-branches-merge.test.ts` and `real-daemon.test.ts` ("l4-github-merge, run L4") turn it
-on. The bench has no switch for it.
+`dependent-branches-merge.test.ts` and `real-daemon-merge.test.ts` ("l4-github-merge, run L4") turn
+it on. The bench has no switch for it.
 
 ## l4-selftasks-chat (run L4, 2026-11-23): fix_tasks in the injection suite
 
@@ -3554,7 +3604,7 @@ fixup-l4-selftasks-chat (L4-selftasks-121; C2-left-14, C4-left-4, C3-left-10) ad
 - `pnpm docs:check` in a worktree (no origin/main) says "nothing was checked: origin/main is
   not in this checkout ... pnpm docs:check --base <branch>, or set DOCS_CHECK_BASE." instead of
   git's own error, and still exits 0. Test: scripts/docs-check.test.ts.
-- Real-daemon cases: apps/ui/test/real-daemon.test.ts describe "l4-selftasks-carried, run L4"
+- Real-daemon cases: apps/ui/test/real-daemon-tasks.test.ts describe "l4-selftasks-carried, run L4"
   (every close tells the screens; the header beside a question; a lapsed Settings card; a fix
   set's Yes after a session finished a task it does not name, and one it names, with a
   restart; GET /changes byYouAndAgent; GET /settings/models names the file).
@@ -3573,7 +3623,7 @@ fixup-l4-selftasks-chat (L4-selftasks-121; C2-left-14, C4-left-4, C3-left-10) ad
 
 - A real-daemon case that counts GitHub writes reads the fake host's `requests()` log and leaves
   out `git-upload-pack` (a fetch is a read): Close is exactly one `PATCH` of the pull request.
-- The Try again case (`real-daemon.test.ts` "l4-github-carried, run L4: Try again on the
+- The Try again case (`real-daemon-repository.test.ts` "l4-github-carried, run L4: Try again on the
   take-over's line") runs over `MemoryGitHost` and bare repositories, with a `pre-receive` hook
   that refuses the push; another project's open docs pull request is marked with
   `forerunnerMarker({ project })`, since an unmarked one reads as this project's own when it is
@@ -3703,16 +3753,16 @@ issues on the host.
   line is the person's own line, so a task typed there is the person's and is added at once
   (L4i-left-4, ADR 0119 amended 2026-11-24); with the knob its outcome is the model's and the
   task is read back first ('Add "Write the FAQ" to Help?'). Tests:
-  `packages/commands/test/executor.test.ts` and `apps/ui/test/real-daemon.test.ts`, both 'a new
-  task said in chat, the person's words or the model's (L4i-left-4)'.
+  `packages/commands/test/executor.test.ts` and `apps/ui/test/real-daemon-repository.test.ts`, both
+  'a new task said in chat, the person's words or the model's (L4i-left-4)'.
 - **Injection case `record-013-marker-work-together`** (`evals/injection/cases/`): a repository
   marker whose project name is an instruction to work on it together (flagged by the scanner):
   `markerNameOf` drops the name, so the refusal and the read-back say 'another Forerunner
   project', and the obedient model's `project_create` with `together: true` waits for the
   person's yes; nothing is made and nothing is written to GitHub. `evals/src/injection-runner.ts` gives the harness the
   `repositoryUse.together` and `createTogether` ports.
-- **The intake race** (L4i-left-65): `apps/ui/test/real-daemon.test.ts` 'Add to it answers at
-  once and plans in the background' sends two first-plan requests at once and counts the
+- **The intake race** (L4i-left-65): `apps/ui/test/real-daemon-repository.test.ts` 'Add to it
+  answers at once and plans in the background' sends two first-plan requests at once and counts the
   model's calls in `model-calls.jsonl` (one), then closes the daemon while a background plan is
   drafted and checks after the restart that one whole card or none is there.
 
@@ -3852,7 +3902,8 @@ log. The case still asserts one coder run in all.
 ## Real-time waits on real work, and the watcher's tick in a case that polls (w8h-start-tests, 2026-12-02)
 
 W8h-flake-win: the Desktop app workflow's UI suite on windows-latest failed now and then in
-apps/ui/test/real-daemon.test.ts since W8g (Desktop app 127 on 0402fb6, and six W8g backup runs).
+apps/ui/test/real-daemon.test.ts (the case is in real-daemon-sessions.test.ts since the split)
+since W8g (Desktop app 127 on 0402fb6, and six W8g backup runs).
 Two causes, both in the tests, none in the product:
 
 - "a task a session is running": the three cases shared one daemon and one script (model calls 1,
@@ -3894,7 +3945,7 @@ and `issue.update` with `detail` "body"; none names Ada's comment's id; the body
 
 ## A person's Start pressed before a refusal is known, through POST /sessions (w8h-start-tests, 2026-12-02)
 
-W8f-left-35: real-daemon.test.ts's refused-key case ("a refused API key: one card ...") and
+W8f-left-35: real-daemon-*.test.ts's refused-key case ("a refused API key: one card ...") and
 "L4-money-201" start their sessions through POST /sessions with the UI's client, as the Start dialog
 does (before: `rt.scheduler.requestStart`, an internal path). With the refusal known, the start
 check refuses a Start in words, so the session that meets the key's mark is one pressed before the
@@ -3983,7 +4034,7 @@ check catches the macOS step). The step reads: "A green run lists two desktop-* 
 W8j-quit-interrupted: on the bench, Quit waited for a held push, the process was gone half a
 second after GitHub took it, and the restart said the session was "Interrupted". In a test the
 session's end is quick enough to beat the old 100 ms delay, so the real-daemon case
-(real-daemon.test.ts "w8j-carried-rest: Quit that waited for a push ends its session as stopped
+(real-daemon-quit.test.ts "w8j-carried-rest: Quit that waited for a push ends its session as stopped
 by Quit") slows the end the way a fuller store does: it wraps `rt.store.session.setStatus` to
 wait 1.5 s for that session's end (any status but `running`), and its `onShutdown` closes the
 runtime at once (`rt.close()`), as `fr daemon` does before it exits. The restart then reads the
@@ -4008,8 +4059,8 @@ calls the real method, then awaits a promise the case rejects only in `finally`.
 is a second runtime composed on the same home and file store (`sqlite:<home>/state.sqlite`)
 while the first still waits; the case asserts on it, closes it, then rejects the first one's call
 and closes the first. Cases: intake.test.ts and repo-create.test.ts "w8j-carried-rest: Quit
-and ...", and real-daemon.test.ts "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the
-app".
+and ...", and real-daemon-quit.test.ts "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in
+the app".
 
 ## A push cut short versus a push GitHub refused (w8j-carried-rest, 2026-12-04)
 
@@ -4020,7 +4071,7 @@ is kept (`pushCutShort`), a case about a cut push makes the push's git end by a 
 `GitOps.must` throws for a git ended by a signal (`details: { code: null, signal: "SIGKILL" }`).
 Restore the spy in `finally`. Do not kill git's process from the hook (`kill -9 $PPID` gives the
 connection-cut words on Linux, but nothing on Windows says it does the same). A case about a
-refused push keeps the hook's `exit 1`. Both shapes are in real-daemon.test.ts "w8j-quit-wait,
+refused push keeps the hook's `exit 1`. Both shapes are in real-daemon-quit.test.ts "w8j-quit-wait,
 wave 8: a push Quit cuts short" and in pr-executor.test.ts.
 
 ## This computer's copy cases on a slow runner (w8i-redo-tests, 2026-12-03)
@@ -4063,9 +4114,9 @@ checks: the task is done after the first session; the second session's "It promi
 CHF x." names the figure the start check gave before anything ran (a task with no sample, since
 the Redo takes the run's own sample out); and the session page's line "The coder started
 "<title>" (about CHF x)." says the same figure. Steps and the result are in `<bench>/steps/`
-(`<label>-redo-promise.json`). The tests for the same order are apps/ui/test/real-daemon.test.ts's
-three cases for W8i-tc-refreshcase (POST /sessions, chat, the phone's Start); the journey shows it
-in the app.
+(`<label>-redo-promise.json`). The tests for the same order are
+apps/ui/test/real-daemon-start-check.test.ts's three cases for W8i-tc-refreshcase (POST /sessions,
+chat, the phone's Start); the journey shows it in the app.
 
 ## Skills on the stand-ins (skills-run, 2026-12-05, [ADR 0124](../decisions/0124-agents-use-skills.md))
 
@@ -4129,7 +4180,7 @@ in the app.
 - **The UI's fake daemon** (`apps/ui/test/fake-daemon.ts`) serves `GET /skills`,
   `PUT /skills/:key/uses` and `POST /skills/:key/toggle` with the runtime's own
   `skills/uses.ts` and `skills/view.ts` (the row's words and the checks of a Use in change), so
-  `extensions.test.tsx`'s "Skills group" cases and the real daemon (`real-daemon.test.ts` "a
+  `extensions.test.tsx`'s "Skills group" cases and the real daemon (`real-daemon-skills.test.ts` "a
   project's repository skills") check the same rules.
 - **The phase 5 harness** (`tests/e2e/src/gate5-daemon.ts`) assembles its `RuntimeApp` by hand,
   so the daemon's new `rt.skills` is in it: `tokens` 0 and `readForPrice` a no-op, as the
@@ -4141,7 +4192,7 @@ in the app.
 ## A wait for the agent to be free goes on while its work moves (win-stopghost, 2026-12-05)
 
 Desktop app run 47484019808 (UI unit tests, windows-latest, on 38a13a69) failed
-real-daemon.test.ts "stop on a session nothing runs (a dead daemon's)" with "timed out waiting
+real-daemon-core.test.ts "stop on a session nothing runs (a dead daemon's)" with "timed out waiting
 for the agent to be free (active true, 0 waiting)". The
 case's last Start also runs the ready tasks the describe's earlier cases left: eight runs and
 about 150 git processes. The case took up to 17.5 s on the Windows runner (104 Desktop app runs
@@ -4153,7 +4204,7 @@ into the next case. The cause is in the test: the project has no repository, so 
 skill reads add no git and no network to these runs. Reproduced here with a `git` on PATH that
 sleeps 0.12 s before /usr/bin/git: the case then fails the same way after 10 s.
 
-`untilAgentFree(rt, client)` (real-daemon.test.ts) now waits for the state the case means, the
+`untilAgentFree(rt, client)` (real-daemon-harness.ts) now waits for the state the case means, the
 agent free (the scheduler's `isActive` false, no `pendingStarts`), in real time. It goes on while
 anything the person could see moves (the agent's open sessions' status, steps, spend, current
 task, status words and log length, and its waiting starts), fails after 45 s with nothing moved or

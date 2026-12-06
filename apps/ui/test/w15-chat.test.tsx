@@ -5,7 +5,7 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
  * w15-chat (wave 15): the screens of this area as the person clicks them, against the fake
- * daemon (which mirrors the daemon's words; the routes are in real-daemon.test.ts,
+ * daemon (which mirrors the daemon's words; the routes are in real-daemon-tasks.test.ts,
  * "w15-chat, wave 15").
  */
 describe("w15-chat, wave 15", () => {

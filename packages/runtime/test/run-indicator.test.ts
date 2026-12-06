@@ -838,8 +838,9 @@ type RunningWaitArg = Parameters<typeof runText>[0]["wait"] & object;
 
 // w8h-words-redo, wave 8 (W8g-sm2-runbar): a continuation that plans says on the bar whose session
 // it goes on with, the Sessions row's words (before: 'Quote page · plans the session'); once it
-// works on a task, the bar says the task as for any session. The route case is real-daemon.test.ts
-// "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (GET /running).
+// works on a task, the bar says the task as for any session. The route case is
+// real-daemon-sessions.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it
+// plans" (GET /running).
 /**
  * sk-stopfix (W8j-sgfu-laterow): while the session reads the project's skills (before its plan,
  * after its row is written), the bar and the Sessions row say so; when the read ends it plans.

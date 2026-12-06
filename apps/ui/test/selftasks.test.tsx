@@ -6,7 +6,7 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 /**
  * d1109-selftasks-run, run C (ST-11; ADR 0119 point 7): the agent's suggested changes to its own
  * task list as the Inbox shows them, against the fake daemon in step with the real one (the
- * same card is answered through the real daemon in `real-daemon.test.ts`, describe
+ * same card is answered through the real daemon in `real-daemon-tasks.test.ts`, describe
  * "d1109-selftasks-run, run C"). The owner, 2026-11-09: the agent fixes its tasks, "the
  * autonomy level deciding when it asks first"; at Assisted it asks on ONE card.
  */

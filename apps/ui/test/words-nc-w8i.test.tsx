@@ -9,7 +9,7 @@ import { createHarness, renderApp } from "./helpers.tsx";
  * w8i-words-nc, wave 8 (W8e-left-67, design section 5 rule 10: one place per fact): a Yes in the
  * Inbox that its change could not take any more read 'Done: You answered "Yes".' in the card's
  * place, then an Update saying the opposite ('was not applied'). The card's own line says it
- * now, once, and no "Done:" is put before it (real-daemon.test.ts 'w8i-words-nc, wave 8: a
+ * now, once, and no "Done:" is put before it (real-daemon-tasks.test.ts 'w8i-words-nc, wave 8: a
  * refused card says once that its Yes was not applied').
  */
 describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)", () => {
@@ -163,7 +163,7 @@ describe("w8i-words-nc, wave 8: a waiting Overview says the wait in one place (W
  * money in two places beside a summary that names none: the Session page's meter "Spent of this
  * session's budget CHF 0.00 of CHF 5.00 (0%)" and the Sessions row's "CHF 0.00". The meter now
  * says it as a budget meter with no CHF 0.00 result; the row names no amount (the daemon's
- * `spentWords`, real-daemon.test.ts 'w8i-words-nc, wave 8: a session that spent nothing').
+ * `spentWords`, real-daemon-sessions.test.ts 'w8i-words-nc, wave 8: a session that spent nothing').
  */
 describe("w8i-words-nc, wave 8: a session that spent nothing names no money (W8e-left-73)", () => {
   for (const width of [375, 1280])

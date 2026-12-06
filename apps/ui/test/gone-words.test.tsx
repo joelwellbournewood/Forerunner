@@ -42,7 +42,7 @@ function liveEvents(harness: Harness): StreamOptions {
  * session held read "Running" (with Stop, "Its run stops now") on its Tasks row, in its drawer and
  * in the session page's "Tasks in this session"; the Sessions row read "CHF 0.00 so far"; and the
  * session page kept the run's present-tense budget line under "Its task when last seen". The
- * fake daemon builds each as the daemon does (real-daemon.test.ts 'w8f-words-fake, wave 8: a
+ * fake daemon builds each as the daemon does (real-daemon-core.test.ts 'w8f-words-fake, wave 8: a
  * task your gone computer's session holds is never called running').
  */
 
@@ -257,7 +257,7 @@ describe("w8f-words-fake, wave 8: a gone computer's session says nothing of what
  * other computer, last seen at 17:41" until a reload, and the run bar could keep 'the writer
  * works on ...'. The fake daemon's streams tick as the daemon's do: the session's stream sends
  * the row when where it runs changes, and the run indicator's list and the project's change go
- * out on /events (real-daemon.test.ts 'w8f-words-fake fixup, wave 8: ... hears when the other
+ * out on /events (real-daemon-core.test.ts 'w8f-words-fake fixup, wave 8: ... hears when the other
  * computer goes quiet').
  */
 describe("w8f-words-fake fixup, wave 8: a page left open hears when the other computer goes quiet (W8h-od3-stale)", () => {

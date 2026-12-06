@@ -156,8 +156,8 @@ describe("skills-agents, SK-32: the plan card and the task drawer say which skil
    * fixup-skills-agents (SK-27, "kept by edits and splits"): the agent's suggestion splits a
    * task the plan gave one of the researcher's two skills; after "Make these changes", the new
    * part's drawer says the same one skill, as the daemon's split copies the list to each part
-   * (the real-daemon twin is in real-daemon.test.ts, describe "skills-agents, SK: the project
-   * manager names each task's skills"). Before, the part had no list and said both skills.
+   * (the real-daemon twin is in real-daemon-skills.test.ts, describe "skills-agents, SK: the
+   * project manager names each task's skills"). Before, the part had no list and said both skills.
    */
   it("a split part's drawer says the skills the plan gave the task it came from, after Make these changes", async () => {
     const harness = createHarness();

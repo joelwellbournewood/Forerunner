@@ -28,7 +28,7 @@ import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
  * the phone's "remote stop from device <id>", and each of them ended the session as an error
  * ("error  Error: killed session stopped during task", stop reason "killed", badge "Stopped",
  * a result that named no stop). The real-daemon case of the header's Stop all is in
- * apps/ui/test/real-daemon.test.ts; the phone's verbs are in remote-watcher.test.ts.
+ * apps/ui/test/real-daemon-sessions.test.ts; the phone's verbs are in remote-watcher.test.ts.
  */
 const grant = { allowedTools: ["echo"], allowedPaths: [], allowedDomains: [], grantedSecrets: [] };
 

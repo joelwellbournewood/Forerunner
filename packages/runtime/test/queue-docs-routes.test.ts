@@ -12,7 +12,7 @@ import { createQueueRoutes } from "../src/daemon/queue-routes.ts";
 /**
  * The project page's Next session panel and Docs tab (U-004, U-005 in
  * docs/status/UPDATE-LOG.md): the routes 1.0.2 lacked. The UI's client runs against the real
- * daemon in apps/ui/test/real-daemon.test.ts; this file covers what that one does not: another
+ * daemon in apps/ui/test/real-daemon-*.test.ts; this file covers what that one does not: another
  * human's rows, stale dismissals, bad queries, paths outside the doc set and drift.
  */
 

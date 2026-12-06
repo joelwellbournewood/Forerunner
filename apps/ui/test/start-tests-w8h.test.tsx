@@ -8,7 +8,7 @@ import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.t
 /**
  * w8h-start-tests, wave 8 (W8h): the start-money tail's tests bundle, on the screens the person
  * uses (the fake daemon answers as the daemon does; each case has its real-daemon twin in
- * real-daemon.test.ts, describe blocks named 'w8h-start-tests, wave 8').
+ * real-daemon-*.test.ts, describe blocks named 'w8h-start-tests, wave 8').
  */
 
 const rowOf = async (id: string) =>

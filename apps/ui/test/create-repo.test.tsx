@@ -105,7 +105,7 @@ describe("Create a repository (U-037)", () => {
 /**
  * w8i-words-nc, wave 8 (W8e-left-72): what the Create a repository dialog shows when GitHub
  * refuses the repository after the Yes, in the daemon's words (the fake reads the daemon's
- * `repo-create-words.ts`; real-daemon.test.ts 'w8i-words-nc, wave 8: repository create's
+ * `repo-create-words.ts`; real-daemon-repository.test.ts 'w8i-words-nc, wave 8: repository create's
  * refusals say their own cause' has the same sentences on the http stand-in).
  */
 describe("w8i-words-nc, wave 8: Create a repository's refusals say their own cause (W8e-left-72)", () => {
@@ -146,9 +146,9 @@ describe("w8i-words-nc, wave 8: Create a repository's refusals say their own cau
 /**
  * w8i-tests-carried, wave 8 (W8e-left-71; W8d-left-27): the person types an organization they may
  * not create repositories in as the owner; GitHub's organization route answers 404. The dialog
- * says it in the daemon's words (real-daemon.test.ts 'Create a repository in an organization you
- * may not create in' has the same sentence on the http stand-in), and what the card sends names
- * that owner.
+ * says it in the daemon's words (real-daemon-repository.test.ts 'Create a repository in an
+ * organization you may not create in' has the same sentence on the http stand-in), and what the
+ * card sends names that owner.
  */
 describe("w8i-tests-carried, wave 8: Create a repository in an organization you may not create in (W8e-left-71)", () => {
   it("owner 'team', GitHub's 404: the organization's sentence after Yes, with what to ask its owner for", async () => {

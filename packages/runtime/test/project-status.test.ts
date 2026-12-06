@@ -766,7 +766,8 @@ describe("l4-github-carried, run L4", () => {
  * w8f-words-fake, wave 8 (W8h-ghwd-header, never cut): the Done line counts only opened pull
  * requests as waiting for the person's Merge and says, in the same line, when the others open
  * (kept here until GitHub answers, or on the person's other computer). The journey case is
- * real-daemon.test.ts "w8f-words-fake, wave 8: the Done line counts only opened pull requests".
+ * real-daemon-github-waits.test.ts "w8f-words-fake, wave 8: the Done line counts only opened pull
+ * requests".
  */
 describe("w8f-words-fake, wave 8: the Done line and pull requests that have not opened (W8h-ghwd-header)", () => {
   const line = (labels: readonly string[]) =>
@@ -810,13 +811,14 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
  * with the tasks' ("Done: all 1 task. 2 pull requests wait for you to merge.") while the session's
  * Last result said "Left 1 reviewed pull request for you to merge.": two counts that disagreed.
  * The tasks' pull requests are counted and the docs ones said apart. The journey case (the header
- * and the Last result in one case, before and after a restart) is real-daemon.test.ts
+ * and the Last result in one case, before and after a restart) is real-daemon-repository.test.ts
  * "w8-feed-tail, wave 8: the header's docs count holds across a restart".
  */
 /**
  * w8h-words-redo, wave 8 (W8h-ghwd-allwait): a project whose tasks all wait for GitHub (they could
- * not begin) said "0 of 2 done" with no word of GitHub. The journey case is real-daemon.test.ts
- * "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next".
+ * not begin) said "0 of 2 done" with no word of GitHub. The journey case is
+ * real-daemon-github-waits.test.ts "w8g-github-work, wave 8: a task that waits for GitHub says so
+ * on its row and in Next".
  */
 describe("w8h-words-redo, wave 8: the line when every task waits for GitHub (W8h-ghwd-allwait)", () => {
   const line = (keys: readonly string[]) =>
@@ -980,8 +982,9 @@ describe("fixup-w8h-words-redo, wave 8: the Done line with the docs pull request
  * w8i-words-nc, wave 8 (W8h-wr7-ghwaitline, never cut): once GitHub answered again, the project's
  * line still read "Waiting for GitHub: 1 task" until the next Start. It now says what is true in
  * both states, as the header's kept pull requests do: the task runs at the next Start. The journey
- * (GitHub cut, the Start, GitHub restored, the line before the next Start) is real-daemon.test.ts
- * "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next".
+ * (GitHub cut, the Start, GitHub restored, the line before the next Start) is
+ * real-daemon-github-waits.test.ts "w8g-github-work, wave 8: a task that waits for GitHub says so
+ * on its row and in Next".
  */
 describe("w8i-words-nc, wave 8: the line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline)", () => {
   it("one and several, within 80 characters, exact", () => {
@@ -1102,8 +1105,9 @@ describe("w8i-redo-minor-a, wave 8: the Done line within 80 characters, a noun o
  * one count sentence counted the pull requests that had not opened yet ("opens at your next Start
  * once GitHub answers", "opens on your other computer") with the ones that wait for the person's
  * Merge: the header said "4 pull requests wait for you on the Overview." while the Overview's
- * "Waiting for you to merge" listed 3, the fourth in Next. The journey case is real-daemon.test.ts
- * "w8j-start-truth, wave 8: the header's count is what the Overview lists to merge".
+ * "Waiting for you to merge" listed 3, the fourth in Next. The journey case is
+ * real-daemon-github-waits.test.ts "w8j-start-truth, wave 8: the header's count is what the
+ * Overview lists to merge".
  */
 describe("w8j-start-truth, wave 8: the Done line counts only what waits for you (W8i-ma-donecount)", () => {
   const MERGE = "Accepted · waiting for you to merge";

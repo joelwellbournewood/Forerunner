@@ -16,7 +16,7 @@ const SENTENCE =
 /**
  * w8-own-devices, wave 8 (W8-own-1, D-W8-1): a Forerunner pointed at another person's data says
  * so in one sentence in place of every page (the real refused daemon's answers are the case
- * 'w8-own-devices, wave 8: the refused start' in real-daemon.test.ts; the fake answers alike).
+ * 'w8-own-devices, wave 8: the refused start' in real-daemon-core.test.ts; the fake answers alike).
  */
 describe("w8-own-devices, wave 8: the refused start in the app", () => {
   it("shows the refusal's sentence alone, in place of the pages, and nothing else loads", async () => {
@@ -75,7 +75,7 @@ describe("w8f-own-devices, wave 8: the refused screen offers nothing that leads 
  * w8g-own-devices, wave 8 (W8f-left-68): the person's own install from before the install record
  * (its own store, no settings naming them, no device row there) is refused with what to set to
  * open their own data; the refused screen shows the whole refusal, nothing else (the daemon's
- * words: real-daemon.test.ts 'w8g-own-devices, wave 8: your own data from before says what to
+ * words: real-daemon-core.test.ts 'w8g-own-devices, wave 8: your own data from before says what to
  * set'; the fake's identityRefused carries the same copy).
  */
 describe("w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)", () => {

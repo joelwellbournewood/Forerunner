@@ -4,7 +4,7 @@ import { createFakeDaemon } from "./fake-daemon.ts";
 import { fetchFromApp, testConfig } from "./helpers.tsx";
 
 // w8-own-devices, wave 8 (W8-own-9): the fake daemon refuses the keys settings.set and
-// budget.set own on PUT /projects/:id/settings with the daemon's words (real-daemon.test.ts
+// budget.set own on PUT /projects/:id/settings with the daemon's words (real-daemon-core.test.ts
 // 'w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns').
 describe("w8-own-devices, wave 8: the fake refuses the settings route's command keys", () => {
   it("refuses a cap and the highest model as the daemon does, and saves the mirror switch", async () => {
@@ -33,8 +33,8 @@ describe("w8-own-devices, wave 8: the fake refuses the settings route's command 
 });
 
 // w8f-own-devices, wave 8 (W8e-left-24): the planning call's budget and the project's
-// ownership and link records, as the daemon refuses them (real-daemon.test.ts 'w8f-own-devices,
-// wave 8: PUT /projects/:id/settings refuses money and ownership records').
+// ownership and link records, as the daemon refuses them (real-daemon-core.test.ts
+// 'w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records').
 describe("w8f-own-devices, wave 8: the fake refuses the planning budget and the ownership records", () => {
   it("refuses intake_budget_usd_micro, members and took_over in the daemon's words", async () => {
     const daemon = createFakeDaemon({ token: "tok" });

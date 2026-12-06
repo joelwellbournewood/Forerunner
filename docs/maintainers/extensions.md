@@ -386,7 +386,7 @@ rule), `skills-claude-code.test.ts` (Claude Code's own loading off on every path
 `skills-find-repo.test.ts` (each project fetched with its own credential, the list within the wait, one view per project), `skills-find-restart.test.ts` (a project's repository skills across a restart with the git host down, with and without their files kept; the run line; the tampered name's line), `skills-sources.test.ts` (sources, the reader, search, Fetch and its checks, Replace, Windows names, updates, Update and Remove), `skills-copy-in.test.ts` (the copy where commands may run, its words where they may not, the sweep after a crash), `packages/capabilities/test/git.test.ts` "skills-find, SK-8" (never committed, never pushed), `skills-records.test.ts` and `estimates-skills.test.ts` (the Run row, the log lines, the
 listing's price everywhere), the UI's `extensions.test.tsx` "Skills group" and its "skills-find" cases (Find skills, the URL
 field's refusal, the read time; on the fake daemon's routes), `updates.test.tsx` "skills-find,
-SK-22", `real-daemon.test.ts` (a session's coder reads release-notes through the real daemon;
+SK-22", `real-daemon-skills.test.ts` (a session's coder reads release-notes through the real daemon;
 the "skills-find" cases: sources, search, Fetch, updates and Remove, Check for updates, the
 restart with the git host down and the tampered name), `two-installs.test.ts` "skills", and the injection
 suite's `skill` channel (`evals/injection/cases/skill-*.json`). The bench walk is
@@ -487,7 +487,7 @@ concatenation):
   card, a plain `approve` refused 403 naming Confirm on this device, a device the check refuses
   403 with its reason and the row still waiting, this PC's device granting it, a URL body with
   `confirmIn` refused 400, and a mount without `confirmOnDevice` answering 503 to a device answer.
-  The daemon's check itself runs in `apps/ui/test/real-daemon.test.ts` (the UI's client against
+  The daemon's check itself runs in `apps/ui/test/real-daemon-*.test.ts` (the UI's client against
   the composed daemon: no card, plain yes and an unpaired device refused, this PC's
   `desktopDeviceId` granted, `extensions.confirm_device` audit rows, Cancel leaving nothing).
 

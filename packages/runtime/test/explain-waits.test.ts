@@ -13,7 +13,7 @@ import { type SeededWorld, seedWorld } from "./context-helpers.ts";
  * "Start a session by itself" on, "Tries again with your note, if any; a session starts for it by
  * itself.", and the Try again started none: the task waits for its dependency. The card's context
  * now carries its task's own waits (`requestContexts`), and `preparedExplain` says them first. The
- * Tasks row's twin (GET /projects/:id/tasks readyClause and Redo) is real-daemon.test.ts
+ * Tasks row's twin (GET /projects/:id/tasks readyClause and Redo) is real-daemon-tasks.test.ts
  * 'w8i-words-nc, wave 8: an action's explain reads the task's own waits'.
  */
 describe("w8i-words-nc, wave 8: an Inbox option's explain reads its task's own waits (W8h-ct8-explainwaits)", () => {

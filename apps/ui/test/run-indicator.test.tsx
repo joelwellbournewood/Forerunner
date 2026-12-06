@@ -1024,7 +1024,8 @@ describe("l4-starts-carried, run L4", () => {
  * and Stop said it "keeps running". Now the bar says when it was last seen (no pulse, no
  * minutes), Stop answers when it was last seen and what ends it, and Stop all says it stops this
  * computer's sessions while another device's session is listed. The fake daemon answers as the
- * daemon does (real-daemon.test.ts 'w8g-own-devices, wave 8: a session on your other computer').
+ * daemon does (real-daemon-core.test.ts 'w8g-own-devices, wave 8: a session on your other
+ * computer').
  */
 describe("w8g-own-devices, wave 8: a session on your other computer that is gone (W8f-left-8)", () => {
   const GONE =
@@ -1117,8 +1118,8 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
  * goes back to Ready; what it wrote so far stays in the folder.", which this computer cannot do;
  * only the press then refused with the true sentence. Now such an entry offers Stop all alone (it
  * stops this computer's sessions, and says so), and its menu says what Stop on it answers. The fake
- * daemon answers as the daemon does (real-daemon.test.ts 'w8h-own-devices-rest, wave 8: a session
- * on your other computer offers no stop this computer cannot do').
+ * daemon answers as the daemon does (real-daemon-core.test.ts 'w8h-own-devices-rest, wave 8: a
+ * session on your other computer offers no stop this computer cannot do').
  */
 describe("w8h-own-devices-rest, wave 8: the Stop menu of a session on your other computer asks nothing it cannot do (W8g-od2-stopmenu)", () => {
   const STOP_NOW_LINE =

@@ -4,7 +4,7 @@ import { createFakeDaemon } from "./fake-daemon.ts";
 import { fetchFromApp, testConfig } from "./helpers.tsx";
 
 // w8f-own-devices, wave 8: the fake daemon answers the routes this area changed as the real
-// daemon does (each case's twin is in real-daemon.test.ts, "w8f-own-devices, wave 8").
+// daemon does (each case's twin is in real-daemon-core.test.ts, "w8f-own-devices, wave 8").
 
 describe("w8f-own-devices, wave 8: the fake starts only your own agent (W8e-left-28)", () => {
   it("another person's agent and an unknown agent id are 403 in the daemon's words", async () => {
@@ -79,7 +79,7 @@ describe("w8f-own-devices, wave 8: the fake's take-over retry and pull request r
 });
 
 // w8g-own-devices, wave 8 (W8f-left-13): the fake's commands refuse a project this computer does
-// not have in the daemon's words (real-daemon.test.ts "w8g-own-devices, wave 8: a project this
+// not have in the daemon's words (real-daemon-core.test.ts "w8g-own-devices, wave 8: a project this
 // computer does not have is said in words on every route"); before: "no such project".
 describe("w8g-own-devices, wave 8: the fake's commands say a project this computer does not have in words (W8f-left-13)", () => {
   it("a project name nobody has, and no project open", async () => {
@@ -102,14 +102,14 @@ describe("w8g-own-devices, wave 8: the fake's commands say a project this comput
     // w8i-fake-drift (W8h-wr7-fakeresolve): the fake keeps an active flag on its rows, not an
     // active id that can point at a gone project, so none active is the daemon's none-open case
     // (resolveProject: "No project is open; ..."). The gone active project's words ("This
-    // computer has no such project. Open one from Home.") are real-daemon.test.ts's twin.
+    // computer has no such project. Open one from Home.") are real-daemon-core.test.ts's twin.
     expect(active.reason).toBe("No project is open; say which project it is for.");
   });
 });
 
 // w8h-words-redo, wave 8 (W8g-od2-lowercase): the fake's Make one project (project.join) refuses
-// a name it cannot tell in the daemon's sentences (real-daemon.test.ts "w8h-words-redo, wave 8:
-// the commands' project refusals are sentences"); before: "no such project" for every miss.
+// a name it cannot tell in the daemon's sentences (real-daemon-core.test.ts "w8h-words-redo, wave
+// 8: the commands' project refusals are sentences"); before: "no such project" for every miss.
 describe("w8h-words-redo, wave 8: the fake's Make one project says a name it cannot tell in words (W8g-od2-lowercase)", () => {
   it("a name nobody has here, a name several projects match, and no other project", async () => {
     const daemon = createFakeDaemon({ token: "tok" });

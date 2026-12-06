@@ -584,7 +584,8 @@ describe("estimate model: learning from run rows and the cost ledger", () => {
 // w8i-tests-carried, wave 8 (W8h-st5-ba7, never cut): a task put back to ready (Redo, Try again,
 // Reopen) is no sample until it closes again, as the fold after a restart reads finished tasks
 // only. Before, the live model kept its sample, and the Start dialog and the plan card read one
-// figure until a restart and another after it (the composed cases are in real-daemon.test.ts).
+// figure until a restart and another after it (the composed cases are in
+// real-daemon-start-check.test.ts).
 describe("w8i-tests-carried, wave 8: a task that opens again is no sample until it closes again (W8h-st5-ba7)", () => {
   it("a refresh takes out the sample of a task Redo or Try again put back to ready, also once a later close moved the finish cursor past the overlap window, and equals the fold after a restart", async () => {
     const w = await world();

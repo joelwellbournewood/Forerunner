@@ -271,8 +271,9 @@ describe("w8-l4-leftovers, wave 8: one wording for a pause under an outer limit 
 // w8h-words-redo, wave 8 (W8g-sm2-badge): a Start whose only work was opening kept work's pull
 // requests while GitHub still did not answer reads "Ended": its result line ("GitHub still did not
 // answer: ...") says why once. Any other session that ran nothing keeps "Ended: nothing could
-// run". The route case is real-daemon.test.ts "w8g-start-money, wave 8: the start check offers
-// the Start that opens a waiting pull request" (the badge, the Sessions row and the end line).
+// run". The route case is real-daemon-github-waits.test.ts "w8g-start-money, wave 8: the start
+// check offers the Start that opens a waiting pull request" (the badge, the Sessions row and the
+// end line).
 describe("w8h-words-redo, wave 8: the badge of a Start that only waited for GitHub (W8g-sm2-badge)", () => {
   it("'Ended' for that end only", () => {
     const kept = {

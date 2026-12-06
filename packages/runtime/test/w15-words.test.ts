@@ -36,7 +36,7 @@ const chf = (usdMicro: number) => formatChf(usdToChfMicro(usdMicro, 0.8));
 
 /**
  * w15-words (wave 15 run B): each sentence a person reads, at the function that writes it
- * (design §5). The screens' and routes' cases are in apps/ui/test (real-daemon.test.ts and the
+ * (design §5). The screens' and routes' cases are in apps/ui/test (real-daemon-core.test.ts and the
  * UI suites), each in a block of the same name.
  */
 describe("w15-words, wave 15 run B", () => {

@@ -598,7 +598,7 @@ describe("w8-carried-tail, wave 8: a task the session spent nothing on shows no 
  * showed the pulsing blue dot while its gist said 'on your other computer, last seen at 09:05'
  * and the run bar dropped the pulse. Now the row pulses only for work known to go on: this
  * computer's, or the other computer's while it is seen. The fake daemon marks the row as the
- * daemon's `sessionRowView` does (real-daemon.test.ts 'w8h-own-devices-rest, wave 8: ...').
+ * daemon's `sessionRowView` does (real-daemon-core.test.ts 'w8h-own-devices-rest, wave 8: ...').
  */
 describe("w8h-own-devices-rest, wave 8: a gone computer's session does not pulse on the Sessions tab (W8g-od2-pulse)", () => {
   it("gone: the row says when it was last seen and has no pulse; its length stops there", async () => {

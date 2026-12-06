@@ -90,7 +90,7 @@ const capital = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 /**
  * The executor's sentence for a run that asked the person (`summary` of an asked run, "The coder
- * asked you 2 questions; ..."). Read from the summary alone: `real-daemon.test.ts` 'w15-words,
+ * asked you 2 questions; ..."). Read from the summary alone: `real-daemon-core.test.ts` 'w15-words,
  * wave 15 run B' runs a specialist that asks and reads the log's line, so a change to the
  * executor's sentence fails there.
  */

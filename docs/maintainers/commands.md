@@ -1250,8 +1250,8 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   note is the person's own (chat or voice); a note the model made up is left out, as before. Tests:
   packages/commands/test/chat-final.test.ts ('fixup-l4-chat-final, run L4': chat and voice, failed
   and waiting, a restart, the model's note and none, Cancel task still kept) and
-  apps/ui/test/real-daemon.test.ts ('l4-chat-final, run L4' > 'fixup-l4-chat-final: POST /chat: ...
-  Mark done anyway').
+  apps/ui/test/real-daemon-tasks.test.ts ('l4-chat-final, run L4' > 'fixup-l4-chat-final: POST
+  /chat: ... Mark done anyway').
 
 ## w8-l4-leftovers-chat (wave 8, 2026-11-29): task.create's read-back names the model's words
 
@@ -1320,7 +1320,7 @@ that match the words are `severalProjectsWords(named, names)` ('Several projects
 that share one name: '2 projects are named "Kite"; open the one you mean from Home.'), and a
 command with no project while none is open is `NO_PROJECT_OPEN_WORDS` ("No project is open; say
 which project it is for."). project-join.ts's `projectNamed` uses the same two sentences
-(before: 'several projects match "X"' and 'no project named "X"'). Tests: real-daemon.test.ts
+(before: 'several projects match "X"' and 'no project named "X"'). Tests: real-daemon-core.test.ts
 "w8h-words-redo, wave 8: the commands' project refusals are sentences"; the fake's project.join
 in own-devices-routes.test.ts.
 
@@ -1336,7 +1336,7 @@ is named "Tablet".' (before: "no paired device named Tablet"); another person's 
 of your paired devices matches that." (before: "no device <id>"); a name several match is
 `severalNamesWords("Several of your paired devices", named, names)` ('Several of your paired
 devices match "phone": "Phone at home" and "Phone at work". Say which one.'), the same list
-`severalProjectsWords` says (it now calls `severalNamesWords`). Test: real-daemon.test.ts "POST
+`severalProjectsWords` says (it now calls `severalNamesWords`). Test: real-daemon-core.test.ts "POST
 /commands/execute: back with no project before, a request nobody has open, a device nobody
 paired, one name two devices match".
 
@@ -1353,8 +1353,8 @@ paired, one name two devices match".
   itself when work is ready).") as the daemon's `withNextLine`. Tests: `test/l4-chat-depth.test.ts`
   "w8g-start-money, wave 8: the line after a dependency change is plain and within 100
   characters"; apps/ui/test/start-money-w8g.test.tsx; the W8e-left-13 cases in l4-chat-depth,
-  real-daemon.test.ts (POST /chat and POST /tasks/:id/dependencies) and tasks.test.tsx read the new
-  words.
+  real-daemon-tasks.test.ts (POST /chat and POST /tasks/:id/dependencies) and tasks.test.tsx read
+  the new words.
 
 ## task.mark_done and the Redo record (fixup-w8h-github-work-rest, 2026-12-02)
 
@@ -1394,8 +1394,8 @@ UI's client, with a restart).
 (before, `formatChfShort` cut it to "CHF 2."; design section 5 rule 7). The card's read-back
 (`renderChangeCard`) says its spend impact with `formatChfExact` ("Spend impact: +CHF 15.00.").
 `formatChfShort` stays for the card's own old and new values that callers pass as words. The fake
-daemon's task edit says the same. Tests: real-daemon.test.ts "w8h-start-tests ... New task's CHF 1
-is stored as USD 0.80" (Edit's sentence), apps/ui/test/start-tests-w8h.test.tsx (the drawer),
+daemon's task edit says the same. Tests: real-daemon-budgets.test.ts "w8h-start-tests ... New task's
+CHF 1 is stored as USD 0.80" (Edit's sentence), apps/ui/test/start-tests-w8h.test.tsx (the drawer),
 test/change-card.test.ts (the read-back).
 
 ### A move's read-back previews as whoever the Yes runs as (W8g-sm2-preview)
@@ -1432,7 +1432,7 @@ characters). No session runs a person's task (a running session files its Inbox 
 for you: ..."), so the line names no Start and reads no preview. Before: `afterDependenciesLine`'s
 "It runs after it is done, at your next Start." (W8h-ct8-persontask, never cut). A session's task
 keeps its line. The UI's fake daemon says the same (`fakeDependenciesNextLine`). Tests:
-real-daemon.test.ts and tasks.test.tsx 'w8i-words-nc, wave 8: a dependency change on a task
+real-daemon-tasks.test.ts and tasks.test.tsx 'w8i-words-nc, wave 8: a dependency change on a task
 planned for you'.
 
 The state layer's `changeAuthor` now keeps a ready task's wait for GitHub or a Claude credential
@@ -1449,7 +1449,7 @@ of slack), else the amount at the rate; `monthlyCeilingOf` and Settings use it, 
 "from CHF a to CHF b" and Settings say what GET /me says after a rate change. Tests:
 test/monthly-cap-mark.test.ts (budget.set month clears the mark, also when the person sets the
 default's own pair again; its Undo clears it whatever the store holds; `capChfShown`'s slack), and
-the real daemon's cases in apps/ui/test/real-daemon.test.ts (runtime.md).
+the real daemon's cases in apps/ui/test/real-daemon-budgets.test.ts (runtime.md).
 
 **The monthly cap is the CHF figure the person set (w8i-fake-drift, W8i-chf-anchor, 2026-12-03).**
 ADR 0008 point 2 and the session lead's decision of 2026-12-03 08:15 UTC replace the default-cap

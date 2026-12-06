@@ -7,8 +7,8 @@ import { monthKeptAtSentence } from "../src/daemon/start-words.ts";
  * consequence line of at most 100 characters (design section 5 rule 1), whatever the project's
  * name or the day in the time. Before: "A session of Atlas starts at 09:30 only if this month's cap
  * has its CHF 5.00 budget left (CHF 2.40 now)." (104), a start stated as a fact before the press,
- * and over 120 with a long name or a day. The composed twin is real-daemon.test.ts's GET /kill
- * case (W8f-left-25).
+ * and over 120 with a long name or a day. The composed twin is real-daemon-start-check.test.ts's
+ * GET /kill case (W8f-left-25).
  */
 describe("w8g-start-tail, wave 8: the stopped bar's kept Continue sentence (W8g-sm2-monthkept)", () => {
   it("exact text: what Continue does, the time, the budget and what is left", () => {
