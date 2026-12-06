@@ -669,7 +669,10 @@ them as you left them; an open file or task stays on its own tab.
 
 **A project linked to a GitHub repository**: each task works on a branch of its own and opens a
 pull request when it is done; Forerunner makes the commits, pushes and opens the pull request
-(the agents are told so), and the session page lists each pull request with its branch. A
+(the agents are told so), and the session page lists each pull request with its branch. Files a
+command leaves behind, such as Python's `__pycache__` and `.pytest_cache` or `.DS_Store`, are
+never committed: Forerunner keeps them out of each task's git (not in your `.gitignore`), and the
+critic sends back a change that holds one. A
 repository just created on GitHub, with nothing in it, gets a first commit from Forerunner on its
 default branch (the project's docs, or a README), so its tasks have something to start from; if
 that cannot be done, the task says so ("… is empty and Forerunner could not make its first commit

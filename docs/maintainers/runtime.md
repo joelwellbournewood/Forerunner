@@ -3233,8 +3233,9 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   (L3-research-4, live check 3: a tester's node:test file and the README's `node --test` were
   never run in a folder with no package.json): when the folder has `*.test.js` / `*.spec.js`
   files (`.mjs`, `.cjs`) or scripts in `test/`, `tests/` or `__tests__/` (`JS_TEST`, from
-  `projectFileList`, so never `node_modules`, a dot folder such as `.forerunner-try` or the Local
-  only folder) and no package.json, or one whose scripts name no real test and that has no
+  `projectFileList`, so never `node_modules`, a dot folder such as `.forerunner-try`, the Local
+  only folder or a command's cache: a `__pycache__` folder or a file `isCommandCache` names,
+  live-early W8j-lce-pycache-repo, so the critic's "Project files you can read" never lists one) and no package.json, or one whose scripts name no real test and that has no
   dependencies (`nodeTestApplies`), the check is `node --test <the files>` (at most 100, by
   name), probed with `node -e` for Node 18 or later (none, or an older one: "Node.js 18 or later
   is not installed where the checks run"); `runMarkerCheck(m, exec, root, { node })`

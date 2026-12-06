@@ -107,6 +107,24 @@ critic's evidence (sandbox.md, runtime.md, critic.md). Before (CI on c8c16fb, wh
 `\x1b[33m9\x1b[39m`. Git's own colour is a git setting, not an environment one: the critic's
 diff and a set-aside patch ask for `--no-color` (capabilities.md).
 
+### A command's caches (`src/command-caches.ts`, live-early W8j-lce-pycache-repo)
+
+The files a test, a type check or the OS leaves in a folder are never part of a task's work.
+`COMMAND_CACHE_PATTERNS` (`__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`,
+`.ruff_cache/`, `.DS_Store`, `Thumbs.db`) are the lines `excludeCommandCaches` writes into a
+clone's `.git/info/exclude` (capabilities.md); `COMMAND_ENV` (`PYTHONDONTWRITEBYTECODE=1`) is
+added to every command's environment (the process sandbox, the container's `-e`, Claude Code's
+own commands; sandbox.md); `isCommandCache(path)` and `commandCachesIn(paths)` name such a file
+for the critic's finding (critic.md) and for the project file list a review reads (runtime.md).
+A folder named `__pycache__` alone is not a cache file; `src/pycache_tools.py` is not one.
+Installs (`node_modules/`, `.venv/`) are left out on purpose: some repositories track them, and
+the folder projects' `WORKSPACE_GITIGNORE` already keeps them out where the app made the git.
+Before (the real-model check on 7fd4024d) a Python task's pull request carried `tests/__pycache__/*.pyc` and
+`.pytest_cache/`. Tests: `packages/runtime/test/command-caches.test.ts`,
+`packages/critic/test/command-caches.test.ts`, and the real daemon's
+`apps/ui/test/real-daemon-command-leftovers.test.ts` (the bench knob `FORERUNNER_BENCH_CACHES`
+makes the stand-in coder's matching task leave both caches beside its work; testing.md).
+
 ### Errors (`src/errors.ts`)
 
 `ForerunnerError` carries a stable `code` from the `ErrorCode` union, `details` and `retryable`;

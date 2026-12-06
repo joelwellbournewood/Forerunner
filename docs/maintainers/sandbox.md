@@ -340,6 +340,11 @@ command as a child process with:
   numbered again so the count matches the keys. Before (live, 2026-11-02) the name rule dropped
   every `_KEY_n` and kept the count, and every git command a specialist ran exited 128 "missing
   config key"; the first fix looked at the values only, and a token in a key reached the model;
+- `COMMAND_ENV` (`@forerunner/platform` `command-caches.ts`, live-early W8j-lce-pycache-repo):
+  `PYTHONDONTWRITEBYTECODE=1`, so a Python test writes no `__pycache__`; a per-run `env` can still
+  set it otherwise. The container passes it as `-e PYTHONDONTWRITEBYTECODE=1` before the run's own
+  variables (`buildContainerRunArgv`), and the Agent SDK driver adds it to Claude Code's own
+  environment when the specialist runs commands (`claudeCodeEnv` with `commands`);
 - no forced colour: the host's `FORCE_COLOR`, `CLICOLOR_FORCE` and `PY_COLORS` (any letter case)
   are dropped from the inherited environment and `NO_COLOR=1` is set
   (`withoutForcedColour`, `@forerunner/platform`), since what a command here prints is read by

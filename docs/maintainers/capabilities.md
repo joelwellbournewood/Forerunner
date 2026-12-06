@@ -580,7 +580,19 @@ with their milestone.
   were silently left out of the commit). The PR executor's `excludedFolders(git, target)` is
   `FORERUNNER_OWN_DIRS` when the base tracks Local only, else all three, for the exclude and for
   the files a run reports as changed; a project without a repository has its workspace exclude
-  `FORERUNNER_OWN_DIRS` (`inWorkspace`), so the skills' copy is never committed there either. A push that would carry a file
+  `FORERUNNER_OWN_DIRS` (`inWorkspace`), so the skills' copy is never committed there either.
+  `excludeCommandCaches(dir)` (live-early W8j-lce-pycache-repo) appends
+  `COMMAND_CACHE_PATTERNS` (`@forerunner/platform` `command-caches.ts`: `__pycache__/`,
+  `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.DS_Store`, `Thumbs.db`) under
+  the line `COMMAND_CACHES_EXCLUDE_HEAD` to the same `.git/info/exclude` (idempotent, the
+  person's `.gitignore` untouched, false without a git folder). The PR executor calls it in every
+  task clone and in a workspace, the runtime in the docs clone, the project folder's session
+  commit and `pushWorkspace` (repo-create); never in this computer's copy, which is the
+  person's. A file of these names the repository already tracks stays tracked (git's excludes
+  never hide a tracked file). Installs (`node_modules/`, `.venv/`) are not in the list: some
+  repositories track them on purpose. Before (the real-model check on 7fd4024d) a Python task's
+  `tests/__pycache__/*.pyc` and `.pytest_cache/` reached its pull request, since only a folder
+  project had `WORKSPACE_GITIGNORE`. A push that would carry a file
   under `.forerunner-skills` is refused like Local only ("..., Forerunner's copy of a run's
   skills. Press Try again ..."; `packages/capabilities/test/git.test.ts` "skills-find, SK-8"). `GitOpsOptions.neverPush`: before every `push`,
   `neverPushedIn(branch, defaultBranch)` lists the paths under those folders the push would

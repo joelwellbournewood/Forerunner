@@ -4265,3 +4265,13 @@ Siblings searched (AGENTS.md, "Fixes: failing test, fix, then the siblings"; val
 - The dead-daemon Stop case still depends on the ready tasks the earlier cases of its describe
   leave, which make its last Start's eight runs. A daemon per case, as W8h-flake-win gave U-043's
   describe, would end that.
+
+## A command's caches beside the work (live-early, 2026-12-06)
+
+`FORERUNNER_BENCH_CACHES=<titles>` (`testenv/src/bench/role-player.ts`, comma-separated title
+parts, like the other title knobs): the stand-in coder's matching task writes
+`tests/__pycache__/test_<slug>.cpython-313.pyc` and `.pytest_cache/v/cache/nodeids` beside its
+own files, as a live coder's pytest run did (W8j-lce-pycache-repo). With the fix the task's
+branch holds only its work and the critic's "Changed files" lists only it
+(`apps/ui/test/real-daemon-command-leftovers.test.ts`); before, both caches reached the branch.
+A checker task never writes them.

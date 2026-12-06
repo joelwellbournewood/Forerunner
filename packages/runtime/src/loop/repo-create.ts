@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import {
+  excludeCommandCaches,
   type GitHost,
   GitOps,
   gitAuthFor,
@@ -349,6 +350,9 @@ export class RepoCreator implements RepoCommandPort {
         ...(this.deps.identity ? { identity: this.deps.identity } : {}),
       });
       await git.init(branch);
+      // W8j-lce-pycache-repo: the caches a run's commands left in the folder never go into the
+      // new repository's first commit (the clone's own exclude file, not a .gitignore).
+      excludeCommandCaches(dir);
       const workspace = projectWorkspaceDir(this.deps.projectsRoot, project.id);
       if (existsSync(workspace)) {
         // Neither the folder's history nor a review's try folder a dead daemon left (W6-26).

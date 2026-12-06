@@ -12,6 +12,7 @@ import {
   dropKeptSame,
   ensureBaseBranch,
   ensureWorkspaceGitignore,
+  excludeCommandCaches,
   excludeNeverPushed,
   FORERUNNER_OWN_DIRS,
   forerunnerMarker,
@@ -1350,6 +1351,8 @@ export class ProjectDocs implements ProjectDocsPort {
       // nor a run's skills copy (skills-agents, W8j-skfind-gitexclude: another session's run
       // in this folder may hold one while this commit is made).
       excludeNeverPushed(dir, FORERUNNER_OWN_DIRS);
+      // W8j-lce-pycache-repo: nor the caches a run's commands left in the folder.
+      excludeCommandCaches(dir);
       const done = update.done.length
         ? `Did ${update.done.map((t) => `"${t}"`).join(", ")}`
         : "Work of the session";
@@ -1641,8 +1644,10 @@ export class ProjectDocs implements ProjectDocsPort {
     const git = this.gitOf(dir, auth);
     if (existsSync(join(dir, ".git"))) await git.fetch();
     else await git.clone(target.clone);
-    // Local only and a try folder are never staged by a docs commit (merged-copy).
+    // Local only and a try folder are never staged by a docs commit (merged-copy), nor a
+    // command's caches (W8j-lce-pycache-repo).
     excludeNeverPushed(dir);
+    excludeCommandCaches(dir);
     let first: { created: string[]; marker: InstallMarkerWrite | null } | null = null;
     await ensureBaseBranch({
       git,

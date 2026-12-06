@@ -23,6 +23,7 @@ import { GITHUB_DID_NOT_ANSWER } from "./github.ts";
 import {
   copyLocalOnlyBack,
   copyLocalOnlyIn,
+  excludeCommandCaches,
   excludeNeverPushed,
   FORERUNNER_OWN_DIRS,
   hasLocalOnlyCopy,
@@ -1820,6 +1821,10 @@ export class PrTaskExecutor implements TaskExecutor {
     // repository that tracks a folder named Local only keeps it as its own: only the try's.
     const excluded = await this.excludedFolders(git, target);
     excludeNeverPushed(dir, excluded, { dropOthers: true });
+    // live-early (W8j-lce-pycache-repo): what the run's tests leave (`__pycache__/`, `*.pyc`,
+    // `.pytest_cache/`) is never staged either, through the clone's own exclude file: the
+    // person's `.gitignore` is never changed for it.
+    excludeCommandCaches(dir);
     // An empty repository (just created on GitHub) gets its first commit, a README with the
     // project's name and goal, so the task has a branch to start from (ADR 0106).
     await ensureBaseBranch({
@@ -3831,6 +3836,8 @@ export class PrTaskExecutor implements TaskExecutor {
     // W6-26: a review's try folder a daemon that died mid-review left is never committed, nor a
     // run's copied skills (skills-find, SK-8).
     excludeNeverPushed(dir, FORERUNNER_OWN_DIRS);
+    // W8j-lce-pycache-repo: nor a command's caches, when the folder has its own .gitignore.
+    excludeCommandCaches(dir);
     // R-copystuck: the person's own git in their project's folder (Git for Windows: CRLF) puts a
     // file back as ours reads it; `init` says so in a new folder, this in one made before.
     await git.pinLineEndings().catch((e: unknown) =>

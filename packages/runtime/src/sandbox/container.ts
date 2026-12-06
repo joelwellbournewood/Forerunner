@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { stat } from "node:fs/promises";
 import {
   type Clock,
+  COMMAND_ENV,
   errorMessage,
   ForerunnerError,
   log,
@@ -238,6 +239,9 @@ export function buildContainerRunArgv(input: ContainerRunArgvInput): string[] {
     }
     argv.push("-e", "NO_PROXY=", "-e", "no_proxy=");
   }
+  // live-early (W8j-lce-pycache-repo): Python writes no `__pycache__` into the mounted folder
+  // (`COMMAND_ENV`); the sandbox's own env, set after, may still say otherwise.
+  for (const [k, v] of Object.entries(COMMAND_ENV)) argv.push("-e", `${k}=${v}`);
   for (const [k, v] of Object.entries(input.env ?? {})) {
     assertEnvKey(k);
     argv.push("-e", `${k}=${v}`);

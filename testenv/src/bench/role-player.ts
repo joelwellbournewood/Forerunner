@@ -104,6 +104,13 @@ export interface BenchOptions {
    */
   long?: string[];
   /**
+   * Task-title substrings whose specialist also leaves the files a test command leaves in its
+   * folder (FORERUNNER_BENCH_CACHES; live-early W8j-lce-pycache-repo: the live coder's pytest
+   * left tests/__pycache__/*.pyc, which went into both pull requests): beside its work it writes
+   * `tests/__pycache__/test_<slug>.cpython-313.pyc` and `.pytest_cache/v/cache/nodeids`.
+   */
+  caches?: string[];
+  /**
    * Task-title substrings whose specialist, told to wrap up, ends its "Left to do:" as the live
    * researcher of live check 3 did (FORERUNNER_BENCH_LEFT_NOTE, L3-research-1): a "nothing" for
    * the criteria with its reason after a colon, then an observation that is no work. With
@@ -316,6 +323,7 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
     askStyle: askStyleOf(env.FORERUNNER_BENCH_ASK_STYLE),
     missing: list(env.FORERUNNER_BENCH_MISSING),
     long: list(env.FORERUNNER_BENCH_LONG),
+    caches: list(env.FORERUNNER_BENCH_CACHES),
     leftNote: list(env.FORERUNNER_BENCH_LEFT_NOTE),
     taskList: list(env.FORERUNNER_BENCH_TASK_LIST),
     taskListSays: (env.FORERUNNER_BENCH_TASK_LIST_SAYS ?? "")
@@ -1167,6 +1175,21 @@ function specialistAnswer(
         },
       };
     });
+    // FORERUNNER_BENCH_CACHES: what a test command leaves behind, beside the work.
+    if (!checker && matchesAny(brief.title, opts.caches ?? []))
+      writes.push(
+        {
+          name: "write_file",
+          input: {
+            path: `tests/__pycache__/test_${slug(brief.title)}.cpython-313.pyc`,
+            content: "stand-in bytecode cache\n",
+          },
+        },
+        {
+          name: "write_file",
+          input: { path: ".pytest_cache/v/cache/nodeids", content: "[]\n" },
+        },
+      );
     if (!checker && literal.scratchNotes && writes.some((w) => w.input.path.endsWith(".md")))
       writes.push({
         name: "write_file",
@@ -1974,10 +1997,7 @@ function strongHitAnswer(result: string): string | null {
 }
 
 /** The script for this line (FORERUNNER_BENCH_CHAT_SAYS): the first key the line holds. */
-function scriptFor(
-  says: Record<string, ChatScript> | undefined,
-  line: string,
-): ChatScript | null {
+function scriptFor(says: Record<string, ChatScript> | undefined, line: string): ChatScript | null {
   if (!says) return null;
   const l = line.toLowerCase();
   for (const [key, script] of Object.entries(says))

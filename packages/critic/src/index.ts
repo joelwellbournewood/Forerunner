@@ -6,6 +6,7 @@
  * eval set. See docs/maintainers/critic.md.
  */
 export * from "./calibration.ts";
+export * from "./command-caches.ts";
 export * from "./critic.ts";
 export * from "./docs-drift.ts";
 export * from "./evidence.ts";

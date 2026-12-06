@@ -44,6 +44,7 @@ import type {
   RiskLevel,
   StateStore,
 } from "@forerunner/state";
+import { cachesFinding, cachesInChange } from "./command-caches.ts";
 import { docDriftFor } from "./docs-drift.ts";
 import { type RenderOptions, renderEvidence, subjectLabel } from "./evidence.ts";
 import { fingerprintOf } from "./fingerprint.ts";
@@ -1024,6 +1025,11 @@ export class CriticService {
         where: t.target,
       });
     }
+
+    // W8j-lce-pycache-repo: at every tier, a change that holds caches a command left goes back
+    // (live, a plan's two pull requests carried tests/__pycache__/*.pyc and were accepted).
+    const caches = cachesInChange(e);
+    if (caches.length) add(cachesFinding(caches));
 
     if (input.tier >= 2) {
       const mods = e.moduleFilesTouched ?? e.changedFiles ?? [];

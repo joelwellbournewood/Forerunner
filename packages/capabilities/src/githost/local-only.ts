@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import {
   basename,
+  COMMAND_CACHE_PATTERNS,
   dirname,
   errorMessage,
   extname,
@@ -159,6 +160,36 @@ export function excludeNeverPushed(
     `${head}# Forerunner: never committed or uploaded (Local only, a review's try).\n${missing.join("\n")}\n`,
     "utf8",
   );
+  return true;
+}
+
+/** The comment above the cache lines in a clone's `.git/info/exclude`. */
+export const COMMAND_CACHES_EXCLUDE_HEAD =
+  "# Forerunner: caches a command leaves (tests, type checks, the OS), never committed by a task.";
+
+/**
+ * The caches a command leaves (`COMMAND_CACHE_PATTERNS`: `__pycache__/`, `*.py[cod]`,
+ * `.pytest_cache/`, ...) kept out of git in a clone Forerunner commits in, through its
+ * `.git/info/exclude` (live-early, W8j-lce-pycache-repo: a task's `git add -A` took the coder's
+ * `tests/__pycache__/*.pyc` into both pull requests of a plan). Never the person's `.gitignore`:
+ * the repository's files stay as they are, and a file the repository already tracks is still
+ * committed when it changes. Idempotent (only missing lines are added, lines the clone's owner
+ * wrote are kept); false when the clone has no git. For a clone or a folder Forerunner commits
+ * in, never this computer's copy of a repository, which is the person's own.
+ */
+export function excludeCommandCaches(dir: string): boolean {
+  const gitDir = excludeGitDirOf(dir);
+  if (!gitDir) return false;
+  const info = join(gitDir, "info");
+  mkdirSync(info, { recursive: true });
+  const file = join(info, "exclude");
+  const had = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const lines = new Set(had.split(/\r?\n/).map((l) => l.trim()));
+  const missing = COMMAND_CACHE_PATTERNS.filter((l) => !lines.has(l));
+  if (!missing.length) return true;
+  const head = had && !had.endsWith("\n") ? "\n" : "";
+  const comment = lines.has(COMMAND_CACHES_EXCLUDE_HEAD) ? "" : `${COMMAND_CACHES_EXCLUDE_HEAD}\n`;
+  appendFileSync(file, `${head}${comment}${missing.join("\n")}\n`, "utf8");
   return true;
 }
 

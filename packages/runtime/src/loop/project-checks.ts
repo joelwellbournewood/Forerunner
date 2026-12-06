@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { firstSnapshotRef, LOCAL_ONLY_DIR } from "@forerunner/capabilities";
 import type { CheckCommand } from "@forerunner/critic";
-import { join, type RunOptions, type RunResult } from "@forerunner/platform";
+import { isCommandCache, join, type RunOptions, type RunResult } from "@forerunner/platform";
 import { TRY_FOLDER } from "./try-plan.ts";
 
 /**
@@ -579,7 +579,9 @@ export const MAX_PROJECT_FILES = 200;
  * The files of the task's folder as the critic's list (relative paths, forward slashes, at most
  * `MAX_PROJECT_FILES`), without `.git`, `node_modules` and other dot folders, and without the
  * project's Local only folder (merged-copy, ADR 0113: the person's own files, never evidence;
- * the run's copy is gone by the review, this keeps a stray one out too).
+ * the run's copy is gone by the review, this keeps a stray one out too), and without the caches
+ * a command leaves (`isCommandCache`: `__pycache__/`, `*.pyc`; W8j-lce-pycache-repo), which are
+ * not the work either.
  */
 export function projectFileList(root: string | undefined, max = MAX_PROJECT_FILES): string[] {
   if (!root || !isDir(root)) return [];
@@ -593,12 +595,12 @@ export function projectFileList(root: string | undefined, max = MAX_PROJECT_FILE
     }
     for (const e of entries) {
       if (out.length >= max) return;
-      if (e === "node_modules" || e.startsWith(".")) continue;
+      if (e === "node_modules" || e === "__pycache__" || e.startsWith(".")) continue;
       if (!prefix && e === LOCAL_ONLY_DIR) continue;
       const p = join(dir, e);
       if (isDir(p)) {
         if (depth < 4) walk(p, `${prefix}${e}/`, depth + 1);
-      } else out.push(`${prefix}${e}`);
+      } else if (!isCommandCache(`${prefix}${e}`)) out.push(`${prefix}${e}`);
     }
   };
   walk(root, "", 0);

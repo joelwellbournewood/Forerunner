@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import {
   type Clock,
+  COMMAND_ENV,
   ForerunnerError,
   log,
   run as platformRun,
@@ -64,8 +65,11 @@ export class ProcessSandbox implements Sandbox {
     // What a command here prints is read (by the model, the critic, the person in "See what was
     // checked"), never shown in a terminal: the host's forced colour (FORCE_COLOR=1, which some
     // people and CI set) does not reach it, and NO_COLOR=1 does.
+    // live-early (W8j-lce-pycache-repo): and Python writes no `__pycache__` into the folder
+    // (`COMMAND_ENV`), which a task's commit would otherwise take into the person's repository.
     this.baseEnv = {
       ...withoutForcedColour(scrubEnv(opts.baseEnv ?? process.env)),
+      ...COMMAND_ENV,
       ...(opts.env ?? {}),
     };
   }
