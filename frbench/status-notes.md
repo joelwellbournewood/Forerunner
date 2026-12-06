@@ -1500,3 +1500,20 @@ Plan backup pushed 9bf3344f (check-in 141).
 - (2) The stop fix wf_be90143c-5ea, fix:firstfail, is in validation: Playwright holds heavy.lock (about 10 min). Not committed yet; step 1 (09c903df) is.
 - Usage 16% (seven-day) at 15:33. backup-154 pushed 8eda6376.
 - 15:48: dashboard v308. Check-in 156 at 16:28 (trig_01XkBVNX1kzSEr1j7syQCefD).
+
+## 16:29 UTC (check-in 156)
+- The sc10 fix is committed: cb5016ed on fix/sc10-standin, report saved /tmp/frbench/runW8-SK-fix-sc10.json.
+  - Red first on base: the guard failed 4 of 18 plan cases; the scenario failed at the new assertion (sitemap and README needs_human after 4 runs).
+  - The guard found a second C-10 break: the web chain's tester names check-notes.md, which no tester writes. Fixed in the same commit.
+  - Mutation proof: putting back the two old criteria fails exactly the 3 pagesTasks cases.
+  - Fixed: scenario 5 of 5 green; Ada's first session 6.2-9.5 s against 12.6 s on base.
+  - Suites green: check, e2e, integration, UI.
+  - The independent check (check:sc10) is running.
+  - To route after the check:
+    - (a) the two-person journey fails 2 of 43 steps on base and after: bob-plan-leaves-out-ada (titlesOf reads 0 tasks) and bob-sees-ada-live (line shown 54 s after her session ended, no reload). The last 43/43 pass was 2026-12-01;
+    - (b) stand-in gaps: a leaveOut keeps a dependency but drops its dependent; the five-task plan's 'remove the page' leaves index.html with no maker; capitalised file names in addedTask titles;
+    - (c) the stale session-engine.cjs journey;
+    - (d) the live intake-prompt risk, already in plan-step-F-adds.md.
+- The stop fix committed firstfail a6a1f155 ('a project whose repository cannot be read says why, never "No skills yet"'). It is now in fix:split (W8j-ci-uiwinsplit), measuring the times before the split.
+- Usage 17% (seven-day) at 16:20. backup-155 pushed 15d21079.
+- 16:29: dashboard v309. Check-in 157 at 17:10 (trig_01UMhoRxCGPmKS215JZfNuL4).

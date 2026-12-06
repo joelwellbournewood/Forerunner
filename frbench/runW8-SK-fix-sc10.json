@@ -1,0 +1,86 @@
+{
+ "branch": "fix/sc10-standin",
+ "head_sha": "cb5016edcdc936993afd76320c9a80f9ff146806",
+ "red_first": [
+  {
+   "test": "testenv/test/bench-role-player.test.ts: describe \"W8j-ci-sc10retries: every stand-in plan meets its own criteria, each task accepted in its first run in a folder of main's files and what its dependencies made (C-10)\" (18 plan cases)",
+   "command": "timeout 600 pnpm exec vitest run --project unit testenv/test/bench-role-player.test.ts -t \"W8j-ci-sc10retries\" (base run: base testenv/src/bench/plans.ts swapped in, scratchpad/plans.base.ts; log scratchpad/guard-base.log)",
+   "base_result": "4 failed, 14 passed. Three pagesTasks cases fail: 'the three-page site', 'with a quote and a guide', and 'with its home page and styles held'. In each, 'List the pages in sitemap.xml' and 'Write the README...' are 'sent back (... index.html is not in the task's folder.)', and the guard adds 'its criteria name index.html, which its folder does not hold'. Bob's leave-out plan drops both tasks, so it passes. The fourth failure is 'the seven-step web chain (chainTasks)': 'Check every file loads in check-notes.md' is sent back because check-notes.md is not in its folder (a tester writes checks/<slug>.md). These are the right reasons: a criterion names a file that only a sibling task makes, or that no run of that specialist writes.",
+   "fixed_result": "18 passed. testenv unit project: 13 files, 246 tests passed. Full unit project in pnpm check: 644 files, 7103 passed, 7 skipped."
+  },
+  {
+   "test": "tests/e2e/scenarios/10-two-people.scenario.test.ts (new assertion after Ada's first session: every task '=done after 1 run(s)'; runs counted per task from ada.modelCalls via detectRole, one per specialist runId; statuses from ada.client.tasks)",
+   "command": "timeout 1500 flock -w 1200 /tmp/frbench/heavy.lock pnpm exec vitest run --project e2e tests/e2e/scenarios/10-two-people.scenario.test.ts --silent=false (log scratchpad/sc10-base-red.log; fixed runs scratchpad/sc10-fixed-1..5.log, summary scratchpad/sc10-5.out)",
+   "base_result": "FAIL at the new assertion (line 198), not at the 60 s wait. Received 'List the pages in sitemap.xml=needs_human after 4 run(s)' and 'Write the README: what the site holds and how to open it=needs_human after 4 run(s)'. The other four tasks were 'done after 1 run(s)'. Vitest 26.06 s. On the bench log the critic gave each of those two tasks 4 'revise' verdicts.",
+   "fixed_result": "2 passed, 5 runs in a row (exit 0 each), with one pull request per task in every run. pnpm test:e2e on the final commit's files: 14 files, 28 passed, 1 skipped (the live-only phase3 gate)."
+  }
+ ],
+ "guard_mutation_proof": "In a scratch run with the fixed plans.ts, I put back only the two pagesTasks criteria: sitemap 'sitemap.xml exists and names index.html' and README 'README.md explains how to open index.html in a browser'. FILE_RE, contentFor .xml and the chain fix stayed in place. The guard then failed exactly the 3 pagesTasks cases that keep both tasks: 'the three-page site', 'with a quote and a guide', and 'with its home page and styles held'. Each failure said '\"List the pages in sitemap.xml\": sent back (... index.html is not in the task's folder.); its criteria name index.html, which its folder does not hold', and the same for the README. The other 15 cases passed. I then restored the fixed file and checked it with cmp against scratchpad/plans.fixed.ts. Log: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/guard-mutation.log",
+ "changes": [
+  "testenv/src/bench/plans.ts: pagesTasks sitemap criterion is now 'sitemap.xml exists and lists the site's pages' and README criterion 'README.md explains how to open the site in a browser'. Both still have dependsOn [], so they name only files their own run writes. Before, both named index.html, which only the home task makes.",
+  "testenv/src/bench/plans.ts: FILE_RE now recognizes .xml, and contentFor writes a small sitemap urlset for a .xml target. Before, the sitemap coder wrote notes/coder-list-the-pages-in-sitemap-xml.md instead of sitemap.xml.",
+  "testenv/src/bench/plans.ts: the web chainTasks tester step is now 'Check every file loads' and names checks/check-every-file-loads.md, the notes file a tester writes. Before, it named check-notes.md, which a tester never writes. The guard found this second C-10 break; on the bench the step took 3 runs (revise, revise, then the retry ladder gave it to a coder, who was accepted).",
+  "testenv/test/bench-role-player.test.ts: new guard describe with 18 cases. It covers every stand-in plan: each plan function, the briefs and options that select it, the plan changes people make, and the leave-out plans.\n  - Plans are read by the runtime's parseIntakeReply.\n  - Each task runs once, in dependency order, as its registry specialist (prompt plus loopToolsFor tools) through the runtime's fileTools.\n  - The folder holds main's seed README.md plus the files its transitive dependencies made.\n  - The task is then reviewed by the stand-in critic from renderEvidence, using read_file and list_dir.\n  - The guard requires accept on the first run, and requires every file named in the criteria (found with the guard's own pattern) to be in the folder.",
+  "tests/e2e/scenarios/10-two-people.scenario.test.ts: after Ada's first session, counts specialist runs per task from ada.modelCalls (detectRole on the real labels, distinct origin.runId; it throws if a call has no runId) and reads statuses through ada.client.tasks. Every task must be 'done after 1 run(s)'. The 60 s wait is unchanged.",
+  "docs/maintainers/testing.md: the C-10 paragraph covers the cause and fix, the guard, and the scenario 10 run count. The W8e-left-47 ada-six-tasks note records the criteria change.",
+  "scripts/bench/README.md: the Stand-in model entry says a .xml file is written as a urlset, that every plan meets its own criteria (sitemap/README and the chain step), and that the guard holds the plans.",
+  "Commit cb5016ed on fix/sc10-standin, signed (BEGIN SSH SIGNATURE count 1), ending with the two required trailer lines. Not pushed."
+ ],
+ "validation": [
+  {
+   "command": "timeout 3000 flock -w 2400 /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. lint, lint:paths and typecheck passed. Unit: 644 files, 7103 passed, 7 skipped. docs-check ok, link-check ok (217 files), secret-scan clean (2516 files). Log: scratchpad/sc10v/check.log"
+  },
+  {
+   "command": "timeout 3000 flock -w 2400 /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0. 14 files passed; 28 tests passed, 1 skipped (live-only phase3 gate, skipIf !LIVE). Log: scratchpad/sc10v/e2e.log"
+  },
+  {
+   "command": "timeout 3000 flock -w 2400 /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0. 5 files passed, 7 skipped (live gates); 30 tests passed, 94 skipped. Log: scratchpad/sc10v/integration.log"
+  },
+  {
+   "command": "cd apps/ui && timeout 3000 flock -w 2400 /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0. 137 files, 2247 tests passed (1376 s). Log: scratchpad/sc10v/ui.log"
+  },
+  {
+   "command": "scenario 10 five times: pnpm exec vitest run --project e2e tests/e2e/scenarios/10-two-people.scenario.test.ts --reporter=default --silent=false (under flock)",
+   "result": "5 of 5 passed. Ada's first session took 9.45, 6.71, 6.61, 6.18 and 7.04 s. One pull request per task each time."
+  },
+  {
+   "command": "pnpm exec vitest run --project unit testenv/ (testenv unit tests)",
+   "result": "13 files, 246 tests passed"
+  },
+  {
+   "command": "Two-person bench journey (validation rule 11), before and after: scripts/bench/start.mjs ada (--provider bench --githost 49362 --users ada,bob --org team --env FORERUNNER_BENCH_LONG=...) and bob (--githost-shared), then scripts/bench/journeys/two-people.cjs",
+   "result": "Before: 41/43. After: 41/43. Both walks had the same two failures, bob-plan-leaves-out-ada and bob-sees-ada-live; they also fail on base and this change does not touch them.\n  - Ada's sitemap and README: 4 specialist runs each before (critic verdicts revise x4 each), 1 run each after (accept).\n  - Every other task: 1 run in both walks.\n  - Walk time: 6:06 before, 5:05 after.\n  - Evidence: scratchpad/tp-before-*.json and scratchpad/tp-after-*.json; benches kept in /tmp/frbench/sc10-{before,after}-{ada,bob}."
+  },
+  {
+   "command": "Web chain bench walk, before and after (scratchpad/chain-walk.cjs on a --provider bench bench, chain plan)",
+   "result": "Before: the tester step 'Check every file loads in check-notes.md' took 3 runs (revise, revise, then accept after the retry ladder gave it to the coder); session CHF 0.16. After: 'Check every file loads' was accepted in 1 run; session CHF 0.13. All 7 tasks done in both."
+  },
+  {
+   "command": "node scripts/docs-check.mjs (after the commit); pnpm exec biome check on the changed files",
+   "result": "docs-check ok (5 files); biome clean"
+  },
+  {
+   "command": "git cat-file commit HEAD | grep -c \"BEGIN SSH SIGNATURE\"",
+   "result": "1"
+  }
+ ],
+ "timings": "Scenario 10, Linux.\n\n| Run | Ada's first session | Vitest duration |\n|---|---|---|\n| Base (red) | 12.566 s | 26.06 s (stops at the failing assertion) |\n| Fixed 1 | 9.45 s | 33.79 s |\n| Fixed 2 | 6.712 s | 30.21 s |\n| Fixed 3 | 6.614 s | 29.18 s |\n| Fixed 4 | 6.184 s | 28.25 s |\n| Fixed 5 | 7.037 s | 30.71 s |\n\nOn base, the 6 extra specialist runs and their reviews cost about 5-6 s on Linux, which is what took the slow windows-latest runner past 60 s.\n\nTwo-person bench journey: 6:06 before, 5:05 after.\n\nSuites, all under the shared heavy lock:\n- pnpm check: about 12 min of run time; most of the 41 min elapsed was waiting for the lock.\n- e2e: 143 s.\n- integration: 42 s.\n- UI suite: 1377 s.",
+ "not_done": [
+  "No push, per the instructions. The windows-latest CI rerun has not been done, so the fix is shown on Linux only. The scenario no longer takes the retry path that caused the timeout.",
+  "Not run: cargo fmt/clippy/test for the desktop shell (apps/desktop is untouched) and the Playwright suite.",
+  "Out of scope, reported only (none of these are fixed):\n  - A leaveOut can hold a dependency but not its dependent.\n  - The five-task web plan's 'remove the page' change leaves index.html named with no maker.\n  - addedTask titles with capitalised file names can mismatch case (for example 'Sitemap.xml', now that xml is in FILE_RE).\n  - The live intake prompt does not say that criteria may name only files the task or its dependsOn make.\n  The guard covers the plans the bench's tests send, but not these person-shaped variants.",
+  "The stale scripts/bench/journeys/session-engine.cjs journey was not fixed. It fails at startFromUi because approving already starts the session, so Start is disabled. I used my own chain-walk.cjs instead."
+ ],
+ "notes_for_session_lead": [
+  "Root cause confirmed from the critic log, not only from the run count. In the before walk, the sitemap and README tasks each got 4 'revise' verdicts ('index.html is not in the task's folder') and ended needs_human. Each task ran 4 times and was sent back every time, not 3 times; the commit, comments and docs say 4.",
+  "The guard found a second C-10 break: the web chain's tester step named check-notes.md, a file a tester never writes. It is fixed in the same commit.",
+  "The two-person journey fails 2 of 43 steps on base and after this change alike:\n  - bob-plan-leaves-out-ada: Bob's planner did plan a quote task, but titlesOf read 0 tasks.\n  - bob-sees-ada-live: the line was shown 54 s after her session ended, with no reload; Updates lines went from 1 to 3.\n  The last full 43/43 pass on record is 2026-12-01. These are worth their own item.",
+  "Windows timing margin: on the failing runner, six one-run tasks already took 38 s of the 60 s wait. Scenario 10 now passes because no task retries, but slower Windows runners keep little headroom. The wait was not raised, per the rules.",
+  "Evidence is kept in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad:\n  - guard-base.log, guard-mutation.log, sc10-base-red.log, sc10-fixed-1..5.log, sc10-5.out\n  - tp-before-*/tp-after-* walk results\n  - chain-before*.json, chain-after*.json\n  - sc10v/*.log (suite logs), verdicts.cjs\n  The stopped benches are in /tmp/frbench/sc10-*, about 175 MB, and can be deleted.",
+  "The last changes were comment and doc wording only: run counts and the guard's doc comment. They came after the 5 scenario runs but before pnpm check, e2e, integration and the UI suite, which all ran on the committed files."
+ ]
+}

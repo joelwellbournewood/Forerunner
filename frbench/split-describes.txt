@@ -1,0 +1,239 @@
+  0  82    228-  2046  1818 the UI client against the real daemon
+  1  97   2293-  2465   172 the UI client against the real daemon: a task a session is running
+  2  98   2465-  2529    64 the UI client against the real daemon: a start waiting behind a session runs when it ends (wave 1-2 handoff)
+  3  99   2529-  2592    63 the UI client against the real daemon: the Tasks tab's Stop while a session goes on
+  4 100   2592-  2932   340 the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5)
+  5 101   2932-  3061   129 the UI client against the real daemon: Stop all and the chat's stop while a task runs
+  6 102   3061-  3161   100 the UI client against the real daemon: Settings → Sandbox (Docker) (U-079)
+  7 105   3246-  3424   178 the UI client against the real daemon: nothing is Done without the right check (ADR 0104)
+  8 106   3424-  3510    86 the UI client against the real daemon: a retry that changes no file is checked again (review of 2026-11-02)
+  9 107   3510-  3591    81 the UI client against the real daemon: what was checked survives a restart (ADR 0104)
+ 10 108   3591-  3744   153 the UI client against the real daemon: a command line tool and an API are tried in the task's sandbox (ADR 0110)
+ 11 109   3744-  4031   287 the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8)
+ 12 110   4031-  4388   357 the UI client against the real daemon: the plan card (design §3.3)
+ 13 111   4388-  4447    59 the UI client against the real daemon: a one-line brief's work is reviewed by the critic (the owner's decision of 2026-11-01)
+ 14 112   4447-  4516    69 the UI client against the real daemon: a run that errors fails its task, which gets a card (design §3.8, §4.4)
+ 15 113   4516-  4646   130 the UI client against the real daemon without a Claude key (U-047)
+ 16 114   4646-  4865   219 one conversation per project, stored by the daemon (design §3.9)
+ 17 115   4865-  4909    44 a project name another project has (wave 1 handoff)
+ 18 116   4909-  4967    58 the UI client against the real daemon: work continues correctly (phase C, continuity)
+ 19 117   4967-  5031    64 the UI client against the real daemon: estimates start where the work costs ('cost', L-22)
+ 20 118   5031-  5369   338 the UI client against the real daemon: a task that stops waits on one card (phase C, continuity)
+ 21 119   5369-  5649   280 the UI client against the real daemon: a project linked to a repository (ADR 0106)
+ 22 120   5649-  5895   246 the UI client against the real daemon: research on an API key reads the web (ADR 0107)
+ 23 121   5895-  6408   513 the UI client against the real daemon: answers do what the person said (phase E, answers)
+ 24 122   6408-  6791   383 the UI client against the real daemon: screens that lead somewhere (phase E, screens)
+ 25 123   6791-  6840    49 the UI client against the real daemon without a Claude key: the ready line (phase E, screens)
+ 26 124   6840-  7062   222 the UI client against the real daemon: Continue where it stopped starts only what Stop all stopped (phase E, screens, later #60)
+ 27 125   7062-  7142    80 the UI client against the real daemon: a start on a project with nothing to run while another project's session runs (phase E, screens, later #38)
+ 28 126   7142-  7323   181 the UI client against the real daemon: what the bench walks (phase E, bench)
+ 29 127   7323-  7408    85 the UI client against the real daemon: a session on a repository opens the pull request the Overview lists (phase E, bench, C-62)
+ 30 128   7408-  7536   128 the UI client against the real daemon: Quit during 'Being reviewed', then the daemon starts again (stops, L-1)
+ 31 129   7536-  7616    80 the UI client against the real daemon: Cancel in the first moment of 'Being reviewed' (stops, L-8)
+ 32 130   7616-  7673    57 the UI client against the real daemon: 'Skip the … task' in Chat cancels it (stops, L-10)
+ 33 131   7673-  7824   151 the UI client against the real daemon: Cancel promises a removal only while a review goes on (stops, L-7)
+ 34 132   7824-  7872    48 the UI client against the real daemon: research on a Claude subscription alone reads pages too ('sites', was C-64)
+ 35 133   7872-  8090   218 the UI client against the real daemon: the credential chooser says where each task runs and why (U-078)
+ 36 134   8090-  8429   339 the UI client against the real daemon: a task that waits for unmerged work builds on it (C-49, ADR 0106)
+ 37 135   8429-  8508    79 the UI client against the real daemon: a budget stop is a clean pause (budget-stop, ADR 0112)
+ 38 136   8508-  8578    70 the UI client against the real daemon: a session ended at this month's cap names it (review of budget-stop)
+ 39 137   8578-  9133   555 the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078)
+ 40 138   9133-  9590   457 the UI client against the real daemon: Merge in the app (merge-in-app, U-028)
+ 41 139   9590-  9841   251 the UI client against the real daemon: this computer's copy follows every merge (merged-copy, ADR 0113)
+ 42 140   9841- 10110   269 the UI client against the real daemon: a paused task keeps its work and continues from it (budget-resume, ADR 0112 amended)
+ 43 141  10110- 10289   179 the UI client against the real daemon: research searches the web on the API key ('web-search')
+ 44 142  10289- 10649   360 the UI client against the real daemon: Open this version and Take this work out (merged-actions, U-037)
+ 45 143  10649- 10864   215 the UI client against the real daemon: a take-out and a preview survive a restart (merged-actions, validation rule 4)
+ 46 144  10864- 10936    72 the UI client against the real daemon: leftovers of wave 7, merge side (leftovers7-merge)
+ 47 145  10936- 11204   268 the UI client against the real daemon: leftovers of wave 7, merge side, on the fake GitHub (leftovers7-merge)
+ 48 146  11204- 11316   112 the UI client against the real daemon: the plan card's figure is the Start dialog's (leftovers7-session)
+ 49 147  11316- 11421   105 leftovers7-web: the Start check names a credential wait (R-startcred)
+ 50 148  11421- 11490    69 leftovers7-web: the Inbox reads the credentials once per request (R-inboxperf)
+ 51 149  11490- 11833   343 the UI client against the real daemon: leftovers of wave 7, merge side, part 2 (leftovers7-merge2)
+ 52 150  11833- 11994   161 leftovers7-tailmerge, wave 13
+ 53 151  11994- 12229   235 leftovers7-tailrun, wave 13
+ 54 152  12229- 12629   400 polish-words, wave 13
+ 55 153  12629- 12735   106 polish-words, wave 13: the Inbox cards through the real daemon
+ 56 154  12735- 12848   113 polish-words, wave 13: Cancel on a ready task holding its work so far (P7-20)
+ 57 155  12848- 13038   190 polish-screens, wave 13
+ 58 156  13038- 13268   230 w15-merge, wave 15
+ 59 157  13268- 13407   139 w15-merge, wave 15: a merge that waits for its task's folder (W15-05)
+ 60 158  13407- 13982   575 w15-run, wave 15
+ 61 159  13982- 14076    94 w15-review, wave 15
+ 62 161  14138- 14531   393 w15-chat, wave 15
+ 63 162  14531- 14777   246 w15-tail, wave 15 run B
+ 64 163  14777- 15159   382 w15-tail, wave 15 run B: a removed project starts nothing (W15B-02)
+ 65 164  15159- 15203    44 w15-tail, wave 15 run B: the plan card says a research task can read no website (W15B-07)
+ 66 165  15203- 15282    79 w15-tail, wave 15 run B: run A's owed route cases (W15B-08: W15-55, W15-68)
+ 67 166  15282- 15937   655 w15-words, wave 15 run B
+ 68 167  15937- 16150   213 d1109-oversize-start, run C
+ 69 168  16150- 16838   688 d1109-sessions, run C
+ 70 169  16838- 17236   398 l3-merge, run L3
+ 71 170  17236- 17503   267 l3-money-engine, run L3
+ 72 171  17503- 17775   272 l3-money-screens, run L3
+ 73 172  17775- 18083   308 l3-chat-claims, run L3
+ 74 173  18083- 18283   200 l3-small, run L3
+ 75 174  18283- 19211   928 d1109-onerepo-link, run C
+ 76 175  19211- 19335   124 d1109-chat-recall, run C
+ 77 176  19335- 19499   164 d1109-oversize-pause, run C
+ 78 177  19499- 19784   285 d1109-starts-engine, run C
+ 79 178  19784- 20148   364 d1109-chat-depth, run C
+ 80 179  20148- 21022   874 d1109-onerepo-join, run C
+ 81 180  21022- 21410   388 d1109-selftasks-run, run C
+ 82 181  21410- 21571   161 d1116-budget-all, run C
+ 83 182  21571- 21729   158 d1109-cred-engine, run C
+ 84 183  21729- 22127   398 d1109-run-visible, run C
+ 85 184  22127- 22334   207 d1109-run-visible, run C: a person's session waiting to go on
+ 86 185  22334- 22542   208 d1109-run-visible, run C: the page of a session that ended to wait (V-5)
+ 87 186  22542- 23866  1324 d1109-cred-screens, run C
+ 88 187  23866- 24095   229 d1109-selftasks-chat, run C
+ 89 188  24095- 24347   252 l4-cred-engine, run L4
+ 90 189  24347- 24808   461 l4-selftasks-check, run L4
+ 91 190  24808- 25255   447 l4-chat-depth, run L4
+ 92 191  25255- 25515   260 l4-money-pause, run L4
+ 93 192  25515- 25956   441 l4-chat-answers, run L4
+ 94 193  25956- 26835   879 l4-cred-screens, run L4
+ 95 194  26835- 27221   386 l4-github-link, run L4
+ 96 195  27221- 27687   466 l4-github-merge, run L4
+ 97 196  27687- 28334   647 l4-selftasks-chat, run L4
+ 98 197  28334- 29147   813 l4-starts-sessions, run L4
+ 99 198  29147- 29352   205 l4-chat-carried, run L4
+100 199  29352- 29882   530 l4-selftasks-carried, run L4
+101 200  29882- 30573   691 l4-starts-carried, run L4
+102 201  30573- 30777   204 l4-chat-final, run L4
+103 202  30777- 30940   163 l4-github-carried, run L4
+104 203  30940- 31094   154 l4-github-carried, run L4: Try again on the take-over's line (L4e-left-1)
+105 204  31094- 31242   148 w8-repo-guide, wave 8: Try again names the repository as its line does, says what stopped it and answers by the project's state (L4i-left-5, -6, -7)
+106 205  31242- 31391   149 w8-together, wave 8: Work together for a project already here (OJ-11)
+107 206  31391- 31449    58 w8-together, wave 8: the guide could not go out (W8a-left-22)
+108 207  31449- 31579   130 w8-together, wave 8: chat's Work together (W8-join-4)
+109 208  31579- 31672    93 w8-together, wave 8: a new task said in chat, the person's words or the model's (L4i-left-4)
+110 209  31672- 32004   332 w8-together, wave 8: Add to it answers at once and plans in the background (L4i-left-48, L4i-left-65)
+111 210  32004- 32091    87 w8-l4-leftovers, wave 8: a review that waits is said one way on the session page and the Sessions row (L4i-left-31)
+112 211  32091- 32174    83 w8-l4-leftovers, wave 8: a pause at the project's budget is said one way, true to what was spent (L4i-left-28)
+113 212  32174- 32333   159 w8-status-read, wave 8: the take-over's activity reads the status issue (W8-read-9)
+114 213  32333- 32412    79 w8-status-read, wave 8: a take-over's status before its marker is merged (W8b-left-8)
+115 214  32412- 32563   151 w8-l4-leftovers-chat, wave 8
+116 215  32563- 32798   235 w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22)
+117 216  32798- 32909   111 w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24)
+118 217  32909- 32985    76 w8-github-feed, wave 8: GET /projects/:id/github against the real daemon
+119 218  32985- 33071    86 w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13)
+120 219  33071- 33166    95 w8-shared-repo, wave 8: Work together without push access (W8-repo-1)
+121 220  33166- 33254    88 w8-shared-repo, wave 8: Try again never tells the person to close or delete another's work (W8a-left-12)
+122 221  33254- 33367   113 w8-shared-repo, wave 8: Change the plan and Draft a new plan keep the brief the plan came from (W8c-left-12)
+123 222  33367- 33482   115 w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads as the daemon closing, not as a Stop (W8c-left-13)
+124 223  33482- 33584   102 w8-feed-tail, wave 8: the access hold's Try again says the fix is on GitHub (W8d-left-4, -10)
+125 224  33584- 33709   125 w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)
+126 225  33709- 33817   108 w8-carried-tail, wave 8
+127 226  33817- 34006   189 w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15)
+128 227  34006- 34304   298 w8-start-money, wave 8: the one start check (L4i-left-1)
+129 228  34304- 34374    70 w8-own-devices, wave 8: the refused start
+130 229  34374- 34497   123 w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns
+131 230  34497- 34624   127 w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16)
+132 231  34624- 34824   200 w8f-start-money, wave 8: the month's cap before every start (W8e-left-8)
+133 232  34824- 34905    81 w8f-start-money, wave 8: the start check leaves out what another Forerunner works on (W8e-left-94)
+134 233  34905- 34928    23 w8f-start-money, wave 8: the 'When work is ready' row says the tasks ready now wait (W8e-left-12)
+135 234  34928- 35013    85 w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)
+136 235  35013- 35151   138 fixup-w8f-start-money, wave 8: GET /kill says the month's cap before Continue where it stopped (W8e-left-8)
+137 236  35151- 35229    78 fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9)
+138 237  35229- 35323    94 w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24)
+139 238  35323- 35514   191 w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25)
+140 239  35514- 35780   266 w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26)
+141 240  35780- 35859    79 w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8e-left-28)
+142 241  35859- 35943    84 w8f-own-devices, wave 8: take-over retry refuses another person's project; an unknown project is 404 (W8e-left-29)
+143 242  35943- 35989    46 w8f-own-devices, wave 8: GET /health names the store compose opened (W8e-left-27)
+144 243  35989- 36021    32 w8f-own-devices, wave 8: the refused /health says its sentence once (W8e-left-31)
+145 244  36021- 36125   104 w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35)
+146 245  36125- 36244   119 w8f-own-devices-tail, wave 8: a suggestion card settles at the person's answer (W8e-left-37)
+147 246  36244- 36457   213 w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38)
+148 247  36457- 36549    92 w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)
+149 248  36549- 36637    88 w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42)
+150 249  36637- 36794   157 w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1)
+151 250  36794- 36885    91 w8g-github-work, wave 8: a task another Forerunner's pull request holds reads so on GET /projects/:id/tasks (W8f-left-4)
+152 251  36885- 37050   165 w8g-own-devices, wave 8: a session on your other computer that is gone is never said to keep running (W8f-left-8)
+153 252  37050- 37181   131 w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10)
+154 253  37181- 37273    92 w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)
+155 254  37273- 37370    97 w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13)
+156 255  37370- 37538   168 w8g-start-money, wave 8: the start check offers the Start that opens a waiting pull request (W8g-ghw-B3)
+157 256  37538- 37682   144 w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)
+158 257  37682- 37737    55 w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck (W8f-left-26)
+159 258  37737- 37838   101 w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29)
+160 259  37838- 37905    67 w8g-start-money, wave 8: a continuation's Sessions row while it plans (W8f-left-32)
+161 260  37905- 38023   118 w8g-journey-tail, wave 8: a brief the project holds in part plans its new part (W8f-left-40)
+162 261  38023- 38218   195 w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)
+163 262  38218- 38275    57 w8h-github-words, wave 8: the start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)
+164 263  38275- 38331    56 w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot be read now (W8g-feed2-cutline)
+165 264  38331- 38544   213 w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-
+166 265  38544- 38607    63 w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)
+167 266  38607- 39042   435 w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate)
+168 267  39042- 39179   137 w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate)
+169 268  39179- 39270    91 w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext)
+170 269  39270- 39316    46 w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget)
+171 270  39316- 39467   151 w8h-start-tests, wave 8: kept work is gone only where its session ran (W8h-st2-nodevice)
+172 271  39467- 39652   185 w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit)
+173 272  39652- 39783   131 w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header)
+174 273  39783- 39842    59 w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown)
+175 274  39842- 39886    44 w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend)
+176 277  40023- 40159   136 w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale)
+177 278  40159- 40309   150 w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase)
+178 279  40309- 40426   117 w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)
+179 280  40426- 40562   136 w8i-words-nc, wave 8: a grouped pull-request promise after one task's kept work is gone, as the chat is told it (W8h-st2-grouped)
+180 281  40562- 40660    98 w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)
+181 282  40660- 40741    81 w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)
+182 283  40741- 40801    60 w8i-words-nc, wave 8: an action's explain reads the task's own waits (W8h-ct8-explainwaits)
+183 284  40801- 40902   101 w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)
+184 285  40902- 41032   130 w8i-words-nc, wave 8: repository create's refusals say their own cause (W8e-left-72)
+185 286  41032- 41073    41 w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)
+186 287  41073- 41382   309 w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7)
+187 289  41433- 41505    72 w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest)
+188 290  41505- 41554    49 w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)
+189 291  41554- 41668   114 w8i-tests-carried, wave 8: a session interrupted with nothing spent names no money after the restart (W8e-left-75)
+190 292  41668- 41737    69 w8i-tests-carried, wave 8: Create a repository in an organization you may not create in (W8e-left-71)
+191 293  41737- 41806    69 w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' item whole (W8e-left-66)
+192 294  41806- 41884    78 w8i-tests-carried, wave 8: the Last result says a pull request was closed without merging since (W8e-left-70)
+193 295  41884- 42145   261 w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling)
+194 296  42145- 42408   263 w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag)
+195 297  42408- 42750   342 w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor)
+196 299  42794- 42917   123 w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon (W8f-left-34)
+197 300  42917- 42960    43 w8i-fake-drift, wave 8: the commands name their project by its words (W8h-wr7-fakeresolve)
+198 301  42960- 43024    64 w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault)
+199 302  43024- 43053    29 w8i-redo-minor-b, wave 8: the intake status always says closed, note and wait (W8g-jt2-fakeclosed)
+200 303  43053- 43101    48 w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now (W8h-ghw3-fakecode)
+201 304  43101- 43273   172 w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut)
+202 305  43273- 43345    72 w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy)
+203 306  43345- 43518   173 w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)
+204 307  43518- 43575    57 w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8i-tc-failedresult)
+205 308  43575- 43647    72 w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once (W8i-rw-fakebeside)
+206 309  43647- 43721    74 w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once (W8i-rw-groupedrepeat)
+207 310  43721- 43795    74 w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts (W8i-rw-blockerlength)
+208 311  43795- 43882    87 w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote)
+209 312  43882- 44313   431 w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests)
+210 313  44313- 44464   151 w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)
+211 314  44464- 44631   167 w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest)
+212 315  44631- 44928   297 w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate
+213 316  44928- 44979    51 w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set
+214 317  44979- 45038    59 w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance)
+215 318  45038- 45109    71 w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the CHF set
+216 319  45109- 45204    95 w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set
+217 320  45204- 45640   436 w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and say
+218 321  45640- 45863   223 w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under way and says so while it syncs with GitHub (W8i-cm-quitwait)
+219 322  45863- 46000   137 w8j-start-truth, wave 8: the header's count is what the Overview lists to merge (W8i-ma-donecount)
+220 323  46000- 46119   119 w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens)
+221 324  46119- 46499   380 w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)
+222 325  46499- 46565    66 w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone)
+223 326  46565- 46646    81 w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)
+224 327  46646- 46907   261 w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites)
+225 328  46907- 47129   222 w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)
+226 329  47129- 47200    71 w8j-plain-words, wave 8: the monthly cap's card says Approve and Reject (W8i-mb-capbuttons)
+227 330  47200- 47246    46 sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault)
+228 331  47246- 47435   189 sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines)
+229 332  47435- 47716   281 sk-carried-nc: the service stops while a session runs; the window says what is known (W8j-rvpw-stalerealcase)
+230 333  47716- 47818   102 sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)
+231 334  47818- 48353   535 the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6)
+232 335  48353- 48719   366 skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3)
+233 336  48719- 48801    82 skills-find, SK: the UI client against the real daemon: a skill that cannot be used is never on (W8j-skrv-unusablecount)
+234 337  48801- 48937   136 skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove (SK-16..SK-23)
+235 338  48937- 49015    78 skills-find, SK-22: the UI client against the real daemon: Check for updates lists a fetched skill whose source changed
+236 339  49015- 49211   196 skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv
+237 340  49211- 49391   180 skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent)
+238 341  49391- 49692   301 skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32)

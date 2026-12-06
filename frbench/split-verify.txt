@@ -1,0 +1,22 @@
+1. top-level describes: old 239, new 239, matched byte for byte (with their leading comments) 239
+2. test-API calls (describe, it, test, hooks) old: {"describe":246,"beforeAll":56,"afterAll":151,"it":642,"beforeEach":2,"afterEach":4,"it.each":10}
+   test-API calls new: {"describe":246,"beforeAll":56,"afterAll":151,"it":642,"beforeEach":2,"afterEach":4,"it.each":10}
+   case and hook texts compared: 865 old, 865 new; differences: 0
+   every expect call and expect.<x>(...) call (asymmetric matchers included): old 4961, new files 4958 + harness 3
+3. expect calls in test files: old file 4905 (of which in helpers outside describes 3), new files 4902; harness 3
+NOTE: helper re-wrapped by the formatter, same tokens: function daemonEventSource(app: ReturnType<typeof createDaemonApp>["app"]): EventSourceFactory {
+      old: "function daemonEventSource(app: ReturnType<typeof createDaemonApp>[\"app\"]): EventSourceFactory {"
+      new: "function daemonEventSource(\n  app: ReturnType<typeof createDaemonApp>[\"app\"],\n): EventSourceFactory {"
+4. helpers: old 25, in harness byte for byte apart from 'export ': 24, re-wrapped only: 1
+5. files starting with '// @vitest-environment node': 10 of 10; old file comment whole at the head of 10
+   real-daemon-core.test.ts: 8 top-level describes, 56 it/test calls, 401 expect calls, 2438 lines
+   real-daemon-sessions.test.ts: 35 top-level describes, 82 it/test calls, 700 expect calls, 7594 lines
+   real-daemon-tasks.test.ts: 29 top-level describes, 100 it/test calls, 661 expect calls, 6255 lines
+   real-daemon-github.test.ts: 54 top-level describes, 118 it/test calls, 1137 expect calls, 11359 lines
+   real-daemon-money.test.ts: 46 top-level describes, 89 it/test calls, 508 expect calls, 6531 lines
+   real-daemon-credentials.test.ts: 14 top-level describes, 63 it/test calls, 483 expect calls, 4508 lines
+   real-daemon-chat.test.ts: 19 top-level describes, 67 it/test calls, 486 expect calls, 4475 lines
+   real-daemon-devices.test.ts: 20 top-level describes, 30 it/test calls, 201 expect calls, 2829 lines
+   real-daemon-words.test.ts: 6 top-level describes, 27 it/test calls, 150 expect calls, 1598 lines
+   real-daemon-skills.test.ts: 8 top-level describes, 20 it/test calls, 175 expect calls, 1907 lines
+RESULT: no differences

@@ -1,0 +1,3 @@
+install exit=0 16:20:50
+== alone start 16:20:50
+locked 16:20:50

@@ -1,0 +1,2924 @@
+[
+ {
+  "kind": "ImportDeclaration",
+  "from": 1,
+  "start": 2,
+  "end": 10,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 10,
+  "start": 11,
+  "end": 11,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 11,
+  "start": 12,
+  "end": 12,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 12,
+  "start": 13,
+  "end": 13,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 13,
+  "start": 14,
+  "end": 14,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 14,
+  "start": 15,
+  "end": 23,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 23,
+  "start": 24,
+  "end": 24,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 24,
+  "start": 25,
+  "end": 33,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 33,
+  "start": 34,
+  "end": 38,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 38,
+  "start": 39,
+  "end": 39,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 39,
+  "start": 40,
+  "end": 40,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 40,
+  "start": 41,
+  "end": 41,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 41,
+  "start": 42,
+  "end": 42,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 42,
+  "start": 43,
+  "end": 48,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 48,
+  "start": 49,
+  "end": 49,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 49,
+  "start": 50,
+  "end": 50,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 50,
+  "start": 51,
+  "end": 51,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 51,
+  "start": 52,
+  "end": 52,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 52,
+  "start": 53,
+  "end": 53,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 53,
+  "start": 54,
+  "end": 54,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 54,
+  "start": 55,
+  "end": 55,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 55,
+  "start": 56,
+  "end": 56,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 56,
+  "start": 57,
+  "end": 57,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 57,
+  "start": 58,
+  "end": 58,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 58,
+  "start": 59,
+  "end": 59,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 59,
+  "start": 60,
+  "end": 60,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 60,
+  "start": 61,
+  "end": 61,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 61,
+  "start": 62,
+  "end": 62,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 62,
+  "start": 63,
+  "end": 63,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 63,
+  "start": 64,
+  "end": 69,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 69,
+  "start": 70,
+  "end": 70,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 70,
+  "start": 71,
+  "end": 71,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 71,
+  "start": 72,
+  "end": 72,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 72,
+  "start": 73,
+  "end": 73,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 73,
+  "start": 74,
+  "end": 74,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 74,
+  "start": 75,
+  "end": 80,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 80,
+  "start": 81,
+  "end": 81,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 81,
+  "start": 82,
+  "end": 82,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 82,
+  "start": 83,
+  "end": 83,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 83,
+  "start": 84,
+  "end": 84,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 84,
+  "start": 85,
+  "end": 85,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 85,
+  "start": 86,
+  "end": 86,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 86,
+  "start": 87,
+  "end": 87,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 87,
+  "start": 88,
+  "end": 88,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 88,
+  "start": 89,
+  "end": 92,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 92,
+  "start": 93,
+  "end": 93,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 93,
+  "start": 94,
+  "end": 94,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 94,
+  "start": 95,
+  "end": 100,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 100,
+  "start": 101,
+  "end": 101,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 101,
+  "start": 102,
+  "end": 108,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 108,
+  "start": 109,
+  "end": 109,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 109,
+  "start": 110,
+  "end": 110,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 110,
+  "start": 111,
+  "end": 111,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 111,
+  "start": 112,
+  "end": 116,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 116,
+  "start": 117,
+  "end": 117,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 117,
+  "start": 118,
+  "end": 118,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 118,
+  "start": 119,
+  "end": 119,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 119,
+  "start": 120,
+  "end": 125,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 125,
+  "start": 126,
+  "end": 126,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 126,
+  "start": 127,
+  "end": 127,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 127,
+  "start": 128,
+  "end": 134,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 134,
+  "start": 135,
+  "end": 135,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 135,
+  "start": 136,
+  "end": 145,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 145,
+  "start": 146,
+  "end": 152,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 152,
+  "start": 153,
+  "end": 159,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 159,
+  "start": 160,
+  "end": 160,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 160,
+  "start": 161,
+  "end": 161,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 161,
+  "start": 162,
+  "end": 168,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 168,
+  "start": 169,
+  "end": 169,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 169,
+  "start": 170,
+  "end": 176,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 176,
+  "start": 177,
+  "end": 177,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 177,
+  "start": 178,
+  "end": 178,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 178,
+  "start": 179,
+  "end": 179,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 179,
+  "start": 180,
+  "end": 180,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 180,
+  "start": 181,
+  "end": 181,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 181,
+  "start": 182,
+  "end": 182,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 182,
+  "start": 183,
+  "end": 188,
+  "names": []
+ },
+ {
+  "kind": "ImportDeclaration",
+  "from": 188,
+  "start": 189,
+  "end": 189,
+  "names": []
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 189,
+  "start": 201,
+  "end": 201,
+  "names": [
+   "REGISTRY"
+  ]
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 201,
+  "start": 208,
+  "end": 213,
+  "names": [
+   "NO_ENGINE"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 213,
+  "start": 216,
+  "end": 221,
+  "names": [
+   "mismatch"
+  ]
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 221,
+  "start": 227,
+  "end": 228,
+  "names": [
+   "YES_TO_WHAT_L4"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 228,
+  "start": 230,
+  "end": 2046,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon"
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 2046,
+  "start": 2049,
+  "end": 2049,
+  "names": [
+   "WAITING_CALL"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2049,
+  "start": 2057,
+  "end": 2098,
+  "names": [
+   "composeWithWaitingRun"
+  ]
+ },
+ {
+  "kind": "InterfaceDeclaration",
+  "from": 2098,
+  "start": 2101,
+  "end": 2106,
+  "names": [
+   "WaitingRun"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2106,
+  "start": 2115,
+  "end": 2124,
+  "names": [
+   "endWhatRuns"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2124,
+  "start": 2127,
+  "end": 2132,
+  "names": [
+   "closeWaitingRun"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2132,
+  "start": 2141,
+  "end": 2149,
+  "names": [
+   "pairBeforeTheRule"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2149,
+  "start": 2151,
+  "end": 2162,
+  "names": [
+   "eventually"
+  ]
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 2162,
+  "start": 2174,
+  "end": 2174,
+  "names": [
+   "AGENT_NO_PROGRESS_MS"
+  ]
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 2174,
+  "start": 2176,
+  "end": 2176,
+  "names": [
+   "AGENT_FREE_LIMIT_MS"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2176,
+  "start": 2186,
+  "end": 2234,
+  "names": [
+   "untilAgentFree"
+  ]
+ },
+ {
+  "kind": "InterfaceDeclaration",
+  "from": 2234,
+  "start": 2241,
+  "end": 2246,
+  "names": [
+   "FirstCallGate"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2246,
+  "start": 2247,
+  "end": 2267,
+  "names": [
+   "firstCallGate"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 2267,
+  "start": 2269,
+  "end": 2275,
+  "names": [
+   "gatedFetch"
+  ]
+ },
+ {
+  "kind": "ClassDeclaration",
+  "from": 2275,
+  "start": 2281,
+  "end": 2293,
+  "names": [
+   "ShiftedClock"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 2293,
+  "start": 2295,
+  "end": 2465,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a task a session is running"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 2465,
+  "start": 2467,
+  "end": 2529,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a start waiting behind a session runs when it ends (wave 1-2 handoff)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 2529,
+  "start": 2531,
+  "end": 2592,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: the Tasks tab's Stop while a session goes on"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 2592,
+  "start": 2594,
+  "end": 2932,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: the task drawer after a session ran its tasks (design §3.5)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 2932,
+  "start": 2934,
+  "end": 3061,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Stop all and the chat's stop while a task runs"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 3061,
+  "start": 3063,
+  "end": 3161,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Settings → Sandbox (Docker) (U-079)"
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 3161,
+  "start": 3167,
+  "end": 3240,
+  "names": [
+   "composeWithRolePlayer"
+  ]
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 3240,
+  "start": 3243,
+  "end": 3246,
+  "names": [
+   "ONE_PIXEL_PNG"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 3246,
+  "start": 3248,
+  "end": 3424,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: nothing is Done without the right check (ADR 0104)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 3424,
+  "start": 3426,
+  "end": 3510,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a retry that changes no file is checked again (review of 2026-11-02)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 3510,
+  "start": 3512,
+  "end": 3591,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: what was checked survives a restart (ADR 0104)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 3591,
+  "start": 3593,
+  "end": 3744,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a command line tool and an API are tried in the task's sandbox (ADR 0110)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 3744,
+  "start": 3746,
+  "end": 4031,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a task that fails gets one card, and answering it resumes work (design §3.8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4031,
+  "start": 4033,
+  "end": 4388,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: the plan card (design §3.3)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4388,
+  "start": 4390,
+  "end": 4447,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a one-line brief's work is reviewed by the critic (the owner's decision of 2026-11-01)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4447,
+  "start": 4449,
+  "end": 4516,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a run that errors fails its task, which gets a card (design §3.8, §4.4)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4516,
+  "start": 4518,
+  "end": 4646,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon without a Claude key (U-047)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4646,
+  "start": 4648,
+  "end": 4865,
+  "names": [],
+  "callee": "describe",
+  "title": "one conversation per project, stored by the daemon (design §3.9)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4865,
+  "start": 4867,
+  "end": 4909,
+  "names": [],
+  "callee": "describe",
+  "title": "a project name another project has (wave 1 handoff)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4909,
+  "start": 4911,
+  "end": 4967,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: work continues correctly (phase C, continuity)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 4967,
+  "start": 4969,
+  "end": 5031,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: estimates start where the work costs ('cost', L-22)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 5031,
+  "start": 5033,
+  "end": 5369,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a task that stops waits on one card (phase C, continuity)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 5369,
+  "start": 5371,
+  "end": 5649,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a project linked to a repository (ADR 0106)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 5649,
+  "start": 5651,
+  "end": 5895,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: research on an API key reads the web (ADR 0107)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 5895,
+  "start": 5897,
+  "end": 6408,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: answers do what the person said (phase E, answers)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 6408,
+  "start": 6410,
+  "end": 6791,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: screens that lead somewhere (phase E, screens)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 6791,
+  "start": 6793,
+  "end": 6840,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon without a Claude key: the ready line (phase E, screens)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 6840,
+  "start": 6842,
+  "end": 7062,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Continue where it stopped starts only what Stop all stopped (phase E, screens, later #60)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7062,
+  "start": 7064,
+  "end": 7142,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a start on a project with nothing to run while another project's session runs (phase E, screens, later #38)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7142,
+  "start": 7144,
+  "end": 7323,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: what the bench walks (phase E, bench)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7323,
+  "start": 7325,
+  "end": 7408,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a session on a repository opens the pull request the Overview lists (phase E, bench, C-62)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7408,
+  "start": 7410,
+  "end": 7536,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Quit during 'Being reviewed', then the daemon starts again (stops, L-1)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7536,
+  "start": 7538,
+  "end": 7616,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Cancel in the first moment of 'Being reviewed' (stops, L-8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7616,
+  "start": 7618,
+  "end": 7673,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: 'Skip the … task' in Chat cancels it (stops, L-10)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7673,
+  "start": 7675,
+  "end": 7824,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Cancel promises a removal only while a review goes on (stops, L-7)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7824,
+  "start": 7826,
+  "end": 7872,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: research on a Claude subscription alone reads pages too ('sites', was C-64)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 7872,
+  "start": 7874,
+  "end": 8090,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: the credential chooser says where each task runs and why (U-078)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 8090,
+  "start": 8092,
+  "end": 8429,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a task that waits for unmerged work builds on it (C-49, ADR 0106)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 8429,
+  "start": 8431,
+  "end": 8508,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a budget stop is a clean pause (budget-stop, ADR 0112)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 8508,
+  "start": 8510,
+  "end": 8578,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a session ended at this month's cap names it (review of budget-stop)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 8578,
+  "start": 8580,
+  "end": 9133,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a Claude credential at its limit (credential-limits, U-078)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 9133,
+  "start": 9135,
+  "end": 9590,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Merge in the app (merge-in-app, U-028)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 9590,
+  "start": 9592,
+  "end": 9841,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: this computer's copy follows every merge (merged-copy, ADR 0113)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 9841,
+  "start": 9843,
+  "end": 10110,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a paused task keeps its work and continues from it (budget-resume, ADR 0112 amended)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 10110,
+  "start": 10112,
+  "end": 10289,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: research searches the web on the API key ('web-search')"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 10289,
+  "start": 10291,
+  "end": 10649,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: Open this version and Take this work out (merged-actions, U-037)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 10649,
+  "start": 10651,
+  "end": 10864,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a take-out and a preview survive a restart (merged-actions, validation rule 4)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 10864,
+  "start": 10866,
+  "end": 10936,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: leftovers of wave 7, merge side (leftovers7-merge)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 10936,
+  "start": 10938,
+  "end": 11204,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: leftovers of wave 7, merge side, on the fake GitHub (leftovers7-merge)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 11204,
+  "start": 11211,
+  "end": 11316,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: the plan card's figure is the Start dialog's (leftovers7-session)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 11316,
+  "start": 11322,
+  "end": 11421,
+  "names": [],
+  "callee": "describe",
+  "title": "leftovers7-web: the Start check names a credential wait (R-startcred)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 11421,
+  "start": 11428,
+  "end": 11490,
+  "names": [],
+  "callee": "describe",
+  "title": "leftovers7-web: the Inbox reads the credentials once per request (R-inboxperf)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 11490,
+  "start": 11495,
+  "end": 11833,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: leftovers of wave 7, merge side, part 2 (leftovers7-merge2)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 11833,
+  "start": 11835,
+  "end": 11994,
+  "names": [],
+  "callee": "describe",
+  "title": "leftovers7-tailmerge, wave 13"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 11994,
+  "start": 12000,
+  "end": 12229,
+  "names": [],
+  "callee": "describe",
+  "title": "leftovers7-tailrun, wave 13"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 12229,
+  "start": 12231,
+  "end": 12629,
+  "names": [],
+  "callee": "describe",
+  "title": "polish-words, wave 13"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 12629,
+  "start": 12631,
+  "end": 12735,
+  "names": [],
+  "callee": "describe",
+  "title": "polish-words, wave 13: the Inbox cards through the real daemon"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 12735,
+  "start": 12737,
+  "end": 12848,
+  "names": [],
+  "callee": "describe",
+  "title": "polish-words, wave 13: Cancel on a ready task holding its work so far (P7-20)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 12848,
+  "start": 12853,
+  "end": 13038,
+  "names": [],
+  "callee": "describe",
+  "title": "polish-screens, wave 13"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 13038,
+  "start": 13040,
+  "end": 13268,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-merge, wave 15"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 13268,
+  "start": 13270,
+  "end": 13407,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-merge, wave 15: a merge that waits for its task's folder (W15-05)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 13407,
+  "start": 13409,
+  "end": 13982,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-run, wave 15"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 13982,
+  "start": 13984,
+  "end": 14076,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-review, wave 15"
+ },
+ {
+  "kind": "ClassDeclaration",
+  "from": 14076,
+  "start": 14085,
+  "end": 14138,
+  "names": [
+   "DefinitionReader"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 14138,
+  "start": 14140,
+  "end": 14531,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-chat, wave 15"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 14531,
+  "start": 14533,
+  "end": 14777,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-tail, wave 15 run B"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 14777,
+  "start": 14779,
+  "end": 15159,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-tail, wave 15 run B: a removed project starts nothing (W15B-02)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 15159,
+  "start": 15161,
+  "end": 15203,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-tail, wave 15 run B: the plan card says a research task can read no website (W15B-07)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 15203,
+  "start": 15205,
+  "end": 15282,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-tail, wave 15 run B: run A's owed route cases (W15B-08: W15-55, W15-68)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 15282,
+  "start": 15288,
+  "end": 15937,
+  "names": [],
+  "callee": "describe",
+  "title": "w15-words, wave 15 run B"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 15937,
+  "start": 15946,
+  "end": 16150,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-oversize-start, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 16150,
+  "start": 16152,
+  "end": 16838,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-sessions, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 16838,
+  "start": 16840,
+  "end": 17236,
+  "names": [],
+  "callee": "describe",
+  "title": "l3-merge, run L3"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 17236,
+  "start": 17238,
+  "end": 17503,
+  "names": [],
+  "callee": "describe",
+  "title": "l3-money-engine, run L3"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 17503,
+  "start": 17512,
+  "end": 17775,
+  "names": [],
+  "callee": "describe",
+  "title": "l3-money-screens, run L3"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 17775,
+  "start": 17785,
+  "end": 18083,
+  "names": [],
+  "callee": "describe",
+  "title": "l3-chat-claims, run L3"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 18083,
+  "start": 18091,
+  "end": 18283,
+  "names": [],
+  "callee": "describe",
+  "title": "l3-small, run L3"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 18283,
+  "start": 18285,
+  "end": 19211,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-onerepo-link, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 19211,
+  "start": 19213,
+  "end": 19335,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-chat-recall, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 19335,
+  "start": 19343,
+  "end": 19499,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-oversize-pause, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 19499,
+  "start": 19501,
+  "end": 19784,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-starts-engine, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 19784,
+  "start": 19794,
+  "end": 20148,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-chat-depth, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 20148,
+  "start": 20150,
+  "end": 21022,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-onerepo-join, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 21022,
+  "start": 21024,
+  "end": 21410,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-selftasks-run, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 21410,
+  "start": 21418,
+  "end": 21571,
+  "names": [],
+  "callee": "describe",
+  "title": "d1116-budget-all, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 21571,
+  "start": 21576,
+  "end": 21729,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-cred-engine, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 21729,
+  "start": 21731,
+  "end": 22127,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-run-visible, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 22127,
+  "start": 22129,
+  "end": 22334,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-run-visible, run C: a person's session waiting to go on"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 22334,
+  "start": 22336,
+  "end": 22542,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-run-visible, run C: the page of a session that ended to wait (V-5)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 22542,
+  "start": 22547,
+  "end": 23866,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-cred-screens, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 23866,
+  "start": 23868,
+  "end": 24095,
+  "names": [],
+  "callee": "describe",
+  "title": "d1109-selftasks-chat, run C"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 24095,
+  "start": 24097,
+  "end": 24347,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-cred-engine, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 24347,
+  "start": 24349,
+  "end": 24808,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-selftasks-check, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 24808,
+  "start": 24810,
+  "end": 25255,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-chat-depth, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 25255,
+  "start": 25257,
+  "end": 25515,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-money-pause, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 25515,
+  "start": 25517,
+  "end": 25956,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-chat-answers, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 25956,
+  "start": 25958,
+  "end": 26835,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-cred-screens, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 26835,
+  "start": 26837,
+  "end": 27221,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-github-link, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 27221,
+  "start": 27223,
+  "end": 27687,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-github-merge, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 27687,
+  "start": 27689,
+  "end": 28334,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-selftasks-chat, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 28334,
+  "start": 28336,
+  "end": 29147,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-starts-sessions, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 29147,
+  "start": 29149,
+  "end": 29352,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-chat-carried, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 29352,
+  "start": 29354,
+  "end": 29882,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-selftasks-carried, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 29882,
+  "start": 29884,
+  "end": 30573,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-starts-carried, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 30573,
+  "start": 30575,
+  "end": 30777,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-chat-final, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 30777,
+  "start": 30779,
+  "end": 30940,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-github-carried, run L4"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 30940,
+  "start": 30942,
+  "end": 31094,
+  "names": [],
+  "callee": "describe",
+  "title": "l4-github-carried, run L4: Try again on the take-over's line (L4e-left-1)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 31094,
+  "start": 31096,
+  "end": 31242,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-repo-guide, wave 8: Try again names the repository as its line does, says what stopped it and answers by the project's state (L4i-left-5, -6, -7)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 31242,
+  "start": 31244,
+  "end": 31391,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-together, wave 8: Work together for a project already here (OJ-11)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 31391,
+  "start": 31393,
+  "end": 31449,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-together, wave 8: the guide could not go out (W8a-left-22)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 31449,
+  "start": 31451,
+  "end": 31579,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-together, wave 8: chat's Work together (W8-join-4)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 31579,
+  "start": 31581,
+  "end": 31672,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-together, wave 8: a new task said in chat, the person's words or the model's (L4i-left-4)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 31672,
+  "start": 31674,
+  "end": 32004,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-together, wave 8: Add to it answers at once and plans in the background (L4i-left-48, L4i-left-65)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32004,
+  "start": 32013,
+  "end": 32091,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-l4-leftovers, wave 8: a review that waits is said one way on the session page and the Sessions row (L4i-left-31)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32091,
+  "start": 32101,
+  "end": 32174,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-l4-leftovers, wave 8: a pause at the project's budget is said one way, true to what was spent (L4i-left-28)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32174,
+  "start": 32182,
+  "end": 32333,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-status-read, wave 8: the take-over's activity reads the status issue (W8-read-9)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32333,
+  "start": 32340,
+  "end": 32412,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-status-read, wave 8: a take-over's status before its marker is merged (W8b-left-8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32412,
+  "start": 32414,
+  "end": 32563,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-l4-leftovers-chat, wave 8"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32563,
+  "start": 32565,
+  "end": 32798,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32798,
+  "start": 32800,
+  "end": 32909,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32909,
+  "start": 32911,
+  "end": 32985,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-github-feed, wave 8: GET /projects/:id/github against the real daemon"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 32985,
+  "start": 32987,
+  "end": 33071,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33071,
+  "start": 33073,
+  "end": 33166,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33166,
+  "start": 33168,
+  "end": 33254,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-shared-repo, wave 8: Try again never tells the person to close or delete another's work (W8a-left-12)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33254,
+  "start": 33256,
+  "end": 33367,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-shared-repo, wave 8: Change the plan and Draft a new plan keep the brief the plan came from (W8c-left-12)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33367,
+  "start": 33369,
+  "end": 33482,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads as the daemon closing, not as a Stop (W8c-left-13)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33482,
+  "start": 33484,
+  "end": 33584,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-feed-tail, wave 8: the access hold's Try again says the fix is on GitHub (W8d-left-4, -10)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33584,
+  "start": 33586,
+  "end": 33709,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33709,
+  "start": 33711,
+  "end": 33817,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-carried-tail, wave 8"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 33817,
+  "start": 33819,
+  "end": 34006,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34006,
+  "start": 34008,
+  "end": 34304,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-start-money, wave 8: the one start check (L4i-left-1)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34304,
+  "start": 34309,
+  "end": 34374,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-own-devices, wave 8: the refused start"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34374,
+  "start": 34379,
+  "end": 34497,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34497,
+  "start": 34503,
+  "end": 34624,
+  "names": [],
+  "callee": "describe",
+  "title": "w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34624,
+  "start": 34634,
+  "end": 34824,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-start-money, wave 8: the month's cap before every start (W8e-left-8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34824,
+  "start": 34831,
+  "end": 34905,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-start-money, wave 8: the start check leaves out what another Forerunner works on (W8e-left-94)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34905,
+  "start": 34912,
+  "end": 34928,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-start-money, wave 8: the 'When work is ready' row says the tasks ready now wait (W8e-left-12)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 34928,
+  "start": 34937,
+  "end": 35013,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35013,
+  "start": 35023,
+  "end": 35151,
+  "names": [],
+  "callee": "describe",
+  "title": "fixup-w8f-start-money, wave 8: GET /kill says the month's cap before Continue where it stopped (W8e-left-8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35151,
+  "start": 35161,
+  "end": 35229,
+  "names": [],
+  "callee": "describe",
+  "title": "fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35229,
+  "start": 35236,
+  "end": 35323,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35323,
+  "start": 35330,
+  "end": 35514,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35514,
+  "start": 35523,
+  "end": 35780,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35780,
+  "start": 35786,
+  "end": 35859,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8e-left-28)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35859,
+  "start": 35865,
+  "end": 35943,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: take-over retry refuses another person's project; an unknown project is 404 (W8e-left-29)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35943,
+  "start": 35948,
+  "end": 35989,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: GET /health names the store compose opened (W8e-left-27)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 35989,
+  "start": 35994,
+  "end": 36021,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices, wave 8: the refused /health says its sentence once (W8e-left-31)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36021,
+  "start": 36028,
+  "end": 36125,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36125,
+  "start": 36132,
+  "end": 36244,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices-tail, wave 8: a suggestion card settles at the person's answer (W8e-left-37)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36244,
+  "start": 36249,
+  "end": 36457,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36457,
+  "start": 36463,
+  "end": 36549,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36549,
+  "start": 36551,
+  "end": 36637,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36637,
+  "start": 36646,
+  "end": 36794,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36794,
+  "start": 36800,
+  "end": 36885,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-github-work, wave 8: a task another Forerunner's pull request holds reads so on GET /projects/:id/tasks (W8f-left-4)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 36885,
+  "start": 36894,
+  "end": 37050,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-own-devices, wave 8: a session on your other computer that is gone is never said to keep running (W8f-left-8)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37050,
+  "start": 37057,
+  "end": 37181,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37181,
+  "start": 37187,
+  "end": 37273,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37273,
+  "start": 37281,
+  "end": 37370,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37370,
+  "start": 37377,
+  "end": 37538,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-money, wave 8: the start check offers the Start that opens a waiting pull request (W8g-ghw-B3)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37538,
+  "start": 37546,
+  "end": 37682,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37682,
+  "start": 37688,
+  "end": 37737,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck (W8f-left-26)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37737,
+  "start": 37744,
+  "end": 37838,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37838,
+  "start": 37845,
+  "end": 37905,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-money, wave 8: a continuation's Sessions row while it plans (W8f-left-32)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 37905,
+  "start": 37913,
+  "end": 38023,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-journey-tail, wave 8: a brief the project holds in part plans its new part (W8f-left-40)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 38023,
+  "start": 38031,
+  "end": 38218,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 38218,
+  "start": 38227,
+  "end": 38275,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-github-words, wave 8: the start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 38275,
+  "start": 38283,
+  "end": 38331,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot be read now (W8g-feed2-cutline)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 38331,
+  "start": 38340,
+  "end": 38544,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 38544,
+  "start": 38553,
+  "end": 38607,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 38607,
+  "start": 38622,
+  "end": 39042,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39042,
+  "start": 39055,
+  "end": 39179,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39179,
+  "start": 39192,
+  "end": 39270,
+  "names": [],
+  "callee": "describe",
+  "title": "w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39270,
+  "start": 39280,
+  "end": 39316,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39316,
+  "start": 39329,
+  "end": 39467,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-start-tests, wave 8: kept work is gone only where its session ran (W8h-st2-nodevice)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39467,
+  "start": 39477,
+  "end": 39652,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39652,
+  "start": 39660,
+  "end": 39783,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39783,
+  "start": 39790,
+  "end": 39842,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 39842,
+  "start": 39848,
+  "end": 39886,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend)"
+ },
+ {
+  "kind": "FirstStatement",
+  "from": 39886,
+  "start": 39893,
+  "end": 39893,
+  "names": [
+   "GONE_T0"
+  ]
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 39893,
+  "start": 39894,
+  "end": 40023,
+  "names": [
+   "goneDesktopsWorld"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40023,
+  "start": 40035,
+  "end": 40159,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40159,
+  "start": 40166,
+  "end": 40309,
+  "names": [],
+  "callee": "describe",
+  "title": "w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40309,
+  "start": 40318,
+  "end": 40426,
+  "names": [],
+  "callee": "describe",
+  "title": "w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40426,
+  "start": 40437,
+  "end": 40562,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: a grouped pull-request promise after one task's kept work is gone, as the chat is told it (W8h-st2-grouped)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40562,
+  "start": 40569,
+  "end": 40660,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40660,
+  "start": 40666,
+  "end": 40741,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40741,
+  "start": 40749,
+  "end": 40801,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: an action's explain reads the task's own waits (W8h-ct8-explainwaits)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40801,
+  "start": 40807,
+  "end": 40902,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 40902,
+  "start": 40909,
+  "end": 41032,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: repository create's refusals say their own cause (W8e-left-72)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41032,
+  "start": 41038,
+  "end": 41073,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41073,
+  "start": 41081,
+  "end": 41382,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7)"
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 41382,
+  "start": 41390,
+  "end": 41433,
+  "names": [
+   "daemonEventSource"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41433,
+  "start": 41441,
+  "end": 41505,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41505,
+  "start": 41513,
+  "end": 41554,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41554,
+  "start": 41560,
+  "end": 41668,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: a session interrupted with nothing spent names no money after the restart (W8e-left-75)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41668,
+  "start": 41675,
+  "end": 41737,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: Create a repository in an organization you may not create in (W8e-left-71)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41737,
+  "start": 41743,
+  "end": 41806,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' item whole (W8e-left-66)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41806,
+  "start": 41812,
+  "end": 41884,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-tests-carried, wave 8: the Last result says a pull request was closed without merging since (W8e-left-70)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 41884,
+  "start": 41896,
+  "end": 42145,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 42145,
+  "start": 42152,
+  "end": 42408,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 42408,
+  "start": 42416,
+  "end": 42750,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person set, at any rate (W8i-chf-anchor)"
+ },
+ {
+  "kind": "FunctionDeclaration",
+  "from": 42750,
+  "start": 42759,
+  "end": 42794,
+  "names": [
+   "setMonthlyCapChf"
+  ]
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 42794,
+  "start": 42802,
+  "end": 42917,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon (W8f-left-34)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 42917,
+  "start": 42923,
+  "end": 42960,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-fake-drift, wave 8: the commands name their project by its words (W8h-wr7-fakeresolve)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 42960,
+  "start": 42967,
+  "end": 43024,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43024,
+  "start": 43028,
+  "end": 43053,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: the intake status always says closed, note and wait (W8g-jt2-fakeclosed)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43053,
+  "start": 43059,
+  "end": 43101,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now (W8h-ghw3-fakecode)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43101,
+  "start": 43107,
+  "end": 43273,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43273,
+  "start": 43280,
+  "end": 43345,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43345,
+  "start": 43353,
+  "end": 43518,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed (W8i-wnc-answered)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43518,
+  "start": 43527,
+  "end": 43575,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8i-tc-failedresult)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43575,
+  "start": 43584,
+  "end": 43647,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once (W8i-rw-fakebeside)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43647,
+  "start": 43655,
+  "end": 43721,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once (W8i-rw-groupedrepeat)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43721,
+  "start": 43731,
+  "end": 43795,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts (W8i-rw-blockerlength)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43795,
+  "start": 43804,
+  "end": 43882,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 43882,
+  "start": 43884,
+  "end": 44313,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 44313,
+  "start": 44322,
+  "end": 44464,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 44464,
+  "start": 44473,
+  "end": 44631,
+  "names": [],
+  "callee": "describe",
+  "title": "w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 44631,
+  "start": 44642,
+  "end": 44928,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-chf-budgets, wave 8: every budget the person sets is the CHF set, its USD at the day's rate"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 44928,
+  "start": 44935,
+  "end": 44979,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 44979,
+  "start": 44988,
+  "end": 45038,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-carried-rest, wave 8: the allowance typed at setup is the CHF typed (W8j-chf-setupallowance)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 45038,
+  "start": 45046,
+  "end": 45109,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the CHF set"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 45109,
+  "start": 45120,
+  "end": 45204,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF the person set"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 45204,
+  "start": 45214,
+  "end": 45640,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-quit-wait, wave 8: a push Quit cuts short is kept on this computer and finished at the next Start (W8i-ma-quitpush); Quit waits for a push and says so (W8i-cm-quitwait)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 45640,
+  "start": 45648,
+  "end": 45863,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-quit-wait, wave 8 (fixup): Quit waits for the approvals sync under way and says so while it syncs with GitHub (W8i-cm-quitwait)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 45863,
+  "start": 45870,
+  "end": 46000,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-start-truth, wave 8: the header's count is what the Overview lists to merge (W8i-ma-donecount)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 46000,
+  "start": 46007,
+  "end": 46119,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-start-truth, wave 8: the Start dialog names the kept pull request the Start opens beside its work (W8i-ma-dialogopens)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 46119,
+  "start": 46127,
+  "end": 46499,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-start-truth, wave 8: a session's budget is the CHF typed, at the rate of the day it runs (W8j-chf-queuedstart, W8j-rvchf-sessioncap)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 46499,
+  "start": 46505,
+  "end": 46565,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run (W8i-mb-alldone)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 46565,
+  "start": 46575,
+  "end": 46646,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-carried-rest, wave 8: the monthly jobs' default run caps are CHF (W8j-chf-jobdefaults)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 46646,
+  "start": 46655,
+  "end": 46907,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app and says so (W8j-rvquit-heldwrites)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 46907,
+  "start": 46915,
+  "end": 47129,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-plain-words, wave 8: one sentence for one fact, the CHF as set (W8j-rvst-nothingran, W8j-fxst-floorfirst, W8j-mg3-startedline)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 47129,
+  "start": 47139,
+  "end": 47200,
+  "names": [],
+  "callee": "describe",
+  "title": "w8j-plain-words, wave 8: the monthly cap's card says Approve and Reject (W8i-mb-capbuttons)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 47200,
+  "start": 47207,
+  "end": 47246,
+  "names": [],
+  "callee": "describe",
+  "title": "sk-carried-nc, SK: the default plan allowance is CHF 40.00 at the daemon's rate (W8j-rvcr-allowdefault)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 47246,
+  "start": 47256,
+  "end": 47435,
+  "names": [],
+  "callee": "describe",
+  "title": "sk-carried-nc, SK: what was spent reads the CHF booked with it at every later rate (W8j-mg4-loglines)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 47435,
+  "start": 47451,
+  "end": 47716,
+  "names": [],
+  "callee": "describe",
+  "title": "sk-carried-nc: the service stops while a session runs; the window says what is known (W8j-rvpw-stalerealcase)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 47716,
+  "start": 47728,
+  "end": 47818,
+  "names": [],
+  "callee": "describe",
+  "title": "sk-carried-nc: the Done line counts the docs pull request as the session ends (W8j-fxpw-docslag)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 47818,
+  "start": 47820,
+  "end": 48353,
+  "names": [],
+  "callee": "describe",
+  "title": "the UI client against the real daemon: a project's repository skills (U-089, SK-4, SK-5, SK-6)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 48353,
+  "start": 48365,
+  "end": 48719,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-run fixup, SK: a skill read the run may not make is told in the session log (U-089, SK-2, SK-3)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 48719,
+  "start": 48728,
+  "end": 48801,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-find, SK: the UI client against the real daemon: a skill that cannot be used is never on (W8j-skrv-unusablecount)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 48801,
+  "start": 48810,
+  "end": 48937,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-find, SK: the UI client against the real daemon: sources, search, Fetch, updates and Remove (SK-16..SK-23)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 48937,
+  "start": 48945,
+  "end": 49015,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-find, SK-22: the UI client against the real daemon: Check for updates lists a fetched skill whose source changed"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 49015,
+  "start": 49026,
+  "end": 49211,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-find, SK: the UI client against the real daemon: repository skills across a restart with the git host down, and a tampered skill name (W8j-skrv-restartnone, W8j-skrv-panelcommit, W8j-skrv-tampered)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 49211,
+  "start": 49222,
+  "end": 49391,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent)"
+ },
+ {
+  "kind": "ExpressionStatement",
+  "from": 49391,
+  "start": 49402,
+  "end": 49692,
+  "names": [],
+  "callee": "describe",
+  "title": "skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32)"
+ }
+]
