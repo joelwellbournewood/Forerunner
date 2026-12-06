@@ -1,0 +1,42 @@
+Forerunner
+Unreadable walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+0 of 0 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Find skills
+Unreadable walk
+
+This project's skills cannot be read now: its repository could not be reached.
+
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.

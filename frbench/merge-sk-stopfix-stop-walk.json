@@ -1,0 +1,299 @@
+{
+  "bench": "merge-sk-walk",
+  "startedAt": "2026-12-06T22:42:10.090Z",
+  "checks": [
+    {
+      "name": "case 1: pressed within the first second of the start's answer",
+      "ok": true,
+      "detail": "382 ms; 0 model calls at the press"
+    },
+    {
+      "name": "case 1: the Stop answer never says stopped while the run works",
+      "ok": true,
+      "detail": "{\"status\":\"running\",\"statusText\":\"Working\"}"
+    },
+    {
+      "name": "case 1: ends 'Stopped by you'",
+      "ok": true,
+      "detail": "killed / Stopped by you"
+    },
+    {
+      "name": "case 1: no task done (task Ready)",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "name": "case 1: nothing pushed (no receive-pack, refs unchanged, no GitHub write)",
+      "ok": false,
+      "detail": "{\"pushes\":0,\"writes\":[\"POST /repos/bench/seeded/issues\",\"POST /graphql\",\"POST /graphql\",\"POST /repos/bench/seeded/issues/2/comments\",\"PATCH /repos/bench/seeded/issues/2\",\"PATCH /repos/bench/seeded/issues/comments/1016\",\"PATCH /repos/bench/seeded/issues/comments/1016\"]}"
+    },
+    {
+      "name": "case 1: no model call after the press",
+      "ok": true,
+      "detail": "0 -> 0"
+    },
+    {
+      "name": "case 2: pressed within the first second of the start's answer",
+      "ok": true,
+      "detail": "352 ms (menu + confirm); 0 model calls at the press"
+    },
+    {
+      "name": "case 2: Stop all counts the session (stoppedRuns 1)",
+      "ok": true,
+      "detail": "{\"killActive\":true,\"stoppedRuns\":1}"
+    },
+    {
+      "name": "case 2: the stopped bar's Continue names its project",
+      "ok": true,
+      "detail": "{\"killActive\":true,\"stoppedProjects\":[\"01a24d85-9eef-776e-a2cd-59e7c3c91b4d\"],\"bannerContinue\":true}"
+    },
+    {
+      "name": "case 2: ends 'Stopped: Stop all'",
+      "ok": true,
+      "detail": "killed / Stopped: Stop all"
+    },
+    {
+      "name": "case 2: no task done (task Ready)",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "name": "case 2: nothing pushed",
+      "ok": false,
+      "detail": "{\"pushes\":0,\"writes\":[\"PATCH /repos/bench/seeded/issues/comments/1016\",\"PATCH /repos/bench/seeded/issues/comments/1016\"]}"
+    },
+    {
+      "name": "case 2: no model call after the press",
+      "ok": true,
+      "detail": "0 -> 0"
+    },
+    {
+      "name": "case 2: Allow sessions again names the project it stopped",
+      "ok": true,
+      "detail": "{\"killActive\":false,\"stoppedProjects\":[\"01a24d85-9eef-776e-a2cd-59e7c3c91b4d\"]}"
+    },
+    {
+      "name": "case 3: the press came while the session read its skills",
+      "ok": true,
+      "detail": "{\"row\":\"Stop walk · reads the project's skills\",\"types\":[\"session.started\",\"session.skills_reading\"]}"
+    },
+    {
+      "name": "case 3: the answer says Stopping after this task",
+      "ok": true,
+      "detail": "{\"status\":\"paused\",\"statusText\":\"Stopping after this task\"}"
+    },
+    {
+      "name": "case 3: ends 'Stopped after the task, as asked'",
+      "ok": true,
+      "detail": "stopped / Stopped after the task, as asked"
+    },
+    {
+      "name": "case 3: the log counts the task not started",
+      "ok": true,
+      "detail": "[\"You started the session with a budget of CHF 5.00.\",\"Stopped after the task, as asked: 1 not started.\"]"
+    },
+    {
+      "name": "case 3: no task done (task Ready)",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "name": "case 3: nothing pushed",
+      "ok": true,
+      "detail": "{\"pushes\":0,\"writes\":[]}"
+    },
+    {
+      "name": "case 3: no model call after the press",
+      "ok": true,
+      "detail": "0 -> 0"
+    },
+    {
+      "name": "case 4: the panel says why the project's skills cannot be read",
+      "ok": true,
+      "detail": "This project's skills cannot be read now: its repository could not be reached."
+    },
+    {
+      "name": "case 4: never 'No skills yet'",
+      "ok": true,
+      "detail": "{\"noneShown\":false,\"text\":false}"
+    },
+    {
+      "name": "case 4: GET /skills names the project under unreadable",
+      "ok": true,
+      "detail": "{\"projectId\":\"01a24d85-e507-76c5-b107-c946921f8ab5\",\"projectName\":\"Unreadable walk\",\"line\":\"This project's skills cannot be read now: its repository could not be reached.\"}"
+    },
+    {
+      "name": "case 4: once GitHub answers, the cannot-be-read line goes",
+      "ok": true,
+      "detail": "{\"unreadable\":0,\"noneShown\":false}"
+    }
+  ],
+  "cases": {
+    "rowStop": {
+      "session": "01a24d85-aaaf-73d4-8ac7-9b3474aaee49",
+      "startResult": "started",
+      "pressAfterMs": 382,
+      "callsAtPress": 0,
+      "answer": {
+        "status": "running",
+        "statusText": "Working"
+      },
+      "status": "killed",
+      "statusText": "Stopped by you",
+      "task": "ready",
+      "types": [
+        "session.started",
+        "session.skills_reading",
+        "session.skills_read",
+        "memory.loaded",
+        "session.brief",
+        "github.status_read",
+        "peers.feed",
+        "session.planned",
+        "session.promised",
+        "task.started",
+        "task.finished",
+        "session.stopped",
+        "docs.status_skipped",
+        "session.ended"
+      ],
+      "personLines": [
+        "You started the session with a budget of CHF 5.00.",
+        "The coder started \"Write the notes in NOTES.md\" (about CHF 0.06).",
+        "Stopped by you during \"Write the notes in NOTES.md\". It is ready again.",
+        "Session over."
+      ],
+      "callsAtEnd": 0,
+      "pushes": 0,
+      "githubWrites": [
+        "POST /repos/bench/seeded/issues",
+        "POST /graphql",
+        "POST /graphql",
+        "POST /repos/bench/seeded/issues/2/comments",
+        "PATCH /repos/bench/seeded/issues/2",
+        "PATCH /repos/bench/seeded/issues/comments/1016",
+        "PATCH /repos/bench/seeded/issues/comments/1016"
+      ],
+      "refsUnchanged": true,
+      "pageStatus": "Stopped by you"
+    },
+    "stopAll": {
+      "session": "01a24d85-c064-7689-b533-edcdad940275",
+      "startResult": "started",
+      "pressAfterMs": 352,
+      "callsAtPress": 0,
+      "report": {
+        "killActive": true,
+        "stoppedRuns": 1
+      },
+      "status": "killed",
+      "statusText": "Stopped: Stop all",
+      "task": "ready",
+      "types": [
+        "session.started",
+        "session.skills_reading",
+        "session.skills_read",
+        "memory.loaded",
+        "session.brief",
+        "github.status_read",
+        "peers.feed",
+        "session.planned",
+        "session.promised",
+        "task.started",
+        "task.finished",
+        "session.stopped",
+        "docs.status_skipped",
+        "session.ended"
+      ],
+      "personLines": [
+        "You started the session with a budget of CHF 5.00.",
+        "The coder started \"Write the notes in NOTES.md\" (about CHF 0.06).",
+        "Stopped: Stop all during \"Write the notes in NOTES.md\". It is ready again.",
+        "Session over."
+      ],
+      "callsAtEnd": 0,
+      "killState": {
+        "killActive": true,
+        "stoppedProjects": [
+          "01a24d85-9eef-776e-a2cd-59e7c3c91b4d"
+        ]
+      },
+      "banner": "Sessions are stopped. No session starts until you allow it again.Allow sessions againContinue where it stopped",
+      "bannerContinue": true,
+      "pushes": 0,
+      "githubWrites": [
+        "PATCH /repos/bench/seeded/issues/comments/1016",
+        "PATCH /repos/bench/seeded/issues/comments/1016"
+      ],
+      "refsUnchanged": true,
+      "resume": {
+        "killActive": false,
+        "stoppedProjects": [
+          "01a24d85-9eef-776e-a2cd-59e7c3c91b4d"
+        ]
+      }
+    },
+    "stopAfter": {
+      "session": "01a24d85-d11e-704d-8737-bdbc5ce86dd3",
+      "startResult": "started",
+      "rowText": "Stop walk · reads the project's skills",
+      "typesAtPress": [
+        "session.started",
+        "session.skills_reading"
+      ],
+      "pressAfterMs": 314,
+      "callsAtPress": 0,
+      "answer": {
+        "status": "paused",
+        "statusText": "Stopping after this task"
+      },
+      "status": "stopped",
+      "statusText": "Stopped after the task, as asked",
+      "task": "ready",
+      "types": [
+        "session.started",
+        "session.skills_reading",
+        "session.skills_read",
+        "memory.loaded",
+        "session.brief",
+        "github.status_read",
+        "peers.feed",
+        "session.planned",
+        "session.promised",
+        "inbox.message",
+        "docs.status_skipped",
+        "session.ended",
+        "notification"
+      ],
+      "personLines": [
+        "You started the session with a budget of CHF 5.00.",
+        "Stopped after the task, as asked: 1 not started."
+      ],
+      "callsAtEnd": 0,
+      "pushes": 0,
+      "githubWrites": [],
+      "refsUnchanged": true
+    },
+    "unreadable": {
+      "project": "01a24d85-e507-76c5-b107-c946921f8ab5",
+      "groupText": "Unreadable walkThis project's skills cannot be read now: its repository could not be reached.",
+      "unreadable": "This project's skills cannot be read now: its repository could not be reached.",
+      "reading": null,
+      "noneShown": false,
+      "noSkillsYetText": false,
+      "route": {
+        "projectId": "01a24d85-e507-76c5-b107-c946921f8ab5",
+        "projectName": "Unreadable walk",
+        "line": "This project's skills cannot be read now: its repository could not be reached."
+      },
+      "afterOn": {
+        "unreadable": 0,
+        "noneShown": false
+      }
+    }
+  },
+  "project": "01a24d85-9eef-776e-a2cd-59e7c3c91b4d",
+  "task": "01a24d85-a13d-7741-b110-3259434dab30",
+  "problems": [],
+  "endedAt": "2026-12-06T22:43:04.490Z"
+}

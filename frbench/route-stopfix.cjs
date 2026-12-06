@@ -19,6 +19,8 @@ const LIVE = [
     text: "Security (stop fix review2). The brief's inbox take-in in packages/runtime/src/session/runner.ts skips any message whose body matches the pause format and names this session (pausedSessionOf(m.body) === session.id) without checking that the sender is this session's own agent; resumeSession checks from_agent_id. A peer's message shaped like a pause stays unread and stops the session at the next re-check, now also in the preparing window. Fix: also require m.from_agent_id === the session's agent id, as resumeSession does. A failing-first unit case with a peer-sent pause-shaped message." },
 ];
 const REST = [
+  { id: "W8j-stf-statusretry", severity: "minor", never_cut: true, place: "after-nc",
+    text: "A false sentence other people read on GitHub (stop-fix merge walk, pre-existing; /tmp/frbench/runW8-SK-merge-stopfix.json problems_left 1). When the status issue's trailing body rebuild fails because GitHub cannot be reached (daemon.log 'status issue body not rebuilt ... ECONNREFUSED'), nothing retries it until the next session event: the issue's summary kept 'Working on now: <task> ... until 00:12 UTC' after both sessions were stopped, while the writer's own comment said 'Nothing in progress'. Code: StatusBoard.maybeBody / rebuildBody in packages/runtime/src/loop/status-board.ts. Fix: a failed rebuild is kept as pending and retried when GitHub answers again (the same read point that lifts the GitHub wait), and on start. A failing-first case: cut GitHub, stop the session, restore GitHub, and the summary says nothing is in progress without a new session event." },
   { id: "W8j-stf-doublestop", severity: "major", place: "after-majors",
     text: "Stop pressed twice while a session prepares (stop fix review and review2, base the same): the second press takes the endDeadSession path and answers 'stopped / Stopped by you' while the run has not yet reached its next check; the run ends 'stopped', not 'killed', and two session.ended events are recorded. No model call follows, but the user guide's 'it never says \"Stopped by you\" while the session still works' is only loosely true in that window. Fix: KillSwitch remembers a run that is stopping after stop() removes its registration, so a second Stop answers running until the run ends, with one session.ended. A failing-first real-daemon case." },
   { id: "W8j-stf-freezewindow", severity: "minor", place: "tail",
@@ -87,7 +89,13 @@ le.size = `One area, ${le.items.length} items, ${le.counts.never_cut} never cut,
 // (3) sk-carried-rest: one major after the last major, the rest at the tail
 for (const e of REST) {
   if (r.items.includes(e.id)) throw new Error("already present without tag: " + e.id);
-  if (e.place === "after-majors") {
+  if (e.place === "after-nc") {
+    let k = -1; r.problems.forEach((p, j) => { if (isNc(p)) k = j; });
+    const anchor = r.items[k];
+    r.items.splice(k + 1, 0, e.id); r.problems.splice(k + 1, 0, line(e));
+    const t = d.triage.findIndex((x) => x.area === "sk-carried-rest" && x.n === anchor); if (t < 0) throw new Error("no triage row " + anchor);
+    d.triage.splice(t + 1, 0, rowOf(e, "sk-carried-rest"));
+  } else if (e.place === "after-majors") {
     let k = -1; r.problems.forEach((p, j) => { if (/^\[major[,\]]/.test(String(p))) k = j; });
     const anchor = r.items[k];
     r.items.splice(k + 1, 0, e.id); r.problems.splice(k + 1, 0, line(e));
@@ -101,7 +109,7 @@ for (const e of REST) {
 }
 recount(r);
 r.size = `One area, ${r.items.length} items, ${r.counts.never_cut} never cut, ${r.counts.major} major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.`;
-const dec = `Session lead, 2026-12-06 22:15 UTC ${TAG}: the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed ${DONE.join(", ")}; their triage rows are in area "${DONE_AREA}". Its notes: ${LIVE.map((i) => i.id).join(", ")} (never cut) in live-early after W8j-lce-readycount; ${REST.map((i) => i.id).join(", ")} in sk-carried-rest (doublestop after the majors, the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it.`;
+const dec = `Session lead, 2026-12-06 22:15 UTC ${TAG}: the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed ${DONE.join(", ")}; their triage rows are in area "${DONE_AREA}". Its notes: ${LIVE.map((i) => i.id).join(", ")} (never cut) in live-early after W8j-lce-readycount; ${REST.map((i) => i.id).join(", ")} in sk-carried-rest (statusretry never cut at the end of the never-cut block, from the merge walk; doublestop after the majors; the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it.`;
 for (const a of [le, r]) { a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG)); a.decisions.push(dec); }
 fs.writeFileSync(P1, JSON.stringify(d, null, 1));
 

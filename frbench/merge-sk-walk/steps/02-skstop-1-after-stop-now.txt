@@ -1,0 +1,59 @@
+Forerunner
+Stop walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Stop walk · picks the next task
+just started
+Stop ▾
+Stop walk
+Picks the next task (0 of 1 done)
+Open running session
+
+Notes for the stop walk
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Stop walk · picks the next task
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the notes in NOTES.md": Running
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

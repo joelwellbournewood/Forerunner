@@ -11150,7 +11150,7 @@
     "Triage change: W8j-lce-docdrift-words, W8j-lce-captask-answer and W8j-lce-folder-id: corrected the non-existent packages/session/src and packages/daemon/src paths to packages/runtime/src/session and packages/runtime/src/daemon. Set task-actions.ts to :97-99.",
     "Triage change: Set the work order: never-cut money items first (footernudge, retrylogcost, budgetrecord, setupcap, caveatabsent), then writing to the person's repository (pycache-repo), then false sentences (absentwords, recallkind, quickask, leftstale, readycount), then the major goaheadfloor, the minor items and the words.",
     "Triage change: Cut each item's text to about 120 words or fewer. Kept factdates, goaheadfloor and the command-parser items not never cut: what the person reads there is true, and the cost is an extra step or a missing date.",
-    "Session lead, 2026-12-06 22:15 UTC (stopfix notes): the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit; their triage rows are in area \"sk-stopfix (done)\". Its notes: W8j-stf-sourcewords, W8j-stf-pauselevels, W8j-stf-pausesender (never cut) in live-early after W8j-lce-readycount; W8j-stf-doublestop, W8j-stf-freezewindow, W8j-stf-startgate, W8j-stf-readpromise, W8j-stf-ownpauselog in sk-carried-rest (doublestop after the majors, the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it."
+    "Session lead, 2026-12-06 22:15 UTC (stopfix notes): the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit; their triage rows are in area \"sk-stopfix (done)\". Its notes: W8j-stf-sourcewords, W8j-stf-pauselevels, W8j-stf-pausesender (never cut) in live-early after W8j-lce-readycount; W8j-stf-statusretry, W8j-stf-doublestop, W8j-stf-freezewindow, W8j-stf-startgate, W8j-stf-readpromise, W8j-stf-ownpauselog in sk-carried-rest (statusretry never cut at the end of the never-cut block, from the merge walk; doublestop after the majors; the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it."
    ],
    "root_causes": [
     "W8j-lce-footernudge: agent.ts:2730-2737 and :2831-2837 take the footer's CHF and seconds from the thorough pass before the claim guard's nudge (:2421-2479) merges more calls in.",
@@ -11508,6 +11508,7 @@
     "[tests, never cut] W8j-skfind-httptokentest: A missing test of security (never cut; skills-find fix not_done 2): the token-to-host rule for skill sources is proven only through composeRuntime's SourceReader.tokenFor; no case clones a source over smart HTTP from the fake git host and reads the request headers. Add the boundary case: a search and a Fetch from a source on the token's own host send the token header, and a source on another host gets none (read the headers the fake git host received). (skills-find fix) Source: /tmp/frbench/runW8-SK-fix-skills-find.json (ee965bf0).",
     "[minor, never cut] W8j-skfrv-updatesempty: A false sentence the person reads (never cut; skills-find review note 6): the empty Skill updates sentence 'Every fetched skill is on its source's newest version.' also shows when a source cannot be read, which says more than is known. When a source cannot be read, name it and say its skills could not be checked (and when they last were); say 'newest' only for skills whose source was read. Cases: one source down and one up, both down, both up (real daemon and the Updates page). (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
     "[minor, never cut] W8j-skfrv-changedfiles: A false sentence the person reads (never cut; skills-find review note 7): changedFiles lists files left out for Windows (CON.txt, 'trail.') as changed whenever the source commit moves, so the Skill updates row names files that never changed. Compare only the files that are kept (and say left-out files once, as the row does at fetch); a case where only the commit moves and the left-out files are unchanged lists no changed file. (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
+    "[minor, never cut] W8j-stf-statusretry: A false sentence other people read on GitHub (stop-fix merge walk, pre-existing; /tmp/frbench/runW8-SK-merge-stopfix.json problems_left 1). When the status issue's trailing body rebuild fails because GitHub cannot be reached (daemon.log 'status issue body not rebuilt ... ECONNREFUSED'), nothing retries it until the next session event: the issue's summary kept 'Working on now: <task> ... until 00:12 UTC' after both sessions were stopped, while the writer's own comment said 'Nothing in progress'. Code: StatusBoard.maybeBody / rebuildBody in packages/runtime/src/loop/status-board.ts. Fix: a failed rebuild is kept as pending and retried when GitHub answers again (the same read point that lifts the GitHub wait), and on start. A failing-first case: cut GitHub, stop the session, restore GitHub, and the summary says nothing is in progress without a new session event. (stopfix notes) Source: /tmp/frbench/runW8-SK-stopfix.json (fields reviews, fixup.not_done, review2.non_blocking).",
     "[major] W8j-wf-wincopy: On Windows a project whose own repository holds a name Windows cannot hold (what?.md, a:b.txt, CON.txt, README.md beside readme.md) cannot get its working copy: docs.refreshCopy makes a full clone with checkout and Git for Windows refuses it (exit 128, 'invalid path'), so the docs, the Files tab and run worktrees fail for that project; repository skills are read from objects and are not affected after 0e86b11e. Decide with evidence: a sparse or no-checkout copy with the unsafe paths left out and said once on the project (the same left-out sentence as SK-14), or a plain refusal that names the files; never a half-written worktree a run then pushes from. Failing first with a plumbed repository (hash-object, update-index --cacheinfo with core.protectNTFS=false) on every platform; CI on Windows. (win-skfindred fix) Source: /tmp/frbench/runW8-SK-win-skfindred.json (fix new_problems and not_done; review non_blocking).",
     "[major] W8j-sknc-approvalsplan: The approvals web page shows no planTasks, links or Continue, and the user guide has no section on it (fix new problem 9, review NB8). A plan card there cannot be judged as on the desktop or the phone. Show the plan's tasks, figures, total and decision as the phone now does (W8j-pm5-phoneplan), the links, and Continue for a crash Update (or say plainly that Continue is on the computer); add a user guide section on the approvals web page; approvals-web cases per card kind. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
     "[major] W8j-sknc-phonecontinue: The phone's Continue on a crash Update starts a new session of the project with the budget left; the remote plan cannot name `continues`, so it is not a true continuation (fix new problem 2): the new session does not know what the crashed one kept, and the line says 'what is left of that session's budget'. Let the remote plan carry `continues` (state-api views.ts, the Remote screen's location.state.continueStart) so the desktop's start is the same Continue as the desktop's own; a case through the real state-api and a real-daemon case. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
@@ -11639,7 +11640,7 @@
     "Session lead, 2026-12-06 09:35 UTC (skills-agents fix): fix:skills-agents (head 7fd4024d), its review and its fix-up (head 96351a35, which fixed W8j-skag-splitskills) and the session lead's independent check of it (pass) found W8j-skag-phoneplan (major, after the major block), W8j-skrv3-badname, W8j-skagfu-planbudget, W8j-skrv3-splitoutcome, W8j-skchk-pushtoken (never cut) and W8j-skag-editspecialist, W8j-skag-benchpush, W8j-skrv3-nonesay, W8j-skrv3-descdocs, W8j-skrv3-schemastrip, W8j-skrv3-benchrestart, W8j-skagfu-fencereason, W8j-skchk-splitother, W8j-skchk-nowline, W8j-skchk-guidesplit, W8j-skchk-reportdir (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge.",
     "Session lead, 2026-12-06 10:45 UTC (live-early check): from the early real-model check's triage, W8j-lce-critic-skillread, W8j-lce-stopkept-words, W8j-lce-budgetround (budgetround never cut, beside W8j-mgsk-leftcent and built with its floor helper; stopkept-words built with W8j-rvcr-readyopenpr as one reviewPending sentence; critic-skillread at the tail).",
     "Session lead, 2026-12-06 17:40 UTC (sc10 fix notes): from the W8j-ci-sc10retries fix and its independent check (pass, merged as f03eb14e, docs narrowed in e0870115): W8j-sc10-twopeople (major, check first) after the other majors; W8j-sc10-standingaps and W8j-sc10-sessionengine (tests) at the tail. The intake risk the fix found (a real plan whose criteria name a sibling's file) is a live check in F (/tmp/frbench/plan-step-F-adds.md), not an item here.",
-    "Session lead, 2026-12-06 22:15 UTC (stopfix notes): the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit; their triage rows are in area \"sk-stopfix (done)\". Its notes: W8j-stf-sourcewords, W8j-stf-pauselevels, W8j-stf-pausesender (never cut) in live-early after W8j-lce-readycount; W8j-stf-doublestop, W8j-stf-freezewindow, W8j-stf-startgate, W8j-stf-readpromise, W8j-stf-ownpauselog in sk-carried-rest (doublestop after the majors, the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it."
+    "Session lead, 2026-12-06 22:15 UTC (stopfix notes): the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit; their triage rows are in area \"sk-stopfix (done)\". Its notes: W8j-stf-sourcewords, W8j-stf-pauselevels, W8j-stf-pausesender (never cut) in live-early after W8j-lce-readycount; W8j-stf-statusretry, W8j-stf-doublestop, W8j-stf-freezewindow, W8j-stf-startgate, W8j-stf-readpromise, W8j-stf-ownpauselog in sk-carried-rest (statusretry never cut at the end of the never-cut block, from the merge walk; doublestop after the majors; the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it."
    ],
    "u_entries": [],
    "root_causes": [],
@@ -11651,7 +11652,7 @@
    "depends_on": [],
    "handoff_items": [],
    "owner_questions": [],
-   "size": "One area, 122 items, 20 never cut, 11 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+   "size": "One area, 123 items, 21 never cut, 11 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
    "cut_line": "Never-cut items are never cut; the rest in listed order.",
    "sub_run": "SK",
    "wave": 44,
@@ -11676,6 +11677,7 @@
     "W8j-skfind-httptokentest",
     "W8j-skfrv-updatesempty",
     "W8j-skfrv-changedfiles",
+    "W8j-stf-statusretry",
     "W8j-wf-wincopy",
     "W8j-sknc-approvalsplan",
     "W8j-sknc-phonecontinue",
@@ -11780,10 +11782,10 @@
     "W8j-stf-ownpauselog"
    ],
    "counts": {
-    "items": 122,
-    "never_cut": 20,
+    "items": 123,
+    "never_cut": 21,
     "major": 11,
-    "minor": 56,
+    "minor": 57,
     "words": 17,
     "docs": 7,
     "tests": 31
@@ -25099,6 +25101,14 @@
    "area": "sk-carried-rest",
    "evidence": "/tmp/frbench/runW8-SK-review-skills-find.json",
    "note": "never cut (skills-find review)"
+  },
+  {
+   "n": "W8j-stf-statusretry",
+   "item": "[minor, never cut] W8j-stf-statusretry: A false sentence other people read on GitHub (stop-fix merge walk, pre-existing; /tmp/frbench/runW8-SK-merge-stopfix.json problems_left 1). When the status issue's trailing body rebuild fails because GitHub cannot be reached (daemon.log 'status issue body not rebuilt ... ECONNREFUSED'), nothing retries it until the next session event: the issue's summary kept 'Working on now: <task> ... until 00:12 UTC' after both sessions were stopped, while the writer's own comment said 'Nothing in progress'. Code: StatusBoard.maybeBody / rebuildBody in packages/runtime/src/loop/status-board.ts. Fix: a failed rebuild is kept as pending and retried when GitHub answers again (the same read point that lifts the GitHub wait), and on start. A failing-first case: cut GitHub, stop the session, restore GitHub, and the summary says nothing is in progress without a new session event. (stopfix notes) Source: /tmp/frbench/runW8-SK-stopfix.json (fields reviews, fixup.not_done, review2.non_blocking).",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-stopfix.json",
+   "note": "never cut (stopfix notes)"
   },
   {
    "n": "W8j-wf-firstfail",

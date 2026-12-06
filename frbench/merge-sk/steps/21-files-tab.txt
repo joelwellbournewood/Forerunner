@@ -21,7 +21,7 @@ Tasks
 Chat
 Files
 More ▾
-/tmp/frbench/merge-sk/home/data/projects/01a24b5f-9c78-7678-8ee0-3b6f87652d88/workspace
+/tmp/frbench/merge-sk/home/data/projects/01a24d87-91a4-71ab-9190-328a9ca81114/workspace
 Copy path
 .gitignore 165 B · just now
 AGENTS.md 1.5 KB · just now

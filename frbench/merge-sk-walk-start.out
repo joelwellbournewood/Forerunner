@@ -1,0 +1,40 @@
+bench merge-sk-walk: starting the stand-in for GitHub on port 49626 ...
+bench merge-sk-walk: starting the daemon (provider bench) on port 49622 ...
+bench merge-sk-walk: starting the UI dev server on port 3222 ...
+{
+  "name": "merge-sk-walk",
+  "daemonUrl": "http://127.0.0.1:49622",
+  "uiUrl": "http://127.0.0.1:3222",
+  "home": "/tmp/frbench/merge-sk-walk/home",
+  "token": "4JJvAulRofXWEYoxeQDA9E0_8VO-4eqN",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49622,
+  "uiPort": 3222,
+  "pids": {
+    "daemon": 16906,
+    "ui": 16961,
+    "githost": 16863,
+    "githubProxy": 16888
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49626",
+    "via": "http://127.0.0.1:34695",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 16913,
+  "projectsRoot": "/tmp/frbench/merge-sk-walk/home/data/projects",
+  "modelCallLog": "/tmp/frbench/merge-sk-walk/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-sk-walk/daemon.log",
+    "ui": "/tmp/frbench/merge-sk-walk/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-sk-walk/steps",
+  "startedAt": "2026-12-06T22:42:03.773Z"
+}
+bench merge-sk-walk: ready. Open http://127.0.0.1:3222 (the token is already in the page). Stop: node scripts/bench/stop.mjs --name merge-sk-walk

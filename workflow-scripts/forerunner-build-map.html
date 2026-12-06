@@ -73,6 +73,7 @@ header{padding-block:28px 8px}
 .route > li.last::before{bottom:auto;height:22px}
 .route > li.donepart::before{background:var(--done)}
 .route > li.donepart + li::before{background:linear-gradient(var(--done) 0 22px,var(--blue) 22px)}
+.route > li.donepart + li.donepart::before{background:var(--done)}
 .route .mk{grid-column:1;position:relative;z-index:1;display:flex;justify-content:center;padding-top:14px}
 .route .mk span{width:24px;height:24px;border-radius:50%;background:var(--ground);border:5px solid var(--blue)}
 .route li.now .mk span{width:30px;height:30px;margin-top:-3px;background:var(--blue);border-color:var(--ground);box-shadow:0 0 0 4px var(--blue)}
@@ -157,12 +158,12 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
 <div class="wrap">
 <header>
   <h1>What is left on Forerunner</h1>
-  <p class="lede"><b>Ten steps are left, and step 1 is nearly done.</b> My part, steps 1 to 7, should be done about 14–15 December. Then you install the new version and walk your checklist. Fixing what it finds, and the phone app, follow in the week of 20 December. If the work runs longer, it moves into the next week, and the later steps move with it.</p>
-  <p class="stamp">Updated Sunday 6 December 2026, 19:05 UTC. All times are UTC.</p>
+  <p class="lede"><b>Step 1 is done and step 2 is running; nine steps are left.</b> My part, up to step 7, should be done about 14–15 December. Then you install the new version and walk your checklist. Fixing what it finds, and the phone app, follow in the week of 20 December. If the work runs longer, it moves into the next week, and the later steps move with it.</p>
+  <p class="stamp">Updated Sunday 6 December 2026, 22:50 UTC. All times are UTC.</p>
   <div class="figs" role="list">
-    <div class="fig" role="listitem"><div class="n">Step 1 <small>of 10</small></div><div class="l">running now: the Stop fix, its last checks</div></div>
-    <div class="fig" role="listitem"><div class="n">165</div><div class="l">items to fix in steps 1 to 5; 43 of them are <a href="#mustfix">must-fix</a></div></div>
-    <div class="fig" role="listitem"><div class="n">90–110 <small>h</small></div><div class="l">of work left by my estimate, plus fixing what your checklist finds; past estimates were too low</div></div>
+    <div class="fig" role="listitem"><div class="n">Step 2 <small>of 10</small></div><div class="l">running now: fixing what the real-model check found</div></div>
+    <div class="fig" role="listitem"><div class="n">169</div><div class="l">items to fix in steps 2 to 5; 44 of them are <a href="#mustfix">must-fix</a></div></div>
+    <div class="fig" role="listitem"><div class="n">85–105 <small>h</small></div><div class="l">of work left by my estimate, plus fixing what your checklist finds; past estimates were too low</div></div>
     <div class="fig" role="listitem"><div class="n">USD 1.38</div><div class="l">of the USD 100 for real-model checks spent so far</div>
       <div class="meter" aria-label="USD 1.38 of 100 spent"><i style="width:1.4%;background:var(--ink)"></i></div></div>
     <div class="fig" role="listitem"><div class="n">17%</div><div class="l">of my weekly Claude allowance used (16:20); I stop at 92%</div>
@@ -181,38 +182,36 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <div class="bd"><h3>Done so far</h3><p class="what muted">The November fixes, working together through GitHub, the five-part money and wording round of 4 Dec, and skills in four parts (the last merged 6 Dec, 11:44). Details at the end of the page.</p></div>
     </li>
 
-    <li class="zone"><h3>This week, until the pause</h3><p>About Tuesday 8 December, in the evening. Steps 1 to 4; step 5 starts if there is time.</p></li>
-
-    <li class="now">
+    <li class="donepart">
       <div class="mk"><span></span></div>
       <div class="bd">
-        <h3><span class="num">1</span>Finish the Stop fix</h3>
-        <p class="what">Stop now always stops a session that has just started; on a GitHub project the session shows at once, with its Stop button; a project whose skills cannot be read says why; the slow Windows test job keeps a safe margin under its 60 minutes.</p>
-        <p class="meta"><span class="tag t-now">Now</span><span><b>5</b> items</span><span><b>3</b> must-fix</span><span>about <b>4 h</b> left</span></p>
-        <details open><summary>What is in it</summary><ul>
-          <li>Fixed, not merged yet: Stop now pressed in a session's first moment answered "stopped" while the work went on (both tasks ran, CHF 0.04 spent).</li>
-          <li>Fixed, not merged yet: on a GitHub project the session could appear up to about a minute after work began, with nothing to press Stop on.</li>
-          <li>Fixed, not merged yet: a project whose skills could not be read said "No skills yet"; it now says why.</li>
-          <li>Fixed, not merged yet: a test that cleans up after Stop passed slowly instead of failing when its Stop missed.</li>
-          <li>Done, being checked: the Windows UI test job took 31 to 55 of its 60 minutes recently, almost all of it one test file. That file is now 11 smaller files; on my test machine a full run went from 24 to 9 minutes. Windows has not run it yet. No time limit was raised.</li>
-          <li>Left: the full checks, a check by an agent who did not write the fix, the merge, and GitHub's automatic checks (CI) on Windows and Linux.</li>
+        <h3><span class="num">1</span>The Stop fix: done</h3>
+        <p class="what muted">Merged 6 December at 22:10. Stop now stops a session that has just started; a pause pressed while a session gets ready is kept; a GitHub project's session shows at once, with its Stop button; a project whose skills cannot be read says why.</p>
+        <details><summary>What was in it</summary><ul>
+          <li>Stop now pressed in a session's first moment used to answer "stopped" while the work went on (both tasks ran, CHF 0.04 spent).</li>
+          <li>The second agent's check found one more gap: a pause pressed while the session was getting ready was lost. Fixed and checked again before the merge.</li>
+          <li>The slow Windows UI test file is now 11 smaller files. On Windows the job took 37 minutes (31 to 55 before); on my test machine 9 instead of 24. No time limit was raised.</li>
+          <li>Every test suite passed on the merged version; GitHub's automatic checks on Windows and Linux were still running at 22:50.</li>
         </ul></details>
       </div>
     </li>
 
-    <li>
+    <li class="zone"><h3>This week, until the pause</h3><p>About Tuesday 8 December, in the evening. Steps 2 to 4; step 5 starts if there is time.</p></li>
+
+    <li class="now">
       <div class="mk"><span></span></div>
       <div class="bd">
         <h3><span class="num">2</span>Fix what the real-model check found</h3>
         <p class="what">Chat looks up what is on record and answers with dates; every CHF figure you read is what was really spent or set; pull requests carry no junk files.</p>
-        <p class="meta"><span><b>21</b> items</span><span><b>11</b> must-fix</span><span>about <b>8 h</b></span><span class="tag t-you">You: readable folder names, or the default stands</span></p>
-        <details><summary>Examples</summary><ul>
+        <p class="meta"><span class="tag t-now">Now</span><span><b>24</b> items</span><span><b>14</b> must-fix</span><span>about <b>9 h</b></span><span class="tag t-you">You: readable folder names, or the default stands</span></p>
+        <details open><summary>Examples</summary><ul>
           <li>Asked when the README was merged, or what the bakery work cost, chat said it would need to look it up and asked "Shall I do that?", though all of it is recorded.</li>
           <li>"Review the decisions for conflicts" got "Nothing matched"; the project has 4 decisions and two of them conflict.</li>
           <li>"Let's not do the gitignore for now" was read as Cancel, so a Yes would drop a task you only wanted to put off.</li>
           <li>A footer read "CHF 0.02, 6 s" when the answer really cost CHF 0.043 and took 13.7 s.</li>
           <li>Both pull requests of a GitHub project carried Python cache files (junk a program leaves behind), and the reviewer accepted them.</li>
-          <li>5 of these 21 problems had been fixed in November, but those fixes were closed before the real model checked them. Step 6 checks all 21 again on the real model.</li>
+          <li>5 of the check's 21 problems had been fixed in November, but those fixes were closed before the real model checked them. Step 6 checks all 21 again on the real model.</li>
+          <li>3 must-fix items added from the Stop fix's checks: a message that says it is the session's own pause is set aside without checking who sent it; at the two lowest hands-off levels a pause before the first task still files a plan card, and the guide says otherwise; when GitHub briefly limits requests, the skills panel says the project needs a sign-in.</li>
         </ul></details>
       </div>
     </li>
@@ -258,7 +257,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <div class="bd">
         <h3><span class="num">5</span>The last leftovers</h3>
         <p class="what">The rest of the skills and two-person work: money figures that agree on every device, safety and privacy gaps, untrue sentences, the larger fixes (Windows working copies, the phone's Continue, a Merge lost at Quit, the two failing two-person steps), then wording, docs, tests and small bugs.</p>
-        <p class="meta"><span><b>117</b> items</span><span><b>20</b> must-fix</span><span>about <b>30 h</b>, or about <b>15–18 h</b> narrowed</span><span class="tag t-you">You: may I narrow it?</span></p>
+        <p class="meta"><span><b>123</b> items</span><span><b>21</b> must-fix</span><span>about <b>31 h</b>, or about <b>15–18 h</b> narrowed</span><span class="tag t-you">You: may I narrow it?</span></p>
         <details><summary>Examples</summary><ul>
           <li>After a crash the desktop says "CHF 4.99 left" while the phone says "CHF 4.98" for the same budget.</li>
           <li>The approvals web page's plan card shows no tasks, costs or total, so spending can be approved there unseen.</li>
@@ -266,7 +265,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
           <li>Merge pressed while GitHub is slow, then Quit: the merge never happens and nothing says so.</li>
           <li>Settings has no Time zone row; only the setup assistant can change it.</li>
           <li>The two failing two-person steps: after the must-fix items, I first find which change broke each one, then fix it.</li>
-          <li>The list holds 122 items; 5 are step 1's, so 117 remain: 20 must-fix, and of the other 97, 9 major, 38 small bugs, 15 wording, 6 docs and 29 test items.</li>
+          <li>The list holds 123 items: 21 must-fix, and of the other 102, 10 major, 41 small bugs, 16 wording, 6 docs and 29 test items. 5 items that were step 1's are done; 6 new ones came from step 1's checks.</li>
         </ul></details>
       </div>
     </li>
@@ -358,12 +357,12 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
 <aside class="side">
   <div class="box b-now">
     <h3>Running now</h3>
-    <p>Step 1's last checks, then a check by an agent who did not write the fix, then the merge: about 4 hours. Step 2 starts right after.</p>
+    <p>Step 2, started 22:48: one agent fixes the 24 items, must-fix first, each with a test that fails before the fix; then an agent who did not write the fixes checks them on the test machine; then the merge. About 9 hours.</p>
   </div>
   <div class="box b-you">
     <h3>Waiting on you</h3>
     <ul>
-      <li><b>By Tuesday 8 December:</b> may I narrow step 5? It may start then. Without an answer, all 117 items stay in.</li>
+      <li><b>By Tuesday 8 December:</b> may I narrow step 5? It may start then. Without an answer, all 123 items stay in.</li>
       <li><b>Defaults that apply first</b>, unless you say otherwise: folder names (step 2, about 7 Dec), helper spending (step 3, about 7–8 Dec), which specialists get helpers (step 4, about 8 Dec).</li>
       <li><b>Before about 14 December, optional:</b> a second GitHub account; your Claude login for the subscription check.</li>
       <li><b>About 15–16 December, or the week of 20th:</b> install the new version and walk six steps on Linux and on Windows (one needs Docker Desktop).</li>
@@ -388,6 +387,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <li>Skills part 4 merged (11:44): the plan card and the task drawer name each task's skills.</li>
       <li>An early real-model check (USD 1.38): of 10 features, 2 work, 6 mostly work and 2 only partly. Of its 27 findings, 21 are step 2 (3 more were duplicates of those) and 3 are in step 5.</li>
       <li>Windows went red again at 13:46 on a two-person test; the fault was in the test's stand-in, fixed at 17:39. Everything green on Windows and Linux at 18:15.</li>
+      <li>Step 1, the Stop fix, merged at 22:10, after a second agent's check caught one more gap and it was fixed. Step 2 started at 22:48.</li>
     </ul>
   </div>
 </aside>
@@ -399,7 +399,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
   <div class="tw"><table class="stack plain">
     <thead><tr><th>Question</th><th>Needed by</th><th>If you do not answer</th></tr></thead>
     <tbody>
-      <tr><td><b>May I narrow step 5?</b> Keep the 21 wording and docs items, checked together by one reviewer instead of one by one (each still gets its test). Move the 29 test-only items to after the hand-over. Keep the small bugs a person meets (such as the missing Time zone setting) and two tests built the same way as one that once failed on Windows; move the other small bugs to after the hand-over. Moved items are not done in these ten steps: they go on a list for after the hand-over, and you decide then which to do. If you agree, I show you both lists first.</td><td>Tue 8 Dec if step 5 starts this week, otherwise 13 Dec</td><td>All 117 items stay in step 5.</td></tr>
+      <tr><td><b>May I narrow step 5?</b> Keep the 22 wording and docs items, checked together by one reviewer instead of one by one (each still gets its test). Move the 29 test-only items to after the hand-over. Keep the small bugs a person meets (such as the missing Time zone setting) and two tests built the same way as one that once failed on Windows; move the other small bugs to after the hand-over. Moved items are not done in these ten steps: they go on a list for after the hand-over, and you decide then which to do. If you agree, I show you both lists first.</td><td>Tue 8 Dec if step 5 starts this week, otherwise 13 Dec</td><td>All 123 items stay in step 5.</td></tr>
       <tr><td>Should new project folders get readable names instead of an internal id?</td><td>Step 2, about 7 Dec</td><td>Folders keep their id names on disk; the app shows each folder by its project's name either way.</td></tr>
       <tr><td>How much may one helper spend?</td><td>Step 3, about 7–8 Dec</td><td>At most a quarter of what its specialist's run has left of the task budget, at most four helpers per run, on a cheaper model.</td></tr>
       <tr><td>Which specialists get helpers?</td><td>Step 4, about 8 Dec</td><td>The coder and the researcher are measured in step 6 and keep helpers only if that shows they help. The other eight get helpers within the same limits, watched on the Performance page's Helpers row; if that row is not built, they stay off until measured.</td></tr>
@@ -456,7 +456,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
     <tbody>
       <tr class="grp"><th colspan="4">Graded by the real-model check of 6 Dec</th></tr>
       <tr><td>A plan from one line, then the work runs</td><td><span class="st s-works">Works</span></td><td>A one-line brief gave a clear two-task plan with costs; the page worked and its tests passed 7 of 7; the money matched the bill. Gap: a task's second try has no cost line in the log.</td><td>Step 2; a planning risk is tested in step 6</td></tr>
-      <tr><td>A run on a repository, stopped by you</td><td><span class="st s-works">Works</span></td><td>Stop now ended a session in 0.6 s with nothing spent after it; the next Start reviewed the kept work without redoing it. Tests later found Stop can miss a session in its first moments.</td><td>Step 1</td></tr>
+      <tr><td>A run on a repository, stopped by you</td><td><span class="st s-works">Works</span></td><td>Stop now ended a session in 0.6 s with nothing spent after it; the next Start reviewed the kept work without redoing it. Tests later found Stop could miss a session in its first moments; fixed 6 Dec.</td><td>Step 1, done</td></tr>
       <tr><td>Chat changes tasks and answers in seconds</td><td><span class="st s-mostly">Mostly</span></td><td>Every change was read back and made as read back; "what is left?" answered in under 1.5 s, 10 of 10. But "let's not do X for now" was read as Cancel, and "get the agents working on this" started nothing.</td><td>Step 2</td></tr>
       <tr><td>Chat remembers past work</td><td><span class="st s-partly">Partly</span></td><td>Its date in only 3 of 12 answers. Twice chat said a recorded fact was missing and offered to look instead of looking; it found no decisions where there are 4.</td><td>Step 2; step 6 needs 10 of 12 dated</td></tr>
       <tr><td>Thinks longer, or hands over to a stronger model</td><td><span class="st s-mostly">Mostly</span></td><td>Offered on 4 of 4 questions that needed depth and none of 4 quick ones. But Go ahead asked again on 2 of 4 first presses, and one footer showed about half the real cost and time.</td><td>Step 2</td></tr>
@@ -483,7 +483,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <tr><td>"I can't figure out what Needs me, Mark failed, Cancel, or Depends on is supposed to do."</td><td><span class="st s-mostly">Mostly</span></td><td>Each status shows only its own actions, each with a one-line consequence. Two buttons were wrong on 6 Dec ("Answer" with nothing to answer, twice); step 2.</td></tr>
       <tr><td>"It seems hard to have a dynamic interaction with the system."</td><td><span class="st s-mostly">Mostly</span></td><td>Chat changes are read back and made as read back; "what is left?" answers in under 1.5 s. Three misreadings remain; step 2.</td></tr>
       <tr><td>"A large number of features don't work as intended."</td><td><span class="st s-partly">Partly</span></td><td>Of 10 features checked on the real model on 6 Dec, 2 work, 6 mostly and 2 partly. Steps 2 to 6.</td></tr>
-      <tr><td>"The workflows get easily stuck or blocked."</td><td><span class="st s-mostly">Mostly</span></td><td>Stop now and Continue work on the real model. Open: Stop's first moment (step 1), a Start waiting on GitHub without saying so (step 5), the pause in the middle of work (step 6).</td></tr>
+      <tr><td>"The workflows get easily stuck or blocked."</td><td><span class="st s-mostly">Mostly</span></td><td>Stop now and Continue work on the real model. Stop's first moment was fixed on 6 Dec. Open: a Start waiting on GitHub without saying so (step 5), the pause in the middle of work (step 6).</td></tr>
       <tr><td>The "Not in this session" display: a 7-line chain of waits.</td><td><span class="st s-works">Fixed</span></td><td>One status sentence and one plan sentence since November; no new problem on 6 Dec.</td></tr>
       <tr><td>"The summaries ... are verbose, confusing, badly written."</td><td><span class="st s-mostly">Mostly</span></td><td>After a stop the Last result is short and true. On 6 Dec an internal label, an internal path and a wrong cap still showed (step 2), and nothing says a stopped task's finished work is kept (step 5).</td></tr>
       <tr><td>"The chat never seems to know anything."</td><td><span class="st s-partly">Partly</span></td><td>Questions about now are fast. Questions about past work failed on 6 Dec: a date in 3 of 12 answers. Step 2, then step 6 needs 10 of 12.</td></tr>
@@ -497,6 +497,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
     <div>
       <h2>Done so far</h2>
       <details><summary>What has been merged, newest first</summary><ul>
+        <li><b>6 Dec, evening.</b> The Stop fix (step 1): Stop now and a pause pressed in a session's first moments always hold; the skills panel says why it cannot read a project; the slow Windows test file split in 11.</li>
         <li><b>6 Dec.</b> Skills part 4: the plan names each task's skills, and chat, planning and reviews use them. Two Windows failures fixed (a skill file name Windows cannot use; a two-person test's stand-in).</li>
         <li><b>5 Dec.</b> Skills parts 1 to 3: carried must-fix money and phone items; agents use the skills you switch on; finding and fetching skills from trusted sources. The automatic checks split to fit their time limits. A server that crashes after starting is reported with its error.</li>
         <li><b>4 Dec.</b> A five-part round: every budget you set is kept in CHF; Quit waits for what it must finish; the Start dialog tells the truth; carried items; plain words.</li>

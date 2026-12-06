@@ -1580,3 +1580,16 @@ Plan backup pushed 9bf3344f (check-in 141).
 - No builder support for stopfix: wrote /tmp/frbench/build-sk-merge-stopfix.cjs (copy of build-sk-merge.cjs with a fixed area and EXTRA "sk-stopfix": both-sides testing.md/sc10, split checks, stop-window x5, stop walk, skills panel walk). merge-tree e0870115 + 99b3f05f: no conflicts. Launched merge wf_3dd11b00-c9d (task w1jw3f5sg) via _wf-scripts/merge-sk-sk-stopfix.js, base e08701155c03.
 - Routed with NEW route-stopfix.cjs (run twice, md5 ef0cda1a / 6b99b49b; backups *.bak-stopfix): 5 done items out of sk-carried-rest (rows to area "sk-stopfix (done)"); live-early +3 never cut after readycount (W8j-stf-sourcewords, -pauselevels, -pausesender) -> 24 items, 14 nc; sk-carried-rest +W8j-stf-doublestop (major) and tail freezewindow, startgate, readpromise, ownpauselog -> 122 items, 20 nc, 11 major. ROUTING ORDER NOW ENDS: ... route-live-early.cjs, route-sc10-notes.cjs, route-stopfix.cjs.
 - Fixnotes (backups *.bak-stopfix): split paragraph added to live-early, helpers-core, helpers-visible, sk-carried-rest; live-early lists the 3 new items; sk-carried-rest paragraph 2 rewritten (stop fix merged, 5 done, its notes listed; 122 items).
+
+## 22:40 UTC (check-in 165)
+- Merge wf_3dd11b00-c9d: local merge commit 61f647aa + 5aa4d5fe (docs: requirements C.2, C.8, K.6 name the split skills file); suites running; not pushed yet. Backup 165a pushed 28e7d045.
+- Next: on merge push -> read CI and Desktop on the pushed head; build live-early (node build-sk-area.cjs live-early 46 <head40> "<base note>" /tmp/frbench/live-early-fixnote.md) and launch; update dashboard (step 1 done).
+
+## 22:50 UTC, 6 Dec: step 1 merged, step 2 launched
+- Stop fix merged: origin claude/nifty-knuth-f9udt0 = 5aa4d5fe (head commit 22:10), 6 signed commits since e0870115. Report /tmp/frbench/runW8-SK-merge-stopfix.json.
+- Routed (route-stopfix.cjs, md5 phaseE eeb2c519, wave8-plan d1f6f254): 5 done; live-early +3 never cut (sourcewords, pauselevels, pausesender) = 24 items / 14 nc; sk-carried-rest = 123 items / 21 nc (statusretry at index 20).
+- sk-carried-rest-fixnote: 123 items, statusretry named.
+- live-early built (wave 46, base 5aa4d5fe) and launched 22:48: workflow wi0rgeyte, run wf_9bd40464-0ea.
+- Push CI 47711982616 and Desktop 47711982603 on 5aa4d5fe still running at 22:50 (gitleaks on push: success). Dispatch Desktop 47704011305 on 99b3f05f: Windows UI unit tests 37 min (21:27-22:04), all green.
+- Dashboard v318 (step 1 done, step 2 now, counts 169/44, hours 85-105).
+- Before live-early's merge: add an EXTRA "live-early" entry to build-sk-merge.cjs.

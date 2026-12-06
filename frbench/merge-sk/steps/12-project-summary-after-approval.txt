@@ -37,7 +37,7 @@ Nothing left. CHF 0.04.
 just now · Open the session · All 2 sessions
 
 Your files
-/tmp/frbench/merge-sk/home/data/projects/01a24b5f-9c78-7678-8ee0-3b6f87652d88/workspace
+/tmp/frbench/merge-sk/home/data/projects/01a24d87-91a4-71ab-9190-328a9ca81114/workspace
 Copy path
 
 Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md
