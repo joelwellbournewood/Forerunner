@@ -50,6 +50,15 @@ export interface PlanOptions {
   personTask: boolean;
   /** Tasks whose title contains one of these get risk tier 2 (FORERUNNER_BENCH_RISK2). */
   risk2: readonly string[];
+  /**
+   * skills-agents (SK-26): which skills the plan names per task, from the planning request's
+   * "## Skills per specialist" section (FORERUNNER_BENCH_PLAN_SKILLS): `off` (default) names
+   * none, so every task gets every skill on for its specialist; `first` gives each task whose
+   * specialist has a line the first skill of that line only; `mixed` gives the first
+   * specialist task every name of the section (one may not be its specialist's, so the card
+   * drops it), the second "skills": [], and the rest no key.
+   */
+  skills?: "off" | "first" | "mixed";
 }
 
 export interface IntakeInput {
@@ -71,6 +80,32 @@ export interface IntakeInput {
    * the project" would.
    */
   leaveOut?: readonly string[];
+  /**
+   * skills-agents (SK-26): the planning request's "## Skills per specialist" lines, by
+   * specialist (the registry's name), each skill name in the line's order. Empty when the
+   * request has no such section.
+   */
+  specialistSkills?: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * skills-agents (SK-26): the "## Skills per specialist" section of a planning request, by
+ * specialist: its "- writer-marketing: release-notes, pdf" lines up to the next blank line.
+ */
+export function specialistSkillsIn(text: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const at = text.indexOf("## Skills per specialist\n");
+  if (at < 0) return out;
+  const block = text.slice(at).split("\n\n")[0] ?? "";
+  for (const line of block.split("\n")) {
+    const m = /^- ([a-z0-9-]+): (.+)$/.exec(line);
+    if (m?.[1] && m[2])
+      out[m[1]] = m[2]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+  }
+  return out;
 }
 
 /** The quoted titles of the plan-only form's block (`<<<TASKS ... TASKS>>>`), lowercased. */
@@ -717,9 +752,35 @@ function reasonOf(plan: PlanShape, name: string): string {
   return parts.join("; ").slice(0, 480);
 }
 
+/**
+ * skills-agents (SK-26): the `skills` key each planned task carries, by task key, as
+ * FORERUNNER_BENCH_PLAN_SKILLS says (`PlanOptions.skills`); a task absent from the map has none.
+ */
+function plannedSkillsOf(
+  tasks: readonly PlanTaskOut[],
+  lines: Readonly<Record<string, readonly string[]>>,
+  mode: PlanOptions["skills"],
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (!mode || mode === "off" || Object.keys(lines).length === 0) return out;
+  const workers = tasks.filter((t) => t.specialist !== "person");
+  if (mode === "first") {
+    for (const t of workers) {
+      const first = lines[t.specialist]?.[0];
+      if (first) out.set(t.key, [first]);
+    }
+    return out;
+  }
+  const every = [...new Set(Object.values(lines).flat())].sort((a, b) => a.localeCompare(b));
+  if (workers[0]) out.set(workers[0].key, every);
+  if (workers[1]) out.set(workers[1].key, []);
+  return out;
+}
+
 /** The intake reply object (IntakeProposalBody in packages/runtime/src/session/intake.ts). */
 export function intakeProposal(input: IntakeInput, opts: PlanOptions): Record<string, unknown> {
   const plan = planFor(input, opts);
+  const skillsOf = plannedSkillsOf(plan.tasks, input.specialistSkills ?? {}, opts.skills);
   const name = input.project || "the project";
   const goal = input.goal || input.brief.split("\n")[0] || name;
   // Every task a specialist does has an estimate, in run order; a person task needs none.
@@ -763,6 +824,7 @@ export function intakeProposal(input: IntakeInput, opts: PlanOptions): Record<st
             dependsOn: t.dependsOn,
             specialist: t.specialist,
             ...(t.riskTier !== undefined ? { riskTier: t.riskTier } : {}),
+            ...(skillsOf.has(t.key) ? { skills: skillsOf.get(t.key) } : {}),
           })),
         },
       ],

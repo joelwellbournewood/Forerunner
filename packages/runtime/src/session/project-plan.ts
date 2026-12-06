@@ -4,6 +4,7 @@ import { z } from "zod";
 import { SIGNOFF_SPECIALISTS } from "../loop/verification.ts";
 import { DEFAULT_TASK_PRIORITY, PRIORITY_VALUES, TaskPrioritySchema } from "../priority.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+import { plannedSkills } from "../skills/plan.ts";
 import { FULL_REVIEW_TIER } from "./sandbox-gate.ts";
 
 /**
@@ -137,6 +138,18 @@ export const PlanTask = z.object({
   budgetUsdMicro: z.number().int().nonnegative().default(0),
   specialist: z.string().min(1).max(80).optional(),
   status: z.enum(["draft", "ready"]).default("ready"),
+  /**
+   * skills-agents (SK-26): which of its specialist's skills on in the project the task gets.
+   * Absent or null: every one; []: none; a list: those names (a name not on for the specialist is
+   * dropped, `skills/plan.ts`). One name alone is read as a list of one.
+   */
+  skills: z
+    .preprocess(
+      (v) => (typeof v === "string" ? [v] : v),
+      z.array(z.string().trim().min(1).max(80)).max(50),
+    )
+    .nullable()
+    .optional(),
 });
 export type PlanTask = z.infer<typeof PlanTask>;
 
@@ -200,6 +213,8 @@ export interface ShapedTask {
   budgetUsdMicro: number;
   specialist: string | null;
   status: "draft" | "ready";
+  /** SK-26: the skills the plan named for the task; null for every skill on for its specialist. */
+  skills: string[] | null;
 }
 
 export interface ShapedMilestone {
@@ -282,6 +297,7 @@ function shapeRows(
     // Stored as the registry names it: the PM's "ops" is `ops-deploy` (U-014).
     specialist: t.specialist ? canonicalSpecialistName(t.specialist) : null,
     status: t.status,
+    skills: t.skills ? [...new Set(t.skills)] : null,
   });
   if (!project.small_project_mode) {
     return {
@@ -469,6 +485,14 @@ export async function applyProjectPlan(
   project: ProjectRow,
   input: ProjectPlanInput,
   author: PlanAuthor,
+  opts: {
+    /**
+     * skills-agents (SK-26, SK-27): the names of the skills on now for a specialist in the project
+     * (a task with no specialist runs as the coder). A task's planned list keeps only these, so
+     * what is stored is what its run may get; absent, the list is stored as planned.
+     */
+    skillsOn?: (specialist: string) => readonly string[];
+  } = {},
 ): Promise<AppliedPlan> {
   const plan = parsePlan(input);
   const shaped = shapeParsed(plan, project);
@@ -576,6 +600,9 @@ export async function applyProjectPlan(
         actual_cost_usd_micro: 0,
         attempt: 0,
         specialist: task.specialist,
+        skills: opts.skillsOn
+          ? plannedSkills(task.skills, opts.skillsOn(task.specialist ?? "coder")).skills
+          : task.skills,
         reason: plan.reason,
         ...authorColumns,
       });

@@ -464,10 +464,12 @@ describe("Inbox", () => {
     );
     // The plan once: the tasks in order, who does each, what each costs (CHF, U-074), what it
     // comes after, and "Needs Docker" beside a full-review task while Docker is not ready.
+    // skills-agents (SK-32): each task's line ends with the skills its run gets (Atlas has
+    // release-notes on for every agent; a task with no specialist named runs as the coder).
     const tasks = within(card).getAllByTestId("intake-task");
     expect(tasks.map((t) => t.textContent)).toEqual([
-      "Scaffold the repository · coder · about CHF 0.32",
-      'Set up CI · the agent chooses who · about CHF 0.20 · after "Scaffold the repository" · Needs Docker',
+      "Scaffold the repository · coder · about CHF 0.32Skills: release-notes",
+      'Set up CI · the agent chooses who · about CHF 0.20 · after "Scaffold the repository" · Needs DockerSkills: release-notes',
     ]);
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
       "About CHF 0.52 for the 2 tasks; the docs go to the project's repository as a pull request.",
@@ -584,7 +586,7 @@ describe("Inbox", () => {
       ]),
     );
     expect(within(card).getAllByTestId("intake-task")[1]?.textContent).toBe(
-      'Build the docs site · coder · about CHF 0.40 · after "Compare two static site generators"',
+      'Build the docs site · coder · about CHF 0.40 · after "Compare two static site generators"Skills: release-notes',
     );
     expect(within(card).queryByTestId("intake-task-cannot-run")).toBeNull();
     // A Claude subscription and no API key: since 'sites' the researcher reads pages there too
@@ -853,11 +855,12 @@ describe("Inbox", () => {
         .getAllByTestId("intake-task")
         .map((t) => t.textContent),
     ).toEqual([
-      "Build the quote page · coder · about CHF 0.64",
-      'Test the pick logic and page rendering · tester · about CHF 0.40 · after "Build the quote page"',
+      "Build the quote page · coder · about CHF 0.64Skills: release-notes",
+      'Test the pick logic and page rendering · tester · about CHF 0.40 · after "Build the quote page"Skills: release-notes',
+      // skills-agents (SK-32): the person's own task names no skill.
       "Human decisions: hosting, repository, quote source · you: answer its questions",
       // W15-43 (w15-words): the specialist in words, never its registry key (before: "ops-deploy").
-      'Publish the page and write the runbook · deployment specialist · cost not known · after "Human decisions: hosting, repository, quote source", "Test the pick logic and page rendering" · Needs Docker',
+      'Publish the page and write the runbook · deployment specialist · cost not known · after "Human decisions: hosting, repository, quote source", "Test the pick logic and page rendering" · Needs DockerSkills: release-notes',
     ]);
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
       "About CHF 1.04 for 2 of the 3 tasks the agent does; the other one has no estimate yet.",
@@ -1879,8 +1882,8 @@ describe("the plan card's figures (leftovers7-session)", () => {
           .getAllByTestId("intake-task")
           .map((t) => t.textContent),
       ).toEqual([
-        "Scaffold the repository · coder · about CHF 0.16",
-        'Write the README · coder · about CHF 0.10 · after "Scaffold the repository"',
+        "Scaffold the repository · coder · about CHF 0.16Skills: release-notes",
+        'Write the README · coder · about CHF 0.10 · after "Scaffold the repository"Skills: release-notes',
       ]),
     );
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(

@@ -96,8 +96,8 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
           .getAllByTestId("intake-task")
           .map((t) => t.textContent),
       ).toEqual([
-        "Scaffold the repository · coder · about CHF 0.50",
-        'Write the README · coder · about CHF 0.31 · after "Scaffold the repository"',
+        "Scaffold the repository · coder · about CHF 0.50Skills: release-notes",
+        'Write the README · coder · about CHF 0.31 · after "Scaffold the repository"Skills: release-notes',
       ]),
     );
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
@@ -116,8 +116,8 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
           .getAllByTestId("intake-task")
           .map((t) => t.textContent),
       ).toEqual([
-        "Scaffold the repository · coder · about CHF 0.32",
-        'Write the README · coder · about CHF 0.20 · after "Scaffold the repository"',
+        "Scaffold the repository · coder · about CHF 0.32Skills: release-notes",
+        'Write the README · coder · about CHF 0.20 · after "Scaffold the repository"Skills: release-notes',
       ]),
     );
     expect(within(card).getByTestId("intake-total")).toHaveTextContent(

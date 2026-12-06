@@ -362,6 +362,24 @@ function IntakeCard({
                   {runsOn}
                 </span>
               ) : null}
+              {/* skills-agents (SK-26, SK-32): the skills the plan gives the task, of those on for
+                  its specialist (nothing when none), and a name it gave that is not on. */}
+              {here?.skills && here.skills.length > 0 ? (
+                <span
+                  className="block text-xs text-neutral-600 dark:text-neutral-400"
+                  data-testid="intake-task-skills"
+                >
+                  Skills: {here.skills.join(", ")}
+                </span>
+              ) : null}
+              {here?.skillsNote ? (
+                <span
+                  className="block text-xs text-amber-800 dark:text-amber-300"
+                  data-testid="intake-task-skills-note"
+                >
+                  {here.skillsNote}
+                </span>
+              ) : null}
               {/* W15B-07: a limit of this project's the task meets as planned (the daemon's words). */}
               {here?.note ? (
                 <span

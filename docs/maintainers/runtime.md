@@ -7668,6 +7668,41 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   planning calls go through the `query()` seam (`setProviderScript`), chat's read included.
   `ScriptedProvider` also takes a function that answers each request as it reads it.
 
+### Which skills each task gets (skills-agents SK-26, SK-27, SK-32; ADR 0124 amendment 2026-12-06)
+
+`skills/plan.ts` holds the plan's side; the run's side is the one resolver.
+
+- **The planning call** (`session/intake.ts`, `IntakeDeps.specialistSkills(projectId)`, wired
+  in compose as `specialistSkillsNow`: `skillsOnFor` over `SkillCatalog.forProject` for each
+  runnable specialist) appends `planSkillsSection` after the plan's message and before the
+  preload: "## Skills per specialist", `PLAN_SKILLS_RULE`, one "- <specialist>: a, b" line per
+  specialist with a skill on, names only. No specialist with one: no section.
+- **The plan's task** (`session/project-plan.ts`): `PlanTask.skills` (absent or null: every
+  skill on; []: none; a list; one string is a list of one), `ShapedTask.skills`.
+  `applyProjectPlan(..., { skillsOn })` stores `plannedSkills(task.skills, skillsOn(specialist ??
+  "coder")).skills` in `task.skills`; the intake's approval passes the specialists' skills read
+  at approval, `POST /projects/:id/plan` passes `rt.skills.onFor` after `readForPrice`. Without
+  `skillsOn` the list is stored as planned (the run's start still narrows it).
+- **The plan card** (`daemon/plan-tasks.ts`, `PlanTasksDeps.skillsOn`, the Inbox passes
+  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow`: the planned names on now, or
+  every one on when it named none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped
+  names) are set only when there is something to say. The task's figure (`estimate.of`) passes
+  the planned list and the card's `project_id` to `rt.skills.tokens`, so it prices only that
+  listing. Before skills-agents it passed no project, and `skillTokensNow` priced no listing on
+  the card (the Start dialog and the runner did).
+- **The task drawer** (`GET /tasks/:id`, `TaskDetailView.skills`): `taskSkillsNow(task.skills,
+  rt.skills.onFor(project, specialist ?? "coder"))` after `readForPrice`; null for the person's
+  task or a task with no project.
+- **The run** (`session/executor.ts`): `ExecutorSkillsPort.forRun({ declared: task.skills })`;
+  `resolveRunSkillsFor` drops a declared name not on now with `notOnNowLine` (a ladder retry
+  keeps its own line), and `skillTokensNow` prices `declared` the same way.
+- **Tests**: `test/plan-skills.test.ts` (the exact section, rule and sentences, parse and shape,
+  the resolver's `declared`), `test/plan-skills-composed.test.ts` (an on-disk store composed
+  twice: the stored lists through `POST /projects/:id/plan`, a person's and chat's task null, the
+  drawer, the plan card's figures, a skill switched off since dropped with its log line), and
+  `apps/ui/test/real-daemon.test.ts` "skills-agents, SK: the project manager names each task's
+  skills" (the bench stand-in names them; the card, the drawer, the briefs and the Run records).
+
 ### Small fixes in the daemon (U-077)
 
 - `POST /sessions` under Stop all answers 409 with code `killed` and

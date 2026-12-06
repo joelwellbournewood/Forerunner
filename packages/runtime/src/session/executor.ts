@@ -129,6 +129,7 @@ import {
   skillNameOfClaim,
   skillRefusalOf,
   skillScriptsLine,
+  specialistLabel,
   USE_SKILL_TOOL,
 } from "../skills/index.ts";
 import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
@@ -541,6 +542,12 @@ export interface ExecutorSkillsPort {
      * (W8j-sg-skillreadwait; ADR 0124 amendment "one read per run").
      */
     planned: string | null;
+    /**
+     * skills-agents (SK-26, SK-27): the skills the plan named for the task (`task.skills`): null
+     * or absent for every skill on for the agent, [] for none, a list for those names (one no
+     * longer on is left out with a line).
+     */
+    declared?: readonly string[] | null;
   }): Promise<RunSkillsResult>;
   book: RunSkillBook;
   /**
@@ -557,8 +564,12 @@ export interface ExecutorSkillsPort {
 }
 
 /** A specialist in a person's words: "the tester", "the data analyst". */
+/**
+ * A specialist in a skills line, as the session log and the cards name it ("the writer" for
+ * writer-marketing; skills-agents W8j-skrv-labelcase: one form everywhere, `specialistLabel`).
+ */
 function specialistWords(name: string): string {
-  return `the ${name.replace(/[-_]+/g, " ").trim()}`;
+  return specialistLabel(name);
 }
 
 /**
@@ -955,6 +966,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           agent: specialist,
           agentLabel: specialistWords(specialist),
           planned: null,
+          declared: task.skills ?? null,
         })
         .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
         .catch((): string[] => []);
@@ -971,6 +983,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       agent: specialist,
       agentLabel: specialistWords(specialist),
       planned: planned !== specialist ? planned : null,
+      // SK-26, SK-27: the skills the plan named for the task; null for every one on.
+      declared: task.skills ?? null,
     });
     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };

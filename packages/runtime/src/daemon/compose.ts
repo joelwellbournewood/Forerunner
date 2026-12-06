@@ -408,8 +408,10 @@ import {
   SkillLibrary,
   SkillSources,
   SourceReader,
+  type SpecialistSkills,
   sessionSkills,
   skillClaim,
+  skillsOnFor,
   USE_SKILL_TOOL,
   useSkillTool,
 } from "../skills/index.ts";
@@ -1291,7 +1293,18 @@ export interface RuntimeApp {
      * skills on for its specialist, from the catalog's last read for the project), and that
      * read again for a price (`SkillCatalog.forPrice`: no fetch when the repository was read).
      */
-    tokens(task: { project_id: string | null; specialist: string | null }): number;
+    tokens(task: {
+      project_id: string | null;
+      specialist: string | null;
+      /** SK-26, SK-27: the skills the plan named for the task; null or absent for every one. */
+      skills?: readonly string[] | null;
+    }): number;
+    /**
+     * skills-agents (SK-26, SK-32): the names of the skills on now for a specialist in a project
+     * (from the catalog's last read for the project), the list a planned task's skills are kept
+     * within on the plan card and the task drawer.
+     */
+    onFor(projectId: string, specialist: string): string[];
     readForPrice(projectId: string): Promise<void>;
     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
     library: SkillLibrary;
@@ -3795,6 +3808,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         declared: null,
       },
     ).skills;
+  // skills-agents (SK-26, SK-27): each runnable specialist's skills on in a project now, by name:
+  // the planning call lists them and the approval keeps a task's planned names within them.
+  const specialistSkillsNow = async (projectId: string): Promise<SpecialistSkills[]> => {
+    const entries = await skillCatalog
+      .forProject(projectId)
+      .catch(() => skillCatalog.last(projectId));
+    return registry
+      .runnableSpecialists()
+      .map((d) => ({ specialist: d.name, skills: skillsOnFor(entries, projectId, d.name) }));
+  };
   const taskCheckDeps: TaskCheckDeps | null =
     intakeProvider && provider
       ? {
@@ -3857,15 +3880,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const skillTokensNow = (task: {
     project_id: string | null;
     specialist: string | null;
+    skills?: readonly string[] | null;
   }): number => {
     if (!task.project_id) return 0;
     // The specialist the plan names for it (a task with none is the coder's, as planned).
     const agent = canonicalSpecialistName(task.specialist ?? "coder");
+    // skills-agents (SK-26, SK-27): the listing of the skills the plan named for the task (all
+    // on for its specialist when it named none), as its run would be given.
     const { skills } = resolveRunSkills(skillCatalog.last(task.project_id), {
       projectId: task.project_id,
       agent,
       agentLabel: agent,
-      declared: null,
+      declared: task.skills ?? null,
     });
     // skills-agents (SK-31): the critic's listing in its review, input of the review's calls,
     // in the task's figure the same way (the review samples' fold takes it out).
@@ -4035,6 +4061,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // summary cache and the queue. Without a provider `propose` is `unavailable`.
   const intake = new IntakeService({
     planningSkills: planningSkillsNow,
+    specialistSkills: specialistSkillsNow,
     store,
     clock,
     tokens,
@@ -8014,6 +8041,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       catalog: skillCatalog,
       specialists: () => registry.runnableSpecialists().map((d) => d.name),
       tokens: (task) => skillTokensNow(task),
+      onFor: (projectId, specialist) =>
+        skillsOnFor(skillCatalog.last(projectId), projectId, specialist),
       readForPrice: (projectId) => skillsReadForPrice(projectId),
       library: skillLibrary,
       timeZone: zoneNow,

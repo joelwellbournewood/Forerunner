@@ -28,6 +28,7 @@ import {
   type PageRead,
   type PlanOptions,
   researchContent,
+  specialistSkillsIn,
   splitChanges,
   titlesInBlock,
   urlsNamed,
@@ -236,6 +237,12 @@ const askStyleOf = (v: string | undefined): AskStyle => {
 };
 
 /** The failure-injection and plan knobs, read once at daemon start. */
+/** FORERUNNER_BENCH_PLAN_SKILLS (SK-26): `first`, `mixed`, or `off` (anything else). */
+function planSkillsOf(raw: string | undefined): PlanOptions["skills"] {
+  const v = (raw ?? "").trim().toLowerCase();
+  return v === "first" || v === "mixed" ? v : "off";
+}
+
 export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): BenchOptions {
   const intake = (env.FORERUNNER_BENCH_INTAKE ?? "").trim().toLowerCase();
   const bad = (env.FORERUNNER_BENCH_INTAKE_BAD ?? "").trim().toLowerCase();
@@ -259,6 +266,7 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
         (env.FORERUNNER_BENCH_PERSON ?? "").trim().toLowerCase(),
       ),
       risk2: list(env.FORERUNNER_BENCH_RISK2),
+      skills: planSkillsOf(env.FORERUNNER_BENCH_PLAN_SKILLS),
     },
     fail: list(env.FORERUNNER_BENCH_FAIL),
     failMode:
@@ -614,6 +622,8 @@ export function parseIntakeRequest(req: ModelRequest): IntakeInput {
     changes,
     // w8-status-read (W8-read-3): the plan-only form's block names what the project has.
     leaveOut: titlesInBlock(user),
+    // skills-agents (SK-26): the skills on per specialist, which the plan may name per task.
+    specialistSkills: specialistSkillsIn(user),
   };
 }
 
