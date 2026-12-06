@@ -1,0 +1,105 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes
+Done: all 4 tasks. 4 pull requests and the 2 docs ones wait for you to merge.
+Open Overview
+Start session
+
+Release notes for each merged change
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write down the scope in docs/scope.md
+Light review · High priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+
+Build the first working version in src/main.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Add a check for src/main.js in test/main.test.js
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	tester	CHF 0.02	Reviewed	
+Redo
+
+Write the README with how to run it
+Light review · Low priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+Add a check for src/main.js in test/main.test.js
+×
+Accepted · waiting for you to merge
+Light review · Medium priority · tester · spent CHF 0.02
+What done looks like
+
+test/main.test.js checks the main behaviour of src/main.js.
+
+node --check passes on test/main.test.js
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+It waits for
+"Build the first working version in src/main.js": Accepted · waiting for you to merge
+Runs
+Review by the critic · 6 Dec 2026, 09:19 · Finished · CHF 0.01 · Open the session
+tester · 6 Dec 2026, 09:19 · Finished · CHF 0.01 · Open the session
+Summary tester wrote test/main.test.js, checks/add-a-check-for-src-main-js-in-test-main.md for "Add a check for src/main.js in test/main.test.js".
+Files changed
+test/main.test.js: 329 characters
+checks/add-a-check-for-src-main-js-in-test-main.md: 169 characters
+Criteria
+node --check passes on test/main.test.js: met (see the files and commands listed)
+…
+The whole report
+
+Changed: checks/add-a-check-for-src-main-js-in-test-main.md, test/main.test.js, in its pull request
+
+Review
+
+Reviewed The critic read the work against each point above.
+
+Accepted: the 2 changed files match the brief.
+See what was checked
+The whole review
+
+Its pull request

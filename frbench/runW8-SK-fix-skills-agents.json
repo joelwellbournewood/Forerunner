@@ -1,0 +1,277 @@
+{
+ "area": "skills-agents",
+ "branch": "fix/skills-agents",
+ "head_sha": "7fd4024d8227b4f4e5c0be34fed8940488ec7364",
+ "commits": [
+  {
+   "sha": "20768d2b6e53f3424d346f8a50208fd031492a39",
+   "subject": "runtime, ui: Use in names each agent one way and only agents there are; the after-start line says what the person did (W8j-skrun-useinnames, W8j-skrv-labelcase, W8j-skdoc-afterstartline, W8j-skdoc-untickmidrun)"
+  },
+  {
+   "sha": "9dd1c352700c8252071e9cbe578da443816ae585",
+   "subject": "runtime, capabilities: one skills copy per run, never in git status (W8j-skfind-copyshared, W8j-skfind-gitexclude)"
+  },
+  {
+   "sha": "6464d403d331a46de5c5b4ea098cc25eafdf760c",
+   "subject": "runtime: planning and the task check carry the skills on for the project manager, priced in the call; ceiling cases below the first level (SK-29, SK-28)"
+  },
+  {
+   "sha": "352b481aa20bd4975a66e0e93369733184b97aaf",
+   "subject": "runtime, critic: chat and a task's review use the skills on for them, priced in the call (SK-30, SK-31)"
+  },
+  {
+   "sha": "a2944fe5d992275c59aef6ea12b1754402edb452",
+   "subject": "runtime, cloud-runner, ui: every agent the Used in line names loads the skill; the cloud runner says it uses none (W8j-skrv-everyagent, W8j-skdoc-cloudrunner)"
+  },
+  {
+   "sha": "a45069a124d159ed4e90b3dfd2082e32048b497b",
+   "subject": "evals: the skill channel covers chat, the critic, planning and the task check (SK-36)"
+  },
+  {
+   "sha": "21af36c7eb43b07b0220a584cca05338a691d33b",
+   "subject": "runtime, docs: chat, planning, the critic and a task run use their skills on an API key over the stand-in and on the subscription (W8j-skdoc-apikeytest, SK-35)"
+  },
+  {
+   "sha": "d5b4e88d6c871beb868ee8b3b974141542d3bf0e",
+   "subject": "docs: ADR 0124 says what skills-agents leaves unbuilt (SK-35)"
+  },
+  {
+   "sha": "8f3363843bda9eb1e6700a8144f5d2b49d381e6e",
+   "subject": "tests: the area's new tests build paths through @forerunner/platform (lint:paths)"
+  },
+  {
+   "sha": "b9e638e04760660ae204534daeebcd372f087bc8",
+   "subject": "ui tests: real-daemon names the scripted reply type (typecheck)"
+  },
+  {
+   "sha": "c108ffe4c83606e19afd9448bf1fc6ca59be9469",
+   "subject": "docs: apps.md says how the Use in editor names agents and when an untick applies (W8j-skrun-useinnames, W8j-skrv-labelcase, W8j-skdoc-untickmidrun, W8j-skdoc-cloudrunner)"
+  },
+  {
+   "sha": "08bfffe64788e7ea5e3bf9ef7ff47b6f131ac56b",
+   "subject": "runtime, cloud-runner: the cloud runner's skills port takes the planned specialist, as the work branch's port does (merge)"
+  },
+  {
+   "sha": "660048486fc80a54ef2112f84583caeafb71569f",
+   "subject": "state: a task keeps the skills the project manager named for it (SK-27)"
+  },
+  {
+   "sha": "28eca51233b3305ffccae37f32849134fb4f5562",
+   "subject": "runtime, ui: the project manager names which of the specialist's skills each task gets, shown on the plan card and in the task drawer (SK-26, SK-27, SK-32)"
+  },
+  {
+   "sha": "0a4d215f13f3211225ee5f5717af517aef30576b",
+   "subject": "docs: ADR 0124 says the project manager names each task's skills, as built; user guide, critic and cloud runner docs (SK-35, SK-26, SK-27, SK-32)"
+  },
+  {
+   "sha": "5aa6fc9f469aaa9be032adefe90eeca754eef6d6",
+   "subject": "bench: the skills journey's step 8 walks the plan card's and the drawer's Skills line on a repository of its own (SK-35, SK-26, SK-32)"
+  },
+  {
+   "sha": "9e77b576bb7596ca5421d43dec17c7e18a2fc9ae",
+   "subject": "state: format the task.skills migration tests (SK-27)"
+  },
+  {
+   "sha": "7fd4024d8227b4f4e5c0be34fed8940488ec7364",
+   "subject": "runtime: specialistWords keeps one doc comment (W8j-skrv-labelcase)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "The project manager's planning call did not know which skills each specialist had switched on, so a plan could not say which skills a task gets. Every run got every skill on for its specialist.",
+   "u_ids": [
+    "SK-26"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts > skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32) > the planning request lists each specialist's skills; the card says Skills: per task and drops pdf for the writer; the briefs list what the card said. Also packages/runtime/test/plan-skills.test.ts > skills-agents, SK-26: the plan names each task's skills (5 cases), whose module did not exist before.",
+   "how": "New packages/runtime/src/skills/plan.ts. planSkillsSection appends \"## Skills per specialist\" to the planning message in intake.ts and project-plan.ts: PLAN_SKILLS_RULE (exact text asserted) plus one sorted, names-only line per specialist with a skill on, and no section when there is none. PlanTask.skills is read as written: absent or null means every skill on, [] means none, a list means those names. plannedSkills drops names not on for the task's specialist (via rt.skills.onFor) in three places: on the plan card, with the notOnForTaskLine sentence \"pdf is not switched on for the writer in this project, so this task goes without it.\"; at approval; and at the run's start. At the start, the executor passes task.skills as resolveRunSkillsFor's declared set, and notOnNowLine goes to the session log. A run never gets more than its specialist's on-set. The stand-in planner knob FORERUNNER_BENCH_PLAN_SKILLS=first|mixed lives in testenv role-player.ts and plans.ts.",
+   "check_in_the_app": "Put two skills, release-notes and notes-style, under .claude/skills on the default branch of a project's repository. Make a project on it with a brief, or use Add to it. In the Inbox, the plan card says \"Skills: notes-style\" (or the names the plan chose) under each task. A plan naming a skill the writer does not have on shows \"pdf is not switched on for the writer in this project, so this task goes without it.\" under that task."
+  },
+  {
+   "problem": "A task had nowhere to keep the skills the plan named, so approval and a restart lost the project manager's choice.",
+   "u_ids": [
+    "SK-27"
+   ],
+   "failing_test_before": "packages/state/test/task-skills.test.ts > skills-agents, wave 44: a task's skills (SK-27), 3 cases. packages/state/test/migrations.integration.test.ts > postgres forward migration > skills-agents, wave 44: migrates a v13 database to v14; an old task reads null and a task keeps null, [] and a list (SK-27). packages/runtime/test/plan-skills-composed.test.ts, 2 cases (stored at the plan as written; read back after the daemon starts again).",
+   "how": "Migration 0014 adds task.skills at the end of the task table: JSON on SQLite, JSONB on Postgres. NULL, [] and lists are kept as written. Old tasks and tasks written by a person, by chat or by a split are NULL. The approved plan card and POST /projects/:id/plan store plannedSkills. GET /tasks/:id returns skills through taskSkillsNow. A skill switched off after planning is left out of the run, with the line \"check-links is not switched on for the writer now, so this run goes without it.\". The composed test composes twice. The migration passed on Postgres 16 with FORERUNNER_TEST_PG.",
+   "check_in_the_app": "1. Approve a plan where the writer's task got notes-style. 2. Quit and start the app again. 3. On the Tasks tab, open the writer's task: its first line still says \"Skills: notes-style\". 4. In Extensions, switch notes-style off and Start the task. The session log says \"notes-style is not switched on for the writer now, so this run goes without it.\" and the brief lists none."
+  },
+  {
+   "problem": "Neither the plan card nor the task drawer said which skills a task gets, and the brief and the Run record could not be checked against them.",
+   "u_ids": [
+    "SK-32"
+   ],
+   "failing_test_before": "apps/ui/test/plan-skills.test.tsx > skills-agents, SK-32: the plan card and the task drawer say which skills a task gets. Before: the plan card case and the drawer case failed; the \"says nothing\" case passed. The real-daemon SK case named under SK-26 also failed before.",
+   "how": "planTaskViews gives each task skills and skillsNote. The InboxPage plan card shows \"Skills: a, b\" (data-testid intake-task-skills) and the drop sentence, and nothing when a task has none. TaskDrawer's first line under the header is \"Skills: ...\" (data-testid drawer-skills). fake-daemon.ts and fake-tasks.ts changed in the same commit. The real-daemon case shows that the brief's \"## Skills you may use\" (\"none\" for []) and the Run row's skills record list the same names.",
+   "check_in_the_app": "1. On the plan card, each task line has a \"Skills: ...\" line under it. 2. Press Approve and start. 3. On the Tasks tab, open the task: the drawer's first line is the same \"Skills: ...\". 4. Open its session: \"Skills for this run, from this project's repository at <commit>: ...\" names the same skills. 5. A task planned with skills: [] shows no Skills line, and its brief says none. Bench before: no line. After: plan card and drawer screenshots."
+  },
+  {
+   "problem": "The plan card's CHF figure for a task priced no skill listing. planTaskViews passed no project to the estimate, so skillTokensNow returned 0 on the card, while the Start dialog and the runner priced the listing. This existed since SK-10.",
+   "u_ids": [
+    "SK-27",
+    "SK-10"
+   ],
+   "failing_test_before": "packages/runtime/test/plan-skills-composed.test.ts > stored at the plan as written (null, [] and lists) once a name not on is left out; a person's and chat's task none; the drawer and the plan card's figure follow it. It failed with \"expected 130000 to be greater than 130000\": the all-skills and one-skill tasks had the same figure.",
+   "how": "In packages/runtime/src/daemon/plan-tasks.ts, estimate.of and reviewMayWaitOf now get the planned skills and the card's project_id. rt.skills.tokens then prices the listing of that set: a task with every skill costs more than one with one skill, which costs more than one with none. docs/maintainers/runtime.md records the change. This changed the expected CHF figures in the inbox and start-tail UI tests (listed under tests_changed_for_design).",
+   "check_in_the_app": "Plan three tasks for the writer: one with every skill, one with a single skill, one with skills: []. Their \"about CHF\" figures on the plan card go down in that order, and each matches the Start dialog's figure for that task."
+  },
+  {
+   "problem": "ADR 0124 said that the project manager's choice, task.skills and the Skills line were not built. The user guide and the critic and cloud-runner docs did not describe them, and no bench step walked them.",
+   "u_ids": [
+    "SK-35"
+   ],
+   "failing_test_before": "There is no unit test for the docs; pnpm docs:check and docs:links pass. The bench journey scripts/bench/journeys/skills.cjs (step 8 added) failed on the first walk: POST /projects returned 409 repository_in_use on bench/seeded. Two Find skills checks also failed because they still expected Used in without \"(not on the cloud runner yet)\".",
+   "how": "0a4d215f appends the dated 2026-12-06 amendment to ADR 0124: items 35 to 39 and three alternatives considered. It also updates the user guide's \"Which skills each task gets\" section and the critic.md bullet, and adds a cloud-runner.md paragraph. runtime.md is in 28eca512. Bench step 8 (5aa6fc9f) pushes release-notes and notes-style to bench/empty (--plan-repo), because a repository is one project. It then makes a project with a brief and checks four things: the planning request lists \"- writer-marketing: notes-style, release-notes\"; the plan card says \"Skills: notes-style\" under the writer's tasks; after Approve and start, GET /tasks/:id says skills [\"notes-style\"]; and the drawer's first line says the same. The old Used in checks now expect the cloud-runner words. Walked on a fresh stand-in bench: 22 of 22 checks pass.",
+   "check_in_the_app": "Read ADR 0124's amendment of 2026-12-06 and the user guide's skills section. Then run node scripts/bench/journeys/skills.cjs <bench> after on a fresh bench started with --provider bench --githost <port> --env FORERUNNER_BENCH_PLAN_SKILLS=first. The result is 22 of 22, with the screenshots \"plan card skills\" and \"task drawer skills\"."
+  },
+  {
+   "problem": "Claimed by the stopped run, verified here. Use in named agents in several forms and could name agents that do not exist. The after-start line said \"switched on\" whatever the person did. The Use in editor did not say that an untick applies from the agent's next run.",
+   "u_ids": [
+    "W8j-skrun-useinnames",
+    "W8j-skrv-labelcase",
+    "W8j-skdoc-afterstartline",
+    "W8j-skdoc-untickmidrun"
+   ],
+   "failing_test_before": "These tests were written failing first in the stopped run (20768d2b); they pass now. packages/runtime/test/skills-module.test.ts > skills-agents, SK: Use in's names and the after-start line. packages/commands/test/skill-uses-chat.test.ts > the chat cannot store a Use in name. apps/ui/test/extensions.test.tsx > skills-agents (W8j-skrv-labelcase, W8j-skdoc-untickmidrun). packages/runtime/test/skills-run.test.ts > W8j-skdoc-untickmidrun case. 7fd4024d also fixes the doc-comment guard in redo-words-w8i.test.ts, which 28eca512 broke.",
+   "how": "Use in and the cards share one label function, specialistLabel and agentChoices (\"the project manager\", \"the chat\", \"the critic\", \"the writer\"). afterSessionCause and skillAfterSessionLine say what the person did. The editor says \"An agent you untick stops using this skill from its next run; switching the skill off stops it at once.\" apps.md describes this.",
+   "check_in_the_app": "In Extensions, open a skill's Use in. Every agent is named once, in the same words as on the cards. Untick the coder while its run waits: that run keeps the skill and the coder's next run lists none. Switch the skill off: it stops at once."
+  },
+  {
+   "problem": "Claimed by the stopped run, verified here. Two runs sharing a working folder could list each other's skills copy, and a run's skills copy showed in git status.",
+   "u_ids": [
+    "W8j-skfind-copyshared",
+    "W8j-skfind-gitexclude"
+   ],
+   "failing_test_before": "packages/runtime/test/skills-copy-in.test.ts: the W8j-skfind-copyshared and gitexclude cases (from 9dd1c352). packages/runtime/test/sandbox.integration.test.ts: the run's own folder under .forerunner-skills. All pass now.",
+   "how": "Each run gets its own folder (copy-path.ts). tools.ts and hooks.ts never list another run's copy. The folder is in .git/info/exclude, also through a linked worktree's .git file. docs.ts leaves it out of the docs copy.",
+   "check_in_the_app": "Start two runs in the same project with a fetched skill that has scripts. Each session log lists only its own skills. git status in the project shows nothing under .forerunner-skills."
+  },
+  {
+   "problem": "Claimed by the stopped run, verified here. Planning, the task check, chat and the critic used no skill. A sub-run's ceiling below the first level was not tested. These are never-cut money and depth rules.",
+   "u_ids": [
+    "SK-28",
+    "SK-29",
+    "SK-30",
+    "SK-31"
+   ],
+   "failing_test_before": "These tests were written failing first in the stopped run (6464d403, 352b481a). packages/runtime/test/skills-run.test.ts: SK-28 (4 cases: brief never lists a skill the token lacks; depth-2 token never gains one; switched off after grant; merge token carries none), SK-29 (2 cases, including the price), SK-30 (2 cases) and SK-31 (2 cases, including the price). Also packages/runtime/test/task-check.test.ts SK-29, packages/runtime/test/estimates-skills.test.ts SK-31 and packages/critic/test/review-skills.test.ts SK-31, which includes \"the monthly check loads no skill\". All pass now.",
+   "how": "Planning and the task check carry the skill text, quoted under its heading, in a call that offers no tool. The text is priced in the call and counted in the room check. Chat lists its skills after chat's rules and reads them with use_skill. The critic's listing follows the review message, is priced in RunTally.reviewSkills, and its claims are limited to the session token. Derived tokens never gain a skill, and the merge's token carries no skill and no budget.",
+   "check_in_the_app": "Tick the project manager, the chat and the critic in a skill's Use in. Draft a plan: the plan costs a little more. Ask chat something the skill covers: its step line says \"Read the release-notes skill.\" A task review's Run record lists the critic's skills."
+  },
+  {
+   "problem": "Claimed by the stopped run, verified here. An agent named in Used in did not always load the skill. The cloud runner said nothing about loading none. Chat, the critic, planning and the task check were not in the injection suite. The API-key and subscription paths were not tested.",
+   "u_ids": [
+    "W8j-skrv-everyagent",
+    "W8j-skdoc-cloudrunner",
+    "SK-33",
+    "SK-36",
+    "W8j-skdoc-apikeytest"
+   ],
+   "failing_test_before": "These tests were written failing first in the stopped run (a2944fe5, a45069a1, 21af36c7). apps/ui/test/real-daemon.test.ts > skills-agents, SK: every agent the Used in line names loads the skill (W8j-skrv-everyagent), 2 cases. packages/runtime/test/skills-module.test.ts: the cloud runner words. services/cloud-runner/test/runner.test.ts: the W8j-skdoc-cloudrunner case. evals/test/injection.test.ts: 3 SK-36 cases. packages/runtime/test/skills-agents-paths.test.ts: the API-key and subscription describes. All pass now.",
+   "how": "Every agent named in the Used in line loads the skill. A line that names a specialist ends with \" (not on the cloud runner yet)\". A cloud runner run whose specialist has skills on logs cloudNoSkillsLine once and loads none. The skill injection channel now covers chat, the critic, planning and the task check; a planning call that offered a tool fails its case.",
+   "check_in_the_app": "In Extensions, a skill's line reads \"Used in: <project>: every agent (not on the cloud runner yet)\". A task run on the cloud runner logs \"Tasks run on the cloud runner use no skill yet, so this run goes without release-notes; it is used when tasks run on your computer.\""
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "SK-33: the cloud runner does not load skills. A task that runs there gets none, whatever task.skills says.",
+   "why": "This is a planned cut, not a bug. The helpers plan (2026-12-05) keeps the cloud runner's session grant without skills, and this area does not change that grant (ADR 0124 items 28 and 39). The person is told instead: the run's log says it once (cloudNoSkillsLine), and every Used in line that names a specialist ends \" (not on the cloud runner yet)\". Evidence: services/cloud-runner/test/runner.test.ts (W8j-skdoc-cloudrunner case) and the bench step 2 check \"Used in: <project>: every agent (not on the cloud runner yet)\"."
+  },
+  {
+   "problem": "The requirements rows, the U-entry and the core-experience lines are proposed, not written.",
+   "why": "The rules forbid edits to docs/requirements.md, docs/status/UPDATE-LOG.md and docs/design/core-experience.md. The proposed text is in notes_for_other_areas."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint, lint:paths, typecheck, 644 unit test files with 7078 passed and 7 skipped, docs:check, docs:links and the secret scan. The first run found 3 biome format errors in 66004848's state tests (fixed in 9e77b576) and the redo-words-w8i doc-comment guard failing on executor.ts:566 (fixed in 7fd4024d)."
+  },
+  {
+   "command": "FORERUNNER_TEST_PG=postgres://postgres@127.0.0.1:55641/postgres flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 11 files passed and 1 skipped; 119 tests passed and 5 skipped. Postgres 16 was a throwaway cluster, stopped and deleted afterwards."
+  },
+  {
+   "command": "FORERUNNER_TEST_PG=... pnpm exec vitest run --project integration packages/state/test/migrations.integration.test.ts --reporter=verbose",
+   "result": "6 of 6 passed on Postgres, including \"skills-agents, wave 44: migrates a v13 database to v14 ... (SK-27)\"."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files; 28 passed and 1 skipped."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm exec vitest run --config vitest.config.ts",
+   "result": "exit 0: 137 files, 2245 tests passed."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm exec playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 48 passed."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS: 129 cases (89 hostile, 40 controls), 129 passed and 0 failed, skill-001..010 included."
+  },
+  {
+   "command": "pnpm exec vitest run --project unit on the area's 19 test files: runtime skills-*, plan-skills*, estimates-skills, task-check*, critic review-skills, commands skill-uses-chat, cloud-runner runner, evals injection",
+   "result": "19 files, 194 tests passed."
+  },
+  {
+   "command": "node scripts/bench/journeys/skills.cjs fix-skills-agents after (fresh bench: --provider bench --githost 49702 --env FORERUNNER_BENCH_PLAN_SKILLS=first)",
+   "result": "22 of 22 checks passed, steps 1 to 8. The bench was stopped with stop.mjs --clean and its home deleted."
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "nothing found"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots-sk/03-before-plan-card.png"
+  ],
+  "after": [
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots-sk/21-after-plan-card-skills.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots-sk/22-after-task-drawer-skills.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots-sk/01-after-extensions-on.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots-sk/15-after-extensions-pdf-fetched.png"
+  ]
+ },
+ "new_problems": [
+  "Task split (not this area; the split path in packages/commands and runtime): the parts a split adds get task.skills NULL, so they get every skill on for the specialist and lose the project manager's narrower choice. ADR 0124 item 37 records NULL for a split as built. Fix: copy the parent's list to each part.",
+  "Task edit that changes the specialist (not this area; packages/commands edit): the task keeps the old planned list. At the run's start the list is narrowed to what the new specialist has on, with a 'now' line naming the dropped skill. That is safe, never more than allowed, but stale. Evidence: packages/runtime/test/plan-skills.test.ts > 'a task that now goes to another specialist keeps its planned names, within what that one has on'. Fix: clear task.skills to null when the edit changes the specialist.",
+  "Phone plan card: storedPlanTaskViews and the mobile approvals card show no Skills line (ADR 0124 item 39: 'The phone's plan card does not show the line yet').",
+  "Bench git host stand-in: a push to the empty repository bench/empty prints 'fatal: expected 'acknowledgments', received 'packfile'' and 'push negotiation failed; proceeding anyway'. The push still lands (the planning request listed both skills). Seen in the skills journey's step 8 output."
+ ],
+ "notes_for_other_areas": [
+  "task.skills (migration 0014, TaskRow.skills: string[] | null): null means every skill on for the task's specialist, [] means none, a list means those names. It is kept as written; tasks written by a person, by chat or by a split are null.",
+  "packages/runtime/src/skills/plan.ts: planSkillsSection, PLAN_SKILLS_RULE, plannedSkills (the drop rule), taskSkillsNow, notOnForTaskLine and notOnNowLine. PlanTask.skills and ShapedTask.skills carry the plan's list. applyProjectPlan(..., { skillsOn }) stores it.",
+  "RuntimeApp.skills.onFor(projectId, agent) gives the names on for an agent now. PlanTasksDeps.skillsOn feeds planTaskViews, which returns PlanTaskView.skills and skillsNote (data-testid intake-task-skills). planTaskViews' estimate.of must get project_id: without it, skillTokensNow prices no listing.",
+  "GET /tasks/:id returns TaskDetailView.skills. The drawer's 'Skills: ...' line (data-testid drawer-skills) is the first line under the header. helpers-visible adds its Helpers section below it, without changing it.",
+  "Executor: resolveRunSkillsFor({ declared: task.skills }). The cloud runner's port takes the planned specialist the same way (08bfffe6) but still loads none (cloudNoSkillsLine).",
+  "Bench: FORERUNNER_BENCH_PLAN_SKILLS=first|mixed makes the stand-in planner name skills. skills.cjs takes --plan-repo (default bench/empty).",
+  "Proposed U-entry: 'The project manager, chat and the critic use no skill, and a plan does not say which skills a task gets.' Check in the app: (1) put release-notes and notes-style under .claude/skills on a project's default branch; Extensions shows both, On, 'Used in: <project>: every agent (not on the cloud runner yet)'. (2) Draft a plan: the plan card says 'Skills: ...' under each task, only names on for its specialist, and the drop sentence for one that is not. (3) Approve and start; on the Tasks tab the writer's drawer's first line says the same. (4) Its session log says 'Skills for this run, from this project's repository at <commit>: ...' with the same names. (5) Ask chat to use release-notes: its step line says 'Read the release-notes skill.' (6) A review's Run record lists the critic's skills. (7) Switch notes-style off and start the writer's task: the log says 'notes-style is not switched on for the writer now, so this run goes without it.'",
+  "Proposed requirement row C.2: a task's brief has a skills field listing the planned skills that are on for its specialist (every one when the plan named none, 'none' for []), the same set as the Run record's skills.",
+  "Proposed requirement row C.6: a sub-agent's skills are never more than its parent's session token holds; a token derived at any depth never gains a skill, and the merge's token carries none.",
+  "Suggested design \u00a75 lines, not applied to core-experience.md: plan card task line 'Skills: release-notes'; drop sentence 'pdf is not switched on for the writer in this project, so this task goes without it.'"
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/inbox.test.tsx: 4 plan card cases (the live card lines for coder, tester and deployment specialist; 'Build the docs site'; the leftovers7 figures test at CHF 0.16/0.10)",
+   "why": "The plan card now shows 'Skills: release-notes' under each task that has skills on, so the expected text of each specialist's line ends with it; the person's task line is unchanged. Each card's figure now prices the planned skill listing."
+  },
+  {
+   "test": "apps/ui/test/start-tail-w8h.test.tsx: 2 cases (the CHF 0.50/0.31 and 0.32/0.20 lines)",
+   "why": "Same plan card Skills line suffix."
+  },
+  {
+   "test": "packages/state/test/schema.test.ts, packages/state/test/budget-chf.test.ts and packages/state/test/migrations.integration.test.ts (version lists)",
+   "why": "Migration 0014 makes the current schema version 14 and adds the task.skills column."
+  },
+  {
+   "test": "packages/capabilities/test/projects-mirror.test.ts",
+   "why": "TaskRow gains skills: null, so the fixture task carries the new field."
+  },
+  {
+   "test": "scripts/bench/journeys/skills.cjs: the Find skills checks of the UI row and the updated row",
+   "why": "W8j-skdoc-cloudrunner gave every Used in line that names a specialist ' (not on the cloud runner yet)'; a2944fe5 updated only the API check."
+  }
+ ]
+}
