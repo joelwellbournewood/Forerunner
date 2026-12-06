@@ -25,6 +25,7 @@ import {
   REPO_SKILL_ELSEWHERE,
   REPO_SKILLS_READING_LINE,
   repoSkillAgents,
+  repoSkillsUnreadableLine,
   skillCannotBeSwitchedOn,
   skillUsesRefusal,
   skillView,
@@ -167,7 +168,9 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
 
   app.get("/skills", async (c) => {
     const ctx = await context();
-    const { entries, projects, reading } = await deps.catalog.all();
+    const { entries, projects, reading, unreadable } = await deps.catalog.all();
+    const nameOf = (id: string) =>
+      ctx.projectName(id) ?? projects.find((p) => p.id === id)?.name ?? id;
     const view: SkillsView = {
       skills: entries.map((e) => skillView(e, ctx.projectName, ctx.choices, ctx.zone)),
       agents: ctx.choices,
@@ -175,8 +178,15 @@ export function createSkillsRoutes(deps: SkillsRoutesDeps): Hono {
       // W8j-win-skfindred: a project whose read the list stopped waiting for says so.
       reading: reading.map((id) => ({
         projectId: id,
-        projectName: ctx.projectName(id) ?? projects.find((p) => p.id === id)?.name ?? id,
+        projectName: nameOf(id),
         line: REPO_SKILLS_READING_LINE,
+      })),
+      // sk-carried-rest (W8j-wf-firstfail): a project whose read failed with nothing kept says
+      // why its skills cannot be read now, never that it has none.
+      unreadable: unreadable.map((u) => ({
+        projectId: u.projectId,
+        projectName: nameOf(u.projectId),
+        line: repoSkillsUnreadableLine(u.problem),
       })),
     };
     return c.json(view);

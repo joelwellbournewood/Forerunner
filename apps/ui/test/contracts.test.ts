@@ -167,8 +167,8 @@ describe("source discovery contract", () => {
 /**
  * d1109-oversize-start (OS-3): the fake daemon's Start check answers the shapes the real one
  * does (`oversized` with its warning, each left-out task's `why` and `sentence`), parsed by the
- * daemon's own schema; the real daemon's answer is parsed the same way in real-daemon.test.ts
- * ("d1109-oversize-start, run C").
+ * daemon's own schema; the real daemon's answer is parsed the same way in
+ * real-daemon-sessions.test.ts ("d1109-oversize-start, run C").
  */
 describe("d1109-oversize-start, run C: the Start check's larger task", () => {
   it("the fake daemon's answer parses with the daemon's schema and carries the warning and the reasons", async () => {
@@ -252,7 +252,7 @@ describe("d1109-chat-recall, run C: a reply's sources", () => {
 });
 
 describe("l4-github-link, run L4 (L4-creds-23): the fake daemon's onerepo answers", () => {
-  it("a together project's Docs rows and the import's link refusal parse with the daemon's schemas, in the daemon's shape (real-daemon.test.ts asserts the daemon's own: C2-left-13 and OR-04)", async () => {
+  it("a together project's Docs rows and the import's link refusal parse with the daemon's schemas, in the daemon's shape (real-daemon-repository.test.ts asserts the daemon's own: C2-left-13 and OR-04)", async () => {
     const { DocView, ErrorBody } = await import("@forerunner/runtime/daemon/api-types");
     const { createHarness } = await import("./helpers.tsx");
     const harness = createHarness();

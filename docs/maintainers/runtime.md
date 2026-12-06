@@ -399,7 +399,7 @@ three options: adopt,"), and the chat turn and the intake take no first token fr
 the reviewer's first call the Tasks row and the drawer read CHF 0.01 while the session, Costs
 and the month read CHF 0.00, and the ledger under-reported what the provider billed (`loop.test.ts`,
 "a call the kill switch cuts off keeps the input tokens" and "l3-money-engine, run L3";
-`real-daemon.test.ts`, "l3-money-engine, run L3", L3-run-5). The bench's stand-in sends the
+`real-daemon-budgets.test.ts`, "l3-money-engine, run L3", L3-run-5). The bench's stand-in sends the
 input side on `message_start` too (`role-player.ts`), so a stopped stand-in call is booked as a
 real one is.
 
@@ -638,7 +638,7 @@ task's pick meets now (`waitSentence` and `saveLink`), and `startBlocked`'s `cre
 turns it into "Nothing can run until you save a new API key in Settings." (W15-78,
 `nothingRunsYetSentence` from the wait's own sentence; a kept wait: "Nothing can run until 15:40
 (your API key's limit); it starts by itself then."; before: "Nothing can run yet. Waits ...") with the save
-link (`nothing_runnable`, asked by the Start check only). The check only reads (TR-2, leftovers7-tailrun: before, it kept the wait on its source with `noteWait`, so opening the Start dialog or the stopped bar's Continue made the work start by itself at the reset although the person only looked): a wait a Start or a session already kept on its source (`limits.waiting` names the project) says "... and starts by itself." with Start off; a resting credential's wait nobody kept says what Start does instead ("Nothing can run until 15:40 (your API key's limit). Press Start and the work starts then.", `startKeepsWaitSentence`; W15-65: "it runs then" had no thing for "it") with `blocked.startable: true`, so the dialog keeps Start on ("Start at 15:40", `startLabel`) and the stopped bar's Continue starts it; `POST /sessions` does not refuse on it: since ADR 0118 point 10 it keeps the person's Start for the reset (`continuations.keepStart`, answer `kept`) and the work starts at the reset, once, by the person (before, a session ran only to meet the wait and keep it); a refused credential's wait keeps Start off (saving a key is the step). Tests: `real-daemon.test.ts` "leftovers7-tailrun, wave 13" (TR-2), R-runsonrefused: the chooser's line says the same wait for a refused or resting credential, `blockedKinds` (W15-66: in the Start form, `waitThenStartSentence`, "Waits until 15:40 (your API key's limit). Press Start and the work starts then.", since creating a task keeps no wait; before: "... and starts by itself."; test `real-daemon.test.ts` "w15-words, wave 15 run B"), R-inboxperf: `chooser.batch()` reads the credentials once per GET /inbox); tests
+link (`nothing_runnable`, asked by the Start check only). The check only reads (TR-2, leftovers7-tailrun: before, it kept the wait on its source with `noteWait`, so opening the Start dialog or the stopped bar's Continue made the work start by itself at the reset although the person only looked): a wait a Start or a session already kept on its source (`limits.waiting` names the project) says "... and starts by itself." with Start off; a resting credential's wait nobody kept says what Start does instead ("Nothing can run until 15:40 (your API key's limit). Press Start and the work starts then.", `startKeepsWaitSentence`; W15-65: "it runs then" had no thing for "it") with `blocked.startable: true`, so the dialog keeps Start on ("Start at 15:40", `startLabel`) and the stopped bar's Continue starts it; `POST /sessions` does not refuse on it: since ADR 0118 point 10 it keeps the person's Start for the reset (`continuations.keepStart`, answer `kept`) and the work starts at the reset, once, by the person (before, a session ran only to meet the wait and keep it); a refused credential's wait keeps Start off (saving a key is the step). Tests: `real-daemon-core.test.ts` "leftovers7-tailrun, wave 13" (TR-2), R-runsonrefused: the chooser's line says the same wait for a refused or resting credential, `blockedKinds` (W15-66: in the Start form, `waitThenStartSentence`, "Waits until 15:40 (your API key's limit). Press Start and the work starts then.", since creating a task keeps no wait; before: "... and starts by itself."; test `real-daemon-core.test.ts` "w15-words, wave 15 run B"), R-inboxperf: `chooser.batch()` reads the credentials once per GET /inbox); tests
 `credential-limits.test.ts` "credential waits: the Start check, another credential, a failed
 start, a planning call". (5) The words: the session result's first builder
 (`RESULT_LINE_BUILDERS` in `session/result.ts`, `LastSessionOutcome.credentialWait`: "Waits
@@ -953,7 +953,7 @@ its calls do not go through the saved credentials (an injected one: the bench's 
 `--provider fake`), so Settings says the model answers anyway instead of only "No Claude
 credential is saved yet"; null on a normal install. Tests:
 `billing-order.test.ts` (the order through the route, the view's statuses, a restart),
-`apps/ui/test/real-daemon.test.ts`.
+`apps/ui/test/real-daemon-*.test.ts`.
 
 `buildProgram(deps)` builds the commander program (tests inspect it; the module parses
 `process.argv` only when it is the entry point). The module commands registered on it:
@@ -1135,7 +1135,12 @@ route runs the pause port (`sessionPausePorts.pauseSession`: the row goes `pause
 "Stopping after this task", and the runner gets the pause message), so the task in flight
 finishes; the runner does not re-plan while its row is `paused` and the end-of-session inbox
 re-check ends it `stopped` with "Stopped after the task, as asked". A session nothing in this
-process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`).
+process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`). Pressed while
+the session still prepares (its context step, its skills read, before its brief), the pause
+message is in the brief's unread inbox: the brief's take-in leaves this session's own pause
+message unread (`pausedSessionOf(body) === session.id`), so the re-check before the first task
+reads it and ends the session there, no task started ("Stopped after the task, as asked: 1 not
+started."); see "Stop while a session prepares".
 
 **Live steps (design §4.14, U-086).** The executor reports every `model_call_end` and every
 `tool_result`/`tool_denied` of the task's run through `ctx.onStep` (`TaskStep`); the runner
@@ -1192,7 +1197,7 @@ the API key would do the work: under ask, under next and with a yes standing). T
 other ready work joins through `prepareWork` only if it fits. Tests:
 `test/credential-ask-figure.test.ts` and `test/credential-grant-readmit.test.ts` (describes
 "l4-cred-screens, run L4"), `test/credential-policy-view.test.ts`, and the UI's
-`test/real-daemon.test.ts` (describe "l4-cred-screens, run L4").
+`test/real-daemon-core.test.ts` (describe "l4-cred-screens, run L4").
 
 **The needs form (L4-creds-16, CS-5).** When the only credential that can do a task here is
 stopped, `RouterTaskBilling.pick` throws a `needs` wait whose `waitFor.needs` lists what only it
@@ -1277,7 +1282,7 @@ check of phase C: Quit during "Being reviewed" released the task's claim through
 switch, `releaseClaim` keeps a task in review in review, and the process ended before the
 runner put it back; the next start freed only the claimed tasks, so the task read "Being
 reviewed" for good and the Update said "Nothing was left half done"; tested across a restart
-in `session-recovery.test.ts` and `real-daemon.test.ts`), unless a card waits on the person
+in `session-recovery.test.ts` and `real-daemon-*.test.ts`), unless a card waits on the person
 for it, and the person gets one Update about their own work (rows on a project);
 a background job's row on no project (the critic's monthly calibration) is ended without one,
 so a crash during it never reads "Your last session was interrupted". `POST /sessions/:id/stop`
@@ -1325,7 +1330,7 @@ The next-session queue's own `priority` is another field and is unchanged. Tests
 `task-priority.test.ts` (the mapping, the schema a model sees, the brief, the route's word and
 stored number, old rows' order through the start check), `intake.test.ts` (the prompt; words
 and an old number in a reply), `packages/commands/test` (`task.create`, the intent parser) and
-`apps/ui/test/real-daemon.test.ts` ("priority").
+`apps/ui/test/real-daemon-core.test.ts` ("priority").
 
 **What cannot run is named (U-040).** Up to 1.0.4 a session said "Nothing to plan: no task is
 ready" while ready tasks existed: a dependency that was cancelled, failed or a typo kept a task
@@ -1358,10 +1363,10 @@ when no budget is given. A task left out only because it does not fit after the 
 `aheadUsdMicro` (the route's `overBudget[].ahead`, C-45, polish-screens): what the tasks planned
 before it take, read in plan order, since the greedy cut still runs a smaller task after it;
 the dialog said "the tasks that run first take about Z" with every runnable task in Z (test
-`apps/ui/test/real-daemon.test.ts` "polish-screens, wave 13"). Tests: `task-dependencies.test.ts` (the cut; a large task and two small
+`apps/ui/test/real-daemon-core.test.ts` "polish-screens, wave 13"). Tests: `task-dependencies.test.ts` (the cut; a large task and two small
 ones; tasks waiting on a cancelled and a failed one; the routes' refusals with their messages;
 the start check), `packages/state/test/suite.ts` (`waitingTasks`, `checkDependencies`) and
-`apps/ui/test/real-daemon.test.ts` ("dependencies").
+`apps/ui/test/real-daemon-core.test.ts` ("dependencies").
 
 **A task larger than one session runs anyway (d1109-oversize-start, ADR 0115, the owner's D4
 of 2026-11-09).** Before, a ready task whose figure alone was more than the session's work
@@ -1402,7 +1407,7 @@ Tests: `task-dependencies.test.ts` ("d1109-oversize-start, run C": the cut's sha
 runner's hold and take, the Start check), `oversized-task.test.ts` (composed: POST /sessions
 not refused, the pause with one card, the plan row, fitting tasks first, autonomy 1, the same
 after a restart), `oversize-words.test.ts`, `where-last-run-stopped.test.ts` (the result) and
-`apps/ui/test/real-daemon.test.ts` ("d1109-oversize-start, run C").
+`apps/ui/test/real-daemon-sessions.test.ts` ("d1109-oversize-start, run C").
 
 **The larger task in its turn, and the pause that keeps, checks and goes on (d1109-oversize-pause,
 ADR 0115's appended part, ADR 0112 amended; the owner's answer 5 of 2026-11-09: "As i said, it
@@ -1484,7 +1489,7 @@ without progress "try another way". The words (request-words.ts' `budgetCard`,
 wrap-up pause reading "Paused before its budget ran out", L3-left-3) never say a no-progress
 task goes on by itself. Tests: `oversize-words.test.ts`, `task-dependencies.test.ts`,
 `oversized-task.test.ts` (composed, restarts), `wrap-up.test.ts`, `kept-work-check.test.ts`,
-`oversize-pause.test.ts` and `apps/ui/test/real-daemon.test.ts`, each in its
+`oversize-pause.test.ts` and `apps/ui/test/real-daemon-sessions.test.ts`, each in its
 "d1109-oversize-pause" describe.
 
 **The figure for kept work (OS-1).** `planEstimateUsdMicro(port, task, kept?)` prices a task
@@ -1534,7 +1539,7 @@ its run was stopped and the session went on.", and the handoff carries `cancelle
 `moved_while_running`. Tests: `task-moved-while-running.test.ts` (the Tasks tab's Cancel through
 the daemon route while the specialist is in its model call; a run that ignores the stop and
 returns `done` after Needs me; a move through the store reaching the run by the watch) and
-`apps/ui/test/real-daemon.test.ts` ("Cancel on the running task"). What the re-check read is recorded as
+`apps/ui/test/real-daemon-sessions.test.ts` ("Cancel on the running task"). What the re-check read is recorded as
 a `session.end_inbox` event (ids, the first stop or pause, whether the session ended on it),
 `handoff.end_inbox` (`read`: id, type, sender and kind `stop` / `pause` / `message` of each,
 never the words; `stopped_by`) and a summary line, "Read before the session-end writes: N
@@ -2059,7 +2064,7 @@ plan, the project stays out of small-project mode and its approved build task is
 1, a long brief's request asks for what it needs; a too-big small plan asked for once more, the
 second plan standing, the first kept when the second fails, no size check after Change the
 plan), `intake.test.ts` (the plan size across a restart), `effort-offset.test.ts` (every call of
-a draft at the effort); the UI side in `apps/ui/test/real-daemon.test.ts` ("a one-line brief's
+a draft at the effort); the UI side in `apps/ui/test/real-daemon-tasks.test.ts` ("a one-line brief's
 work is reviewed by the critic": the coder's run, then the critic's review, before the task is
 done).
 **Change the plan keeps the person's words (design §3.3).** The answered card keeps the change
@@ -2073,7 +2078,7 @@ Try again drafted from the brief alone and the change was lost; only the in-memo
 it. A Reject's Draft a new plan drafts from the brief.
 Tests: `intake.test.ts` ("Change the plan keeps the person's words": the runtime composed twice
 on one home, the change answered and the daemon closed before the draft; Try again's call
-carries the words), `apps/ui/test/real-daemon.test.ts` ("the plan card": a failing re-draft,
+carries the words), `apps/ui/test/real-daemon-tasks.test.ts` ("the plan card": a failing re-draft,
 its reason in words and Try again with the words; a second change keeps the first).
 Tests: `intake.test.ts` (U-046: drafting, failed with the error, Retry drafting again and the plan reaching the Inbox, a second Retry calling nothing, the refusal without a provider). Requirement: A.2. Reviewed 2026-10-25
 (`docs/status/reviews/w2-a2-intake.md`; the ADR 0055 amendment of that date).
@@ -2197,7 +2202,7 @@ answer), `go-ahead-without.test.ts` (the composed daemon, the live L-3 case: Go 
 pressed while the session runs another task, the chart's next run in that session told so, its
 second `ask_person` refused, one card; after a restart the refusal holds),
 `task-actions.test.ts` (the Tasks tab's Go ahead without said once in the brief),
-`apps/ui/test/inbox.test.tsx` and `real-daemon.test.ts`. Requirement: J.3.
+`apps/ui/test/inbox.test.tsx` and `real-daemon-*.test.ts`. Requirement: J.3.
 
 **Reasons on plan and milestone changes (spec B.5).** Every change to a plan, task or
 milestone is versioned with author and reason, and the store enforces it: `TaskRepo.transition`
@@ -2350,7 +2355,7 @@ a runnable specialist is known), which shows "of CHF x budget" or "no budget; ea
 at CHF y (the coder's limit)" (polish-words, later #74: the specialist as the session log names
 it, `specialistName`; none for Agent's choice). Tests: `task-budget-cap.test.ts` (past the estimate within the
 budget, no budget, the budget reached mid-run, a spent budget, the session's own stop),
-`real-daemon.test.ts` and `tasks.test.tsx` in `apps/ui`.
+`real-daemon-*.test.ts` and `tasks.test.tsx` in `apps/ui`.
 
 d1116-budget-all (the owner's answer of 2026-11-16, "yes it should count critics reviews, and
 fixes."; ADR 0112's amendment of that date): `actual_cost_usd_micro` is the task's one figure,
@@ -2397,7 +2402,7 @@ UI offers Answer, Edit and Cancel). `budgetStopTitle` names the limit from `Budg
 ('"X" stopped at this month's cap of CHF 150.00'). Tests:
 `continuity-budget.test.ts` (one card, the result, the Tasks tab and the Inbox agree, CHF only,
 the card across a restart, Continue runs the task to done), `task-budget-cap.test.ts`,
-the phase 1 gate, `inbox.test.tsx` and `real-daemon.test.ts` ("continuity") in `apps/ui`.
+the phase 1 gate, `inbox.test.tsx` and `real-daemon-tasks.test.ts` ("continuity") in `apps/ui`.
 
 **A budget stop is a clean pause ([ADR 0112](../decisions/0112-a-budget-stop-is-a-clean-pause.md),
 budget-stop; the owner's decision of 2026-11-02).**
@@ -2666,7 +2671,7 @@ budget-stop; the owner's decision of 2026-11-02).**
   the month's cap named by the run, the card, the task and the session: its badge, result, log,
   Update and notification), `session-status-words.test.ts` (the outer limits' stop reasons and
   words), `notifications-channels.test.ts` (the budget stop at an outer limit),
-  `task-budget-cap.test.ts`, and `real-daemon.test.ts` ("a budget stop is a clean pause", "a
+  `task-budget-cap.test.ts`, and `real-daemon-budgets.test.ts` ("a budget stop is a clean pause", "a
   session ended at this month's cap names it") in `apps/ui`.
 
 d1109-oversize-pause (run C) adds to this pause: the wrap-up's words say what a good wrap-up leaves (`wrapUpText`, `WRAP_UP_BRIEF_LINE`), the kept work is fingerprinted and checked by the project's own checks in the task's sandbox (`{ kept }` on the Run row, `loop/kept-work-check.ts`), a pause at the specialist's limit per run with progress goes on at once in the session (`session.task_continues`), and a pause that got no further asks the person and is never made ready by itself (`no_progress`): see "The larger task in its turn, and the pause that keeps, checks and goes on" above.
@@ -2773,7 +2778,7 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   task there only when its last work run paused and that run's session has a `task.files` event
   for it with files (`runLeftFiles`): a run paused before it wrote anything holds nothing, and
   the line would have promised a set-aside that never comes (the review of polish-words; test:
-  `real-daemon.test.ts` "Cancel on a ready task holding its work so far"). W15-56 (wave 15 run
+  `real-daemon-tasks.test.ts` "Cancel on a ready task holding its work so far"). W15-56 (wave 15 run
   B): the same check (`taskHeldWork`, exported from `task-display.ts`) covers a task paused at its
   budget (`needs_human` with its card), on its last work run whatever its outcome (a review that
   waits for room keeps a finished run's files): only with `heldWork` does its row send
@@ -2783,7 +2788,7 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   its row, drawer and dialog. The UI's `cancelWorkLine` guesses the paused line from the card only
   for a row without the daemon's `display`. The chat's read-back (`moveAsk` through
   `commands/task.ts` `cancelWorkFor`) still reads the open card only (run B left `task.ts` to run
-  C). Tests: `real-daemon.test.ts` and `test/w15-words.test.ts`, "w15-words, wave 15 run B".
+  C). Tests: `real-daemon-core.test.ts` and `test/w15-words.test.ts`, "w15-words, wave 15 run B".
 - *Settings.* `push_unfinished_work` (`session/push-unfinished.ts`, `pushUnfinishedOf`): the
   project row "Push unfinished work to GitHub" in `settingsView` for a project on a host
   repository; compose passes it to `PrTaskExecutor` as `pushUnfinishedFor`.
@@ -2791,8 +2796,8 @@ amended 2026-11-08; the owner's decision of 2026-11-02).**
   card, across a restart, Continue starts a session of the named amount whose brief starts where
   the run stopped, Cancel names the stuck task), `continuity-budget.test.ts` (the task's budget,
   Continue, `continueUsdMicro`), `budget-pause.test.ts` (the month's card: no Continue, a Settings
-  link, the wake), `real-daemon.test.ts` ("a paused task keeps its work and continues from it")
-  and `inbox.test.tsx` in `apps/ui`, and scenario 5 (`tests/e2e`).
+  link, the wake), `real-daemon-budgets.test.ts` ("a paused task keeps its work and continues from
+  it") and `inbox.test.tsx` in `apps/ui`, and scenario 5 (`tests/e2e`).
 
 d1109-oversize-pause (run C): a pause at a session's budget, or at the specialist's limit per run as the session's last pause, with progress is also taken by the next session's start in its turn (`continuableTasks`, `closeByStart`: the card is withdrawn as `went_on_at_start`); Continue at the session's budget asks for what the estimate left needs (`continueUsdMicro`'s floor); the next brief adds the next step first, the checks on the kept work (quoted as data) and, after a pause without progress, "try another way"; Continue's note reaches it as a task note.
 
@@ -2813,10 +2818,10 @@ puts it back on Undo of the cancel, also after a restart (the ref is in the fold
 Tests: `continuity-cancel.test.ts` (Cancel on the Tasks tab while it runs: the files out, the
 next task's listing without them, no review, the log line; Undo after a restart; a cancel from
 the commands while the critic reviews: no review row, no critic's call, the files out),
-`tasks.test.tsx` (the Cancel dialog says it) and `real-daemon.test.ts` in `apps/ui`.
+`tasks.test.tsx` (the Cancel dialog says it) and `real-daemon-*.test.ts` in `apps/ui`.
 
 The review of the fix found three holes, closed so (`continuity-cancel.test.ts`, the cases after
-the first two describes, and their `real-daemon.test.ts` and `tasks.test.tsx` siblings):
+the first two describes, and their `real-daemon-*.test.ts` and `tasks.test.tsx` siblings):
 - **Only a live run or review is set aside, and only then does the cancel say so.** The
   commands' `stopTask` port answers whether `KillSwitch.stopTask` stopped something
   (`stoppedRuns > 0`); `moveSentence` gets `work` only then. The runner sets aside only when the
@@ -2847,7 +2852,7 @@ the first two describes, and their `real-daemon.test.ts` and `tasks.test.tsx` si
   own run gets the review's signal (`CriticService`, `critic.md`). Before, a Cancel about
   0.1 s into the review (while the page was opened) stopped the review's controller, but the
   critic's run started afterwards on no signal and ran on to an accept, spending CHF 0.03,
-  and the files left the folder only once that review ended (`real-daemon.test.ts`, "Cancel
+  and the files left the folder only once that review ended (`real-daemon-sessions.test.ts`, "Cancel
   in the first moment of 'Being reviewed'").
 - **Stop now, Stop all or Quit during the review put the task back to Ready.** The critic's
   stopped review throws `killed` (no Review row); with the session's own controller aborted
@@ -2889,7 +2894,7 @@ Try again moves the task to ready without counting a retry (nothing ran) and ask
 "Needs your decision: it could not run" (`cardKindOf` → `cannot_run`; Answer, Edit, Cancel; no
 Resume). Tests: `continuity-cannot-run.test.ts` (one card, the result, the Tasks tab and the
 Inbox agree, no tool names, across a restart, Try again files one new card, Cancel task, a
-person task keeps its one questions card), `inbox.test.tsx` and `real-daemon.test.ts` in
+person task keeps its one questions card), `inbox.test.tsx` and `real-daemon-*.test.ts` in
 `apps/ui`.
 
 **The Run row.** `LoopTaskExecutor` inserts the task's Run row as `running` before the driver
@@ -3264,7 +3269,7 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   before each try (a retry, Try again and Redo replace them; before, phase E C-20, every
   review's 30-60 KB per screenshot stayed for good). A project cannot be deleted, so its
   evidence lives as long as its tasks; uninstall treats `<data>` as the person's data. Test:
-  `apps/ui/test/real-daemon.test.ts` (a review sent back and tried again leaves one folder;
+  `apps/ui/test/real-daemon-tasks.test.ts` (a review sent back and tried again leaves one folder;
   the drawer's screenshot is served and the first try's is 404).
   A full review's request carries `fullReview` (compose passes `requireBrowserSandbox`: the page
   is opened only in a Chromium whose own sandbox starts, ADR 0110).
@@ -3489,8 +3494,8 @@ the coder's or the critic's. It is not a `task.started` because nothing ends it:
 `currentFromLog` read the last `task.started` without a `task.finished` after it as the task in
 flight, so a first version that wrote one said the reviewed task still ran after its verdict, until
 the next task started or the session ended (fixup-w15-words). Tests: `budget-pause.test.ts` and
-`real-daemon.test.ts` 'w15-words, wave 15 run B' hold the session's last status change after the
-verdict and read the session view, the project's line, the chat block and `currentFromLog` (no
+`real-daemon-core.test.ts` 'w15-words, wave 15 run B' hold the session's last status change after
+the verdict and read the session view, the project's line, the chat block and `currentFromLog` (no
 task in flight). The critic's diff of
 a project's folder whose session end committed the work is the task's files since its last
 "Workspace before ..." snapshot (`GitDiffPort.diffFor(..., { taskFiles })`; the snapshot is
@@ -3538,7 +3543,7 @@ task's being Try again / Mark done anyway / Cancel task) carries `waitsFor: "ans
 asks questions) or `"decision"`, and its log line says what the
 person can do: "Session review: the work waits for your answers (grade 70, 2 findings)." (L3-run-8,
 live check 3: it read "sent back for changes" though nothing was; `event-lines.test.ts` and
-`real-daemon.test.ts`, "l3-money-engine, run L3"). Lesson proposals (repeat findings) are recorded in critic memory through the
+`real-daemon-budgets.test.ts`, "l3-money-engine, run L3"). Lesson proposals (repeat findings) are recorded in critic memory through the
 memory port. Events: `critic.review_resumed` (the review-only pass, W15B-14),
 `critic.review_started` (said once the review runs: at its first model call the limits allowed,
 through `TaskReviewRequest.onStarted`, which the critic port fires on the critic run's first
@@ -3702,7 +3707,7 @@ waits on you" while 4 tasks waited on it).
   offering Answer and Cancel; before, it read as a retry card and its Try again withdrew the
   sign-off and ran the accepted work again.
 
-Tests: `apps/ui/test/real-daemon.test.ts` ("a task that fails gets one card, and answering it
+Tests: `apps/ui/test/real-daemon-tasks.test.ts` ("a task that fails gets one card, and answering it
 resumes work": one card after the in-session retries, its title, the specialist's words, what
 waits, each option's consequence line, "failed N times" equal to the task's work runs; Try
 again with a note starts a session; Mark done anyway
@@ -3856,8 +3861,8 @@ replaces it, and it is removed (`dropPreview`, under the lock, `GitOps.worktreeR
 record) when its pull request is merged (`merge.onMerged`), closed (the watcher's
 `onPullRequestState`), or found neither open nor listed by the view's next read (a docs pull
 request merged on GitHub, a close the watcher has not read yet). Tests: `apps/ui/test/
-real-daemon.test.ts` "Open this version on a waiting PR ..." (the lock, main merged in, the row's
-preview, a refused number, removed after a merge and after a close).
+real-daemon-takeout.test.ts` "Open this version on a waiting PR ..." (the lock, main merged in, the
+row's preview, a refused number, removed after a merge and after a close).
 
 **Take this work out (merged-actions, the owner's decision of 2026-11-02, ADR 0113's
 amendment).** `POST /tasks/:id/take-out` (`server.ts`, `RuntimeApp.takeOut`, `TaskTakeOut` in
@@ -3913,11 +3918,12 @@ answer comes in a moment."; `packages/runtime/test/take-out.test.ts`). Tests:
 GitHub: main's tree after merging the take-out equals main's before the merge; a one-commit squash
 and rebase with `sure: false`; a conflict pushes nothing; an unknown shape and a commit not in
 main; the clone removed after), `packages/runtime/test/take-out.test.ts` (the notice's words with a
-": " in the title, through `requestView` and `requestOpened`), `apps/ui/test/real-daemon.test.ts`
-"Take this work out on a merged task of a chain ...", "a pull request squash-merged on GitHub ..."
-and "a take-out and a preview survive a restart" (validation rule 4: the daemon composed twice on
-one home; the rows, the take-out rows with Merge and the preview's folder read back; Merge and a
-merge on GitHub then finish the take-outs and a merge removes the preview).
+": " in the title, through `requestView` and `requestOpened`),
+`apps/ui/test/real-daemon-takeout.test.ts` "Take this work out on a merged task of a chain ...", "a
+pull request squash-merged on GitHub ..." and "a take-out and a preview survive a restart"
+(validation rule 4: the daemon composed twice on one home; the rows, the take-out rows with Merge
+and the preview's folder read back; Merge and a merge on GitHub then finish the take-outs and a
+merge removes the preview).
 
 **The repository offer's words (merged-actions).** `RepoProposals` files
 `${repoOfferQuestion(name)} ${REPO_OFFER_BODY}` as the card's text; `request-words.ts`'s
@@ -3963,27 +3969,29 @@ Update repeats it. A Yes given in the Inbox is stored before the executor sees i
 could not be written (the remote watcher's audit row is written either way). `changeCardOutcome`
 (`request-words.ts`) words both refusals, the recorded one and the executor's `verdict: refused`
 of a chat or voice Yes, with `changeNotAppliedWords` (before: 'You answered "Yes".' and 'Not
-changed: ...'). The Inbox's Done line shows that line without "Done:". Tests: `real-daemon.test.ts`
-"w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" (the Inbox's Yes, and,
-since the fixup of the review, chat's yes through POST /commands/:id/confirm, the same line on the
-answered card and no Update, also after a restart) and the reworded W15-75 case;
-`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px). w8i-redo-minor-b (W8i-wnc-answered, design
-§3.8: a Done line says what happened or what happens next): a Yes the executor applies is recorded
-on its card too (`recordApplied`: `change_card.applied`, the result's past-tense sentence or the
-card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence when it fits
-in 160 characters, else `appliedLine`'s what changed, from and to, from the card's `what`,
-`oldValue` and `newValue`: "Set who merges accepted work for Shop from You press Merge to Merge
-automatically after review."; w8j-plain-words, W8i-mb-applied160: before, merge mode's sentence
+changed: ...'). The Inbox's Done line shows that line without "Done:". Tests:
+`real-daemon-tasks.test.ts` "w8i-words-nc, wave 8: a refused card says once that its Yes was not
+applied" (the Inbox's Yes, and, since the fixup of the review, chat's yes through POST
+/commands/:id/confirm, the same line on the answered card and no Update, also after a restart) and
+the reworded W15-75 case; `apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px). w8i-redo-minor-b
+(W8i-wnc-answered, design §3.8: a Done line says what happened or what happens next): a Yes the
+executor applies is recorded on its card too (`recordApplied`: `change_card.applied`, the result's
+past-tense sentence or the card's own), and `changeCardOutcome` words it as a Yes given in Chat (the
+sentence when it fits in 160 characters, else `appliedLine`'s what changed, from and to, from the
+card's `what`, `oldValue` and `newValue`: "Set who merges accepted work for Shop from You press
+Merge to Merge automatically after review."; w8j-plain-words, W8i-mb-applied160: before, merge
+mode's sentence
 with its effect was cut at 160, "... once the critic…"); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
 answered "yes".' / 'You answered "no".' (the Inbox put "Done: " before them). The fake daemon
 records `applied` from its card's `sentence`. Both sentences, the applied one and a confirm's
 (`verdict: confirmed`, the card's `sentence`), lose the spoken "Undo." they end in for voice
 (`withoutSpokenUndo`; design section 5 rule 6: never "Undo." as text): the stored card and the
 change log keep it, and the Undo is on Changes (review fixup B1: the Done line and the Answered
-list read '... to CHF 3.00. Undo.' with no link). Tests: `real-daemon.test.ts` "w8i-redo-minor-b,
-wave 8: a change card's Yes in the Inbox says what changed" (also after a restart; a second case
-answers a project budget's Yes in the Inbox and confirms a monthly cap on this PC through POST
-/commands/:id/confirm) and its twin in `apps/ui/test/redo-minor-b-w8i.test.tsx`.
+list read '... to CHF 3.00. Undo.' with no link). Tests: `real-daemon-tasks.test.ts`
+"w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed" (also after a
+restart; a second case answers a project budget's Yes in the Inbox and confirms a monthly cap on
+this PC through POST /commands/:id/confirm) and its twin in
+`apps/ui/test/redo-minor-b-w8i.test.tsx`.
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
@@ -4011,7 +4019,7 @@ whose `last_outcome` is `conflict` (the conflict notice, or the merge step's own
 the record's sentence ("#3 conflicts with main in README.md: resolve the conflict on GitHub, or
 redo the task.") as its detail; Home's done line does not count it among the pull requests that
 "wait for you to merge" (W14-5, polish-words: it read "waiting for you to merge", and Merge
-cannot merge it; tests: `real-daemon.test.ts` "a pull request that conflicts reads 'Accepted ·
+cannot merge it; tests: `real-daemon-core.test.ts` "a pull request that conflicts reads 'Accepted ·
 conflicts with <base>'", `polish-words.test.tsx` the same row and drawer). The session result's builder "merges by itself
 later" (`RESULT_LINE_BUILDERS`, `MERGE_WAITS`) says "1 reviewed pull request merges by itself once
 its checks pass." for `checks_pending` and "1 reviewed pull request merges once GitHub answers;
@@ -4256,7 +4264,7 @@ the person's Merge was refused with a second card. The card's **Redo** goes thro
 and the open pull request gets the new work (before, it resumed the conflicting branch and stopped
 at its rebase onto main with a second card in git words). Tests: `dependent-branches-merge.test.ts`
 (the R-conflict cases: resolved on GitHub, gone on main, and the notice's Redo run to its merge)
-and `real-daemon.test.ts` (the leftovers7-merge2 describe). The
+and `real-daemon-merge.test.ts` (the leftovers7-merge2 describe). The
 Overview's row is blocked with the sentence through `pull-requests.ts`' `NO_CLICK`. No GitHub call
 is added: the watcher reads each open pull request every poll already; `sweep` answers true when a
 notice was given or taken back, and compose sends the project event then. `mergePort(merge)` is the runner's merge port:
@@ -4349,7 +4357,7 @@ left open by an earlier version, a rebuild card's Merge after the merge, the mov
 Update-branch counter-case; the fix-up's dependency squash- and rebase-merged before the press, a
 chain of three, a pushed commit with the squash, and a listing from before the watcher's rebuild),
 `l3-merge.test.ts` (words, the cancelled
-rows, the chat facts), `real-daemon.test.ts` "l3-merge, run L3" (through the client, with a
+rows, the chat facts), `real-daemon-merge.test.ts` "l3-merge, run L3" (through the client, with a
 restart; the squash before the press).
 
 **Memory (`MemoryLoop`, spec G, E.5, N.4).** Private memory stays on this PC (spec "never
@@ -4810,7 +4818,7 @@ reads them when it draws the From line. The documents kind and the per-turn doc 
 one `STATUS_DOC_RE` (recall.ts).
 Tests: `chat-recall.test.ts` (composed, every kind, the restart), `recall-rank.test.ts` (the
 golden set), `recall-steps.test.ts`, the record channel's record-005 and record-006, and
-`real-daemon.test.ts` "d1109-chat-recall, run C".
+`real-daemon-tasks.test.ts` "d1109-chat-recall, run C".
 
 **Thinking longer, the waiting line and Stop (d1109-chat-depth, [ADR 0114](../decisions/0114-chat-answers-from-now-looks-up-and-thinks-longer.md)).**
 The owner's words of 2026-11-09: "Chat should also be able to use more effort or a better model,
@@ -4910,7 +4918,7 @@ signal, the explicit pass's exact request, the ask line and Go ahead, the gate's
 card listed in full, the first-credential rule, the cap line, the byte-identical fast request,
 Go ahead after composing again, no daily sum, the wrap-up heard once and the ledger, the
 medians, the failed reply, caching with the prompt-cache stand-in, the exact role prompt),
-`chat-depth-words.test.ts`, `conversation.test.ts` (the timeout reply), `real-daemon.test.ts`
+`chat-depth-words.test.ts`, `conversation.test.ts` (the timeout reply), `real-daemon-tasks.test.ts`
 "d1109-chat-depth, run C" (the claim guard's reset frame, no Think it through under a change);
 the fixup's `chat-depth.test.ts` blocks "a failed task's card listed in full", "the claim guard's
 step resets the live text", "Think it through never under a change", the yes after a newer ask
@@ -5005,7 +5013,7 @@ chat-depth-words.test.ts (L4-creds-4 table, changed for this design). The phone'
 provider). Every refusal for want of a model credential (a session start, the handover job,
 voice, the remote chat without an agent, the intake's `INTAKE_NEEDS_A_MODEL`) carries
 `NO_MODEL_CREDENTIAL`, which names the setup assistant and never `fr setup`. Tests:
-`chat-without-model.test.ts`; `apps/ui/test/chat.test.tsx` and `real-daemon.test.ts`.
+`chat-without-model.test.ts`; `apps/ui/test/chat.test.tsx` and `real-daemon-tasks.test.ts`.
 
 The fast channel for text and voice (spec O, J, Q): Haiku at low effort, a stable cached
 system prompt (project summaries) and a volatile first message (time, active project, unread
@@ -5143,8 +5151,9 @@ in one project cancelled a task in another. Now:
   say the same (`CHAT_RETRIEVAL_RULES`' Settings part; `conversation-agent.md` 1.2.2: a widening
   is asked by calling its command, no yes is claimed without "Needs confirmation" in the turn,
   "The app did: …" is what a turn changed). Tests: `conversation-memory.test.ts` "l3-chat-claims,
-  run L3" and "l3-chat-claims, run L3: what the turn did", `real-daemon.test.ts` "l3-chat-claims,
-  run L3" (the reply agrees with its own card and with the change it made, through POST /chat).
+  run L3" and "l3-chat-claims, run L3: what the turn did", `real-daemon-tasks.test.ts`
+  "l3-chat-claims, run L3" (the reply agrees with its own card and with the change it made, through
+  POST /chat).
 - **Chat's own questions and the app's own lines** (l4-chat-answers, run L4, 2026-11-22; live
   check 4's L4-chat-102, L4-selftasks-118, L4-chat-112). The guard has two more kinds
   (`claimsOf`, one per kind, judged in the order asked, changed, absent, asks): **asks**, a yes
@@ -5179,7 +5188,7 @@ in one project cancelled a task in another. Now:
   (`CHAT_RETRIEVAL_RULES`: only the app writes its two lines; `CHAT_PLAN_RULES`' "# How to write":
   never name a tool, never narrate tool calls or refusals, never ask for a yes in words;
   `conversation-agent.md` 1.5.1). Tests: `conversation-memory.test.ts` "l4-chat-answers, run L4",
-  `real-daemon.test.ts` "l4-chat-answers, run L4", `chat.test.tsx` "l4-chat-answers, run L4".
+  `real-daemon-tasks.test.ts` "l4-chat-answers, run L4", `chat.test.tsx` "l4-chat-answers, run L4".
 - **Look it up, never say it is missing** (l4-chat-answers, run L4, 2026-11-22; live check 4's
   L4-chat-101: "There is no README task" for a task renamed since, "I haven't searched the records
   yet. Should I look …?", LC-C10 3 of 12 with a date). The **absent** kind: a reply that says a
@@ -5203,7 +5212,8 @@ in one project cancelled a task in another. Now:
   "How you answer"). Not built (the area's cut line): code running recall itself when the model
   still makes no lookup after the nudge. The bench stand-in's `FORERUNNER_BENCH_CHAT_NOLOOK=1`
   plays the fast model that answers without looking. Tests: `chat-recall.test.ts`
-  "l4-chat-answers, run L4", `real-daemon.test.ts` "l4-chat-answers, run L4" (the stand-in's mode).
+  "l4-chat-answers, run L4", `real-daemon-tasks.test.ts` "l4-chat-answers, run L4" (the stand-in's
+  mode).
 - **The context** (`src/conversation/project-facts.ts`, in the volatile part): `# Tasks of
   <project>` (every task in run order, at most `CONTEXT_TASKS_MAX` by name, each with its status
   in the person's words from `taskDisplay`, what it waits for, the reason it failed or stopped,
@@ -5282,7 +5292,7 @@ after one is read back" below). The system prompt
   failed "The Quote page project has no tasks yet… I can add tasks…". There is no command to
   retry the plan from chat; Try again is the project page's button (`POST
   /projects/:id/intake/retry`). Tests: `chat-plan-state.test.ts`; the real daemon with the
-  stand-in in `apps/ui/test/real-daemon.test.ts` ("planning failed: a chat turn ...").
+  stand-in in `apps/ui/test/real-daemon-tasks.test.ts` ("planning failed: a chat turn ...").
 - **Mentioned means named.** A card counts as mentioned in the conversation only when the reply
   named it (`replyNames`: its task's title or its subject whole, or two telling words of one);
   before, every listed card was marked after any completed turn.
@@ -5335,7 +5345,7 @@ after one is read back" below). The system prompt
   agent's answer, else the person's line; never a notice, a command's sentence or a read-back).
 Tests: `conversation-memory.test.ts`, `conversation.test.ts`,
 `conversation-open-requests.test.ts`, `closeout-conversation.test.ts`; the route in
-`apps/ui/test/real-daemon.test.ts` (across a restart).
+`apps/ui/test/real-daemon-*.test.ts` (across a restart).
 
 **Chat replies cut off at max_tokens, and thinking on a chat turn.** The real-audio voice run
 of 2026-10-26 (Haiku 5.5, effort low, a spoken turn) had a reply cut off mid-sentence ("...one
@@ -5465,10 +5475,10 @@ a step or ends. `POST /chat` and `/chat/stream` say what a turn changed to the s
 /commands/execute` does (`heardChat`: `project.changed` for each change's project,
 `inbox.changed` for a card waiting for a yes), so the Overview's line follows a change made in
 Talk without a reload. Tests: `conversation-memory.test.ts` ("w15-chat, wave 15": the
-definition, the system rules and the `# Now` line the model receives) and `real-daemon.test.ts`
-("w15-chat, wave 15": a chat model that fills `value` only from what the definition documents,
-and records a lesson otherwise, as the live model did: the narrowing acts at once with no card,
-the widening asks Yes/No, and the project card's `researchReads` follows each).
+definition, the system rules and the `# Now` line the model receives) and
+`real-daemon-tasks.test.ts` ("w15-chat, wave 15": a chat model that fills `value` only from what the
+definition documents, and records a lesson otherwise, as the live model did: the narrowing acts at
+once with no card, the widening asks Yes/No, and the project card's `researchReads` follows each).
 
 **During a live session (spec O.9, ADR 0078).** Once the deterministic paths have had their
 turn (a yes or no to a pending card, "undo", a parsed command, a parser question, text carrying
@@ -5698,7 +5708,7 @@ minutes says "Its card closed after 10 minutes without your yes", any other "Its
 be opened again after Forerunner restarted", each with the card's values). A chat or voice
 read-back is never left to it: it is armed again even when its request no longer plans, and its
 Yes then says what changed (fixup-l4-selftasks-chat; the owner, 2026-11-17: every chat read-back
-waits until the person answers it). Tested by real-daemon.test.ts 'l4-selftasks-chat, run L4'
+waits until the person answers it). Tested by real-daemon-tasks.test.ts 'l4-selftasks-chat, run L4'
 (two composes on one home, the orphan sweep run in the daemon's order). One daemon per
 human holds pending cards; a second daemon of the same human on one shared store would
 expire the first one's cards at its start (Known issues). Tests:
@@ -6214,7 +6224,7 @@ queries (`?limit=`, `?afterSeq=`) go through one validator, `intQuery`, as the s
 carrying the driver's text. An answer an open structured card cannot act on (U-034,
 `assertAnswerAccepted`, `reason: "not_an_option"`) is a 400 as well, its message listing the
 options, the request untouched (`answer-options-daemon.test.ts`; the UI's
-`real-daemon.test.ts` and `inbox.test.tsx` see it under the card). On a shared state the daemon acts as its own human only (ADR 0041
+`real-daemon-core.test.ts` and `inbox.test.tsx` see it under the card). On a shared state the daemon acts as its own human only (ADR 0041
 item 4, the way the state service forces a device's own human): `GET /inbox?humanId=` naming
 another human, `POST /requests/:id/answer` on a request whose `human_id` is another human's,
 and `POST /messages/:id/read` on a message whose addressee (its human, or the owner of the
@@ -6254,7 +6264,7 @@ not start (`not_found`) until it names the new name or the agent's id, and a run
 its commits with the name it started with until it restarts. Tests:
 `agent-rename-route.test.ts` (rename, `/me`, `/agents`, the stored version and author, the audit
 rows, `agent.changed`; 403 and 404; the refusals; a restart with the old
-`FORERUNNER_AGENT_NAME` keeps the agent and the name) and the UI's `real-daemon.test.ts`.
+`FORERUNNER_AGENT_NAME` keeps the agent and the name) and the UI's `real-daemon-*.test.ts`.
 
 Beyond the route table of ADR 0011 the daemon serves `GET /projects/:id/peers` (the peer feed,
 `PeerFeedView`), `GET /projects/:id/decisions` (the decision log, `DecisionView[]`), the core
@@ -7096,8 +7106,8 @@ also carries `estimateUsdMicro`, the figure the Start dialog will show for the t
 writes: `planEstimateUsdMicro` over the learned estimates, the plan shaped as the apply shapes
 it, 0 for the person's questions, while the task itself keeps the plan's bounded guess as its
 `est_cost_usd_micro`; the leftovers of wave 7: the card showed the guess while the Start dialog
-showed it times the learned ratio; `real-daemon.test.ts` "the plan card's figure is the Start
-dialog's"), New task and Settings
+showed it times the learned ratio; `real-daemon-start-check.test.ts` "the plan card's figure is the
+Start dialog's"), New task and Settings
 show (`choiceLine`: "Runs on your API key: it reads web pages here but cannot search, so it reads
 known addresses." (within 100 characters, P7-15, polish-words) when the key's search is off, "Runs on your API key: only it can read web
 pages here.", "Runs on your API key: only it can ask you questions while it works here.", "On your
@@ -7109,8 +7119,8 @@ key; a coder on a project with dependencies stays on the subscription by default
 will not run there", and on the key with `code_commands: api_key`; the science-evaluator on a
 subscription alone reads pages there through Forerunner's reader; the table equals
 `capabilitiesOf`), the research cases in `subscription-path.test.ts` (research follows the order to
-the subscription), and the chooser block of `apps/ui/test/real-daemon.test.ts`. The intake (the
-plan writer) is told to plan no web work only when the install has no page reader
+the subscription), and the chooser block of `apps/ui/test/real-daemon-tasks.test.ts`. The intake
+(the plan writer) is told to plan no web work only when the install has no page reader
 (`IntakeDeps.webSpecialists`, composed as `webFetchOn`; `NO_WEB_RULE`), and is told an
 "Only these websites" list (`onlyWebsitesLines` in the planning request: plan no research that
 needs another website; a list with nothing usable on it, which R-failopen reads as no website,
@@ -7144,7 +7154,7 @@ Tests: `research-web.test.ts` (the researcher and the science-evaluator keep the
 loop driver, the page read through the real tool from a loopback fixture through the loopback
 seam, the loopback refused in words without it even with `127.0.0.1` on the old site list, the
 brief's lines, the sources and the Run row's artifact, the step line, one tool name),
-`apps/ui/test/real-daemon.test.ts` ("research on an API key reads the web": the daemon with the
+`apps/ui/test/real-daemon-core.test.ts` ("research on an API key reads the web": the daemon with the
 bench's stand-in, a researcher task writing `docs/research.md` from the page, the critic shown the
 page, a refused page in the log and the file).
 
@@ -7184,9 +7194,9 @@ variable, `config.json` or a setting. Tests: `web-access.test.ts` (the clean-up,
 keys, the browser's block list, `domainCovered` unchanged, the server search's lists, narrowing
 and widening, the seam's modes, 127.0.0.1 refused without it whatever the environment, the proxy
 row, a restart and an undo), `apps/ui/test/web-access.test.tsx` (the row, the dialog's clean-up,
-narrowing at once, widening a yes, the Overview line), `apps/ui/test/real-daemon.test.ts` (PUT's
-block list moved and enforced, `settings.set` changing the next page read with the rule named,
-the project card's line, "Only these websites" reaching the planner).
+narrowing at once, widening a yes, the Overview line), `apps/ui/test/real-daemon-tasks.test.ts`
+(PUT's block list moved and enforced, `settings.set` changing the next page read with the rule
+named, the project card's line, "Only these websites" reaching the planner).
 
 **The subscription's reader ('sites').** On the Agent SDK path `specialistSpecFrom`'s
 `pageReader` maps an entry's `cc:WebFetch` to `web_fetch` (without the reader the entry gets
@@ -7593,7 +7603,10 @@ The module and the panel are in extensions.md "Skills". What the runtime does wi
   `admit`'s two sentences around a name that passes the name rule, else nothing).
 - **Runner** (`session/runner.ts`): the session token's `allowedSkills` is every skill on in the
   project for any agent (`sessionSkills`); a skill switched on later waits for the next session
-  (`skillAfterSessionLine`). A step that called `use_skill` successfully becomes a
+  (`skillAfterSessionLine`). The daemon's starts pass the read as `readSkills` (compose's
+  `sessionSkillRead`), and the run reads it once, after its row is written and its stop
+  registered, before the token naming them is issued (sk-stopfix, ADR 0124 amendment
+  2026-12-06; see "Stop while a session prepares" below). A step that called `use_skill` successfully becomes a
   `task.skill_read` line ("Read the release-notes skill.", or a file of it; `skillReadOf` reads
   `{name, file?}`). A refused read becomes a `task.skill_note` line, written from
   `refusedSkill` (`skillRefusedLine`: "release-notes was switched off while this task ran, so
@@ -7700,8 +7713,9 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
   the resolver's `declared`), `test/plan-skills-composed.test.ts` (an on-disk store composed
   twice: the stored lists through `POST /projects/:id/plan`, a person's and chat's task null, the
   drawer, the plan card's figures, a skill switched off since dropped with its log line), and
-  `apps/ui/test/real-daemon.test.ts` "skills-agents, SK: the project manager names each task's
-  skills" (the bench stand-in names them; the card, the drawer, the briefs and the Run records).
+  `apps/ui/test/real-daemon-skills.test.ts` "skills-agents, SK: the project manager names each
+  task's skills" (the bench stand-in names them; the card, the drawer, the briefs and the Run
+  records).
 
 ### Small fixes in the daemon (U-077)
 
@@ -7772,7 +7786,7 @@ dependency base that could not be built, a folder hold) reads '"X" could not run
 sentence> (Inbox).', as its cannot-run card says, and a task only the person can do (U-022, the
 executor's "Waiting for your answers in the Inbox ...") reads '"X" waits for your answers
 (Inbox).' (fixup-w15-words; before: 'could not run: Waiting for your answers ...'). Only the
-summary decides (`ASKED_YOU`, `PERSON_TASK_WAITS`): `real-daemon.test.ts` 'w15-words, wave 15
+summary decides (`ASKED_YOU`, `PERSON_TASK_WAITS`): `real-daemon-core.test.ts` 'w15-words, wave 15
 run B' runs a specialist that asks and reads its line, so a change to the executor's sentence
 fails there.
 A reviewed run's own line is a detail when it could not do the work or is a retry; the critic's
@@ -7789,7 +7803,7 @@ the review's first finding by severity (`blockingFindingOf` in the runner), and 
 sent "X" back: <that finding>. Trying again.'; an event written before uses the summary without
 its own "Sent back:" (live check 2: "back: Sent back: …", and a model summary that starts with
 what passed). The four-attempt task now reads in six lines (`session-log-person.test.ts`, and
-the role-played failing task in `apps/ui/test/real-daemon.test.ts`).
+the role-played failing task in `apps/ui/test/real-daemon-core.test.ts`).
 
 A person line comes from `personLine` (`daemon/event-lines.ts`): one line, the task's title in
 quotes (`task.finished`, `critic.verdict`, `critic.review_failed` and `task.blocked_by_findings`
@@ -7973,7 +7987,7 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   that has moved on since, 'Since then: "X" is done: accepted without review.', at most three
   then "and N more"; `blockedTaskIds` and `sinceLines` in `project-status.ts`; the summary stays
   the record of the session's end). The UI fake computes them with the same functions. Tests: `test/project-status.test.ts`, and the real-daemon case
-  "project status sentence" in `apps/ui/test/real-daemon.test.ts`.
+  "project status sentence" in `apps/ui/test/real-daemon-core.test.ts`.
 - `/me` names the provider in force (`provider`, null without a model): the shell's "Claude is
   not connected" bar reads it.
 - `SessionView.statusText` of a session that completed with tasks waiting for the person
@@ -7984,7 +7998,7 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   `test/session-status-words.test.ts`). A task it left paused at a budget (`handoff.paused`) is
   said as paused, as the log's end line says it: "Ended: 2 paused", "Ended: 1 task needs you, 2
   paused" (W15B-10; `stillBlocked` and `blockedOfHandoff` return `{ needYou, paused }`; before,
-  "Ended: 3 tasks need you" beside "Session over: 3 paused."; test `real-daemon.test.ts`
+  "Ended: 3 tasks need you" beside "Session over: 3 paused."; test `real-daemon-core.test.ts`
   "w15-words, wave 15 run B", across a restart).
 
 ### The project's files (design §3.10; `daemon/docs-routes.ts`)
@@ -8080,7 +8094,7 @@ default branch as the host has it after every merge, not only at a session's end
   stopped because of a CRLF restore made before the fix stays stopped until the person puts the
   file back once more, now as committed. Tests: `loop-docs.test.ts` "the copy's own git config
   says core.autocrlf=false" (a copy cloned before the fix, a CRLF-only edit, the person's git
-  with Git for Windows' default, a restart), `real-daemon.test.ts` R-copystuck (the person's
+  with Git for Windows' default, a restart), `real-daemon-takeout.test.ts` R-copystuck (the person's
   `checkout --` with that default) and "Open this version" (the same in the preview folder).
 - `GET /projects/:id/files` gains `copy` (`ProjectDocs.copyView`: `updatedAt`, `localOnly {
   folder, line }`, null for a project without a repository; read from the record, no git): the
@@ -8094,7 +8108,7 @@ default branch as the host has it after every merge, not only at a session's end
   it tries again at the next merge."), absent otherwise; the Files tab then says "This
   computer's copy of <repo> has not followed merges since 14:05." and the line, never "As merged",
   and leaves out its pull requests' line (W14-5, polish-words: it made three sentences). Tests:
-  `loop-docs.test.ts` "a copy that cannot follow a merge says why", `real-daemon.test.ts` and
+  `loop-docs.test.ts` "a copy that cannot follow a merge says why", `real-daemon-merge.test.ts` and
   `project-overview.test.tsx` (R-copystuck).
 
 **Local only around a run** (`@forerunner/capabilities` `local-only.ts`, capabilities.md):
@@ -8155,7 +8169,7 @@ page's "Tasks in this session" and of a planning call's row is written in
   stand-in; "so far" while it works; w8i-words-nc, W8e-left-73, 2026-12-03: "" for a session
   that spent nothing, so its row names no amount, and recall's session lines read "It spent
   nothing." in place of "It cost CHF 0.00.", `recall.ts` `costWords`; tests
-  `real-daemon.test.ts` "w8i-words-nc, wave 8: a session that spent nothing",
+  `real-daemon-sessions.test.ts` "w8i-words-nc, wave 8: a session that spent nothing",
   `chat-recall.test.ts` "w8i-words-nc, wave 8: recall of a session that spent nothing"),
   `startedByWords` (`plan.startedBy` first, then the
   trigger of older rows; nothing for `manual`, `message` and `budget_reset`; the words for
@@ -8291,7 +8305,7 @@ no store, git host or file system, so the UI's fake daemon imports it).
   reads both names (`isDocsBranch`, `isProjectDocsPr`, the take-over Undo's `DOCS_BRANCH`, and
   `pull-requests.ts` `docsTitle`, so the Overview lists a scaffold on `fr/docs-scaffold-<name>`
   as "The project's standard docs", never as the plan's docs: merge of run L4e, test
-  `apps/ui/test/real-daemon.test.ts` "merge L4e"). The
+  `apps/ui/test/real-daemon-repository.test.ts` "merge L4e"). The
   intake's branch (`intakeBranchFor`: free, or this project's by its pull request's mark or its
   marker file, else the whole id's form) starts from the default branch and, when GitHub kept it
   from an earlier, closed pull request, is pushed with a lease (before: refused as not a
@@ -8518,10 +8532,10 @@ Only the person starts a session; everything else prepares work. The pieces:
   with `continues` goes on with an ended session's budget left: its cap less its spend, less what
   a session that already went on with it took (`plan.startedBy.continues`: its spend, or its whole
   cap while it works), so a second Continue of one session never has all of it again (the review
-  of run L4g; `real-daemon.test.ts` "l4-starts-sessions, run L4" L4-money-207). The words of a wait
-  (`credential-wait.ts`, `afterWaitClause(goesOn)`): "; then your session goes on." or "; then it
-  runs at your next Start."; when the person's quiet hours hold a continuation past the reset,
-  every sentence names their end (`continuationGoesOnAt`/`goesOnAtWords` over
+  of run L4g; `real-daemon-sessions.test.ts` "l4-starts-sessions, run L4" L4-money-207). The words
+  of a wait (`credential-wait.ts`, `afterWaitClause(goesOn)`): "; then your session goes on." or ";
+  then it runs at your next Start."; when the person's quiet hours hold a continuation past the
+  reset, every sentence names their end (`continuationGoesOnAt`/`goesOnAtWords` over
   `notifications/prefs.ts`'s `quietHoursEndAt`: the runner's end sentence and the review's stop
   line, the executor's `waitWords`, `waitRowWords`'s `goesOnAt` for the rows and the status,
   compose's `goesOnAtOf` for the Start check): "Waits until 17:00 (after your quiet hours); then
@@ -8585,7 +8599,8 @@ sentences from it); `daemon/run-indicator.ts` reads the store and re-exports the
   (`runCalibration` registers it with the kill switch; `running.stopCalibration`).
 - **The words** (`runText`, at most 80 characters, titles shortened by `runFit`): 'Quote page ·
   the coder works on "Style the page"', '... · the critic checks "X"', '... · picks the next
-  task', '... · plans the session', '... · wraps up "X" at its budget', '... · stops after "X"',
+  task', '... · plans the session' ('... · reads the project's skills' while the run's skills
+  read runs, sk-stopfix), '... · wraps up "X" at its budget', '... · stops after "X"',
   "· then Garden site" for a person's start that waits behind it, and for a person's session
   that ended to wait for its Claude credential with its continuation kept (`waitingContinuations`
   from `limits.waiting[].kept`, d1109-starts-engine S-10): "Quote page · waiting until 15:40,
@@ -8701,7 +8716,7 @@ and fixes it as the autonomy level allows. The pieces:
   one): when its change log row exists (`changeOfCard`: the person's `ui` row in the card's
   project since `applying_at`, whose commands are the card's calls in order) the card is marked
   `applied` with that row; otherwise its changes are checked and applied now, once. It never
-  stays at "Making the changes…". Tests: real-daemon.test.ts "l4-chat-carried, run L4" (both
+  stays at "Making the changes…". Tests: real-daemon-tasks.test.ts "l4-chat-carried, run L4" (both
   crash points, composed again on one home, read from `GET /inbox` and `GET /changes`).
 - **What the person reads**: the check's line in the session log (`session.task_checked`:
   'Checked the task list after "Create the page": no change (CHF 0.03).'), each change's
@@ -8828,7 +8843,8 @@ hiding what it left out. What changed, item by item:
   when one is gone after it (a yes, a no, a Yes refused because what it named changed), send
   `inbox.changed` and the card's project's `project.changed` (`heardChat`). Before, the open page
   kept "Waiting for you: 1 change to confirm" and the Inbox badge until a reload. Test:
-  real-daemon.test.ts "a chat No, and a Yes refused because the task changed, tell the screens".
+  real-daemon-tasks.test.ts "a chat No, and a Yes refused because the task changed, tell the
+  screens".
 - **Specialists and plans in the person's words** (L4-selftasks-111): the fence's reasons name a
   specialist through `saidByName` ("the writer", "the deployment specialist", never
   "writer-marketing" or "ops-deploy"); "the plan you approved has no task for the writer" only
@@ -8890,7 +8906,7 @@ hiding what it left out. What changed, item by item:
   decision record) as data; see critic.md.
 
 Tests: `session-task-list.test.ts` and `chat-fix-tasks.test.ts` (describes "l4-selftasks-check,
-run L4"), `session.test.tsx` and real-daemon.test.ts' describe "l4-selftasks-check, run L4",
+run L4"), `session.test.tsx` and real-daemon-tasks.test.ts' describe "l4-selftasks-check, run L4",
 and the injection suite's `report-007` (no change beside a flagged line: the check's own line
 quotes it).
 
@@ -9180,8 +9196,8 @@ line, the Run rows, the result, the page's line, Costs, the notification, and co
   made active, read from that action's change-log row (`after.active_project`; a switch undone
   since does not count; `ConversationAgent.switchedHere`). Before, it was the registry's active
   project whenever any earlier turn had switched, so after "switch to Site" here and a switch to
-  Shop in the header, "add a task there: …" added to Shop (real-daemon.test.ts "after 'switch to
-  Site' here and a header switch to Shop …"). A reply row kept before actions carried their ids
+  Shop in the header, "add a task there: …" added to Shop (real-daemon-tasks.test.ts "after 'switch
+  to Site' here and a header switch to Shop …"). A reply row kept before actions carried their ids
   gives the registry's record, as before.
 - **The option pressed under the parser's "Which project: …?"** (review of l4-chat-answers,
   2026-11-22). A parser question with options (the pronoun question of "add a task there: …" or
@@ -9265,7 +9281,7 @@ fails one after its retries and pauses one at its budget of CHF 0.40, and one th
 mid-task, composes the runtime again and reads the same rows (with an older row's fallback); and
 a session that worked 2 minutes before its daemon died reads 2 min three days later, with its
 figure equal to its page's. The routes are tested through the UI's client in
-`apps/ui/test/real-daemon.test.ts` ("d1109-sessions, run C").
+`apps/ui/test/real-daemon-sessions.test.ts` ("d1109-sessions, run C").
 
 The voice install tests make their folders with `voiceTestDir()` and the layouts in
 `voice-install-helpers.ts`, short because the installer checks their length (espeak-ng's 159
@@ -10473,7 +10489,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   `project` event), so its Tasks row reads closed right after the press. An open one or one
   merged on GitHub is left to the watcher's poll; a failed read is logged and left too. Tests:
   `dependent-branches-merge.test.ts` "l4-github-merge, run L4" (L4-github-124 (a), its
-  counter-case, L4-github-119), `real-daemon.test.ts` "l4-github-merge, run L4".
+  counter-case, L4-github-119), `real-daemon-*.test.ts` "l4-github-merge, run L4".
 - `daemon/pull-requests.ts`: the press calls `headMovedNow` for every task of the chain;
   `isJoinedStatusPr` lists a joined project's marked open status pull request as the kept
   project's docs row. `daemon/join-preview.ts` names "Status pull request" and counts open pull
@@ -10528,7 +10544,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 - **A card's words say which option takes a note.** compose's `cardWords` port passes each
   choice's `input` (`"note"` for Try again and Send it back), so a move said in chat with a note
   answers the card with the note (commands.md; fixup-l4-selftasks-carried). Test:
-  apps/ui/test/real-daemon.test.ts "chat's Try again on a failed task's card carries the note".
+  apps/ui/test/real-daemon-tasks.test.ts "chat's Try again on a failed task's card carries the
+  note".
 - **Change rows by the person and the agent (L4f-left-4).** `ChangeLogView.byYouAndAgent`
   (change-rows.ts) when a row has `author_human` and `author_agent`; recall's `whoOf` says "You
   and Alice" (before, a row by the agent alone read "You").
@@ -10545,7 +10562,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   "D3.js", "node.js"; a path such as "src/App.js" still is a file). Every other dotted word
   loses its dots before the clause is read, so it is never the file and never ends the clause
   a later file is written in. Tests: packages/runtime/test/reviewer-file-line.test.ts, the
-  D-5 case in apps/ui/test/real-daemon.test.ts.
+  D-5 case in apps/ui/test/real-daemon-tasks.test.ts.
 - **Others' words (L4b-left-4).** `quotesOthersWords` counts a `task_proposal` card: a chat
   turn that lists it in full reads every change back first (ADR 0114).
 - **A task check's left-out words (L4b-left-3).** `changeWhat` (task-check.ts) says
@@ -10592,7 +10609,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   reply ends "...; a Start now runs at 15:40." (`chatHoldReply`'s `startsWhen`,
   `ChatCredentialHold.startsWhen`, `credentialHold({ projectId })`); `HOLD_REPLY_RE` matches it.
   loop/commands.ts lets a kept start's Undo through (`after.kept_start`).
-- Tests: `apps/ui/test/real-daemon.test.ts` "l4-starts-carried, run L4" (L4g-left-1, -2,
+- Tests: `apps/ui/test/real-daemon-sessions.test.ts` "l4-starts-carried, run L4" (L4g-left-1, -2,
   L4d-left-2, L4a-left-5), the S-10 case's `startWait` lines; `packages/runtime/test/
   held-words.test.ts`; loop-docs, notifications-channels and conversation-memory
   "l4-starts-carried, run L4".
@@ -10626,8 +10643,8 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
   `kill.resume()`; the row fails with the sentence and Stop all stays. `RuntimeApp.refusedStart`
   is null while Stop all is on unless `evenStopped`, so POST /sessions answers Stop all's 409 first,
   as the Start dialog does.
-- Tests: `apps/ui/test/real-daemon.test.ts` "l4-starts-carried, run L4" > "L4g-left-1 (fixup)",
-  "L4a-left-5 (fixup)" (with a restart) and the L4d-left-2 case's Stop all lines;
+- Tests: `apps/ui/test/real-daemon-sessions.test.ts` "l4-starts-carried, run L4" > "L4g-left-1
+  (fixup)", "L4a-left-5 (fixup)" (with a restart) and the L4d-left-2 case's Stop all lines;
   `apps/ui/test/project.test.tsx` "l4-starts-carried, run L4"; `packages/runtime/test/
   held-words.test.ts` "fixup"; `packages/runtime/test/remote-watcher.test.ts` "l4-starts-carried,
   run L4".
@@ -10703,7 +10720,7 @@ and the signature through the daemon's tools). Test: `test/capabilities-wiring.t
 - Tests: "l4-github-carried, run L4" in `dependent-branches-merge.test.ts`, `l3-merge.test.ts`,
   `chat-recall.test.ts`, `project-status.test.ts`, `repository-use.test.ts`,
   `packages/commands/test/project-join.test.ts`, `packages/capabilities/test/pr-executor.test.ts`
-  and `apps/ui/test/real-daemon.test.ts` (Close through the client with one PATCH and a restart;
+  and `apps/ui/test/real-daemon-*.test.ts` (Close through the client with one PATCH and a restart;
   Try again over a bare repository with a pre-receive refusal, a restart and the success).
 
 ### The repository guide and who writes a project's docs (w8-repo-guide, wave 8, [ADR 0121](../decisions/0121-the-repository-guide-and-who-writes-a-projects-docs.md))
@@ -10915,7 +10932,7 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   and `reject`, and `planAnswer` reads either form.
 - Tests: `session-status-words.test.ts`, `budget-pause.test.ts`, `oversize-pause.test.ts`,
   `w8-l4-leftovers.test.ts`, `task-budget-all.test.ts` and `session-list.test.ts` "w8-l4-leftovers,
-  wave 8", and `apps/ui/test/real-daemon.test.ts` "w8-l4-leftovers, wave 8".
+  wave 8", and `apps/ui/test/real-daemon-*.test.ts` "w8-l4-leftovers, wave 8".
 
 ## w8-status-read (wave 8, 2026-11-29): the status issue read before planning and every task
 
@@ -11050,9 +11067,10 @@ brief's GitHub sections as a separate figure (see the area's report).
   (the composed critic check: test/a.test.js, test/clamp.js and a never-exiting
   test/server-helper.js; `node --test test/a.test.js test/clamp.js` passes in the task's
   sandbox and the task is done).
-- **Never-cut money tests (W8b-left-9).** `apps/ui/test/real-daemon.test.ts` "w8-l4-leftovers-chat,
-  wave 8: both foot lines under 'API key first, then subscription'" pins each plan-card foot line
-  to the plan that gives it (a brief with a list: the writer's and coder's full plan, the mixed
+- **Never-cut money tests (W8b-left-9).** `apps/ui/test/real-daemon-core.test.ts`
+  "w8-l4-leftovers-chat, wave 8: both foot lines under 'API key first, then subscription'" pins each
+  plan-card foot line to the plan that gives it (a brief with a list: the writer's and coder's full
+  plan, the mixed
   line; a one-line web brief: code tasks only, "the work waits for it"). `critic-review-share.test.ts`
   "the key-first resting edge" covers a review that meets the subscription's share while the key
   rests under "API key first, then subscription": `withReviewWait` keeps the key's limit as the
@@ -11112,8 +11130,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   the session's Last result counts ("This session left 1 reviewed pull request for you to
   merge.", W8h-wr7-gistscope's words); before, "2
   pull requests wait for you to merge" stood beside it. Tests: project-status.test.ts
-  "w8h-words-redo, wave 8", real-daemon.test.ts "w8-feed-tail, wave 8: the header's docs count
-  holds across a restart" (the header and the Last result in one case).
+  "w8h-words-redo, wave 8", real-daemon-repository.test.ts "w8-feed-tail, wave 8: the header's docs
+  count holds across a restart" (the header and the Last result in one case).
   fixup-w8h-words-redo (2026-12-02, review blocking): that sentence was 87 characters, past design
   §5 rule 1's 80, on every repository project whose docs pull request waits. The tasks' and the
   docs pull requests are one clause now: "Done: all 1 task. 1 pull request and the docs one wait
@@ -11130,9 +11148,9 @@ brief's GitHub sections as a separate figure (see the area's report).
   (`<projectsRoot>/<id>/docs-waiting.json`, `DOCS_WAITING_FILE`, written only when it changes,
   never a GitHub read of its own), so after a restart the header says "Done: all 5 tasks. 6 pull
   requests wait for you to merge." before the Overview lists again (before: 5). Tests:
-  `apps/ui/test/real-daemon.test.ts` "the header's docs count holds across a restart" (a compose
-  twice) and `test/project.test.tsx` "w8-feed-tail, wave 8" (both headers' exact text; the fake
-  daemon passes its listing's docs count as `docsWaiting`).
+  `apps/ui/test/real-daemon-repository.test.ts` "the header's docs count holds across a restart" (a
+  compose twice) and `test/project.test.tsx` "w8-feed-tail, wave 8" (both headers' exact text; the
+  fake daemon passes its listing's docs count as `docsWaiting`).
 - `daemon/held-by-others.ts` (fixup-w8-feed-tail, W8d-left-9, 2026-11-29): `heldByOthers` reads
   the status board's last good read (no GitHub call) with the runner's own rule (the task's path
   hints, `matchAnnounced`'s `all`; a Waiting for Merge line holds nothing) and gives the ready
@@ -11160,8 +11178,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   try in progress, `CostBucket.waiting`, left out of `tries`. A task that ended (done, cancelled,
   failed) after its last pause has none waiting. `costFacts` gives `waiting` to By task, By
   specialist and By model, and an accepted run counts in its own period only. Tests:
-  `test/views.test.ts` ("Costs' one rule for runs and tries"), `apps/ui/test/real-daemon.test.ts`
-  (the L4-money-301 case, with and without a period).
+  `test/views.test.ts` ("Costs' one rule for runs and tries"),
+  `apps/ui/test/real-daemon-tasks.test.ts` (the L4-money-301 case, with and without a period).
 - `loop/status-board.ts`: `StatusBoardDeps.claimReadHold` and `StatusBoard.holdClaimReads`
   (W8c-left-25, tests only, absent in the app) hold `announceFirst` before its Working on now
   edit (phase "edit") and before its read of the other writers' lines (phase "read"). The
@@ -11178,8 +11196,9 @@ brief's GitHub sections as a separate figure (see the area's report).
   lines; an edit that keeps the line gives none. A record kept as the stamp alone still counts as
   told. Tests: `apps/ui/test/two-installs-feed.test.ts` ("the chat guard for the feed's Updates
   lines": with ada's session line unread in Bob's Inbox, a task change asked in his chat is read
-  back; fails without agent.ts's `GITHUB_FEED_LINE_RE` guard) and `apps/ui/test/real-daemon.test.ts`
-  ("GET /projects/:id/github against the real daemon": empty block, 404, nothing written).
+  back; fails without agent.ts's `GITHUB_FEED_LINE_RE` guard) and
+  `apps/ui/test/real-daemon-repository.test.ts` ("GET /projects/:id/github against the real daemon":
+  empty block, 404, nothing written).
 - `daemon/project-status.ts`: the held-task header is one sentence within 80 characters (design
   §5 rule 1): 'Waiting for you: raise the project's budget for "Write the heron page"' with Open
   Settings (also "raise the monthly cap", "raise the share"), the title fitted to the room left
@@ -11282,8 +11301,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   pushes the work already done.' (before: '...: it runs at your next Start.'). The runner passes
   `keptBranch` when the executor's result says `workKept` (`TaskExecutionResult.workKept`),
   so a push refused again, which costs nothing of its own, still names the kept work (before, only
-  a run with a cost did). Tests: `apps/ui/test/real-daemon.test.ts` and `test/inbox.test.tsx`
-  "w8-feed-tail, wave 8" (the fake daemon's `accessHoldCard`).
+  a run with a cost did). Tests: `apps/ui/test/real-daemon-repository.test.ts` and
+  `test/inbox.test.tsx` "w8-feed-tail, wave 8" (the fake daemon's `accessHoldCard`).
 
 ## w8-carried-tail (wave 8, sub-run W8e, 2026-11-30)
 
@@ -11307,7 +11326,8 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   an error before its first task: press Start to try again." when it ran no task, "The session
   stopped on an error: press Start to try again." after one) instead of `stopWords`, which has
   no words for an error code. An outcome kept before the field reads as before. Tests:
-  `test/redo-minor-b-w8i.test.ts`; `real-daemon.test.ts` "w8i-redo-minor-b, wave 8: a session
+  `test/redo-minor-b-w8i.test.ts`; `real-daemon-sessions.test.ts` "w8i-redo-minor-b, wave 8: a
+  session
   that ended on an error says so" (also after a restart) and the reworded W8e-left-74 case. The same session's
   page follows the rule (the fix-up's review found it): the log's end line
   (`daemon/event-lines.ts` `session.ended`, which recovery's end goes through too) reads
@@ -11316,7 +11336,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   (`session-list.ts`, GET /sessions/:id/tasks) is empty when the session spent nothing on it, so
   the Session page shows no figure there. Tests: `test/w8-carried-tail.test.ts`,
   `apps/ui/test/sessions-tab.test.tsx` "w8-carried-tail, wave 8" and
-  `apps/ui/test/real-daemon.test.ts` "w8-carried-tail, wave 8" (the access-held session's Last
+  `apps/ui/test/real-daemon-core.test.ts` "w8-carried-tail, wave 8" (the access-held session's Last
   result, log end line and task row through the client).
 - **Your agent keeps the name you gave it** (W8d-left-15, D-W8-41): one rule, read from the
   principal's rename record (`agent-name.ts` `agentNameRecord`: the last `agent.rename` audit
@@ -11336,7 +11356,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   "Agent" and any other name stays (a followed default is never taken back to "Agent").
   POST /setup/profile's
   guard (a human this install did not create) stays w8-own-devices'. The fake daemon keeps the
-  same record (`agentNameRecords`). Tests: `apps/ui/test/real-daemon.test.ts` "w8-carried-tail,
+  same record (`agentNameRecords`). Tests: `apps/ui/test/real-daemon-core.test.ts` "w8-carried-tail,
   wave 8: your agent keeps the name you gave it" (a deliberate "Alice" and "Agent" across
   Settings' Save and a restart; a legacy "Alice" that becomes "Ada's agent" at the start; an
   install with USERNAME=JSmith and no name given keeps "Agent" across restarts) and
@@ -11363,8 +11383,8 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   folder to it yourself and link it, or delete it on GitHub." (git's error goes to the log and the
   audit row; before, it was quoted in the sentence). The unit case passes the real kinds
   ("account", "organization"). Tests: `test/repo-create.test.ts` "w8i-words-nc (W8e-left-72)",
-  `apps/ui/test/real-daemon.test.ts` "w8i-words-nc, wave 8: repository create's refusals say their
-  own cause" (the http stand-in), `apps/ui/test/create-repo.test.tsx` (the fake's
+  `apps/ui/test/real-daemon-repository.test.ts` "w8i-words-nc, wave 8: repository create's refusals
+  say their own cause" (the http stand-in), `apps/ui/test/create-repo.test.tsx` (the fake's
   `repoCreateFails`).
 - **"Ignore these guidelines" is no order** (W8d-left-24): `injection/scan.ts` `ignore_previous`
   names previous, prior, above, earlier, all and your with any of instructions, prompts, rules
@@ -11410,8 +11430,9 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   pauses its work, ADR 0112). Tests: `test/start-gate.test.ts` (the phone, POST /sessions and chat above the
   month's cap, with nothing to run and while the session waits; the phone's kept start across
   a restart; a kept start firing and a hands-off start above the cap; Continue on a budget card),
-  `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (POST /sessions and the phone row;
-  Approve and start), `apps/ui/test/mobile-remote.test.tsx` (the phone row's refusal line).
+  `apps/ui/test/real-daemon-start-check.test.ts` "w8-start-money, wave 8" (POST /sessions and the
+  phone row; Approve and start), `apps/ui/test/mobile-remote.test.tsx` (the phone row's refusal
+  line).
 - **The phone's own Start lifts Stop all only once it passed** (fixup-w8-start-money, the
   review's first finding): the Remote screen's Start sends a plan envelope with one
   `session.start` step, which `RemoteCommandWatcher.runPlan` runs through the command registry.
@@ -11447,7 +11468,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   each priced the whole estimate less the kept work (CHF 0.06 for a CHF 0.02 review). Tests:
   `test/task-budget-all.test.ts` "w8-start-money, wave 8" (the Start dialog, the plan line and
   the session review after a restart; W8b-left-27's learned estimate re-taught mid-session: the
-  promise's figure is the session review's) and `apps/ui/test/real-daemon.test.ts`
+  promise's figure is the session review's) and `apps/ui/test/real-daemon-start-check.test.ts`
   "w8-start-money, wave 8" (GET /projects/:id/start-check). The fake daemon keeps no kept result
   for a review, so it has no such task to price.
 - **A review under an outer limit is sized to it** (W8b-left-44): the check of the L4i reviewer's
@@ -11474,9 +11495,9 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   take their price out of the work's cost when a sample is folded (live and after a restart),
   so a learned ratio does not count them twice. No migration: the Run row's artifacts hold it.
   Tests: `test/estimates-github.test.ts` (the price, the fold, cold start and learned) and
-  `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (ten merged and ten announced
-  lines on the last read: the plan card's figures grow by exactly the sections' price and the
-  Start dialog shows the same). The fake daemon has no status read, so its figures stay as
+  `apps/ui/test/real-daemon-start-check.test.ts` "w8-start-money, wave 8" (ten merged and ten
+  announced lines on the last read: the plan card's figures grow by exactly the sections' price and
+  the Start dialog shows the same). The fake daemon has no status read, so its figures stay as
   they are.
 - **Turning "Start a session by itself" on** (W8b-left-28's check, W8b-left-43): it starts no
   session for the tasks that are ready already (`prepareWork` runs only on an action that makes
@@ -11490,10 +11511,11 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   (`daemon/held-words.ts`) words it alone: 'Nothing can run: "Write the intro", which you
   paused.' (or "which is paused") with Open Tasks and `holds: "paused"`, so the Start dialog
   shows no "Give your agent work first". The fake daemon's `fakeHeld` follows it. Tests:
-  `apps/ui/test/real-daemon.test.ts` and `apps/ui/test/project.test.tsx` "w8-start-money, wave 8".
+  `apps/ui/test/real-daemon-*.test.ts` and `apps/ui/test/project.test.tsx` "w8-start-money, wave 8".
 - **GET /inbox reads one start check per plan card** (L4i-left-61): the plan card's work budget
   comes from one `rt.startCheck` per card (`workBudgetOf`; before, two, each pricing every
-  ready task, on every poll). Test: `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8".
+  ready task, on every poll). Test: `apps/ui/test/real-daemon-start-check.test.ts` "w8-start-money,
+  wave 8".
 
 ## One person's data per store (w8-own-devices, 2026-11-30, ADR 0123)
 
@@ -11663,33 +11685,33 @@ and composes again.
   cap bounds planning), the ownership record `members` and the link history (`took_over`,
   `together`, `joined_from`, `joined_into`, `was_linked`, `removed_name`), each in one sentence,
   `approval_required` with `details.command` null; `shared_with` stays `settings.set`'s. Tests:
-  settings-route.test.ts, apps/ui/test/real-daemon.test.ts and settings-route-refusals.test.ts
+  settings-route.test.ts, apps/ui/test/real-daemon-core.test.ts and settings-route-refusals.test.ts
   (the fake daemon), both "w8f-own-devices, wave 8".
 - `daemon/identity.ts` `humanMadeHere` and `RuntimeApp.humanMadeHere` (W8e-left-25): whether this
   install made the human it bound; `setup/routes.ts` (`SetupRoutesDeps.humanMadeHere`, server.ts
   passes `rt.humanMadeHere`) refuses a new name with `NAME_MADE_ELSEWHERE_SENTENCE`
   (403 `tool_not_allowed`) before the agent's default name or the row is written; the fake
-  daemon's `state.humanMadeElsewhere` answers alike. Tests: real-daemon.test.ts (two homes of one
-  person on one store, the second bound by humanId) and settings-basics.test.tsx (the fake).
+  daemon's `state.humanMadeElsewhere` answers alike. Tests: real-daemon-core.test.ts (two homes of
+  one person on one store, the second bound by humanId) and settings-basics.test.tsx (the fake).
 - `session/recovery.ts` `sessionOfThisDevice` and `runsElsewhereSentence` (W8e-left-26): a row
   names the device that runs it (compose passes `claimHolder.deviceId` to `runner.start` and the
   handover's start; `RuntimeApp.sessionDeviceId()`); `recoverInterruptedSessions` (`deviceId`)
   and `POST /sessions/:id/stop` and `/pause` end as dead only this device's rows; another
   device's running row answers 409 with the sentence and stays running. The fake daemon's
-  `state.runsElsewhere` answers alike. Tests: real-daemon.test.ts (the cloud runner's and the
+  `state.runsElsewhere` answers alike. Tests: real-daemon-core.test.ts (the cloud runner's and the
   other computer's rows on one store, the desktop composed twice) and session.test.tsx.
 - `POST /sessions` (W8e-left-28): the agent is this person's (`owner_human_id`) before anything
   else is read or written (the limit wake, the start check's prelude, a yes for the API key);
   another person's or an unknown agent id is 403 `forbidden` with `NOT_YOUR_AGENT_START` (api-types.ts)
   in the same words. The fake daemon answers alike, ahead of its other start answers. Tests:
-  real-daemon.test.ts and own-devices-routes.test.ts.
+  real-daemon-core.test.ts and own-devices-routes.test.ts.
 - `POST /projects/:id/take-over/retry` (W8e-left-29, L4i-left-11): another person's project is
   403 (`ownsProject`, as the take-out and close routes) before the retry reads its repository. The
   fake daemon answers 404 for an unknown project on the retry, merge, preview and close routes, as
   the daemon does, and reads the take-over from the project's records (`state.projectSettings`,
   `took_over` written by repo.take_over's apply), so a take-over that succeeded and was never
   tried again answers `TAKE_OVER_NOTHING_TO_RETRY`, not `TAKE_OVER_NOT_TAKEN`. Tests:
-  real-daemon.test.ts and own-devices-routes.test.ts.
+  real-daemon-core.test.ts and own-devices-routes.test.ts.
 - `remote/presence.ts` `registerDesktopDevice` (W8e-left-30): the row is the install's own (its
   identity file), never one matched by name; tests: device-per-install.test.ts (two homes of one
   person on one computer: two rows, a claim one holds refused to the other, a restart) and
@@ -11707,12 +11729,13 @@ and composes again.
   Only where the human has no desktop row there does the source decide (config.json's humanId or
   email counts, the caller and FORERUNNER_HUMAN do not). Tests: compose-identity.test.ts (the
   device-row bind renames, also after a restart and by FORERUNNER_HUMAN; the laptop with a later
-  row renames nobody by its row or config.json) and real-daemon.test.ts (the same through the
+  row renames nobody by its row or config.json) and real-daemon-core.test.ts (the same through the
   UI's client, W8e-left-25's describe).
 - `GET /health` `stateUrl` (W8e-left-27): `RuntimeApp.stateUrl`, the store compose opened
   (`opts.stateUrl`, FORERUNNER_STATE_URL, config.json's, the default file), redacted; before, config
-  .json's or "sqlite". The fake daemon's `state.stateUrl` answers alike. Tests: real-daemon.test.ts
-  (FORERUNNER_STATE_URL set, no config.json store) and own-devices-routes.test.ts.
+  .json's or "sqlite". The fake daemon's `state.stateUrl` answers alike. Tests:
+  real-daemon-core.test.ts (FORERUNNER_STATE_URL set, no config.json store) and
+  own-devices-routes.test.ts.
 - `daemon/refused.ts` (W8e-left-31): the refused /health's `sandbox.reason` is "Not checked.", so
   the sentence is said once, in `refused`.
 - `session/recovery.ts` `lapseClaims` and `StartGate.lapseClaims` (W8e-left-33): the one start
@@ -11737,7 +11760,7 @@ and composes again.
   name and zone; a refused save (403 for a name this install did not make, 400 for an unknown
   zone) and a save with no name or zone (the agent's name alone, which `renamePrincipal`
   announces itself) call nothing. Before, only the window that saved re-read `/me`; another
-  window kept the old name and the old zone's clocks until a reload. Test: real-daemon.test.ts
+  window kept the old name and the old zone's clocks until a reload. Test: real-daemon-core.test.ts
   "w8f-own-devices-tail, wave 8" (two windows on one daemon; window B on `/events` with the
   app's own parser and handler).
 - `session/task-proposal.ts` `syncTaskProposals` (W8e-left-37, W8c-left-19): the mark's
@@ -11749,20 +11772,20 @@ and composes again.
   sync has marked or settled it since (same outcome, mark time and count), it settles it at once,
   up to three tries; another sync's mark still leaves the card to that sync. Tests:
   task-proposal-sync.test.ts "w8f-own-devices-tail, wave 8" (an unrelated write before the mark,
-  fresh and crash-left; another sync's mark and re-mark still skip) and real-daemon.test.ts (the
-  answer through the UI's client gives the outcome at once, one change in Changes).
+  fresh and crash-left; another sync's mark and re-mark still skip) and real-daemon-tasks.test.ts
+  (the answer through the UI's client gives the outcome at once, one change in Changes).
 - `NO_SUCH_PROJECT` (api-types.ts; W8e-left-38, W8c-left-20): "This computer has no such
   project. Open one from Home." `server.ts`' error handler answers every route's 404 for a
   project this computer does not have (a `not_found` whose details name the `project` table:
   `store.project.mustGet`, views.ts' performance read, session-list.ts' Sessions list, which
-  said "No such project.") with it, never "project 01a2… not found". Test: real-daemon.test.ts
+  said "No such project.") with it, never "project 01a2… not found". Test: real-daemon-core.test.ts
   "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words".
 - `state` `SessionRepo.listedWhere` (W8e-left-40, W8b-left-30; packages/state): the Sessions list
   also lists a session that stopped to wait for the plan's approval (`handoff.stop_reason`
   `plan_awaiting_approval`) and one another session of the project goes on with (a row whose
   `plan.startedBy.continues` names it), with no run and no money; no migration. Tests:
   packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" (SQLite and Postgres) and
-  real-daemon.test.ts (GET /projects/:id/sessions, composed twice on one home).
+  real-daemon-sessions.test.ts (GET /projects/:id/sessions, composed twice on one home).
 - Review of 2026-12-01 (fixup-w8f-own-devices-tail, W8e-left-38's siblings): `server.ts`'
   `POST /voice/sessions`, `POST /chat` and `POST /chat/stream` read a `projectId` first
   (`store.project.mustGet`), so a voice session or a line about a project this computer does not
@@ -11772,7 +11795,7 @@ and composes again.
   `DataAssets.mustHaveProject` throws `not_found` with `details.table` 'project' (as do
   `register`, `upload` and the importer's `checkProject`), `GET /projects/:id/data` checks it
   first (before: 200 with an empty list) and `POST /projects/:id/data/import` checks it before
-  the folder, archive or repository. Tests: real-daemon.test.ts "w8f-own-devices-tail, wave 8:
+  the folder, archive or repository. Tests: real-daemon-core.test.ts "w8f-own-devices-tail, wave 8:
   a project this computer does not have is said in words" (voice and chat, and the Data tab's
   three routes).
 
@@ -11828,9 +11851,9 @@ after a restart: a Redo with its copy kept, a new task and a never-run project w
 lapsed needs-files and same-work waits); the same file's "w8g-github-work, wave 8: kept work
 whose review waited is merged as any accepted work" (the review waits for room in the task's
 budget, a restart, then a Start with GitHub back opens the pull request before Continue and the
-review-only pass; and GitHub still down at that pass, opened at the next Start); real-daemon.test.ts
-"w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (with a
-restart).
+review-only pass; and GitHub still down at that pass, opened at the next Start);
+real-daemon-github-waits.test.ts "w8g-github-work, wave 8: a task that waits for GitHub says so on
+its row and in Next" (with a restart).
 
 ### A held task's row and drawer (W8f-left-4, W8f-left-6, 2026-12-01)
 
@@ -11847,9 +11870,9 @@ reads the held branches for the `held` key too. The comment over `readyClause` s
 (W8f-left-6: every world that serves the route wires `preparedContext`). Tests:
 two-installs-feed-tail.test.ts "w8g-github-work, wave 8: a task the other's pull request holds
 says so on its Tasks row and drawer (W8f-left-4)" (with a restart, and Ready again after the
-merge), real-daemon.test.ts "w8g-github-work, wave 8: a task another Forerunner's pull request
-holds reads so on GET /projects/:id/tasks" (with a restart), held-row.test.tsx (the UI at 1280
-and 375 px). ADR 0122's amendment of 2026-12-01 records decision (j): no Inbox card.
+merge), real-daemon-github-waits.test.ts "w8g-github-work, wave 8: a task another Forerunner's pull
+request holds reads so on GET /projects/:id/tasks" (with a restart), held-row.test.tsx (the UI at
+1280 and 375 px). ADR 0122's amendment of 2026-12-01 records decision (j): no Inbox card.
 
 ## Your own devices, told apart truly (w8g-own-devices, 2026-12-01)
 
@@ -11905,7 +11928,7 @@ slept for good, and the run bar and the Sessions row showed it working with grow
 - compose.ts: the desktop row's heartbeat (`DesktopPresence`) runs whenever the services run with
   the row, on any store (before: only with remote commands on, so never on a `sqlite:` store);
   loop-routes.test.ts' solo-install case now expects it running.
-- Tests: apps/ui/test/real-daemon.test.ts "w8g-own-devices, wave 8: a session on your other
+- Tests: apps/ui/test/real-daemon-core.test.ts "w8g-own-devices, wave 8: a session on your other
   computer that is gone is never said to keep running" (two desktops of one person on one
   store, the other's held session, this computer's clock 31 minutes on: bar, Sessions row, Stop,
   Stop after this task and /health; seen lately it keeps 'keeps running'), run-indicator.test.tsx
@@ -11930,8 +11953,8 @@ slept for good, and the run bar and the Sessions row showed it working with grow
   a failing case for the session lead.
 - Tests: compose-identity.test.ts "w8g-own-devices, wave 8: your own computer is never the other
   computer" (record written, a revoked first row before and after the record, a revoked later row
-  stays other, FORERUNNER_HUMAN with no row); real-daemon.test.ts "w8g-own-devices, wave 8: your
-  own computer renames you" (the laptop's revoke through the client, the desk's rename; the
+  stays other, FORERUNNER_HUMAN with no row); real-daemon-core.test.ts "w8g-own-devices, wave 8:
+  your own computer renames you" (the laptop's revoke through the client, the desk's rename; the
   FORERUNNER_HUMAN start's rename). compose-identity.test.ts' fixup-w8f-own-devices case now
   expects the record written.
 
@@ -11947,10 +11970,10 @@ again." Nothing is bound or recorded until the person sets it. A record naming s
 config.json id naming nobody and an email naming nobody keep D-W8-1's sentence alone. Judged not
 to weaken D-W8-1: the refusal stands and the words only name a setting the app already reads
 (the store's credentials already give that). Tests: compose-identity.test.ts "w8g-own-devices,
-wave 8: your own data from before says what to set", real-daemon.test.ts (the same, /health and
+wave 8: your own data from before says what to set", real-daemon-core.test.ts (the same, /health and
 the setup state through the client, then the project opening), identity-refused.test.tsx (the
 refused screen); refused-daemon.test.ts, the W8-own-1 and W8e-left-32 compose-identity cases and
-real-daemon.test.ts' "the refused start" now expect the hint (their installs have no record).
+real-daemon-core.test.ts' "the refused start" now expect the hint (their installs have no record).
 
 ### Your other computer never ends this computer's monthly check (W8f-left-11, never cut)
 
@@ -11984,7 +12007,7 @@ their own "no project <id>". No route body changed; a new project route is cover
 The commands (`commands/shared.ts` `resolveProject`, rule W8g-14) refuse an active project that
 is gone with `NO_SUCH_PROJECT_WORDS` (equal to NO_SUCH_PROJECT, unknown-project-words.test.ts)
 and a name nobody has with 'This computer has no project named "Nowhere".' (before: "the active
-project no longer exists", 'no project named "Nowhere"'). Tests: real-daemon.test.ts
+project no longer exists", 'no project named "Nowhere"'). Tests: real-daemon-core.test.ts
 "w8g-own-devices, wave 8: a project this computer does not have is said in words on every route"
 (walks every project route of DAEMON_ROUTES, POST /sessions through the client, the commands),
 own-devices-routes.test.ts (the fake's commands). project-join.ts' own 'no project named' line is
@@ -12203,9 +12226,9 @@ done." stood beside "GitHub still did not answer: ...". The fake daemon's start 
 the blocker. Tests: two-installs-feed-tail.test.ts "w8g-start-money, wave 8: a pull request that
 waits for GitHub is a Start of its own" (two homes: GitHub off during the run, a Start while it
 is still away, then back: opened with no model call, GET /costs unchanged, a restart);
-real-daemon.test.ts "w8g-start-money, wave 8: the start check offers the Start that opens a
-waiting pull request" (with a restart); start-money-w8g.test.tsx (the dialog's exact sentence,
-one and two kept, and the refusal with none).
+real-daemon-github-waits.test.ts "w8g-start-money, wave 8: the start check offers the Start that
+opens a waiting pull request" (with a restart); start-money-w8g.test.tsx (the dialog's exact
+sentence, one and two kept, and the refusal with none).
 
 ### The start line's figure is tested as you see it (W8f-left-24, never cut)
 
@@ -12242,10 +12265,10 @@ learned only after the reset, from the missed line, that the cap refused it. Now
 for it "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left
 (CHF 2.40 now)." (`startGate.monthKeptAt(req, startLabel)`, words `monthKeptAtSentence` in
 daemon/start-words.ts), when the project's session budget is above what is left; the first stopped
-project with a sentence speaks. ADR 0118 has a dated amendment. Tests: real-daemon.test.ts
-"w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press"
-(a resting API key, the cap at USD 3.00; Continue's start answers kept with `monthKeptSentence`);
-start-money-w8g.test.tsx (the bar's exact text on the fake).
+project with a sentence speaks. ADR 0118 has a dated amendment. Tests:
+real-daemon-start-check.test.ts "w8g-start-money, wave 8: the stopped bar says a kept Continue's
+money condition before the press" (a resting API key, the cap at USD 3.00; Continue's start answers
+kept with `monthKeptSentence`); start-money-w8g.test.tsx (the bar's exact text on the fake).
 
 ### The missed-start line says what to do and never hides Stuck (W8f-left-26)
 
@@ -12253,9 +12276,10 @@ start-money-w8g.test.tsx (the bar's exact text on the fake).
 "Not started at 10:02: this month's cap has CHF 2.40 left"), within 80 characters also with a day
 in the time; the figure left now is said once, in Next. `projectStatusLine` gives it Open Settings
 (`/settings`) and checks it after Stuck, Docker and a credential's wait, just before the Ready
-lines (before: right after the other start waits, with no action). Tests: real-daemon.test.ts
-"w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck"; the earlier
-W8e-left-9 cases (start-gate.test.ts, real-daemon.test.ts) read the new line.
+lines (before: right after the other start waits, with no action). Tests:
+real-daemon-start-check.test.ts "w8g-start-money, wave 8: the missed-start line says what to do and
+never hides Stuck"; the earlier W8e-left-9 cases (start-gate.test.ts,
+real-daemon-start-check.test.ts) read the new line.
 
 ### The fake daemon computes the missed line and measures at the project's budget (W8f-left-27)
 
@@ -12278,10 +12302,10 @@ quoted names kept whole, `refusalParts`), then one thing to do: the refusal's ow
 the warning's ("Start the agent by hand; ..."). The late answer names the task with `shortTitle(60)`.
 The doc comment's "the the" is fixed. Exact text: "The plan you approved for Plan cap could not be
 started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or
-raise the cap in Settings." Tests: real-daemon.test.ts "w8g-start-money, wave 8: a start that could
-not follow an answer is said in two sentences" (GET /inbox through the client: a plan approved
-while the cap is below the project's budget, the approval sync's start refused; a late answer's
-follow-up with a long title); start-failed-words.test.ts.
+raise the cap in Settings." Tests: real-daemon-start-check.test.ts "w8g-start-money, wave 8: a start
+that could not follow an answer is said in two sentences" (GET /inbox through the client: a plan
+approved while the cap is below the project's budget, the approval sync's start refused; a late
+answer's follow-up with a long title); start-failed-words.test.ts.
 
 ### The month's cap refusal has one source (W8f-left-30)
 
@@ -12298,8 +12322,8 @@ continuation's row carries it from its first write; while it plans, its Sessions
 says the fact once). The L4 finding ("startedBy null while it plans") predates that insert. Tests:
 continuation.test.ts "w8g-start-money, wave 8: a running continuation's Sessions row while it plans"
 (GET /projects/:id/sessions read at the continuation's first log line, then after a restart);
-real-daemon.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (the
-client, exact text).
+real-daemon-sessions.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans"
+(the client, exact text).
 
 w8h-words-redo (2026-12-02, W8g-sm2-runbar): the run bar says the same while it plans. `runViews`
 passes `continues: { at: continuesAt }` (from `plan.startedBy`) into `RunWords`, and `runDoes`'
@@ -12374,11 +12398,11 @@ Tests: two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: work the ot
 already merged is never paid for again (W8f-left-2)" (two homes; Bob merges, Ada's Start with
 another task ready runs nothing for it, GET /costs 0, row, drawer, Next, header and start check,
 a restart, Mark done, Redo); the W8f-left-4 case of the same file now ends with the merged label
-(it read Ready again before); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose
-same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (the 409,
-two restarts); packages/runtime/test/merged-elsewhere.test.ts (the matcher and the exact words);
-apps/ui/test/merged-elsewhere.test.tsx (the row and drawer at 1280 and 375 px, the dialog with no
-note field, the request sent).
+(it read Ready again before); real-daemon-github-waits.test.ts "w8h-github-work-rest, wave 8: a task
+whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (the
+409, two restarts); packages/runtime/test/merged-elsewhere.test.ts (the matcher and the exact
+words); apps/ui/test/merged-elsewhere.test.tsx (the row and drawer at 1280 and 375 px, the dialog
+with no note field, the request sent).
 
 ### A kept push refused for another reason (W8f-left-5, never cut: the missing case)
 
@@ -12472,9 +12496,9 @@ Tests: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8
 you redo is done here, never held by a merged pull request (W8f-left-2)" (your own merged task's
 Redo, and a Redo after Mark done; each with Stop now during its review, a restart and a send-back
 by the critic); the W8f-left-2 composed case (Mark done's line, Changes and its Undo after a
-restart); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose same work is merged
-elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (GET /changes, Undo after a
-restart, Redo then Pause and Resume after a restart stays Ready); packages/runtime/test/
+restart); real-daemon-github-waits.test.ts "w8h-github-work-rest, wave 8: a task whose same work is
+merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (GET /changes, Undo after
+a restart, Redo then Pause and Resume after a restart stays Ready); packages/runtime/test/
 merged-elsewhere.test.ts (`sameWorkMerged`'s `redone`).
 
 ## GitHub words and reads the W8g redo left (w8h-github-words, 2026-12-02)
@@ -12511,8 +12535,8 @@ checks answer from the read just made. The fake daemon answers from its state, w
 earlier read to go stale. Tests: two-installs-feed-tail.test.ts "w8h-github-words, wave 8: the
 Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale)" (the hold
 appears between two of Ada's checks; the second names Bob's pull request in Next's words and
-POST /sessions refuses in the same sentence); real-daemon.test.ts "w8h-github-words, wave 8: the
-start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)".
+POST /sessions refuses in the same sentence); real-daemon-github-waits.test.ts "w8h-github-words,
+wave 8: the start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)".
 
 ### "Waiting for GitHub" has a display key of its own (W8g-ghw2-filter, never cut)
 
@@ -12524,8 +12548,8 @@ not. The UI's `actionsFor` offers it what a ready or waiting task gets (Pause, E
 Cancel): the next Start tries it again. A task a Claude credential holds still has the key
 `waiting` (reported as a sibling). Tests: tasks.test.tsx "w8h-github-words, wave 8: 'Waiting for
 GitHub' has its own Status filter entry (W8g-ghw2-filter)" (the fake daemon builds the row with
-the runtime's `taskDisplay`, so it is in step); real-daemon.test.ts's 'Waiting for GitHub' case
-asserts the key.
+the runtime's `taskDisplay`, so it is in step); real-daemon-github-waits.test.ts's 'Waiting for
+GitHub' case asserts the key.
 
 ### The guide's GitHub-down sentence is true for both outages (W8g-ghw-guide, never cut)
 
@@ -12553,8 +12577,8 @@ lines, as if they were current. The fake daemon says it as the daemon does while
 `githubReadFailed` names the project (since `githubReadFailedAt`, appended, or now). Tests:
 two-installs-feed-tail.test.ts "w8h-github-words, wave 8: the On GitHub block says when GitHub
 cannot be read now (W8g-feed2-cutline)" (GitHub cut at Ada's client, a restart, back);
-real-daemon.test.ts "w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot
-be read now (W8g-feed2-cutline)"; on-github.test.tsx (the line above the read line, and none
+real-daemon-repository.test.ts "w8h-github-words, wave 8: GET /projects/:id/github says when GitHub
+cannot be read now (W8g-feed2-cutline)"; on-github.test.tsx (the line above the read line, and none
 while GitHub can be read).
 
 ### Each session is told after a first sight with no Last session line (W8g-feed2-firstsight, never cut)
@@ -12650,9 +12674,9 @@ stream's `session.changed` frames) adds `SessionView.elsewhere` `{ state: "runni
 text }` from the same `elsewhereNow` read the stop routes use, and a gone one's `statusText` is
 `goneComputerStatus` ('On your other computer, last seen at 09:05'); before, the page read
 "Working" for a gone computer's session. The routes still refuse as before. Tests:
-apps/ui/test/real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer
-offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)" (GET /running and
-GET /sessions/:id, seen and gone, the other computer's own view unchanged).
+apps/ui/test/real-daemon-core.test.ts "w8h-own-devices-rest, wave 8: a session on your other
+computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)" (GET
+/running and GET /sessions/:id, seen and gone, the other computer's own view unchanged).
 
 ### The Sessions row, Home and chat never call a gone computer's session working (W8g-od2-pulse, W8g-od2-sessionpage's chat half, never cut)
 
@@ -12669,7 +12693,7 @@ its computer is gone, '- A session on Club site is on your other computer, last 
 "Fix the menu" (the coder); nothing here knows that it still works, and this computer cannot stop
 it.' Before, chat was told "is running" and "It is working now." for it. Tests:
 packages/runtime/test/elsewhere-chat.test.ts (recall and the facts, exact text);
-real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer offers no
+real-daemon-core.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer offers no
 stop this computer cannot do" (the Sessions row's mark, and a chat turn's facts through POST
 /chat as the model receives them).
 
@@ -12685,7 +12709,7 @@ which the person could not see. The id is the one exception to "names, not ids" 
 decision): it is shown only on this computer (the refused daemon's /health and routes, `fr
 doctor`, the daemon's start line). Tests changed for the design: refused-daemon.test.ts,
 compose-identity.test.ts (four places; the W8f-left-68 case now sets FORERUNNER_HUMAN to the id
-the refusal named), real-daemon.test.ts (the refused start and W8f-left-68 cases, the latter
+the refusal named), real-daemon-core.test.ts (the refused start and W8f-left-68 cases, the latter
 setting the id), identity-refused.test.tsx (the exact words, built with the daemon's function).
 
 ### A throw at the review's start ends its claim hold (W8g-od2-keepclaim)
@@ -12705,7 +12729,7 @@ from the run indicator's entry through the new `workingElsewhere` fact server.ts
 project-status.ts's working line offers "Open the session" instead of "Open running session"
 when its computer is gone (the W8g review's bench step 08 showed "Open running session" on Home
 beside "On your other computer, last seen at 13:43"); the project page's header button says the
-same (ProjectPage.tsx). Tests: real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on
+same (ProjectPage.tsx). Tests: real-daemon-core.test.ts "w8h-own-devices-rest, wave 8: a session on
 your other computer offers no stop this computer cannot do" (the card, seen and gone);
 session.test.tsx "gone: the project's header offers Open the session, never Open running
 session".
@@ -12722,7 +12746,7 @@ null; absent without the rate, as from an older service). The Inbox's plan card 
 0.41.", event-lines.ts at the same rate) say one figure. Before, the card converted the USD
 figures at the UI's default of 0.80 while the start line used the daemon's rate
 (FORERUNNER_CHF_PER_USD, read in compose.ts into `lastRate`): with the variable at 1.25 the card
-said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon.test.ts
+said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon-budgets.test.ts
 "w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)" (composed with
 FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
 start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).
@@ -12738,7 +12762,7 @@ failure keeps none. `storedPlanTaskViews(row, chfPerUsd)` (daemon/plan-tasks.ts)
 CHF at the reader's rate, who the plan names, and nothing of where it runs or of notes (null). A
 card with no kept figures (filed before) gives null, as an older service. The desktop keeps
 pricing the card now (`planTaskViews`); the two differ only once a task closes between the
-filing and the reading and the learned estimates move. Tests: real-daemon.test.ts
+filing and the reading and the learned estimates move. Tests: real-daemon-sessions.test.ts
 "sk-carried-nc (W8j-pm5-phoneplan): the state service's view of the plan card says each task's
 figure and the total the desktop's card says" (the stand-in's plan: the service view's
 `planTasks` estimates, rows and total equal GET /inbox's; before, the view had no `planTasks`).
@@ -12755,8 +12779,8 @@ Old: "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.
 2.40 now)." (104 characters, over 120 with a long name or a day). The kept answer's own
 `monthKeptSentence` ("It starts then only if ...") is unchanged: it is said after the press.
 Tests: packages/runtime/test/start-tail-words.test.ts (exact text, long names and days, every
-case at most 100); real-daemon.test.ts's W8f-left-25 case and start-money-w8g.test.tsx's (exact
-text updated; the real-daemon case now removes its home).
+case at most 100); real-daemon-start-check.test.ts's W8f-left-25 case and start-money-w8g.test.tsx's
+(exact text updated; the real-daemon case now removes its home).
 
 ### Kept work that is gone promises nothing (W8g-sm2-holdgone, never cut)
 
@@ -12788,8 +12812,8 @@ whether the task's latest work run's session ran on this install's device (`clai
 the sweep and the runner both check it. Work the person's other computer kept (one store, its own
 folders) is there, not gone, and keeps its wait: that computer's next Start opens it.
 
-Tests: real-daemon.test.ts "w8g-start-tail, wave 8: kept work for GitHub that is gone ..." (the
-start check, POST /sessions, the row, the drawer, Next and the Last result, also after a
+Tests: real-daemon-github-waits.test.ts "w8g-start-tail, wave 8: kept work for GitHub that is gone
+..." (the start check, POST /sessions, the row, the drawer, Next and the Last result, also after a
 restart; a session started by nobody that finds it first logs the line once; two computers on
 one store: the desk leaves the laptop's kept work waiting and the laptop's Start opens it).
 
@@ -12888,8 +12912,8 @@ part, then could not prepare the pass and ran the specialist again, so the Start
 and the start line were too low for that run. The session budget still held. A worktree that is
 on another branch hashes differently and is priced whole, which is on the safe side.
 
-Tests: real-daemon.test.ts "w8g-start-tail, wave 8: a review kept on your other computer is
-priced with its rerun" (two homes on one SQLite store, the second bound by FORERUNNER_HUMAN:
+Tests: real-daemon-start-check.test.ts "w8g-start-tail, wave 8: a review kept on your other computer
+is priced with its rerun" (two homes on one SQLite store, the second bound by FORERUNNER_HUMAN:
 the laptop prices the review part, the desk prices the whole task, also after a restart, and
 its session's start line says that figure while the coder runs again). Test changed for the
 design: the W8b-left-2 case "prices a task whose kept result waits for its review at its review
@@ -12898,7 +12922,7 @@ no folder is now priced whole, as the pass would rerun it.
 
 ### The dependency line's goes-on clause and fallback, exact at the daemon (W8g-sm2-exacttext)
 
-Tested, not changed. real-daemon.test.ts "w8g-start-tail, wave 8: the line after a dependency
+Tested, not changed. real-daemon-tasks.test.ts "w8g-start-tail, wave 8: the line after a dependency
 change, exact" reads both forms through the Tasks drawer's route (POST /tasks/:id/dependencies,
 `change.sentence`). The first is the goes-on clause while the person's session waits to go on (a
 continuation kept on the source's wait): '"Write the FAQ" now waits for "Write the README". It
@@ -12938,7 +12962,8 @@ the daemon's rate. Before, they used the project's budget as the pair, and a pro
 of its own (Money 0/0, the default) carries no rate, so the UI's 0.80 was used: with the daemon at
 1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56. A card the state service
 serves has no `rate`; the UI then falls back to the first Money pair that carries one. Tests:
-real-daemon.test.ts "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate".
+real-daemon-budgets.test.ts "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's
+rate".
 
 ### Kept work is here only where its session ran (W8h-st2-nodevice)
 
@@ -12956,8 +12981,8 @@ daemon and the cloud runner register a device and name it on their sessions, so 
 work still reads as here. A one-shot starts no session of the person's; `fr jobs handover`
 runs the handover test's session, whose job cancels its seed as it returns, so it leaves no kept
 work behind (the review's correction of this sentence, which said a one-shot starts none). Tests:
-real-daemon.test.ts "w8h-start-tests, wave 8: kept work is gone only where its session ran" (one
-store, the laptop's daemon and a process composed without its device row, each keeping work for
+real-daemon-core.test.ts "w8h-start-tests, wave 8: kept work is gone only where its session ran"
+(one store, the laptop's daemon and a process composed without its device row, each keeping work for
 GitHub); kept-there.test.ts (the unit rule; its no-device assertions changed for this design).
 
 ### The handover test's session keeps no continuation (W8f-left-44)
@@ -13046,8 +13071,8 @@ The desktop's question now says "on this computer" (apps.md). The Settings page'
 the Updates page's restart warning read the same count, and quitting or restarting here stops only
 this computer's sessions, so they are right too.
 
-Tests: real-daemon.test.ts "w8f-words-fake, wave 8: a task your gone computer's session holds is
-never called running" (two desktops composed on one SQLite store; the other computer's session
+Tests: real-daemon-core.test.ts "w8f-words-fake, wave 8: a task your gone computer's session holds
+is never called running" (two desktops composed on one SQLite store; the other computer's session
 holds a task; after 31 minutes on this computer's clock: the Tasks row and drawer, Next, "Tasks in
 this session", the Sessions row, the chat facts the model receives, and /health on both
 computers). Before the fix it failed at /health (1, expected 0) and, with that line taken out, at
@@ -13077,9 +13102,9 @@ starts, and a computer that stops being seen sends none, so the bar, Home and th
   sent the list; a session whose place changed (or that is first listed as gone) emits `project`
   for its project after `run.changed`, so the project card, the Tasks tab and the Overview read
   the daemon's words again. A new entry needs none (the screens follow the list's keys).
-Tests: real-daemon.test.ts "w8f-words-fake fixup, wave 8: a screen left open hears when the other
-computer goes quiet" (two desktops on one SQLite store; `/events` alone: a `run.changed` in the
-gone words and the project's `project.changed` within the next heartbeat; the session's stream
+Tests: real-daemon-core.test.ts "w8f-words-fake fixup, wave 8: a screen left open hears when the
+other computer goes quiet" (two desktops on one SQLite store; `/events` alone: a `run.changed` in
+the gone words and the project's `project.changed` within the next heartbeat; the session's stream
 alone, no `/events`: the same through the stream's poke). Both failed before (no `run.changed`).
 
 ### A task that waits for Claude has its own Status filter entry (W8h-ghwd-credfilter, never cut)
@@ -13092,7 +13117,7 @@ the key `claude` (appended to `TASK_DISPLAY_KEYS`; filter entry "Waiting for Cla
 subscription's limit)", "Waits for a new API key"). `projectStatusLine`'s two credential branches
 (the ask card's and the wait's head) match the `claude` key. Tests: tasks.test.tsx "w8f-words-fake,
 wave 8: 'Waiting for Claude' has its own Status filter entry" (fails on the old key: `data-status`
-"waiting"); real-daemon.test.ts "under the default 'Wait': ..." now also asserts the key.
+"waiting"); real-daemon-core.test.ts "under the default 'Wait': ..." now also asserts the key.
 credential-policy-view.test.ts's hand-made displays use the new key (they stand for the daemon's).
 
 ### The Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header, never cut)
@@ -13106,11 +13131,11 @@ the next Start. Now those are counted apart and said in the same line: "Done: al
 request waits for you to merge, and 1 opens once GitHub answers."; alone, "Done: all 2 tasks. 2
 pull requests open once GitHub answers."; after the tasks that need the person, "... 1 task needs
 you on the Overview, and 1 pull request opens once GitHub answers."; on the other computer, "1
-opens on your other computer". Clauses are joined "A, B, and C". Tests: real-daemon.test.ts
-"w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge" (a
-task's pull request opened, the next accepted while GitHub is cut, then the Start that opens it:
-GET /projects/:id and GET /projects; fails on the old line), project-status.test.ts's
-word-for-word mixes.
+opens on your other computer". Clauses are joined "A, B, and C". Tests:
+real-daemon-github-waits.test.ts "w8f-words-fake, wave 8: the Done line counts only opened pull
+requests as waiting to merge" (a task's pull request opened, the next accepted while GitHub is cut,
+then the Start that opens it: GET /projects/:id and GET /projects; fails on the old line),
+project-status.test.ts's word-for-word mixes.
 
 w8h-words-redo (2026-12-02, W8h-wf6-headeropens, never cut): the kept-here clause says "opens at
 your next Start once GitHub answers", the words of Next and the drawer. "1 opens once GitHub
@@ -13122,8 +13147,8 @@ w8h-words-redo (2026-12-02, W8h-ghwd-allwait): when nothing can run because task
 while GitHub did not answer (display key `github`), the line is "Waiting for GitHub: 2 tasks" with
 Open Tasks (kind `waiting`), after the Ready branches (a task that can run still wins) and before
 the counts; before, "0 of 2 done". Tests: project-status.test.ts "w8h-words-redo, wave 8: the line
-when every task waits for GitHub"; real-daemon.test.ts "w8g-github-work, wave 8: a task that waits
-for GitHub says so on its row and in Next" (GET /projects/:id and GET /projects).
+when every task waits for GitHub"; real-daemon-github-waits.test.ts "w8g-github-work, wave 8: a task
+that waits for GitHub says so on its row and in Next" (GET /projects/:id and GET /projects).
 
 w8i-redo-minor-a (2026-12-03, W8h-wr7-doneline; design section 5 rules 1 and 3): every count in the
 Done line has its noun ("2 tasks need you on the Overview", "1 pull request opens ...": before, "and
@@ -13138,8 +13163,8 @@ docs count is the last listing's (`docsWaiting`), and a listing that changes it 
 project's screens (`ProjectPullRequestsDeps.docsCounted`, compose emits `project`), so the header
 reads that count at once. Tests: project-status.test.ts "w8i-redo-minor-a, wave 8: the Done line
 within 80 characters" (exact text; every mix up to 99 tasks within 80 with a noun on every count);
-real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
-screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
+real-daemon-repository.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing
+tells the screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
 
 sk-carried-nc (2026-12-04, W8j-fxpw-docslag, never cut: a wrong count): the listing was read only
 when the Overview asked for it, so right after a session ended the header left out a docs pull
@@ -13150,7 +13175,7 @@ requests again after its docs step (the status write and the guide refresh) and 
 (`pullRequests.view(project)`; the listing keeps the count and tells the screens when it changed).
 A guide refresh outside a session (the status issue's state or its switch) that changed the guide
 counts the same way. One listing read per session end of a project with a repository; a failure
-only logs. Test: real-daemon.test.ts "sk-carried-nc: the Done line counts the docs pull request as
+only logs. Test: real-daemon-*.test.ts "sk-carried-nc: the Done line counts the docs pull request as
 the session ends" (at `session.ended` the count is 1 and `GET /projects/:id` says "Done: all 1
 task. 1 pull request and the docs one wait for you to merge." with no listing read first; before,
 0 and the line without the docs pull request).
@@ -13166,11 +13191,11 @@ opens later." (with "on the Overview" when it fits), alone "3 pull requests open
 Overview says when", and with no room the count sentence alone (Next names the one that opens
 later). Tests: project-status.test.ts "w8j-start-truth, wave 8: the Done line counts only what
 waits for you" (the bench's mix word for word; in every mix up to 99 tasks the count said to wait
-is the Overview's to-merge count and what opens later is said as opening); real-daemon.test.ts
-"w8j-start-truth, wave 8: the header's count is what the Overview lists to merge" (three opened,
-one kept while GitHub is cut: GET /projects/:id, GET /projects and the rows of GET
-/projects/:id/pull-requests the Overview lists with Merge; fails on the old line with "5 pull
-requests wait for you on the Overview.").
+is the Overview's to-merge count and what opens later is said as opening);
+real-daemon-github-waits.test.ts "w8j-start-truth, wave 8: the header's count is what the Overview
+lists to merge" (three opened, one kept while GitHub is cut: GET /projects/:id, GET /projects and
+the rows of GET /projects/:id/pull-requests the Overview lists with Merge; fails on the old line
+with "5 pull requests wait for you on the Overview.").
 
 w8j-plain-words (2026-12-04, W8j-st-docsform): the count sentence above folded the docs pull
 requests into its count ("2 pull requests wait for you; 1 pull request opens later.") while the
@@ -13187,8 +13212,8 @@ the full form says them whenever it fits. Tests: project-status.test.ts "w8h-wor
 the Done line says the docs pull request apart" (each mix with the docs one, word for word),
 "w8i-redo-minor-a ... the long mixes" and the property case "in every mix up to 99 tasks, the pull
 requests said to wait for you are the ones the Overview lists to merge" (now reads the docs ones
-said apart and checks their count); real-daemon.test.ts "GET /projects/:id, GET /projects and GET
-/projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later".
+said apart and checks their count); real-daemon-github-waits.test.ts "GET /projects/:id, GET
+/projects and GET /projects/:id/pull-requests: 3 wait for your Merge, the kept one opens later".
 
 w8j-start-truth (2026-12-04, W8i-ma-dialogopens, never cut): `opensAlsoSentence` in
 session/github-wait.ts is the Start dialog's sentence after what the session runs when its start
@@ -13225,13 +13250,14 @@ restart at 1.25 ran on USD 10.00 (CHF 12.50) and every screen said CHF 12.50.
 - GET /projects/:id/start-check takes `budgetChfMicro` beside `budgetUsdMicro` and builds the USD
   the same way (`budgetChfMicro` wins when both come). `StartSessionBody.budgetChfMicro`
   (daemon/api-types.ts) is the new field. Its real-daemon case (fixup-w8j-start-truth, validation
-  rule 3): real-daemon.test.ts "GET start-check with budgetChfMicro (CHF 8.00) at …", at 1.25 and
-  0.70 through the UI's client: the session budget is CHF 8.00 at the day's rate (USD 6.40 /
-  11.43), a task larger than the work of the CHF 5.00 default is the plan with it and the
+  rule 3): real-daemon-budgets.test.ts "GET start-check with budgetChfMicro (CHF 8.00) at …", at
+  1.25 and 0.70 through the UI's client: the session budget is CHF 8.00 at the day's rate (USD 6.40
+  / 11.43), a task larger than the work of the CHF 5.00 default is the plan with it and the
   dialog's larger task without it, and a USD figure sent beside the CHF is ignored. It fails when
   the route reads another query name.
-Tests (all fail on the base): real-daemon.test.ts "w8j-start-truth, wave 8: a session's budget is
-the CHF typed, at the rate of the day it runs": kept at 0.80 with CHF 8.00, started after a restart
+Tests (all fail on the base): real-daemon-budgets.test.ts "w8j-start-truth, wave 8: a session's
+budget is the CHF typed, at the rate of the day it runs": kept at 0.80 with CHF 8.00, started after
+a restart
 at 1.25 (row USD 6.40 / CHF 8.00, session view `budgetCap`, started line "CHF 8.00") and then read at
 0.70 (USD 11.43), and the reverse; a kept start an earlier version stored as USD 10.00 runs on CHF
 8.00 at 1.25; a session that ended to wait at its limit reads CHF 8.00 and its left after a restart
@@ -13243,10 +13269,11 @@ project's last task finds every task done; its result (session/result.ts, the "n
 builder) is `NOTHING_LEFT_TO_RUN`, "Nothing was left to run.", when the project has no open task
 (`ResultFacts.openTasks === 0`). The header's "Done: all 1 task." says the rest once. Before, the
 Overview's Last result said "Nothing could run: no task is ready." beside it. A Start that found
-open tasks none of which could run keeps its sentence. Tests: real-daemon.test.ts "w8j-start-truth,
-wave 8: a Start that finds every task done says nothing was left to run" (a Start queued behind the
-session that does the only task; Last result and the header through the UI client); changed for
-this design: closeout-autonomy.test.ts (a second start bound to a plan whose task is done).
+open tasks none of which could run keeps its sentence. Tests: real-daemon-sessions.test.ts
+"w8j-start-truth, wave 8: a Start that finds every task done says nothing was left to run" (a Start
+queued behind the session that does the only task; Last result and the header through the UI
+client); changed for this design: closeout-autonomy.test.ts (a second start bound to a plan whose
+task is done).
 
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
@@ -13257,9 +13284,9 @@ cannot be read right now (since 03:22).") shows right above it. Before, the two 
 contradiction right after a cut. The fake daemon's GET /projects/:id/github turns its "Read from
 GitHub ..." line the same way while its unread mark is set. Tests: on-github.test.tsx
 "w8f-words-fake, wave 8: the last read's line says 'Last read' while GitHub cannot be read" (1280
-and 375 px, and "Read" again once GitHub answers); real-daemon.test.ts's W8g-feed2-cutline case
-and two-installs-feed-tail.test.ts's now expect "Last read ..." under the unread line and "Read
-..." after a read that works (both changed for this item).
+and 375 px, and "Read" again once GitHub answers); real-daemon-repository.test.ts's
+W8g-feed2-cutline case and two-installs-feed-tail.test.ts's now expect "Last read ..." under the
+unread line and "Read ..." after a read that works (both changed for this item).
 
 ### The default monthly cap is stored at the daemon's rate (W8h-st5-capshown, never cut)
 
@@ -13270,8 +13297,8 @@ source answers. Before, the cap was stored at 0.80 whatever the variable said, s
 Settings read CHF 150.00 (the stored CHF figure) while GET /me's `monthlyCap` and the Start
 dialog's "Left this month" read CHF 234.38 (USD 187.50 at 1.25), and the cap in force was the
 larger. A store made before this fix with the variable set keeps its USD figure until the person
-sets the cap (budget.set stores both again). Test: real-daemon.test.ts "w8f-words-fake, wave 8:
-the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
+sets the cap (budget.set stores both again). Test: real-daemon-budgets.test.ts "w8f-words-fake, wave
+8: the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
 the row holds USD 120, also after a restart; failed before with 234375000 for /me and the month
 left).
 
@@ -13404,7 +13431,7 @@ reply through `replyForResult`'s `link`, the project read again from the store),
 tasks" without Claude ("Fixing the tasks needs Claude: connect it in Settings, Basics.",
 `FIX_NEEDS_CLAUDE`) links "Open Settings" to /settings#accounts (`FIX_NEEDS_CLAUDE_LINK`,
 conversation/sentences.ts, through `ChatTaskFixResult.link`). Before, neither reply had a link:
-chat replies had no slot for one. Tests: real-daemon.test.ts 'w8f-chat-tail, wave 8: a chat
+chat replies had no slot for one. Tests: real-daemon-tasks.test.ts 'w8f-chat-tail, wave 8: a chat
 reply's link' (both, and "open Site" carries none), chat-tail.test.tsx, Playwright
 settings-links.spec.ts (the link lands on Accounts and keys).
 
@@ -13451,8 +13478,8 @@ task is there, else with the waiting one. The chat runs compose's `forgetGoneKep
 facts read the tasks and the last session (`ConversationDeps.keptWorkSweep`), and so do the
 read tools tasks_list and session_last (`ReadToolDeps.keptWorkSweep`); before, chat saw the gone
 mark only after a screen or a start check had run the sweep. Tests: kept-there.test.ts
-'w8i-words-nc, wave 8' (exact text), real-daemon.test.ts 'w8i-words-nc, wave 8: a grouped
-pull-request promise' (what the chat model is told, before any screen).
+'w8i-words-nc, wave 8' (exact text), real-daemon-github-waits.test.ts 'w8i-words-nc, wave 8: a
+grouped pull-request promise' (what the chat model is told, before any screen).
 
 A title can hold double quotes of its own ('Fix the "Save" button'), and the quoted names are not
 escaped. The grouped sentence's names are therefore matched first as the project's own quoted
@@ -13466,8 +13493,9 @@ The stored result's ask form ('"X" waits for your answer: use your API key? The 
 Inbox.', `askFormAfterAnswer` in daemon/run-indicator.ts) is read the same way (`askForm`: the
 project's titles, as `"X"` and as `quotedWaitTitle` writes them, whole, then any other quoted text);
 before, `"[^"\n]*"` found such a title mid-name, so after Use API key the rewrite cut it ('"Fix the
-"SaveWent on with your API key.') (W8i-ma-askquote, w8i-redo-minor-b). Test: real-daemon.test.ts
-'w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole'.
+"SaveWent on with your API key.') (W8i-ma-askquote, w8i-redo-minor-b). Test:
+real-daemon-tasks.test.ts 'w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with
+quotes whole'.
 
 **An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
 compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
@@ -13476,15 +13504,15 @@ beside USD 187.50, the amount at 0.80) is stored again in USD at `configuredChfP
 at 1.25), so Settings, GET /me and the start check give one figure. Any other pair is a cap the
 person set with budget.set (which stores both) and stays as set; nothing is written when the
 rate is 0.80. No migration: one row update at start, logged and skipped on a failure. Test:
-real-daemon.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made at
-0.80 opened twice at 1.25; a lowered cap stays as set).
+real-daemon-budgets.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made
+at 0.80 opened twice at 1.25; a lowered cap stays as set).
 
 **The line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline, never cut).**
 `projectStatusLine`'s branch for tasks that could not begin (display key `github`) reads
 `githubWaitStatus(n)` (daemon/project-status.ts): "1 task runs at your next Start once GitHub
 answers" (before: "Waiting for GitHub: 1 task", still shown after GitHub answered and until the
 next Start), the same pattern as the header's kept pull requests (W8h-wf6-headeropens). Kind
-`waiting` and Open Tasks are unchanged. Tests: project-status.test.ts 'w8i-words-nc', real-daemon.test.ts
+`waiting` and Open Tasks are unchanged. Tests: project-status.test.ts 'w8i-words-nc', real-daemon-github-waits.test.ts
 "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (the
 line read again with GitHub restored, before the Start).
 
@@ -13510,8 +13538,8 @@ once "Write the outline" is done' (two by name, more as "the tasks it waits for"
 route reads it per row (server.ts `projectTaskViews`), the Inbox's card contexts per card's task
 (views.ts `requestContexts`, `RequestWordsContext.waitsOn`); the fake daemon's `readyClauseOf`
 does the same. Tests: explain-waits.test.ts (exact text, a failed task's Try again),
-real-daemon.test.ts 'w8i-words-nc, wave 8: an action's explain reads the task's own waits' (GET
-/projects/:id/tasks, the Redo, no session).
+real-daemon-tasks.test.ts 'w8i-words-nc, wave 8: an action's explain reads the task's own waits'
+(GET /projects/:id/tasks, the Redo, no session).
 
 **A take-out cut by a crash opens no second pull request (W8e-left-65).** `TaskTakeOut.takeOutNow`
 (loop/take-out.ts), after its push, lists the open pull requests on the take-out branch
@@ -13580,7 +13608,7 @@ cap keeps its USD amount, and Settings (settings-view.ts `capMoney`) and budget.
 (`monthlyCeilingOf`) give the stored CHF figure only while it is that amount at the daemon's rate
 (`capChfShown`, half a centime of slack), else the amount at the rate, as GET /me and the start
 check do. No migration (the mark is a `notify_prefs` key). The fake daemon has one rate and needs
-no change. Tests: real-daemon.test.ts 'w8i-carried-minor, wave 8: the default monthly cap is
+no change. Tests: real-daemon-budgets.test.ts 'w8i-carried-minor, wave 8: the default monthly cap is
 stored again at a new rate, and no other cap is raised' (made at 1.25 and started twice with no
 rate; a cap the person set, then 1.25 and 0.70; the default lowered by its USD amount, then 0.70),
 and the W8h-wf6-capmigrate case 'a cap the person set ... stays as set' now asserts Settings and
@@ -13605,12 +13633,12 @@ readers that call `startCheck` directly rather than `startCheckNow`: the credent
 figure (`RouterTaskBilling`'s `ask`), the kept start's label (`startKeptWhen`) and chat's start
 warning (`startWarning`; chat's plan already passed the start gate, which refreshes). The refresh
 is incremental (two indexed reads since its cursors), so a reader pays little. Test:
-real-daemon.test.ts 'w8i-carried-minor, wave 8: every reader of the estimates reads them as the
-Start dialog does' (a task done, Redo, GET /costs/estimates before any other screen: the sample
-is out; done again: counted once). The fixup of 2026-12-03 (review of 83739a81) adds a case per
-other reader. The ask card: credential-ask-figure.test.ts 'w8i-carried-minor, wave 8: the ask card
-reads the estimates as the Start dialog does after a Redo' (cred-world; a done task redone while
-the session's next run is held, then the subscription's limit at the following run: the card's
+real-daemon-start-check.test.ts 'w8i-carried-minor, wave 8: every reader of the estimates reads them
+as the Start dialog does' (a task done, Redo, GET /costs/estimates before any other screen: the
+sample is out; done again: counted once). The fixup of 2026-12-03 (review of 83739a81) adds a case
+per other reader. The ask card: credential-ask-figure.test.ts 'w8i-carried-minor, wave 8: the ask
+card reads the estimates as the Start dialog does after a Redo' (cred-world; a done task redone
+while the session's next run is held, then the subscription's limit at the following run: the card's
 "about CHF x" is the Start dialog's figure; without the ask's fold it said CHF 0.35 beside the
 dialog's CHF 0.52). Chat's start warning: real-daemon 'after a Redo, 'start a session' in chat
 reads back the larger-task warning ...' (a work budget between the redone task's learned and
@@ -13654,8 +13682,8 @@ project, so work on it together here.'; '..., which is not on this computer; ano
 account worked on it on 8 Nov.' is now '..., which is not on this computer, worked on by ada, last
 active 8 Nov.'. The fake daemon builds its offer from `activityOf` too. Tests:
 repository-activity.test.ts (exact text, a login GitHub would not allow), and the updated exact
-assertions in onerepo-together.test.ts, repo-take-over.test.ts, real-daemon.test.ts (OR-06,
-OR-07, OR-15, W8-read-9), two-installs.test.ts 'w8-together', onerepo-link.test.tsx and
+assertions in onerepo-together.test.ts, repo-take-over.test.ts, real-daemon-repository.test.ts
+(OR-06, OR-07, OR-15, W8-read-9), two-installs.test.ts 'w8-together', onerepo-link.test.tsx and
 onerepo-join.test.tsx.
 
 **A joined project's docs pull request is listed on the together project it joined (W8e-left-69).**
@@ -13686,7 +13714,7 @@ beside 'Status on GitHub: the status issue is written when a task starts or a se
 once the status issue is the project's place it carries `issue: { number, url }`
 (`StatusBoard.words().issue`, the repository's page on the configured host via
 `ProjectPullRequests.repositoryOf` plus `/issues/N`), and the row shows Open on GitHub. Tests:
-real-daemon.test.ts (the status case asserts the issue's URL; the together case asserts
+real-daemon-repository.test.ts (the status case asserts the issue's URL; the together case asserts
 `notYet`), project-tabs.test.tsx 'w8i-carried-minor, wave 8: the Docs tab's Status row'; the fake
 daemon's docs route carries both. (c) `docsChangeWords` (loop/docs.ts): the body's last part
 listed ".forerunner/project.json" as a bare bullet; each of its parts has a heading now: 'Other
@@ -13718,10 +13746,10 @@ wait sentence (`credentialWait`) exactly as the shown summary holds it, while it
 session goes on." (after Cancel the result says "then it runs at your next Start." and the field
 is absent). The Overview's `pointAtWorkingNow` replaces exactly that text; before, it used a
 pattern ending at "; then your session goes on.", so a period inside the wait clause left part of
-it behind. Tests: real-daemon.test.ts 'd1109-run-visible, run C' (the field while kept, absent
-after Cancel), words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8: the Last result points the whole
-wait sentence' (a clause with a period inside); the fake daemon's summary carries the field from
-its kept wait's text.
+it behind. Tests: real-daemon-sessions.test.ts 'd1109-run-visible, run C' (the field while kept,
+absent after Cancel), words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8: the Last result points the
+whole wait sentence' (a clause with a period inside); the fake daemon's summary carries the field
+from its kept wait's text.
 
 **Recall pairs each answer with its question; a lesson follows a chain of joins (W8h-ct8-minor NB6, NB7).**
 NB6: `questionsDetail` (conversation/recall.ts) said a card's several answers as 'Answer: a1; a2;
@@ -13751,9 +13779,9 @@ at 0.80 (USD 125) allowed and showed CHF 156.25 at 1.25. At start, `monthlyCapAt
 replaces `defaultCapAtRate`) stores the USD amount at the daemon's rate beside the figure (for
 readers outside the daemon), takes off the old `monthly_cap_default_usd_micro` mark, and gives a row
 with no CHF figure its figure once, at that start's rate; a cap of 0 is left alone. The first
-start stores CHF 150 with no mark. Tests: apps/ui/test/real-daemon.test.ts 'w8i-fake-drift, wave 8:
-the monthly cap is the CHF figure the person set, at any rate' (CHF 100 at 0.80, then 1.25 and 0.70
-with spend and a refused start; the default at both rates; three old-store rows), the
+start stores CHF 150 with no mark. Tests: apps/ui/test/real-daemon-budgets.test.ts 'w8i-fake-drift,
+wave 8: the monthly cap is the CHF figure the person set, at any rate' (CHF 100 at 0.80, then 1.25
+and 0.70 with spend and a refused start; the default at both rates; three old-store rows), the
 W8h-wf6-capmigrate and W8i-wnc-capsibling cases rewritten to the rule; test/dynamic-caps.test.ts
 and test/checklist-month-cap.test.ts. Cases that lowered the cap by its USD amount alone now set it
 as the person does, in CHF through budget.set (test/month-cap.ts `setMonthlyCapChf`; the
@@ -13764,8 +13792,8 @@ takes the day's rate as its fourth argument and builds the USD of the project's 
 the CHF figure; every compose caller passes `chfPerUsd()` (the start gate's `sessionCapOf`, a
 session's cap, chat's room, the ask card), and commands' `sessionBudgetOf` does the same for
 budget.set, Settings and session.start. A row with no CHF figure, or a caller with no rate, keeps
-its USD amount. Tests: real-daemon.test.ts 'a project's session budget set at CHF 8.00 at 0.80,
-started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
+its USD amount. Tests: real-daemon-budgets.test.ts 'a project's session budget set at CHF 8.00 at
+0.80, started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
 test/session-cap-rate.test.ts. The project budget, task budgets, plan share and wrap-up line are
 not built this way yet (listed in the area's report).
 
@@ -13784,9 +13812,9 @@ shows a stored `budget_chf` as set. The wrap-up line follows: a run's cap is its
 the rate, so `budgetLineWords` reads back the CHF set and `wrapUpText`'s share is the share of
 the CHF. The Start dialog's session budget (`budgetUsdMicro` on POST /sessions) stays USD, used
 at once. The index re-exports `defaultSessionCapUsdMicro` for callers without the billing package.
-Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 (project and
-task budgets, old-store restarts, the allowance, a job's run cap), test/budget-pause.test.ts ("the
-wrap-up line follows the budget's CHF"), test/plan-allowance-route.test.ts.
+Tests: real-daemon-budgets.test.ts "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 (project
+and task budgets, old-store restarts, the allowance, a job's run cap), test/budget-pause.test.ts
+("the wrap-up line follows the budget's CHF"), test/plan-allowance-route.test.ts.
 
 **A store an earlier version wrote reads the CHF set (w8j-chf-budgets, the old-store check of
 2026-12-04; ADR 0008's amendment of 2026-12-04).** The earlier version's Settings kept a job's run
@@ -13799,9 +13827,9 @@ allowance is worked out: config.json with `planUsdMonthly` and no `planChfMonthl
 `settings.plan_allowance` audit row that stored that USD, gets the CHF that save typed
 (`planChfMonthly`); the billing row then keeps `planChfMicro` (`seedBillingSources`) and
 `planAllowanceSetAt` stays. A USD given another way matches no save and stays the USD given.
-Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8: a store an earlier version wrote reads the CHF
-the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved reads the
-CHF typed".
+Tests: real-daemon-budgets.test.ts "w8j-chf-budgets, wave 8: a store an earlier version wrote reads
+the CHF the person set", test/plan-allowance-route.test.ts "an allowance an earlier version saved
+reads the CHF typed".
 
 **A monthly job's default run cap is CHF (w8j-carried-rest, W8j-chf-jobdefaults; ADR 0008's
 amendment "a monthly job's default run cap is CHF").** With no run cap set the calibration ran on
@@ -13815,9 +13843,9 @@ default when none is set) and `budget_usd` at the rate on both rows, so the dial
 (`runChfInitial(value, defaultChf)` in apps/ui SettingsFields.tsx) opens at the CHF and sends the
 USD of the CHF typed at the day's rate; the calibration row's description names CHF 8.00 at every
 rate. The calibration session's `budgetChfMicro` is `calibrationRunChfMicro(prefs)`, the CHF as
-set (before, the USD at the rate turned back). Test: real-daemon.test.ts "w8j-carried-rest, wave
-8: the monthly jobs' default run caps are CHF" (0.70, 0.80, 1.25: Settings' rows and description,
-and the caps `calibrationSettingsOf` and `handoverSettingsOf` give).
+set (before, the USD at the rate turned back). Test: real-daemon-budgets.test.ts "w8j-carried-rest,
+wave 8: the monthly jobs' default run caps are CHF" (0.70, 0.80, 1.25: Settings' rows and
+description, and the caps `calibrationSettingsOf` and `handoverSettingsOf` give).
 
 **The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
 compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
@@ -13827,7 +13855,7 @@ Start dialog's figure, a start, the credential ask card, the kept start, the kep
 the start gate's `sessionCapOf` and POST /sessions' check all read it; commands' `sessionBudgetOf`
 and the cloud runner use the same helper. Before, the default was a USD constant
 (`DEFAULT_SESSION_CAP_USD_MICRO`, USD 6.25): at 1.25 Settings said CHF 5.00 while the Start dialog
-and the session's cap were CHF 7.81. Tests: real-daemon.test.ts 'w8i-redo-words, wave 8: the
+and the session's cap were CHF 7.81. Tests: real-daemon-budgets.test.ts 'w8i-redo-words, wave 8: the
 default session budget is CHF 5.00 at any rate' (0.70, 0.80, 1.25: Settings, the Start dialog,
 the session's row and the Sessions view), runner.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
 
@@ -13872,9 +13900,9 @@ Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
   "Changed by the last session: offline.md" for a change that is nowhere any more).
 `monthKeptAtSentence` (start-words.ts) always names the project: with no room for twelve
 characters of the name it leaves out "(CHF 2.40 now)" instead (before, the name, so with several
-stopped projects the bar did not say which one). Tests: real-daemon.test.ts 'w8g-start-tail, wave
-8: kept work for GitHub that is gone ...' (holdgone, changed for this design), test/redo-words-w8i
-.test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
+stopped projects the bar did not say which one). Tests: real-daemon-github-waits.test.ts
+'w8g-start-tail, wave 8: kept work for GitHub that is gone ...' (holdgone, changed for this design),
+test/redo-words-w8i .test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
 
 **The kept-gone blocker is one line, and drafts keep their hint (w8i-redo-minor-b,
 W8i-rw-blockerlength, 2026-12-03).** `keptGoneBlockedSentence` names one task and a count, as
@@ -13889,8 +13917,8 @@ of the name whatever the budget's figure took, so a long figure passed 100 chara
 room than that the figure goes too ('... if this month's cap has its budget left.') and the name
 is cut to what is left. Tests: test/redo-minor-b-w8i.test.ts 'the start blockers stay within 100
 characters', apps/ui/test/redo-minor-b-w8i.test.tsx 'the kept-gone blocker is one line ...',
-real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count,
-and the drafts'.
+real-daemon-github-waits.test.ts 'w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and
+a count, and the drafts'.
 
 **A held task's line is said once in the log (w8i-redo-words, W8h-ghw3-repeat, 2026-12-03).**
 The runner (session/runner.ts `heldRepeat`) reads, once per Start, the newest event per task of the
@@ -13931,9 +13959,10 @@ sentence): a waiting pull request's sentence Next says word for word (`prWaitsNe
 the Did line, else '"X": its pull request waits for GitHub.'; Next keeps when and where it opens.
 The stored text, the session page, the Inbox's Update line, chat and Read aloud keep the full
 sentence (no Next beside them). Before, the Overview said '"X": its pull request opens at your next
-Start once GitHub answers.' in both. Tests: real-daemon.test.ts 'GET /projects/:id/tasks and
-/summary: ...' (W8f-left-1's case, now also on the Last result), 'holdgone, two computers' and the
-grouped holdgone case, two-installs-feed-tail.test.ts 'GitHub stops answering Bob ...'.
+Start once GitHub answers.' in both. Tests: real-daemon-github-waits.test.ts 'GET
+/projects/:id/tasks and /summary: ...' (W8f-left-1's case, now also on the Last result), 'holdgone,
+two computers' and the grouped holdgone case, two-installs-feed-tail.test.ts 'GitHub stops answering
+Bob ...'.
 
 **By meaning, the grouped sentence and long titles too (w8i-redo-minor-b, W8i-rw-groupedrepeat, 2026-12-03).**
 `lastResultBesideNext` compared Next's lines word for word, so two waiting pull requests (one
@@ -13949,9 +13978,9 @@ sentence right after a Did line that lists the same tasks in any order (`didList
 `sameList`), else the names with ': their pull requests wait for GitHub.'. A sentence that names
 a task Next does not, or another wait, stays whole. The fake daemon's summary route calls the same
 function (W8i-rw-fakebeside, apps.md). Tests: redo-minor-b-w8i.test.ts 'the Last result beside Next
-compares by meaning', real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the Last result beside Next
-says two waiting pull requests once'; changed for the design: the grouped holdgone case and
-two-installs-feed-tail.test.ts 'http: Bob's API is cut ...' (the Overview's Last result is the
+compares by meaning', real-daemon-github-waits.test.ts 'w8i-redo-minor-b, wave 8: the Last result
+beside Next says two waiting pull requests once'; changed for the design: the grouped holdgone case
+and two-installs-feed-tail.test.ts 'http: Bob's API is cut ...' (the Overview's Last result is the
 session page's read beside Next, no longer equal to it for the grouped wait).
 
 **Every doc comment sits on its member (w8i-redo-words, W8h-st2-doccomments, 2026-12-03).**
@@ -13986,7 +14015,7 @@ CHF 0.25)." and drops the figure when the line would run over `PLAN_CARD_LINE_MA
 before your API key is used (...)" ran 104 to 117). The weekly memory consolidation card, the rejected lessons'
 warning, the session review's correction and the CI Update say their plurals in words ("1 proposed change", "all
 2 checks passed"), never "(s)". Tests: credential-policy-view.test.ts, writing-rules.test.ts, loop-memory.test.ts,
-githost-watcher.test.ts, session-review-inbox.test.ts; inbox.test.tsx and real-daemon.test.ts (L4-selftasks-101, the
+githost-watcher.test.ts, session-review-inbox.test.ts; inbox.test.tsx and real-daemon-sessions.test.ts (L4-selftasks-101, the
 foot line, and 'w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon').
 
 **The start check reads the waiting tasks only where its line names them (w8i-fake-drift, W8f-left-38, 2026-12-03).**
@@ -14081,7 +14110,7 @@ Now the next Start reviews the kept result with no specialist call, and on accep
 `openOrKeepWaiting` opens its pull request; a `WaitingPullRequest` with `cutShort` writes
 `prOpenedAfterCutLine` ('"X" has its pull request #N now.'), never "GitHub answered". A push
 that the stop cut short returns `killed` (the session ends as stopped; '"X" was stopped.' is a
-detail line). Test: apps/ui/test/real-daemon.test.ts "w8j-quit-wait, wave 8: a push Quit cuts
+detail line). Test: apps/ui/test/real-daemon-quit.test.ts "w8j-quit-wait, wave 8: a push Quit cuts
 short" (the push held at a pre-receive hook, `POST /shutdown`, the hold file and the kept result
 on disk while it is held, the push cut, a restart on the same home: no task row, Last result,
 Next, Inbox or log line says pushed or opened; the next Start reviews it with no specialist call
@@ -14098,9 +14127,9 @@ the task went back to Ready ('Forerunner was closed during "X". It is ready agai
 twice) for a push GitHub refused again. Now `settleRefusedPush` applies the result when the task
 is still as the stop left it: `failed` with its card (Try again, Mark done anyway, Cancel task),
 or `needs_human` with its card and the kept branch; the session still ends as stopped, its stop
-line names no task, and its result lists the failed task. Test: real-daemon.test.ts "Quit during
-the push and GitHub refuses it" (nothing kept, the task failed with GitHub's words and one card,
-no "ready again", the next Start makes no specialist or critic call; it failed before with
+line names no task, and its result lists the failed task. Test: real-daemon-quit.test.ts "Quit
+during the push and GitHub refuses it" (nothing kept, the task failed with GitHub's words and one
+card, no "ready again", the next Start makes no specialist or critic call; it failed before with
 'expected "ready" to be "failed"').
 
 **With no critic set, a push Quit cut short is finished too (w8j-carried-rest,
@@ -14137,7 +14166,7 @@ while Quit waited) ends the session as stopped (`sessionStopped` in the runner),
 while it ran"; its pushed result stays kept for the review the stop cut, which the next Start
 runs with no specialist call. The fake daemon answers `POST /shutdown` and carries `closing` the
 same way (`FakeDaemonState.finishing`). Tests: closing.test.ts; shutdown-route.test.ts
-"finishes a sync with GitHub under way first"; apps/ui/test/real-daemon.test.ts "Quit while the
+"finishes a sync with GitHub under way first"; apps/ui/test/real-daemon-quit.test.ts "Quit while the
 push is under way waits for it" (the push held at GitHub: `/shutdown`'s answer and `/health`
 say it, the process is asked to end only once GitHub let the push through, the pull request is
 open, nothing says the task moved or failed, and the next Start reviews it with no specialist
@@ -14167,7 +14196,7 @@ not written again at the start. They stay held (at most 8 s), as before in `clos
 closing.test.ts "holds work with no word" and "with heldAtMostMs"; shutdown-route.test.ts
 "waits for an approvals sync under way" (a real `rt.syncApprovals()` held at its schema check:
 `finishing: null`, nothing said, the process asked to end only once it is done) and "waits for a
-Take this work out pressed on a Tasks row"; apps/ui/test/real-daemon.test.ts "w8j-quit-wait,
+Take this work out pressed on a Tasks row"; apps/ui/test/real-daemon-quit.test.ts "w8j-quit-wait,
 wave 8 (fixup)" (a card's Take this work out answered, the approvals sync held, `POST
 /shutdown`, then the take-out push held at a pre-receive hook: `/health` says the sync and Quit
 now, the process is asked to end only once GitHub let the push through, and the one take-out
@@ -14218,7 +14247,7 @@ daemon on the same store: the card names that one pull request, never a second);
 repo-create.test.ts "w8j-carried-rest: Quit and the repository the Inbox's answer creates" (the
 create held: `repo` named and waited for, linked and pushed; a create cut after GitHub made the
 repository, then the next start on the same store: linked, pushed, card `created`, no warning; a
-same-named repository without the mark still refused); apps/ui/test/real-daemon.test.ts
+same-named repository without the mark still refused); apps/ui/test/real-daemon-quit.test.ts
 "w8j-carried-rest, wave 8: Quit waits for a Merge pressed in the app" (a task's merge and a docs
 merge held at GitHub: `merge` and `merge_again` named, the process asked to end only once GitHub
 merged it, and the next start's `retryWaiting` records the task's merged).
@@ -14295,11 +14324,12 @@ stays the words of a crash, a power cut and Quit now (the shell ends the process
 runs). Tests: session-recovery.test.ts "w8j-carried-rest, wave 8: Quit writes the end of the
 session it stops" (a clean Quit whose run writes its end 0.6 s after the stop: the row is ended
 before `onShutdown`, the restart posts no interrupted Update; a run that never writes its end:
-ended here as stopped by Quit, its task ready with "Forerunner was closed"); real-daemon.test.ts
-"w8j-carried-rest: Quit that waited for a push ends its session as stopped by Quit" (the push held
-at GitHub, the session's end slowed by 1.5 s, the runtime closed at once on `onShutdown` as `fr
-daemon` does; after the restart the Last result, the Sessions row, the Inbox and the session's
-log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull request is open).
+ended here as stopped by Quit, its task ready with "Forerunner was closed");
+real-daemon-quit.test.ts "w8j-carried-rest: Quit that waited for a push ends its session as stopped
+by Quit" (the push held at GitHub, the session's end slowed by 1.5 s, the runtime closed at once on
+`onShutdown` as `fr daemon` does; after the restart the Last result, the Sessions row, the Inbox and
+the session's log read "Stopped: Forerunner was closed", never "Interrupted", and the one pull
+request is open).
 
 ## One sentence for one fact, the CHF as set (w8j-plain-words, 2026-12-04)
 
@@ -14314,7 +14344,8 @@ turns it into the words-only reason `NOTHING_LEFT_END` ("nothing_left", never st
 `KEPT_PR_STILL_WAITS_END`), whose `sessionStatusText` is "Ended: nothing was left to run"; the
 log's end line (`event-lines.ts`) is that status with no money clause. `endWordsReasonOfHandoff`
 reads it from the handoff, so the session page, its Sessions row and the end line say one thing.
-Test: real-daemon.test.ts "w8j-plain-words, wave 8: ... a Start that found every task done".
+Test: real-daemon-sessions.test.ts "w8j-plain-words, wave 8: ... a Start that found every task
+done".
 
 **The start check's CHF is built from the CHF (W8j-fxst-floorfirst, never cut: money).**
 `startCheck` takes the session budget's CHF (`sessionBudgetChfMicro`) beside its USD and returns
@@ -14326,7 +14357,7 @@ Test: real-daemon.test.ts "w8j-plain-words, wave 8: ... a Start that found every
 the chat's oversize warning read the same CHF (`workBudgetChfOf`, oversize-view.ts), and so does
 the session result's `workBudgetChfMicro` (runner.ts) when the session has a CHF cap. Before, CHF
 8.00 at 0.70 gave a work budget of CHF 6_399_999 micro (the floored USD turned back). The USD the
-work may use is unchanged. Test: real-daemon.test.ts "GET start-check at %s with CHF %i".
+work may use is unchanged. Test: real-daemon-sessions.test.ts "GET start-check at %s with CHF %i".
 
 sk-carried-nc (2026-12-04, W8j-rvpw-floorpaths, never cut: money): every Start reader goes through
 that one CHF-first check, `startCheckNow(projectId, usd?, chf?)`. Before, only the dialog's route
@@ -14351,7 +14382,7 @@ reads the Inbox line of a confirmed monthly cap ("Raised the monthly cap from CH
 row's `notify_prefs.monthly_cap_chf_micro` is the CHF set and `monthly_cap_usd_micro` its USD at
 the rate of the change (USD 312.50 at 0.80), and GET /me's `monthlyCap` says both. Started again
 at 1.25, the CHF set stays and its USD is built again at that rate (USD 200.00, stored by
-`monthlyCapAtStart` and read back), per ADR 0008 point 2. Test: real-daemon.test.ts "a change
+`monthlyCapAtStart` and read back), per ADR 0008 point 2. Test: real-daemon-tasks.test.ts "a change
 whose sentence ends in Undo ...".
 
 **A start line an earlier version wrote reads its session's CHF (W8j-mg3-startedline, never
@@ -14359,8 +14390,8 @@ cut).** `GET /sessions/:id/events` and its stream fill a `session.started` event
 `budgetCapChfMicro` from the session row (`withStartedChf`, views.ts; migration 0013 filled the
 row's CHF, and a session's cap never changes after its start). Before, the line turned the USD
 into CHF at the day's rate: a CHF 7.00 session started at 0.80 read "CHF 10.94" at 1.25 beside a
-meter that read CHF 7.00. Test: real-daemon.test.ts "a session an earlier version started (its
-started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
+meter that read CHF 7.00. Test: real-daemon-sessions.test.ts "a session an earlier version started
+(its started line USD only) says the CHF it was set to at every rate, after a restart". ADR 0008's
 amendment of 2026-12-04 (w8j-plain-words) records both.
 
 **No request id in a commit, a model's tool result or the Updates screen (W8i-mb-commitid,
@@ -14392,9 +14423,9 @@ case with no line. They now read "Approve" ("Makes the change now.", primary) an
 ("Nothing changes."), as a `needs_yes` card's Yes and No do; the stored options are unchanged, and
 the answer "Approve" or "Reject" is read by `approvalOf` (`YES_RE` takes "approve") and by the
 two-option words of `acceptsAnswer`. The phone, which now reads the daemon's `requestView`, shows
-the same buttons. Test: real-daemon.test.ts "w8j-plain-words, wave 8: the monthly cap's card says
-Approve and Reject" (`budget.set` month 250 from Settings: the buttons and lines; Approve raises
-the cap; a second at 400 answered Reject says "You said no; nothing changed.").
+the same buttons. Test: real-daemon-budgets.test.ts "w8j-plain-words, wave 8: the monthly cap's card
+says Approve and Reject" (`budget.set` month 250 from Settings: the buttons and lines; Approve
+raises the cap; a second at 400 answered Reject says "You said no; nothing changed.").
 
 ## sk-carried-nc (SK, 2026-12-04): W8j leftovers, never-cut items first
 
@@ -14409,7 +14440,7 @@ call whose effect is already outside whatever the token's state (the signature i
 as `afterModelCall`'s `afterStop` does for a late model call, R-lateusage), and the merge's
 `call` passes it, so the record and the task's reason say what GitHub answered before the
 process ends. Without `answered` a stopped token throws as before. `DaemonHooks.afterToolCall`
-(compose.ts) passes the option through. Tests: real-daemon.test.ts "w8j-carried-rest, wave 8:
+(compose.ts) passes the option through. Tests: real-daemon-quit.test.ts "w8j-carried-rest, wave 8:
 Quit waits for a Merge pressed in the app" (the record and `client.task` reason read merged before
 the process ends and after the restart, with no `retryWaiting` by hand) and hooks.test.ts
 "sk-carried-nc, SK: afterToolCall books an answered call".
@@ -14426,7 +14457,7 @@ count it as the row's own value, so it gets the CHF default. `chfAMonth(chfMicro
 month") is the one way the question (`planAllowanceQuestion()`, no rate argument now), the
 accepted and refused summaries and `describePlanAllowance` say an allowance; Settings already
 says it the same way. `DEFAULT_PLAN_USD_MONTHLY` stays for `isEarlierDefault` only. The tests are
-the sk-carried-nc describes in `test/plan-allowance-route.test.ts` and `apps/ui/test/real-daemon.test.ts`.
+the sk-carried-nc describes in `test/plan-allowance-route.test.ts` and `apps/ui/test/real-daemon-budgets.test.ts`.
 
 **W8j-mg4-loglines (never cut: a money figure).** ADR 0008 point 2 (amendment of 2026-12-04,
 sk-carried-nc): a figure of what was spent reads the CHF booked with it, never the USD at today's
@@ -14444,8 +14475,8 @@ Continue sentence and the credential wait), `PlanUsage.monthChfMicro` (billing-p
 `leftChfMicro`). The session page's lines (`GET /sessions/:id/events` and its SSE frames) read at
 `bookedRateOf(sessionId)`: the session's booked rate, else the rate its `session.started` line
 stored (`budgetCapChfMicro` over `budgetCapUsdMicro`), else today's. Stored text (a summary, an
-Update already sent) is never rewritten. Test: real-daemon.test.ts "sk-carried-nc, SK: what was
-spent reads the CHF booked with it at every later rate" (on the base it read CHF 0.02, 0.01,
+Update already sent) is never rewritten. Test: real-daemon-budgets.test.ts "sk-carried-nc, SK: what
+was spent reads the CHF booked with it at every later rate" (on the base it read CHF 0.02, 0.01,
 0.11, 8400, 19600 and 149980400 at 0.70).
 
 The start gate's refusals compare with the same figure: `monthLeftUsdMicro` is
@@ -14453,6 +14484,121 @@ The start gate's refusals compare with the same figure: `monthLeftUsdMicro` is
 session budget is refused exactly above the "Left this month" the check shows. Before, the USD
 left was the cap's USD at today's rate less the USD spent: CHF 100 set, USD 37.50 spent at 0.80
 and read at 1.25 showed CHF 70.00 left but refused every budget above CHF 53.13. Tests:
-real-daemon.test.ts "W8i-chf-anchor" cases (USD 40 at 1.25 then USD 40 at 0.70: CHF 22.00 left,
-was CHF 44.00; the fake's month figures at 1.25: CHF 70.00 left, USD 56) and
+real-daemon-budgets.test.ts "W8i-chf-anchor" cases (USD 40 at 1.25 then USD 40 at 0.70: CHF 22.00
+left, was CHF 44.00; the fake's month figures at 1.25: CHF 70.00 left, USD 56) and
 fake-drift-w8i.test.tsx "CHF 100 set, then the rate moves to 1.25".
+
+## Stop while a session prepares (sk-stopfix, 2026-12-06)
+
+**W8j-sgfu-stopmiss (never cut: a Stop that missed).** `SessionRunner.start` wrote the row, set it
+running and emitted `session.started` (POST /sessions answers there), then awaited the context step
+(`context.forSession`, a Headroom probe of up to 500 ms) and only then called `kill.register`. A
+Stop in that window found `kill.activeCount({ sessionId }) === 0`, took the ended-session path
+(`endDeadSession`) and answered "stopped" and "Stopped by you" while the run went on, did its task
+and paid for it; Stop all in that window answered `stoppedRuns: 0` and left the project out of
+`stoppedProjects`, so Continue where it stopped did not name it.
+
+The choice: **the stop is registered before the session is reported started**, not a Stop recorded
+for later. `start` makes the session's id first (`monotonicId(clock.now())`, the id the store
+would have made), registers the kill under it, then inserts the row with that id, starts it and
+emits `session.started`; if the insert or the start throws, the registration is undone. So no row
+the person can see is ever without a registered stop: Stop takes the running session's path
+(`kill.stop`, answered with the row as it is, "running", until the run ends it `killed`, "Stopped
+by you"), and Stop all counts it and names its project. A Stop all pressed before the start is heard
+too: `KillSwitch.register` aborts a frozen scope at once. Why not record the Stop and honour it at
+the first model call: the ended-session path would still answer "stopped" for a run that goes on
+(the person's words would be false until the run noticed), and every preparing step (the context
+step, the skills read, the lapsed-claims sweep) would need its own check; one registration before
+the row makes every later step stoppable by the kill switch the rest of the run already obeys.
+
+The preparing steps now run inside the run's main `try`, after the row: the context step is awaited
+(a real probe has its own 500 ms limit; racing it would leave the context manager's re-probe
+running), then `stopIfAsked` checks the signal; the skills read (below) is raced against the stop
+(`untilStopped`); the token is issued again after it (a first one, with the skills given at the
+start, is issued before the `try`, so a run whose preparing step fails ends holding one). A stop
+in any of them throws the kill's
+`ForerunnerError("killed")`, which the run's catch ends as every kill: `killed`, the stop's words,
+its task back to Ready, no task started, no push, no docs status written.
+
+**W8j-sgfu-laterow (never cut: no row to stop).** compose's `runSession` and the handover job
+awaited `sessionSkillClaims` (SkillCatalog.forProject: the project's repository read on GitHub and
+a `git fetch`) before `runner.start` wrote the row. With GitHub slow the Start had answered, yet the
+Sessions list had no row and Stop had nothing to press (a probe: the row came after 60 s). Now they
+pass `readSkills: () => sessionSkillRead(projectId)`, which the run calls once, after the row and
+the stop, between `session.skills_reading` ("Reading the project's skills.") and
+`session.skills_read` ({ count, readFailed }: "Read the project's skills: 2 skills on for this
+session.", "... none is on.", or, when the repository could not be read, "Could not read the
+project's skills now; the session has the 2 skills read before." / "... goes on without them.";
+never "No skills yet" for a read that failed). `readFailed` is also set when the read failed
+with nothing kept (`RepoSkillsView.cannotRead`; sk-carried-rest, W8j-wf-firstfail: before, that
+empty view was taken for a read that worked and the log said "... none is on.";
+`real-daemon-stop-window.test.ts` "its log says it could not read the project's skills now"). The event names are in `session/preparing-events.ts`
+(no imports, so run-words and event-lines read them). The run fold (`run-words.ts`) sets
+`preparing: "skills"` from `session.skills_reading` until `session.skills_read` (or a new
+`session.started`), and `runDoes`' planning branch says "reads the project's skills" ahead of a
+continuation's words; `runViews` and `sessionRunText` pass it, so the run bar and the Sessions
+tab's working row say "Quote page · reads the project's skills". One read per session start, as
+before (ADR 0124 amended 2026-12-06); the Start dialog's check still prices from the last read
+(`forPrice`). The cloud runner keeps its static grant (no read); its stop is registered before its
+row too (the same `start`).
+
+Every path that starts a session goes through these two calls: POST /sessions, Start on the plan
+card (Approve and start), Continue, a queued continuation, the scheduler's starts (all
+`runSession`) and the handover job (`handoverRunner.start`).
+
+**Stop after this task while a session prepares (review fix-up, lens stop).** The window the two
+fixes above made visible (the row is listed and live while the run reads the project's skills,
+as long as GitHub takes) offers Stop after this task too: the bar's Stop menu
+(`stopChoices("planning")`) and the session page. That press was lost: the pause port marked the
+row `paused` and sent the pause message, but the brief, built after the preparing steps, carried
+that message among its unread ones, and the brief's take-in of the inbox (receipts, spec F) marked
+every unread message read without acting on it. The re-check before the first task
+(`recheckInbox`) then found nothing, and the row's `paused` is only read when the queue is empty,
+so the session ran every task it planned (model calls, a push, a pull request left open) and ended
+"Done"; on the base, the same press answered "Stopped after the task, as asked" while the work
+went on. Now the take-in leaves this session's own pause message unread
+(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes); the re-check before
+the first task reads it, acts on it and ends the session `stopped`, `stopped_by_message`, "Stopped
+after the task, as asked: 1 not started.", with no task started, no model call, no push and no
+docs status (no task changed state), the same as a pause pressed after the brief. Not chosen: a
+check of the row's `paused` before each task (session.test.ts "writes the plan against a fresh
+read of the row" sets the row `paused` without a message and expects its task to run), and acting
+on the pause in the take-in itself (the re-check is the one place a pause is read, named in the
+log, acted on and counted).
+
+Known, not changed: `KillSwitch.stop` removes the registration, so a second Stop on the same session
+while its run still ends takes the ended-session path; the run ends at its next check in either
+case.
+
+Tests (each failed on 9cc1aee7 and passes now): apps/ui/test/real-daemon-stop-window.test.ts, the UI
+client against the real daemon with the bench stand-in model and the slow step held on real state
+the test releases (no timer): (a) Stop on the row while the context step holds (a Headroom probe
+stand-in that waits): the answer is "running", never "stopped" or "Stopped by you"; it ends killed,
+"Stopped by you", task Ready, no `task.started`, no `docs.status_written`, no model call after the
+Stop (on the base: answered "stopped"); (c) Stop all in the same window: `stoppedRuns` 1,
+`stoppedProjects` names the project, it ends "Stopped: Stop all" with no model call (on the base:
+`stoppedRuns` 0); (b) a GitHub-linked project whose `getRepo` is held: GET /sessions lists the
+session "running" and GET /projects/:id/sessions its working row "Skills app · reads the project's
+skills" before POST /sessions answers; Stop ends it killed with no model call, its log holds
+"Reading the project's skills." and no `session.skills_read` (on the base: no row); (d) Stop
+after this task while `getRepo` is held and (e) while the context step is held: the answer is
+"paused", "Stopping after this task"; once released it ends `stopped`, "Stopped after the task,
+as asked", its log says "Stopped after the task, as asked: 1 not started.", the task is Ready, no
+`task.started`, no model call, and in (d) no branch and no pull request beyond the project's docs
+scaffold (on the head before the fix-up both ran the task and ended "Done"; on the base (d) had no
+row and (e) answered "stopped"). The UI's own
+suite: sessions-tab.test.tsx "sk-stopfix" (the fake daemon's `runPlanning[id].preparing`: the
+working row and its line, the bar, Stop now). Unit: event-lines.test.ts and run-indicator.test.ts
+"sk-stopfix".
+
+**W8j-sgfu-stopcleanup.** real-daemon-start-check.test.ts' plan-figure case ("after three samples of
+a kind at half the guess ...") read the sessions once right after Approve and start answered and
+stopped what it found; a read that found no row, or a Stop that missed, passed slowly
+(untilAgentFree waited out the whole run, 31 to 37 s). Its cleanup now waits for the daemon's
+`session.started` of the project (`rt.events`), finds the session "running" in GET /sessions, checks
+that its stop is registered (`rt.kill.activeCount({ sessionId })` is 1), presses Stop, checks the
+answer is not "stopped", waits for the agent to be free and checks the session ended `killed`,
+"Stopped by you". With the kill registered 400 ms after `session.started` (the review's experiment)
+it fails at once ("expected +0 to be 1"; without that check, "expected 'stopped' not to be
+'stopped'"), in 3.4 s.
+

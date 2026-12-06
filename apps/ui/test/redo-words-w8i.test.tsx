@@ -8,8 +8,8 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 /**
  * w8i-redo-words, wave 8: the words the W8h areas left, and the money the person reads (never
  * cut). Each case clicks what the person clicks and asserts what appears and what is sent; the
- * daemon's own words are asserted at the real daemon in real-daemon.test.ts ('w8i-redo-words,
- * wave 8: ...').
+ * daemon's own words are asserted at the real daemon in real-daemon-budgets.test.ts
+ * ('w8i-redo-words, wave 8: ...').
  */
 
 /**
@@ -93,7 +93,8 @@ describe("w8i-redo-words, wave 8: no money the person reads is in USD, tooltips 
 /**
  * W8h-st2-polish (review non-blocking 6 and 7): the words after the gone mark, and the stopped
  * bar's kept Continue. The daemon's Last result and Overview after the gone mark are asserted in
- * real-daemon.test.ts ('w8g-start-tail, wave 8: kept work for GitHub that is gone ...').
+ * real-daemon-github-waits.test.ts ('w8g-start-tail, wave 8: kept work for GitHub that is gone
+ * ...').
  */
 describe("w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project (W8h-st2-polish)", () => {
   const OFFLINE = "Write the offline note in offline.md";

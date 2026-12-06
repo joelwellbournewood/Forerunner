@@ -398,7 +398,8 @@ describe("w15-words, wave 15 run B", () => {
       const zero = await run("budget.set", { scope: "session", amountChf: 0 });
       expect(zero.status).toBe("refused");
       expect(zero.reason).toBe(ZERO_REFUSED.session);
-      // The same literals real-daemon.test.ts "w15-words, wave 15 run B" reads from the daemon.
+      // The same literals real-daemon-core.test.ts "w15-words, wave 15 run B" reads from the
+      // daemon.
       expect(
         (await run("budget.set", { scope: "session", amountChf: 8, project: "proj_atlas" }))
           .sentence,

@@ -148,8 +148,16 @@ export class SkillCatalog {
    * is in `reading` (the list says its skills are still being read, never that it has none), a
    * last list kept on disk is not said to be out of reach (only the read's end knows), and
    * `readDone` is told when the read ends.
+   * sk-carried-rest (W8j-wf-firstfail): a project whose last read failed with nothing kept is in
+   * `unreadable` with why (`RepoSkillsView.cannotRead`), never listed as having no skills; a
+   * later read that works lists its skills and takes it out.
    */
-  async all(): Promise<{ entries: SkillEntry[]; projects: CatalogProject[]; reading: string[] }> {
+  async all(): Promise<{
+    entries: SkillEntry[];
+    projects: CatalogProject[];
+    reading: string[];
+    unreadable: { projectId: string; problem: string }[];
+  }> {
     const projects = await this.deps.projects();
     const fetched = await this.fetchedEntries();
     this.deps.repo.forget(new Set(projects.map((p) => p.id)));
@@ -189,6 +197,10 @@ export class SkillCatalog {
         entries: [...entries, ...fetched],
         projects,
         reading: projects.filter((p) => waitedOut.has(p.id)).map((p) => p.id),
+        unreadable: projects.flatMap((p, i) => {
+          const problem = views[i]?.cannotRead;
+          return problem ? [{ projectId: p.id, problem }] : [];
+        }),
       };
     } finally {
       clearTimeout(timer);

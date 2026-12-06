@@ -2672,7 +2672,7 @@ describe("w8f-words-fake, wave 8: 'Waiting for Claude' has its own Status filter
  * w8i-words-nc, wave 8 (W8h-ct8-persontask, never cut): a task planned for the person ("Me: ask
  * me in the Inbox") that is made to wait for another said "It runs after it is done, at your next
  * Start.", but no session runs a person's task. The line says whose it is. The daemon's twin is
- * real-daemon.test.ts 'w8i-words-nc, wave 8: a dependency change on a task planned for you'.
+ * real-daemon-tasks.test.ts 'w8i-words-nc, wave 8: a dependency change on a task planned for you'.
  */
 describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)", () => {
   it("the drawer's Waits for on a task planned for you: 'It is yours to do once it is done.', no Start promised", async () => {

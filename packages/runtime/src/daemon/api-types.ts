@@ -4185,10 +4185,20 @@ export const SkillsView = z.object({
   /**
    * W8j-win-skfindred: the projects whose repository is still being read when the list stopped
    * waiting for it (3 s), each with the panel's sentence ("This project's skills are still being
-   * read from its repository; the next look at this list shows them."). Its skills, when a last
+   * read from its repository; this list updates when the read ends."). Its skills, when a last
    * list is known, are in `skills`; the daemon sends `extension.changed` when the read ends.
    */
   reading: z.array(z.object({ projectId: z.string(), projectName: z.string(), line: z.string() })),
+  /**
+   * sk-carried-rest (W8j-wf-firstfail): the projects whose repository could not be read at the
+   * last read, with nothing kept from an earlier one (out of reach, a refused credential, no
+   * copy), each with the panel's sentence saying why ("This project's skills cannot be read now:
+   * its repository could not be reached."). A project is never in both lists; a read that works
+   * lists its skills and takes it out. Absent from an older daemon.
+   */
+  unreadable: z
+    .array(z.object({ projectId: z.string(), projectName: z.string(), line: z.string() }))
+    .default([]),
 });
 export type SkillsView = z.infer<typeof SkillsView>;
 export const PutSkillUsesBody = z.object({ uses: z.array(SkillUseView) });
@@ -4329,7 +4339,7 @@ export const DAEMON_ROUTES = {
     "POST /projects/:id/continuation/cancel (-> ContinuationCancelView: d1109-starts-engine S-10, the person's session that waits to go on after its Claude credential, or a Start kept for the reset, is dropped and nothing starts at the reset; its tasks wait for the next Start; l4-starts-sessions L4-money-209: else the person's start of the project waiting in line behind another project's session is dropped; cancelled false when none waited; 404 for an unknown project)",
   sessionEvents: "GET /sessions/:id/events?afterSeq= (JSON) | Accept: text/event-stream (SSE)",
   stopSession:
-    "POST /sessions/:id/stop (SessionView; Stop now: ends the session's runs and freezes nothing, a kill in force stays; the task goes back to ready with 'Stopped by you'; a session nothing in this process runs is ended there, design §4.10)",
+    "POST /sessions/:id/stop (SessionView; Stop now: ends the session's runs and freezes nothing, a kill in force stays; the task goes back to ready with 'Stopped by you'; a session nothing in this process runs is ended there, design §4.10; a session's stop is registered before its row is written, so one that still prepares (its context step, the project's skills read) answers its row as it is, 'running', and its run ends it killed before any model call, sk-stopfix)",
   pauseSession:
     "POST /sessions/:id/pause (SessionView; Stop after this task: the task in flight finishes, no new one starts, the session ends 'Stopped after the task'; statusText 'Stopping after this task' meanwhile; a session nothing runs is ended at once, design §3.7)",
   kill: "POST /kill",
@@ -4382,7 +4392,7 @@ export const DAEMON_ROUTES = {
   extensionPermissions: "PUT /extensions/:id/permissions { permissions }",
   removeExtension: "DELETE /extensions/:id",
   skills:
-    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; waits at most 3 s for a project's read, a project still being read is in 'reading' and an extension.changed frame follows when its read ends; no model call, no money)",
+    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; waits at most 3 s for a project's read, a project still being read is in 'reading' and an extension.changed frame follows when its read ends; a project whose read failed with nothing kept is in 'unreadable' with why, sk-carried-rest W8j-wf-firstfail; no model call, no money)",
   skillUses:
     "PUT /skills/:key/uses { uses } (-> SkillView: where the skill is used, [{ project: a project's id or all, agents: all or agent ids }]; a repository skill is used in its own project only, and an unknown project or agent is refused (400 validation); one skills.uses audit row; the next run and the next session read it, a run going on keeps its skills)",
   toggleSkill:

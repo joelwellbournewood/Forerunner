@@ -90,7 +90,7 @@ describe("POST /shutdown (U-018)", () => {
 
   // w8j-quit-wait (W8i-cm-quitwait): a sync with GitHub under way (a mirror run) is finished
   // first; the answer and `/health` say so in the desktop shell's closing window's words. (The
-  // push case, through a real run, is in apps/ui/test/real-daemon.test.ts.) The case above
+  // push case, through a real run, is in apps/ui/test/real-daemon-quit.test.ts.) The case above
   // already began closing this daemon; this one is last in the file.
   it("finishes a sync with GitHub under way first: says so on its answer and on /health, and asks the process to end only once the sync is done", async () => {
     let endedAfterSync: boolean | null = null;
@@ -136,7 +136,7 @@ describe("POST /shutdown (U-018)", () => {
   // done. It does nothing with GitHub here, so nothing is said. Before, `/shutdown` answered
   // `finishing: null` and asked the process to end 100 ms later while the sync still ran. (The
   // sync whose Take this work out reaches GitHub, named "sync" while it runs, is in
-  // apps/ui/test/real-daemon.test.ts "w8j-quit-wait, wave 8 (fixup)".)
+  // apps/ui/test/real-daemon-quit.test.ts "w8j-quit-wait, wave 8 (fixup)".)
   it("waits for an approvals sync under way before it asks the process to end, and says nothing of it while it does nothing with GitHub", async () => {
     let syncDone = false;
     let release: () => void = () => undefined;

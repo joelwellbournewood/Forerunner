@@ -6,7 +6,7 @@ import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 /**
  * New projects use the person's default autonomy (U-058): Settings saved it, yet a project
  * created in the app always started at 2. The dialog sends no level; the daemon reads the
- * default (its real-daemon case is in real-daemon.test.ts).
+ * default (its real-daemon case is in real-daemon-core.test.ts).
  */
 describe("new projects start at the default autonomy (U-058)", () => {
   it("Settings → default autonomy 3, then New project: the project starts at autonomy 3, which Settings names (design §2: not on the header)", async () => {
@@ -54,7 +54,7 @@ describe("new projects start at the default autonomy (U-058)", () => {
  * A name another project has (wave 1's handoff): `POST /projects` answered 500 `internal`
  * "UNIQUE constraint failed: project.name". Now a sentence with a stable code, nothing
  * written, and the dialog stays open with the sentence (the route's case is in
- * real-daemon.test.ts).
+ * real-daemon-core.test.ts).
  */
 describe("a new project with a name another project has", () => {
   it("says so in a sentence and keeps the dialog open", async () => {

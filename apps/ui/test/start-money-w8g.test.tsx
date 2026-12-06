@@ -9,7 +9,7 @@ import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.t
 /**
  * w8g-start-money, wave 8 (W8g): every start tells the money truth once and in plain words, on
  * the screens the person uses (the fake daemon answers as the daemon does; each case has its
- * real-daemon twin in real-daemon.test.ts).
+ * real-daemon twin in real-daemon-*.test.ts).
  */
 
 /** proj_atlas with every task done and nothing open, so only what a case sets can run. */

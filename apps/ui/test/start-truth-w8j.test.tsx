@@ -9,7 +9,7 @@ import { createHarness, type Harness, renderApp, renderWith, testConfig } from "
 /**
  * w8j-start-truth, wave 8 (W8j): the Start dialog and the project header say only what is true,
  * on the screens the person uses (the fake daemon answers as the daemon does; the cases that
- * read the daemon's answer have their real-daemon twin in real-daemon.test.ts, describe blocks
+ * read the daemon's answer have their real-daemon twin in real-daemon-*.test.ts, describe blocks
  * named 'w8j-start-truth, wave 8').
  */
 
@@ -176,8 +176,8 @@ describe("w8j-start-truth, wave 8: the Start dialog names every pull request the
  * fixup-w8j-start-truth (review blocking 1, validation rule 3; W8j-chf-queuedstart). The Start
  * dialog asks the start check with the CHF typed (`budgetChfMicro`) and sizes its plan from the
  * answer. The fake answers at the daemon's rate as the daemon does; the real-daemon twin is
- * "GET start-check with budgetChfMicro (CHF 8.00) at …" in real-daemon.test.ts. At 1.25, a task
- * larger than the work of the CHF 5.00 default (USD 3.20) fits that of CHF 8.00 (USD 5.12).
+ * "GET start-check with budgetChfMicro (CHF 8.00) at …" in real-daemon-budgets.test.ts. At 1.25, a
+ * task larger than the work of the CHF 5.00 default (USD 3.20) fits that of CHF 8.00 (USD 5.12).
  */
 describe("w8j-start-truth, wave 8: the Start dialog sizes its plan with the CHF typed (W8j-chf-queuedstart)", () => {
   it("at 1.25, the default says the task is larger than the work budget; with 8 typed, the dialog asks with CHF 8.00 and the plan runs it", async () => {

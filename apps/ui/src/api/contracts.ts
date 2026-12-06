@@ -34,7 +34,7 @@ import { z } from "zod";
  *    next-session queue, the docs and the import were proposed here first and now come from
  *    `api-types.ts` (and `data/types.ts`) directly. A screen built on a proposal shipped
  *    without its route in 1.0.2 (U-004 to U-006 in docs/status/UPDATE-LOG.md);
- *    `test/real-daemon.test.ts` now runs the client against the real daemon.
+ *    `test/real-daemon-*.test.ts` now runs the client against the real daemon.
  */
 
 // ---------------------------------------------------------------------------------------

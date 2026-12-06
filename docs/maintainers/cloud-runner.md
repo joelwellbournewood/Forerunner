@@ -555,7 +555,7 @@ moment the session starts, and passes the CHF to the session runner (`budgetCapC
 `session.budget_cap_chf_micro`, migration 0013). A start that names only USD runs on that USD as
 before. `inbox-trigger.ts` passes the filing session's CHF figure with its USD when an approved
 plan starts, so the plan's session runs on the CHF the filing session was set to. The daemon's
-cases (real-daemon.test.ts "w8j-start-truth, wave 8") cover the helper; the runner's existing
+cases (real-daemon-*.test.ts "w8j-start-truth, wave 8") cover the helper; the runner's existing
 start cases cover a start without a budget.
 
 ## Tasks run here use no skill, and the session log says so (skills-agents, 2026-12-05)

@@ -14,7 +14,8 @@ import { type LeftToOther, leftToOthersLines } from "../src/session/result.ts";
 /**
  * w8i-redo-words, wave 8: the words the W8h areas left, at the runtime's own boundary (the lines a
  * session's result keeps for the Overview's Last result, Chat and the Sessions page). The daemon's
- * words through its routes are in apps/ui/test/real-daemon.test.ts ('w8i-redo-words, wave 8: ...').
+ * words through its routes are in apps/ui/test/real-daemon-budgets.test.ts ('w8i-redo-words, wave
+ * 8: ...').
  */
 
 /**

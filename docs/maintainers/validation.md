@@ -43,7 +43,8 @@ These are rules, not advice. A change that breaks one is not done, whatever else
    private field) unless a second assertion checks the visible result. Asserting the shape
    locks the bug in.
 3. **The real daemon, not only the stand-in.** A new or changed daemon route gets a case in
-   `apps/ui/test/real-daemon.test.ts`, which runs the UI's client against the real daemon. The
+   the `apps/ui/test/real-daemon-<topic>.test.ts` file of its topic (listed in `testing.md`,
+   "The real-daemon files"), which runs the UI's client against the real daemon. The
    fake (`apps/ui/test/fake-daemon.ts`) is updated in the same commit. A route only in the
    fake is a bug.
 4. **Cross the lifecycle.** Anything persisted (a file in the runtime or data dir, a row, a
@@ -93,7 +94,7 @@ These are rules, not advice. A change that breaks one is not done, whatever else
 | Class | Released as | Check |
 | --- | --- | --- |
 | What the person clicks is not what the code parses | U-021 | Rule 1: answer with `requestView(row).options[i]`, assert the outcome for every option |
-| UI and real daemon disagree on a route or a shape | U-001, U-003 to U-008 | Rule 3: `real-daemon.test.ts`; contract schemas parse the real answer |
+| UI and real daemon disagree on a route or a shape | U-001, U-003 to U-008 | Rule 3: `real-daemon-*.test.ts`; contract schemas parse the real answer |
 | Persisted state re-applied on the next start | U-019 | Rule 4: compose twice on one home; assert after the restart |
 | Processes or files left behind after Quit, uninstall or upgrade | U-018 | Rule 4: assert nothing runs after `POST /shutdown`; the MSI step test; owner checks Task Manager |
 | A UI action moves data into a state nothing processes | U-013, U-016 | Rule 7: after the action, run the consumer (a session) and assert it picks the item up |
@@ -143,7 +144,7 @@ A review that only reads the diff is not a review of a person-facing change. The
 - [ ] Reads the U-entry's "Check in the app" steps and asks whether a test does those steps.
 - [ ] Checks every new Inbox request: its options are plain strings, and each option's click
       leads to the outcome its label says.
-- [ ] Checks every new route against `real-daemon.test.ts` and the fake.
+- [ ] Checks every new route against the `real-daemon-*.test.ts` files and the fake.
 - [ ] Asks what happens after a restart, after Quit, on Windows, and as a non-administrator.
 - [ ] Asks whether a person can do every step the change expects of them, and whether a
       specialist can do every step given to it.

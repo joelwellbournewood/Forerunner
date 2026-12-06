@@ -477,7 +477,7 @@ beyond loopback):
   when ready, the next session runs it in the container; a project's `allowProcessSandbox`
   changes nothing. `sandbox-ci-docker.test.ts`: CI's two machines (Linux Docker without the
   image, Windows containers) run a tier 0 task in the stand-in and try no container.
-- `apps/ui/test/real-daemon.test.ts` ("Settings → Sandbox (Docker)"): the routes through the
+- `apps/ui/test/real-daemon-core.test.ts` ("Settings → Sandbox (Docker)"): the routes through the
   UI's client, a download followed to the end, Check again after Docker stopped, a refused
   Download; `apps/ui/test/settings-sandbox.test.tsx`: the card per state and the Start dialog.
 
@@ -577,4 +577,4 @@ same daemon. Windows CI covers the process sandbox and the selection logic.
   (`sandbox-process.test.ts`, `sandbox-factory.test.ts`).
 - U-079 / ADR 0101: readiness states, waiting instead of failing, the build-named image and its
   download (`sandbox-readiness.test.ts`, `sandbox-waiting.test.ts`, `sandbox-ci-docker.test.ts`,
-  `apps/ui/test/settings-sandbox.test.tsx`, `apps/ui/test/real-daemon.test.ts`).
+  `apps/ui/test/settings-sandbox.test.tsx`, `apps/ui/test/real-daemon-core.test.ts`).

@@ -150,11 +150,18 @@ function sqliteChain(
   return null;
 }
 
-/** The UI's test files that run in jsdom (no `@vitest-environment node` pragma). */
+/**
+ * The UI's test files that run in jsdom (the config's environment): every one that does not name
+ * node. The pragma is read as vitest reads it: the first `@vitest-environment` (or
+ * `@jest-environment`) in the file names the environment, so a later mention of
+ * "@vitest-environment node" (in a comment, a string) does not make a jsdom file a node one.
+ */
 function jsdomTestFiles(): string[] {
-  return filesOf(UI_TEST).filter(
-    (f) => /\.test\.tsx?$/.test(f) && !readFileSync(f, "utf8").includes("@vitest-environment node"),
-  );
+  return filesOf(UI_TEST).filter((f) => {
+    if (!/\.test\.tsx?$/.test(f)) return false;
+    const env = /@(?:vitest|jest)-environment\s+([\w-]+)/.exec(readFileSync(f, "utf8"))?.[1];
+    return env !== "node";
+  });
 }
 
 describe("w8i-redo-minor-b, wave 8: no jsdom test reaches node:sqlite (W8i-tc-uiguard)", () => {
@@ -177,8 +184,11 @@ describe("w8i-redo-minor-b, wave 8: no jsdom test reaches node:sqlite (W8i-tc-ui
     const chain = sqliteChain(state as string, new Set(), []);
     expect(chain?.at(-1)).toBe("node:sqlite");
     expect(chain?.at(-2)).toBe("packages/state/src/db/sqlite.ts");
-    // The real daemon's files run in Node and are not walked.
-    expect(jsdomTestFiles().some((f) => f.endsWith("real-daemon.test.ts"))).toBe(false);
+    // The real daemon's files run in Node and are not walked: none of them, now that its cases
+    // are split by topic into real-daemon-*.test.ts (W8j-ci-uiwinsplit), and there are such files.
+    const realDaemon = /real-daemon[^/\\]*\.test\.ts$/;
+    expect(filesOf(UI_TEST).filter((f) => realDaemon.test(f)).length).toBeGreaterThanOrEqual(8);
+    expect(jsdomTestFiles().filter((f) => realDaemon.test(f))).toEqual([]);
   });
 
   it("the same walk on Windows, where relative() gives '\\': the chain still ends at packages/state/src/db/sqlite.ts then node:sqlite (W8i-win-pathsep)", () => {

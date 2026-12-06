@@ -7,7 +7,7 @@ import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.t
 /**
  * w8f-words-fake, wave 8 (the money figures the review of w8h-start-tests found, never cut): the
  * screens the person uses with the daemon at 1.25 CHF per USD (FORERUNNER_CHF_PER_USD); the fake
- * daemon answers as the daemon does (real-daemon.test.ts twins, 'w8f-words-fake, wave 8').
+ * daemon answers as the daemon does (real-daemon-*.test.ts twins, 'w8f-words-fake, wave 8').
  */
 
 const rowOf = async (id: string) =>
@@ -94,8 +94,8 @@ describe("w8f-words-fake, wave 8: the drawer's Save sends the budget only when y
 /**
  * W8h-st5-capshown (never cut: a money figure): with FORERUNNER_CHF_PER_USD=1.25 the default
  * monthly cap was stored in USD at 0.80, so Settings said CHF 150.00 and the Start dialog "Left
- * this month: CHF 234.36". The daemon stores it at its rate now (real-daemon.test.ts twin); the
- * fake daemon says what is left at its rate too (before, at 0.80 whatever `chfPerUsd` said).
+ * this month: CHF 234.36". The daemon stores it at its rate now (real-daemon-budgets.test.ts twin);
+ * the fake daemon says what is left at its rate too (before, at 0.80 whatever `chfPerUsd` said).
  */
 describe("w8f-words-fake, wave 8: the Start dialog's month left at the daemon's rate (W8h-st5-capshown)", () => {
   it("the daemon at 1.25 with USD 120 left of the month (CHF 150 of the cap): 'Left this month: CHF 150.00'", async () => {
@@ -114,7 +114,7 @@ describe("w8f-words-fake, wave 8: the Start dialog's month left at the daemon's 
  * W8h-st5-refusedstarted (never cut: a false sentence the person reads). After a Start whose
  * session then met a refused API key, the dialog still said "Started: the session works until
  * ..." although the session had stopped to wait. While the dialog is open it follows the session
- * and says, in the daemon's words (its result's first line, real-daemon.test.ts "a refused API
+ * and says, in the daemon's words (its result's first line, real-daemon-core.test.ts "a refused API
  * key: ..."), what happened and what to do.
  */
 describe("w8f-words-fake, wave 8: the Start dialog says when its session stopped to wait for a key (W8h-st5-refusedstarted)", () => {

@@ -349,6 +349,7 @@ import {
   REPO_SKILL_ELSEWHERE,
   REPO_SKILLS_READING_LINE,
   repoSkillAgents,
+  repoSkillsUnreadableLine,
   type SkillViewEntry,
   skillCannotBeSwitchedOn,
   skillUsesRefusal,
@@ -841,9 +842,11 @@ export interface FakeDaemonState {
    * w8i-fake-drift (W8h-wr7-fakeplanning), as the daemon's run fold: a running session in its
    * planning phase, by session id (the bar's 'plans the session'); `continues` when it is the
    * continuation of the person's session of `at` (W8g-sm2-runbar: 'goes on with your session of
-   * 10:00'). A test sets it; absent: no session plans.
+   * 10:00'). A test sets it; absent: no session plans. sk-stopfix (W8j-sgfu-laterow): `preparing:
+   * "skills"` while the session reads the project's skills (the bar and its Sessions row: 'reads
+   * the project's skills').
    */
-  runPlanning?: Record<string, { continues?: { at: string | null } }>;
+  runPlanning?: Record<string, { continues?: { at: string | null }; preparing?: "skills" }>;
   /**
    * l4-starts-sessions (the review of run L4g), as the daemon's `plan.startedBy.continues`: the
    * session each Continue went on with, by the new session's id.
@@ -1262,6 +1265,12 @@ export interface FakeDaemonState {
    * waiting for it (the daemon's 3 s), by id: listed in `reading` with the daemon's sentence.
    */
   skillsReading: string[];
+  /**
+   * sk-carried-rest (W8j-wf-firstfail): the projects whose repository could not be read, with
+   * nothing kept, and why (the daemon's `RepoSkillsView.cannotRead`, Find skills' clause: "it
+   * could not be reached"): listed in `unreadable` with the daemon's sentence.
+   */
+  skillsUnreadable: { projectId: string; problem: string }[];
   skillUses: Record<string, SkillUse[]>;
   /**
    * skills-agents (SK-26, SK-27), as the daemon's `task.skills`: the skills the plan named for a
@@ -2329,6 +2338,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     extensions: clone(EXTENSIONS),
     repoSkills: clone(REPO_SKILLS),
     skillsReading: [],
+    skillsUnreadable: [],
     skillUses: {},
     taskSkills: {},
     skillProblems: {},
@@ -2447,6 +2457,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         // whose session it goes on with.
         ...(runState === "planning" && planning?.continues
           ? { continues: planning.continues }
+          : {}),
+        // sk-stopfix (W8j-sgfu-laterow), as the daemon: the skills read says so while it runs.
+        ...(runState === "planning" && planning?.preparing
+          ? { preparing: planning.preparing }
           : {}),
       };
       // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session says when it was
@@ -2759,6 +2773,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.extensions = clone(EXTENSIONS);
     state.repoSkills = clone(REPO_SKILLS);
     state.skillsReading = [];
+    state.skillsUnreadable = [];
     state.skillUses = {};
     state.taskSkills = {};
     state.skillProblems = {};
@@ -7884,6 +7899,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           projectId: id,
           projectName: ctx.projectName(id) as string,
           line: REPO_SKILLS_READING_LINE,
+        })),
+      unreadable: state.skillsUnreadable
+        .filter((u) => ctx.projectName(u.projectId) !== null)
+        .map((u) => ({
+          projectId: u.projectId,
+          projectName: ctx.projectName(u.projectId) as string,
+          line: repoSkillsUnreadableLine(u.problem),
         })),
     });
   });

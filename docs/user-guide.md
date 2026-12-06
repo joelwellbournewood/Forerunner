@@ -1114,14 +1114,16 @@ failed".
 
 **Stopping and crashes.** A session's page has two stops. **Stop after this task** (the usual
 one) lets the task in flight finish, starts no other, and ends the session ("Stopped after the
-task, as asked"). **Stop now** asks once, then stops the task at once: it goes back to Ready with
-"Stopped by you", and what it wrote so far stays in the project's folder. A step Stop now cuts
-off is still billed for what Claude had read by then; that amount is counted once and the same
-everywhere: on the task, the session, Costs and what is left this month. A task the critic was
-reviewing goes back to Ready too, and its finished work is kept: the next session reviews it
-without running the specialist again, so the work is paid for once (unless its files changed
-meanwhile; then it runs again). The session reads
-"Stopped by you", not an error, and the Inbox gets no line about your own click unless the
+task, as asked"). Pressed before the first task starts (while the session reads the project's
+skills or plans), it starts no task: the log counts the tasks it did not start ("Stopped after
+the task, as asked: 1 not started."). **Stop now** asks once, then stops the task at once: it goes
+back to Ready with "Stopped by you", and what it wrote so far stays in the project's folder. A
+step Stop now cuts off is still billed for what Claude had read by then; that amount is counted
+once and the same everywhere: on the task, the session, Costs and what is left this month. A task
+the critic was reviewing goes back to Ready too, and its finished work is kept: the next session
+reviews it without running the specialist again, so the work is paid for once (unless its files
+changed meanwhile; then it runs again). The session reads "Stopped by you", not an error, and
+the Inbox gets no line about your own click unless the
 session finished something first. **Stop all** in the header (or the tray, `fr kill`, a kill from
 your phone, or "stop everything" typed in Chat) stops every session the same way: they read
 "Stopped: Stop all", their tasks go back to Ready with that reason, and no session starts until
@@ -1870,7 +1872,9 @@ While a session works, a bar directly under the header says so on every page and
 window size: **Quote page · the coder works on "Style the page"**, with how long it has been
 doing that and **Stop ▾**. The words follow the session as it goes: '... · the critic checks
 "Style the page"', '... · picks the next task', '... · wraps up "X" at its budget', '... · stops
-after "X"'; a session you started for another project that waits for this one adds '· then
+after "X"'; just after it starts, '... · reads the project's skills', then '... · plans the
+session'. A session is in the bar and in Sessions from the moment it starts, and **Stop** on it
+always stops it: it never says "Stopped by you" while the session still works. A session you started for another project that waits for this one adds '· then
 Garden site'. Click the words to open the session. **Stop ▾** offers **Stop after this task**,
 **Stop now** (asked once) and **Stop all** (asked once, see "Kill switch"). The window's title
 starts with ● and the project's name while a session runs. Home's and the Overview's
@@ -2100,10 +2104,19 @@ then the instructions) and any files beside it.
   checked out there.
 - **While a repository is still being read.** Skills waits at most 3 seconds for each project's
   repository. A project still being read then is shown under its name with "This project's
-  skills are still being read from its repository; the next look at this list shows them.", and
-  Skills looks again by itself when the read ends. A skill already listed from an earlier read
-  stays listed meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is
-  not fetched, below) is left out, on every computer, and the row names it.
+  skills are still being read from its repository; this list updates when the read ends.", and
+  Skills looks again by itself when the read ends: it then lists the project's skills, or says
+  why they cannot be read (next point). A skill already listed from an earlier read stays listed
+  meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is not fetched,
+  below) is left out, on every computer, and the row names it.
+- **When a repository cannot be read and nothing was read before.** A project whose skills were
+  never read on this computer, and whose repository cannot be read now, is shown under its name
+  with why, in the words Find skills uses for a source: "This project's skills cannot be read
+  now: its repository could not be reached." (or "...needs a sign-in this computer does not
+  have.", "...was not found at that address.", "...did not answer in time.", or "...: this
+  computer could not make a copy of its repository."). Skills never says "No skills yet" for it.
+  Once a read works, its skills are listed and the line goes. A project whose repository was
+  read and holds no skill still says "No skills yet".
 - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
   use the skills as they were read then. A skill whose files this computer does not keep says
@@ -2142,9 +2155,18 @@ then the instructions) and any files beside it.
   once, naming the skills they go without: "Tasks run on the cloud runner use no skill yet, so this
   run goes without release-notes; it is used when tasks run on your computer." That is why a
   skill used by a specialist says "Used in: <project>: every agent (not on the cloud runner yet)".
-- **What you see in a session.** When a task starts with skills, the session log says which, each
-  place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
-  release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
+- **What you see in a session.** A session first reads which skills are on for the project (on
+  GitHub, for a project with a repository). While it does, its row in Sessions and the bar under
+  the header say "Quote page · reads the project's skills", and its log says "Reading the project's
+  skills." and then "Read the project's skills: 2 skills on for this session." (or "none is on").
+  If GitHub cannot be read then, the log says "Could not read the project's skills now; the
+  session has the 2 skills read before." and the session goes on with them; when none was ever
+  read, it says "Could not read the project's skills now; the session goes on without them."
+  **Stop now** or **Stop all** while it reads ends it at once: nothing is spent and no task
+  starts. **Stop after this task** while it reads ends it before its first task: no task starts
+  and the session says "Stopped after the task, as asked". When a task starts with skills, the
+  session log says which, each place once: "Skills for this run, from this project's repository
+  at 1a2b3c4: check-links, release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current
   task card say which and why: "release-notes was switched off while this task ran, so it could
   not be read." or "pdf is not one of this run's skills, so it could not be read." A skill you

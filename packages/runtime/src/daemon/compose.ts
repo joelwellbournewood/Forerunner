@@ -3595,14 +3595,30 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     .catch((e: unknown) =>
       logger.warn("stored skill versions not pruned", { error: errorMessage(e) }),
     );
-  /** The session token's skills (ADR 0124): every one on in the project for any agent. */
+  /**
+   * The session token's skills (ADR 0124): every one on in the project for any agent, read now;
+   * `readFailed` when the repository could not be read (the list is then the last one read).
+   */
+  const sessionSkillRead = async (
+    projectId: string | null,
+  ): Promise<{ claims: string[]; readFailed: boolean }> => {
+    if (!projectId) return { claims: [], readFailed: false };
+    let readFailed = false;
+    const entries = await skillCatalog.forProject(projectId).catch(() => {
+      readFailed = true;
+      return skillCatalog.last(projectId);
+    });
+    // sk-carried-rest (W8j-wf-firstfail): a read that failed with nothing kept is a failed read,
+    // never "none is on".
+    const read = repoSkills.last(projectId);
+    if (read?.unreachable === true || read?.cannotRead) readFailed = true;
+    return {
+      claims: sessionSkills(entries, projectId).map((s) => skillClaim(s.name, s.version)),
+      readFailed,
+    };
+  };
   const sessionSkillClaims = async (projectId: string | null): Promise<string[]> =>
-    projectId
-      ? sessionSkills(
-          await skillCatalog.forProject(projectId).catch(() => skillCatalog.last(projectId)),
-          projectId,
-        ).map((s) => skillClaim(s.name, s.version))
-      : [];
+    (await sessionSkillRead(projectId)).claims;
   const refreshProjectCopy = async (
     projectId: string,
     at?: { head: string; base: string },
@@ -4823,10 +4839,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         appVersion,
         // W8e-left-26: the row names the device that runs it.
         ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
-        grant: {
-          ...sessionGrant(project, await sharedSecretNamesFor(store, agentId)),
-          allowedSkills: await sessionSkillClaims(project?.id ?? null),
-        },
+        grant: sessionGrant(project, await sharedSecretNamesFor(store, agentId)),
+        // sk-stopfix (W8j-sgfu-laterow): read by the run once its row is in the Sessions list
+        // and Stop can end it (before: awaited here, before the row, as long as GitHub took).
+        readSkills: () => sessionSkillRead(project?.id ?? null),
         onEvent: (type, payload) => events.emit("session", { type, payload, agentId, projectId }),
       });
     },
@@ -5088,10 +5104,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8f-own-devices (W8e-left-26): the row names the device that runs it, so another of
         // the person's runtimes on this store never ends it as dead.
         ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
-        grant: {
-          ...sessionGrant(project, await sharedSecretNamesFor(store, req.agentId)),
-          allowedSkills: await sessionSkillClaims(project?.id ?? null),
-        },
+        grant: sessionGrant(project, await sharedSecretNamesFor(store, req.agentId)),
+        // sk-stopfix (W8j-sgfu-laterow, ADR 0124 amended 2026-12-06): the project's skills are
+        // read by the run once its row is in the Sessions list and Stop can end it; before,
+        // they were awaited here, so a Start on a project whose GitHub answered slowly showed
+        // no session and could not be stopped for as long as GitHub took.
+        readSkills: () => sessionSkillRead(project?.id ?? null),
         onEvent: (type, payload) =>
           events.emit("session", { type, payload, agentId: req.agentId, projectId: req.projectId }),
       });

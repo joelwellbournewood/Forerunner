@@ -190,8 +190,8 @@ describe("polish-words, wave 13: the Tasks screen", () => {
     const cap = within(row).getByTestId("task-cap");
     expect(cap).toHaveTextContent("(the writer's limit)");
     expect(cap).not.toHaveTextContent("writer-marketing");
-    // The UI's names are the critic's (the session log's and the cards'): real-daemon.test.ts's
-    // polish-words block holds them equal to `saidByName`.
+    // The UI's names are the critic's (the session log's and the cards'):
+    // real-daemon-core.test.ts's polish-words block holds them equal to `saidByName`.
     expect(specialistName("writer-marketing")).toBe("writer");
     expect(specialistName(null)).toBeNull();
   });

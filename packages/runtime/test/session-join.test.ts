@@ -407,7 +407,7 @@ describe("d1109-starts-engine, run C: a running session keeps its promise and ta
   // reaches): no route readmits by itself; the app reaches `readmit` only from compose's
   // credential wake (a saved key or a reset) at the moment the session is inside another task's
   // run, a moment no request from outside can hold. The case drives the handle at that moment; the
-  // wake's own route cases are in continuation.test.ts and real-daemon.test.ts.
+  // wake's own route cases are in continuation.test.ts and real-daemon-*.test.ts.
   it("S-7: a task that waited inside the session runs again in it only when readmitted", async () => {
     const b = await add("Task B", 0.5, { priority: 9 });
     await add("Task A", 0.5, { priority: 8 });

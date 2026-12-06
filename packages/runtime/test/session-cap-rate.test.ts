@@ -6,8 +6,8 @@ import { sessionCapFromSettings } from "../src/loop/commands.ts";
  * session budget the person set is the CHF figure, its USD built at the day's rate, for the
  * project's budget and for a budget set "until" a time. Before, a session read the USD amount
  * stored when it was set (USD 10 for CHF 8 at 0.80), so at 1.25 it could spend CHF 12.50. The
- * person's boundary is real-daemon.test.ts 'a project's session budget set at CHF 8.00 at 0.80,
- * started at 1.25'. w8j-plain-words (W8j-fxst-floorfirst): it also returns the CHF set
+ * person's boundary is real-daemon-budgets.test.ts 'a project's session budget set at CHF 8.00 at
+ * 0.80, started at 1.25'. w8j-plain-words (W8j-fxst-floorfirst): it also returns the CHF set
  * (`chfMicro`), null for the default and for an old store, so the start check builds its CHF
  * figures from it rather than back from the floored USD.
  */

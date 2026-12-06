@@ -107,9 +107,10 @@ the code agreed with itself, not that a person could use it. So, for every chang
   over the wire. Answer Inbox requests in tests with the option strings the Inbox shows
   (`requestView(row).options`), never with "yes" typed by the test. Do not assert an internal
   shape unless the visible result is asserted too.
-- **The real daemon, not only the stand-in.** A new or changed route gets a case in
-  `apps/ui/test/real-daemon.test.ts`, and `apps/ui/test/fake-daemon.ts` changes in the same
-  commit.
+- **The real daemon, not only the stand-in.** A new or changed route gets a case in the
+  `apps/ui/test/real-daemon-<topic>.test.ts` file of its topic (listed in
+  `docs/maintainers/testing.md`, "The real-daemon files"), and `apps/ui/test/fake-daemon.ts`
+  changes in the same commit.
 - **Cross the lifecycle.** Persisted state is tested across a restart; processes and timers are
   tested for what is left after stop, Quit, uninstall and upgrade.
 - **Windows first.** Spaces, non-ASCII letters, another drive, a standard (non-administrator)

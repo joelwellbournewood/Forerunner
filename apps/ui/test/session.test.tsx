@@ -551,8 +551,8 @@ describe("l4-selftasks-check, run L4: the task check's line is a person line (L4
  * session') read "Working" and "Live" and offered Stop after this task and Stop now for a gone
  * computer's session, which this computer cannot stop. Now it says the daemon's sentence of
  * where it runs; a gone computer's session reads when it was last seen, with no "Live". The fake
- * daemon answers as the daemon does (real-daemon.test.ts 'w8h-own-devices-rest, wave 8: a session
- * on your other computer offers no stop this computer cannot do').
+ * daemon answers as the daemon does (real-daemon-core.test.ts 'w8h-own-devices-rest, wave 8: a
+ * session on your other computer offers no stop this computer cannot do').
  */
 describe("w8h-own-devices-rest, wave 8: the page of a session on your other computer (W8g-od2-sessionpage)", () => {
   const start = async (harness: ReturnType<typeof createHarness>) => {
@@ -594,7 +594,7 @@ describe("w8h-own-devices-rest, wave 8: the page of a session on your other comp
     const open = await screen.findByTestId("open-running-session");
     expect(open).toHaveTextContent(/^Open the session$/);
     expect(document.body).not.toHaveTextContent("Open running session");
-    // The card carries where it runs (the status line's own label is real-daemon.test.ts's).
+    // The card carries where it runs (the status line's own label is real-daemon-core.test.ts's).
     expect((await harness.client.project("proj_atlas")).working?.elsewhere).toBe("gone");
   });
 

@@ -1053,7 +1053,7 @@ describe("fixup-w8f-start-money, wave 8: a kept start that names no budget says 
  * ready task) only where its line names them: the first choice stopped under "then the other
  * one". Before, every GET start-check picked a source for every ready task, so the log said
  * "billing source picked" once per ready task each time the dialog opened. The dialog's words
- * are unchanged (real-daemon.test.ts L4i-left-32's cases name the waiting tasks).
+ * are unchanged (real-daemon-core.test.ts L4i-left-32's cases name the waiting tasks).
  */
 describe("w8i-fake-drift, wave 8: the start check picks no billing source per ready task (W8f-left-38)", () => {
   it("three ready tasks, nothing stopped: each GET start-check picks once, not once per ready task; the line is the same", async () => {

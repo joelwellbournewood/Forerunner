@@ -369,7 +369,7 @@ describe("d1109-oversize-pause, run C: the Start dialog and chat say the plan's 
     );
     await user.click(within(dialog).getByTestId("confirm-start-session"));
     await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
-    // The Inbox, as the daemon answers it (real-daemon.test.ts 'OP-0 continue next time').
+    // The Inbox, as the daemon answers it (real-daemon-sessions.test.ts 'OP-0 continue next time').
     renderApp("/inbox", harness);
     await user.click(await screen.findByText(/^Answered \(\d+\)$/));
     const entry = (await screen.findAllByTestId("answered-request")).find(

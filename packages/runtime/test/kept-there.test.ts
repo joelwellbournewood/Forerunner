@@ -29,8 +29,8 @@ import { type SeededWorld, seedWorld } from "./context-helpers.ts";
  * dialog promised "This session opens the waiting pull request ..." and its Start was not
  * refused), and its row, Next and Last result said "kept on this computer" and "your next
  * Start". Now: the start check lists only what this computer can open (`opensHere`), and the
- * readers given this install's device say where it opens. The composed twin is real-daemon.test.ts
- * "holdgone, two computers".
+ * readers given this install's device say where it opens. The composed twin is
+ * real-daemon-github-waits.test.ts "holdgone, two computers".
  */
 describe("fixup-w8g-start-tail, wave 8: work your other computer kept for GitHub", () => {
   let clock: SimulatedClock;

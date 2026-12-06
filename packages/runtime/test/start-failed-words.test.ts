@@ -4,7 +4,7 @@ import { refusalParts, startFailedWarning } from "../src/session/start-failed-wo
 /**
  * w8g-start-money, wave 8 (W8f-left-29): the warning after an answer whose start could not be
  * made is at most two sentences with one thing to do. The person reads it in GET /inbox
- * (real-daemon.test.ts' cases); these are the refusals it quotes.
+ * (real-daemon-start-check.test.ts' cases); these are the refusals it quotes.
  */
 describe("w8g-start-money, wave 8: a refusal quoted in the start-failed warning (W8f-left-29)", () => {
   const ORELSE = "Start the agent by hand; it will propose the plan again.";

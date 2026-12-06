@@ -1,3 +1,4 @@
+import { SKILLS_READ_EVENT, SKILLS_READING_EVENT } from "../session/preparing-events.ts";
 import type { RunningView } from "./api-types.ts";
 import { startedByReason } from "./started-by-words.ts";
 import { shortTitle } from "./task-words.ts";
@@ -63,6 +64,11 @@ export interface RunWords {
    * in the person's zone, null when unknown.
    */
   continues?: { at: string | null };
+  /**
+   * sk-stopfix (W8j-sgfu-laterow): what the planning session prepares now; "skills" while it
+   * reads the project's skills (which can wait on GitHub): "reads the project's skills".
+   */
+  preparing?: "skills" | null;
 }
 
 /** "your API key", "your subscription": a credential kind as the indicator names it. */
@@ -98,6 +104,8 @@ function runDoes(w: RunWords, titleMax: number): string {
   const on = w.on ? ` on ${credentialName(w.on)}` : "";
   switch (w.state) {
     case "planning":
+      // sk-stopfix (W8j-sgfu-laterow): the skills read before the plan says so while it runs.
+      if (w.preparing === "skills") return "reads the project's skills";
       // w8h-words-redo (W8g-sm2-runbar): a continuation says whose session it goes on with.
       return w.continues
         ? (startedByReason("continuation", { continuesAt: w.continues.at }) ?? "plans the session")
@@ -219,6 +227,8 @@ export interface RunFold {
    * person's first choice stopped (`billing.switch` of that task), null on the first choice.
    */
   on: string | null;
+  /** sk-stopfix (W8j-sgfu-laterow): the session reads the project's skills now (planning). */
+  preparing: "skills" | null;
   /** The last event folded (`event.seq`): the next read starts after it. */
   afterSeq: number;
 }
@@ -231,6 +241,7 @@ export function emptyRunFold(): RunFold {
     specialist: null,
     titles: {},
     on: null,
+    preparing: null,
     afterSeq: 0,
   };
 }
@@ -258,7 +269,21 @@ export function foldRunEvents(
     const titleOf = () => str(p.title) ?? (taskId ? (f.titles[taskId] ?? null) : null);
     switch (e.type) {
       case "session.started":
-        f = { ...f, phase: "planning", taskId: null, taskTitle: null, specialist: null };
+        f = {
+          ...f,
+          phase: "planning",
+          taskId: null,
+          taskTitle: null,
+          specialist: null,
+          preparing: null,
+        };
+        break;
+      // sk-stopfix (W8j-sgfu-laterow): the skills read before the plan, from its start to its end.
+      case SKILLS_READING_EVENT:
+        f = { ...f, phase: "planning", preparing: "skills" };
+        break;
+      case SKILLS_READ_EVENT:
+        f = { ...f, preparing: null };
         break;
       case "session.planned":
       case "session.promised":
@@ -313,6 +338,8 @@ export function foldRunEvents(
 /** The event types the fold reads (the rest of a session's log says nothing of its phase). */
 export const RUN_EVENT_TYPES = [
   "session.started",
+  SKILLS_READING_EVENT,
+  SKILLS_READ_EVENT,
   "session.planned",
   "session.promised",
   "session.replanned",
