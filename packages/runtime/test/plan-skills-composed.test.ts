@@ -248,6 +248,71 @@ describe("skills-agents, SK-27: a task keeps the skills the plan named, across a
     }
   }, 120_000);
 
+  /**
+   * fixup-skills-agents (SK-27, "kept by edits and splits"): the person splits a planned task
+   * (the read-back and its yes, as the UI sends them); every part the split adds keeps the
+   * plan's list as stored: [] stays none, a list stays those names, null stays every skill on
+   * for the specialist. Before, a part was stored NULL whatever the task had, so a task the
+   * project manager gave no skill (or one) gave each new part every skill on.
+   */
+  it("a split keeps the plan's list in every part it adds (null, [] and a list as stored), through POST /commands/execute and its yes", async () => {
+    const mid = await compose("2026-12-06T09:30:00Z", [{ text: "Done." }]);
+    try {
+      const { rt, call } = mid;
+      const split = async (key: string, titles: readonly [string, string, string]) => {
+        const row = await rt.store.task.mustGet(ids[key] as string);
+        const asked = await call("POST", "/commands/execute", {
+          commands: [
+            {
+              name: "task.split",
+              params: {
+                task: row.id,
+                parts: [
+                  { title: titles[0], acceptance_criteria: row.acceptance_criteria },
+                  { title: titles[1], acceptance_criteria: [] },
+                  { title: titles[2], acceptance_criteria: [] },
+                ],
+                order: "in_turn",
+              },
+            },
+          ],
+          projectId,
+        });
+        expect(asked.body, JSON.stringify(asked.body)).toMatchObject({ status: "pending" });
+        const yes = await call("POST", `/commands/${String(asked.body.pendingId)}/confirm`, {
+          answer: "yes",
+        });
+        expect(yes.body, JSON.stringify(yes.body)).toMatchObject({ status: "done" });
+        const all = await rt.store.task.forProject(projectId, {}, { limit: 40 });
+        for (const [i, title] of titles.entries())
+          ids[`${key}.${i}`] = (all.find((r) => r.title === title) as TaskRow).id;
+      };
+      await split("page", ["Build the page layout", "Build the page footer", "Build the menu"]);
+      await split("notes", ["Write the notes intro", "Write the notes list", "Write the thanks"]);
+      await split("links", ["Check the inner links", "Check the outer links", "Check the images"]);
+      const read = async (key: string) => (await rt.store.task.mustGet(ids[key] as string)).skills;
+      for (const i of [0, 1, 2]) {
+        expect(await read(`page.${i}`)).toEqual([]);
+        expect(await read(`notes.${i}`)).toEqual(["release-notes"]);
+        expect(await read(`links.${i}`)).toBeNull();
+      }
+      // The task drawer of a new part says what its run gets: none for the coder's part, though
+      // pdf is on for the coder; release-notes alone for the writer's.
+      for (const i of [1, 2]) {
+        expect((await call("GET", `/tasks/${ids[`page.${i}`]}`)).body.skills).toEqual([]);
+        expect((await call("GET", `/tasks/${ids[`notes.${i}`]}`)).body.skills).toEqual([
+          "release-notes",
+        ]);
+        expect((await call("GET", `/tasks/${ids[`links.${i}`]}`)).body.skills).toEqual([
+          "check-links",
+          "release-notes",
+        ]);
+      }
+    } finally {
+      await mid.close();
+    }
+  }, 120_000);
+
   it("read back after the daemon starts again: the same lists, the drawer says the same; a planned skill switched off since is left out of the run with a line in its log", async () => {
     const second = await compose("2026-12-06T10:00:00Z", [{ text: "Done. Lesson: none." }]);
     try {
@@ -259,6 +324,13 @@ describe("skills-agents, SK-27: a task keeps the skills the plan named, across a
       expect(await read("form")).toEqual(["pdf"]);
       expect(await read("summary")).toEqual(["check-links", "release-notes"]);
       expect(await read("newsletter")).toBeNull();
+      // The parts a split added keep their lists across the restart.
+      for (const i of [1, 2]) {
+        expect(await read(`page.${i}`)).toEqual([]);
+        expect(await read(`notes.${i}`)).toEqual(["release-notes"]);
+        expect(await read(`links.${i}`)).toBeNull();
+        expect((await call("GET", `/tasks/${ids[`page.${i}`]}`)).body.skills).toEqual([]);
+      }
       // The drawer, from the project's skills read once since this start.
       expect((await call("GET", `/tasks/${ids.notes}`)).body.skills).toEqual(["release-notes"]);
       expect((await call("GET", `/tasks/${ids.form}`)).body.skills).toEqual(["pdf"]);

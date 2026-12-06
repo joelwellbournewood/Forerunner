@@ -2822,6 +2822,11 @@ export const taskSplit: CommandDef<TaskSplitParams> = {
           budget_usd_micro: budgets[i + 1] ?? 0,
           est_cost_usd_micro: estimates[i + 1] ?? 0,
           specialist,
+          // skills-agents (SK-27, ADR 0124 item 37): each part keeps the skills the project
+          // manager named for the task, as stored (null every skill on for the specialist, []
+          // none, a list those names); the run's start narrows them to what its specialist has
+          // on, as for the task kept as the first part.
+          skills: task.skills ?? null,
           reason: `Split from ${quote(task.title)} by ${by}`,
           ...authorOf(ctx),
         }),

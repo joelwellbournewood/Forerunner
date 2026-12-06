@@ -152,6 +152,90 @@ describe("skills-agents, SK-32: the plan card and the task drawer say which skil
     expect(body.children[1]).toBe(line);
   });
 
+  /**
+   * fixup-skills-agents (SK-27, "kept by edits and splits"): the agent's suggestion splits a
+   * task the plan gave one of the researcher's two skills; after "Make these changes", the new
+   * part's drawer says the same one skill, as the daemon's split copies the list to each part
+   * (the real-daemon twin is in real-daemon.test.ts, describe "skills-agents, SK: the project
+   * manager names each task's skills"). Before, the part had no list and said both skills.
+   */
+  it("a split part's drawer says the skills the plan gave the task it came from, after Make these changes", async () => {
+    const harness = createHarness();
+    harness.daemon.state.repoSkills = [
+      skill("release-notes", ["researcher"]),
+      skill("pdf", ["researcher"]),
+    ];
+    harness.daemon.state.taskSkills.task_3 = ["release-notes"];
+    const line =
+      'Split "Decide the versioning scheme" into "Decide the versioning scheme: numbers" and "Decide the versioning scheme: tags".';
+    harness.daemon.state.requests.unshift({
+      id: "req_split",
+      projectId: "proj_atlas",
+      projectName: "Atlas",
+      taskId: null,
+      taskTitle: null,
+      sessionId: "sess_1",
+      kind: "decision",
+      why: 'The researcher\'s report says "Decide the versioning scheme" is two jobs. Nothing changes until you say yes.',
+      steps: [line],
+      options: ["Make these changes", "Keep the tasks"],
+      blocking: false,
+      risk: "low",
+      changeCard: {
+        key: "task_proposal",
+        project_id: "proj_atlas",
+        session_id: "sess_1",
+        fingerprint: "0123456789abcdef",
+        changes: [
+          {
+            line,
+            calls: [
+              {
+                name: "task.split",
+                params: {
+                  task: "task_3",
+                  parts: [
+                    { title: "Decide the versioning scheme: numbers", acceptance_criteria: [] },
+                    { title: "Decide the versioning scheme: tags", acceptance_criteria: [] },
+                  ],
+                  order: "in_turn",
+                  why: "The report says it is two jobs.",
+                },
+              },
+            ],
+          },
+        ],
+        quotes: [],
+        reasons: [],
+      },
+      status: "open",
+      answer: null,
+      createdAt: "2026-10-31T09:00:00.000Z",
+      version: 1,
+    });
+    const user = userEvent.setup();
+    const inbox = renderApp("/inbox", harness);
+    const card = (await screen.findAllByTestId("request")).find(
+      (r) => r.getAttribute("data-request-id") === "req_split",
+    ) as HTMLElement;
+    await user.click(within(card).getByRole("button", { name: "Make these changes" }));
+    expect(await screen.findByTestId("done-line")).toHaveTextContent(
+      "Done: Changed 1 task; your next Start runs it.",
+    );
+    const part = (await harness.client.tasks("proj_atlas")).find(
+      (t) => t.title === "Decide the versioning scheme: tags",
+    );
+    expect((await harness.client.task(part?.id ?? "")).skills).toEqual(["release-notes"]);
+    inbox.unmount();
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(await screen.findByText("Decide the versioning scheme: tags"));
+    const drawer = await screen.findByTestId("task-drawer");
+    const body = await within(drawer).findByTestId("task-drawer-body");
+    expect(await within(body).findByTestId("drawer-skills")).toHaveTextContent(
+      /^Skills: release-notes$/,
+    );
+  });
+
   it("the task drawer: a task planned with no skill says nothing", async () => {
     const harness = createHarness();
     harness.daemon.state.repoSkills = [skill("release-notes", ["researcher"])];

@@ -5966,6 +5966,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               },
               `Split from "${was}" by the agent`,
             );
+            // skills-agents (SK-27), as the daemon's split: each part keeps the list the plan
+            // gave the task (absent stays absent: every skill on for its specialist).
+            if (target.id in state.taskSkills) {
+              const kept = state.taskSkills[target.id];
+              state.taskSkills[made.id] = kept ? [...kept] : null;
+            }
             madeIds.push(made.id);
             previous = made;
           }

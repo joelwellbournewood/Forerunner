@@ -69,6 +69,7 @@ import {
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
+import { applyProjectPlan, ProjectPlanBody } from "@forerunner/runtime/session/project-plan";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import {
   keepPending,
@@ -49186,26 +49187,33 @@ describe("skills-agents, SK: the project manager names each task's skills and th
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-plan-"));
-    const bare = join(dir, "plan.git");
-    await run(["git", "init", "--bare", "-b", "main", bare]);
-    const work = join(dir, "seed-plan");
-    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
-    await seed.clone(bare);
-    writeFileSync(join(work, "README.md"), "# plan\n");
-    for (const [name, description] of [
-      ["release-notes", "Write the release notes for a merged change."],
-      ["pdf", "Read and fill PDF forms."],
-    ] as const) {
-      const folder = join(work, ".claude", "skills", name);
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(
-        join(folder, "SKILL.md"),
-        `---\nname: ${name}\ndescription: ${description}\n---\nFollow the steps.\n`,
-      );
+    // One repository per case: a repository is one project, and the first case's project
+    // leaves its mark on it.
+    for (const repo of ["plan", "plan-split"]) {
+      const bare = join(dir, `${repo}.git`);
+      await run(["git", "init", "--bare", "-b", "main", bare]);
+      const work = join(dir, `seed-${repo}`);
+      const seed = new GitOps({
+        cwd: work,
+        identity: { name: "Seed", email: "seed@example.test" },
+      });
+      await seed.clone(bare);
+      writeFileSync(join(work, "README.md"), `# ${repo}\n`);
+      for (const [name, description] of [
+        ["release-notes", "Write the release notes for a merged change."],
+        ["pdf", "Read and fill PDF forms."],
+      ] as const) {
+        const folder = join(work, ".claude", "skills", name);
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(
+          join(folder, "SKILL.md"),
+          `---\nname: ${name}\ndescription: ${description}\n---\nFollow the steps.\n`,
+        );
+      }
+      await seed.commitAll("seed");
+      await seed.push("main");
+      await host.createRepo({ owner: "o", name: repo, private: true, cloneUrl: bare });
     }
-    await seed.commitAll("seed");
-    await seed.push("main");
-    await host.createRepo({ owner: "o", name: "plan", private: true, cloneUrl: bare });
   }, 120_000);
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -49333,4 +49341,134 @@ describe("skills-agents, SK: the project manager names each task's skills and th
       await rt.close();
     }
   }, 240_000);
+
+  /**
+   * fixup-skills-agents (SK-27, "kept by edits and splits"): the person presses "Make these
+   * changes" on the agent's suggestion to split two planned tasks; every part the split adds
+   * keeps the plan's list, so the task drawer (GET /tasks/:id through the UI client) says what
+   * the plan said. Before, each new part was stored with no list (NULL) and so got every skill
+   * on for the writer: "Skills: pdf, release-notes" for a task the project manager gave one
+   * skill, and the same for one it gave none.
+   */
+  it("a split on the agent's suggestion card keeps the plan's skills in every new part: the drawer says release-notes for a list of one and nothing for none", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host });
+    try {
+      const project = await client.createProject({
+        name: "Club notes",
+        goal: "Release notes",
+        repos: ["o/plan-split"],
+        autonomyLevel: 1,
+      });
+      // Both skills on for the writer: a list of one and none differ from every skill on.
+      for (const name of ["release-notes", "pdf"])
+        await client.setSkillUses(`repo:${project.id}:${name}`, [
+          { project: project.id, agents: ["writer-marketing"] },
+        ]);
+      // The approved plan as the daemon stores it (POST /projects/:id/plan, an approved card).
+      await rt.skills.readForPrice(project.id);
+      const planned = await applyProjectPlan(
+        rt.store,
+        await rt.store.project.mustGet(project.id),
+        ProjectPlanBody.parse({
+          tasks: [
+            {
+              key: "notes",
+              title: "Write the release notes",
+              outcome: "CHANGES.md has the release notes",
+              acceptanceCriteria: ["the notes name each change", "the notes thank the club"],
+              specialist: "writer-marketing",
+              skills: ["release-notes"],
+            },
+            {
+              key: "thanks",
+              title: "Write the thank-you page",
+              outcome: "thanks.md thanks the club",
+              acceptanceCriteria: ["the page names the helpers", "the page links the notes"],
+              specialist: "writer-marketing",
+              skills: [],
+            },
+          ],
+        }),
+        { humanId: rt.human.id },
+        { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) },
+      );
+      const idOf = (key: string) => planned.keyed[key] ?? "";
+      expect((await client.task(idOf("notes"))).skills).toEqual(["release-notes"]);
+      expect((await client.task(idOf("thanks"))).skills).toEqual([]);
+
+      const splitOf = (key: string, title: string, criteria: readonly [string, string]) => ({
+        change: {
+          kind: "split",
+          task: title,
+          parts: [
+            { title: `${title}: first part`, acceptanceCriteria: [criteria[0]] },
+            { title: `${title}: second part`, acceptanceCriteria: [criteria[1]] },
+          ],
+          order: "in_turn",
+        },
+        why: "The writer said it is two jobs.",
+        taskIds: [idOf(key)],
+        call: {
+          name: "task.split",
+          params: {
+            task: idOf(key),
+            parts: [
+              { title: `${title}: first part`, acceptance_criteria: [criteria[0]] },
+              { title: `${title}: second part`, acceptance_criteria: [criteria[1]] },
+            ],
+            order: "in_turn",
+            why: "The writer said it is two jobs.",
+          },
+        },
+      });
+      const splits = [
+        splitOf("notes", "Write the release notes", [
+          "the notes name each change",
+          "the notes thank the club",
+        ]),
+        splitOf("thanks", "Write the thank-you page", [
+          "the page names the helpers",
+          "the page links the notes",
+        ]),
+      ];
+      const cardId =
+        (await fileTaskProposal(rt.store, {
+          project: await rt.store.project.mustGet(project.id),
+          humanId: rt.human.id,
+          agentId: rt.agent.id,
+          sessionId: null,
+          notes: [],
+          fence: {
+            changes: splits.map(({ change, why, taskIds }) => ({ change, why, taskIds })),
+            quotes: [],
+            askFirst: [],
+          } as never,
+          callsOf: async (f: { taskIds: string[] }) =>
+            splits.filter((s) => s.taskIds[0] === f.taskIds[0]).map((s) => s.call),
+        } as never)) ?? "";
+      expect(cardId).not.toBe("");
+      const card = (await client.inbox((await client.me()).id)).requests.find(
+        (r) => r.id === cardId,
+      );
+      expect(card?.options[0]).toBe("Make these changes");
+      const answered = await client.answerRequest(cardId, {
+        version: card?.version ?? 0,
+        answer: card?.options[0],
+      });
+      expect(answered.outcome).toBe("Changed 2 tasks; your next Start runs them.");
+
+      const tasks = await client.tasks(project.id);
+      const part = (title: string) => tasks.find((t) => t.title === title)?.id ?? "";
+      // The kept first parts and the new second parts alike: the plan's list, through the client.
+      for (const n of ["first", "second"]) {
+        expect((await client.task(part(`Write the release notes: ${n} part`))).skills).toEqual([
+          "release-notes",
+        ]);
+        expect((await client.task(part(`Write the thank-you page: ${n} part`))).skills).toEqual([]);
+      }
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });

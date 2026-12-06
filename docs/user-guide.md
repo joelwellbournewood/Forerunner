@@ -2132,7 +2132,8 @@ then the instructions) and any files beside it.
   under each task: "Skills: release-notes"; nothing when the task gets none. A name that is not on
   for that task's specialist is left out, and the card says so: "pdf is not switched on for the
   writer in this project, so this task goes without it." The task drawer says the same line first,
-  under the task's title. A task you or the chat add gets every skill on for its specialist. A
+  under the task's title. A task you or the chat add gets every skill on for its specialist. When
+  a task is split, each part gets the skills the task had, and a part you edit keeps them. A
   skill you switch off after the plan was approved is left out when the task starts, and its
   session log says so: "pdf is not switched on for the writer now, so this run goes without it."
   A task never gets a skill you did not switch on for its specialist, and fewer skills make its

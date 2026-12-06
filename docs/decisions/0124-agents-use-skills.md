@@ -378,9 +378,12 @@ project manager's choice, `task.skills` and the "Skills:" line are not built) is
     on for the one that runs.
 37. **`task.skills` (SK-27).** Migration 0014 adds the column at the end of the task table, JSON
     on SQLite and JSONB on Postgres, kept as written: NULL, [] or a list. A task a person writes
-    (New task), one chat writes, one a split adds and every task stored before 0014 is NULL, which
-    is what it ran with before. An approved plan card and `POST /projects/:id/plan` store the
-    plan's list once the names not on are left out. The executor passes it as the resolver's
+    (New task), one chat writes and every task stored before 0014 is NULL, which is what it ran
+    with before. An approved plan card and `POST /projects/:id/plan` store the plan's list once
+    the names not on are left out. An edit keeps the list, and each part a split adds copies the
+    task's list as stored (NULL, [] or the names), whoever splits it (the person in chat, or the
+    person's yes on the agent's suggestion card); a part or an edited task that goes to another
+    specialist gets, when it runs, only the names of its list that specialist has on. The executor passes it as the resolver's
     `declared` set (`resolveRunSkillsFor`), and `skillTokensNow` prices the listing of that set,
     so the plan card's and the Start dialog's figure for a task with fewer skills is lower.
 38. **The plan card and the task drawer say it (SK-32).** Each task line of the plan card says
