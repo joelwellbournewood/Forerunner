@@ -2102,10 +2102,19 @@ then the instructions) and any files beside it.
   checked out there.
 - **While a repository is still being read.** Skills waits at most 3 seconds for each project's
   repository. A project still being read then is shown under its name with "This project's
-  skills are still being read from its repository; the next look at this list shows them.", and
-  Skills looks again by itself when the read ends. A skill already listed from an earlier read
-  stays listed meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is
-  not fetched, below) is left out, on every computer, and the row names it.
+  skills are still being read from its repository; this list updates when the read ends.", and
+  Skills looks again by itself when the read ends: it then lists the project's skills, or says
+  why they cannot be read (next point). A skill already listed from an earlier read stays listed
+  meanwhile. A file in a skill's folder whose name Windows cannot hold (see What is not fetched,
+  below) is left out, on every computer, and the row names it.
+- **When a repository cannot be read and nothing was read before.** A project whose skills were
+  never read on this computer, and whose repository cannot be read now, is shown under its name
+  with why, in the words Find skills uses for a source: "This project's skills cannot be read
+  now: its repository could not be reached." (or "...needs a sign-in this computer does not
+  have.", "...was not found at that address.", "...did not answer in time.", or "...: this
+  computer could not make a copy of its repository."). Skills never says "No skills yet" for it.
+  Once a read works, its skills are listed and the line goes. A project whose repository was
+  read and holds no skill still says "No skills yet".
 - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
   use the skills as they were read then. A skill whose files this computer does not keep says
@@ -2149,9 +2158,10 @@ then the instructions) and any files beside it.
   the header say "Quote page · reads the project's skills", and its log says "Reading the project's
   skills." and then "Read the project's skills: 2 skills on for this session." (or "none is on").
   If GitHub cannot be read then, the log says "Could not read the project's skills now; the
-  session has the 2 skills read before." and the session goes on with them. **Stop now** or
-  **Stop all** while it reads ends it at once: nothing is spent and no task starts. When a task
-  starts with skills, the session log says which, each
+  session has the 2 skills read before." and the session goes on with them; when none was ever
+  read, it says "Could not read the project's skills now; the session goes on without them."
+  **Stop now** or **Stop all** while it reads ends it at once: nothing is spent and no task
+  starts. When a task starts with skills, the session log says which, each
   place once: "Skills for this run, from this project's repository at 1a2b3c4: check-links,
   release-notes; from anthropics/skills at c0ffee1: pdf." Each time the agent
   reads one: "Read the release-notes skill." When it cannot read one, the log and the Current

@@ -14502,7 +14502,10 @@ the stop, between `session.skills_reading` ("Reading the project's skills.") and
 `session.skills_read` ({ count, readFailed }: "Read the project's skills: 2 skills on for this
 session.", "... none is on.", or, when the repository could not be read, "Could not read the
 project's skills now; the session has the 2 skills read before." / "... goes on without them.";
-never "No skills yet" for a read that failed). The event names are in `session/preparing-events.ts`
+never "No skills yet" for a read that failed). `readFailed` is also set when the read failed
+with nothing kept (`RepoSkillsView.cannotRead`; sk-carried-rest, W8j-wf-firstfail: before, that
+empty view was taken for a read that worked and the log said "... none is on.";
+`stop-window-real.test.ts` "its log says it could not read the project's skills now"). The event names are in `session/preparing-events.ts`
 (no imports, so run-words and event-lines read them). The run fold (`run-words.ts`) sets
 `preparing: "skills"` from `session.skills_reading` until `session.skills_read` (or a new
 `session.started`), and `runDoes`' planning branch says "reads the project's skills" ahead of a

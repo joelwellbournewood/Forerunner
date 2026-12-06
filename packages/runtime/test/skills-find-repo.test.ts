@@ -312,6 +312,190 @@ describe("skills-find, SK: the skills list is never held up by one slow project,
     expect(told).toEqual(["slow"]);
   }, 30_000);
 
+  /**
+   * sk-carried-rest (W8j-wf-firstfail, never cut: a false sentence the person reads): a project
+   * whose FIRST read of its repository fails, with nothing kept from an earlier read, got an
+   * empty view: the list said nothing of it, and the panel said "No skills yet" when no other
+   * skill was there. Now the list names it in `unreadable` with why, in the words Find skills
+   * uses for a source that cannot be read now; a later read that works lists its skills and the
+   * project leaves `unreadable`.
+   */
+  function failingWorld(failure: {
+    gone?: Error | null;
+    noCopy?: boolean;
+    refused?: Error | null;
+  }) {
+    const root = mkdtempSync(join(tmpdir(), "fr-skills-firstfail-"));
+    roots.push(root);
+    const repos = {
+      gone: repoWithCopy(root, "gone"),
+      nocopy: repoWithCopy(root, "nocopy"),
+      refused: repoWithCopy(root, "refused"),
+    };
+    // A copy that cannot be made: a folder with no repository in it.
+    const bareFolder = join(root, "not-a-copy");
+    mkdirSync(bareFolder, { recursive: true });
+    // A copy made, whose first fetch is refused: no default branch in it yet.
+    const empty = join(root, "copy-refused-empty");
+    git(root, "init", "-b", "main", empty);
+    git(empty, "remote", "add", "origin", repos.refused.bare);
+    const state = { ...failure };
+    const dirOf = (id: string): string =>
+      id === "gone"
+        ? repos.gone.copy
+        : id === "nocopy"
+          ? state.noCopy
+            ? bareFolder
+            : repos.nocopy.copy
+          : state.refused
+            ? empty
+            : repos.refused.copy;
+    const repo = new RepoSkills({
+      cacheRoot: join(root, "cache"),
+      ports: {
+        copy: async (p) => {
+          if (p.id === "gone" && state.gone) throw state.gone;
+          return {
+            dir: dirOf(p.id),
+            base: "main",
+            clone: repos[p.id as keyof typeof repos].bare,
+          };
+        },
+        fetch: async (dir) => {
+          if (dir === empty && state.refused) throw state.refused;
+          git(dir, "fetch", "origin");
+        },
+        withCopy: (id, fn) => fn(dirOf(id)),
+      },
+    });
+    const projects: CatalogProject[] = [
+      { id: "gone", name: "Gone", repos: ["o/gone"], settings: {} },
+      { id: "nocopy", name: "No copy", repos: ["o/nocopy"], settings: {} },
+      { id: "refused", name: "Refused", repos: ["o/refused"], settings: {} },
+    ];
+    const catalog = new SkillCatalog({
+      repo,
+      project: async (id) => projects.find((p) => p.id === id) ?? null,
+      projects: async () => projects,
+      fetchedRows: async () => [],
+      listWaitMs: 300,
+    });
+    return { root, repos, repo, catalog, projects, state };
+  }
+
+  it("a project whose first read fails, with nothing kept, is listed as cannot be read now with why, never as having no skills, and its skills show once a read works (W8j-wf-firstfail)", async () => {
+    const w = failingWorld({
+      gone: new Error(
+        "GitHub API unreachable at https://api.github.com: getaddrinfo ENOTFOUND api.github.com",
+      ),
+      noCopy: true,
+      refused: new Error(
+        "fatal: Authentication failed for 'https://github.com/o/refused.git/' (exit 128)",
+      ),
+    });
+    // Each read fails at once; the case waits for the reads themselves before it looks (on a
+    // slow computer the list's 300 ms could end first), never on a timer.
+    await Promise.all(w.projects.map((p) => w.repo.read(p)));
+    const first = await w.catalog.all();
+    expect(first.entries).toEqual([]);
+    expect(first.reading).toEqual([]);
+    expect(first.unreadable).toEqual([
+      { projectId: "gone", problem: "it could not be reached" },
+      { projectId: "nocopy", problem: "this computer could not make a copy of it" },
+      { projectId: "refused", problem: "it needs a sign-in this computer does not have" },
+    ]);
+    // The next look reads again: still failing, still said, with why.
+    expect((await w.catalog.all()).unreadable.map((u) => u.projectId)).toEqual([
+      "gone",
+      "nocopy",
+      "refused",
+    ]);
+    // The repositories can be read again: the next look lists their skills, and none of them is
+    // said to be unreadable any more.
+    w.state.gone = null;
+    w.state.noCopy = false;
+    w.state.refused = null;
+    await Promise.all(w.projects.map((p) => w.repo.read(p)));
+    const later = await w.catalog.all();
+    expect(later.unreadable).toEqual([]);
+    expect(later.reading).toEqual([]);
+    expect(later.entries.map((e) => `${e.projectId}:${e.name}:${e.unreachable}`)).toEqual([
+      "gone:gone-notes:false",
+      "nocopy:nocopy-notes:false",
+      "refused:refused-notes:false",
+    ]);
+  }, 30_000);
+
+  it("a project whose first read outlasts the wait and then fails is said to be still being read, then that it cannot be read now with why, never as having no skills (W8j-wf-firstfail)", async () => {
+    const w = failingWorld({});
+    let release: () => void = () => undefined;
+    let gate: Promise<void> | null = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let fail: Error | null = new Error(
+      "GitHub API unreachable at https://api.github.com: connect ECONNREFUSED 140.82.121.6:443",
+    );
+    const told: string[] = [];
+    const repo = new RepoSkills({
+      cacheRoot: join(w.root, "cache-slow-fail"),
+      ports: {
+        copy: async () => {
+          if (gate) await gate;
+          if (fail) throw fail;
+          return { dir: w.repos.gone.copy, base: "main", clone: w.repos.gone.bare };
+        },
+        fetch: async (dir) => {
+          git(dir, "fetch", "origin");
+        },
+        withCopy: (_id, fn) => fn(w.repos.gone.copy),
+      },
+    });
+    const gone = w.projects.filter((p) => p.id === "gone");
+    const catalog = new SkillCatalog({
+      repo,
+      project: async (id) => gone.find((p) => p.id === id) ?? null,
+      projects: async () => gone,
+      fetchedRows: async () => [],
+      listWaitMs: 300,
+      readDone: (p) => told.push(p.id),
+    });
+    const first = await catalog.all();
+    expect(first.reading).toEqual(["gone"]);
+    expect(first.unreadable).toEqual([]);
+    expect(first.entries).toEqual([]);
+    // The read ends in failure: the list is told, and the next look says the project's skills
+    // cannot be read now and why; it is no longer said to be still being read.
+    gate = null;
+    release();
+    await repo.read(gone[0] as CatalogProject);
+    expect(told).toEqual(["gone"]);
+    const next = await catalog.all();
+    expect(next.reading).toEqual([]);
+    expect(next.unreadable).toEqual([{ projectId: "gone", problem: "it could not be reached" }]);
+    expect(next.entries).toEqual([]);
+    // A later read that is slow again: the list says what the last read found (it cannot be
+    // read now), not that it is still being read, and is not told again.
+    await repo.read(gone[0] as CatalogProject);
+    gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slowAgain = await catalog.all();
+    expect(slowAgain.reading).toEqual([]);
+    expect(slowAgain.unreadable).toEqual([
+      { projectId: "gone", problem: "it could not be reached" },
+    ]);
+    // That read works: the next look lists its skills and the sentence goes.
+    fail = null;
+    gate = null;
+    release();
+    await repo.read(gone[0] as CatalogProject);
+    expect(told).toEqual(["gone"]);
+    const works = await catalog.all();
+    expect(works.unreadable).toEqual([]);
+    expect(works.reading).toEqual([]);
+    expect(works.entries.map((e) => `${e.projectId}:${e.name}`)).toEqual(["gone:gone-notes"]);
+  }, 30_000);
+
   it("two lists asked at once read each project once", async () => {
     const w = world();
     await Promise.all([w.catalog.all(), w.catalog.all(), w.catalog.all()]);

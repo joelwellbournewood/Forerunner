@@ -20,7 +20,7 @@ import {
 } from "@forerunner/capabilities/githost/git";
 import { errorMessage } from "@forerunner/platform";
 import { dirname, join } from "@forerunner/platform/paths";
-import { sourceLabel } from "./find-words.ts";
+import { sourceLabel, sourceProblemOf } from "./find-words.ts";
 import { type LeftOutWhy, walkOrder, windowsUnsafePaths } from "./skill.ts";
 import type { SkillSourceRecord } from "./sources.ts";
 
@@ -103,22 +103,6 @@ interface StateFile {
   commit: string | null;
   readAt: string | null;
   problem: string | null;
-}
-
-/** Why a git read failed, as the clause after "it cannot be read now:". */
-export function sourceProblemOf(message: string): string {
-  if (/timed? ?out|timeout/i.test(message)) return "it did not answer in time";
-  if (
-    /could not read Username|Authentication failed|terminal prompts disabled|\b40[13]\b/i.test(
-      message,
-    )
-  )
-    return "it needs a sign-in this computer does not have";
-  if (/not found|does not exist|\b404\b|does not appear to be a git repository/i.test(message))
-    return "it was not found at that address";
-  if (/Could not resolve host|unable to access|Failed to connect|Connection refused/i.test(message))
-    return "it could not be reached";
-  return "git could not read it";
 }
 
 export class SourceReader {

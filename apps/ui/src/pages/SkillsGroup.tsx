@@ -16,8 +16,11 @@ import { useClient } from "../store/context.tsx";
  * elsewhere keeps its extension row (approval, switch, Remove) and gets the same "Used in" line
  * and editor (the projects and the agents) under it: `SkillUse`. W8j-win-skfindred: a project
  * whose repository is still being read when the daemon stopped waiting for it gets its heading
- * and the daemon's sentence ("...still being read...; the next look at this list shows them"),
+ * and the daemon's sentence ("...still being read...; this list updates when the read ends"),
  * never "No skills yet"; the list reloads on the `extension.changed` frame its read's end sends.
+ * sk-carried-rest (W8j-wf-firstfail): a project whose repository could not be read, with nothing
+ * kept, gets its heading and the daemon's sentence saying why ("This project's skills cannot be
+ * read now: its repository could not be reached."), never "No skills yet".
  */
 export function RepositorySkills({
   view,
@@ -39,29 +42,29 @@ export function RepositorySkills({
   if (error && !view) return <ErrorBanner message={error} onRetry={onRetry} />;
   const repo = (view?.skills ?? []).filter((s) => s.projectId !== null);
   const reading = view?.reading ?? [];
-  if (repo.length === 0 && reading.length === 0)
+  const unreadable = view?.unreadable ?? [];
+  if (repo.length === 0 && reading.length === 0 && unreadable.length === 0)
     return fetchedCount === 0 ? (
       <p className="text-xs text-neutral-500" data-testid="skills-none">
         No skills yet. A skill in a project's repository (.claude/skills/ on its default branch)
         shows here under the project, on for every agent.
       </p>
     ) : null;
-  const byProject = new Map<string, { name: string; rows: SkillView[]; reading: string | null }>();
-  for (const s of repo) {
-    const id = s.projectId as string;
-    const group = byProject.get(id) ?? {
-      name: s.projectName ?? "A project",
-      rows: [],
-      reading: null,
-    };
-    group.rows.push(s);
+  type Group = {
+    name: string;
+    rows: SkillView[];
+    reading: string | null;
+    unreadable: string | null;
+  };
+  const byProject = new Map<string, Group>();
+  const groupOf = (id: string, name: string): Group => {
+    const group = byProject.get(id) ?? { name, rows: [], reading: null, unreadable: null };
     byProject.set(id, group);
-  }
-  for (const r of reading) {
-    const group = byProject.get(r.projectId) ?? { name: r.projectName, rows: [], reading: null };
-    group.reading = r.line;
-    byProject.set(r.projectId, group);
-  }
+    return group;
+  };
+  for (const s of repo) groupOf(s.projectId as string, s.projectName ?? "A project").rows.push(s);
+  for (const r of reading) groupOf(r.projectId, r.projectName).reading = r.line;
+  for (const u of unreadable) groupOf(u.projectId, u.projectName).unreadable = u.line;
   return (
     <div className="mt-1 space-y-3" data-testid="skills-repository">
       {[...byProject.entries()].map(([id, g]) => (
@@ -70,6 +73,14 @@ export function RepositorySkills({
           {g.reading ? (
             <p className="text-xs text-neutral-500" data-testid="skills-reading">
               {g.reading}
+            </p>
+          ) : null}
+          {g.unreadable ? (
+            <p
+              className="text-xs text-amber-700 dark:text-amber-300"
+              data-testid="skills-unreadable"
+            >
+              {g.unreadable}
             </p>
           ) : null}
           {g.rows.length ? (

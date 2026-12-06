@@ -4185,10 +4185,20 @@ export const SkillsView = z.object({
   /**
    * W8j-win-skfindred: the projects whose repository is still being read when the list stopped
    * waiting for it (3 s), each with the panel's sentence ("This project's skills are still being
-   * read from its repository; the next look at this list shows them."). Its skills, when a last
+   * read from its repository; this list updates when the read ends."). Its skills, when a last
    * list is known, are in `skills`; the daemon sends `extension.changed` when the read ends.
    */
   reading: z.array(z.object({ projectId: z.string(), projectName: z.string(), line: z.string() })),
+  /**
+   * sk-carried-rest (W8j-wf-firstfail): the projects whose repository could not be read at the
+   * last read, with nothing kept from an earlier one (out of reach, a refused credential, no
+   * copy), each with the panel's sentence saying why ("This project's skills cannot be read now:
+   * its repository could not be reached."). A project is never in both lists; a read that works
+   * lists its skills and takes it out. Absent from an older daemon.
+   */
+  unreadable: z
+    .array(z.object({ projectId: z.string(), projectName: z.string(), line: z.string() }))
+    .default([]),
 });
 export type SkillsView = z.infer<typeof SkillsView>;
 export const PutSkillUsesBody = z.object({ uses: z.array(SkillUseView) });
@@ -4382,7 +4392,7 @@ export const DAEMON_ROUTES = {
   extensionPermissions: "PUT /extensions/:id/permissions { permissions }",
   removeExtension: "DELETE /extensions/:id",
   skills:
-    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; waits at most 3 s for a project's read, a project still being read is in 'reading' and an extension.changed frame follows when its read ends; no model call, no money)",
+    "GET /skills (-> SkillsView: skills-run SK-5/SK-6, ADR 0124; every project's repository skills, read from the default branch's head now, and the skills added from elsewhere, each with its switch, 'Used in' line and uses; waits at most 3 s for a project's read, a project still being read is in 'reading' and an extension.changed frame follows when its read ends; a project whose read failed with nothing kept is in 'unreadable' with why, sk-carried-rest W8j-wf-firstfail; no model call, no money)",
   skillUses:
     "PUT /skills/:key/uses { uses } (-> SkillView: where the skill is used, [{ project: a project's id or all, agents: all or agent ids }]; a repository skill is used in its own project only, and an unknown project or agent is refused (400 validation); one skills.uses audit row; the next run and the next session read it, a run going on keeps its skills)",
   toggleSkill:

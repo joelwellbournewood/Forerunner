@@ -4657,11 +4657,18 @@ from elsewhere has no `extension-toggle`), only its problem sentence, and is cou
 skill added from elsewhere by its `GET /skills` view rather than its row's switch. A project
 whose repository the daemon is still reading when `GET /skills` stops waiting (3 s; the view's
 `reading`) is shown under its name with the daemon's line (`skills-reading`: "This project's
-skills are still being read from its repository; the next look at this list shows them."), and
+skills are still being read from its repository; this list updates when the read ends."), and
 "No skills yet" is not said while one is; the `extension.changed` frame the daemon sends when
 that read ends makes the page read `GET /skills` again (W8j-win-skfindred: before, such a
 project was left out with nothing said, and the page said "No skills yet" until it was opened
-again). The fake daemon's `skillsReading` (project ids) gives such an answer. The session page and the Home card's step list
+again). A project whose read failed with nothing kept (the view's `unreadable`) is shown under
+its name with the daemon's line (`skills-unreadable`: "This project's skills cannot be read now:
+its repository could not be reached."), and "No skills yet" is not said while one is; the line
+goes once a read works (sk-carried-rest, W8j-wf-firstfail: before, such a project was left out
+and the page said "No skills yet"; and the reading line promised "the next look at this list
+shows them", which a read that then failed did not keep). The fake daemon's `skillsReading`
+(project ids) and `skillsUnreadable` (`{projectId, problem}`, the line built by the daemon's
+`repoSkillsUnreadableLine`) give such answers. The session page and the Home card's step list
 (`lib/session-steps.ts`, `currentFromLog`) take a `task.skill_read` event ("Read the
 release-notes skill.") as one of the task's steps, and a `task.skill_note` event (a read the
 hooks refused: "release-notes was switched off while this task ran, so it could not be read.";

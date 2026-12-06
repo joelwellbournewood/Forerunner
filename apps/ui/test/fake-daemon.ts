@@ -349,6 +349,7 @@ import {
   REPO_SKILL_ELSEWHERE,
   REPO_SKILLS_READING_LINE,
   repoSkillAgents,
+  repoSkillsUnreadableLine,
   type SkillViewEntry,
   skillCannotBeSwitchedOn,
   skillUsesRefusal,
@@ -1264,6 +1265,12 @@ export interface FakeDaemonState {
    * waiting for it (the daemon's 3 s), by id: listed in `reading` with the daemon's sentence.
    */
   skillsReading: string[];
+  /**
+   * sk-carried-rest (W8j-wf-firstfail): the projects whose repository could not be read, with
+   * nothing kept, and why (the daemon's `RepoSkillsView.cannotRead`, Find skills' clause: "it
+   * could not be reached"): listed in `unreadable` with the daemon's sentence.
+   */
+  skillsUnreadable: { projectId: string; problem: string }[];
   skillUses: Record<string, SkillUse[]>;
   /**
    * skills-agents (SK-26, SK-27), as the daemon's `task.skills`: the skills the plan named for a
@@ -2331,6 +2338,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     extensions: clone(EXTENSIONS),
     repoSkills: clone(REPO_SKILLS),
     skillsReading: [],
+    skillsUnreadable: [],
     skillUses: {},
     taskSkills: {},
     skillProblems: {},
@@ -2765,6 +2773,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.extensions = clone(EXTENSIONS);
     state.repoSkills = clone(REPO_SKILLS);
     state.skillsReading = [];
+    state.skillsUnreadable = [];
     state.skillUses = {};
     state.taskSkills = {};
     state.skillProblems = {};
@@ -7890,6 +7899,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           projectId: id,
           projectName: ctx.projectName(id) as string,
           line: REPO_SKILLS_READING_LINE,
+        })),
+      unreadable: state.skillsUnreadable
+        .filter((u) => ctx.projectName(u.projectId) !== null)
+        .map((u) => ({
+          projectId: u.projectId,
+          projectName: ctx.projectName(u.projectId) as string,
+          line: repoSkillsUnreadableLine(u.problem),
         })),
     });
   });

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { appDirs, join, SystemClock } from "@forerunner/platform";
+import { appDirs, ForerunnerError, join, SystemClock } from "@forerunner/platform";
 import type { HeadroomPort, HeadroomProbe } from "@forerunner/runtime/context/headroom";
 import { type ComposeOptions, composeRuntime } from "@forerunner/runtime/daemon/compose";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
@@ -301,6 +301,64 @@ describe("sk-stopfix: Stop while a session prepares (the real daemon through the
       expect(a.calls()).toBe(callsAtStop);
     } finally {
       repoRead.open();
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+});
+
+/**
+ * sk-carried-rest (W8j-wf-firstfail): the session's own read of the project's skills, through the
+ * same client. Before, a run whose read of the repository failed with nothing kept from an earlier
+ * read (no read of the project's skills since it was made) logged "Read the project's skills: none
+ * is on." (the empty answer was taken for a read that worked). Now it logs that the skills could
+ * not be read now and the session goes on without them. GitHub is out of reach from the press on.
+ */
+describe("sk-carried-rest: a session whose first read of the project's skills fails", () => {
+  it("its log says it could not read the project's skills now and goes on without them, never that none is on (W8j-wf-firstfail)", async () => {
+    const host = new MemoryGitHost("alice");
+    const a = await open("fr-ui-real-firstfail-", { gitHost: host });
+    try {
+      const git = (cwd: string, ...args: string[]) =>
+        execFileSync("git", ["-c", "user.name=S", "-c", "user.email=s@example.test", ...args], {
+          cwd,
+          encoding: "utf8",
+        });
+      const bare = join(a.home, "app.git");
+      const seed = join(a.home, "seed");
+      git(a.home, "init", "-q", "--bare", "-b", "main", bare);
+      git(a.home, "init", "-q", "-b", "main", seed);
+      git(seed, "remote", "add", "origin", bare);
+      writeFileSync(join(seed, "README.md"), "# app\n");
+      git(seed, "add", "-A");
+      git(seed, "commit", "-q", "-m", "seed");
+      git(seed, "push", "-q", "origin", "HEAD:main");
+      await host.createRepo({ owner: "alice", name: "app", private: true, cloneUrl: bare });
+      const { project, task } = await projectWithTask(a, {
+        name: "Skills app",
+        repos: ["alice/app"],
+      });
+      // No read of the project's skills before the press: nothing of one is kept. From the
+      // press on, GitHub cannot be reached.
+      host.getRepo = (async () => {
+        throw new ForerunnerError(
+          "provider_error",
+          "GitHub API unreachable at https://api.github.com: getaddrinfo ENOTFOUND api.github.com",
+          { retryable: true },
+        );
+      }) as typeof host.getRepo;
+      const started = await a.client.startSession({ agentId: a.agentId, projectId: project.id });
+      expect(started.result).toBe("started");
+      const sessionId = started.session?.id ?? "";
+      expect(sessionId).not.toBe("");
+      await settleSessions(a.rt);
+      const end = await ended(a, sessionId, task.id);
+      expect(end.lines).toContain("Reading the project's skills.");
+      expect(end.lines, end.lines.join(" | ")).toContain(
+        "Could not read the project's skills now; the session goes on without them.",
+      );
+      expect(end.lines).not.toContain("Read the project's skills: none is on.");
+    } finally {
       await settleSessions(a.rt);
       await a.rt.close();
     }

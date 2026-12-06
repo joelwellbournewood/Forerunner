@@ -13,6 +13,7 @@ import {
 import { promisify } from "node:util";
 import { safeSegment, systemClock } from "@forerunner/platform";
 import { dirname, isAbsolute, join } from "@forerunner/platform/paths";
+import { sourceProblemOf } from "./find-words.ts";
 import { isSkillName } from "./name.ts";
 import {
   type LeftOutWhy,
@@ -71,6 +72,14 @@ export interface RepoSkillsView {
    * does not keep: named, never loaded.
    */
   missing?: string[];
+  /**
+   * sk-carried-rest (W8j-wf-firstfail): this read failed and nothing of an earlier read is kept
+   * (no list on disk, no copy to read): why, as the clause after "cannot be read now:" in Find
+   * skills' words ("it could not be reached", "it needs a sign-in this computer does not have",
+   * "this computer could not make a copy of it"). Absent when the read worked, when the project
+   * has no repository, and when a kept list is shown instead (`unreachable`).
+   */
+  cannotRead?: string;
 }
 
 export interface RepoSkillsProject {
@@ -108,6 +117,12 @@ interface LastRead {
 }
 
 const LAST_FILE = ".last.json";
+
+/**
+ * sk-carried-rest (W8j-wf-firstfail): why a repository's skills cannot be read when this
+ * computer's copy of it cannot be made (the clause after "cannot be read now:").
+ */
+export const REPO_COPY_NOT_MADE = "this computer could not make a copy of it";
 
 const EMPTY: RepoSkillsView = { origin: null, commit: null, skills: [], problems: [], leftOut: {} };
 
@@ -149,11 +164,9 @@ export class RepoSkills {
       view = existsSync(linked) ? readFolderSkills(linked) : EMPTY;
     } else {
       view = await this.readRepository(project).catch((e: unknown) => {
-        this.deps.warn?.("repository skills not read", {
-          projectId: project.id,
-          error: e instanceof Error ? e.message : String(e),
-        });
-        return this.lastKept(project.id);
+        const error = e instanceof Error ? e.message : String(e);
+        this.deps.warn?.("repository skills not read", { projectId: project.id, error });
+        return this.lastKept(project.id, sourceProblemOf(error));
       });
     }
     this.lastRead.set(project.id, view);
@@ -187,7 +200,7 @@ export class RepoSkills {
   known(projectId: string): RepoSkillsView | null {
     const inMemory = this.lastRead.get(projectId);
     if (inMemory) return inMemory;
-    return this.remembered(projectId) ? this.lastKept(projectId) : null;
+    return this.remembered(projectId) ? this.lastKept(projectId, null) : null;
   }
 
   private projectRoot(projectId: string): string {
@@ -238,12 +251,19 @@ export class RepoSkills {
    * skills-find (W8j-skrv-restartnone): the repository cannot be read at all now (no copy, the
    * git host out of reach): the last list read, at the commit it was read at, from the files
    * this computer kept; a skill whose files are not kept is named in `missing`.
+   * sk-carried-rest (W8j-wf-firstfail): with nothing kept (no list read since this start, none
+   * on disk), the view says why it cannot be read (`cannotRead`, from `why`) instead of being
+   * empty, which the panel read as "No skills yet"; `why` null (the copy was read and its
+   * default branch has no commit yet) keeps the empty view.
    */
-  private lastKept(projectId: string): RepoSkillsView {
+  private lastKept(projectId: string, why: string | null): RepoSkillsView {
     const known = this.lastRead.get(projectId);
-    if (known && known.origin !== "repository") return known;
+    if (known?.origin === "folder") return known;
     const last = this.remembered(projectId);
-    if (!last) return known ? { ...known, unreachable: true } : EMPTY;
+    if (!last) {
+      if (known?.origin === "repository") return { ...known, unreachable: true };
+      return why ? { ...EMPTY, cannotRead: why } : EMPTY;
+    }
     const root = join(this.projectRoot(projectId), last.commit);
     const view: RepoSkillsView = existsSync(join(root, ".done"))
       ? readCached(root, last.commit)
@@ -266,14 +286,16 @@ export class RepoSkills {
     if (!copy) return EMPTY;
     const clone = copy.clone ?? last?.clone ?? null;
     return this.deps.ports.withCopy(project.id, async (dir) => {
-      if (!existsSync(join(dir, ".git"))) return this.lastKept(project.id);
+      if (!existsSync(join(dir, ".git"))) return this.lastKept(project.id, REPO_COPY_NOT_MADE);
       // GitHub out of reach: the copy's last fetch of the default branch is read as it is.
       let reached = true;
+      let fetchError = "";
       await this.deps.ports.fetch(dir, copy.base, clone).catch((e: unknown) => {
         reached = false;
+        fetchError = e instanceof Error ? e.message : String(e);
         this.deps.warn?.("repository skills read from the copy's last fetch", {
           projectId: project.id,
-          error: e instanceof Error ? e.message : String(e),
+          error: fetchError,
         });
       });
       const head = await git(dir, [
@@ -283,7 +305,10 @@ export class RepoSkills {
       ])
         .then((s) => s.trim())
         .catch(() => "");
-      if (!/^[0-9a-f]{40,64}$/.test(head)) return this.lastKept(project.id);
+      // No default branch in the copy: after a fetch that failed, the repository cannot be read
+      // (why, from the fetch's words); after one that worked, the branch has no commit yet.
+      if (!/^[0-9a-f]{40,64}$/.test(head))
+        return this.lastKept(project.id, reached ? null : sourceProblemOf(fetchError));
       const known = this.memo.get(project.id);
       let view: RepoSkillsView;
       if (known?.head === head) view = known.view;

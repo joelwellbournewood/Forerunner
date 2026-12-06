@@ -3608,7 +3608,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       readFailed = true;
       return skillCatalog.last(projectId);
     });
-    if (repoSkills.last(projectId)?.unreachable === true) readFailed = true;
+    // sk-carried-rest (W8j-wf-firstfail): a read that failed with nothing kept is a failed read,
+    // never "none is on".
+    const read = repoSkills.last(projectId);
+    if (read?.unreachable === true || read?.cannotRead) readFailed = true;
     return {
       claims: sessionSkills(entries, projectId).map((s) => skillClaim(s.name, s.version)),
       readFailed,

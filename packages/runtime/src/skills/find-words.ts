@@ -84,6 +84,32 @@ export function nameTakenLine(name: string, from: string): string {
   return `A skill named ${name} is already fetched from ${from}.`;
 }
 
+/**
+ * Why a git read failed, as the clause after "it cannot be read now:" (a source in Find skills,
+ * and, sk-carried-rest W8j-wf-firstfail, a project's repository whose skills cannot be read):
+ * from git's own words, or the GitHub API's ("GitHub API unreachable at ...", "... did not
+ * answer in time", "GET /repos/o/r -> 401: Bad credentials").
+ */
+export function sourceProblemOf(message: string): string {
+  if (/timed? ?out|timeout|did not answer in time/i.test(message))
+    return "it did not answer in time";
+  if (
+    /could not read Username|Authentication failed|terminal prompts disabled|\b40[13]\b/i.test(
+      message,
+    )
+  )
+    return "it needs a sign-in this computer does not have";
+  if (/not found|does not exist|\b404\b|does not appear to be a git repository/i.test(message))
+    return "it was not found at that address";
+  if (
+    /Could not resolve host|unable to access|Failed to connect|Connection refused|unreachable/i.test(
+      message,
+    )
+  )
+    return "it could not be reached";
+  return "git could not read it";
+}
+
 /** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */
 export function sourceStatusLine(
   label: string,

@@ -12,10 +12,28 @@ import { type AgentChoice, ALL, type SkillAgents, type SkillUse, usedInLine } fr
 /**
  * W8j-win-skfindred: the skills list's words for a project whose repository is still being read
  * when the list stops waiting for it (LIST_WAIT_MS, 3 s): its list is not known yet, so the
- * panel never says the project has no skills.
+ * panel never says the project has no skills. sk-carried-rest (W8j-wf-firstfail): it promises
+ * only what follows (the daemon's `extension.changed` when the read ends, and the panel reads
+ * the list again), never that the skills show: the read may end in failure.
  */
 export const REPO_SKILLS_READING_LINE =
-  "This project's skills are still being read from its repository; the next look at this list shows them.";
+  "This project's skills are still being read from its repository; this list updates when the read ends.";
+
+/**
+ * sk-carried-rest (W8j-wf-firstfail): the skills list's words for a project whose repository
+ * could not be read, with nothing kept from an earlier read, so the panel never says the project
+ * has no skills. `problem` is the clause Find skills puts after "cannot be read now:" for a
+ * source (`sourceProblemOf`: "it could not be reached"), said of the project's repository: "This
+ * project's skills cannot be read now: its repository could not be reached."
+ */
+export function repoSkillsUnreadableLine(problem: string): string {
+  const why = problem.startsWith("it ")
+    ? `its repository ${problem.slice(3)}`
+    : problem.endsWith(" it")
+      ? `${problem.slice(0, -3)} its repository`
+      : problem;
+  return `This project's skills cannot be read now: ${why}.`;
+}
 
 /**
  * Where a skill comes from, in the row's words. skills-find (W8j-skrv-panelcommit,

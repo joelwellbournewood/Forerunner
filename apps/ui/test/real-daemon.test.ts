@@ -29,6 +29,7 @@ import {
   NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
   type SessionView as SessionViewT,
+  type SkillsView,
 } from "@forerunner/runtime/daemon/api-types";
 import {
   type ComposeOptions,
@@ -47835,7 +47836,14 @@ describe("the UI client against the real daemon: a project's repository skills (
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-"));
-    for (const name of ["skilled", "skilled-run", "skilled-kept", "skilled-slow"]) {
+    for (const name of [
+      "skilled",
+      "skilled-run",
+      "skilled-kept",
+      "skilled-slow",
+      "skilled-unread",
+      "skilled-slow-unread",
+    ]) {
       const bare = join(dir, `${name}.git`);
       bares[name] = bare;
       await run(["git", "init", "--bare", "-b", "main", bare]);
@@ -47976,7 +47984,7 @@ describe("the UI client against the real daemon: a project's repository skills (
         {
           projectId: project.id,
           projectName: "Slow skills",
-          line: "This project's skills are still being read from its repository; the next look at this list shows them.",
+          line: "This project's skills are still being read from its repository; this list updates when the read ends.",
         },
       ]);
       expect(first.skills.filter((s) => s.projectId === project.id)).toEqual([]);
@@ -48005,6 +48013,196 @@ describe("the UI client against the real daemon: a project's repository skills (
       });
     } finally {
       gate = null;
+      release();
+      sub?.close();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  /**
+   * sk-carried-rest (W8j-wf-firstfail, never cut: a false sentence the person reads). Before, a
+   * project whose FIRST read of its repository failed, with nothing kept from an earlier read
+   * (the repository out of reach, a refused credential, a copy that cannot be made), got an
+   * empty list: GET /skills said nothing of it and the panel, with no other skill, said "No
+   * skills yet". Now the answer names it in `unreadable` with the panel's line, which says why
+   * in the words Find skills uses for a source that cannot be read now; the next GET after a
+   * read that works lists its skills and the line goes. The host's answer for the repository
+   * (the read's first step) fails on the case's word.
+   */
+  it("a project whose first read fails with nothing kept is in 'unreadable' with why, never listed as having no skills, and its skills show once a read works (W8j-wf-firstfail)", async () => {
+    const flaky = new MemoryGitHost("alice");
+    await flaky.createRepo({
+      owner: "o",
+      name: "skilled-unread",
+      private: true,
+      cloneUrl: bares["skilled-unread"] ?? "",
+    });
+    let refuse: Error | null = null;
+    const getRepo = flaky.getRepo.bind(flaky);
+    flaky.getRepo = async (ref) => {
+      if (refuse) throw refuse;
+      return getRepo(ref);
+    };
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: flaky });
+    try {
+      const project = await client.createProject({
+        name: "Unread skills",
+        goal: "Release notes",
+        repos: ["o/skilled-unread"],
+      });
+      const ours = (v: SkillsView) => v.skills.filter((s) => s.projectId === project.id);
+      // GitHub out of reach at the first read.
+      refuse = new ForerunnerError(
+        "provider_error",
+        "GitHub API unreachable at https://api.github.com: getaddrinfo ENOTFOUND api.github.com",
+        { retryable: true },
+      );
+      const first = await client.skills();
+      expect(first.unreadable).toEqual([
+        {
+          projectId: project.id,
+          projectName: "Unread skills",
+          line: "This project's skills cannot be read now: its repository could not be reached.",
+        },
+      ]);
+      expect(first.reading).toEqual([]);
+      expect(ours(first)).toEqual([]);
+      // GitHub refuses the credential: the next look says so.
+      refuse = new ForerunnerError(
+        "provider_auth",
+        "GET /repos/o/skilled-unread -> 401: Bad credentials",
+      );
+      const refused = await client.skills();
+      expect(refused.unreadable).toEqual([
+        {
+          projectId: project.id,
+          projectName: "Unread skills",
+          line: "This project's skills cannot be read now: its repository needs a sign-in this computer does not have.",
+        },
+      ]);
+      expect(ours(refused)).toEqual([]);
+      // The repository can be read again: its skills are listed and the line goes.
+      refuse = null;
+      const later = await client.skills();
+      expect(later.unreadable).toEqual([]);
+      expect(later.reading).toEqual([]);
+      expect(ours(later).map((s) => s.name)).toEqual(["release-notes"]);
+      expect(ours(later)[0]).toMatchObject({
+        key: `repo:${project.id}:release-notes`,
+        problem: null,
+        enabled: true,
+      });
+    } finally {
+      refuse = null;
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  /**
+   * W8j-wf-firstfail: the "still being read" line of a project whose first read outlasts the
+   * list's wait promises only what follows. Before, the line said "the next look at this list
+   * shows them", and when that read then failed the next look said nothing of the project (the
+   * panel: "No skills yet"). Now the line says the list updates when the read ends; the stream
+   * says when it ends, and the next GET names the project in `unreadable` with why. The read is
+   * held on the host's answer for the repository, released by the case into a failure: the wait
+   * is on the read's own state, never on a clock.
+   */
+  it("a project whose first read outlasts the list's wait and then fails is in 'reading', the stream says when the read ends, and the next GET says why its skills cannot be read now (W8j-wf-firstfail)", async () => {
+    const held = new MemoryGitHost("alice");
+    await held.createRepo({
+      owner: "o",
+      name: "skilled-slow-unread",
+      private: true,
+      cloneUrl: bares["skilled-slow-unread"] ?? "",
+    });
+    let gate: Promise<void> | null = null;
+    let release = () => {};
+    let refuse: Error | null = null;
+    const getRepo = held.getRepo.bind(held);
+    held.getRepo = async (ref) => {
+      if (gate) await gate;
+      if (refuse) throw refuse;
+      return getRepo(ref);
+    };
+    const { rt, client, app } = await composeWithRolePlayer({}, { gitHost: held });
+    const frames: { type: string; id: string; name: string }[] = [];
+    let sub: StreamSubscription | null = null;
+    try {
+      const project = await client.createProject({
+        name: "Slow unread skills",
+        goal: "Release notes",
+        repos: ["o/skilled-slow-unread"],
+      });
+      const me = await client.me();
+      sub = subscribeDaemonEvents(
+        client,
+        me.id,
+        {
+          onEvent: (ev) => {
+            if (ev.event === "extension.changed") frames.push(ev.data);
+          },
+        },
+        // Polling would hide what the stream sends.
+        { eventSource: daemonEventSource(app), pollIntervalMs: 600_000 },
+      );
+      const open = sub;
+      await eventually(
+        async () => open.mode === "sse",
+        "the stream to open (10 s)",
+        undefined,
+        10_000,
+      );
+      gate = new Promise<void>((r) => {
+        release = r;
+      });
+      refuse = new ForerunnerError(
+        "provider_error",
+        "GitHub API unreachable at https://api.github.com: connect ECONNREFUSED 140.82.121.6:443",
+        { retryable: true },
+      );
+
+      const first = await client.skills();
+      expect(first.reading).toEqual([
+        {
+          projectId: project.id,
+          projectName: "Slow unread skills",
+          line: "This project's skills are still being read from its repository; this list updates when the read ends.",
+        },
+      ]);
+      expect(first.unreadable).toEqual([]);
+      expect(first.skills.filter((s) => s.projectId === project.id)).toEqual([]);
+
+      // The read ends in failure: the stream says so, and the next GET says why.
+      gate = null;
+      release();
+      await eventually(
+        async () => frames.some((f) => f.id === `repo:${project.id}`),
+        "the stream to say the project's read ended (60 s)",
+        async () => JSON.stringify(frames),
+        60_000,
+      );
+      const next = await client.skills();
+      expect(next.reading).toEqual([]);
+      expect(next.unreadable).toEqual([
+        {
+          projectId: project.id,
+          projectName: "Slow unread skills",
+          line: "This project's skills cannot be read now: its repository could not be reached.",
+        },
+      ]);
+      expect(next.skills.filter((s) => s.projectId === project.id)).toEqual([]);
+      // Reachable again: the next GET lists its skills and the line goes.
+      refuse = null;
+      const later = await client.skills();
+      expect(later.unreadable).toEqual([]);
+      expect(later.skills.filter((s) => s.projectId === project.id).map((s) => s.name)).toEqual([
+        "release-notes",
+      ]);
+    } finally {
+      gate = null;
+      refuse = null;
       release();
       sub?.close();
       await settleSessions(rt);

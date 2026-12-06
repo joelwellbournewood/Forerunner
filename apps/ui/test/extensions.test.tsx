@@ -693,8 +693,9 @@ describe("Skills group (U-089, SK-6)", () => {
     const project = await within(group).findByTestId("skills-project");
     expect(project).toHaveAttribute("data-project-id", "proj_atlas");
     expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
+    // W8j-wf-firstfail: the line promises only what follows (the read may end in failure).
     expect(within(project).getByTestId("skills-reading")).toHaveTextContent(
-      "This project's skills are still being read from its repository; the next look at this list shows them.",
+      "This project's skills are still being read from its repository; this list updates when the read ends.",
     );
     expect(within(group).queryByTestId("skills-none")).toBeNull();
     expect(group).not.toHaveTextContent("No skills yet");
@@ -708,6 +709,66 @@ describe("Skills group (U-089, SK-6)", () => {
     expect(within(row).getByTestId("skill-from")).toHaveTextContent(
       "From this project's repository, read",
     );
+  });
+
+  it("a project whose repository read fails with nothing kept says under its name that its skills cannot be read now and why, never 'No skills yet', and its skills show once a read works (W8j-wf-firstfail)", async () => {
+    // sk-carried-rest (W8j-wf-firstfail, never cut): before, a project whose first read of its
+    // repository failed (out of reach, a refused credential, no copy) with nothing kept was
+    // left out of the list, and with no other skill the group said "No skills yet"; after a
+    // slow read that then failed, the "still being read" line was followed by "No skills yet".
+    const harness = createHarness();
+    const atlas = harness.daemon.state.repoSkills.filter((r) => r.projectId === "proj_atlas");
+    expect(atlas.map((r) => r.name)).toEqual(["release-notes"]);
+    harness.daemon.state.repoSkills = [];
+    harness.daemon.state.extensions = harness.daemon.state.extensions.filter(
+      (e) => e.kind !== "skill",
+    );
+    // The first read outlasts the list's wait.
+    harness.daemon.state.skillsReading = ["proj_atlas"];
+    const first = renderApp("/extensions", harness);
+    let group = await screen.findByTestId("extensions-group-skill");
+    let project = await within(group).findByTestId("skills-project");
+    expect(within(project).getByTestId("skills-reading")).toHaveTextContent(
+      "This project's skills are still being read from its repository; this list updates when the read ends.",
+    );
+    // That read ends in failure: the daemon sends extension.changed and the list is read again.
+    harness.daemon.state.skillsReading = [];
+    harness.daemon.state.skillsUnreadable = [
+      { projectId: "proj_atlas", problem: "it could not be reached" },
+    ];
+    harness.store.dispatch({ type: "extension.changed" });
+    await waitFor(() => expect(within(group).queryByTestId("skills-reading")).toBeNull());
+    project = within(group).getByTestId("skills-project");
+    expect(project).toHaveAttribute("data-project-id", "proj_atlas");
+    expect(within(project).getByRole("heading", { level: 3 })).toHaveTextContent("Atlas");
+    expect(within(project).getByTestId("skills-unreadable")).toHaveTextContent(
+      "This project's skills cannot be read now: its repository could not be reached.",
+    );
+    expect(within(group).queryByTestId("skills-none")).toBeNull();
+    expect(group).not.toHaveTextContent("No skills yet");
+    expect(within(group).queryByTestId("skill")).toBeNull();
+    // A refused credential, the next time the person opens Extensions: said with its why.
+    harness.daemon.state.skillsUnreadable = [
+      { projectId: "proj_atlas", problem: "it needs a sign-in this computer does not have" },
+    ];
+    first.unmount();
+    const second = renderApp("/extensions", harness);
+    group = await screen.findByTestId("extensions-group-skill");
+    expect(await within(group).findByTestId("skills-unreadable")).toHaveTextContent(
+      "This project's skills cannot be read now: its repository needs a sign-in this computer does not have.",
+    );
+    expect(group).not.toHaveTextContent("No skills yet");
+    // A read that works: the next time the person opens Extensions its skills show, and the
+    // line is gone.
+    harness.daemon.state.skillsUnreadable = [];
+    harness.daemon.state.repoSkills = atlas;
+    second.unmount();
+    renderApp("/extensions", harness);
+    group = await screen.findByTestId("extensions-group-skill");
+    const row = await within(group).findByTestId("skill");
+    expect(row).toHaveAttribute("data-skill-key", "repo:proj_atlas:release-notes");
+    expect(within(group).queryByTestId("skills-unreadable")).toBeNull();
+    expect(within(group).queryByTestId("skills-reading")).toBeNull();
   });
 });
 
