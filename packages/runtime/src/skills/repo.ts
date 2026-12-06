@@ -20,6 +20,7 @@ import {
   SKILL_CAPS,
   SKILL_FILE,
   type SkillRead,
+  walkOrder,
   windowsUnsafePaths,
 } from "./skill.ts";
 
@@ -367,7 +368,8 @@ async function materialize(dir: string, head: string, root: string): Promise<voi
     }
     // skills-find (SK-14): a name Windows could not hold is never written here (on Windows a
     // "name:x" would be written as a hidden stream); readSkill says it was left out.
-    const unsafe = windowsUnsafePaths(entries.map((e) => e.rel).sort());
+    entries.sort((a, b) => walkOrder(a.rel, b.rel));
+    const unsafe = windowsUnsafePaths(entries.map((e) => e.rel));
     const files = entries.filter((e) => {
       if (unsafe.has(e.rel)) leftOut.push({ path: e.rel, why: "windows" });
       else if (e.mode === "120000") leftOut.push({ path: e.rel, why: "link" });

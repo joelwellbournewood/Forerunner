@@ -277,7 +277,11 @@ export class SkillLibrary {
         "validation",
         `${name} is not a skill name (lowercase letters, digits and hyphens), so it was not fetched.`,
       );
-    const read = readSkill(path, name);
+    // W8j-win-skfindred: the files the source's reader did not write (a name Windows cannot
+    // hold) are named with the ones this reader leaves out.
+    const read = readSkill(path, name, {
+      absent: this.deps.reader.leftOutAt(source, snap.commit as string, folder),
+    });
     if (!read.ok) throw new ForerunnerError("validation", namedProblem(name, read.problem));
     const keyed = read.skill.leftOut.filter((l) => l.why === "secret").map((l) => l.path);
     if (keyed.length)

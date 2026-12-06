@@ -54,8 +54,15 @@ export const SKILL_FILE = "SKILL.md";
  * Read the skill in `folder`. `expectedName` (the folder's own name) must match the name its
  * SKILL.md gives. A link is left out (never followed), so nothing outside the folder is read; a
  * file with a credential shape is left out with its path; any cap over refuses the whole skill.
+ * `absent` (W8j-win-skfindred): the files the folder's writer left out before they reached this
+ * disk (a skill source's reader writes no name Windows cannot hold, on any computer), named in
+ * the skill's left-out list as if the reader had found them; their paths are inside `folder`.
  */
-export function readSkill(folder: string, expectedName?: string): SkillReadResult {
+export function readSkill(
+  folder: string,
+  expectedName?: string,
+  opts: { absent?: readonly { path: string; why: LeftOutWhy }[] } = {},
+): SkillReadResult {
   const leftOut: { path: string; why: LeftOutWhy }[] = [];
   const files: string[] = [];
   let total = 0;
@@ -101,11 +108,15 @@ export function readSkill(folder: string, expectedName?: string): SkillReadResul
     }
   };
   walk(folder, "", 0);
+  const absent = opts.absent ?? [];
+  for (const a of absent) if (a.why !== "windows") leftOut.push({ path: a.path, why: a.why });
   // skills-find (SK-14): a file Windows could not hold is left out on every computer, so a skill
-  // reads the same everywhere; spaces and letters beyond ASCII are kept as they are.
+  // reads the same everywhere; spaces and letters beyond ASCII are kept as they are. One its
+  // writer already left out (`absent`) is named with them, in the order a walk would find it.
   const unsafe = windowsUnsafePaths(files);
-  if (unsafe.size) {
-    for (const f of unsafe) leftOut.push({ path: f, why: "windows" });
+  const windows = [...unsafe, ...absent.filter((a) => a.why === "windows").map((a) => a.path)];
+  if (windows.length) {
+    for (const f of windows.sort(walkOrder)) leftOut.push({ path: f, why: "windows" });
     files.splice(0, files.length, ...files.filter((f) => !unsafe.has(f)));
   }
   if (!files.includes(SKILL_FILE)) {
@@ -239,32 +250,57 @@ export function windowsLeftOutLine(
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 const WINDOWS_BAD_CHARS = new Set(["<", ">", ":", '"', "|", "?", "*", "\\"]);
 
-function windowsCannotName(segment: string): boolean {
+/** skills-find (SK-14): true when Windows cannot hold a file or folder with this one name. */
+export function windowsCannotName(segment: string): boolean {
   if (WINDOWS_RESERVED.test(segment) || /[. ]$/.test(segment)) return true;
   for (const ch of segment) if (WINDOWS_BAD_CHARS.has(ch) || ch.charCodeAt(0) < 32) return true;
   return false;
 }
 
 /**
- * skills-find (SK-14): the paths (posix, sorted) a Windows folder could not hold: a name with a
- * character Windows refuses, a device name, a name ending in a dot or a space, a path longer
- * than SKILL_PATH_CHARS, or a path that differs from an earlier one only in capitals (the first
- * in sorted order is kept, the same on every computer).
+ * The order a walk of sorted folders finds two posix paths in (readSkill's order): folder by
+ * folder, each name in JavaScript's sort order.
  */
-export function windowsUnsafePaths(paths: readonly string[]): Set<string> {
+export function walkOrder(a: string, b: string): number {
+  const x = a.split("/");
+  const y = b.split("/");
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const p = x[i] as string;
+    const q = y[i] as string;
+    if (p !== q) return p < q ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+
+/**
+ * skills-find (SK-14): the paths (posix, in walk order) a Windows folder could not hold: a name
+ * with a character Windows refuses, a device name, a name ending in a dot or a space, a path
+ * longer than `maxChars` (SKILL_PATH_CHARS inside a skill), or a path that differs from an
+ * earlier one only in capitals, as a file or as a folder of one (the first in order is kept, the
+ * same on every computer).
+ */
+export function windowsUnsafePaths(
+  paths: readonly string[],
+  opts: { maxChars?: number } = {},
+): Set<string> {
+  const max = opts.maxChars ?? SKILL_PATH_CHARS;
   const out = new Set<string>();
-  const seen = new Set<string>();
+  const files = new Set<string>();
+  const folders = new Set<string>();
   for (const p of paths) {
-    if (p.length > SKILL_PATH_CHARS || p.split("/").some(windowsCannotName)) {
+    if (p.length > max || p.split("/").some(windowsCannotName)) {
       out.add(p);
       continue;
     }
-    const folded = p.toLowerCase();
-    if (seen.has(folded)) {
+    const parts = p.toLowerCase().split("/");
+    const above = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join("/"));
+    const folded = parts.join("/");
+    if (files.has(folded) || folders.has(folded) || above.some((f) => files.has(f))) {
       out.add(p);
       continue;
     }
-    seen.add(folded);
+    files.add(folded);
+    for (const f of above) folders.add(f);
   }
   return out;
 }

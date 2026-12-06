@@ -2163,8 +2163,9 @@ press.
   names Windows cannot hold (a name with `:`, `?`, `*`, `<`, `>`, `|` or a quote, a name such as
   `CON` or `NUL`, a name that ends in a dot or a space, the same name as another in other
   capitals, or a path too long) are left out of the fetched skill on every computer, and its row
-  in Skills names them; the rest of the skill is fetched. A skill with the same name as one you
-  already have offers **Replace the one from <source>** instead.
+  in Skills names them; the rest of the skill is fetched. A source on GitHub that holds such
+  names is read on Windows too: Forerunner writes only the files Windows can hold. A skill with
+  the same name as one you already have offers **Replace the one from <source>** instead.
 - **Its scripts.** A skill can come with scripts. On your API key, a task copies its skills into
   `.forerunner-skills` in its working folder, inside the sandbox, where the agent can run them;
   the copy is removed when the task ends and is never committed or pushed. On a Claude

@@ -16,8 +16,13 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
-import { resolveRunSkills } from "../src/skills/index.ts";
-import { readSkill, secretLeftOutLine, windowsUnsafePaths } from "../src/skills/skill.ts";
+import { RepoSkills, resolveRunSkills, SourceReader } from "../src/skills/index.ts";
+import {
+  readSkill,
+  type SkillReadResult,
+  secretLeftOutLine,
+  windowsUnsafePaths,
+} from "../src/skills/skill.ts";
 import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
 /**
@@ -439,6 +444,16 @@ describe("skills-find, SK-19/SK-21: Fetch with one press, its checks, Replace", 
  * A name with a space or letters beyond ASCII is kept; a name Windows cannot hold (':' '?', a
  * device name, a trailing dot), a name another file has in other capitals and a path too long
  * for Windows are left out, said in one sentence on the skill's row, and never stored at Fetch.
+ *
+ * W8j-win-skfindred: no Windows disk can hold `what?.md`, so such a name reaches a person on
+ * Windows only inside a git repository: a skill source (Find skills, Fetch) or a project's own
+ * repository (`.claude/skills`), never a folder on their disk. The fixture is therefore a
+ * repository built with git plumbing (hash-object, update-index --cacheinfo, write-tree,
+ * commit-tree): nothing is checked out, so the same tree exists on every computer, as it does in
+ * a skills repository on GitHub. Every case reads it on every computer, Linux and Windows, with
+ * the same expected values. A folder on this disk holding the names is read too wherever the
+ * disk holds each of them as its own file (`diskHolds`, a probe, not a platform check): there it
+ * proves the same claim once more.
  */
 describe("skills-find, SK-14: names Windows cannot hold", () => {
   const homes: string[] = [];
@@ -458,6 +473,69 @@ describe("skills-find, SK-14: names Windows cannot hold", () => {
   };
   const WINDOWS_LINE = `CON.txt, a:b.txt, ${LONG}, readme.md, trail. and what?.md are left out because Windows cannot hold them (a name with : ? * < > | or a quote, the same name in other capitals, or a path too long).`;
 
+  /**
+   * A bare repository whose main holds `files`, built with git plumbing only: no file is written
+   * to this disk. `core.protectNTFS=false` lets Git for Windows put a name like `what?.md` in an
+   * index (it refuses it there by default, as it refuses to check one out).
+   */
+  function plumbedRepo(name: string, files: Record<string, string>): string {
+    const bare = join(root, `${name}.git`);
+    git(root, "init", "-q", "--bare", "-b", "main", bare);
+    const env = { ...process.env, GIT_INDEX_FILE: join(root, `${name}.index`) };
+    for (const [path, text] of Object.entries(files)) {
+      const oid = execFileSync("git", ["hash-object", "-w", "--stdin"], {
+        cwd: bare,
+        input: text,
+        encoding: "utf8",
+      }).trim();
+      execFileSync(
+        "git",
+        [
+          "-c",
+          "core.protectNTFS=false",
+          "update-index",
+          "--add",
+          "--cacheinfo",
+          `100644,${oid},${path}`,
+        ],
+        { cwd: bare, env, stdio: ["ignore", "pipe", "pipe"] },
+      );
+    }
+    const tree = execFileSync("git", ["write-tree"], { cwd: bare, env, encoding: "utf8" }).trim();
+    git(bare, "update-ref", "refs/heads/main", git(bare, "commit-tree", tree, "-m", "skills"));
+    rmSync(env.GIT_INDEX_FILE, { force: true });
+    return bare;
+  }
+
+  /** Every file under `dir` (posix, walk order); a link fails the case. */
+  const listing = (dir: string, rel = ""): string[] =>
+    readdirSync(join(dir, ...rel.split("/").filter(Boolean)))
+      .sort()
+      .flatMap((n) => {
+        const path = rel ? `${rel}/${n}` : n;
+        const st = lstatSync(join(dir, ...path.split("/")));
+        expect(st.isSymbolicLink()).toBe(false);
+        return st.isDirectory() ? listing(dir, path) : [path];
+      });
+
+  /**
+   * True when `files` written under `dir` read back as those files, each its own file with its
+   * own text: a Linux disk. Windows refuses `what?.md` (and writes `a:b.txt` as a hidden stream);
+   * a disk that folds capitals keeps one of README.md and readme.md.
+   */
+  function diskHolds(dir: string, files: Record<string, string>): boolean {
+    try {
+      write(dir, files);
+      const found = listing(dir);
+      return (
+        JSON.stringify(found) === JSON.stringify(Object.keys(files).sort()) &&
+        found.every((f) => readFileSync(join(dir, ...f.split("/")), "utf8") === files[f])
+      );
+    } catch {
+      return false;
+    }
+  }
+
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "fr-skills-windows-"));
   });
@@ -466,85 +544,145 @@ describe("skills-find, SK-14: names Windows cannot hold", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it("the reader keeps spaces and accents and leaves out the rest with one sentence", () => {
-    const folder = join(root, "read");
-    write(folder, FILES);
-    const read = readSkill(join(folder, "tricky"), "tricky");
-    if (!read.ok) throw new Error(read.problem);
-    expect(read.skill.files).toEqual([
-      "SKILL.md",
+  it("the reader keeps spaces and accents and leaves out the rest with one sentence", async () => {
+    const reads: { route: string; read: SkillReadResult }[] = [];
+    // A skill source (Find skills, Fetch): its reader writes the commit's files with no
+    // checkout, and never a name Windows cannot hold (a checkout on Windows refuses what?.md and
+    // failed the whole source); Fetch's reader names what it did not write.
+    const reader = new SourceReader({
+      cacheRoot: join(root, "sources"),
+      now: () => "2026-12-05T09:00:00Z",
+    });
+    const source = {
+      id: "src_tricky",
+      locator: { kind: "local" as const, path: plumbedRepo("tricky-source", FILES) },
+      folder: null,
+      addedAt: null,
+    };
+    const snap = await reader.read(source);
+    expect(snap.problem).toBeNull();
+    expect(listing(String(snap.root))).toEqual([
+      "tricky/README.md",
+      "tricky/SKILL.md",
+      `tricky/${LONG}`,
+      "tricky/notes with spaces.md",
+      "tricky/résumé.md",
+    ]);
+    reads.push({
+      route: "skill source",
+      read: readSkill(join(String(snap.root), "tricky"), "tricky", {
+        absent: reader.leftOutAt(source, String(snap.commit), "tricky"),
+      }),
+    });
+    // A project's own repository: read from its copy's objects (git ls-tree, git cat-file), never
+    // from a checkout; the copy here is cloned with no checkout, as Windows could not make one.
+    const project = plumbedRepo(
+      "tricky-project",
+      Object.fromEntries(Object.entries(FILES).map(([p, t]) => [`.claude/skills/${p}`, t])),
+    );
+    const copy = join(root, "tricky-project-copy");
+    git(root, "clone", "-q", "--no-checkout", project, copy);
+    const repo = new RepoSkills({
+      cacheRoot: join(root, "repository"),
+      ports: {
+        copy: async () => ({ dir: copy, base: "main", clone: null }),
+        fetch: async (dir) => {
+          git(dir, "fetch", "-q", "origin");
+        },
+        withCopy: (_id, fn) => fn(copy),
+      },
+    });
+    const view = await repo.read({ id: "p1", repos: ["ada/tricky"] });
+    const fromRepo = view.skills.find((s) => s.name === "tricky");
+    if (!fromRepo) throw new Error(JSON.stringify(view.problems));
+    expect(listing(fromRepo.folder)).toEqual([
       "README.md",
+      "SKILL.md",
       "notes with spaces.md",
       "résumé.md",
     ]);
-    expect(read.skill.leftOut).toEqual([
-      { path: "CON.txt", why: "windows" },
-      { path: "a:b.txt", why: "windows" },
-      { path: LONG, why: "windows" },
-      { path: "readme.md", why: "windows" },
-      { path: "trail.", why: "windows" },
-      { path: "what?.md", why: "windows" },
-    ]);
-    expect(secretLeftOutLine(read.skill.leftOut)).toBe(WINDOWS_LINE);
+    reads.push({ route: "project repository", read: { ok: true, skill: fromRepo.skill } });
+    // A folder on this disk, where the disk holds every name as its own file.
+    const folder = join(root, "read");
+    if (diskHolds(folder, FILES))
+      reads.push({ route: "folder", read: readSkill(join(folder, "tricky"), "tricky") });
+    for (const { route, read } of reads) {
+      if (!read.ok) throw new Error(`${route}: ${read.problem}`);
+      expect(read.skill.files, route).toEqual([
+        "SKILL.md",
+        "README.md",
+        "notes with spaces.md",
+        "résumé.md",
+      ]);
+      expect(read.skill.leftOut, route).toEqual([
+        { path: "CON.txt", why: "windows" },
+        { path: "a:b.txt", why: "windows" },
+        { path: LONG, why: "windows" },
+        { path: "readme.md", why: "windows" },
+        { path: "trail.", why: "windows" },
+        { path: "what?.md", why: "windows" },
+      ]);
+      expect(secretLeftOutLine(read.skill.leftOut), route).toBe(WINDOWS_LINE);
+    }
     expect(windowsUnsafePaths(["a b/ü.md", "A b/x.md", "COM1", "lpt9.txt", "nul.tar.gz"])).toEqual(
       new Set(["COM1", "lpt9.txt", "nul.tar.gz"]),
+    );
+    // A file and a folder whose names differ only in capitals cannot both be on Windows.
+    expect(windowsUnsafePaths(["README/x.md", "readme", "Docs/a.md", "docs/b.md"])).toEqual(
+      new Set(["readme"]),
     );
   });
 
   it("Fetch stores only what Windows can hold, as files, and the row says what was left out, also after a restart", async () => {
+    // From a skill source that is a git repository on every computer (on Windows its reader
+    // never checks the source out); from a folder on this disk where the disk holds the names.
+    const addresses = [plumbedRepo("fetch-source", FILES)];
     const folder = join(root, "plain-source");
-    write(folder, FILES);
-    const home = mkdtempSync(join(tmpdir(), "fr-skills-windows-home-"));
-    homes.push(home);
+    if (diskHolds(folder, FILES)) addresses.push(folder);
     const clock = new SimulatedClock("2026-12-05T09:00:00Z");
     const provider = new ScriptedProvider([{ text: "Done." }], clock);
-    const one = await compose(home, clock, provider);
-    let key = "";
-    let stored = "";
-    try {
-      const added = await one.call("POST", "/skills/sources", { address: folder });
-      expect(added.status).toBe(201);
-      const fetched = await one.call("POST", "/skills/fetch", {
-        sourceId: added.json.id,
-        folder: "tricky",
-        uses: [{ project: "all", agents: "all" }],
-      });
-      expect(fetched.status).toBe(201);
-      key = fetched.json.key as string;
-      expect(fetched.json.note).toBe(WINDOWS_LINE);
-      const row = await one.rt.store.extension.get(key);
-      stored = String(row?.config.folder);
-      const listing = (dir: string, rel = ""): string[] =>
-        readdirSync(join(dir, ...rel.split("/").filter(Boolean)))
-          .sort()
-          .flatMap((n) => {
-            const path = rel ? `${rel}/${n}` : n;
-            const st = lstatSync(join(dir, ...path.split("/")));
-            expect(st.isSymbolicLink()).toBe(false);
-            return st.isDirectory() ? listing(dir, path) : [path];
-          });
-      expect(listing(stored)).toEqual([
-        "README.md",
-        "SKILL.md",
-        "notes with spaces.md",
-        "résumé.md",
-      ]);
-      expect(readFileSync(join(stored, "README.md"), "utf8")).toBe("upper\n");
-    } finally {
-      await settleSessions(one.rt);
-      await one.rt.close();
-    }
-    const two = await compose(home, clock, provider);
-    try {
-      const listed = (await two.call("GET", "/skills")).json.skills as Json[];
-      expect(listed.find((s) => s.key === key)).toMatchObject({
-        name: "tricky",
-        problem: null,
-        note: WINDOWS_LINE,
-      });
-    } finally {
-      await settleSessions(two.rt);
-      await two.rt.close();
+    for (const address of addresses) {
+      const home = mkdtempSync(join(tmpdir(), "fr-skills-windows-home-"));
+      homes.push(home);
+      const one = await compose(home, clock, provider);
+      let key = "";
+      let stored = "";
+      try {
+        const added = await one.call("POST", "/skills/sources", { address });
+        expect(added.status, address).toBe(201);
+        const fetched = await one.call("POST", "/skills/fetch", {
+          sourceId: added.json.id,
+          folder: "tricky",
+          uses: [{ project: "all", agents: "all" }],
+        });
+        expect(fetched.status, JSON.stringify(fetched.json)).toBe(201);
+        key = fetched.json.key as string;
+        expect(fetched.json.note).toBe(WINDOWS_LINE);
+        const row = await one.rt.store.extension.get(key);
+        stored = String(row?.config.folder);
+        expect(listing(stored)).toEqual([
+          "README.md",
+          "SKILL.md",
+          "notes with spaces.md",
+          "résumé.md",
+        ]);
+        expect(readFileSync(join(stored, "README.md"), "utf8")).toBe("upper\n");
+      } finally {
+        await settleSessions(one.rt);
+        await one.rt.close();
+      }
+      const two = await compose(home, clock, provider);
+      try {
+        const listed = (await two.call("GET", "/skills")).json.skills as Json[];
+        expect(listed.find((s) => s.key === key)).toMatchObject({
+          name: "tricky",
+          problem: null,
+          note: WINDOWS_LINE,
+        });
+      } finally {
+        await settleSessions(two.rt);
+        await two.rt.close();
+      }
     }
     expect(provider.calls).toHaveLength(0);
   }, 120_000);

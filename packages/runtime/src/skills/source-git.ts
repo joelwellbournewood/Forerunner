@@ -1,3 +1,4 @@
+import { execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -10,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import {
   GitOps,
   type GitTokenSource,
@@ -17,9 +19,12 @@ import {
   resolveGitToken,
 } from "@forerunner/capabilities/githost/git";
 import { errorMessage } from "@forerunner/platform";
-import { join } from "@forerunner/platform/paths";
+import { dirname, join } from "@forerunner/platform/paths";
 import { sourceLabel } from "./find-words.ts";
+import { type LeftOutWhy, walkOrder, windowsUnsafePaths } from "./skill.ts";
 import type { SkillSourceRecord } from "./sources.ts";
+
+const run = promisify(execFile);
 
 /**
  * skills-find (SK-17): the daemon's reader of a trusted source, on its own git (argv arrays,
@@ -31,6 +36,15 @@ import type { SkillSourceRecord } from "./sources.ts";
  * and a size cap; a source out of reach keeps its last read, and says why it cannot be read now.
  * A folder on this computer that is not a repository is read in place, its "commit" a hash of
  * its files. These reads are not an agent's web reads, and nothing read here reaches a model.
+ *
+ * W8j-win-skfindred (SK-14): git never checks the source out. A checkout on Windows refuses a
+ * name like `what?.md` (Git for Windows' NTFS check) and fails the whole read, so one such file
+ * anywhere in a skills repository made the source unreadable there. The clone has no checkout
+ * (`--no-checkout`); the reader lists the commit's tree (`git ls-tree`) and writes each regular
+ * file's blob as stored (`git cat-file --batch`), on every computer, and only those Windows can
+ * hold: a name Windows refuses or one differing from an earlier one only in capitals is not
+ * written, a link or a submodule never is. What was not written is kept beside the commit's
+ * folder (`left/<commit>.json`), and Fetch names it with the files its reader leaves out.
  */
 
 /**
@@ -155,6 +169,29 @@ export class SourceReader {
     return source.folder ? join(top, ...source.folder.split("/")) : top;
   }
 
+  /**
+   * W8j-win-skfindred: the files under `folder` (inside the source's own folder) the read of
+   * `commit` did not write, paths inside `folder`, in walk order; empty for a plain folder and
+   * for a copy an older reader wrote (its files are all on disk).
+   */
+  leftOutAt(
+    source: SkillSourceRecord,
+    commit: string,
+    folder: string,
+  ): { path: string; why: LeftOutWhy }[] {
+    let all: { path: string; why: LeftOutWhy }[] = [];
+    try {
+      all = JSON.parse(readFileSync(join(this.base(source.id), "left", `${commit}.json`), "utf8"));
+    } catch {
+      return [];
+    }
+    const prefix = [source.folder, folder].filter(Boolean).join("/");
+    const under = prefix ? `${prefix}/` : "";
+    return all
+      .filter((l) => typeof l?.path === "string" && l.path.startsWith(under))
+      .map((l) => ({ path: l.path.slice(under.length), why: l.why }));
+  }
+
   /** The last read, without reading. */
   last(source: SkillSourceRecord): SourceSnapshot {
     const s = this.stateOf(source.id);
@@ -237,25 +274,41 @@ export class SourceReader {
     const token = await this.tokenFor(url);
     const dir = this.base(source.id);
     mkdirSync(join(dir, "at"), { recursive: true });
-    const tmp = join(dir, `tmp-${randomUUID().slice(0, 8)}`);
+    const tag = randomUUID().slice(0, 8);
+    const clone = join(dir, `tmp-${tag}`);
+    const tree = join(dir, `tmp-${tag}-files`);
+    const timeoutMs = this.deps.timeoutMs ?? 120_000;
     try {
       const git = new GitOps({
-        cwd: tmp,
+        cwd: clone,
         auth: gitAuthFor(token, url),
         untranslated: true,
-        timeoutMs: this.deps.timeoutMs ?? 120_000,
+        timeoutMs,
       });
-      await git.clone(url, { depth: 1 });
+      // W8j-win-skfindred: no checkout (Git for Windows refuses a name like `what?.md` there).
+      await git.clone(url, { depth: 1, noCheckout: true });
       const commit = await git.headSha();
-      rmSync(join(tmp, ".git"), { recursive: true, force: true });
-      if (treeBytes(tmp, this.deps.maxBytes ?? DEFAULT_MAX_BYTES) === null)
-        throw new SourceProblem("it is larger than 200 MB");
       const at = join(dir, "at", commit);
-      if (existsSync(at)) rmSync(tmp, { recursive: true, force: true });
-      else renameSync(tmp, at);
+      if (!existsSync(at)) {
+        const entries = await listTree(clone, commit);
+        const bytes = entries.reduce((n, e) => n + (isRegular(e.mode) ? e.size : 0), 0);
+        if (bytes > (this.deps.maxBytes ?? DEFAULT_MAX_BYTES))
+          throw new SourceProblem("it is larger than 200 MB");
+        const { write, left } = filesToWrite(entries);
+        mkdirSync(tree, { recursive: true });
+        await writeBlobs(
+          clone,
+          write.map((e) => ({ oid: e.oid, to: join(tree, ...e.path.split("/")) })),
+          timeoutMs,
+        );
+        mkdirSync(join(dir, "left"), { recursive: true });
+        writeFileSync(join(dir, "left", `${commit}.json`), JSON.stringify(left));
+        renameSync(tree, at);
+      }
       return commit;
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      rmSync(clone, { recursive: true, force: true });
+      rmSync(tree, { recursive: true, force: true });
     }
   }
 
@@ -292,46 +345,157 @@ export class SourceReader {
     return h.digest("hex").slice(0, 40);
   }
 
-  /** Keep the commit read now and the one before; older copies go. */
+  /** Keep the commit read now and the one before (and what each left out); older copies go. */
   private prune(source: SkillSourceRecord, commit: string, previous: string | null): void {
-    const at = join(this.base(source.id), "at");
-    let names: string[] = [];
-    try {
-      names = readdirSync(at);
-    } catch {
-      return;
+    const keep = new Set([commit, `${commit}.json`, previous, `${previous}.json`]);
+    for (const folder of ["at", "left"]) {
+      const under = join(this.base(source.id), folder);
+      let names: string[] = [];
+      try {
+        names = readdirSync(under);
+      } catch {
+        continue;
+      }
+      for (const n of names)
+        if (!keep.has(n)) rmSync(join(under, n), { recursive: true, force: true });
     }
-    for (const n of names)
-      if (n !== commit && n !== previous) rmSync(join(at, n), { recursive: true, force: true });
   }
 }
 
 class SourceProblem extends Error {}
 
-/** The bytes of the files under `dir` (no `.git`), or null once over `max`. */
-function treeBytes(dir: string, max: number): number | null {
-  let total = 0;
-  const walk = (d: string): boolean => {
-    let names: string[];
-    try {
-      names = readdirSync(d);
-    } catch {
-      return true;
-    }
-    for (const n of names) {
-      if (n === ".git") continue;
-      const abs = join(d, n);
-      const st = lstatSync(abs);
-      if (st.isDirectory()) {
-        if (!walk(abs)) return false;
-      } else if (st.isFile()) {
-        total += st.size;
-        if (total > max) return false;
+interface TreeEntry {
+  mode: string;
+  oid: string;
+  size: number;
+  /** Posix, from the repository's top. */
+  path: string;
+}
+
+const isRegular = (mode: string) => mode === "100644" || mode === "100755";
+
+/** Every file of `rev`'s tree (`git ls-tree -r -z -l`, read raw), in walk order. */
+async function listTree(cwd: string, rev: string): Promise<TreeEntry[]> {
+  const r = await run("git", ["-c", "core.autocrlf=false", "ls-tree", "-r", "-z", "-l", rev], {
+    cwd,
+    windowsHide: true,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const out: TreeEntry[] = [];
+  for (const raw of String(r.stdout).split("\0")) {
+    if (!raw) continue;
+    const tab = raw.indexOf("\t");
+    const [mode = "", , oid = "", size = "0"] = raw.slice(0, tab).split(/\s+/);
+    out.push({ mode, oid, size: Number(size) || 0, path: raw.slice(tab + 1) });
+  }
+  return out.sort((a, b) => walkOrder(a.path, b.path));
+}
+
+/**
+ * W8j-win-skfindred (SK-14): the regular files written, and what is not: a name Windows cannot
+ * hold (no length cap here: a skill's own reader caps its paths), a link, a submodule. The same
+ * on every computer, so a source reads the same on Linux, macOS and Windows.
+ */
+function filesToWrite(entries: readonly TreeEntry[]): {
+  write: TreeEntry[];
+  left: { path: string; why: LeftOutWhy }[];
+} {
+  const regular = entries.filter((e) => isRegular(e.mode));
+  const unsafe = windowsUnsafePaths(
+    regular.map((e) => e.path),
+    { maxChars: Number.POSITIVE_INFINITY },
+  );
+  const left: { path: string; why: LeftOutWhy }[] = [];
+  const write: TreeEntry[] = [];
+  for (const e of entries) {
+    if (!isRegular(e.mode))
+      left.push({ path: e.path, why: e.mode === "120000" ? "link" : "other" });
+    else if (unsafe.has(e.path)) left.push({ path: e.path, why: "windows" });
+    else write.push(e);
+  }
+  return { write, left };
+}
+
+/**
+ * Write each blob, as stored, to its file: one `git cat-file --batch` for all of them (one git
+ * process, not one per file). Rejects when git stops early, answers with something not a blob, or
+ * runs past `timeoutMs`.
+ */
+function writeBlobs(
+  cwd: string,
+  files: readonly { oid: string; to: string }[],
+  timeoutMs: number,
+): Promise<void> {
+  if (files.length === 0) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn("git", ["cat-file", "--batch"], { cwd, windowsHide: true });
+    let done = 0;
+    let need: number | null = null;
+    let chunks: Buffer[] = [];
+    let have = 0;
+    let stderr = "";
+    let failed = false;
+    const fail = (e: Error) => {
+      if (failed) return;
+      failed = true;
+      clearTimeout(timer);
+      child.kill();
+      reject(e);
+    };
+    const timer = setTimeout(() => fail(new Error("git cat-file timed out")), timeoutMs);
+    const joined = (): Buffer => {
+      const b = chunks.length === 1 ? (chunks[0] as Buffer) : Buffer.concat(chunks, have);
+      chunks = [b];
+      return b;
+    };
+    const keep = (b: Buffer) => {
+      chunks = [b];
+      have = b.length;
+    };
+    const pump = () => {
+      while (!failed && done < files.length) {
+        if (need === null) {
+          const b = joined();
+          const nl = b.indexOf(10);
+          if (nl < 0) return;
+          const header = b.subarray(0, nl).toString("utf8");
+          keep(b.subarray(nl + 1));
+          const m = /^[0-9a-f]+ blob (\d+)$/.exec(header);
+          if (!m) return fail(new Error(`git cat-file answered: ${header}`));
+          need = Number(m[1]);
+        }
+        if (have < need + 1) return;
+        const b = joined();
+        const file = files[done] as { oid: string; to: string };
+        mkdirSync(dirname(file.to), { recursive: true });
+        writeFileSync(file.to, b.subarray(0, need));
+        keep(b.subarray(need + 1));
+        need = null;
+        done += 1;
       }
-    }
-    return true;
-  };
-  return walk(dir) ? total : null;
+    };
+    child.stdout.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+      have += chunk.length;
+      try {
+        pump();
+      } catch (e) {
+        fail(e instanceof Error ? e : new Error(String(e)));
+      }
+    });
+    child.stderr.on("data", (d: Buffer) => {
+      stderr += d.toString("utf8");
+    });
+    child.on("error", (e) => fail(e));
+    child.on("close", () => {
+      clearTimeout(timer);
+      if (failed) return;
+      if (done === files.length) resolve();
+      else fail(new Error(`git cat-file stopped: ${stderr.trim()}`));
+    });
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(files.map((f) => `${f.oid}\n`).join(""));
+  });
 }
 
 /** "anthropics/skills cannot be read now: it was not found at that address." */
