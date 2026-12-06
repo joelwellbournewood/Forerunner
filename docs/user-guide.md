@@ -2127,6 +2127,16 @@ then the instructions) and any files beside it.
   the task starts, are single calls that cannot read a skill on the way, so the text of the
   skills on for the project manager goes into the call itself, up to about 6,000 tokens; a skill
   past that is left out of the call.
+- **Which skills each task gets.** When the project manager plans, it is told which skills are on
+  for each specialist, and it can give a task only some of them, or none. The plan card says it
+  under each task: "Skills: release-notes"; nothing when the task gets none. A name that is not on
+  for that task's specialist is left out, and the card says so: "pdf is not switched on for the
+  writer in this project, so this task goes without it." The task drawer says the same line first,
+  under the task's title. A task you or the chat add gets every skill on for its specialist. A
+  skill you switch off after the plan was approved is left out when the task starts, and its
+  session log says so: "pdf is not switched on for the writer now, so this run goes without it."
+  A task never gets a skill you did not switch on for its specialist, and fewer skills make its
+  estimate a little lower.
 - **The cloud runner.** Tasks your cloud runner runs use no skill yet. Their session log says so
   once, naming the skills they go without: "Tasks run on the cloud runner use no skill yet, so this
   run goes without release-notes; it is used when tasks run on your computer." That is why a

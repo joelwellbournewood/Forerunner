@@ -886,5 +886,8 @@ task's project:
 - `calibration.ts` strips `skills` from the context: the calibration, the monthly check and the
   model watch's evals load none, and their briefs still say "## Skills you may use" none
   (`evidenceFor` passes `skills: []`).
+- A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow only its
+  specialist's listing. The critic's listing is still the skills on for the critic in the task's
+  project, whatever the plan named for the task, and its price is added as before.
 - The helpers-visible area adds its Helpers block after these fields, here and in
   `loop/critic.ts`.

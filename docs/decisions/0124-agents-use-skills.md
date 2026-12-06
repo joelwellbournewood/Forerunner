@@ -351,3 +351,54 @@ Alternatives considered for this amendment:
 - **The full text for chat and the critic, as for planning.** Rejected: both have a tool loop,
   and a listing costs a line per skill where the text would cost every skill's whole text on
   every turn.
+
+## Amendment 2026-12-06 (skills-agents): the project manager names which skills each task gets
+
+Sub-run SK, area skills-agents, continued. Items 1 to 33 stand. Item 34's first sentence (the
+project manager's choice, `task.skills` and the "Skills:" line are not built) is replaced by items
+35 to 39; its sentence on the cloud runner stands as item 28 says it.
+
+35. **The planning call lists each specialist's skills (SK-26).** The planning message carries
+    one section after the plan's own text, "## Skills per specialist", one rule ("These
+    specialists have skills switched on in this project. For each task, name the ones it needs in
+    "skills", from its specialist's line only. Leave "skills" out to give the task every skill
+    on its specialist's line, or write "skills": [] for none.") and one line per specialist with
+    a skill on, "- writer-marketing: release-notes", names only and sorted (`planSkillsSection`).
+    A skill's description is its author's text and stays out of the planner's message. No
+    specialist with a skill on: no section, and the message is as before.
+36. **A plan task's `skills` (SK-26).** Absent or null: every skill on for its specialist; []:
+    none; a list: those names (one name alone is read as a list of one). A name not on for the
+    task's specialist is left out three times: on the plan card, with one sentence under the task
+    ("pdf is not switched on for the writer in this project, so this task goes without it."), at
+    approval (what is stored is what the run may get), and at the run's start for a skill
+    switched off or moved in Use in since ("pdf is not switched on for the writer now, so this
+    run goes without it.", in the session log). A task with no specialist is the coder's, as the
+    executor runs it. A run never gets more than the person switched on: the list only narrows
+    item 8's set, and the ladder (item 8's retry to another specialist) still keeps only what is
+    on for the one that runs.
+37. **`task.skills` (SK-27).** Migration 0014 adds the column at the end of the task table, JSON
+    on SQLite and JSONB on Postgres, kept as written: NULL, [] or a list. A task a person writes
+    (New task), one chat writes, one a split adds and every task stored before 0014 is NULL, which
+    is what it ran with before. An approved plan card and `POST /projects/:id/plan` store the
+    plan's list once the names not on are left out. The executor passes it as the resolver's
+    `declared` set (`resolveRunSkillsFor`), and `skillTokensNow` prices the listing of that set,
+    so the plan card's and the Start dialog's figure for a task with fewer skills is lower.
+38. **The plan card and the task drawer say it (SK-32).** Each task line of the plan card says
+    "Skills: release-notes" (the names its run would get now, sorted as its brief lists them) and
+    nothing when none; the drawer's "Skills:" line is the first line under its header, and a
+    Helpers section added later goes below it without changing it. The brief's "## Skills you may
+    use" and the Run row's `skills` record list the same names; "none" in the brief for [].
+39. **What stays as it was.** Chat, the critic and planning use their own skills as items 25 and
+    26 say; a plan names skills for specialists only. The cloud runner still loads none (item
+    28), whatever a task's list. The phone's plan card does not show the line yet.
+
+Alternatives considered for this amendment:
+
+- **The skills' descriptions in the planning message.** Rejected: a description is the skill
+  author's text, and the planner's message carries only what Forerunner wrote; names are enough
+  to choose by, and the run's listing carries the description where the specialist reads it.
+- **Refusing a plan that names a skill not on.** Rejected: one wrong name would cost the person a
+  whole plan; leaving the name out and saying so on the card keeps the plan and never gives more
+  than the person allowed.
+- **A column per task with the skills' versions.** Rejected: a version is read at the run's start
+  (item 8); storing it at approval would load an old version after the skill was updated.

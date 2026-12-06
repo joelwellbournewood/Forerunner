@@ -573,3 +573,9 @@ row's Used in line says " (not on the cloud runner yet)" when it names a special
 `runner.test.ts` "cloud runner: tasks run here use no skill, and the session log says so"
 (failed before: no line was written). Giving the runner the skills themselves (its grant, the
 copy into its working folder) is left for a later area.
+
+Since the project manager names a task's skills (`task.skills`, ADR 0124 amendment 2026-12-06),
+the executor passes them as the port's `declared` set, and the runner's `forRun` hands its input
+to `resolveRunSkillsFor` unchanged: the line names only the planned skills that are on for the
+specialist ("so this run goes without release-notes"), and a task planned with none gets no
+line. The run still loads none.
