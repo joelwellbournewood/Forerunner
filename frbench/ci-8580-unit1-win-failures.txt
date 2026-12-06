@@ -1,0 +1,13 @@
+2026-12-05T14:51:15.0012994Z      × the reader keeps spaces and accents and leaves out the rest with one sentence 18ms
+2026-12-05T14:51:15.0015114Z      × Fetch stores only what Windows can hold, as files, and the row says what was left out, also after a restart 8ms
+2026-12-05T14:57:35.5525649Z      × a project whose read hangs shows its last list and the others are listed within the wait 2794ms
+2026-12-05T15:01:01.7696444Z  FAIL   unit  packages/runtime/test/skills-find-repo.test.ts > skills-find, SK: the skills list is never held up by one slow project, and keeps one entry per project (W8j-skrv-repoauth) > a project whose read hangs shows its last list and the others are listed within the wait
+2026-12-05T15:01:01.7707047Z AssertionError: expected [] to deeply equal [ Array(2) ]
+2026-12-05T15:01:01.7801314Z  FAIL   unit  packages/runtime/test/skills-sources.test.ts > skills-find, SK-14: names Windows cannot hold > the reader keeps spaces and accents and leaves out the rest with one sentence
+2026-12-05T15:01:01.7804558Z Error: ENOENT: no such file or directory, open 'C:\Users\RUNNER~1\AppData\Local\Temp\frt-tpku8w\fr-skills-windows-2OtsFQ\read\tricky\what?.md'
+2026-12-05T15:01:01.7954498Z  FAIL   unit  packages/runtime/test/skills-sources.test.ts > skills-find, SK-14: names Windows cannot hold > Fetch stores only what Windows can hold, as files, and the row says what was left out, also after a restart
+2026-12-05T15:01:01.7957879Z Error: ENOENT: no such file or directory, open 'C:\Users\RUNNER~1\AppData\Local\Temp\frt-tpku8w\fr-skills-windows-2OtsFQ\plain-source\tricky\what?.md'
+2026-12-05T15:01:01.8038732Z       Tests  3 failed | 3429 passed | 28 skipped (3460)
+2026-12-05T15:01:01.8167129Z ##[error]AssertionError: expected [] to deeply equal [ Array(2) ]
+2026-12-05T15:01:01.8189011Z ##[error]Error: ENOENT: no such file or directory, open 'C:\Users\RUNNER~1\AppData\Local\Temp\frt-tpku8w\fr-skills-windows-2OtsFQ\read\tricky\what?.md'
+2026-12-05T15:01:01.8196877Z ##[error]Error: ENOENT: no such file or directory, open 'C:\Users\RUNNER~1\AppData\Local\Temp\frt-tpku8w\fr-skills-windows-2OtsFQ\plain-source\tricky\what?.md'
