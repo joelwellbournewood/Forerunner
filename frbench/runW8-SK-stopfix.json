@@ -1,0 +1,899 @@
+{
+ "stop": {
+  "branch": "fix/sk-stopfix",
+  "head_sha": "09c903df8f7a147a401fd962191e1602d576125d",
+  "commits": [
+   {
+    "sha": "09c903df8f7a147a401fd962191e1602d576125d",
+    "subject": "runtime: a session's stop is registered before its row; it reads its skills after (W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup)"
+   }
+  ],
+  "fixed": [
+   {
+    "item": "W8j-sgfu-stopmiss",
+    "failing_test_before": "On 9cc1aee7 with the new test file: cd apps/ui && timeout 600 flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts test/stop-window-real.test.ts. Case (a), Stop on the row while the context step is held: 'AssertionError: expected 'stopped' to be 'running''. Case (c), Stop all in the same window: 'AssertionError: expected +0 to be 1' (stoppedRuns). Output: /tmp/frbench/sk-stopfix-base-cases.out.",
+    "how": "packages/runtime/src/session/runner.ts start() now creates the session id first (monotonicId(clock.now()); the store keeps the id it is given). It registers the kill under that id, then inserts the row with that id, starts it and emits session.started. If the insert or start throws, the registration is undone. So no row the person can see is ever without a registered stop, and a Stop all pressed first is heard too, because KillSwitch.register aborts a frozen scope. The context step (Headroom probe) and the skills read moved inside the run's main try, after the row. stopIfAsked() runs after the context step. The skills read is raced against the stop with untilStopped(). A first token, with the skills given at the start, is still issued before the try, so the end paths always hold one. It is issued again after the read. A stop in any preparing step throws ForerunnerError('killed') and the existing catch ends the run: killed, 'Stopped by you', no model call, no task done, no push, no docs status. Why this and not a Stop recorded and applied at the first model call: that would still answer 'stopped' for a run that goes on, and every preparing step would need its own check. This reasoning is in the commit body and in docs/maintainers/runtime.md, section 'Stop while a session prepares (sk-stopfix, 2026-12-06)'. api-types' POST /sessions/:id/stop description was updated.",
+    "person_sees_now": "Stop on a session row that has just started gets the running answer, and the session ends 'Stopped by you' with no task done and nothing paid. Stop all in that moment counts the session and offers 'Continue where it stopped' for its project. Nothing reads 'stopped' while work goes on.",
+    "check_in_the_app": "Start a session on a project and press Stop on its row in the first second. The row ends 'Stopped by you', with no task Done, no pull request and no docs status. Start one again and press Stop all at once. The banner counts 1 stopped session and offers Continue for that project."
+   },
+   {
+    "item": "W8j-sgfu-laterow",
+    "failing_test_before": "On 9cc1aee7: case (b) in stop-window-real.test.ts (GitHub-linked project, getRepo held) failed with 'AssertionError: expected [] to deeply equal [ 'running' ]': no row while the skills were read. The UI case: cd apps/ui && pnpm vitest run --config vitest.config.ts test/sessions-tab.test.tsx -t sk-stopfix, which received 'Atlas \u00b7 plans the session' instead of 'Atlas \u00b7 reads the project's skills' (/tmp/frbench/sk-stopfix-base-ui.out). The unit cases: pnpm vitest run --project unit packages/runtime/test/event-lines.test.ts packages/runtime/test/run-indicator.test.ts -t sk-stopfix, which got 'expected 'Session skills reading.' to be 'Reading the project's skills.'' and no preparing in the fold (/tmp/frbench/sk-stopfix-base-unit.out).",
+    "how": "compose.ts runSession (scheduler, queued continuation, Continue) and the handover job, and the POST /sessions path (plan card Start too), no longer await sessionSkillClaims before runner.start. They pass readSkills: () => sessionSkillRead(projectId), which returns {claims, readFailed}. The run calls it once, after its row and its stop, between the events session.skills_reading and session.skills_read {count, readFailed}. The event names are in the new file session/preparing-events.ts. The run fold (run-words.ts, run-indicator.ts) sets preparing: 'skills', and runDoes says 'reads the project's skills'. event-lines.ts gives the log lines. fake-daemon.ts runPlanning takes preparing: 'skills' in the same commit. ADR 0124 is amended (2026-12-06): still one session-level read per start, and the per-run 'one read per run' of 581c5f7a is kept. Docs updated: user-guide.md, runtime.md and apps.md.",
+    "person_sees_now": "The session row is in the Sessions list from 'started', even while GitHub is slow. The bar and the row read '<project> \u00b7 reads the project's skills'. The log says 'Reading the project's skills.' and then 'Read the project's skills: N skills on for this session.' (or 'none is on'). If the read failed, it says 'Could not read the project's skills now; the session has the N skills read before.' Stop on that row ends it.",
+    "check_in_the_app": "On a GitHub-linked project with a slow or unreachable network, press Start. The row appears at once with 'reads the project's skills', and Stop ends it 'Stopped by you'. Open the session log and read the two skills lines."
+   },
+   {
+    "item": "W8j-sgfu-stopcleanup",
+    "failing_test_before": "The plan-figure case in apps/ui/test/real-daemon.test.ts ('after three samples of a kind at half the guess ...') with a 400 ms delay put before kill.register in runner.ts: 'AssertionError: expected +0 to be 1' (rt.kill.activeCount; /tmp/frbench/sk-stopfix-planfig-late-kill.out). Without that check, it fails with 'expected 'stopped' not to be 'stopped'' (/tmp/frbench/sk-stopfix-planfig-late-kill-noguard.out). Without the delay, the changed case also passes on 9cc1aee7, because base's context step is fast there.",
+    "how": "Before the cleanup, the case now waits for the daemon's session.started of the project through an onSession listener set before answerRequest. It finds the row 'running' and checks that the kill is registered (rt.kill.activeCount === 1, read through the real daemon's runtime). Then it presses Stop, checks the answer is not 'stopped', and after untilAgentFree checks the session ended 'killed' with 'Stopped by you'. No timeout or wait was raised.",
+    "person_sees_now": "Test only: a missed stop now fails the case at once instead of passing slowly."
+   }
+  ],
+  "not_done": [
+   {
+    "item": "W8j-wf-firstfail",
+    "why": "Not assigned to this step (owned elsewhere); not touched."
+   },
+   {
+    "item": "W8j-ci-uiwinsplit",
+    "why": "Not assigned to this step (owned elsewhere); not touched."
+   },
+   {
+    "item": "Playwright",
+    "why": "Not run: apps/ui/src is unchanged (only apps/ui/test files changed), and the task asks for Playwright only if the UI changed. No playwright.local.config.ts was created or committed."
+   },
+   {
+    "item": "Push",
+    "why": "The task says no push; the commit is local on fix/sk-stopfix in /tmp/frbench/wt-sk-stopfix."
+   }
+  ],
+  "validation": [
+   {
+    "command": "cd apps/ui && timeout 600 flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts test/stop-window-real.test.ts (on 9cc1aee7 with the new cases)",
+    "result": "FAIL as expected: 3 failed. (a) expected 'stopped' to be 'running'; (c) expected +0 to be 1; (b) expected [] to deeply equal [ 'running' ]. Output: /tmp/frbench/sk-stopfix-base-cases.out"
+   },
+   {
+    "command": "5 runs, each under flock /tmp/frbench/heavy.lock, on the final code: apps/ui vitest test/stop-window-real.test.ts; test/sessions-tab.test.tsx -t sk-stopfix; test/real-daemon.test.ts -t 'after three samples of a kind at half the guess'; and root vitest --project unit event-lines/run-indicator -t sk-stopfix",
+    "result": "5/5 green on each: 3 passed; 1 passed; 1 passed; 2 passed. Output: /tmp/frbench/sk-stopfix-5runs-final.out (an earlier 5-run log, before the provisional-token change, is in /tmp/frbench/sk-stopfix-5runs.out)"
+   },
+   {
+    "command": "stopcleanup with a 400 ms delay before kill.register (experiment, reverted)",
+    "result": "FAIL: expected +0 to be 1 (and without the guard, expected 'stopped' not to be 'stopped'). Reverted, then 5 passes at about 3.4 s each."
+   },
+   {
+    "command": "cd /tmp/frbench/wt-sk-stopfix && timeout 3000 flock /tmp/frbench/heavy.lock pnpm check",
+    "result": "exit 0. lint ok; typecheck ok; 644 test files passed, 7087 tests passed and 7 skipped (the 7 skips were already there; this change adds none); docs-check ok; link-check ok (217 files); secret-scan clean (2516 files). Output: /tmp/frbench/sk-stopfix-check.out"
+   },
+   {
+    "command": "timeout 3000 flock /tmp/frbench/heavy.lock pnpm test:integration",
+    "result": "exit 0: 5 files passed and 7 skipped; 30 tests passed and 94 skipped (environment-gated). Output: /tmp/frbench/sk-stopfix-integration.out"
+   },
+   {
+    "command": "timeout 3000 flock /tmp/frbench/heavy.lock pnpm test:e2e",
+    "result": "exit 0: 14 files passed; 28 tests passed and 1 skipped. Output: /tmp/frbench/sk-stopfix-e2e.out"
+   },
+   {
+    "command": "cd apps/ui && timeout 3000 flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+    "result": "exit 0: 138 files passed, 2251 tests passed. Output: /tmp/frbench/sk-stopfix-ui.out"
+   },
+   {
+    "command": "timeout 600 flock /tmp/frbench/heavy.lock pnpm -s docs:check (after the commit)",
+    "result": "docs-check: ok (17 files)"
+   },
+   {
+    "command": "git cat-file commit HEAD | grep -c 'BEGIN SSH SIGNATURE'",
+    "result": "1; the trailers are Co-Authored-By: Claude Opus 5.5 and Claude-Session: https://claude.ai/code/session_01RnhAjh3NRzs8pWu1az7fYz"
+   }
+  ],
+  "causes": [
+   {
+    "item": "W8j-sgfu-stopmiss",
+    "cause": "SessionRunner.start inserted the row, started it and emitted session.started (POST /sessions answers there). Then it awaited the context step and only after that called kill.register. A Stop in that window found no registered kill and took the ended-session path (endDeadSession), which answered 'stopped' while the run went on. Stop all counted 0.",
+    "evidence": "Base runner.ts: kill.register came after context.forSession. The failing cases (a) and (c) in apps/ui/test/stop-window-real.test.ts against the real daemon, with the context step held."
+   },
+   {
+    "item": "W8j-sgfu-laterow",
+    "cause": "compose.ts runSession and the handover job awaited sessionSkillClaims (a GitHub repository read and a git fetch) before runner.start wrote the row, so a slow GitHub meant no row and nothing to stop.",
+    "evidence": "Base case (b) with getRepo held: the sessions list was [] ('expected [] to deeply equal [ 'running' ]')."
+   },
+   {
+    "item": "W8j-sgfu-stopcleanup",
+    "cause": "The plan-figure case's cleanup read the sessions once, right after Approve and start, and stopped what it found. If the stop missed, the case still passed, slowly, because untilAgentFree waited out the run.",
+    "evidence": "With a 400 ms delay before kill.register the old cleanup did not notice. The new one fails with 'expected +0 to be 1'."
+   }
+  ],
+  "new_problems": [
+   "A second Stop on the same running session: KillSwitch.stop removes the registration, so the second press takes the ended-session path and can answer 'stopped' while the run is still ending (seconds). This edge was already there and the change does not widen it. It is written up in runtime.md 'Stop while a session prepares'.",
+   "Already there before this change: the run bar's 'Stop now' explanation ('Stops the current task at once. It goes back to Ready...', RunIndicator.tsx stopNowExplain) is also shown for a session that is planning or preparing and has no task yet.",
+   "Drift that was already there and is not changed: the fake daemon's POST /sessions/:id/stop answers 'stopped' at once. The real daemon answers the live row as it is ('running') and ends it 'killed' shortly after.",
+   "The context step (Headroom probe) is awaited, not raced, so a Stop during it is acted on when it ends (the probe has its own 500 ms limit). The skills read, which can wait on GitHub for long, is left as soon as a stop comes."
+  ],
+  "assertions_kept": "Every existing assertion is kept. No it.skip, skipIf, runIf or process.platform branch was added. No testTimeout, listWaitMs, untilAgentFree bound or test setTimeout was raised or added, and nothing is retried. The new cases wait on real state (a held context or getRepo promise, daemon session events, the registered kill count). The plan-figure case gained assertions: the kill is registered, the Stop answer is not 'stopped', and the session ends 'killed' with 'Stopped by you'.",
+  "ci_runs": ""
+ },
+ "firstfail": {
+  "branch": "fix/sk-stopfix",
+  "head_sha": "a6a1f15578619c5953c41f999a05576be0cc600d",
+  "commits": [
+   {
+    "sha": "a6a1f15578619c5953c41f999a05576be0cc600d",
+    "subject": "skills: a project whose repository cannot be read says why, never \"No skills yet\" (W8j-wf-firstfail)"
+   }
+  ],
+  "fixed": [
+   {
+    "item": "W8j-wf-firstfail: Skills panel and GET /skills for a project whose first repository read fails with nothing kept",
+    "failing_test_before": "Product code at 09c903df (the skills modules and SkillsGroup.tsx are unchanged from 9cc1aee7):\n- `pnpm vitest run --project unit packages/runtime/test/skills-find-repo.test.ts -t W8j-wf-firstfail` gave 2 failed: \"expected undefined to deeply equal [...]\" on `unreadable`.\n- `cd apps/ui && pnpm vitest run --config vitest.config.ts test/real-daemon.test.ts -t W8j-wf-firstfail` gave 2 failed: `unreadable` was undefined, and the reading line had the old words \"the next look at this list shows them\".\n- `cd apps/ui && pnpm vitest run --config vitest.config.ts test/extensions.test.tsx -t repository` gave 2 failed: the reading-line words. With the old words in place, the failed-read case rendered \"No skills yet. A skill in a project's repository...\" and had no skills-project heading.\n- Outputs are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fail-catalog.txt, fail-realdaemon.txt, fail-ui.txt and fail-ui-oldwords.txt.",
+    "how": "Root cause: RepoSkills.lastKept answered a failed read with nothing kept using the same EMPTY view that a successful read of an empty repository gives. Catalog, route and panel could not tell the two apart. The fix, layer by layer:\n- repo.ts: the view now carries `cannotRead`, the reason in Find skills' words. `sourceProblemOf` moved to find-words.ts and now also recognises GitHub's own errors: unreachable, 401/403, and \"did not answer in time\". When the copy has no .git the reason is REPO_COPY_NOT_MADE. A fetch that worked on a branch with no commit still gives the plain empty view.\n- resolve.ts: SkillCatalog.all returns `unreadable`.\n- routes.ts: GET /skills answers `unreadable: [{projectId, projectName, line}]`, with the line from repoSkillsUnreadableLine.\n- api-types.ts: the SkillsView schema has `unreadable`, defaulting to [].\n- fake-daemon.ts: answers the same way, driven by `skillsUnreadable`.\n- SkillsGroup.tsx: shows the line under the project name (testid skills-unreadable). \"No skills yet\" only shows when there is nothing in repo, reading or unreadable.\n- view.ts: the reading line now promises only what happens next.\n- Docs updated: user-guide.md, maintainers/extensions.md and maintainers/apps.md.",
+    "person_sees_now": "In Extensions > Skills, the project shows under its own name with one of these lines:\n- \"This project's skills cannot be read now: its repository could not be reached.\"\n- \"...: its repository needs a sign-in this computer does not have.\"\n- \"...: its repository was not found at that address.\"\n- \"...: its repository did not answer in time.\"\n- \"...: this computer could not make a copy of its repository.\"\n\nThe panel never says \"No skills yet\" for such a project. A slow read first says \"This project's skills are still being read from its repository; this list updates when the read ends.\" When the read ends the list reloads and shows either the skills or the cannot-be-read line. Once a later read works, the skills are listed and the line goes. A readable repository with no skills still says \"No skills yet\".",
+    "check_in_the_app": "Steps:\n1. Make a GitHub project whose repository has .claude/skills/release-notes on main.\n2. Turn the network off before the first look at Extensions > Skills, then open it. You should see the project name and \"This project's skills cannot be read now: its repository could not be reached.\", and no \"No skills yet\".\n3. Turn the network back on and reopen the page. You should see release-notes listed and the line gone.\n4. Optional, for a slow repository: you should first see the \"...this list updates when the read ends.\" line, and the list should change by itself when the read ends."
+   },
+   {
+    "item": "W8j-wf-firstfail sibling: the session log line for a failed first skills read",
+    "failing_test_before": "Product code at 09c903df, which introduced the line:\n- Command: `cd apps/ui && pnpm vitest run --config vitest.config.ts test/stop-window-real.test.ts -t W8j-wf-firstfail`.\n- Result: failed with the log reading \"Reading the project's skills. | Read the project's skills: none is on. | ...\".\n- Output saved in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fail-sessionlog.txt.",
+    "how": "sessionSkillRead in daemon/compose.ts now counts a view with `cannotRead` as a failed read, so it sets readFailed. maintainers/runtime.md is updated.",
+    "person_sees_now": "The session log says \"Could not read the project's skills now; the session goes on without them.\" It never says \"none is on\" for a read that failed. The user guide's session paragraph says the same.",
+    "check_in_the_app": "Turn the network off for a GitHub project whose skills were never read on this computer, then start a session. In the Session page log details you should see \"Reading the project's skills.\" followed by \"Could not read the project's skills now; the session goes on without them.\""
+   }
+  ],
+  "not_done": [
+   {
+    "item": "Start dialog line for skills",
+    "why": "The Start dialog (StartSessionDialog.tsx) shows no skills, and StartCheckView has no skills field, so it never says \"No skills yet\". Nothing there was false, so nothing was changed and there is no Start dialog test."
+   },
+   {
+    "item": "Origin moved",
+    "why": "The setup check printed \"origin moved: report it\". origin/claude/nifty-knuth-f9udt0 is now ed339813763e4192aca5a31ab9b308f2156fe0e1, a status/docs-only commit on top of 09c903df. This work builds on 09c903df (fix/sk-stopfix) and was not rebased."
+   },
+   {
+    "item": "Push and Windows/Desktop CI runs",
+    "why": "This step says \"Do not push\", so nothing was pushed and no workflow was started."
+   },
+   {
+    "item": "pnpm test:e2e",
+    "why": "Not in this step's validation list, so it was not run."
+   }
+  ],
+  "validation": [
+   {
+    "command": "flock heavy.lock: 5 runs each of: skills-find-repo.test.ts -t W8j-wf-firstfail (unit); real-daemon.test.ts -t \"W8j-wf-firstfail|first read outlasts the list's wait is in 'reading'\"; stop-window-real.test.ts -t W8j-wf-firstfail; extensions.test.tsx -t \"W8j-wf-firstfail|still being read says so under its name\"",
+    "result": "All 5 runs green. Each run: catalog 2 passed, real-daemon 3 passed, session log 1 passed, UI panel 2 passed. Log: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/five-runs.txt"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm check",
+    "result": "exit 0. Lint, lint:paths, typecheck and docs:check passed. Unit tests: 7089 passed, 7 skipped (7096). docs:links ok and secrets:scan clean. Took 14m40s."
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+    "result": "exit 0. 5 files passed and 7 skipped. Tests: 30 passed, 94 skipped (124). All the skips are the suite's existing environment-gated ones."
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+    "result": "exit 0. 138 files passed. Tests: 2255 passed (2255). Took 28m39s."
+   },
+   {
+    "command": "cd apps/ui && cp /tmp/frbench/pw-local.config.template.ts playwright.local.config.ts && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts --trace off",
+    "result": "exit 0, 48 passed. The local config was removed afterwards and not committed."
+   },
+   {
+    "command": "git cat-file commit HEAD | grep -c 'BEGIN SSH SIGNATURE'",
+    "result": "1"
+   }
+  ],
+  "causes": [
+   {
+    "item": "W8j-wf-firstfail",
+    "cause": "RepoSkills.lastKept answered a failed read with nothing kept using the same EMPTY view that a successful read of an empty repository gives. Covered: an exception in readRepository (GitHub out of reach, 401, clone failure), a copy without .git, and an invalid head after a failed fetch. SkillCatalog.all, GET /skills and SkillsGroup could not tell \"no skills\" from \"cannot be read\", so the panel said \"No skills yet\". The reading line promised \"the next look at this list shows them\", which a read that then failed did not keep.",
+    "evidence": "packages/runtime/src/skills/repo.ts, old lastKept: `if (!last) return known ? { ...known, unreachable: true } : EMPTY;`. Failing cases are saved in fail-catalog.txt and fail-realdaemon.txt in the scratchpad."
+   },
+   {
+    "item": "Session log sibling",
+    "cause": "sessionSkillRead set readFailed only for `unreachable === true`. A failed read with nothing kept came back as EMPTY, so the log said \"Read the project's skills: none is on.\" That line was added by 09c903df (W8j-sgfu-laterow).",
+    "evidence": "packages/runtime/src/daemon/compose.ts sessionSkillRead; fail-sessionlog.txt in the scratchpad."
+   }
+  ],
+  "new_problems": [
+   "Other readers of the project's skills fall back to an empty list, with no words to the person, when a first read fails with nothing kept. These are the planning and task-check preload, the critic forReview, chat forChat and the executor forRun. No sentence is false there, so they were left as they are.",
+   "In the real composition, the REPO_COPY_NOT_MADE path in RepoSkills (a copy dir without .git inside withCopy) cannot be reached: the compose copy port already returns null in that case, and a clone failure throws, which becomes a sourceProblemOf reason. It is covered only by the unit catalog case through a stand-in port."
+  ],
+  "assertions_kept": "All assertions are kept, and nothing is skipped, retried, or given a longer timeout or wait. Two existing assertions changed only their expected string: the reading line's words in apps/ui/test/real-daemon.test.ts (the 'first read outlasts the list's wait' case) and in apps/ui/test/extensions.test.tsx (the 'still being read' case). Both now expect \"...; this list updates when the read ends.\" instead of \"...; the next look at this list shows them.\" New cases wait on real state: the gate on the host's getRepo, the SSE frame through eventually, and settleSessions.",
+  "ci_runs": ""
+ },
+ "split": {
+  "branch": "fix/sk-stopfix (worktree /tmp/frbench/wt-sk-stopfix), pushed to claude/nifty-knuth-f9udt0-backup/sk-stopfix as a new ref (fast-forward, no force)",
+  "head_sha": "b259884a284ab0362a5f919c58b143ba4de9ba0d",
+  "commits": [
+   {
+    "sha": "09c903df8f7a147a401fd962191e1602d576125d",
+    "subject": "runtime: a session's stop is registered before its row; it reads its skills after (W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup)"
+   },
+   {
+    "sha": "a6a1f15578619c5953c41f999a05576be0cc600d",
+    "subject": "skills: a project whose repository cannot be read says why, never \"No skills yet\" (W8j-wf-firstfail)"
+   },
+   {
+    "sha": "b259884a284ab0362a5f919c58b143ba4de9ba0d",
+    "subject": "ui: split the real-daemon file into eleven files by topic (W8j-ci-uiwinsplit)"
+   }
+  ],
+  "files": [
+   {
+    "path": "apps/ui/test/real-daemon-core.test.ts",
+    "cases": 190,
+    "describes": 48,
+    "linux_seconds_alone": 73.5
+   },
+   {
+    "path": "apps/ui/test/real-daemon-sessions.test.ts",
+    "cases": 74,
+    "describes": 29,
+    "linux_seconds_alone": 35.8
+   },
+   {
+    "path": "apps/ui/test/real-daemon-quit.test.ts",
+    "cases": 10,
+    "describes": 6,
+    "linux_seconds_alone": 19.4
+   },
+   {
+    "path": "apps/ui/test/real-daemon-tasks.test.ts",
+    "cases": 168,
+    "describes": 48,
+    "linux_seconds_alone": 65.7
+   },
+   {
+    "path": "apps/ui/test/real-daemon-start-check.test.ts",
+    "cases": 33,
+    "describes": 18,
+    "linux_seconds_alone": 25.4
+   },
+   {
+    "path": "apps/ui/test/real-daemon-budgets.test.ts",
+    "cases": 58,
+    "describes": 28,
+    "linux_seconds_alone": 29.1
+   },
+   {
+    "path": "apps/ui/test/real-daemon-merge.test.ts",
+    "cases": 30,
+    "describes": 8,
+    "linux_seconds_alone": 78.3
+   },
+   {
+    "path": "apps/ui/test/real-daemon-takeout.test.ts",
+    "cases": 8,
+    "describes": 3,
+    "linux_seconds_alone": 33
+   },
+   {
+    "path": "apps/ui/test/real-daemon-repository.test.ts",
+    "cases": 59,
+    "describes": 27,
+    "linux_seconds_alone": 55.2
+   },
+   {
+    "path": "apps/ui/test/real-daemon-github-waits.test.ts",
+    "cases": 22,
+    "describes": 16,
+    "linux_seconds_alone": 42.1
+   },
+   {
+    "path": "apps/ui/test/real-daemon-skills.test.ts",
+    "cases": 20,
+    "describes": 8,
+    "linux_seconds_alone": 30
+   },
+   {
+    "path": "apps/ui/test/real-daemon-harness.ts",
+    "cases": 0,
+    "describes": 0
+   }
+  ],
+  "cases_before": 672,
+  "cases_after": 672,
+  "names_equal": "The full names (ancestor titles plus title) came from the JSON reporter: the old file run alone on a6a1f155, and each new file run alone. Sorted, the two lists match: 672 lines each, no duplicates, and the same sha256 (6b3593cb538eceab...). Their diff is empty. The lists are /tmp/frbench/split-names-before.txt and /tmp/frbench/split-names-after.txt; the diff is /tmp/frbench/split-names-diff.txt (0 lines). Every case passed in every file (split-timing.json \"passed\" equals \"cases\" per file). The whole UI suite has 2255 tests before and after.",
+  "bodies_equal": "/tmp/frbench/split-tools/verify.cjs uses the TypeScript compiler API. It parses the old file (git show a6a1f155:apps/ui/test/real-daemon.test.ts, saved as /tmp/frbench/split-old-real-daemon.test.ts, checked byte-equal to HEAD's blob) and the harness plus the 11 new files. It was re-run on the final files; the output is /tmp/frbench/split-verify-final.txt, identical to the earlier /tmp/frbench/split-verify.txt, ending \"RESULT: no differences\". Results:\n- 239/239 top-level describes are byte for byte the same text under the same describe path.\n- The test-API calls are the same: describe 246, beforeAll 56, afterAll 151, beforeEach 2, afterEach 4, it 642, it.each 10.\n- 865 case and hook texts compared, 0 differences.\n- expect calls: old file 4905 = new files 4902 + 3 in harness helpers. With asymmetric matchers: 4961 = 4958 + 3.\n- Helpers: 24 of 25 are the old text with `export ` added. One (daemonEventSource) only had its signature re-wrapped by Biome; the tokens are identical.\n- All 11 files start with `// @vitest-environment node` and keep the old file's head comment.\nWhat differs: only the import lines, which name the harness and what each file uses. The real-daemon files were last written at 16:46, before every measured run (tsc 17:07, alone runs, 3 suite runs).",
+  "setup_per_file": "Old and new files have no top-level hooks. Every hook lives inside a describe and moved with it, so each file has exactly the hooks of its own describes.\n\nPer file (beforeAll/afterAll/beforeEach/afterEach, then the number of mkdtempSync homes):\n\n| File | Hooks | Homes |\n| --- | --- | --- |\n| core | 13/38/0/0 | 66 |\n| sessions | 4/11/2/3 | 27 |\n| quit | 0/5/0/0 | 6 |\n| tasks | 15/30/0/0 | 53 |\n| start-check | 1/4/0/1 | 8 |\n| budgets | 3/19/0/0 | 36 |\n| merge | 5/5/0/0 | 11 |\n| takeout | 1/2/0/0 | 3 |\n| repository | 5/18/0/0 | 32 |\n| github-waits | 1/11/0/0 | 16 |\n| skills | 8/8/0/0 | 10 |\n\nThe totals equal the old file's 56/151/2/4.\n\nWhat each describe or case does, as before:\n- It composes its own runtime (createDaemonApp or the cli daemon) on its own mkdtempSync home under the OS temp folder, and its own afterAll/afterEach ends it and removes that home.\n- There is no fixed port and no shared module-level mutable state. The harness exports only pure helper functions.\n- The only environment change is process.env.TZ. One describe in core sets it and restores it inside that same describe.\n- No case uses fake timers.\n\nShared setup for every file: the vitest config, setupFiles (ci-env.ts, test/setup.ts) and globalSetup (test-tmp) are unchanged and apply to each file as they applied to the old one.\n\nWhy no case now reads a different daemon state than before: dependent describes were kept together, and no describe reads a home, daemon, env value or module state that another describe leaves behind. A case in the old file ran in one process after other describes had come and gone. Now each file runs in its own forked worker with fewer neighbours. Because each case already built and ended its own daemon state, the state it reads is the same.",
+  "validation": [
+   {
+    "command": "node /tmp/frbench/split-tools/verify.cjs <old> real-daemon-harness.ts <11 files>",
+    "result": "RESULT: no differences (239 describes, 865 case and hook bodies, expect 4905 = 4902 + 3)"
+   },
+   {
+    "command": "sorted JSON-reporter full names, before (old file alone) vs after (each new file alone)",
+    "result": "672 = 672, identical sha256, empty diff"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock npx vitest run test/real-daemon-<f>.test.ts (each of the 11 files alone, apps/ui)",
+    "result": "all 11 exit 0, all cases passed. Wall: core 84.5, sessions 46.0, quit 28.8, tasks 75.1, start-check 35.1, budgets 38.8, merge 88.9, takeout 42.1, repository 65.4, github-waits 52.1, skills 39.3 s"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock npx vitest run (UI suite, apps/ui) x3 after the split",
+    "result": "exit 0 each, 148 files, 2255 tests passed: 483, 523, 530 s"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm check",
+    "result": "exit 0 in 790 s: lint, paths, typecheck, unit 644 files / 7089 passed, 7 skipped (pre-existing skips), docs:check, docs:links, secrets:scan clean"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+    "result": "exit 0 in 48 s: 5 files passed, 7 skipped by their own gates (30 passed, 94 skipped). No integration file is touched by this commit"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+    "result": "exit 0 in 156 s: 14 files, 28 passed, 1 skipped"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock npx vitest run (UI suite, 4th run in the validation chain)",
+    "result": "exit 0 in 518 s, 148 files, 2255 passed"
+   },
+   {
+    "command": "cp pw-local.config.template.ts apps/ui/playwright.local.config.ts; flock heavy.lock npx playwright test --config playwright.local.config.ts --trace off; rm the config",
+    "result": "exit 0, 48 passed (1.2 min). The local config was removed and never committed"
+   },
+   {
+    "command": "after the final re-wrap of 4 docs files (b259884a vs the validated tree 6ffdcf0a: only .github/pull_request_template.md, docs/maintainers/apps.md, runtime.md and testing.md differ): npx biome check .; node scripts/check-paths.mjs; node scripts/docs-check.mjs; node scripts/link-check.mjs; node scripts/secret-scan.mjs",
+    "result": "Biome: 2123 files, no fixes. check-paths ok. docs-check ok (27 files). link-check ok (217). secret-scan clean"
+   },
+   {
+    "command": "python3 /tmp/frbench/split-tools/refcheck.py . (base a6a1f155 vs working tree)",
+    "result": "54 files differ only by the file names and their line wrap. 7 were hand-edited: PR template, ci.yml, AGENTS.md, browser-imports.test.ts, apps.md, testing.md, validation.md. Output: /tmp/frbench/split-refcheck.txt"
+   },
+   {
+    "command": "git cat-file commit HEAD | grep -c 'BEGIN SSH SIGNATURE'",
+    "result": "1"
+   },
+   {
+    "command": "git merge-tree --write-tree HEAD origin/claude/nifty-knuth-f9udt0 (e0870115)",
+    "result": "clean merge (tree cb3d18126229...), no conflicts"
+   }
+  ],
+  "ci_runs": "Dispatched both workflows on claude/nifty-knuth-f9udt0-backup/sk-stopfix with gh api REST:\n- CI run 47689542101, head b259884a284ab0362a5f919c58b143ba4de9ba0d;\n- Desktop app run 47689544985, head b259884a284ab0362a5f919c58b143ba4de9ba0d.\n\nBoth were in_progress when listed; I did not wait for them. The Windows timing of the split will be in the Desktop app run's UI suite step. The old file took 3324 s and 2587 s there, and 1420 s on ubuntu-latest. gitleaks on dispatched runs is red from the plan-files backup ref, which is not this change.",
+  "not_done": [
+   {
+    "item": "ADRs under docs/decisions that name apps/ui/test/real-daemon.test.ts",
+    "why": "ADRs are never edited after acceptance (ADR rule). The new testing.md section, \"The real-daemon files\", says how to find a describe an older note names: grep its title in apps/ui/test/real-daemon-*.test.ts."
+   },
+   {
+    "item": "docs/requirements.md, docs/status/* and CHANGELOG.md mentions of real-daemon.test.ts",
+    "why": "The task forbids editing requirements.md, UPDATE-LOG.md and CHANGELOG.md; the session lead writes those and the status files. Origin's new commits add more such mentions in requirements C.2/C.8 and in UPDATE-LOG and NEXT-SESSION."
+   },
+   {
+    "item": "Windows timing of the split files",
+    "why": "Linux cannot run Windows. Desktop app run 47689544985 was dispatched and not waited for, as instructed."
+   },
+   {
+    "item": "Rebalancing the files by their measured alone-times",
+    "why": "The files were grouped by each describe's seconds inside the old file (94-145 s planned per file). Alone they take 19-78 s, and the suite floor is now the two-installs files, so moving describes again would not shorten the suite."
+   },
+   {
+    "item": "Rebasing or merging onto origin's moved head e0870115",
+    "why": "The task fixes the branch on a6a1f155/9cc1aee7, and merging into claude/nifty-knuth-f9udt0 is the lead's step. git merge-tree shows a clean merge."
+   },
+   {
+    "item": "Finding why the same describes run faster in short files (1281 s in one file vs 488 s summed alone)",
+    "why": "Measured and reported, not investigated; outside this item."
+   }
+  ],
+  "references_updated": [
+   "AGENTS.md: the Validation rule naming where a route's case goes",
+   "docs/maintainers/validation.md: rule 3 and two other mentions",
+   "docs/maintainers/apps.md: the real-daemon test, the case for every route, and the per-route mentions",
+   "docs/maintainers/testing.md: new section \"The real-daemon files (W8j-ci-uiwinsplit, 2026-12-06)\" with the file/topic/describes/cases/seconds table, the CI durations, the measured numbers and how it was checked; the CI-duration paragraph now in past tense; the other mentions renamed",
+   "docs/maintainers/runtime.md: about 167 mentions, each naming the file that now holds the cited describe, or real-daemon-*.test.ts where it cites several",
+   "docs/maintainers/commands.md, capabilities.md, sandbox.md, cloud-runner.md, extensions.md: renamed mentions",
+   ".github/pull_request_template.md:13: \"a case in the `apps/ui/test/real-daemon-<topic>.test.ts` file of its topic\"",
+   ".github/workflows/ci.yml:94: comment on the app tests job",
+   "apps/ui/test/browser-imports.test.ts: the jsdom claim widened to every real-daemon*.test.ts file (at least 8 such files exist, none is jsdom), not dropped",
+   "apps/ui/test/contracts.test.ts:255: case title now names real-daemon-repository.test.ts",
+   "about 40 other test-file comments (apps/ui/test, packages/runtime/test and others) and 2 source comments (apps/ui/src/api/contracts.ts, packages/runtime/src/daemon/event-lines.ts): names only",
+   "Kept as true historical mentions: ci.yml:95, the harness header, and testing.md's past-tense CI paragraph, table note and how-to-find note"
+  ],
+  "linux_timing": "This machine has 4 CPUs, so 3 vitest forks.\n\n| Run | Files | Tests | Wall clock (s) |\n| --- | --- | --- | --- |\n| UI suite before, at a6a1f155 | 138 | 2255 | 1419, 1481, 1453 |\n| UI suite after | 148 | 2255 | 483, 523, 530 |\n| UI suite in the final validation chain | 148 | 2255 | 518 |\n\n- The old file alone took 1281 s. The 11 new files alone sum to 488 s, ranging from 19 s (quit) to 78 s (merge).\n- The longest UI files are now two-installs-feed-tail.test.ts (about 220 s) and two-installs.test.ts (about 195 s), not a real-daemon file.",
+  "new_problems": [
+   "origin/claude/nifty-knuth-f9udt0 moved from 9cc1aee7 past ed339813 to e0870115 (ed339813 status U-099, cb5016ed testenv sc10 stand-in plans, f03eb14e merge, e0870115 docs). git merge-tree of b259884a with e0870115 is clean. The first draft commit 6ffdcf0a (never pushed) re-wrapped long testing.md lines and conflicted with cb5016ed. The fix: reflow now leaves lines that were already longer than 100 columns as they were, and the result was re-committed as b259884a.",
+   "The leave-long-lines rule leaves a few short mid-paragraph lines in the docs (for example a lone \"composes\" before an existing long line in testing.md:3069). They render the same in Markdown; this was chosen to avoid rewriting text this change does not touch.",
+   "contracts.test.ts:255 is a UI case outside the real-daemon files, and its title changes (it now names real-daemon-repository.test.ts). The suite's name list therefore differs by that one title; the counts are unchanged.",
+   "The planned and measured balance differ. Planned from in-file describe times: 94-145 s per file. Measured alone: 19-78 s. The same describes run much faster in short files; the cause was not investigated.",
+   "The UI suite floor is now apps/ui/test/two-installs-feed-tail.test.ts (about 220 s) and two-installs.test.ts (about 195 s).",
+   "Origin's new commits add mentions of apps/ui/test/real-daemon.test.ts in docs/requirements.md (C.2, C.8 rows) and docs/status (UPDATE-LOG, NEXT-SESSION), which this item may not edit. After the merge they name a file that no longer exists."
+  ]
+ },
+ "reviews": [
+  {
+   "lens": "stop",
+   "review": {
+    "verdict": "fix-needed",
+    "what_i_checked": "I reviewed fix/sk-stopfix at b259884a against base 9cc1aee7. My lens was money and the person's work (W8j-sgfu-stopmiss, -laterow, -stopcleanup). I worked in separate worktrees under /tmp/frbench, ran every heavy command under flock /tmp/frbench/heavy.lock, and removed the worktrees at the end. I did not touch the main checkout, commit or push.\n\n1. **Base failing-first.** I ran stop-window-real -t sk-stopfix on base. (a) failed with expected 'stopped' to be 'running', (c) with expected +0 to be 1, and (b) with expected [] to deeply equal ['running'], as the report claims.\n\n2. **Probe: slow context step (500 ms Headroom).**\n   - Base: Stop answered \"stopped / Stopped by you\" before the kill was registered. The agent then made 6 model calls, finished the task and wrote the docs status. The row ended \"stopped\".\n   - Head: Stop answered \"running / Working\". The row ended \"killed / Stopped by you\" with 0 model calls, the task still ready and no docs status.\n   - Stop all in the same window: base reported 0 stopped runs and no projects. Head reported 1 stopped run with the project named.\n\n3. **Probe: held getRepo (20 s, plus a 5 s variant).**\n   - Base: getRepo was read at 0.0 s and again at 20.1 s, before the row existed. POST answered at 35.1 s with session=null. The row first appeared at 40.1 s.\n   - Head: one getRepo at 0.0 s. The row appeared at 20.1 s, at the moment POST answered, and read \"App \u00b7 reads the project's skills\". Stop ended it \"killed / Stopped by you\" with 0 model calls, the task still ready and no push. The bare repo had the same branches as on base.\n\n4. **Every path in packages/runtime that starts a session.**\n   - All scheduler starts go through mirrorStartHandler \u2192 startSession \u2192 runSession or handoverJob \u2192 runner.start. POST /sessions, personStart, quietStart, prepared-work, remote/watcher, triggers, loop/commands and `fr jobs handover` all reach it this way.\n   - The cloud runner calls sessions.start directly.\n   - In runner.start, kill.register runs before the row insert, and its catch unregisters. The context step and the skills read are inside the main try, with stopIfAsked and untilStopped.\n   - Nothing that runs before runner.start makes a model call. Stop all at that point makes start throw \"killed\" before any row exists.\n\n5. **Cleanup check.** I delayed kill.register by 400 ms after session.started, in its own worktree. The plan-figure case then failed at once with \"expected +0 to be 1\" at real-daemon-start-check.test.ts:236. Without the delay it passed 5 of 5.\n\n6. **ADR 0124.** On both base and head, one session start with one task made 4 forProject reads: 1 session-level read, 1 executor forRun and 2 critic forReview. skills-read-once passed 5 of 5.\n\n7. **Five runs of the new cases, all green each time.**\n   - stop-window-real: 4 passed.\n   - Plan-figure case: passed.\n   - sessions-tab -t sk-stopfix: passed.\n   - event-lines, run-indicator and skills-read-once units: 111 passed.\n\n8. **Full suites.** pnpm check exited 0 (7089 passed, secret scan clean). pnpm test:integration exited 0.\n\n9. **Commits.** 09c903df, a6a1f155 and b259884a each have exactly 1 SSH signature and end with the two trailers. A token scan of the diff found nothing. No expect( line was removed, and no skip, timeout, retry or platform branch was added.\n\n10. **Probe: Stop after this task (pause) while the session prepares.** I pressed it during the held skills read and during the held context step, on both base and head. A pause pressed after the brief, on both base and head, was the control case. This is the blocking finding below.",
+    "blocking": [
+     {
+      "issue": "Stop after this task (POST /sessions/:id/pause, offered in the bar's Stop menu and on the session page) is lost when it is pressed while the session prepares, that is, during the context step or the skills read. The app answers 'Stopping after this task', but the session then starts and pays for a task, pushes a branch, leaves a pull request open and ends 'Done'. This fix makes the preparing window visible and as long as GitHub takes to answer. The bar offers 'Stop after this task' there, since stopChoices('planning') = [after, now, all], and the session page offers it whenever the status is running. The user guide now says that Stop on a session 'always stops it'.",
+      "evidence": "Head, with the skills read held (probe5-head):\n- The pause answered 'paused / Stopping after this task' with 0 model calls.\n- After the read was released, the session made 6 model calls, finished the task, pushed branch fr/ac4daef2-create-index-html, recorded pr.left_open and docs.status_written, and ended 'completed / Done'.\n- No inbox.message event was emitted.\n\nHead, with the context step held: the same result (6 calls, task done, 'Done').\n\nBase, same press during the context step: it answered 'stopped / Stopped after the task, as asked' while the work went on.\n\nControl case (probe4), the pause pressed after the brief:\n- Base and head both honour it: 'Stopped after the task, as asked', 0 calls, task still ready.\n- So whether money is spent depends only on when the person presses.\n\nRoot cause: the brief's inbox take-in in runner.ts (about line 2310: for (const m of brief.inbox.unread) { markDelivered; markRead; ... }; inboxTakenIn = true) marks the pause message read without acting on it. recheckInbox before the first task therefore never sees it.\n\nInference from the code (not run): with more than one task, the lost pause would let every task run.",
+      "expected": "A Stop after this task pressed while the session prepares is kept. No task starts. The session ends 'Stopped after the task, as asked' with no model call, no push, no pull request and the task still ready, the same as when it is pressed after the brief. A real-daemon case should hold the skills read (and, separately, the context step), press pause, release, and assert this. It must fail on head as it is now. Until then, the user-guide sentence 'Stop on it always stops it' is not true.",
+      "where": "packages/runtime/src/session/runner.ts brief inbox take-in (~2310) and recheckInbox; packages/runtime/src/daemon/server.ts POST /sessions/:id/pause (~3069); packages/runtime/src/wiring/session-ports.ts pauseSession; apps/ui RunIndicator Stop menu / SessionPage; docs user-guide.md stop sentence"
+     }
+    ],
+    "non_blocking": [
+     "Pressing Stop twice during the context step: the second press takes the endDeadSession path and answers 'stopped / Stopped by you' while the run is still in its context step. The run was already aborted, so no work is done (0 calls, task still ready). The final status is 'stopped', not 'killed', and two session.ended events are recorded. Base behaves the same for any double Stop.",
+     "If Stop all is pressed in the few milliseconds between start()'s isFrozen check and kill.register, register aborts the run ('Stopped: Stop all') but does not add it to stoppedByFreeze. The Stop all answer then leaves out that run and its project.",
+     "The POST /sessions start gate still waits on getRepo before requestStart (20 s in the probe). Nothing runs and no row exists during that wait, so no money is at risk, but the Start answer is as slow as GitHub.",
+     "The new route cases are in apps/ui/test/stop-window-real.test.ts, not in a real-daemon-<topic>.test.ts file as validation rule 3 names. apps.md documents the file.",
+     "In apps/ui/test/run-indicator.test.ts, the new describe sits between an existing comment and the describe that comment belongs to."
+    ],
+    "claims_checked": [
+     {
+      "claim": "stopmiss: Stop while the context step runs used to answer 'stopped / Stopped by you' while the agent kept working. It now stops the run with no model call, no task done and no push, and the row ends 'killed / Stopped by you'.",
+      "holds": true,
+      "note": "Reproduced on base: 6 calls, task done, 'stopped'. Head: 'running' answer, then killed with 0 calls and the task still ready."
+     },
+     {
+      "claim": "Stop all in the preparing window stops the run and counts it.",
+      "holds": true,
+      "note": "Head reported 1 stopped run with the project; base reported 0 and none. The millisecond window before register is listed as non-blocking."
+     },
+     {
+      "claim": "laterow: with getRepo held, a row now shows from the first second the run works, and Stop reaches it.",
+      "holds": true,
+      "note": "Head: the row appeared together with the POST answer, reading 'reads the project's skills'. No work ran without a row. Stop ended it killed with 0 calls and no push."
+     },
+     {
+      "claim": "No start path runs before its row exists or before its kill is registered.",
+      "holds": true,
+      "note": "I traced the scheduler, POST /sessions, the handover job, `fr jobs handover`, the triggers, the watcher, prepared-work and the cloud runner. All of them register the kill before inserting the row."
+     },
+     {
+      "claim": "stopcleanup: the plan-figure cleanup fails when the kill is registered late (400 ms) and passes 5 runs.",
+      "holds": true,
+      "note": "It failed at once at line 236 (expected +0 to be 1) and passed 5 of 5 without the delay."
+     },
+     {
+      "claim": "ADR 0124 'one read per run' still holds.",
+      "holds": true,
+      "note": "4 forProject reads per start on both base and head. skills-read-once passed 5 of 5."
+     },
+     {
+      "claim": "The new cases fail on base and pass 5 times on head.",
+      "holds": true
+     },
+     {
+      "claim": "pnpm check and pnpm test:integration are green.",
+      "holds": true
+     },
+     {
+      "claim": "No assertion was dropped or weakened, and no skip, retry, raised timeout or platform branch was added.",
+      "holds": true
+     },
+     {
+      "claim": "Each commit is signed and ends with the two trailers, and no key or token is in the diff.",
+      "holds": true
+     },
+     {
+      "claim": "User guide: 'Stop on it always stops it: it never says \"Stopped by you\" while the session still works', and 'Stop now or Stop all while it reads ends it at once: nothing is spent and no task starts'.",
+      "holds": false,
+      "note": "Stop now and Stop all hold. 'Always stops it' is false for Stop after this task pressed while the session prepares: the app says 'Stopping after this task', then a task is paid for and pushed, and the session ends 'Done'."
+     }
+    ]
+   }
+  },
+  {
+   "lens": "firstfail",
+   "review": {
+    "verdict": "pass",
+    "what_i_checked": "Lens: W8j-wf-firstfail, a false sentence the person reads. I worked in detached worktrees at b259884a (head) and 9cc1aee7 (base); both are now removed.\n\n1) Code read\n- Read the a6a1f155 diff: repo.ts lastKept/cannotRead, find-words.ts sourceProblemOf, resolve.ts all().unreadable, routes.ts, view.ts repoSkillsUnreadableLine, api-types SkillsView.unreadable (default []), compose.ts sessionSkillRead, SkillsGroup.tsx, fake-daemon.ts, the user guide and the maintainer docs.\n- Traced compose's RepoSkills ports. getRepo failure, clone failure, and a fetch failure with no head each give cannotRead. An empty repository and a readable repository without skills keep the empty view.\n\n2) My own probe through the real daemon\n- The probe calls GET /skills through the UI client, then renders the person's panel (RepositorySkills) from that answer. I ran the same probe on base and on head.\n- Saved outputs: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/probe/base-probe.txt and .../head-probe.txt.\n- On base:\n  - A quick failure (unreachable, 401, timeout, rate limit, 502), a clone that cannot be made, and a restart with nothing kept all gave unreadable=undefined, and the panel said \"No skills yet. A skill in a project's repository ...\".\n  - A slow read showed \"...still being read...; the next look at this list shows them.\" After the extension.changed frame, the next GET said \"No skills yet\". The promise was broken.\n- On head:\n  - Unreachable gives \"This project's skills cannot be read now: its repository could not be reached.\"\n  - 401 gives \"...its repository needs a sign-in this computer does not have.\"\n  - A timeout gives \"...its repository did not answer in time.\"\n  - A clone from a missing address gives \"...its repository was not found at that address.\"\n  - A slow read shows \"...still being read from its repository; this list updates when the read ends.\". The frame then arrives, and the next GET shows the cannot-be-read line. The promise is kept.\n  - After a good read, the skills are listed and the line goes.\n  - A restart with nothing kept while GitHub is still down shows the same cannot-be-read line. It goes once GitHub answers.\n  - An empty repository and a repository without skills still say \"No skills yet\".\n  - The panel never shows \"No skills yet\" next to a failed read.\n\n3) Failing first on base\n- Head's unit file on base: 2 failed (\"expected undefined to deeply equal ...\").\n  Output: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/probe/base-unit.out\n- Head's real-daemon-skills file plus harness on base: 2 failed.\n  Output: .../base-real.out\n- The panel case with base's SkillsGroup.tsx: failed. It rendered \"No skills yet...\" and had no skills-project.\n  Output: .../base-panel.out\n- The session-log case with the compose.ts fix taken back out: failed. The log read \"Read the project's skills: none is on.\"\n  Output: .../sessionlog-reverted.out\n\n4) Five runs on head\n- Unit (3 cases) and UI (6 cases across real-daemon-skills, extensions and stop-window-real) were each run 5 times. All passed every time.\n\n5) UI suite on head under the heavy lock\n- 148 files and 2255 tests passed.\n  Output: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/probe/head-ui-suite.out\n\n6) Other checks\n- The Start dialog (apps/ui/src/pages/project/StartSessionDialog.tsx) and StartCheckView have no skills text at all, so they say nothing false.\n- The fake daemon builds its line with the daemon's repoSkillsUnreadableLine and answers in the same SkillsView shape.\n- The user guide paragraphs are true.\n- The test diff only changes the reading line's words: no assertion was dropped, and nothing was skipped, retried or given a raised timeout. The new cases wait on stream frames or on reads, never on a clock.\n- Commits 09c903df, a6a1f155 and b259884a each have one SSH signature and both trailers.\n- The diff has no key or token: my pattern scan found none, and scripts/secret-scan.mjs is clean. scripts/docs-check.mjs passes.\n- No playwright.local.config.ts, UPDATE-LOG, CHANGELOG or requirements.md is in the diff.",
+    "blocking": [],
+    "non_blocking": [
+     "packages/runtime/src/skills/find-words.ts sourceProblemOf: a GitHub API refusal that matches no pattern falls to \"git could not read it\". The panel then says \"This project's skills cannot be read now: git could not read its repository.\" Probed on head for 'GitHub API rate limit exceeded' and 'GET /repos/o/quick -> 502: Bad Gateway'. The headline is true, but it blames git when GitHub's API refused. The user guide's list of reasons also leaves this line out. A plainer clause would be, for example, \"GitHub is not answering reads now\".",
+     "sourceProblemOf maps any 401/403 to \"needs a sign-in this computer does not have\". A 403 for GitHub's secondary rate limit (no x-ratelimit-remaining=0, so github.ts throws 'GET ... -> 403: You have exceeded a secondary rate limit') would be told as a missing sign-in. This is an edge case.",
+     "REPO_COPY_NOT_MADE (\"this computer could not make a copy of its repository\") is reachable in RepoSkills (the unit case), but almost never in the composed daemon. compose.ts copy() runs refreshCopy first and either throws the clone's git error or returns null. A real clone failure therefore says the git clause instead, for example \"was not found at that address\", which I probed. The user guide lists the copy line as a possible line. That is not false, just rarely seen.",
+     "Session log (daemon/event-lines.ts SKILLS_READ_EVENT plus compose.ts sessionSkillRead): the count includes fetched skills (sessionSkills). If a project's first repository read fails but a fetched skill is on for it, the log says \"Could not read the project's skills now; the session has the 1 skill read before.\", and that skill is the fetched one, not a repository skill. This is literally defensible, since the skill was fetched before, but it can mislead. The count semantics come from 09c903df. Found by reading the code; not probed.",
+     "The 'still being read' promise depends on the panel getting the extension.changed frame. When the event stream is down and the UI polls, I did not check that the list updates when the read ends. The mechanism is unchanged from W8j-win-skfindred."
+    ],
+    "claims_checked": [
+     {
+      "claim": "RepoSkills.lastKept answered a failed read with nothing kept using the same EMPTY view as a successful read of an empty repository; the panel then said 'No skills yet'",
+      "holds": true,
+      "note": "Base probe: quick fail, clone failure and restart all gave unreadable=undefined and the panel said 'No skills yet'."
+     },
+     {
+      "claim": "On base, a slow read showed '...the next look at this list shows them.' and then 'No skills yet' after it failed",
+      "holds": true,
+      "note": "Base probe slow/first then slow/after-frame."
+     },
+     {
+      "claim": "GET /skills now answers unreadable: [{projectId, projectName, line}] with why; a project is never in both reading and unreadable",
+      "holds": true,
+      "note": "Head probe; resolve.ts: a waited-out project uses known(), which never carries cannotRead."
+     },
+     {
+      "claim": "The panel shows the line under the project's name (skills-unreadable) and never 'No skills yet' while one is listed",
+      "holds": true,
+      "note": "Head probe render; extensions.test.tsx case passed 5 times; failed with base's SkillsGroup."
+     },
+     {
+      "claim": "A readable repository with no skills still says 'No skills yet'",
+      "holds": true,
+      "note": "Head probe: an empty repository and a repository without .claude/skills."
+     },
+     {
+      "claim": "After a later good read the skills are listed and the line goes",
+      "holds": true,
+      "note": "Head probe quick/good, slow/good and restart/2nd-start-up; tests too."
+     },
+     {
+      "claim": "After a restart with nothing kept, the same cannot-be-read line shows",
+      "holds": true,
+      "note": "Head probe restart/1st-start and 2nd-start-still-down over the same home and sqlite file."
+     },
+     {
+      "claim": "The reading line now promises only what follows and the promise is kept",
+      "holds": true,
+      "note": "Frame received; next GET shows unreadable with why (probe and real-daemon case)."
+     },
+     {
+      "claim": "The words match Find skills' fetched rows ('<x> cannot be read now: <clause>.')",
+      "holds": true,
+      "note": "Same sourceProblemOf clause, said of 'its repository'."
+     },
+     {
+      "claim": "sourceProblemOf recognises GitHub's own errors (unreachable, 401/403, did not answer in time)",
+      "holds": true,
+      "note": "Probed. Rate limit and 5xx fall to 'git could not read it' (non-blocking)."
+     },
+     {
+      "claim": "The fake daemon answers in the same shape via skillsUnreadable",
+      "holds": true,
+      "note": "Uses the daemon's repoSkillsUnreadableLine; parsed by the same SkillsView schema."
+     },
+     {
+      "claim": "The Start dialog shows no skills, so nothing there was false",
+      "holds": true,
+      "note": "No 'skill' in StartSessionDialog.tsx or StartCheckView."
+     },
+     {
+      "claim": "sessionSkillRead counts a cannotRead view as a failed read; the log says 'Could not read the project's skills now; the session goes on without them.'",
+      "holds": true,
+      "note": "The stop-window-real case passed 5 times; with the compose hunk taken out it failed with 'none is on'."
+     },
+     {
+      "claim": "Failing-first cases fail on base/09c903df product code",
+      "holds": true,
+      "note": "Re-run by me: unit 2 failed, real-daemon 2 failed, panel 1 failed, session log 1 failed."
+     },
+     {
+      "claim": "Only reading-line words changed in existing assertions; no claim dropped or wait raised",
+      "holds": true,
+      "note": "The diff's removed test lines are only the old words and an import."
+     },
+     {
+      "claim": "The user guide is true",
+      "holds": true,
+      "note": "True. The list of reasons leaves out the 'git could not read its repository' fallback (non-blocking)."
+     },
+     {
+      "claim": "Commits are signed with both trailers; no key or token in the diff",
+      "holds": true,
+      "note": "3 commits, 1 SSH signature each; secret-scan clean."
+     },
+     {
+      "claim": "UI suite green",
+      "holds": true,
+      "note": "148 files, 2255 tests passed on head under the heavy lock."
+     }
+    ]
+   }
+  },
+  {
+   "lens": "split",
+   "review": {
+    "verdict": "pass",
+    "what_i_checked": "Lens: whether the W8j-ci-uiwinsplit split (b259884a against its parent a6a1f155 and the base 9cc1aee7) is faithful and does its job. I wrote my own checks and did not use the fix's scripts.\n\n1. **Code comparison.** My own TypeScript-compiler-API script (/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/compare.cjs) compared the old file (git show b259884a^) with the 11 new files and the harness (git show b259884a). It looked at every describe/it/it.each/hook call: its kind, its describe path, its title and its full text as a multiset. It also counted expect calls, compared the top-level statements, checked the describe order inside each file, found the first `@vitest-environment` match per file, and listed the imports.\n2. **Runtime names.** I ran `vitest list --json` on the old file in a worktree at a6a1f155 and on the 11 new files at b259884a, then compared the sorted full names.\n3. **Shared state.** I grepped the old file for anything a describe could change for the whole process and leave behind: process.env, setPersonZone, spies, stubs, globals, fixed ports and fixed paths. I also checked that module-level constants are never changed.\n4. **browser-imports guard.** In a scratch worktree I removed `// @vitest-environment node` from real-daemon-skills.test.ts and ran browser-imports.test.ts.\n5. **Local runs (under the heavy lock).** Each new file alone, the full UI suite 3 times at b259884a, and the full UI suite once at 9cc1aee7 (2nd and 3rd base runs skipped to free the shared lock). All results are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/runs/.\n6. **Other changes in the commit.** I checked the non-comment lines it changes in other files, and spot-checked 21 renamed doc and comment references against the file that now holds each cited describe.\n7. **Commits and diff.** Signatures and trailers of 09c903df, a6a1f155 and b259884a. I scanned the added lines of 9cc1aee7..b259884a for key patterns, and checked which commits gitleaks flagged.\n8. **CI.** I read CI run 47689542101 and Desktop app run 47689544985 (both finished) with gh api REST: job and step times, the Windows and Linux logs, and older runs for comparison.\n\nAll my worktrees are removed.",
+    "blocking": [],
+    "claims_checked": [
+     {
+      "claim": "Case names are the same multiset before and after (672, no duplicates)",
+      "holds": true,
+      "note": "vitest list --json: 672 old (a6a1f155) and 672 new. The sorted lists are identical, with the same sha256 6b3593cb538eceab... the fix reported. Per-file counts: core 190, sessions 74, quit 10, tasks 168, start-check 33, budgets 58, merge 30, takeout 8, repository 59, github-waits 22, skills 20."
+     },
+     {
+      "claim": "Every describe, case and hook is the same text under the same describe path",
+      "holds": true,
+      "note": "My AST multiset of (kind, path, title, full text) over 1106 test-API calls: describe 246, it 642, it.each 5, beforeAll 56, afterAll 151, beforeEach 2, afterEach 4. Missing 0, extra 0. All 239 top-level describes are verbatim, and each file keeps the old order. No skip, only, skipIf, runIf, todo or retry anywhere."
+     },
+     {
+      "claim": "expect count is the same (4905 = 4902 + 3 in the harness)",
+      "holds": true,
+      "note": "expect(...) calls: 4905 old = 4902 new + 3 harness. expect.X(...) calls: 56 = 56. expect identifiers: 4961 = 4958 + 3."
+     },
+     {
+      "claim": "24 helpers are byte-identical and one was only re-wrapped",
+      "holds": true,
+      "note": "All 102 non-import top-level statements are verbatim in the harness (with `export`), except daemonEventSource. Its token stream differs only by one trailing comma that Biome added to the parameter list. The new files have no top-level code besides imports and describes."
+     },
+     {
+      "claim": "Each file runs exactly the hooks of its own describes; there are no top-level hooks; the environment directive is kept",
+      "holds": true,
+      "note": "The old file's top level holds only imports, consts, functions, interfaces and classes, so every hook is inside a describe and moved with it. vitest.config.ts (setupFiles, globalSetup) is unchanged. In every new file the first `@vitest-environment` match is `node` at byte 3. REGISTRY and the one other import.meta.url path resolve from the same folder, so they are unchanged. There are no fixed ports and no fixed shared paths."
+     },
+     {
+      "claim": "No describe relied on state left by an earlier describe",
+      "holds": true,
+      "note": "Every TZ change is restored in the same case, and every spy is restored. One leak exists: the stale-run describe (now in real-daemon-quit) boots a UI store with timezone Europe/Zurich and never resets setPersonZone. In the old file the 9 describes after it inherited that zone; now they do not (the docslag describe in github-waits and 8 in skills). They call no helper that reads the zone: their only UI-lib call, currentFromLog, does not import lib/time. So no claim changed."
+     },
+     {
+      "claim": "browser-imports.test.ts proves, and not trivially, that no real-daemon file runs under jsdom",
+      "holds": true,
+      "note": "It requires at least 8 real-daemon*.test.ts files and that none of them is in jsdomTestFiles(). Mutation check: without the directive in real-daemon-skills.test.ts, the case failed with `expected [ '.../real-daemon-skills.test.ts' ] to deeply equal []`, and the sqlite walk failed too."
+     },
+     {
+      "claim": "Each new file passes alone",
+      "holds": true,
+      "note": "All 11 passed, 672/672 cases, 0 skipped. File seconds: core 77.6, sessions 39.0, quit 20.9, tasks 72.4, start-check 26.9, budgets 29.9, merge 80.6, takeout 32.4, repository 55.8, github-waits 42.9, skills 31.8."
+     },
+     {
+      "claim": "The UI suite is much shorter after the split",
+      "holds": true,
+      "note": "On this 4-CPU machine at b259884a: 512.6, 501.4 and 470.5 s wall, each with 148 files and 2255/2255 passed. At 9cc1aee7: 1361.1 s, with real-daemon.test.ts alone taking 1344 s. This agrees with the fix's own base runs on a6a1f155 (1419, 1481, 1453 s). The longest files are now the two-installs files (229 s and 198 s)."
+     },
+     {
+      "claim": "CI 47689542101: every Windows and Linux test job is green",
+      "holds": true,
+      "note": "check (ubuntu-latest), check (windows-latest), unit tests 1 and 2 of 2 (windows-latest), app tests (ubuntu-latest), the sandbox jobs and the dependency audit all passed. gitleaks is red, but it flagged 124 commits from other refs and none of 09c903df, a6a1f155 or b259884a."
+     },
+     {
+      "claim": "app tests (ubuntu-latest) is well under its 45-minute limit",
+      "holds": true,
+      "note": "The job took 11.75 min (the test step 10.3 min; vitest 606.9 s, 2255 passed). The last five runs on claude/nifty-knuth-f9udt0 took 15.2 to 22.8 min."
+     },
+     {
+      "claim": "Desktop app run 47689544985 is green, and UI unit tests (windows-latest) is under its 60-minute limit",
+      "holds": true,
+      "note": "The run succeeded, including the tauri builds, the desktop window check and the installers. UI unit tests (windows-latest) took 36.85 min (vitest 2134 s, 148 files, 2255 passed); ubuntu-22.04 took 10.8 min. Earlier Windows runs took 31.6 to 55.5 min. The 31.6-min run at e0870115 had a fast runner: there the old file took 1839 s. On this run's runner, 1.61x slower by the unchanged two-installs-feed-tail file, the old file would have taken about 2960 s. The longest Windows files are now two-installs-feed-tail (1275 s) and two-installs (994 s); the longest real-daemon file is merge (561 s)."
+     },
+     {
+      "claim": "Commits are signed, carry both trailers, and the diff has no key or token",
+      "holds": true,
+      "note": "Each of the three commits has 1 SSH signature block and ends with the Co-Authored-By and Claude-Session lines. No key or token pattern appears in the added lines of 9cc1aee7..b259884a. playwright.local.config.ts, UPDATE-LOG.md, CHANGELOG.md and requirements.md are untouched."
+     },
+     {
+      "claim": "Outside the split files, only comments and docs changed",
+      "holds": true,
+      "note": "The only non-comment code changes are the browser-imports assertion (made stronger) and one renamed case title in contracts.test.ts. All 21 renamed references I spot-checked name the file that holds the cited describe."
+     }
+    ],
+    "non_blocking": [
+     "testing.md, \"The real-daemon files\", says no describe reads state another one leaves. That is broader than the code: the stale-run describe (now in real-daemon-quit.test.ts) leaves the UI's person zone set to Europe/Zurich. I checked that the describes that inherited it before the split do not depend on it, so it is only the wording.",
+     "jsdomTestFiles() treats a file as node if `@vitest-environment node` appears anywhere in it, while vitest uses the first `@vitest-environment` match. This weakness was there before the split. All 11 files have the directive as their first line, so it does not matter today.",
+     "On Windows the UI step is now limited by the total work divided by 3 workers and by the two-installs files, not by one file. 36.9 min on a slower-than-average runner leaves about 23 min of margin (36.9 x 1.3 = 48 < 60).",
+     "testing.md re-wrapping left a line holding only the word \"composes\" (the credential-limits sentence) and put a space inside the path `evals/registry/principals/ conversation-agent.md`. Both are cosmetic.",
+     "Only one base UI-suite run at 9cc1aee7 (1361 s). I skipped the 2nd and 3rd to free the shared heavy lock; the fix's three base runs on a6a1f155 (1419 to 1481 s) agree with it."
+    ]
+   }
+  }
+ ],
+ "fixup": {
+  "branch": "fix/sk-stopfix (pushed fast-forward b259884a..99b3f05f to claude/nifty-knuth-f9udt0-backup/sk-stopfix)",
+  "head_sha": "99b3f05f06effdfd47cf548eaf6a57bd850d268a",
+  "commits": [
+   {
+    "sha": "09c903df8f7a147a401fd962191e1602d576125d",
+    "subject": "runtime: a session's stop is registered before its row; it reads its skills after (W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup)"
+   },
+   {
+    "sha": "a6a1f15578619c5953c41f999a05576be0cc600d",
+    "subject": "skills: a project whose repository cannot be read says why, never \"No skills yet\" (W8j-wf-firstfail)"
+   },
+   {
+    "sha": "b259884a284ab0362a5f919c58b143ba4de9ba0d",
+    "subject": "ui: split the real-daemon file into eleven files by topic (W8j-ci-uiwinsplit)"
+   },
+   {
+    "sha": "99b3f05f06effdfd47cf548eaf6a57bd850d268a",
+    "subject": "runtime: Stop after this task pressed while a session prepares starts no task (W8j-sgfu-stopmiss)"
+   }
+  ],
+  "fixed": [
+   {
+    "item": "BLOCKING (lens stop): Stop after this task pressed while a session prepares (the context step, or a GitHub-linked project's skills read) was lost: the app answered \"Stopping after this task\", then the session ran its task, pushed a branch, left a pull request open and ended \"Done\"",
+    "failing_test_before": "apps/ui/test/real-daemon-stop-window.test.ts (renamed from stop-window-real.test.ts in this commit), describe \"sk-stopfix: Stop after this task while a session prepares (the real daemon through the UI client)\". Command: cd apps/ui && npx vitest run --config vitest.config.ts test/stop-window-real.test.ts. On head b259884a, case (d) (getRepo held on a gate) and case (e) (HeldHeadroom holding the context step) both ended {status:'completed', statusText:'Done', task:'done'}, with a pushed branch and an open pull request in (d) (/tmp/frbench/stopfix-fixup-failfirst.log). On base 9cc1aee7: (d) failed with \"expected [] to deeply equal ['running']\" because no row was listed in that window. (e) answered status 'stopped' / \"Stopped after the task, as asked\" while the run went on: a probe of the same case on base finished the task with 6 model calls after the press and \"Session over: 1 done.\" (/tmp/frbench/stopfix-fixup-failfirst-base.log, /tmp/frbench/stopfix-fixup-base-probe-e.txt).",
+    "how": "Root cause: the pause port marks the row paused and sends the pause message \"pause: ... (session <id>)\". The brief is built after the preparing steps, so its take-in of the inbox (spec F receipts) marked that message delivered and read without acting on it. recheckInbox before the first task then found nothing, and the row's paused flag is read only when the queue is empty. Fix in packages/runtime/src/session/runner.ts: the take-in skips this session's own pause message (`if (pausedSessionOf(m.body) === session.id) continue;`, imported from wiring/session-ports.ts). The re-check before the first task then reads the message and ends the session stopped (stopped_by_message), as for a pause pressed after the brief. Rejected alternatives: a row-paused check before each task (session.test.ts 'writes the plan against a fresh read of the row' expects the task to run), and acting on the pause inside the take-in. Docs updated: docs/user-guide.md (Stopping and crashes; What you see in a session), docs/maintainers/runtime.md ('Stop while a session prepares', new paragraph and test list), apps.md and testing.md. No route answer changed, so fake-daemon.ts is unchanged.",
+    "person_sees_now": "Pressing Stop after this task while the session reads the project's skills or runs its context step answers \"Stopping after this task\". The session then ends \"Stopped after the task, as asked\" and its log says \"Stopped after the task, as asked: 1 not started.\" No task starts, no model call is made after the press, no branch is pushed, no pull request opens and the task stays Ready. Asserted by cases (d) and (e).",
+    "check_in_the_app": "Link a project to a GitHub repository with a slow connection, or one whose skills read takes a while. Start a session. While the run bar says \"reads the project's skills\", open Stop and choose Stop after this task. The session should end \"Stopped after the task, as asked\" with the log line \"...: 1 not started.\", the task should still be Ready, and no new branch or pull request should appear on GitHub."
+   },
+   {
+    "item": "Note (stop): the new route cases were in stop-window-real.test.ts, not in a real-daemon-<topic>.test.ts file",
+    "failing_test_before": "none (file placement; no behaviour change)",
+    "how": "git mv to apps/ui/test/real-daemon-stop-window.test.ts. Added a row to the testing.md 'The real-daemon files' table (3 describes, 6 cases, 9 s alone) with a note that it was not part of the split. Updated the references in sessions-tab.test.tsx, apps.md and runtime.md. browser-imports' real-daemon check now covers it; the file starts with the node pragma.",
+    "person_sees_now": "Nothing changes for the person; the cases sit where validation rule 3 names them."
+   },
+   {
+    "item": "Note (stop): in run-indicator.test.ts the new describe sat between a comment and the describe it belongs to",
+    "failing_test_before": "none (test layout)",
+    "how": "Moved the 'sk-stopfix: the bar while the session reads the project's skills' describe above the W8g-sm2-runbar comment. No assertion changed.",
+    "person_sees_now": "Nothing changes for the person."
+   },
+   {
+    "item": "Note (split): jsdomTestFiles treated a file as node if the pragma appeared anywhere",
+    "failing_test_before": "none (no file today has a later mention: all 20 node files have the pragma as their first match, so the classification is unchanged)",
+    "how": "apps/ui/test/browser-imports.test.ts reads the first @vitest-environment or @jest-environment match, as vitest does.",
+    "person_sees_now": "Nothing changes for the person; the guard cannot be fooled by a later mention."
+   },
+   {
+    "item": "Notes (split): testing.md said 'no describe reads state another one leaves', had a lone 'composes' line, and had a space in evals/registry/principals/ conversation-agent.md",
+    "failing_test_before": "none (docs)",
+    "how": "Reworded to 'depends on' and named the one setting that outlives its describe (setPersonZone Europe/Zurich in real-daemon-quit.test.ts, file-scoped). Joined the line and fixed the path. Re-ran the split proof: verify.cjs gives the same report as before (/tmp/frbench/split-verify-fixup.txt; only the order of the per-file lines differs from split-verify-final.txt). The 672 case names of the 11 split files are identical, all passed (/tmp/frbench/split-names-fixup.txt, /tmp/frbench/split-names-fixup-summary.txt).",
+    "person_sees_now": "Nothing changes for the person."
+   }
+  ],
+  "not_done": [
+   {
+    "item": "stop: a double Stop during the context step answers 'stopped / Stopped by you' and ends 'stopped' (not 'killed') with two session.ended events; base does the same",
+    "why": "Not changed here. A fix needs KillSwitch to remember runs that are stopping after stop() removes the registration, which touches every stop path. No work goes on in this case: the run ends at its next check. Listed in runtime.md 'Known, not changed'."
+   },
+   {
+    "item": "stop: Stop all pressed between start()'s isFrozen check and kill.register aborts the run, but register does not add it to stoppedByFreeze",
+    "why": "register is shared by calibration and review runs. Adding them to stoppedByFreeze risks naming the wrong projects in 'stoppedProjects'. The window is milliseconds and the run is stopped either way; only the count can be off by one. Needs its own failing case at that exact point."
+   },
+   {
+    "item": "stop: the POST /sessions start gate still waits on getRepo before requestStart",
+    "why": "A larger change to the start path. No money is at risk: no model call is made while it waits, and Stop is now honoured once the run is registered."
+   },
+   {
+    "item": "firstfail: sourceProblemOf maps GitHub API refusals to 'git could not read it' (suggested: 'GitHub is not answering reads now'), and a 403 for the secondary rate limit reads as 'needs a sign-in'",
+    "why": "These change words the person reads, so each needs a failing-first case through the UI client and guide work. They are edge cases of the firstfail item and are outside this blocking fix."
+   },
+   {
+    "item": "firstfail informational notes: REPO_COPY_NOT_MADE is rarely reachable; the session log count includes fetched skills; the 'still being read' promise depends on the extension.changed frame",
+    "why": "Informational, or need a design decision (what the count should mean; a polling fallback). No false sentence was found in this round."
+   },
+   {
+    "item": "split informational notes: the Windows timing margin is informational; only one base UI-suite run was made",
+    "why": "Informational. This round's UI suite on the new head took 496 s (148 files, 2257 tests). The Windows timing is measured by the Desktop app run 47704011305 started here."
+   }
+  ],
+  "validation": [
+   {
+    "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/stop-window-real.test.ts (head b259884a, cases d and e added, before the fix)",
+    "result": "2 failed: (d) and (e) ended completed/'Done'/task done (/tmp/frbench/stopfix-fixup-failfirst.log)"
+   },
+   {
+    "command": "the same file on base 9cc1aee7 (temporary worktree, since removed)",
+    "result": "2 failed: (d) 'expected [] to deeply equal [running]'; (e) answered stopped/'Stopped after the task, as asked'. Probe: the run went on (task done, 6 calls after the press) (/tmp/frbench/stopfix-fixup-failfirst-base.log, /tmp/frbench/stopfix-fixup-base-probe-e.txt)"
+   },
+   {
+    "command": "5 runs, under flock /tmp/frbench/heavy.lock: apps/ui vitest test/real-daemon-stop-window.test.ts test/browser-imports.test.ts test/sessions-tab.test.tsx; root vitest --project unit packages/runtime/test/run-indicator.test.ts packages/runtime/test/session.test.ts",
+    "result": "5/5 green: UI 27/27 each run; runtime 43/43 each run (/tmp/frbench/stopfix-fixup-validate-changed-*.log)"
+   },
+   {
+    "command": "flock heavy.lock pnpm check",
+    "result": "exit 0, 722 s: lint, paths, typecheck, unit 644 files / 7089 passed (7 skipped, existing), docs-check ok (94 files), link-check ok (217), secrets scan ok"
+   },
+   {
+    "command": "flock heavy.lock pnpm test:integration",
+    "result": "exit 0: 5 files passed, 30 tests passed. The 94 skipped tests in 7 files are the existing live-key and Docker cases."
+   },
+   {
+    "command": "flock heavy.lock pnpm test:e2e",
+    "result": "exit 0: 14 files, 28 passed, 1 skipped (existing)"
+   },
+   {
+    "command": "flock heavy.lock (cd apps/ui && npx vitest run --config vitest.config.ts --reporter=default --reporter=json)",
+    "result": "exit 0, 496 s: 148 files, 2257 tests passed"
+   },
+   {
+    "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && flock heavy.lock npx playwright test --config playwright.local.config.ts --trace off (config removed after, not committed)",
+    "result": "exit 0: 48 passed"
+   },
+   {
+    "command": "node /tmp/frbench/split-tools/verify.cjs <a6a1f155 real-daemon.test.ts> apps/ui/test/real-daemon-harness.ts <11 split files>",
+    "result": "Same report as /tmp/frbench/split-verify-final.txt apart from line order: 239/239 describes byte for byte; 865 case and hook texts with 0 differences; expect counts equal (/tmp/frbench/split-verify-fixup.txt)"
+   },
+   {
+    "command": "python3 /tmp/frbench/split-tools/names.py on the UI suite JSON filtered to the 11 split files; diff against /tmp/frbench/split-names-after.txt",
+    "result": "672 names identical, all passed (/tmp/frbench/split-names-fixup.txt)"
+   },
+   {
+    "command": "git cat-file commit HEAD | grep -c 'BEGIN SSH SIGNATURE'",
+    "result": "1"
+   },
+   {
+    "command": "flock /tmp/frbench/push.lock git push origin fix/sk-stopfix:refs/heads/claude/nifty-knuth-f9udt0-backup/sk-stopfix",
+    "result": "b259884a..99b3f05f fast-forward, first try"
+   }
+  ],
+  "ci_runs": "CI 47704009015 and Desktop app 47704011305, both dispatched with workflow_dispatch on claude/nifty-knuth-f9udt0-backup/sk-stopfix at head 99b3f05f06effdfd47cf548eaf6a57bd850d268a. Both were queued when last read; I did not wait for them to finish. The previous runs on b259884a were CI 47689542101 (failure) and Desktop 47689544985 (success).",
+  "causes": [
+   {
+    "item": "Stop after this task lost while a session prepares",
+    "cause": "The brief's inbox take-in (runner.ts, spec F receipts) marked every unread message delivered and read, including the session's own pause message. That message was sent during the preparing steps, before the brief existed. recheckInbox before the first task, the one place a pause is acted on, therefore never saw it. The row's paused flag is consulted only when the queue is empty, so the session ran every planned task. Before 09c903df the row was not registered in that window: the pause route answered 'stopped' at once while the run went on.",
+    "evidence": "Case (d) log on head: 'Read a request message from Alice' with no pause handling, then the task ran and the session ended Done. After the fix the log reads '... No status update written: no task changed state. | Stopped after the task, as asked: 1 not started.' Base probe of (e): answer 'Stopped after the task, as asked', then the coder and critic ran and 'Session over: 1 done.'"
+   }
+  ],
+  "new_problems": [],
+  "assertions_kept": "All existing assertions are kept. The only test-file changes are the new cases (d) and (e) and the file rename to real-daemon-stop-window.test.ts, which is content-identical apart from the added describe. Also: one comment reference in sessions-tab.test.tsx, the describe move in run-indicator.test.ts (no assertion touched), and jsdomTestFiles reading the first pragma (the same 20 node files are classified). No skip, skipIf, runIf or platform branch was added; no timeout, wait or retry was raised. The new cases wait on real state: getRepo held on a gate, HeldHeadroom, and settleSessions."
+ },
+ "review2": {
+  "verdict": "pass",
+  "what_i_checked": "I reviewed fix/sk-stopfix at 99b3f05f06effdfd47cf548eaf6a57bd850d268a against b259884a and 9cc1aee7, working in a detached worktree at /tmp/frbench/wt-sk-stopfix-review2. Every install and test run used the heavy lock. I removed the worktree at the end, and nothing was committed or pushed.\n\n1. Reproduced the blocking finding, then confirmed it is fixed.\n   - I put back runner.ts as it was at b259884a; it is the only product file the fix-up changes.\n   - On that runner, apps/ui/test/real-daemon-stop-window.test.ts failed two cases:\n     - (d) ended {status: completed, statusText: Done, task: done} with 'Changed index.html, in pull request #3' and 'Session over: 1 done. CHF 0.01.'\n     - (e) also ended completed and Done.\n   - On 99b3f05f all 6 cases pass.\n\n2. Probed cases the new tests do not cover. I wrote these as temporary tests, not committed.\n   - Two tasks, Stop after this task pressed during the context step:\n     - On head: 0 model calls, both tasks Ready, 'Stopped after the task, as asked: 2 not started.'\n     - On the b259884a runner: 12 calls, both tasks done, 'Done'. This confirms the first review's guess about several tasks.\n   - After such a stop, the next Start: its brief shows 0 unread, so no stale pause is left behind, and it runs the task normally.\n   - An Assisted (level 1) project: no model call before or after the fix. The session files a plan card and ends 'Ended with a plan for you to approve' in both versions.\n\n3. Read the code path from the press to the first task. Before the re-check that runs ahead of the first task, the session does:\n   - StaticPlanner: makes no model call.\n   - The task check: skipped because takesNothingNew() reads the row's paused status.\n   - takeLarger: makes no model call.\n\n4. Changed cases, 5 runs each: all green.\n   - UI (real-daemon-stop-window, browser-imports, sessions-tab): 27/27 each run.\n   - Runtime unit (run-indicator, session.test): 43/43 each run.\n\n5. Full suites:\n   - `pnpm check`: exit 0. Lint, paths and typecheck are clean; unit tests 644 files, 7089 passed, 7 skipped; docs-check ok (94 files); link-check ok (217); secret scan clean (2529 files).\n   - `pnpm test:integration`: exit 0. 5 files and 30 tests passed. The 94 skipped tests in 7 files are the live-key, Docker and Postgres cases.\n   - UI suite: exit 0, 148 files, 2257 tests passed, 514 s.\n\n6. Fix-up test diff: no assertion removed, no wait or timeout raised, no skip, skipIf, runIf, retry or process.platform branch added.\n   - The only removed lines are the old jsdomTestFiles filter, a comment path, and a comment that was moved.\n   - The new pragma reading classifies every UI test file the same way as before; all 12 real-daemon files start with the node pragma.\n\n7. Split faithfulness, checked with my own TypeScript-AST comparison, not the author's verify.cjs:\n   - 643 of 643 `it` cases are byte-identical with the same describe paths and callee forms.\n   - 239 of 239 top-level describes are byte-identical, and the hooks match.\n   - 4905 expect calls before; 4902 in the split files plus 3 in the harness.\n   - 24 of 25 helpers are identical once `export` is removed; the 25th, daemonEventSource, differs only by a line wrap.\n   - The setPersonZone note in testing.md holds: that case is the last describe in real-daemon-quit.test.ts.\n\n8. CI runs on 99b3f05f, both dispatched on the backup ref and both finished:\n   - CI 47704009015 is red only on gitleaks, which this review does not judge. Every other job passed: check on Linux and Windows, app tests on Linux, unit tests 1 and 2 of 2 on Windows, the Docker sandbox review, the sandbox image and the dependency audit.\n   - Desktop app 47704011305: success. UI unit tests (windows-latest) took 37 min 5 s of the 60-minute limit. The desktop window check passed and the installers were built.\n\n9. Commits and contents:\n   - 09c903df, a6a1f155, b259884a and 99b3f05f each carry exactly one SSH signature block and both trailers. Full verification was not possible: ssh-keygen is missing here and the configured signer cannot verify.\n   - No key or token shapes in the 9cc1aee7..99b3f05f diff.\n   - The branch does not touch playwright.local.config.ts, UPDATE-LOG, CHANGELOG or requirements.md.",
+  "blocking": [],
+  "non_blocking": [
+   "Assisted and Advisor projects (levels 0 and 1): Stop after this task pressed while the session prepares starts no task and spends nothing. But the session still files a plan card in the Inbox, ends 'Ended with a plan for you to approve: nothing done.', and notifies '\"Create index.html\" is ready to continue'. This was the same on b259884a, so it is not new. The new user-guide sentence (Stopping and crashes: 'Pressed before the first task starts ... the log counts the tasks it did not start (\"Stopped after the task, as asked: 1 not started.\")') holds only from level 2 up. Either the sentence should name that exception, or the runner should honour a pending pause before it files the plan card. No money is at risk.",
+   "The brief's take-in skips any message whose body matches the pause format and names this session; it does not check that the sender is this agent (resumeSession does check from_agent_id). A peer's message shaped like that would stay unread and stop the session at the next re-check. Any message starting with 'stop' or 'pause' could already do that when it arrived after the brief, so the risk only adds the window before the brief. Adding `m.from_agent_id === agent.id` to the skip would match resumeSession.",
+   "Not done, already listed by the fixer, base behaves the same: a double Stop during the context step answers 'stopped / Stopped by you' while the held run has not yet reached its next check. No model call follows, but the user-guide sentence 'it never says \"Stopped by you\" while the session still works' is only loosely true in that window.",
+   "The log line 'Read a request message from Alice.' (the agent's own pause message) appears in every stop after the task, now including one pressed while the session prepares. It already appeared for a pause pressed after the brief; plainer words could come later.",
+   "Commit signatures: each commit has one 'BEGIN SSH SIGNATURE' block. I could not verify them cryptographically here: ssh-keygen is missing and the configured signer (environment-runner code-sign) only signs."
+  ],
+  "claims_checked": [
+   {
+    "claim": "Root cause: the brief's inbox take-in marked this session's pause message read without acting on it, so recheckInbox before the first task never saw it",
+    "holds": true,
+    "note": "runner.ts take-in at about line 2314 marks each brief.inbox.unread message read. recheckInbox reads only unread messages (unreadOnly). The row's paused status is read only when the queue is empty (about line 3266)."
+   },
+   {
+    "claim": "Cases (d) and (e) fail on b259884a: completed, 'Done', task done; (d) pushes a branch and opens a pull request",
+    "holds": true,
+    "note": "Reproduced by putting back the b259884a runner.ts: (d)'s log has 'Changed index.html, in pull request #3' and 'Session over: 1 done'; (e) also ended completed and Done."
+   },
+   {
+    "claim": "On 99b3f05f a pause pressed while the session prepares ends 'Stopped after the task, as asked', 'Stopped after the task, as asked: 1 not started.', no model call, no push, no pull request, task Ready",
+    "holds": true,
+    "note": "6/6 cases pass, 5 runs green. A two-task probe gives 0 calls and '2 not started' (12 calls and both tasks done on the b259884a runner)."
+   },
+   {
+    "claim": "With more than one task, the lost pause let every task run (first review's guess from the code)",
+    "holds": true,
+    "note": "Confirmed by the two-task probe on the b259884a runner: both tasks done, 12 model calls after the press."
+   },
+   {
+    "claim": "No route answer changed, so fake-daemon.ts is unchanged",
+    "holds": true,
+    "note": "Only runner.ts changed in product code; POST /sessions/:id/pause still answers paused / 'Stopping after this task'."
+   },
+   {
+    "claim": "Rejected alternative: a paused-row check before each task would break session.test.ts 'writes the plan against a fresh read of the row'",
+    "holds": true,
+    "note": "Consistent with the runner's comment and the test name. session.test.ts passed 5 of 5 runs with the chosen fix."
+   },
+   {
+    "claim": "File renamed to real-daemon-stop-window.test.ts with the node pragma; references updated",
+    "holds": true,
+    "note": "Its first line is `// @vitest-environment node`. sessions-tab.test.tsx, apps.md, runtime.md and testing.md name the new file."
+   },
+   {
+    "claim": "jsdomTestFiles now reads the first @vitest-environment or @jest-environment match and classifies the same files as before",
+    "holds": true,
+    "note": "Compared old and new classification for every apps/ui/test *.test.ts(x): no difference."
+   },
+   {
+    "claim": "The fix-up dropped no assertion and raised no wait",
+    "holds": true,
+    "note": "The diff removes no expect line. It adds no skip, only, runIf, skipIf, timeout, setTimeout, listWaitMs, untilAgentFree change or process.platform branch."
+   },
+   {
+    "claim": "The split is faithful: 672 names identical; 239 of 239 describes and 865 case and hook texts with 0 differences",
+    "holds": true,
+    "note": "My own AST check of the 11 split files against a6a1f155's real-daemon.test.ts: 643 of 643 it calls and 239 of 239 top-level describes byte-identical, hooks equal, expect calls 4905 = 4902 + 3 in the harness, helpers identical apart from `export` and one line wrap."
+   },
+   {
+    "claim": "pnpm check, test:integration and the UI suite are green",
+    "holds": true,
+    "note": "Re-run here under the heavy lock: check exit 0 (7089 passed, 7 skipped); integration exit 0 (30 passed, 94 skipped); UI 148 files, 2257 passed."
+   },
+   {
+    "claim": "CI 47704009015 and Desktop app 47704011305 on 99b3f05f",
+    "holds": true,
+    "note": "Both finished. CI is red only on gitleaks (not judged here); every other job passed. Desktop app run succeeded; UI unit tests (windows-latest) took 37 min 5 s of the 60-minute limit."
+   },
+   {
+    "claim": "User-guide: Stop after this task pressed before the first task starts starts no task and the log counts the tasks not started",
+    "holds": true,
+    "note": "True from level 2 (the default). For Assisted and Advisor projects the log instead says 'Ended with a plan for you to approve: nothing done.' (see non_blocking)."
+   },
+   {
+    "claim": "Commits are signed and carry both trailers",
+    "holds": true,
+    "note": "Each of the 4 commits has one SSH signature block and ends with the Co-Authored-By and Claude-Session lines. Cryptographic verification was not possible here."
+   }
+  ]
+ }
+}

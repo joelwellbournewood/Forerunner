@@ -13,3 +13,5 @@ The real model: you have no model key and must not use one. HL-14 (the Helpers s
 Platforms: the owner uses Linux and Windows, no Mac; walk the Settings switch and, if its row is built, the Performance page in the UI suite on both (CI).
 
 Say in your report, per item, which test proves each path above and that it failed on the base.
+
+The real-daemon UI tests (session lead, 2026-12-06 22:20 UTC): apps/ui/test/real-daemon.test.ts no longer exists. The stop fix split it by topic: apps/ui/test/real-daemon-harness.ts holds the shared setup, and the cases are in real-daemon-core, -sessions, -quit, -tasks, -start-check, -budgets, -merge, -takeout, -repository, -github-waits, -skills and -stop-window (.test.ts). Put a new real-daemon case in the file for its topic, or in a new real-daemon-<topic>.test.ts if none fits. Never re-create real-daemon.test.ts. Where an item, an acceptance or a doc names real-daemon.test.ts, read it as the topic file.
