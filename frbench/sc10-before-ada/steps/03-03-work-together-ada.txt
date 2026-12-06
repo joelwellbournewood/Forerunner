@@ -1,0 +1,71 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site · the coder works on "Write the about page in about.html"
+just started
+Stop ▾
+Team site
+The coder works on "Write the about page in about.html" (1 of 6 done)
+Open running session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Team site · the coder works on "Write the about page in about.html"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the about page in about.html": Running
+"Style the site in styles.css": Ready
+"Write the contact page in contact.html": Ready
+and 2 more
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Create the home page in index.html" · pull request #3
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's docs from the plan" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+The plan for Team site: Approved. (Ada, 6 Dec)
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step
+just now
+Dismiss

@@ -1,0 +1,70 @@
+Forerunner
+Chain page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Chain page
+Done: all 7 tasks.
+Open your files
+Create a repository
+Start session
+
+A page built in seven steps
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 7 tasks: "Create index.html", "Add the quote list in quotes.js", "Pick a random quote in script.js" and 4 more.
+Nothing left. CHF 0.16.
+
+just now · Open the session · All 2 sessions
+
+Your files
+/tmp/frbench/sc10-se-before/home/data/projects/01a24bd8-0779-747e-b7ea-80330455649e/workspace
+Copy path
+
+Changed by the last session: index.html, quotes.js, script.js, styles.css, button.js, checks/check-every-file-loads-in-check-notes-md.md, check-notes.md, README.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Chain page: Approved. (you, 6 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A one-page website that shows today's date and a greeting; plain HTML
+just now
+Dismiss
+Start a session
+×
+
+Nothing can run: no task is ready.
+
+Open Tasks
+
+Give your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example "add a task: write the README".
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.83.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Cancel
+Start

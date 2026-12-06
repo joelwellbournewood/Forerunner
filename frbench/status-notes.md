@@ -1486,3 +1486,11 @@ Plan backup pushed 9bf3344f (check-in 141).
 - (2) The stop fix is in fix:firstfail; uncommitted work on SkillsGroup, skills repo/resolve/routes, compose, api-types and tests. Step 1 is committed (09c903df). Its merge waits for the workflow.
 - (3) live-early waits for the stop fix's merge. sk-carried-rest fix note checked and corrected (14:15).
 - Usage: no newer rate-limit event since 11% at 12:59.
+- 14:25: dashboard v306 (footer: sc10 cause and fix, stop fix part 1, fix note corrected, time correction). Check-in 154 at 15:05 (trig_01CDR7tYfAeWaZF56RjbZtk7).
+
+## 15:06 UTC (check-in 154)
+- (1) The sc10 fix wf_cd7781e3-0f8 is still in fix:sc10. Its worktree has the scenario case, the bench guard and the docs edited; testenv plans.ts is not changed yet (red-first stage). It shares heavy.lock with the stop fix's validation.
+- (2) The stop fix wf_be90143c-5ea is in fix:firstfail: red-first cases and the product fix are done, and validation is running (task list #382).
+- (3) live-early waits for the stop fix merge.
+- Usage: no newer rate-limit event since 11% at 12:59. backup-153 pushed 415c7058.
+- 15:06: dashboard v307. Check-in 155 at 15:47 (trig_01QX6JbQdVzXwye9Yu9bEbJo).

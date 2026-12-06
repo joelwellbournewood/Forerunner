@@ -1,0 +1,39 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Add the team's questions to faq.md and…"
+Answer
+Start session
+
+A small site for the team
+
+Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.
+Close
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+what did ada's Forerunner do?
+Make this a task
+[stand-in model] From the record: ada's Forerunner waits to merge "Write the about page in about.html" (files about.html).
+
+From: Write the about page in about.html (6 Dec)
+
+Think it throughThinks longer on this model: about 30 seconds, at most CHF 0.14.
+Send
+Try:
+what is left?
+add a task: …
+stop after this task
