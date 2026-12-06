@@ -1,0 +1,100 @@
+Forerunner
+Skills walk 08:10:51
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Extensions
+1 of 2 enabled
+all kinds
+Connectors and MCP servers
+Skills
+Specialists
+Capabilities
+Model providers
+Add
+Connectors and MCP servers
+
+None installed.
+
+Skills
+Find skills
+Skills walk 08:10:51
+release-notes
+From this project's repository, read 6 December 08:11
+Off
+
+Write the release notes for a merged change.
+
+Used in: Skills walk 08:10:51: every agent (not on the cloud runner yet)
+
+Use in
+Added from elsewhere
+pdf
+enabled
+cost CHF 0.00
+On
+Remove
+
+Fill and read PDF forms such as invoices.
+
+From /tmp/frbench/fix-skills-agents/skill-source, version fbd64dd
+
+Used in: Skills walk 08:10:51: the coder (not on the cloud runner yet)
+
+Use in
+Permissions: no permissions
+Specialists
+
+None added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.
+
+Capabilities
+
+Local voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.
+
+None installed.
+
+Model providers
+
+The model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.
+
+Find skills
+×
+Sources you trust
+/tmp/frbench/fix-skills-agents/skill-source
+Read 6 December 08:11.
+Remove
+Add a source
+A GitHub repository as owner/name, an https address of a git repository, or a folder on this computer.
+Folder inside (optional)
+Add
+Use in
+
+Skills walk 08:10:51: the coder (not on the cloud runner yet)
+
+All projects
+Skills walk 08:10:51
+the coder
+the data analyst
+the designer
+the migration specialist
+the deployment specialist
+the researcher
+the reviewer
+the evaluator
+the tester
+the writer
+the project manager
+the chat
+the critic
+Search
+pdf
+from /tmp/frbench/fix-skills-agents/skill-source
+Fill and read PDF forms such as invoices.
+License: Apache-2.0
+Fetched
+pdf fetched. Used in: Skills walk 08:10:51: the coder (not on the cloud runner yet).

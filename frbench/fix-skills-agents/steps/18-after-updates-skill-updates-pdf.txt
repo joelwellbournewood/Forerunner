@@ -1,0 +1,52 @@
+Forerunner
+Skills walk 08:10:51
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Updates
+last checked 6 Dec 2026, 08:11
+Check for updates
+App
+up to date
+running 1.0.4
+stable
+daemon reports v1.0.4
+
+You are on the latest stable release.
+
+Staged install with a health check on restart and an automatic rollback on failure; config, memory and data are untouched.
+
+Connector updates
+
+Every connector is on its latest version.
+
+Connector versions change through the Extensions panel (remove and add the newer entry).
+
+Skill updates
+Skill	Installed	Available	Changed files	
+Update
+
+pdf
+From /tmp/frbench/fix-skills-agents/skill-source
+	fbd64dd	da137b1	SKILL.md	Update
+
+Check for updates reads every skill source again; Update keeps where the skill is used.
+
+Model updates
+
+No model news from the watch.
+
+Model watch
+Weekly: provider lists and prices, the eval set on new candidates and lower efforts.
+Run now
+
+6 Dec 2026, 08:11: Model watch 2026-12-06: baseline recorded for fake (4 model(s)); 0 new, 0 retired, 0 repriced, 0 unpriced model(s). 0 eval run(s) for CHF 0.00. No recommendation. Price list unavailable: no price list configured (set FORERUNNER_PRICE_LIST_URL to a JSON price list URL). 2 item(s) skipped.
+
+Decision: nothing_to_decide
+
+1 recent report

@@ -1,0 +1,115 @@
+Forerunner
+Skills plan 08:11:42
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Skills plan 08:11:42 · picks the next task
+just started
+Stop ▾
+Skills plan 08:11:42
+The tester works on "Add a check for src/main.js in…" (2 of 4 done)
+Open running session
+
+Release notes for each merged change
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write down the scope in docs/scope.md
+Light review · High priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+
+Build the first working version in src/main.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Add a check for src/main.js in test/main.test.js
+Light review · Medium priority
+	Running
+Agent, just now
+	tester	less than CHF 0.01
+each run stops at CHF 1.60 (the tester's limit)
+	—	
+Stop
+Cancel
+
+Write the README with how to run it
+Light review · Low priority
+	Ready	writer	
+each run stops at CHF 1.20 (the writer's limit)
+	—	
+Pause
+Cancel
+Write down the scope in docs/scope.md
+×
+Accepted · waiting for you to merge
+Light review · High priority · writer · spent CHF 0.02
+
+Skills: notes-style
+
+What done looks like
+
+docs/scope.md says what is in and out of scope for: Release notes for each merged change
+
+docs/scope.md lists what is in scope and what is not
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it joins the running session if it fits.
+Runs
+Review by the critic · 6 Dec 2026, 08:11 · Finished · CHF 0.01 · Open the session
+writer · 6 Dec 2026, 08:11 · Finished · CHF 0.01 · Open the session
+Summary writer-marketing wrote docs/scope.md for "Write down the scope in docs/scope.md".
+Files changed
+docs/scope.md: 197 characters
+Criteria
+docs/scope.md lists what is in scope and what is not: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: docs/scope.md, in its pull request
+
+Review
+
+Reviewed The critic read the work against each point above.
+
+Accepted: the changed file matches the brief.
+The whole review
+
+Its pull request

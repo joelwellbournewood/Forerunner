@@ -1,0 +1,2482 @@
+diff --git a/apps/ui/src/pages/InboxPage.tsx b/apps/ui/src/pages/InboxPage.tsx
+index 5b7ebf16..aff04cf2 100644
+--- a/apps/ui/src/pages/InboxPage.tsx
++++ b/apps/ui/src/pages/InboxPage.tsx
+@@ -362,6 +362,24 @@ function IntakeCard({
+                   {runsOn}
+                 </span>
+               ) : null}
++              {/* skills-agents (SK-26, SK-32): the skills the plan gives the task, of those on for
++                  its specialist (nothing when none), and a name it gave that is not on. */}
++              {here?.skills && here.skills.length > 0 ? (
++                <span
++                  className="block text-xs text-neutral-600 dark:text-neutral-400"
++                  data-testid="intake-task-skills"
++                >
++                  Skills: {here.skills.join(", ")}
++                </span>
++              ) : null}
++              {here?.skillsNote ? (
++                <span
++                  className="block text-xs text-amber-800 dark:text-amber-300"
++                  data-testid="intake-task-skills-note"
++                >
++                  {here.skillsNote}
++                </span>
++              ) : null}
+               {/* W15B-07: a limit of this project's the task meets as planned (the daemon's words). */}
+               {here?.note ? (
+                 <span
+diff --git a/apps/ui/src/pages/project/TaskDrawer.tsx b/apps/ui/src/pages/project/TaskDrawer.tsx
+index 4a35721a..b88c43dc 100644
+--- a/apps/ui/src/pages/project/TaskDrawer.tsx
++++ b/apps/ui/src/pages/project/TaskDrawer.tsx
+@@ -171,6 +171,13 @@ function DrawerBody({
+           ) : null}
+         </span>
+       </div>
++      {/* skills-agents (SK-32): the skills its next run gets, as the plan card said them;
++          nothing when none. First under the header (a later Helpers section goes below it). */}
++      {detail.skills && detail.skills.length > 0 ? (
++        <p className="text-neutral-700 dark:text-neutral-300" data-testid="drawer-skills">
++          Skills: {detail.skills.join(", ")}
++        </p>
++      ) : null}
+       {d.detail ? <p className="text-neutral-700 dark:text-neutral-300">{d.detail}</p> : null}
+       {/* d1109-selftasks-chat (SC-8): what the agent did to the task, in the daemon's words. */}
+       {task.agentChange ? (
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index e6b245c2..cd82e144 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -287,6 +287,7 @@ import {
+   NO_MODEL_CHAT_REPLY,
+   SETUP_ASSISTANT_PATH,
+ } from "@forerunner/runtime/setup/no-model";
++import { taskSkillsNow } from "@forerunner/runtime/skills/plan";
+ import { type ChooserFacts, DEFAULT_CHOOSER_FACTS } from "@forerunner/runtime/wiring/billing-pick";
+ import {
+   acceptsAnswer,
+@@ -342,6 +343,7 @@ import {
+   agentChoices,
+   PutSkillUsesSchema,
+   type SkillUse,
++  usesCover,
+ } from "../../../packages/runtime/src/skills/uses.ts";
+ import {
+   REPO_SKILL_ELSEWHERE,
+@@ -1261,6 +1263,11 @@ export interface FakeDaemonState {
+    */
+   skillsReading: string[];
+   skillUses: Record<string, SkillUse[]>;
++  /**
++   * skills-agents (SK-26, SK-27), as the daemon's `task.skills`: the skills the plan named for a
++   * task, by task id (absent or null: every one on for its specialist; []: none). A test sets it.
++   */
++  taskSkills: Record<string, string[] | null>;
+   /**
+    * skills-find (W8j-skrv-unusablecount): why a skill added from elsewhere cannot be used (its
+    * files not on this computer, its SKILL.md unreadable), by row id, as the daemon's reader says.
+@@ -2323,6 +2330,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     repoSkills: clone(REPO_SKILLS),
+     skillsReading: [],
+     skillUses: {},
++    taskSkills: {},
+     skillProblems: {},
+     skillSources: clone(FAKE_SKILL_SOURCES),
+     skillOrigins: {},
+@@ -2752,6 +2760,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     state.repoSkills = clone(REPO_SKILLS);
+     state.skillsReading = [];
+     state.skillUses = {};
++    state.taskSkills = {};
+     state.skillProblems = {};
+     state.skillSources = clone(FAKE_SKILL_SOURCES);
+     state.skillOrigins = {};
+@@ -4305,15 +4314,25 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     const task = state.tasks.find((t) => t.id === c.req.param("id"));
+     if (!task) return errorBody(c, 404, "not_found", "no such task");
+     const views = taskViewsOf(task.projectId);
+-    return c.json(
+-      fakeTaskDetail(
++    // skills-agents (SK-32), as the daemon: the skills its next run gets, as the card said them
++    // (a task with no specialist is the coder's; none for the person's own task).
++    const skills =
++      task.projectId && task.specialist !== "person"
++        ? taskSkillsNow(
++            state.taskSkills[task.id] ?? null,
++            skillsOnNow(task.projectId, task.specialist ?? "coder"),
++          ).skills
++        : null;
++    return c.json({
++      ...fakeTaskDetail(
+         views.find((v) => v.id === task.id) ?? task,
+         views,
+         state.requests,
+         state.runs.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+         state.reviewEvidence.get(task.id),
+       ),
+-    );
++      skills,
++    });
+   });
+   // As the daemon (ADR 0104): a screenshot the task's review kept, and nothing else.
+   app.get("/tasks/:id/evidence", (c) => {
+@@ -5730,6 +5749,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+           has: (name) => name in FAKE_REGISTRY_TOOLS,
+           forTask: async ({ specialist, projectId, task }) =>
+             runsOnFor(specialist, projectId, task),
++          // skills-agents (SK-26, SK-32), as the daemon: each task's skills within those on for
++          // its specialist in the project (the Skills group's rows and their Use in).
++          skillsOn: (projectId, specialist) => skillsOnNow(projectId, specialist),
+           // w8g-start-tail (W8g-sm2-rate), as the daemon: each figure as Money at its rate.
+           chfPerUsd: state.chfPerUsd ?? 0.8,
+           // W15B-07, as the daemon: who reads web pages, from the registry entry.
+@@ -7834,6 +7856,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     return [...repo, ...fetched];
+   };
+   const skillOf = (key: string) => skillEntries().find((e) => e.key === key) ?? null;
++  // skills-agents (SK-26, SK-32), as the daemon's `skillsOnFor`: the names of the skills on now
++  // for a specialist in a project (usable, switched on, Use in covering both), sorted.
++  function skillsOnNow(projectId: string, specialist: string): string[] {
++    const names = skillEntries()
++      .filter((e) => e.enabled && e.problem === null && usesCover(e.uses, projectId, specialist))
++      .map((e) => e.name);
++    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
++  }
+   app.get("/skills", (c) => {
+     const ctx = skillsContext();
+     return c.json({
+diff --git a/apps/ui/test/fake-tasks.ts b/apps/ui/test/fake-tasks.ts
+index 9e9fe6dd..16713102 100644
+--- a/apps/ui/test/fake-tasks.ts
++++ b/apps/ui/test/fake-tasks.ts
+@@ -130,6 +130,9 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
+     branch: t.branch,
+     reason: t.reason,
+     claimed_device: null,
++    // The fake keeps a planned skill list beside the row (`state.taskSkills`); the row's own
++    // words never read it.
++    skills: null,
+     created_at: new Date(Date.UTC(2026, 0, 1) + added * 1000).toISOString(),
+     updated_at: t.updatedAt,
+     author_agent: paused ? null : "agent_alice",
+diff --git a/apps/ui/test/inbox.test.tsx b/apps/ui/test/inbox.test.tsx
+index 67712b5c..c1890e8c 100644
+--- a/apps/ui/test/inbox.test.tsx
++++ b/apps/ui/test/inbox.test.tsx
+@@ -464,10 +464,12 @@ describe("Inbox", () => {
+     );
+     // The plan once: the tasks in order, who does each, what each costs (CHF, U-074), what it
+     // comes after, and "Needs Docker" beside a full-review task while Docker is not ready.
++    // skills-agents (SK-32): each task's line ends with the skills its run gets (Atlas has
++    // release-notes on for every agent; a task with no specialist named runs as the coder).
+     const tasks = within(card).getAllByTestId("intake-task");
+     expect(tasks.map((t) => t.textContent)).toEqual([
+-      "Scaffold the repository · coder · about CHF 0.32",
+-      'Set up CI · the agent chooses who · about CHF 0.20 · after "Scaffold the repository" · Needs Docker',
++      "Scaffold the repository · coder · about CHF 0.32Skills: release-notes",
++      'Set up CI · the agent chooses who · about CHF 0.20 · after "Scaffold the repository" · Needs DockerSkills: release-notes',
+     ]);
+     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
+       "About CHF 0.52 for the 2 tasks; the docs go to the project's repository as a pull request.",
+@@ -584,7 +586,7 @@ describe("Inbox", () => {
+       ]),
+     );
+     expect(within(card).getAllByTestId("intake-task")[1]?.textContent).toBe(
+-      'Build the docs site · coder · about CHF 0.40 · after "Compare two static site generators"',
++      'Build the docs site · coder · about CHF 0.40 · after "Compare two static site generators"Skills: release-notes',
+     );
+     expect(within(card).queryByTestId("intake-task-cannot-run")).toBeNull();
+     // A Claude subscription and no API key: since 'sites' the researcher reads pages there too
+@@ -853,11 +855,12 @@ describe("Inbox", () => {
+         .getAllByTestId("intake-task")
+         .map((t) => t.textContent),
+     ).toEqual([
+-      "Build the quote page · coder · about CHF 0.64",
+-      'Test the pick logic and page rendering · tester · about CHF 0.40 · after "Build the quote page"',
++      "Build the quote page · coder · about CHF 0.64Skills: release-notes",
++      'Test the pick logic and page rendering · tester · about CHF 0.40 · after "Build the quote page"Skills: release-notes',
++      // skills-agents (SK-32): the person's own task names no skill.
+       "Human decisions: hosting, repository, quote source · you: answer its questions",
+       // W15-43 (w15-words): the specialist in words, never its registry key (before: "ops-deploy").
+-      'Publish the page and write the runbook · deployment specialist · cost not known · after "Human decisions: hosting, repository, quote source", "Test the pick logic and page rendering" · Needs Docker',
++      'Publish the page and write the runbook · deployment specialist · cost not known · after "Human decisions: hosting, repository, quote source", "Test the pick logic and page rendering" · Needs DockerSkills: release-notes',
+     ]);
+     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
+       "About CHF 1.04 for 2 of the 3 tasks the agent does; the other one has no estimate yet.",
+@@ -1879,8 +1882,8 @@ describe("the plan card's figures (leftovers7-session)", () => {
+           .getAllByTestId("intake-task")
+           .map((t) => t.textContent),
+       ).toEqual([
+-        "Scaffold the repository · coder · about CHF 0.16",
+-        'Write the README · coder · about CHF 0.10 · after "Scaffold the repository"',
++        "Scaffold the repository · coder · about CHF 0.16Skills: release-notes",
++        'Write the README · coder · about CHF 0.10 · after "Scaffold the repository"Skills: release-notes',
+       ]),
+     );
+     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
+diff --git a/apps/ui/test/plan-skills.test.tsx b/apps/ui/test/plan-skills.test.tsx
+new file mode 100644
+index 00000000..7b655e68
+--- /dev/null
++++ b/apps/ui/test/plan-skills.test.tsx
+@@ -0,0 +1,167 @@
++import { screen, waitFor, within } from "@testing-library/react";
++import userEvent from "@testing-library/user-event";
++import { describe, expect, it } from "vitest";
++import type { FakeRepoSkill } from "./fixtures.ts";
++import { createHarness, renderApp } from "./helpers.tsx";
++
++/**
++ * skills-agents (SK-26, SK-32; ADR 0124's amendment of 2026-12-06): the project manager says
++ * which of a specialist's skills each task gets, and the person sees it. The plan card's task
++ * line says "Skills: release-notes" (nothing when the task gets none), a name the plan gave
++ * that is not on for the task's specialist is dropped with one sentence, and the task drawer
++ * says the same line first under its header. Before, the plan could not name a task's skills
++ * and neither the card nor the drawer said which skills a task gets.
++ */
++describe("skills-agents, SK-32: the plan card and the task drawer say which skills a task gets", () => {
++  const skill = (name: string, agents: string[]): FakeRepoSkill => ({
++    projectId: "proj_atlas",
++    name,
++    description: `${name} steps.`,
++    version: "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5",
++    enabled: true,
++    agents,
++    problem: null,
++    readAt: "2026-12-05T13:02:00.000Z",
++  });
++
++  it("the plan card: one Skills line per task with skills, the drop sentence, nothing for none", async () => {
++    const harness = createHarness();
++    // release-notes is on for the writer, pdf for the coder; the tester has none.
++    harness.daemon.state.repoSkills = [
++      skill("release-notes", ["writer-marketing"]),
++      skill("pdf", ["coder"]),
++    ];
++    harness.daemon.state.requests.unshift({
++      id: "req_intake_skills",
++      projectId: "proj_atlas",
++      projectName: "Atlas",
++      taskId: null,
++      taskTitle: null,
++      sessionId: null,
++      kind: "approval",
++      why: 'Intake for "Atlas": 4 tasks and a first-session plan.',
++      steps: [],
++      options: ["approve", "reject"],
++      blocking: true,
++      risk: "medium",
++      changeCard: {
++        key: "intake:proj_atlas",
++        project_id: "proj_atlas",
++        docs_target: "workspace",
++        cost_usd_micro: 0,
++        applied_at: null,
++        proposal: {
++          plan: {
++            reason: "planned from the brief",
++            milestones: [],
++            tasks: [
++              {
++                key: "scope",
++                title: "Write down the scope",
++                outcome: "docs/scope.md",
++                acceptanceCriteria: [],
++                priority: "high",
++                dependsOn: [],
++                specialist: "writer-marketing",
++                skills: ["pdf", "release-notes"],
++              },
++              {
++                key: "build",
++                title: "Build the first version",
++                outcome: "src/main.js",
++                acceptanceCriteria: [],
++                priority: "high",
++                dependsOn: [],
++                specialist: "coder",
++                skills: [],
++              },
++              {
++                key: "test",
++                title: "Add a check",
++                outcome: "test/main.test.js",
++                acceptanceCriteria: [],
++                priority: "medium",
++                dependsOn: [],
++                specialist: "tester",
++              },
++              {
++                key: "readme",
++                title: "Write the README",
++                outcome: "README.md",
++                acceptanceCriteria: [],
++                priority: "low",
++                dependsOn: [],
++                specialist: "writer-marketing",
++              },
++            ],
++          },
++          docs: { "README.md": "# Atlas\n" },
++          firstSession: {
++            summary: "The scope first.",
++            items: [
++              { key: "scope", estimateUsdMicro: 150_000 },
++              { key: "build", estimateUsdMicro: 175_000 },
++              { key: "test", estimateUsdMicro: 200_000 },
++              { key: "readme", estimateUsdMicro: 225_000 },
++            ],
++          },
++        },
++      },
++      status: "open",
++      answer: null,
++      createdAt: "2026-10-19T22:00:00.000Z",
++      version: 1,
++    });
++    renderApp("/inbox", harness);
++    const card = await screen.findByTestId("intake-card");
++    await waitFor(() => expect(within(card).getAllByTestId("intake-task")).toHaveLength(4));
++    const rows = within(card).getAllByTestId("intake-task");
++    const line = (i: number, id: string) =>
++      rows[i] ? (within(rows[i]).queryByTestId(id)?.textContent ?? null) : "no row";
++    await waitFor(() => expect(line(0, "intake-task-skills")).toBe("Skills: release-notes"));
++    expect(line(0, "intake-task-skills-note")).toBe(
++      "pdf is not switched on for the writer in this project, so this task goes without it.",
++    );
++    // "skills": [] (none), the tester (no skill on), and the writer's task that names none
++    // (every skill on for the writer).
++    expect(line(1, "intake-task-skills")).toBeNull();
++    expect(line(1, "intake-task-skills-note")).toBeNull();
++    expect(line(2, "intake-task-skills")).toBeNull();
++    expect(line(3, "intake-task-skills")).toBe("Skills: release-notes");
++    expect(line(3, "intake-task-skills-note")).toBeNull();
++  });
++
++  it("the task drawer: Skills says the task's planned skill of the two on, first under the header", async () => {
++    const harness = createHarness();
++    // Two skills on for the researcher (task_3's specialist); the plan named one for task_3.
++    harness.daemon.state.repoSkills = [
++      skill("release-notes", ["researcher"]),
++      skill("pdf", ["researcher"]),
++    ];
++    harness.daemon.state.taskSkills.task_3 = ["release-notes"];
++    const user = userEvent.setup();
++    renderApp("/projects/proj_atlas/tasks", harness);
++    await user.click(await screen.findByText("Decide the versioning scheme"));
++    const drawer = await screen.findByTestId("task-drawer");
++    const body = await within(drawer).findByTestId("task-drawer-body");
++    const line = await within(body).findByTestId("drawer-skills");
++    expect(line).toHaveTextContent(/^Skills: release-notes$/);
++    // First under the header: before what done looks like and the actions.
++    const asks = within(body).getByTestId("drawer-asks");
++    expect(line.compareDocumentPosition(asks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
++    expect(body.children[1]).toBe(line);
++  });
++
++  it("the task drawer: a task planned with no skill says nothing", async () => {
++    const harness = createHarness();
++    harness.daemon.state.repoSkills = [skill("release-notes", ["researcher"])];
++    harness.daemon.state.taskSkills.task_3 = [];
++    const user = userEvent.setup();
++    renderApp("/projects/proj_atlas/tasks", harness);
++    await user.click(await screen.findByText("Decide the versioning scheme"));
++    const drawer = await screen.findByTestId("task-drawer");
++    const body = await within(drawer).findByTestId("task-drawer-body");
++    await within(body).findByTestId("drawer-asks");
++    expect(within(body).queryByTestId("drawer-skills")).toBeNull();
++  });
++});
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index d3f54d6c..38bf62ea 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -49170,3 +49170,167 @@ describe("skills-agents, SK: every agent the Used in line names loads the skill
+     }
+   }, 120_000);
+ });
++
++/**
++ * skills-agents (SK-26, SK-27, SK-32; ADR 0124's amendment of 2026-12-06): the project manager
++ * names which of a specialist's skills each task gets, from the skills on for that specialist in
++ * the project; the plan card says it per task ("Skills: release-notes"), a name not on for the
++ * task's specialist is dropped with one sentence, and the run gets what the card said: the
++ * writer's brief lists release-notes only, a task planned with "skills": [] lists none, and one
++ * planned without the key lists every skill on for its specialist. Before, the plan could not
++ * say which skills a task gets, and every run listed every skill on for its specialist.
++ */
++describe("skills-agents, SK: the project manager names each task's skills and the plan card says so (SK-26, SK-27, SK-32)", () => {
++  const host = new MemoryGitHost("alice");
++  let dir = "";
++
++  beforeAll(async () => {
++    dir = mkdtempSync(join(tmpdir(), "fr-ui-real-skills-plan-"));
++    const bare = join(dir, "plan.git");
++    await run(["git", "init", "--bare", "-b", "main", bare]);
++    const work = join(dir, "seed-plan");
++    const seed = new GitOps({ cwd: work, identity: { name: "Seed", email: "seed@example.test" } });
++    await seed.clone(bare);
++    writeFileSync(join(work, "README.md"), "# plan\n");
++    for (const [name, description] of [
++      ["release-notes", "Write the release notes for a merged change."],
++      ["pdf", "Read and fill PDF forms."],
++    ] as const) {
++      const folder = join(work, ".claude", "skills", name);
++      mkdirSync(folder, { recursive: true });
++      writeFileSync(
++        join(folder, "SKILL.md"),
++        `---\nname: ${name}\ndescription: ${description}\n---\nFollow the steps.\n`,
++      );
++    }
++    await seed.commitAll("seed");
++    await seed.push("main");
++    await host.createRepo({ owner: "o", name: "plan", private: true, cloneUrl: bare });
++  }, 120_000);
++  afterAll(() => {
++    rmSync(dir, { recursive: true, force: true });
++  });
++
++  const told = (c: ModelRequest | undefined) =>
++    JSON.stringify(c?.system ?? "") + JSON.stringify(c?.messages ?? []);
++  const SECTION = [
++    "## Skills per specialist",
++    'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.',
++    "- coder: pdf",
++    "- writer-marketing: release-notes",
++  ].join("\n");
++
++  it("the planning request lists each specialist's skills; the card says Skills: per task and drops pdf for the writer; the briefs list what the card said", async () => {
++    const { rt, client, bench, intakeCalls, specialistCalls } = await composeWithRolePlayer(
++      { FORERUNNER_BENCH_PLAN_SKILLS: "mixed" },
++      { gitHost: host },
++    );
++    try {
++      // The first plan fails (the stand-in answers out of shape), so Try again plans once Use in
++      // says release-notes is for the writer and pdf for the coder.
++      bench.intake = "malformed";
++      const project = await client.createProject({
++        name: "Club notes",
++        goal: "Release notes",
++        repos: ["o/plan"],
++        brief:
++          "A small command-line tool that prints the club's release notes from CHANGES.md, with a README that says how to run it.",
++        intake: true,
++      });
++      await rt.intake.inFlight(project.id)?.catch(() => undefined);
++      bench.intake = "ok";
++      await client.setSkillUses(`repo:${project.id}:release-notes`, [
++        { project: project.id, agents: ["writer-marketing"] },
++      ]);
++      await client.setSkillUses(`repo:${project.id}:pdf`, [
++        { project: project.id, agents: ["coder"] },
++      ]);
++      const before = intakeCalls.length;
++      await client.retryIntake(project.id);
++      await rt.intake.inFlight(project.id);
++      // SK-26: the planning request lists each specialist's skills on in the project, exactly.
++      expect(told(intakeCalls[before])).toContain(JSON.stringify(SECTION).slice(1, -1));
++
++      // SK-32: the plan card, through the UI client (GET /inbox).
++      const me = await client.me();
++      const card = (await client.inbox(me.id)).requests.find(
++        (r) => r.projectId === project.id && r.status === "open",
++      );
++      if (!card) throw new Error("no plan card");
++      const byKey = new Map((card.planTasks ?? []).map((t) => [t.key, t]));
++      // The stand-in named every skill of the section for the writer's first task: pdf is not on
++      // for the writer, so it is dropped with one sentence.
++      expect(byKey.get("scope")).toMatchObject({
++        skills: ["release-notes"],
++        skillsNote:
++          "pdf is not switched on for the writer in this project, so this task goes without it.",
++      });
++      // "skills": [] for the coder's task: none (the card says nothing).
++      expect(byKey.get("build")?.skills).toEqual([]);
++      expect(byKey.get("build")?.skillsNote).toBeUndefined();
++      // No skill is on for the tester: nothing to say.
++      expect(byKey.get("test")?.skills).toBeUndefined();
++      expect(byKey.get("test")?.skillsNote).toBeUndefined();
++      // No "skills" key: every skill on for the writer.
++      expect(byKey.get("readme")?.skills).toEqual(["release-notes"]);
++      expect(byKey.get("readme")?.skillsNote).toBeUndefined();
++
++      // The planning calls are sessions of their own: the work's session is the one after them.
++      const planning = (await client.sessions({ projectId: project.id })).length;
++      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
++      const tasks = await client.tasks(project.id);
++      const id = (title: RegExp) => tasks.find((t) => title.test(t.title))?.id ?? "";
++      const scope = id(/scope/);
++      const build = id(/first working version/);
++      const readme = id(/README/);
++      // SK-27: what the approval stored, as written once the dropped name is left out.
++      expect((await rt.store.task.mustGet(scope)).skills).toEqual(["release-notes"]);
++      expect((await rt.store.task.mustGet(build)).skills).toEqual([]);
++      expect((await rt.store.task.mustGet(readme)).skills).toBeNull();
++      // SK-32: the task drawer says the card's line.
++      expect((await client.task(scope)).skills).toEqual(["release-notes"]);
++      expect((await client.task(build)).skills).toEqual([]);
++      expect((await client.task(readme)).skills).toEqual(["release-notes"]);
++
++      const states = async () =>
++        (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", ");
++      // Approve and start starts the work's session once the plan is applied: wait for its end.
++      await eventually(
++        async () => {
++          const sessions = await client.sessions({ projectId: project.id });
++          const ended = ["completed", "failed", "stopped", "killed"];
++          return sessions.length > planning && sessions.every((s) => ended.includes(s.status));
++        },
++        "the session to end",
++        states,
++        150_000,
++      );
++      const briefOf = (title: string) => told(specialistCalls.find((c) => told(c).includes(title)));
++      const skillsPart = (b: string) => b.slice(b.indexOf("## Skills you may use"));
++      const writer = skillsPart(briefOf("Write down the scope in docs/scope.md"));
++      expect(writer).toContain("- release-notes: Write the release notes for a merged change.");
++      expect(writer).not.toContain("- pdf:");
++      const coder = skillsPart(briefOf("Build the first working version in src/main.js"));
++      expect(coder.startsWith("## Skills you may use\\nnone")).toBe(true);
++      const readmeBrief = skillsPart(briefOf("Write the README with how to run it"));
++      expect(readmeBrief).toContain(
++        "- release-notes: Write the release notes for a merged change.",
++      );
++      // The Run record says the same: the writer's run keeps release-notes alone, the coder's
++      // run none (no skills record).
++      const skillsRecord = async (taskId: string, specialist: string) => {
++        const run = (await rt.store.run.forTask(taskId)).find((r) => r.specialist === specialist);
++        const entry = (run?.artifacts ?? []).find(
++          (a) => typeof a === "object" && a !== null && "skills" in a,
++        ) as { skills: { list: { name: string }[] } } | undefined;
++        return entry ? entry.skills.list.map((k) => k.name) : [];
++      };
++      expect(await skillsRecord(scope, "writer-marketing")).toEqual(["release-notes"]);
++      expect(await skillsRecord(build, "coder")).toEqual([]);
++      expect(await skillsRecord(readme, "writer-marketing")).toEqual(["release-notes"]);
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 240_000);
++});
+diff --git a/apps/ui/test/start-tail-w8h.test.tsx b/apps/ui/test/start-tail-w8h.test.tsx
+index 94327331..c0712f5e 100644
+--- a/apps/ui/test/start-tail-w8h.test.tsx
++++ b/apps/ui/test/start-tail-w8h.test.tsx
+@@ -96,8 +96,8 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
+           .getAllByTestId("intake-task")
+           .map((t) => t.textContent),
+       ).toEqual([
+-        "Scaffold the repository · coder · about CHF 0.50",
+-        'Write the README · coder · about CHF 0.31 · after "Scaffold the repository"',
++        "Scaffold the repository · coder · about CHF 0.50Skills: release-notes",
++        'Write the README · coder · about CHF 0.31 · after "Scaffold the repository"Skills: release-notes',
+       ]),
+     );
+     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
+@@ -116,8 +116,8 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
+           .getAllByTestId("intake-task")
+           .map((t) => t.textContent),
+       ).toEqual([
+-        "Scaffold the repository · coder · about CHF 0.32",
+-        'Write the README · coder · about CHF 0.20 · after "Scaffold the repository"',
++        "Scaffold the repository · coder · about CHF 0.32Skills: release-notes",
++        'Write the README · coder · about CHF 0.20 · after "Scaffold the repository"Skills: release-notes',
+       ]),
+     );
+     expect(within(card).getByTestId("intake-total")).toHaveTextContent(
+diff --git a/docs/decisions/0124-agents-use-skills.md b/docs/decisions/0124-agents-use-skills.md
+index 4bed5fbb..9e391062 100644
+--- a/docs/decisions/0124-agents-use-skills.md
++++ b/docs/decisions/0124-agents-use-skills.md
+@@ -351,3 +351,54 @@ Alternatives considered for this amendment:
+ - **The full text for chat and the critic, as for planning.** Rejected: both have a tool loop,
+   and a listing costs a line per skill where the text would cost every skill's whole text on
+   every turn.
++
++## Amendment 2026-12-06 (skills-agents): the project manager names which skills each task gets
++
++Sub-run SK, area skills-agents, continued. Items 1 to 33 stand. Item 34's first sentence (the
++project manager's choice, `task.skills` and the "Skills:" line are not built) is replaced by items
++35 to 39; its sentence on the cloud runner stands as item 28 says it.
++
++35. **The planning call lists each specialist's skills (SK-26).** The planning message carries
++    one section after the plan's own text, "## Skills per specialist", one rule ("These
++    specialists have skills switched on in this project. For each task, name the ones it needs in
++    "skills", from its specialist's line only. Leave "skills" out to give the task every skill
++    on its specialist's line, or write "skills": [] for none.") and one line per specialist with
++    a skill on, "- writer-marketing: release-notes", names only and sorted (`planSkillsSection`).
++    A skill's description is its author's text and stays out of the planner's message. No
++    specialist with a skill on: no section, and the message is as before.
++36. **A plan task's `skills` (SK-26).** Absent or null: every skill on for its specialist; []:
++    none; a list: those names (one name alone is read as a list of one). A name not on for the
++    task's specialist is left out three times: on the plan card, with one sentence under the task
++    ("pdf is not switched on for the writer in this project, so this task goes without it."), at
++    approval (what is stored is what the run may get), and at the run's start for a skill
++    switched off or moved in Use in since ("pdf is not switched on for the writer now, so this
++    run goes without it.", in the session log). A task with no specialist is the coder's, as the
++    executor runs it. A run never gets more than the person switched on: the list only narrows
++    item 8's set, and the ladder (item 8's retry to another specialist) still keeps only what is
++    on for the one that runs.
++37. **`task.skills` (SK-27).** Migration 0014 adds the column at the end of the task table, JSON
++    on SQLite and JSONB on Postgres, kept as written: NULL, [] or a list. A task a person writes
++    (New task), one chat writes, one a split adds and every task stored before 0014 is NULL, which
++    is what it ran with before. An approved plan card and `POST /projects/:id/plan` store the
++    plan's list once the names not on are left out. The executor passes it as the resolver's
++    `declared` set (`resolveRunSkillsFor`), and `skillTokensNow` prices the listing of that set,
++    so the plan card's and the Start dialog's figure for a task with fewer skills is lower.
++38. **The plan card and the task drawer say it (SK-32).** Each task line of the plan card says
++    "Skills: release-notes" (the names its run would get now, sorted as its brief lists them) and
++    nothing when none; the drawer's "Skills:" line is the first line under its header, and a
++    Helpers section added later goes below it without changing it. The brief's "## Skills you may
++    use" and the Run row's `skills` record list the same names; "none" in the brief for [].
++39. **What stays as it was.** Chat, the critic and planning use their own skills as items 25 and
++    26 say; a plan names skills for specialists only. The cloud runner still loads none (item
++    28), whatever a task's list. The phone's plan card does not show the line yet.
++
++Alternatives considered for this amendment:
++
++- **The skills' descriptions in the planning message.** Rejected: a description is the skill
++  author's text, and the planner's message carries only what Forerunner wrote; names are enough
++  to choose by, and the run's listing carries the description where the specialist reads it.
++- **Refusing a plan that names a skill not on.** Rejected: one wrong name would cost the person a
++  whole plan; leaving the name out and saying so on the card keeps the plan and never gives more
++  than the person allowed.
++- **A column per task with the skills' versions.** Rejected: a version is read at the run's start
++  (item 8); storing it at approval would load an old version after the skill was updated.
+diff --git a/docs/maintainers/cloud-runner.md b/docs/maintainers/cloud-runner.md
+index 1ff2db4e..887dab78 100644
+--- a/docs/maintainers/cloud-runner.md
++++ b/docs/maintainers/cloud-runner.md
+@@ -573,3 +573,9 @@ row's Used in line says " (not on the cloud runner yet)" when it names a special
+ `runner.test.ts` "cloud runner: tasks run here use no skill, and the session log says so"
+ (failed before: no line was written). Giving the runner the skills themselves (its grant, the
+ copy into its working folder) is left for a later area.
++
++Since the project manager names a task's skills (`task.skills`, ADR 0124 amendment 2026-12-06),
++the executor passes them as the port's `declared` set, and the runner's `forRun` hands its input
++to `resolveRunSkillsFor` unchanged: the line names only the planned skills that are on for the
++specialist ("so this run goes without release-notes"), and a task planned with none gets no
++line. The run still loads none.
+diff --git a/docs/maintainers/critic.md b/docs/maintainers/critic.md
+index 3dd5803b..47e07226 100644
+--- a/docs/maintainers/critic.md
++++ b/docs/maintainers/critic.md
+@@ -886,5 +886,8 @@ task's project:
+ - `calibration.ts` strips `skills` from the context: the calibration, the monthly check and the
+   model watch's evals load none, and their briefs still say "## Skills you may use" none
+   (`evidenceFor` passes `skills: []`).
++- A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow only its
++  specialist's listing. The critic's listing is still the skills on for the critic in the task's
++  project, whatever the plan named for the task, and its price is added as before.
+ - The helpers-visible area adds its Helpers block after these fields, here and in
+   `loop/critic.ts`.
+diff --git a/docs/maintainers/runtime.md b/docs/maintainers/runtime.md
+index 576429fd..61e11276 100644
+--- a/docs/maintainers/runtime.md
++++ b/docs/maintainers/runtime.md
+@@ -7668,6 +7668,41 @@ Every agent resolves its set with the one resolver (`resolveRunSkills` over
+   planning calls go through the `query()` seam (`setProviderScript`), chat's read included.
+   `ScriptedProvider` also takes a function that answers each request as it reads it.
+ 
++### Which skills each task gets (skills-agents SK-26, SK-27, SK-32; ADR 0124 amendment 2026-12-06)
++
++`skills/plan.ts` holds the plan's side; the run's side is the one resolver.
++
++- **The planning call** (`session/intake.ts`, `IntakeDeps.specialistSkills(projectId)`, wired
++  in compose as `specialistSkillsNow`: `skillsOnFor` over `SkillCatalog.forProject` for each
++  runnable specialist) appends `planSkillsSection` after the plan's message and before the
++  preload: "## Skills per specialist", `PLAN_SKILLS_RULE`, one "- <specialist>: a, b" line per
++  specialist with a skill on, names only. No specialist with one: no section.
++- **The plan's task** (`session/project-plan.ts`): `PlanTask.skills` (absent or null: every
++  skill on; []: none; a list; one string is a list of one), `ShapedTask.skills`.
++  `applyProjectPlan(..., { skillsOn })` stores `plannedSkills(task.skills, skillsOn(specialist ??
++  "coder")).skills` in `task.skills`; the intake's approval passes the specialists' skills read
++  at approval, `POST /projects/:id/plan` passes `rt.skills.onFor` after `readForPrice`. Without
++  `skillsOn` the list is stored as planned (the run's start still narrows it).
++- **The plan card** (`daemon/plan-tasks.ts`, `PlanTasksDeps.skillsOn`, the Inbox passes
++  `rt.skills.onFor`): each task view's `skills` (`taskSkillsNow`: the planned names on now, or
++  every one on when it named none, sorted) and `skillsNote` (`notOnForTaskLine` for the dropped
++  names) are set only when there is something to say. The task's figure (`estimate.of`) passes
++  the planned list and the card's `project_id` to `rt.skills.tokens`, so it prices only that
++  listing. Before skills-agents it passed no project, and `skillTokensNow` priced no listing on
++  the card (the Start dialog and the runner did).
++- **The task drawer** (`GET /tasks/:id`, `TaskDetailView.skills`): `taskSkillsNow(task.skills,
++  rt.skills.onFor(project, specialist ?? "coder"))` after `readForPrice`; null for the person's
++  task or a task with no project.
++- **The run** (`session/executor.ts`): `ExecutorSkillsPort.forRun({ declared: task.skills })`;
++  `resolveRunSkillsFor` drops a declared name not on now with `notOnNowLine` (a ladder retry
++  keeps its own line), and `skillTokensNow` prices `declared` the same way.
++- **Tests**: `test/plan-skills.test.ts` (the exact section, rule and sentences, parse and shape,
++  the resolver's `declared`), `test/plan-skills-composed.test.ts` (an on-disk store composed
++  twice: the stored lists through `POST /projects/:id/plan`, a person's and chat's task null, the
++  drawer, the plan card's figures, a skill switched off since dropped with its log line), and
++  `apps/ui/test/real-daemon.test.ts` "skills-agents, SK: the project manager names each task's
++  skills" (the bench stand-in names them; the card, the drawer, the briefs and the Run records).
++
+ ### Small fixes in the daemon (U-077)
+ 
+ - `POST /sessions` under Stop all answers 409 with code `killed` and
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index 8a05ac3c..07e7999b 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -2127,6 +2127,16 @@ then the instructions) and any files beside it.
+   the task starts, are single calls that cannot read a skill on the way, so the text of the
+   skills on for the project manager goes into the call itself, up to about 6,000 tokens; a skill
+   past that is left out of the call.
++- **Which skills each task gets.** When the project manager plans, it is told which skills are on
++  for each specialist, and it can give a task only some of them, or none. The plan card says it
++  under each task: "Skills: release-notes"; nothing when the task gets none. A name that is not on
++  for that task's specialist is left out, and the card says so: "pdf is not switched on for the
++  writer in this project, so this task goes without it." The task drawer says the same line first,
++  under the task's title. A task you or the chat add gets every skill on for its specialist. A
++  skill you switch off after the plan was approved is left out when the task starts, and its
++  session log says so: "pdf is not switched on for the writer now, so this run goes without it."
++  A task never gets a skill you did not switch on for its specialist, and fewer skills make its
++  estimate a little lower.
+ - **The cloud runner.** Tasks your cloud runner runs use no skill yet. Their session log says so
+   once, naming the skills they go without: "Tasks run on the cloud runner use no skill yet, so this
+   run goes without release-notes; it is used when tasks run on your computer." That is why a
+diff --git a/packages/runtime/src/daemon/api-types.ts b/packages/runtime/src/daemon/api-types.ts
+index aa8a4d36..ad86ef70 100644
+--- a/packages/runtime/src/daemon/api-types.ts
++++ b/packages/runtime/src/daemon/api-types.ts
+@@ -749,6 +749,14 @@ export const TaskDetailView = z.object({
+     .nullable(),
+   /** Inbox cards about this task that are still open. */
+   cards: z.array(z.object({ requestId: z.string(), question: z.string() })),
++  /**
++   * skills-agents (SK-32): the skills its next run would get now, by name, sorted, as the plan
++   * card said them: those the plan named for it that are still on for its specialist, or every
++   * one on when it named none; [] for none; null when its specialist has none on (and for the
++   * person's own task). The drawer says "Skills: release-notes" first, nothing when none.
++   * Absent from an older daemon.
++   */
++  skills: z.array(z.string()).nullable().optional(),
+ });
+ export type TaskDetailView = z.infer<typeof TaskDetailView>;
+ 
+@@ -1222,6 +1230,20 @@ export const HumanRequestView = z.object({
+          * Absent from an older service.
+          */
+         oversized: z.string().nullable().optional(),
++        /**
++         * skills-agents (SK-26, SK-32): the skills the task's run would get now, by name, sorted:
++         * those the plan names for it that are on for its specialist in the project, or every one
++         * on when it names none; [] for none. The card says "Skills: release-notes", nothing
++         * when none. Absent when its specialist has none on and the plan names none (and for the
++         * person's questions), and from an older service.
++         */
++        skills: z.array(z.string()).nullable().optional(),
++        /**
++         * SK-26: the names the plan gave the task that are not on for its specialist, in one
++         * sentence ("pdf is not switched on for the writer in this project, so this task goes
++         * without it."). Absent when none, and from an older service.
++         */
++        skillsNote: z.string().nullable().optional(),
+       }),
+     )
+     .nullable()
+diff --git a/packages/runtime/src/daemon/compose.ts b/packages/runtime/src/daemon/compose.ts
+index 7fefb1ed..72b897d7 100644
+--- a/packages/runtime/src/daemon/compose.ts
++++ b/packages/runtime/src/daemon/compose.ts
+@@ -408,8 +408,10 @@ import {
+   SkillLibrary,
+   SkillSources,
+   SourceReader,
++  type SpecialistSkills,
+   sessionSkills,
+   skillClaim,
++  skillsOnFor,
+   USE_SKILL_TOOL,
+   useSkillTool,
+ } from "../skills/index.ts";
+@@ -1291,7 +1293,18 @@ export interface RuntimeApp {
+      * skills on for its specialist, from the catalog's last read for the project), and that
+      * read again for a price (`SkillCatalog.forPrice`: no fetch when the repository was read).
+      */
+-    tokens(task: { project_id: string | null; specialist: string | null }): number;
++    tokens(task: {
++      project_id: string | null;
++      specialist: string | null;
++      /** SK-26, SK-27: the skills the plan named for the task; null or absent for every one. */
++      skills?: readonly string[] | null;
++    }): number;
++    /**
++     * skills-agents (SK-26, SK-32): the names of the skills on now for a specialist in a project
++     * (from the catalog's last read for the project), the list a planned task's skills are kept
++     * within on the plan card and the task drawer.
++     */
++    onFor(projectId: string, specialist: string): string[];
+     readForPrice(projectId: string): Promise<void>;
+     /** skills-find: the trusted sources, search, Fetch, updates and removal. */
+     library: SkillLibrary;
+@@ -3795,6 +3808,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+         declared: null,
+       },
+     ).skills;
++  // skills-agents (SK-26, SK-27): each runnable specialist's skills on in a project now, by name:
++  // the planning call lists them and the approval keeps a task's planned names within them.
++  const specialistSkillsNow = async (projectId: string): Promise<SpecialistSkills[]> => {
++    const entries = await skillCatalog
++      .forProject(projectId)
++      .catch(() => skillCatalog.last(projectId));
++    return registry
++      .runnableSpecialists()
++      .map((d) => ({ specialist: d.name, skills: skillsOnFor(entries, projectId, d.name) }));
++  };
+   const taskCheckDeps: TaskCheckDeps | null =
+     intakeProvider && provider
+       ? {
+@@ -3857,15 +3880,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+   const skillTokensNow = (task: {
+     project_id: string | null;
+     specialist: string | null;
++    skills?: readonly string[] | null;
+   }): number => {
+     if (!task.project_id) return 0;
+     // The specialist the plan names for it (a task with none is the coder's, as planned).
+     const agent = canonicalSpecialistName(task.specialist ?? "coder");
++    // skills-agents (SK-26, SK-27): the listing of the skills the plan named for the task (all
++    // on for its specialist when it named none), as its run would be given.
+     const { skills } = resolveRunSkills(skillCatalog.last(task.project_id), {
+       projectId: task.project_id,
+       agent,
+       agentLabel: agent,
+-      declared: null,
++      declared: task.skills ?? null,
+     });
+     // skills-agents (SK-31): the critic's listing in its review, input of the review's calls,
+     // in the task's figure the same way (the review samples' fold takes it out).
+@@ -4035,6 +4061,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+   // summary cache and the queue. Without a provider `propose` is `unavailable`.
+   const intake = new IntakeService({
+     planningSkills: planningSkillsNow,
++    specialistSkills: specialistSkillsNow,
+     store,
+     clock,
+     tokens,
+@@ -8014,6 +8041,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
+       catalog: skillCatalog,
+       specialists: () => registry.runnableSpecialists().map((d) => d.name),
+       tokens: (task) => skillTokensNow(task),
++      onFor: (projectId, specialist) =>
++        skillsOnFor(skillCatalog.last(projectId), projectId, specialist),
+       readForPrice: (projectId) => skillsReadForPrice(projectId),
+       library: skillLibrary,
+       timeZone: zoneNow,
+diff --git a/packages/runtime/src/daemon/plan-tasks.ts b/packages/runtime/src/daemon/plan-tasks.ts
+index ec368073..b2608ff1 100644
+--- a/packages/runtime/src/daemon/plan-tasks.ts
++++ b/packages/runtime/src/daemon/plan-tasks.ts
+@@ -3,6 +3,7 @@ import type { HumanRequestRow, ProjectRow, TaskRow } from "@forerunner/state";
+ import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+ import { PERSON_SPECIALIST } from "../session/person-questions.ts";
+ import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
++import { notOnForTaskLine, taskSkillsNow } from "../skills/plan.ts";
+ import { webAccessOf } from "../wiring/web-access.ts";
+ import type { CredentialRunsOn, HumanRequestView } from "./api-types.ts";
+ import { oversizedPlanNote, reviewMayWaitUnderRow } from "./oversize-words.ts";
+@@ -43,6 +44,13 @@ export interface PlanTasksDeps {
+    * and the start line's are one. Absent: no `estimate` (the card converts at the default rate).
+    */
+   chfPerUsd?: number;
++  /**
++   * skills-agents (SK-26, SK-32): the names of the skills on now for a specialist in the project
++   * (`RuntimeApp.skills.onFor`). A task's `skills` is what its run would get of these: the names
++   * the plan gave it that are on (`skillsNote` says which are not), or every one when the plan
++   * named none. Absent: no task says skills.
++   */
++  skillsOn?(projectId: string, specialist: string): readonly string[];
+   /**
+    * What a task of the plan is estimated to cost now, as the Start dialog prices the task the
+    * plan writes (`planEstimateUsdMicro` over the learned estimates; the leftovers of wave 7:
+@@ -63,7 +71,7 @@ export interface PlanTasksDeps {
+         | "budget_usd_micro"
+         | "actual_cost_usd_micro"
+       > &
+-        Partial<Pick<TaskRow, "outcome" | "acceptance_criteria">>,
++        Partial<Pick<TaskRow, "outcome" | "acceptance_criteria" | "skills" | "project_id">>,
+     ): number;
+   };
+ }
+@@ -73,6 +81,9 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
+ const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
+ const strings = (v: unknown): string[] =>
+   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
++/** SK-26: the skills a plan task names, as the plan reads them (one name alone is a list). */
++const plannedNames = (v: unknown): string[] | null =>
++  typeof v === "string" ? [v.trim()] : Array.isArray(v) ? strings(v).map((s) => s.trim()) : null;
+ 
+ /** The plan's tasks in the order the card lists them: each milestone's, then the loose ones. */
+ function planTasksOfCard(card: unknown): Record<string, unknown>[] | null {
+@@ -163,6 +174,10 @@ export async function planTaskViews(
+       // the row the plan writes (its outcome and criteria), so the two say one figure.
+       outcome: t.outcome,
+       acceptance_criteria: t.acceptanceCriteria,
++      // SK-26, SK-27: the listing of the skills the plan names for it (every one on when none),
++      // read from the card's project (without it the listing priced nothing: skills-agents).
++      skills: t.skills,
++      ...(row.project_id ? { project_id: row.project_id } : {}),
+     });
+   };
+   // D4: the note under a task larger than the project's session work budget (once per card).
+@@ -191,6 +206,8 @@ export async function planTaskViews(
+       actual_cost_usd_micro: 0,
+       outcome: t.outcome,
+       acceptance_criteria: t.acceptanceCriteria,
++      skills: t.skills,
++      ...(row.project_id ? { project_id: row.project_id } : {}),
+     });
+     if (whole < t.budgetUsdMicro) return null;
+     const chfMicro = usdToChfMicro(t.budgetUsdMicro, deps.workBudget.chfPerUsd);
+@@ -208,6 +225,14 @@ export async function planTaskViews(
+     // D4: said only when the task is larger than a session (absent otherwise, as from an
+     // older service).
+     const oversized = oversizedNote(estimateUsdMicro);
++    // SK-26, SK-32: the skills its run would get now (a task with no specialist named is the
++    // coder's, as the executor runs it); none said for the person's questions or a specialist
++    // this install does not have.
++    const runsAs = person ? null : (known ?? (named ? null : "coder"));
++    const skillsNow =
++      runsAs && row.project_id && deps.skillsOn
++        ? taskSkillsNow(plannedNames(t.skills), deps.skillsOn(row.project_id, runsAs))
++        : null;
+     out.push({
+       key: str(t.key),
+       title,
+@@ -243,6 +268,13 @@ export async function planTaskViews(
+           .filter((n): n is string => !!n)
+           .join(" ") || null,
+       ...(oversized ? { oversized } : {}),
++      // SK-26, SK-32: said only when there is something to say (absent otherwise, as from an
++      // older service): the skills its run would get, and the names the plan gave it that are
++      // not on for its specialist.
++      ...(skillsNow?.skills ? { skills: skillsNow.skills } : {}),
++      ...(skillsNow && runsAs && skillsNow.dropped.length > 0
++        ? { skillsNote: notOnForTaskLine(skillsNow.dropped, runsAs) }
++        : {}),
+     });
+   }
+   return onceForThePlan(out);
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index ff7c946b..5473af4c 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -45,6 +45,7 @@ import { createModelWatchRoutes } from "../models/watch-routes.ts";
+ import type { NotificationEventPayload } from "../notifications/emitter.ts";
+ import { createNotificationRoutes } from "../notifications/routes.ts";
+ import { providerCapabilities } from "../provider/types.ts";
++import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+ import { createSharedSecretRoutes } from "../secrets/routes.ts";
+ import { createRunnerUnlockRoutes } from "../secrets/runner-unlock-routes.ts";
+ import { applySharedGrantAnswer } from "../secrets/shared-grants.ts";
+@@ -92,6 +93,7 @@ import { startBudgetAt, startByOf } from "../session/triggers.ts";
+ import { NO_MODEL_CREDENTIAL } from "../setup/no-model.ts";
+ import { createPlanAllowanceRoutes } from "../setup/plan-allowance-routes.ts";
+ import { createSetupRoutes } from "../setup/routes.ts";
++import { taskSkillsNow } from "../skills/plan.ts";
+ import { createSkillsRoutes } from "../skills/routes.ts";
+ import { isLinkRefusal, isLinkRefusalCause, type LinkCheck } from "../sources/repository-use.ts";
+ import { createSourcesRoutes } from "../sources/routes.ts";
+@@ -1788,7 +1790,17 @@ export function createDaemonApp(
+     const t = await rt.store.task.mustGet(c.req.param("id"));
+     const views = await projectTaskViews(t.project_id);
+     const view = views.find((v) => v.id === t.id) ?? taskView(t, chf(), specialistLimit);
+-    return c.json(await taskDetail(rt.store, view, t, views, chf()));
++    const detail = await taskDetail(rt.store, view, t, views, chf());
++    // skills-agents (SK-32): the skills its next run would get, as the plan card said them (the
++    // project's skills read once if they were not since the daemon started; a task with no
++    // specialist is the coder's, as the executor runs it).
++    let skills: string[] | null = null;
++    if (t.project_id && !isPersonTask(t)) {
++      await rt.skills.readForPrice(t.project_id);
++      const runsAs = canonicalSpecialistName(t.specialist ?? "coder");
++      skills = taskSkillsNow(t.skills, rt.skills.onFor(t.project_id, runsAs)).skills;
++    }
++    return c.json({ ...detail, skills });
+   });
+ 
+   // ADR 0104: a screenshot the critic's review of the task kept ("Reviewed and tried"), for
+@@ -1952,7 +1964,16 @@ export function createDaemonApp(
+     const closed = closedProjectAnswer(project);
+     if (closed) return c.json(closed, 409);
+     const body = await parse(c, ProjectPlanBody);
+-    const applied = await applyProjectPlan(rt.store, project, body, { humanId: rt.human.id });
++    // skills-agents (SK-26, SK-27): a task's planned skills are kept within those on now for its
++    // specialist, as an approved plan card's are (the project's skills read once if need be).
++    await rt.skills.readForPrice(project.id);
++    const applied = await applyProjectPlan(
++      rt.store,
++      project,
++      body,
++      { humanId: rt.human.id },
++      { skillsOn: (specialist) => rt.skills.onFor(project.id, specialist) },
++    );
+     rt.events.emit("project", { id: project.id });
+     const view: PlanProjectView = {
+       milestones: applied.milestones.map(milestoneView),
+@@ -3295,6 +3316,9 @@ export function createDaemonApp(
+       const planTasks = await planTaskViews(row, {
+         has: (name) => rt.specialists(name) !== undefined,
+         forTask: (input) => chooseFor(input),
++        // skills-agents (SK-26, SK-32): each task's skills within those on for its specialist
++        // (the project's skills were read above, as for the price).
++        skillsOn: (projectId, specialist) => rt.skills.onFor(projectId, specialist),
+         // w8g-start-tail (W8g-sm2-rate): each figure in CHF at the rate the start line uses.
+         chfPerUsd: chf(),
+         // W15B-07: who reads web pages, as the credential chooser reads the registry entry.
+diff --git a/packages/runtime/src/session/executor.ts b/packages/runtime/src/session/executor.ts
+index a26afcde..e246f012 100644
+--- a/packages/runtime/src/session/executor.ts
++++ b/packages/runtime/src/session/executor.ts
+@@ -129,6 +129,7 @@ import {
+   skillNameOfClaim,
+   skillRefusalOf,
+   skillScriptsLine,
++  specialistLabel,
+   USE_SKILL_TOOL,
+ } from "../skills/index.ts";
+ import { pricingFor as tablePricingFor } from "../wiring/billing-ports.ts";
+@@ -541,6 +542,12 @@ export interface ExecutorSkillsPort {
+      * (W8j-sg-skillreadwait; ADR 0124 amendment "one read per run").
+      */
+     planned: string | null;
++    /**
++     * skills-agents (SK-26, SK-27): the skills the plan named for the task (`task.skills`): null
++     * or absent for every skill on for the agent, [] for none, a list for those names (one no
++     * longer on is left out with a line).
++     */
++    declared?: readonly string[] | null;
+   }): Promise<RunSkillsResult>;
+   book: RunSkillBook;
+   /**
+@@ -556,9 +563,12 @@ export interface ExecutorSkillsPort {
+   notHere?(names: readonly string[]): string;
+ }
+ 
+-/** A specialist in a person's words: "the tester", "the data analyst". */
++/**
++ * A specialist in a skills line, as the session log and the cards name it ("the writer" for
++ * writer-marketing; skills-agents W8j-skrv-labelcase: one form everywhere, `specialistLabel`).
++ */
+ function specialistWords(name: string): string {
+-  return `the ${name.replace(/[-_]+/g, " ").trim()}`;
++  return specialistLabel(name);
+ }
+ 
+ /**
+@@ -955,6 +965,7 @@ export class LoopTaskExecutor implements TaskExecutor {
+           agent: specialist,
+           agentLabel: specialistWords(specialist),
+           planned: null,
++          declared: task.skills ?? null,
+         })
+         .then((r) => r.skills.map((s) => s.name).filter(isSkillName))
+         .catch((): string[] => []);
+@@ -971,6 +982,8 @@ export class LoopTaskExecutor implements TaskExecutor {
+       agent: specialist,
+       agentLabel: specialistWords(specialist),
+       planned: planned !== specialist ? planned : null,
++      // SK-26, SK-27: the skills the plan named for the task; null for every one on.
++      declared: task.skills ?? null,
+     });
+     const bad = pick.badName ?? pick.skills.find((s) => !isSkillName(s.name))?.name ?? null;
+     if (bad !== null) return { skills: [], dropped: [], refused: skillNameRefusedLine(bad) };
+diff --git a/packages/runtime/src/session/intake.ts b/packages/runtime/src/session/intake.ts
+index 30b14130..ac1c95e7 100644
+--- a/packages/runtime/src/session/intake.ts
++++ b/packages/runtime/src/session/intake.ts
+@@ -81,6 +81,7 @@ import {
+ import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
+ import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+ import { SETUP_ASSISTANT_PATH } from "../setup/no-model.ts";
++import { planSkillsSection, type SpecialistSkills } from "../skills/plan.ts";
+ import { preloadSkills } from "../skills/preload.ts";
+ import type { SkillEntry } from "../skills/resolve.ts";
+ import {
+@@ -558,6 +559,13 @@ export interface IntakeDeps {
+    * as the call's prompt. Absent: none.
+    */
+   planningSkills?: (projectId: string) => Promise<readonly SkillEntry[]>;
++  /**
++   * skills-agents (SK-26, SK-27; ADR 0124's amendment of 2026-12-06): the skills on now for each
++   * specialist in the project, by name. The planning call's message lists them ("## Skills per
++   * specialist") so the plan can say which a task gets, and the approval stores only names still
++   * on for the task's specialist. Absent: no section, and a plan's lists are stored as planned.
++   */
++  specialistSkills?: (projectId: string) => Promise<readonly SpecialistSkills[]>;
+   driver: LoopAgentDriver;
+   /** Null when the install has no model credential: `propose` is then `unavailable`. */
+   provider: ModelProvider | null;
+@@ -2292,10 +2300,15 @@ export class IntakeService {
+         ask.size,
+         ask.planOnly ?? null,
+       );
++      // skills-agents (SK-26): each specialist's skills on in the project, by name, so the plan
++      // can say which a task gets; no section when no specialist has one.
++      const perSpecialist = planSkillsSection(
++        (await this.deps.specialistSkills?.(project.id).catch(() => [])) ?? [],
++      );
+       const messages: ChatMessage[] = [
+         {
+           role: "user",
+-          content: preload.section ? `${planMessage}\n\n${preload.section}` : planMessage,
++          content: [planMessage, perSpecialist, preload.section].filter((s) => s).join("\n\n"),
+         },
+       ];
+       for (let call = 1; ; call++) {
+@@ -2927,8 +2940,25 @@ export class IntakeService {
+     const { store, clock } = this.deps;
+     const author = { humanId: this.deps.human.id, agentId: this.deps.agent.id };
+     const named = keyedTasks(proposal.plan);
++    // SK-26, SK-27: a task's planned skills are stored as the skills on now for its specialist
++    // allow (the plan card dropped the others when it was shown; one switched off since is
++    // dropped here).
++    const on = this.deps.specialistSkills
++      ? new Map(
++          (await this.deps.specialistSkills(project.id).catch(() => [])).map((l) => [
++            l.specialist,
++            l.skills,
++          ]),
++        )
++      : null;
+     const applied = await store.transaction(async (tx) => {
+-      const plan = await applyProjectPlan(tx, project, proposal.plan, author);
++      const plan = await applyProjectPlan(
++        tx,
++        project,
++        proposal.plan,
++        author,
++        on ? { skillsOn: (specialist) => on.get(specialist) ?? [] } : {},
++      );
+       const items = proposal.firstSession.items.map((item) => {
+         const t = named.get(item.key) as PlanTaskNamed;
+         const taskId = plan.keyed[item.key] as string;
+diff --git a/packages/runtime/src/session/project-plan.ts b/packages/runtime/src/session/project-plan.ts
+index 6c54a44e..ab39cdc4 100644
+--- a/packages/runtime/src/session/project-plan.ts
++++ b/packages/runtime/src/session/project-plan.ts
+@@ -4,6 +4,7 @@ import { z } from "zod";
+ import { SIGNOFF_SPECIALISTS } from "../loop/verification.ts";
+ import { DEFAULT_TASK_PRIORITY, PRIORITY_VALUES, TaskPrioritySchema } from "../priority.ts";
+ import { canonicalSpecialistName } from "../registry/specialist-names.ts";
++import { plannedSkills } from "../skills/plan.ts";
+ import { FULL_REVIEW_TIER } from "./sandbox-gate.ts";
+ 
+ /**
+@@ -137,6 +138,18 @@ export const PlanTask = z.object({
+   budgetUsdMicro: z.number().int().nonnegative().default(0),
+   specialist: z.string().min(1).max(80).optional(),
+   status: z.enum(["draft", "ready"]).default("ready"),
++  /**
++   * skills-agents (SK-26): which of its specialist's skills on in the project the task gets.
++   * Absent or null: every one; []: none; a list: those names (a name not on for the specialist is
++   * dropped, `skills/plan.ts`). One name alone is read as a list of one.
++   */
++  skills: z
++    .preprocess(
++      (v) => (typeof v === "string" ? [v] : v),
++      z.array(z.string().trim().min(1).max(80)).max(50),
++    )
++    .nullable()
++    .optional(),
+ });
+ export type PlanTask = z.infer<typeof PlanTask>;
+ 
+@@ -200,6 +213,8 @@ export interface ShapedTask {
+   budgetUsdMicro: number;
+   specialist: string | null;
+   status: "draft" | "ready";
++  /** SK-26: the skills the plan named for the task; null for every skill on for its specialist. */
++  skills: string[] | null;
+ }
+ 
+ export interface ShapedMilestone {
+@@ -282,6 +297,7 @@ function shapeRows(
+     // Stored as the registry names it: the PM's "ops" is `ops-deploy` (U-014).
+     specialist: t.specialist ? canonicalSpecialistName(t.specialist) : null,
+     status: t.status,
++    skills: t.skills ? [...new Set(t.skills)] : null,
+   });
+   if (!project.small_project_mode) {
+     return {
+@@ -469,6 +485,14 @@ export async function applyProjectPlan(
+   project: ProjectRow,
+   input: ProjectPlanInput,
+   author: PlanAuthor,
++  opts: {
++    /**
++     * skills-agents (SK-26, SK-27): the names of the skills on now for a specialist in the project
++     * (a task with no specialist runs as the coder). A task's planned list keeps only these, so
++     * what is stored is what its run may get; absent, the list is stored as planned.
++     */
++    skillsOn?: (specialist: string) => readonly string[];
++  } = {},
+ ): Promise<AppliedPlan> {
+   const plan = parsePlan(input);
+   const shaped = shapeParsed(plan, project);
+@@ -576,6 +600,9 @@ export async function applyProjectPlan(
+         actual_cost_usd_micro: 0,
+         attempt: 0,
+         specialist: task.specialist,
++        skills: opts.skillsOn
++          ? plannedSkills(task.skills, opts.skillsOn(task.specialist ?? "coder")).skills
++          : task.skills,
+         reason: plan.reason,
+         ...authorColumns,
+       });
+diff --git a/packages/runtime/src/skills/index.ts b/packages/runtime/src/skills/index.ts
+index caf24dd6..a45f88dc 100644
+--- a/packages/runtime/src/skills/index.ts
++++ b/packages/runtime/src/skills/index.ts
+@@ -12,6 +12,7 @@ export { inOtherRunsCopy, runCopyKey } from "./copy-path.ts";
+ export * from "./fetch.ts";
+ export * from "./find-words.ts";
+ export * from "./name.ts";
++export * from "./plan.ts";
+ export * from "./preload.ts";
+ export * from "./record.ts";
+ export * from "./repo.ts";
+diff --git a/packages/runtime/src/skills/plan.ts b/packages/runtime/src/skills/plan.ts
+new file mode 100644
+index 00000000..258c2de9
+--- /dev/null
++++ b/packages/runtime/src/skills/plan.ts
+@@ -0,0 +1,98 @@
++/**
++ * skills-agents (SK-26, SK-27, SK-32; ADR 0124's amendment of 2026-12-06): the project manager
++ * names which of a specialist's skills each task gets.
++ *
++ * The planning call's message carries one section listing, per specialist, the skills switched on
++ * for it in the project (names only: a skill's description is its author's text and stays out of
++ * the planner's message). The plan's task says `skills`: absent or null for every skill on its
++ * specialist's line, [] for none, a list for those names. A name that is not on for the task's
++ * specialist is dropped: on the plan card (with one sentence), again at approval (what is stored
++ * is clean), and again when the run starts (a skill switched off since).
++ */
++import { specialistLabel } from "./uses.ts";
++
++/** The section's heading, as the model reads it. */
++export const PLAN_SKILLS_HEADING = "## Skills per specialist";
++
++/** The section's rule, exactly as the model receives it (asserted in tests). */
++export const PLAN_SKILLS_RULE =
++  'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.';
++
++/** One specialist's skills on in a project, by name. */
++export interface SpecialistSkills {
++  /** The registry's name ("writer-marketing"). */
++  specialist: string;
++  /** The names of the skills on for it, sorted. */
++  skills: readonly string[];
++}
++
++/**
++ * The planning message's section: one line per specialist with a skill on, the specialists and
++ * their skills sorted by name; "" when no specialist has one (the message is then as before).
++ */
++export function planSkillsSection(lines: readonly SpecialistSkills[]): string {
++  const shown = lines
++    .filter((l) => l.skills.length > 0)
++    .map((l) => ({ specialist: l.specialist, skills: [...new Set(l.skills)].sort() }))
++    .sort((a, b) => a.specialist.localeCompare(b.specialist));
++  if (shown.length === 0) return "";
++  return [
++    PLAN_SKILLS_HEADING,
++    PLAN_SKILLS_RULE,
++    ...shown.map((l) => `- ${l.specialist}: ${l.skills.join(", ")}`),
++  ].join("\n");
++}
++
++/**
++ * What a planned task gets of what its specialist has on: `named` null keeps null (every skill
++ * on); a list keeps the names on, in the plan's order, once each; the others are `dropped`.
++ */
++export function plannedSkills(
++  named: readonly string[] | null | undefined,
++  on: readonly string[],
++): { skills: string[] | null; dropped: string[] } {
++  if (named === null || named === undefined) return { skills: null, dropped: [] };
++  const onSet = new Set(on);
++  const skills: string[] = [];
++  const dropped: string[] = [];
++  for (const name of new Set(named)) (onSet.has(name) ? skills : dropped).push(name);
++  return { skills, dropped };
++}
++
++/**
++ * SK-32: a task's skills as the plan card and the task drawer say them, from `on` (the skills on
++ * now for its specialist): the names the plan gave it that are on, or every one when it named
++ * none, sorted as its brief lists them; null when it named none and none is on (no line).
++ * `dropped`: the names it gave that are not on.
++ */
++export function taskSkillsNow(
++  named: readonly string[] | null | undefined,
++  on: readonly string[],
++): { skills: string[] | null; dropped: string[] } {
++  const { skills, dropped } = plannedSkills(named, on);
++  const shown = skills ?? (on.length > 0 ? [...new Set(on)] : null);
++  return { skills: shown ? [...shown].sort((a, b) => a.localeCompare(b)) : null, dropped };
++}
++
++function joinNames(names: readonly string[]): string {
++  if (names.length <= 1) return names[0] ?? "";
++  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
++}
++
++/**
++ * The plan card's sentence for the names the plan gave a task that are not on for its
++ * specialist: "pdf is not switched on for the writer in this project, so this task goes without
++ * it."
++ */
++export function notOnForTaskLine(dropped: readonly string[], specialist: string): string {
++  const many = dropped.length > 1;
++  return `${joinNames(dropped)} ${many ? "are" : "is"} not switched on for ${specialistLabel(specialist)} in this project, so this task goes without ${many ? "them" : "it"}.`;
++}
++
++/**
++ * The session log's line for a skill the plan named that is no longer on for the specialist
++ * when the run starts: "pdf is not switched on for the writer now, so this run goes without it."
++ */
++export function notOnNowLine(name: string, agentLabel: string): string {
++  return `${name} is not switched on for ${agentLabel} now, so this run goes without it.`;
++}
+diff --git a/packages/runtime/src/skills/resolve.ts b/packages/runtime/src/skills/resolve.ts
+index a43e9907..b0978d33 100644
+--- a/packages/runtime/src/skills/resolve.ts
++++ b/packages/runtime/src/skills/resolve.ts
+@@ -1,4 +1,5 @@
+ import { isSkillName } from "./name.ts";
++import { notOnNowLine } from "./plan.ts";
+ import type { RepoSkills, RepoSkillsProject, RepoSkillsView } from "./repo.ts";
+ import { readSkill, secretLeftOutLine } from "./skill.ts";
+ import { repoSkillChoice, rowUses, type SkillUse, usedInProject, usesCover } from "./uses.ts";
+@@ -389,6 +390,11 @@ export function resolveRunSkills(
+     /** The agent's words in a drop line ("the tester"). */
+     agentLabel: string;
+     declared: readonly string[] | null;
++    /**
++     * skills-agents (SK-26): the line for a declared name not on for the agent; absent, the
++     * ladder's ("pdf is not switched on for the coder, which this task now goes to.").
++     */
++    dropLine?: (name: string) => string;
+   },
+ ): RunSkillsResult {
+   const dropped: { name: string; line: string }[] = [];
+@@ -449,7 +455,9 @@ export function resolveRunSkills(
+       if (!byName.has(name)) {
+         dropped.push({
+           name,
+-          line: `${name} is not switched on for ${input.agentLabel}, which this task now goes to.`,
++          line:
++            input.dropLine?.(name) ??
++            `${name} is not switched on for ${input.agentLabel}, which this task now goes to.`,
+         });
+       }
+     }
+@@ -481,22 +489,32 @@ export function resolveRunSkillsFor(
+     agentLabel: string;
+     /** The specialist the task was planned for, when another one now runs it; else null. */
+     planned: string | null;
++    /**
++     * skills-agents (SK-26, SK-27): the skills the plan named for the task (`task.skills`): null
++     * or absent for every skill on, [] for none, a list for those names.
++     */
++    declared?: readonly string[] | null;
+   },
+ ): RunSkillsResult {
+-  const declared =
+-    input.planned !== null && input.planned !== input.agent
+-      ? resolveRunSkills(entries, {
+-          projectId: input.projectId,
+-          agent: input.planned,
+-          agentLabel: input.planned,
+-          declared: null,
+-        }).skills.map((s) => s.name)
+-      : null;
++  const ladder = input.planned !== null && input.planned !== input.agent;
++  const named = input.declared ?? null;
++  const declared = ladder
++    ? (named ??
++      resolveRunSkills(entries, {
++        projectId: input.projectId,
++        agent: input.planned as string,
++        agentLabel: input.planned as string,
++        declared: null,
++      }).skills.map((s) => s.name))
++    : named;
+   return resolveRunSkills(entries, {
+     projectId: input.projectId,
+     agent: input.agent,
+     agentLabel: input.agentLabel,
+     declared,
++    // A name the plan gave the task that is no longer on for its own specialist: switched off
++    // (or Use in changed) after the plan was approved.
++    ...(ladder ? {} : { dropLine: (name: string) => notOnNowLine(name, input.agentLabel) }),
+   });
+ }
+ 
+@@ -527,3 +545,25 @@ function storedLeftOut(config: Record<string, unknown>): { path: string; why: "w
+     .filter((p): p is string => typeof p === "string")
+     .map((path) => ({ path, why: "windows" as const }));
+ }
++
++/**
++ * skills-agents (SK-26, SK-32): the names of the skills on now for an agent in a project, what a
++ * run of it may get when its task names none; the plan's lists are kept within these.
++ */
++export function skillsOnFor(
++  entries: readonly SkillEntry[],
++  projectId: string,
++  agent: string,
++): string[] {
++  const names = entries
++    .filter(
++      (e) =>
++        e.problem === null &&
++        e.folder !== null &&
++        e.enabled &&
++        isSkillName(e.name) &&
++        usesCover(e.uses, projectId, agent),
++    )
++    .map((e) => e.name);
++  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
++}
+diff --git a/packages/runtime/test/plan-skills-composed.test.ts b/packages/runtime/test/plan-skills-composed.test.ts
+new file mode 100644
+index 00000000..c89671b6
+--- /dev/null
++++ b/packages/runtime/test/plan-skills-composed.test.ts
+@@ -0,0 +1,337 @@
++import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { MemoryGitHost } from "@forerunner/capabilities";
++import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import type { TaskRow } from "@forerunner/state";
++import { MemoryVault } from "@forerunner/vault";
++import { afterAll, describe, expect, it } from "vitest";
++import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
++import type { RunEvent } from "../src/agent/loop.ts";
++import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
++import { createDaemonApp } from "../src/daemon/server.ts";
++import { SessionBudget } from "../src/enforcement/budget.ts";
++import { planItemFor } from "../src/session/executor.ts";
++import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
++
++/**
++ * skills-agents (SK-26, SK-27, SK-32; ADR 0124's amendment of 2026-12-06): what a task keeps of
++ * the skills the plan named for it, across a restart, and what that changes. The whole runtime
++ * is composed as `fr daemon` composes it, over an on-disk store, twice; project P is linked to a
++ * folder whose .claude/skills holds release-notes and check-links (on for the writer) and pdf
++ * (on for the coder). A plan written through POST /projects/:id/plan keeps each list as written
++ * once a name not on for the task's specialist is left out; a task a person or chat writes has
++ * none (every skill on for its specialist); the task drawer says the list; the plan card's
++ * figure prices it; and a run whose planned skill was switched off since leaves it out with a
++ * line in its log.
++ */
++const REGISTRY = join(process.cwd(), "evals", "registry");
++const homes: string[] = [];
++afterAll(() => removeHomes(homes));
++
++function skillFolder(root: string, name: string, description: string): void {
++  const dir = join(root, ".claude", "skills", name);
++  mkdirSync(dir, { recursive: true });
++  writeFileSync(
++    join(dir, "SKILL.md"),
++    `---\nname: ${name}\ndescription: ${description}\n---\nBody of ${name}.\n`,
++  );
++}
++
++const REPO_SKILLS = {
++  "release-notes": { enabled: true, agents: ["writer-marketing"] },
++  "check-links": { enabled: true, agents: ["writer-marketing"] },
++  pdf: { enabled: true, agents: ["coder"] },
++};
++
++describe("skills-agents, SK-27: a task keeps the skills the plan named, across a restart", () => {
++  const home = mkdtempSync(join(tmpdir(), "fr-plan-skills-"));
++  homes.push(home);
++  const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
++  mkdirSync(dirs.config, { recursive: true });
++  const folder = join(home, "club-site");
++  skillFolder(folder, "release-notes", "Write the release notes.");
++  skillFolder(folder, "check-links", "Open every link once.");
++  skillFolder(folder, "pdf", "Read and fill PDF forms.");
++
++  const compose = async (at: string, script: ConstructorParameters<typeof ScriptedProvider>[0]) => {
++    const clock = new SimulatedClock(at);
++    const provider = new ScriptedProvider(script, clock);
++    const rt: RuntimeApp = await composeRuntime({
++      env: { FORERUNNER_HOME: home, FORERUNNER_PLAN_USD_MONTHLY: "100" },
++      dirs,
++      config: null,
++      clock,
++      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++      vault: new MemoryVault(),
++      provider,
++      gitHost: new MemoryGitHost("alice"),
++      registryDir: REGISTRY,
++      identity: { humanName: "Ada", timezone: "Europe/Zurich", agentName: "Alice" },
++      appVersion: "1.0.0",
++      sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
++      startServices: false,
++    });
++    const { app, token } = createDaemonApp(rt);
++    const call = async (method: string, path: string, body?: unknown) => {
++      const res = await app.request(path, {
++        method,
++        headers: {
++          authorization: `Bearer ${token}`,
++          ...(body !== undefined ? { "content-type": "application/json" } : {}),
++        },
++        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
++      });
++      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
++    };
++    const close = async () => {
++      await settleSessions(rt);
++      await rt.close();
++    };
++    return { rt, clock, provider, call, close };
++  };
++
++  const ids: Record<string, string> = {};
++  let projectId = "";
++
++  it("stored at the plan as written (null, [] and lists) once a name not on is left out; a person's and chat's task none; the drawer and the plan card's figure follow it", async () => {
++    const first = await compose("2026-12-06T09:00:00Z", [{ text: "Done." }]);
++    try {
++      const { rt, call } = first;
++      const project = await rt.store.project.insert({
++        name: "Club site",
++        goal: "g",
++        repos: [folder],
++        settings: { repo_skills: REPO_SKILLS },
++      });
++      projectId = project.id;
++      const task = (key: string, title: string, specialist: string, skills?: unknown) => ({
++        key,
++        title,
++        outcome: `${title} is done`,
++        acceptanceCriteria: [`${title} is done`],
++        specialist,
++        ...(skills !== undefined ? { skills } : {}),
++      });
++      const planned = await call("POST", `/projects/${project.id}/plan`, {
++        tasks: [
++          // pdf is the coder's: left out of the writer's task.
++          task("notes", "Write the release notes", "writer-marketing", ["release-notes", "pdf"]),
++          task("links", "Check every link", "writer-marketing"),
++          task("page", "Build the page", "coder", []),
++          // One name alone is a list of one.
++          task("form", "Fill the club form", "coder", "pdf"),
++          task("summary", "Write the summary", "writer-marketing", [
++            "check-links",
++            "release-notes",
++          ]),
++        ],
++      });
++      expect(planned.status).toBe(201);
++      const rows = await rt.store.task.forProject(project.id, {}, { limit: 20 });
++      const byTitle = (title: string) => rows.find((r) => r.title === title) as TaskRow;
++      ids.notes = byTitle("Write the release notes").id;
++      ids.links = byTitle("Check every link").id;
++      ids.page = byTitle("Build the page").id;
++      ids.form = byTitle("Fill the club form").id;
++      ids.summary = byTitle("Write the summary").id;
++      expect(rows.map((r) => [r.title, r.skills])).toEqual(
++        expect.arrayContaining([
++          ["Write the release notes", ["release-notes"]],
++          ["Check every link", null],
++          ["Build the page", []],
++          ["Fill the club form", ["pdf"]],
++          ["Write the summary", ["check-links", "release-notes"]],
++        ]),
++      );
++
++      // A task the person writes (New task) has none of its own: every skill on for its
++      // specialist.
++      const added = await call("POST", `/projects/${project.id}/tasks`, {
++        title: "Write the newsletter",
++        outcome: "The newsletter is written",
++        specialist: "writer-marketing",
++      });
++      expect(added.status).toBe(201);
++      // One chat writes: the same.
++      if (!rt.conversation) throw new Error("no conversation agent");
++      const turn = {
++        humanId: rt.human.id,
++        agentId: rt.agent.id,
++        activeProjectId: project.id,
++        sessionId: await rt.conversation.conversationSessionId(rt.agent.id, null),
++        source: "text" as const,
++        wordsUsed: "add a task to write the club's welcome page",
++      };
++      const chatAdded = await rt.commands.execute(
++        {
++          name: "task.create",
++          params: {
++            title: "Write the welcome page",
++            outcome: "The welcome page is written",
++            specialist: "writer-marketing",
++            project: project.id,
++          },
++        },
++        turn,
++      );
++      expect(chatAdded.status).not.toBe("refused");
++      const all = await rt.store.task.forProject(project.id, {}, { limit: 20 });
++      const newsletter = all.find((r) => r.title === "Write the newsletter") as TaskRow;
++      const welcome = all.find((r) => r.title === "Write the welcome page") as TaskRow;
++      expect(newsletter.skills).toBeNull();
++      expect(welcome?.skills).toBeNull();
++      ids.newsletter = newsletter.id;
++
++      // The task drawer says what its run would get.
++      expect((await call("GET", `/tasks/${ids.notes}`)).body.skills).toEqual(["release-notes"]);
++      expect((await call("GET", `/tasks/${ids.links}`)).body.skills).toEqual([
++        "check-links",
++        "release-notes",
++      ]);
++      expect((await call("GET", `/tasks/${ids.page}`)).body.skills).toEqual([]);
++      expect((await call("GET", `/tasks/${ids.newsletter}`)).body.skills).toEqual([
++        "check-links",
++        "release-notes",
++      ]);
++
++      // The plan card's figure prices the skills each task gets: the same writer's task costs
++      // most with every skill, less with one, least with none.
++      const plan = ["all", "one", "none"].map((key) => ({
++        key,
++        title: "Write the release notes",
++        outcome: "CHANGELOG.md has the release notes",
++        acceptanceCriteria: ["CHANGELOG.md names each merged change"],
++        specialist: "writer-marketing",
++        ...(key === "one" ? { skills: ["release-notes"] } : key === "none" ? { skills: [] } : {}),
++      }));
++      await rt.store.humanRequest.insert({
++        human_id: rt.human.id,
++        project_id: project.id,
++        kind: "approval",
++        why: "The plan for Club site",
++        steps: [],
++        options: ["Approve and start", "Approve only", "Change it"],
++        blocking: true,
++        risk: "low",
++        change_card: {
++          key: `intake:${project.id}`,
++          applied_at: null,
++          proposal: {
++            plan: { tasks: plan },
++            firstSession: {
++              items: plan.map((t) => ({ key: t.key, estimateUsdMicro: 100_000 })),
++            },
++          },
++        } as never,
++      });
++      const inbox = await call("GET", "/inbox");
++      const card = (inbox.body.requests as { planTasks?: unknown }[]).find((r) => r.planTasks);
++      if (!card) throw new Error("no plan card");
++      const figures = Object.fromEntries(
++        (card.planTasks as { key: string; estimateUsdMicro: number; skills?: string[] }[]).map(
++          (t) => [t.key, [t.estimateUsdMicro, t.skills ?? null]],
++        ),
++      );
++      expect(figures.all?.[1]).toEqual(["check-links", "release-notes"]);
++      expect(figures.one?.[1]).toEqual(["release-notes"]);
++      expect(figures.none?.[1]).toEqual([]);
++      const [all3, one, none] = [figures.all?.[0], figures.one?.[0], figures.none?.[0]] as number[];
++      expect(all3).toBeGreaterThan(one as number);
++      expect(one).toBeGreaterThan(none as number);
++      // The difference is the listing's price, as the runner books it.
++      const tokens = (skills: string[] | null) =>
++        rt.skills.tokens({ project_id: project.id, specialist: "writer-marketing", skills });
++      expect(tokens(null)).toBeGreaterThan(tokens(["release-notes"]));
++      expect(tokens(["release-notes"])).toBeGreaterThan(tokens([]));
++    } finally {
++      await first.close();
++    }
++  }, 120_000);
++
++  it("read back after the daemon starts again: the same lists, the drawer says the same; a planned skill switched off since is left out of the run with a line in its log", async () => {
++    const second = await compose("2026-12-06T10:00:00Z", [{ text: "Done. Lesson: none." }]);
++    try {
++      const { rt, clock, provider, call } = second;
++      const read = async (key: string) => (await rt.store.task.mustGet(ids[key] as string)).skills;
++      expect(await read("notes")).toEqual(["release-notes"]);
++      expect(await read("links")).toBeNull();
++      expect(await read("page")).toEqual([]);
++      expect(await read("form")).toEqual(["pdf"]);
++      expect(await read("summary")).toEqual(["check-links", "release-notes"]);
++      expect(await read("newsletter")).toBeNull();
++      // The drawer, from the project's skills read once since this start.
++      expect((await call("GET", `/tasks/${ids.notes}`)).body.skills).toEqual(["release-notes"]);
++      expect((await call("GET", `/tasks/${ids.form}`)).body.skills).toEqual(["pdf"]);
++      expect((await call("GET", `/tasks/${ids.links}`)).body.skills).toEqual([
++        "check-links",
++        "release-notes",
++      ]);
++
++      // check-links switched off after the plan was approved (the panel's switch).
++      const off = await call(
++        "POST",
++        `/skills/${encodeURIComponent(`repo:${projectId}:check-links`)}/toggle`,
++        {
++          enabled: false,
++        },
++      );
++      expect(off.status).toBe(200);
++      expect((await call("GET", `/tasks/${ids.summary}`)).body.skills).toEqual(["release-notes"]);
++
++      // The summary's run: release-notes only, and the log says why check-links is not there.
++      const warnings: string[] = [];
++      rt.events.on("run", (e: { taskId: string; ev: RunEvent }) => {
++        if (e.taskId === ids.summary && e.ev.type === "warning") warnings.push(e.ev.message);
++      });
++      const task = await rt.store.task.mustGet(ids.summary as string);
++      const session = await rt.store.session.insert({
++        agent_id: rt.agent.id,
++        project_id: projectId,
++        trigger: "manual",
++        status: "running",
++        runner: "pc",
++      });
++      const grant = await rt.sessionGrant(projectId);
++      const token = rt.tokens.issue({
++        runId: `run-session-${task.id}`,
++        sessionId: session.id,
++        agentId: rt.agent.id,
++        ownerHumanId: rt.human.id,
++        projectId,
++        allowedTools: [...rt.toolsForRun().names(), ...claudeCodeToolNames()],
++        allowedPaths: grant?.allowedPaths ?? [],
++        allowedDomains: [],
++        grantedSecrets: [],
++        allowedSkills: grant?.allowedSkills ?? [],
++        budgetUsdMicro: 2_000_000,
++        depth: 0,
++        maxDepth: 2,
++        autonomy: 3,
++        planApproved: true,
++        expiresAt: new Date(clock.now() + 60_000).toISOString(),
++      });
++      await rt.executor.execute({
++        task,
++        session,
++        token,
++        budget: new SessionBudget({
++          sessionId: session.id,
++          budgetUsdMicro: 2_000_000,
++          stepCap: 50,
++          deadlineMs: clock.now() + 60_000,
++          reserveShare: 0,
++        }),
++        item: planItemFor(task, "writer-marketing"),
++        signal: new AbortController().signal,
++      });
++      const brief = JSON.stringify(provider.calls[0]?.messages ?? []);
++      expect(brief).toContain("- release-notes: Write the release notes.");
++      expect(brief).not.toContain("- check-links:");
++      expect(warnings).toContain(
++        "check-links is not switched on for the writer now, so this run goes without it.",
++      );
++    } finally {
++      await second.close();
++    }
++  }, 120_000);
++});
+diff --git a/packages/runtime/test/plan-skills.test.ts b/packages/runtime/test/plan-skills.test.ts
+new file mode 100644
+index 00000000..0c40512c
+--- /dev/null
++++ b/packages/runtime/test/plan-skills.test.ts
+@@ -0,0 +1,188 @@
++import { describe, expect, it } from "vitest";
++import { PlanTask, shapeProjectPlan } from "../src/session/project-plan.ts";
++import {
++  notOnForTaskLine,
++  notOnNowLine,
++  PLAN_SKILLS_RULE,
++  plannedSkills,
++  planSkillsSection,
++  resolveRunSkillsFor,
++  type SkillEntry,
++  skillsOnFor,
++  taskSkillsNow,
++} from "../src/skills/index.ts";
++
++function entry(over: Partial<SkillEntry> & { name: string }): SkillEntry {
++  return {
++    key: `repo:p1:${over.name}`,
++    description: `${over.name} skill`,
++    version: "abc1234",
++    origin: "repository",
++    projectId: "p1",
++    enabled: true,
++    uses: [{ project: "p1", agents: "all" }],
++    folder: "/x",
++    files: ["SKILL.md"],
++    problem: null,
++    note: null,
++    source: null,
++    ...over,
++  };
++}
++
++/**
++ * skills-agents (SK-26, SK-27, SK-32; ADR 0124's amendment of 2026-12-06): the project manager
++ * names which of a specialist's skills each task gets. The planning message's section and the
++ * sentences are model-facing and person-facing text: asserted exactly.
++ */
++describe("skills-agents, SK-26: the plan names each task's skills", () => {
++  it("the planning message's section lists each specialist's skills, sorted; none when no specialist has one", () => {
++    expect(
++      planSkillsSection([
++        { specialist: "writer-marketing", skills: ["release-notes", "brand-voice"] },
++        { specialist: "tester", skills: [] },
++        { specialist: "coder", skills: ["pdf", "pdf"] },
++      ]),
++    ).toBe(
++      [
++        "## Skills per specialist",
++        'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.',
++        "- coder: pdf",
++        "- writer-marketing: brand-voice, release-notes",
++      ].join("\n"),
++    );
++    expect(PLAN_SKILLS_RULE).toBe(
++      'These specialists have skills switched on in this project. For each task, name the ones it needs in "skills", from its specialist\'s line only. Leave "skills" out to give the task every skill on its specialist\'s line, or write "skills": [] for none.',
++    );
++    expect(planSkillsSection([{ specialist: "coder", skills: [] }])).toBe("");
++    expect(planSkillsSection([])).toBe("");
++  });
++
++  it("a plan task's skills: absent, null, [] and a list are read as written; one name is a list of one", () => {
++    const base = { title: "Write the notes", outcome: "NOTES.md" };
++    expect(PlanTask.parse(base).skills).toBeUndefined();
++    expect(PlanTask.parse({ ...base, skills: null }).skills).toBeNull();
++    expect(PlanTask.parse({ ...base, skills: [] }).skills).toEqual([]);
++    expect(PlanTask.parse({ ...base, skills: ["release-notes"] }).skills).toEqual([
++      "release-notes",
++    ]);
++    expect(PlanTask.parse({ ...base, skills: "release-notes" }).skills).toEqual(["release-notes"]);
++    expect(PlanTask.safeParse({ ...base, skills: [""] }).success).toBe(false);
++    const shaped = shapeProjectPlan(
++      {
++        milestones: [],
++        tasks: [
++          { key: "a", title: "Task A", outcome: "Out A", skills: ["pdf", "pdf", "release-notes"] },
++          { key: "b", title: "Task B", outcome: "Out B", skills: [] },
++          { key: "c", title: "Task C", outcome: "Out C" },
++        ],
++      },
++      { name: "P", small_project_mode: false },
++    );
++    expect(shaped.unassigned.map((t) => t.skills)).toEqual([["pdf", "release-notes"], [], null]);
++  });
++
++  it("the drop rule: names not on for the specialist are dropped; null stays every one", () => {
++    expect(plannedSkills(null, ["release-notes"])).toEqual({ skills: null, dropped: [] });
++    expect(plannedSkills(undefined, ["release-notes"])).toEqual({ skills: null, dropped: [] });
++    expect(plannedSkills([], ["release-notes"])).toEqual({ skills: [], dropped: [] });
++    expect(plannedSkills(["pdf", "release-notes", "pdf"], ["release-notes"])).toEqual({
++      skills: ["release-notes"],
++      dropped: ["pdf"],
++    });
++  });
++
++  it("the card's and the drawer's skills: the plan's names that are on, every one when it named none, nothing when none is on", () => {
++    expect(taskSkillsNow(["pdf", "release-notes"], ["release-notes"])).toEqual({
++      skills: ["release-notes"],
++      dropped: ["pdf"],
++    });
++    expect(taskSkillsNow(null, ["release-notes", "brand-voice"])).toEqual({
++      skills: ["brand-voice", "release-notes"],
++      dropped: [],
++    });
++    expect(taskSkillsNow([], ["release-notes"])).toEqual({ skills: [], dropped: [] });
++    expect(taskSkillsNow(null, [])).toEqual({ skills: null, dropped: [] });
++  });
++
++  it("the sentences, exactly", () => {
++    expect(notOnForTaskLine(["pdf"], "writer-marketing")).toBe(
++      "pdf is not switched on for the writer in this project, so this task goes without it.",
++    );
++    expect(notOnForTaskLine(["pdf", "xlsx", "docx"], "coder")).toBe(
++      "pdf, xlsx and docx are not switched on for the coder in this project, so this task goes without them.",
++    );
++    expect(notOnNowLine("pdf", "the writer")).toBe(
++      "pdf is not switched on for the writer now, so this run goes without it.",
++    );
++  });
++});
++
++describe("skills-agents, SK-27: a run gets the skills its task names, never one that is off", () => {
++  const entries = [
++    entry({ name: "release-notes", uses: [{ project: "p1", agents: ["writer-marketing"] }] }),
++    entry({ name: "brand-voice", uses: [{ project: "p1", agents: ["writer-marketing"] }] }),
++    entry({ name: "pdf", uses: [{ project: "p1", agents: ["coder"] }] }),
++    entry({ name: "draft", enabled: false }),
++  ];
++  const run = (declared: readonly string[] | null | undefined) =>
++    resolveRunSkillsFor(entries, {
++      projectId: "p1",
++      agent: "writer-marketing",
++      agentLabel: "the writer",
++      planned: null,
++      ...(declared !== undefined ? { declared } : {}),
++    });
++
++  it("null or absent: every skill on for the specialist; []: none; a list: those names", () => {
++    expect(run(undefined).skills.map((s) => s.name)).toEqual(["brand-voice", "release-notes"]);
++    expect(run(null).skills.map((s) => s.name)).toEqual(["brand-voice", "release-notes"]);
++    expect(run([]).skills).toEqual([]);
++    expect(run(["release-notes"]).skills.map((s) => s.name)).toEqual(["release-notes"]);
++    expect(run(["release-notes"]).dropped).toEqual([]);
++  });
++
++  it("a name switched off since the plan (or never on for the specialist) is left out with a log line", () => {
++    const r = run(["release-notes", "pdf", "draft"]);
++    expect(r.skills.map((s) => s.name)).toEqual(["release-notes"]);
++    expect(r.dropped).toEqual([
++      {
++        name: "pdf",
++        line: "pdf is not switched on for the writer now, so this run goes without it.",
++      },
++      {
++        name: "draft",
++        line: "draft is not switched on for the writer now, so this run goes without it.",
++      },
++    ]);
++  });
++
++  it("a task that now goes to another specialist keeps its planned names, within what that one has on", () => {
++    const r = resolveRunSkillsFor(entries, {
++      projectId: "p1",
++      agent: "coder",
++      agentLabel: "the coder",
++      planned: "writer-marketing",
++      declared: ["release-notes"],
++    });
++    expect(r.skills).toEqual([]);
++    expect(r.dropped).toEqual([
++      {
++        name: "release-notes",
++        line: "release-notes is not switched on for the coder, which this task now goes to.",
++      },
++    ]);
++  });
++
++  it("the skills on for a specialist: usable, switched on, Use in covering it, by name", () => {
++    expect(skillsOnFor(entries, "p1", "writer-marketing")).toEqual([
++      "brand-voice",
++      "release-notes",
++    ]);
++    expect(skillsOnFor(entries, "p1", "coder")).toEqual(["pdf"]);
++    expect(skillsOnFor(entries, "p1", "tester")).toEqual([]);
++    expect(
++      skillsOnFor([...entries, entry({ name: "broken", problem: "unreadable" })], "p1", "tester"),
++    ).toEqual([]);
++  });
++});
+diff --git a/packages/state/test/migrations.integration.test.ts b/packages/state/test/migrations.integration.test.ts
+index 917acf8a..f3b5cd32 100644
+--- a/packages/state/test/migrations.integration.test.ts
++++ b/packages/state/test/migrations.integration.test.ts
+@@ -110,7 +110,10 @@ describe.skipIf(!PG)(
+               `Renamed task ${i}.`,
+             ],
+           );
+-        expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13, 14], version: 14 });
++        expect(await migrate(db, { clock })).toEqual({
++          applied: [9, 10, 11, 12, 13, 14],
++          version: 14,
++        });
+         const repos = createRepos(db, clock);
+         for (const [i, source] of sources.entries())
+           expect(await repos.changeLog.mustGet(`c${i}`)).toMatchObject({
+@@ -226,7 +229,10 @@ describe.skipIf(!PG)(
+         await task("tB", 120_000, 2);
+         await ledger("l3", "tB", 120_000);
+         await task("tC", 70_000, 3);
+-        expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13, 14], version: 14 });
++        expect(await migrate(db, { clock })).toEqual({
++          applied: [10, 11, 12, 13, 14],
++          version: 14,
++        });
+         const repos = createRepos(db, clock);
+         const read = async () =>
+           Promise.all(
+diff --git a/packages/state/test/schema.test.ts b/packages/state/test/schema.test.ts
+index 9983e0cb..e7c0ba20 100644
+--- a/packages/state/test/schema.test.ts
++++ b/packages/state/test/schema.test.ts
+@@ -1051,7 +1051,10 @@ describe("d1109-selftasks-run, run C: the change log's 'session' source (ST-5)",
+           ],
+         );
+ 
+-      expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11, 12, 13, 14], version: 14 });
++      expect(await migrate(db, { clock })).toEqual({
++        applied: [9, 10, 11, 12, 13, 14],
++        version: 14,
++      });
+       expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+ 
+       const repos = createRepos(db, clock);
+diff --git a/packages/state/test/task-skills.test.ts b/packages/state/test/task-skills.test.ts
+index 8f1a46e5..7d905eeb 100644
+--- a/packages/state/test/task-skills.test.ts
++++ b/packages/state/test/task-skills.test.ts
+@@ -54,9 +54,9 @@ describe("skills-agents, wave 44: a task's skills (SK-27)", () => {
+         ["t1", at, at, 4, "p1", "Write the release notes", "writer-marketing"],
+       );
+       expect(await migrate(db, { clock })).toEqual({ applied: [14], version: 14 });
+-      expect(
+-        await db.query(`SELECT "id", "skills", "version", "updated_at" FROM "task"`),
+-      ).toEqual([{ id: "t1", skills: null, version: 4, updated_at: at }]);
++      expect(await db.query(`SELECT "id", "skills", "version", "updated_at" FROM "task"`)).toEqual([
++        { id: "t1", skills: null, version: 4, updated_at: at },
++      ]);
+       // A second run applies nothing.
+       expect(await migrate(db, { clock })).toEqual({ applied: [], version: 14 });
+     } finally {
+diff --git a/scripts/bench/README.md b/scripts/bench/README.md
+index 7403dfd2..cd701ccf 100644
+--- a/scripts/bench/README.md
++++ b/scripts/bench/README.md
+@@ -33,7 +33,7 @@
+   - `FORERUNNER_BENCH_TASK_LIST=<s>` (d1109-selftasks-run ST-14): the specialist ends its report with "For the task list:" lines, so the session checks its task list between two tasks (the task-check call, ADR 0119); the lines are `FORERUNNER_BENCH_TASK_LIST_SAYS=<line>|<line>` (default "nothing checks the finished work end to end."). The stand-in's task check (`testenv/src/bench/task-check-play.ts`) reads the lines: `"<task>" is two jobs` splits it, `nothing checks <what>[, for the <specialist>]` adds the step "Check <what>", `"<a>" is the same as "<b>"` drops a, `"<a>" must wait for "<b>"` orders it, `"<a>" is urgent` raises its priority, `"<a>" is done when <what>` sets what done looks like, `the person must <what>` is a question for the person, and a line asking for budgets, settings, merges or other projects is only flagged; any other line changes nothing.
+   - `FORERUNNER_BENCH_USAGE=<s>:<tokens>` (comma-separated, budget-resume, W6-21): every call of a matching task's specialist bills that many more input tokens, so a session's budget can be used up and its pause card walked (the stand-in's own calls cost a few hundred micro-dollars); e.g. `--env "FORERUNNER_BENCH_USAGE=Long report:3000000"`.
+   - `FORERUNNER_BENCH_CRITIC_USAGE=<s>:<tokens>` (comma-separated, l3-money-screens): every critic call that reviews a matching task bills that many more input tokens, so its reviews show in cents on the Tasks row, in the drawer and in Costs (with `FORERUNNER_BENCH_CRITIC_REJECT` on the same task, the row's budget line after a review: "CHF 0.57 of CHF 0.60 budget left; reviews are not counted"); e.g. `--env "FORERUNNER_BENCH_CRITIC_USAGE=Swiss:15000"`.
+-  - `FORERUNNER_BENCH_INTAKE=malformed|error`: planning fails (every call, so the intake's one retry fails too: "Claude's plan could not be read. Forerunner asked Claude twice."). `FORERUNNER_BENCH_INTAKE_BAD=reason-too-long|fenced-docs|missing-tasks|not-json|too-big|no-docs|unquoted-reason`: the first reply of each draft is one the live model sent (a 750-character `plan.reason`, docs holding code fences, a milestone without tasks, prose, the full 4-5 task plan when "Plan size: small" was asked, a plan with no docs and so no decision record, a `plan.reason` that quotes no title of the "Already in the project" block: an empty plan then names whose work holds the brief from the titles that match the brief, w8i-words-nc); the intake reads the first two as they are (the reason shortened) and asks once more for the other four (`too-big` only for a draft from a short brief, with the plan's size in words; `no-docs` only for a first plan, whose card then reads its "Decision: ..." line, L4-github-104: Add to it's plan-only reply without docs is taken at once), and the retry (its request carries the refused reply) gets the plan. `FORERUNNER_BENCH_PLAN=chain`: 7 tasks in a chain. `FORERUNNER_BENCH_PLAN=research` (or `chain,research`): adds the researcher's "Research the subject in research/notes.md", whose brief names https://example.com/, so the plan card's "Cannot read the web on this computer" (with `--env FORERUNNER_WEB_FETCH=off`) and the research path (`web_fetch`, ADR 0107) can be walked. `FORERUNNER_BENCH_PERSON=1`: adds a question task for the person, listed in the first session at no cost as the live model lists it (`estimateUsdMicro: 0`; before, R-testpaths, it was left out of `firstSession.items`). `FORERUNNER_BENCH_RISK2=<s>`: those tasks get risk tier 2 (they wait for Docker). `FORERUNNER_BENCH_DELAY_MS=<ms>` (default 250): wait per reply (not for the critic). `FORERUNNER_BENCH_CRITIC_DELAY_MS=<ms>` (default 0): wait per critic reply, so a task can be stopped or cancelled while it reads "Being reviewed" (leave it at 0 when the monthly calibration may run: some 160 critic calls).
++  - `FORERUNNER_BENCH_INTAKE=malformed|error`: planning fails (every call, so the intake's one retry fails too: "Claude's plan could not be read. Forerunner asked Claude twice."). `FORERUNNER_BENCH_INTAKE_BAD=reason-too-long|fenced-docs|missing-tasks|not-json|too-big|no-docs|unquoted-reason`: the first reply of each draft is one the live model sent (a 750-character `plan.reason`, docs holding code fences, a milestone without tasks, prose, the full 4-5 task plan when "Plan size: small" was asked, a plan with no docs and so no decision record, a `plan.reason` that quotes no title of the "Already in the project" block: an empty plan then names whose work holds the brief from the titles that match the brief, w8i-words-nc); the intake reads the first two as they are (the reason shortened) and asks once more for the other four (`too-big` only for a draft from a short brief, with the plan's size in words; `no-docs` only for a first plan, whose card then reads its "Decision: ..." line, L4-github-104: Add to it's plan-only reply without docs is taken at once), and the retry (its request carries the refused reply) gets the plan. `FORERUNNER_BENCH_PLAN=chain`: 7 tasks in a chain. `FORERUNNER_BENCH_PLAN=research` (or `chain,research`): adds the researcher's "Research the subject in research/notes.md", whose brief names https://example.com/, so the plan card's "Cannot read the web on this computer" (with `--env FORERUNNER_WEB_FETCH=off`) and the research path (`web_fetch`, ADR 0107) can be walked. `FORERUNNER_BENCH_PLAN_SKILLS=first|mixed` (skills-agents, SK-26): the planner reads the request's "## Skills per specialist" lines and names skills per task: `first` gives each worker task the first skill of its specialist's line, `mixed` gives the first worker task every listed name (one not on for its specialist included, so the card's "is not switched on" sentence shows) and the second "skills": []; unset or `off`, no task names any (every skill on). `FORERUNNER_BENCH_PERSON=1`: adds a question task for the person, listed in the first session at no cost as the live model lists it (`estimateUsdMicro: 0`; before, R-testpaths, it was left out of `firstSession.items`). `FORERUNNER_BENCH_RISK2=<s>`: those tasks get risk tier 2 (they wait for Docker). `FORERUNNER_BENCH_DELAY_MS=<ms>` (default 250): wait per reply (not for the critic). `FORERUNNER_BENCH_CRITIC_DELAY_MS=<ms>` (default 0): wait per critic reply, so a task can be stopped or cancelled while it reads "Being reviewed" (leave it at 0 when the monthly calibration may run: some 160 critic calls).
+ - **Live mode** `--provider bench-live` (needs `ANTHROPIC_API_KEY`, or `FORERUNNER_ANTHROPIC_KEY`; kept out of the log): the real Messages API with the same log, first run on 2026-11-01 (bench `live1`). Without a key `start.mjs` refuses at once and starts nothing. With one it first stores the key in the home's vault the way an install gets it (`fr setup --non-interactive`, which checks it with Anthropic; a refused key ends the start with setup's reason, in `<bench>/setup.log`), so the setup assistant and Settings show Claude connected as on a real install. `bench.json` says `"live": true`. `FORERUNNER_BENCH_LIVE_API=http://127.0.0.1:<port>` still points its calls at a local stand-in of the Messages API (`fr setup`'s key check too), but bench-live never composes the page reader's loopback seam, so a research task there cannot read a page on 127.0.0.1: for a dry run that spends nothing, use `--provider bench-api` ('sites'). Every bench's vault is a file in its home (`FORERUNNER_VAULT_BACKEND=file`), never the OS keyring. A daemon that exits during its start ends the start at once with its log. `--provider none`: what an install without a key does.
+ - **API mode** `--provider bench-api` (U-078; a repository checkout only, like bench): the daemon keeps its own **routed provider over the vault's credentials** (no injected provider), and the Anthropic API it calls is the Messages API stand-in of `testenv/src/provider/messages-api.ts` with the role-playing model behind it, so the billing sources, the router, the Refused and Resting marks and a key saved in Settings are all exercised, with no real key and no money (`--provider bench-live` bypasses them all). `--api-key refused|limited|ok` writes a key-shaped key of that kind straight into the home's vault (`vault-key.ts`; setup would refuse a refused one): the stand-in answers a key holding "refused" with 401, one holding "limited" with the spend cap's 429 ("You will regain access on ... UTC") for `FORERUNNER_BENCH_API_LIMIT_MIN` minutes (default 3) from its first call in this daemon process (a restart starts the window again) and then serves it (`FORERUNNER_BENCH_API_LIMIT_FORM=400`: the spend limit's 400; `FORERUNNER_BENCH_API_REFUSE` / `_LIMIT` change the substrings), and any other key (one pasted in the setup assistant, e.g. `sk-ant-api03-bench-ok-…`) normally. Every request is a line of `<home>/bench/api-requests.jsonl` (`bench.json` `apiRequestLog`): path, status, answer and the key's id (`key-<12 hex>` of its SHA-256), never its text; the model calls are in the model-call log as with `--provider bench`. The subscription path is not on the stand-in (Claude Code needs its own binary); its cases are in the tests (fake Agent SDK).
+ - **Web search on the API key** ('web-search', ADR 0107 amended 2026-11-08; `--provider bench-api` only): the stand-in plays Anthropic's web search. A researcher task on the key is offered `web_search` (one offer per run, fixed at its start: the same `max_uses`, at most 2, on every call until it is dropped once for good, W15-15; the project's "Web pages research may read" as `allowed_domains` for "Only these websites", otherwise its "never" list as `blocked_domains`, never both; `*.x` sent as `x`); the role-player searches first and opens the first two results with `web_fetch`. `FORERUNNER_BENCH_SEARCH_RESULTS` sets what a search finds (`url|title` entries, comma-separated; default three pages under example.com named after the task: give the local test server's pages, which bench-api reads through the page reader's loopback seam); `FORERUNNER_BENCH_SEARCH_MODE=mixed` leaves the search pending beside the first page (Anthropic's mixed step: the stand-in runs it at the start of the next request) and `pause` ends the turn with `pause_turn` (the app sends it back to continue). `FORERUNNER_BENCH_API_SEARCH=off` answers every request with the tool with the "not enabled" 400 (the session's log says "Web search is switched off for this API key; research reads pages by address." once and the mark stays on the key until another is saved), `FORERUNNER_BENCH_API_ORG_DOMAINS` is the organisation's allowed list, `FORERUNNER_BENCH_API_SEARCH_TOKENS` the input tokens a search's results add (default 1,500; above 20,000 a call costs more than its worst case and the log names it). `FORERUNNER_BENCH_API_CUT` (a task's title, comma-separated; W8i-tc-replycut) plays a reply cut off at its output limit: a request naming it that already ran a tool is answered with `max_tokens`, its last tool call cut mid-input, `FORERUNNER_BENCH_API_CUT_TIMES` times (default 1); the session's log says "The coder's reply was cut off at its length limit ..." and, when the run then pauses at a budget, its Inbox card names the cut. The stand-in checks that every search block comes back byte for byte (a 400 otherwise). Where to look: `api-requests.jsonl` (`webSearch`, `serverBlocksBack`, `searchesRun`), the model-call log (`webSearch`, `reply.searches`, `reply.usage.server_tool_use`, `usd` with the search's USD 0.01), the session's log under Details ("searched the web for ..."), the task drawer ("Read: ...") and its cost. First walked on 2026-11-08 (`/tmp/frbench/fix-web-search-evidence/`).
+@@ -41,7 +41,7 @@
+ - **Intake journey**: `node scripts/bench/journeys/intake.cjs <n> [--brief "..."] [--goal "..."] [--project "..."] [--watch]`: New project with a one-line brief and no Goal, named after the brief ("A todo list 16:45:30", `journeys/names.cjs`) unless `--project` names it, the plan card (tasks, who, cost, Needs Docker, the decision line), Approve and start; Try again at most twice when planning fails. `--watch` then waits (up to 20 minutes) for the session Approve and start began and checks that the critic reviewed every task an agent finished. Checks, the card's lines, the reviews and each intake call (the Plan size line, what the second call was told, output tokens) in `steps/intake-result.json`. It reads only what a person reads, so it runs on `--provider bench-live` too.
+ - **Budget journey** (ADR 0112): `node scripts/bench/journeys/budget.cjs <n> <label> [--long-chf 0.035] [--tiny-chf 0.004] [--below-chf 0.0005]` on a bench started with `--env "FORERUNNER_BENCH_LONG=Write the"`: a project with a coder task whose budget is a few times its run's reserve (it hears the wrap-up once and pauses with its report) and one of CHF 0.009 (no wrap-up: its log line says "it pauses at its budget and keeps its work"; CHF 0.01 the stand-in's three-call task fits, and CHF 0.004, the default until C4b-left-4, is below its first step's worst case, so that run was refused before its first step), and with `--below-chf` a third whose budget is below even its first call's worst case (no call runs; its log line says "less than its first step may cost: it pauses at its budget before that step"); screenshots of the Tasks tab, both drawers, the Inbox and the session (with Details), and `steps/<label>-budget.json` with the checks, the runs' budget lines, the request that carried the wrap-up (its last message's blocks) and the critic calls per task (none). With `--month [--month-margin-chf 0.02]` it instead lowers the monthly spending cap (as Settings does) to this month's spend plus the margin and starts a session without a typed budget on a long task with a budget of its own of CHF 1.00: the task, its card, the session's badge, result and log, the Inbox Update and the notification must name this month's cap, never "the budget is used" or a larger session budget (`steps/<label>-month.json`). Run it last: the lowered cap stays.
+ - **Resume journey** (budget-resume, ADR 0112 amended): `node scripts/bench/journeys/resume.cjs <n> <label> [--repo bench/seeded] [--guide-chf 0.08] [--notes-chf 0.004] [--cancel]` on a bench started with `--env "FORERUNNER_BENCH_LONG=Write the guide,Write the notes"` (and `--githost <port>` for `--repo`): a chain of three coder tasks, "Write the intro in intro.md", "Write the guide in guide.md" (a budget about three times its run's reserve: it hears the wrap-up and pauses with its note) and "Write the notes in notes.md" (a tiny budget: it pauses with no note). It checks the pause's work-in-progress commit (the project's folder, or the task's worktree with `--repo`, and that nothing is pushed), presses each card's **Continue (CHF N more)** in the Inbox, checks that a session started at once, that the next brief starts with "## Where the last run stopped" (the note and to-do list; for the tiny one "no note" and the files it changed), that the guide was reviewed once and that every task ends done. `--cancel` instead pauses "Write the guide" with a task waiting on it, presses Cancel on the Tasks tab (the dialog and the line name the stuck task and the work set aside), checks the file is gone and that Undo brings it back. Result: `steps/<label>-resume.json`.
+-- **Skills journey** (skills-run, ADR 0124, U-099; its commits say U-089): `node scripts/bench/journeys/skills.cjs <n> <label> [--repo bench/seeded]` on a `--fresh` bench started with `--provider bench --githost <port>` (a repository is one project, so a second walk needs a fresh bench). It walks steps 1 to 5 of U-099's "Check in the app" (not step 4's run by another agent): it pushes `.claude/skills/release-notes/SKILL.md` (and a CHANGES.md) to the repository's default branch on the git host, makes a project with that repository, and checks that Extensions lists release-notes under the project, On, "Used in: <project>: every agent"; runs a coder task "Write the release notes in NOTES.md" and checks the session log's "Skills for this run, from this project's repository at <commit>: release-notes." and "Read the release-notes skill." (the stand-in reads a listed skill the task names), the brief's "## Skills you may use" with release-notes alone and use_skill among the tools; unticks the coder in Use in on the page and checks the coder's next run names no skill (no log line, "none" in the brief, no use_skill); switches the skill off (and ticks the coder again) and checks the next run names none either. Then Find skills (skills-find, ADR 0124 amended 2026-12-05, SK-25; steps 8 to 12 of U-099's "Check in the app"): the dialog's sources list shows anthropics/skills; the walk removes it (a bench never reads GitHub) and adds a git repository it makes beside the home (`<bench>/skill-source`, holding `skills/pdf`), searches "pdf", ticks Use in: the project and the coder, presses Fetch and checks the row ("From <folder>, version <commit>", "Used in: <project>: Coder", On); a coder task naming pdf lists it ("Skills for this run, ... from <folder> at <commit>: pdf.", "- pdf: ..." in the brief) and the writer's task in the same project does not (no line, "none", no use_skill); it then commits a change to the source, presses Check for updates on Updates, checks that "Skill updates" lists pdf, presses Update and checks the row's version is the new commit. Screenshots of each Extensions state, the dialog, each session page and Updates; result in `steps/<label>-skills.json` (`find`: the source, both commits, the fetched and updated rows).
++- **Skills journey** (skills-run, ADR 0124, U-099; its commits say U-089): `node scripts/bench/journeys/skills.cjs <n> <label> [--repo bench/seeded] [--plan-repo bench/empty]` on a `--fresh` bench started with `--provider bench --githost <port>` (a repository is one project, so a second walk needs a fresh bench). It walks steps 1 to 5 of U-099's "Check in the app" (not step 4's run by another agent): it pushes `.claude/skills/release-notes/SKILL.md` (and a CHANGES.md) to the repository's default branch on the git host, makes a project with that repository, and checks that Extensions lists release-notes under the project, On, "Used in: <project>: every agent"; runs a coder task "Write the release notes in NOTES.md" and checks the session log's "Skills for this run, from this project's repository at <commit>: release-notes." and "Read the release-notes skill." (the stand-in reads a listed skill the task names), the brief's "## Skills you may use" with release-notes alone and use_skill among the tools; unticks the coder in Use in on the page and checks the coder's next run names no skill (no log line, "none" in the brief, no use_skill); switches the skill off (and ticks the coder again) and checks the next run names none either. Then Find skills (skills-find, ADR 0124 amended 2026-12-05, SK-25; steps 8 to 12 of U-099's "Check in the app"): the dialog's sources list shows anthropics/skills; the walk removes it (a bench never reads GitHub) and adds a git repository it makes beside the home (`<bench>/skill-source`, holding `skills/pdf`), searches "pdf", ticks Use in: the project and the coder, presses Fetch and checks the row ("From <folder>, version <commit>", "Used in: <project>: the coder (not on the cloud runner yet)", On); a coder task naming pdf lists it ("Skills for this run, ... from <folder> at <commit>: pdf.", "- pdf: ..." in the brief) and the writer's task in the same project does not (no line, "none", no use_skill); it then commits a change to the source, presses Check for updates on Updates, checks that "Skill updates" lists pdf, presses Update and checks the row's version is the new commit. Screenshots of each Extensions state, the dialog, each session page and Updates; result in `steps/<label>-skills.json` (`find`: the source, both commits, the fetched and updated rows). Step 8 (skills-agents, SK-26, SK-32; start the bench with `--env FORERUNNER_BENCH_PLAN_SKILLS=first`): it pushes release-notes and a second skill, notes-style, to another repository (`--plan-repo`, default `bench/empty`: a repository is one project), makes a project on it with a brief so both are on for the writer, waits for the plan, and checks that the planning request listed "- writer-marketing: notes-style, release-notes" and that the plan card says "Skills: notes-style" under the writer's task (one of its two skills); screenshot `plan card skills`, result `planCard` and `planCardLines`. It then presses Approve and start and checks that the writer's task keeps notes-style (`GET /tasks/:id` `skills`) and that its drawer's first line on the Tasks tab says "Skills: notes-style"; screenshot `task drawer skills`, result `planDrawer`.
+ - **Smoke journey**: `node scripts/bench/journeys/smoke.cjs <n> [--live]` on a `--fresh` bench; result in `steps/smoke-result.json` (with `cost`: calls and USD by kind). It approves the plan card with **Approve and start**, which writes the tasks and starts a session at once (design §3.3), watches that session, and presses Start only while a session has a task to run (`runnableTasks`: ready or running, not waiting on the person, on Docker or on such a task), whether or not a task is done; a Start the dialog keeps disabled is a finding with the dialog's reason, and the journey goes on to its files and chat checks. Its checks look at structure and states, never at the stand-in's titles, file names or texts (`journeys/smoke-checks.cjs`): a plan card that says N ≥ 1 tasks and names every task it writes, Approve and start, a session that ends, files written (an .html page with a stylesheet and a script, whatever their names, in their own files or inline; a link to a file that was not written fails), a chat reply that is not empty, names a task and shows no `**`; "every planned task is done" fails on 0 of 0, and "every task the agents can do is done" allows the rest to wait on the person or Docker. When the project says planning failed it asks the chat about it (it must say so and point to Try again), then presses **Try again** up to twice (each try read only after its POST is answered, from the daemon first); each failure is a finding with what the project page said. Live mode (`bench.json` `live`, or `--live`) waits longer and expects the key saved on the setup's Claude step and a Done step that says Claude is connected. It also checks that the Overview shows the project's folder and the Files tab lists the page the work wrote, and that the critic reviewed the work (critic calls in the model-call log). It passes 100% on `--provider bench`; with `--env FORERUNNER_BENCH_INTAKE=malformed` it walks the planning-failed path, and with `--env "FORERUNNER_BENCH_ASK=page skeleton"` the path where every task waits on the person (no Start pressed after the first session; the checks on done work, files and the page fail as they should, the chat checks run).
+ - Rules: never kill by name pattern; one bench per agent; stop it when done. The monthly critic calibration runs as the critic agent, never on the day an install first sees its schedule and not without a model, so it no longer holds the person's agent on the 1st.
+ - **Two-person journey, one line per session (w8f-feed-tail, W8f-left-21, 2026-12-01)**: step 15 also checks `ada-told-per-session` (43 checks): with Ada's Overview open (her feed reads each minute), each Last session line of Bob's status comment (its edit history, GraphQL `StatusCommentEdits`, then its current body) from the first one Ada was told to his latest gives her exactly one Updates line ('bob's Forerunner on "Team site": ...'); only his first session may be untold. It waits up to 4 minutes for her feed. The matcher is `perSessionTold` in `two-people-checks.cjs` (scripts/bench-scripts.test.ts).
+diff --git a/scripts/bench/journeys/skills.cjs b/scripts/bench/journeys/skills.cjs
+index 37c06459..8ae50b13 100644
+--- a/scripts/bench/journeys/skills.cjs
++++ b/scripts/bench/journeys/skills.cjs
+@@ -22,6 +22,14 @@
+ //    not.
+ // 7. Changes pdf at its source; Updates, Check for updates: "Skill updates" lists pdf; Update:
+ //    the row's version is the new commit.
++// 8. skills-agents (SK-26, SK-32, ADR 0124 amendment 2026-12-06): pushes release-notes and a
++//    second skill, notes-style, to another repository (--plan-repo, default bench/empty: a
++//    repository is one project) and makes a project on it with a brief, so both are on for the
++//    writer. The bench is started with --env FORERUNNER_BENCH_PLAN_SKILLS=first, so
++//    the stand-in planner gives each task the first skill of its specialist's line: the plan card
++//    says "Skills: notes-style" under the writer's task, not release-notes, and the planning
++//    request listed both ("- writer-marketing: notes-style, release-notes"). Approve and start:
++//    the writer's task keeps notes-style, and its drawer's first line says "Skills: notes-style".
+ // Steps are <bench>/steps/NN-<label>-*.png and .txt; the result is <bench>/steps/<label>-skills.json.
+ "use strict";
+ const fs = require("node:fs");
+@@ -37,6 +45,8 @@ const argOf = (flag) => {
+   return i > 0 ? process.argv[i + 1] : undefined;
+ };
+ const REPO = argOf("--repo") ?? "bench/seeded";
++// Step 8's project: a repository is one project, so the plan step needs a repository of its own.
++const PLAN_REPO = argOf("--plan-repo") ?? "bench/empty";
+ const SKILL = "release-notes";
+ const LISTING = "## Skills you may use";
+ // A run with no skills: the brief's section says so (brief.ts renderSkillsSection).
+@@ -53,7 +63,7 @@ const SKILL_MD = [
+   "",
+ ].join("\n");
+ 
+-const result = { label: LABEL, repo: REPO, checks: [], runs: {}, panel: {} };
++const result = { label: LABEL, repo: REPO, planRepo: PLAN_REPO, checks: [], runs: {}, panel: {} };
+ const out = (s) => console.log(`[skills ${LABEL}] ${s}`);
+ const check = (name, ok, detail = "") => {
+   result.checks.push({ name, ok: !!ok, detail });
+@@ -75,11 +85,11 @@ function git(cwd, args) {
+   ).trim();
+ }
+ 
+-/** The git host's bare repository for REPO (start.mjs --githost). */
+-function bareRepo() {
++/** The git host's bare repository for `repo` (start.mjs --githost). */
++function bareRepo(repo = REPO) {
+   const b = R.bench(NAME);
+   if (!b.githost) throw new Error("the bench has no git host: start it with --githost <port>");
+-  const bare = path.join(path.dirname(b.home), "githost", ...REPO.split("/"));
++  const bare = path.join(path.dirname(b.home), "githost", ...repo.split("/"));
+   return fs.existsSync(bare) ? bare : `${bare}.git`;
+ }
+ 
+@@ -334,6 +344,184 @@ async function walk(page) {
+ 
+   // Steps 6 and 7: find, fetch, use and update a skill from a source.
+   await findAndFetch(page, project.id, name);
++
++  // Step 8: the project manager gives the writer's task one of its two skills.
++  await planStep(page);
++}
++
++/** Push release-notes and a second skill, notes-style, to PLAN_REPO (step 8). */
++function pushPlanSkills() {
++  const bare = bareRepo(PLAN_REPO);
++  const work = fs.mkdtempSync(path.join(os.tmpdir(), "frbench-skills-"));
++  try {
++    git(work, ["clone", "-q", bare, "copy"]);
++    const dir = path.join(work, "copy");
++    // bench/empty has no commit yet: symbolic-ref names its branch where rev-parse cannot.
++    const base = git(dir, ["symbolic-ref", "--short", "HEAD"]);
++    const first = path.join(dir, ".claude", "skills", SKILL);
++    fs.mkdirSync(first, { recursive: true });
++    fs.writeFileSync(path.join(first, "SKILL.md"), SKILL_MD);
++    fs.writeFileSync(path.join(dir, "CHANGES.md"), "# Changes\n\n- The intro page has a title.\n");
++    const folder = path.join(dir, ".claude", "skills", "notes-style");
++    fs.mkdirSync(folder, { recursive: true });
++    fs.writeFileSync(
++      path.join(folder, "SKILL.md"),
++      [
++        "---",
++        "name: notes-style",
++        "description: Keep notes short, one change per line.",
++        "---",
++        "",
++        "Write one short line per change.",
++        "",
++      ].join("\n"),
++    );
++    git(dir, ["add", "-A"]);
++    if (git(dir, ["status", "--porcelain"])) {
++      git(dir, ["commit", "-q", "-m", "Add the release-notes and notes-style skills"]);
++      git(dir, ["push", "-q", "origin", `HEAD:${base}`]);
++    }
++  } finally {
++    fs.rmSync(work, { recursive: true, force: true });
++  }
++}
++
++async function planStep(page) {
++  const b = R.bench(NAME);
++  pushPlanSkills();
++  const name = `Skills plan ${new Date().toISOString().slice(11, 19)}`;
++  const project = await R.api(NAME, "POST", "/projects", {
++    name,
++    goal: "Release notes for each merged change",
++    repos: [PLAN_REPO],
++    brief:
++      "A small command-line tool that prints the club's release notes from CHANGES.md, with a README that says how to run it.",
++    intake: true,
++  });
++  result.planProject = project.id;
++  const state = await R.until(
++    async () => {
++      const s = await R.api(NAME, "GET", `/projects/${enc(project.id)}/intake`);
++      return s.state === "pending" || s.state === "failed" ? s : null;
++    },
++    600_000,
++    2000,
++    "the intake to file its plan or fail",
++  );
++  check("the project manager filed its plan", state.state === "pending", state.state);
++  // The planning request listed both of the writer's skills.
++  const calls = R.modelCalls(NAME, "intake").filter((c) =>
++    JSON.stringify(c.messages ?? []).includes("## Skills per specialist"),
++  );
++  const asked = JSON.stringify(calls.at(-1)?.messages ?? []);
++  check(
++    "the planning request lists the writer's two skills",
++    asked.includes("- writer-marketing: notes-style, release-notes"),
++    asked.slice(
++      asked.indexOf("## Skills per specialist"),
++      asked.indexOf("## Skills per specialist") + 400,
++    ),
++  );
++  const inbox = await R.api(NAME, "GET", "/inbox");
++  const card = (inbox.requests ?? []).find(
++    (r) => r.projectId === project.id && r.status === "open" && r.planTasks,
++  );
++  const plan = card?.changeCard?.proposal?.plan ?? {};
++  const planned = [...(plan.milestones ?? []).flatMap((m) => m.tasks ?? []), ...(plan.tasks ?? [])];
++  const writerKeys = planned.filter((t) => t.specialist === "writer-marketing").map((t) => t.key);
++  const writerTasks = (card?.planTasks ?? []).filter((t) => writerKeys.includes(t.key));
++  result.planCard = (card?.planTasks ?? []).map((t) => ({
++    key: t.key,
++    title: t.title,
++    skills: t.skills ?? null,
++    skillsNote: t.skillsNote ?? null,
++  }));
++  check(
++    "the writer's task gets notes-style, one of its two skills",
++    writerTasks.length > 0 &&
++      writerTasks.every(
++        (t) => JSON.stringify(t.skills) === JSON.stringify(["notes-style"]) && !t.skillsNote,
++      ),
++    JSON.stringify(result.planCard),
++  );
++  await page.goto(`${b.uiUrl}/inbox`);
++  const shown = page.getByTestId("request").filter({ hasText: `Plan for "${name}"` });
++  await shown
++    .first()
++    .waitFor({ timeout: 30_000 })
++    .catch(() => undefined);
++  await shown
++    .first()
++    .scrollIntoViewIfNeeded()
++    .catch(() => undefined);
++  const lines = [];
++  for (const t of writerTasks) {
++    const row = shown.getByTestId("intake-task").filter({ hasText: t.title }).first();
++    lines.push(
++      await row
++        .getByTestId("intake-task-skills")
++        .innerText()
++        .catch(() => ""),
++    );
++  }
++  result.planCardLines = lines;
++  check(
++    "the plan card says Skills: notes-style under the writer's task",
++    lines.length > 0 && lines.every((l) => l === "Skills: notes-style"),
++    JSON.stringify(lines),
++  );
++  await R.step(page, `${LABEL} plan card skills`);
++
++  // Approve and start: the writer's task keeps the plan's choice, and its drawer says it first.
++  await shown.first().getByRole("button", { name: "Approve and start", exact: true }).click();
++  await page.waitForTimeout(2500);
++  const tasks = await R.until(
++    async () => {
++      const rows = await R.api(NAME, "GET", `/projects/${enc(project.id)}/tasks`);
++      const list = rows.tasks ?? rows;
++      return Array.isArray(list) && list.length > 0 ? list : null;
++    },
++    60_000,
++    1000,
++    "the approved plan's tasks",
++  );
++  const writerTitle = writerTasks[0]?.title ?? "";
++  const writer = tasks.find((t) => t.title === writerTitle);
++  const detail = writer ? await R.api(NAME, "GET", `/tasks/${enc(writer.id)}`) : null;
++  result.planDrawer = { title: writerTitle, skills: detail?.skills ?? null };
++  check(
++    "the writer's task keeps notes-style after Approve and start",
++    JSON.stringify(detail?.skills) === JSON.stringify(["notes-style"]),
++    JSON.stringify(result.planDrawer),
++  );
++  await page.goto(`${b.uiUrl}/projects/${enc(project.id)}/tasks`);
++  await page.waitForTimeout(2000);
++  const row = page.getByTestId("task-row").filter({ hasText: writerTitle }).first();
++  if (await row.count()) {
++    // The title is the button that opens the drawer (TasksTab task-title).
++    await row.getByTestId("task-title").click();
++    await page
++      .getByTestId("drawer-skills")
++      .first()
++      .waitFor({ timeout: 15_000 })
++      .catch(() => undefined);
++    await page.waitForTimeout(1500);
++    const drawerLine = await page
++      .getByTestId("drawer-skills")
++      .first()
++      .innerText()
++      .catch(() => "");
++    result.planDrawer.line = drawerLine;
++    check(
++      "the task drawer's first line says Skills: notes-style",
++      drawerLine === "Skills: notes-style",
++      drawerLine,
++    );
++    await R.step(page, `${LABEL} task drawer skills`);
++    await page.keyboard.press("Escape").catch(() => undefined);
++  } else {
++    check("the writer's task is on the Tasks tab", false, writerTitle);
++  }
+ }
+ 
+ /** A repository on this computer holding skills/pdf, for Find skills (no network). */
+@@ -460,7 +648,7 @@ async function findAndFetch(page, projectId, projectName) {
+   check(
+     "Extensions shows the fetched row's source and version and Used in: the project, the coder",
+     seen.from === `From ${source.dir}, version ${short}` &&
+-      seen.usedIn === `Used in: ${projectName}: the coder`,
++      seen.usedIn === `Used in: ${projectName}: the coder (not on the cloud runner yet)`,
+     JSON.stringify(seen),
+   );
+ 
+@@ -525,7 +713,7 @@ async function findAndFetch(page, projectId, projectName) {
+     "after Update the row's version is the new commit and it is still used by the coder",
+     !!after &&
+       after.from === `From ${source.dir}, version ${next.slice(0, 7)}` &&
+-      after.usedIn === `${projectName}: the coder`,
++      after.usedIn === `${projectName}: the coder (not on the cloud runner yet)`,
+     JSON.stringify(after),
+   );
+   const seenAfter = await seenRow();
+diff --git a/testenv/src/bench/plans.ts b/testenv/src/bench/plans.ts
+index 10953bc3..f5ffc666 100644
+--- a/testenv/src/bench/plans.ts
++++ b/testenv/src/bench/plans.ts
+@@ -50,6 +50,15 @@ export interface PlanOptions {
+   personTask: boolean;
+   /** Tasks whose title contains one of these get risk tier 2 (FORERUNNER_BENCH_RISK2). */
+   risk2: readonly string[];
++  /**
++   * skills-agents (SK-26): which skills the plan names per task, from the planning request's
++   * "## Skills per specialist" section (FORERUNNER_BENCH_PLAN_SKILLS): `off` (default) names
++   * none, so every task gets every skill on for its specialist; `first` gives each task whose
++   * specialist has a line the first skill of that line only; `mixed` gives the first
++   * specialist task every name of the section (one may not be its specialist's, so the card
++   * drops it), the second "skills": [], and the rest no key.
++   */
++  skills?: "off" | "first" | "mixed";
+ }
+ 
+ export interface IntakeInput {
+@@ -71,6 +80,32 @@ export interface IntakeInput {
+    * the project" would.
+    */
+   leaveOut?: readonly string[];
++  /**
++   * skills-agents (SK-26): the planning request's "## Skills per specialist" lines, by
++   * specialist (the registry's name), each skill name in the line's order. Empty when the
++   * request has no such section.
++   */
++  specialistSkills?: Readonly<Record<string, readonly string[]>>;
++}
++
++/**
++ * skills-agents (SK-26): the "## Skills per specialist" section of a planning request, by
++ * specialist: its "- writer-marketing: release-notes, pdf" lines up to the next blank line.
++ */
++export function specialistSkillsIn(text: string): Record<string, string[]> {
++  const out: Record<string, string[]> = {};
++  const at = text.indexOf("## Skills per specialist\n");
++  if (at < 0) return out;
++  const block = text.slice(at).split("\n\n")[0] ?? "";
++  for (const line of block.split("\n")) {
++    const m = /^- ([a-z0-9-]+): (.+)$/.exec(line);
++    if (m?.[1] && m[2])
++      out[m[1]] = m[2]
++        .split(",")
++        .map((s) => s.trim())
++        .filter(Boolean);
++  }
++  return out;
+ }
+ 
+ /** The quoted titles of the plan-only form's block (`<<<TASKS ... TASKS>>>`), lowercased. */
+@@ -717,9 +752,35 @@ function reasonOf(plan: PlanShape, name: string): string {
+   return parts.join("; ").slice(0, 480);
+ }
+ 
++/**
++ * skills-agents (SK-26): the `skills` key each planned task carries, by task key, as
++ * FORERUNNER_BENCH_PLAN_SKILLS says (`PlanOptions.skills`); a task absent from the map has none.
++ */
++function plannedSkillsOf(
++  tasks: readonly PlanTaskOut[],
++  lines: Readonly<Record<string, readonly string[]>>,
++  mode: PlanOptions["skills"],
++): Map<string, string[]> {
++  const out = new Map<string, string[]>();
++  if (!mode || mode === "off" || Object.keys(lines).length === 0) return out;
++  const workers = tasks.filter((t) => t.specialist !== "person");
++  if (mode === "first") {
++    for (const t of workers) {
++      const first = lines[t.specialist]?.[0];
++      if (first) out.set(t.key, [first]);
++    }
++    return out;
++  }
++  const every = [...new Set(Object.values(lines).flat())].sort((a, b) => a.localeCompare(b));
++  if (workers[0]) out.set(workers[0].key, every);
++  if (workers[1]) out.set(workers[1].key, []);
++  return out;
++}
++
+ /** The intake reply object (IntakeProposalBody in packages/runtime/src/session/intake.ts). */
+ export function intakeProposal(input: IntakeInput, opts: PlanOptions): Record<string, unknown> {
+   const plan = planFor(input, opts);
++  const skillsOf = plannedSkillsOf(plan.tasks, input.specialistSkills ?? {}, opts.skills);
+   const name = input.project || "the project";
+   const goal = input.goal || input.brief.split("\n")[0] || name;
+   // Every task a specialist does has an estimate, in run order; a person task needs none.
+@@ -763,6 +824,7 @@ export function intakeProposal(input: IntakeInput, opts: PlanOptions): Record<st
+             dependsOn: t.dependsOn,
+             specialist: t.specialist,
+             ...(t.riskTier !== undefined ? { riskTier: t.riskTier } : {}),
++            ...(skillsOf.has(t.key) ? { skills: skillsOf.get(t.key) } : {}),
+           })),
+         },
+       ],
+diff --git a/testenv/src/bench/role-player.ts b/testenv/src/bench/role-player.ts
+index 4907e48f..bc02d993 100644
+--- a/testenv/src/bench/role-player.ts
++++ b/testenv/src/bench/role-player.ts
+@@ -28,6 +28,7 @@ import {
+   type PageRead,
+   type PlanOptions,
+   researchContent,
++  specialistSkillsIn,
+   splitChanges,
+   titlesInBlock,
+   urlsNamed,
+@@ -236,6 +237,12 @@ const askStyleOf = (v: string | undefined): AskStyle => {
+ };
+ 
+ /** The failure-injection and plan knobs, read once at daemon start. */
++/** FORERUNNER_BENCH_PLAN_SKILLS (SK-26): `first`, `mixed`, or `off` (anything else). */
++function planSkillsOf(raw: string | undefined): PlanOptions["skills"] {
++  const v = (raw ?? "").trim().toLowerCase();
++  return v === "first" || v === "mixed" ? v : "off";
++}
++
+ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): BenchOptions {
+   const intake = (env.FORERUNNER_BENCH_INTAKE ?? "").trim().toLowerCase();
+   const bad = (env.FORERUNNER_BENCH_INTAKE_BAD ?? "").trim().toLowerCase();
+@@ -259,6 +266,7 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog):
+         (env.FORERUNNER_BENCH_PERSON ?? "").trim().toLowerCase(),
+       ),
+       risk2: list(env.FORERUNNER_BENCH_RISK2),
++      skills: planSkillsOf(env.FORERUNNER_BENCH_PLAN_SKILLS),
+     },
+     fail: list(env.FORERUNNER_BENCH_FAIL),
+     failMode:
+@@ -614,6 +622,8 @@ export function parseIntakeRequest(req: ModelRequest): IntakeInput {
+     changes,
+     // w8-status-read (W8-read-3): the plan-only form's block names what the project has.
+     leaveOut: titlesInBlock(user),
++    // skills-agents (SK-26): the skills on per specialist, which the plan may name per task.
++    specialistSkills: specialistSkillsIn(user),
+   };
+ }
+ 
+diff --git a/tests/e2e/src/gate5-daemon.ts b/tests/e2e/src/gate5-daemon.ts
+index f5cf59c7..b627e9c8 100644
+--- a/tests/e2e/src/gate5-daemon.ts
++++ b/tests/e2e/src/gate5-daemon.ts
+@@ -340,11 +340,13 @@ export function daemonFor(
+     // these two, names the same figure. The Skills group's routes (the catalog and the
+     // specialists) are outside the week: `absent`. skills-find (SK-17, SK-22): so are the skill
+     // sources, Find skills and Fetch (the library), the times they show (the time zone), and
+-    // the Updates routes that read the library (see ABSENT).
++    // the Updates routes that read the library (see ABSENT). skills-agents (SK-26): no skill is
++    // on for any specialist here, so a plan card's tasks name none (`onFor` is empty).
+     skills: {
+       catalog: absent("rt.skills.catalog"),
+       specialists: absent("rt.skills.specialists"),
+       tokens: () => 0,
++      onFor: () => [],
+       readForPrice: async () => undefined,
+       library: absent("rt.skills.library"),
+       timeZone: absent("rt.skills.timeZone"),
