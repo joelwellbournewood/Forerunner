@@ -1384,3 +1384,22 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Routed 6 review items via route-sk-agents.cjs REVIEW (backups *.bak-review / *.bak-agentsreview; twice, md5 5bfc6ccb/2ebd9920): W8j-skrv3-badname (major, never cut: bad skill name fails plan parse -> paid retry; front of never-cut block), -nonesay, -splitoutcome (minor), -descdocs (docs), -schemastrip, -benchrestart (tests). NB4/NB5 = existing items; NB9/NB10 no change. sk-carried-rest now 110 items, 19 never cut, 15 major; triage 1519.
 - After the fix-up: remove W8j-skag-splitskills from AFTER_MAJOR if B1 is fixed (re-run), then independent check of the fix-up, then merge.
 - Usage 5% at 10:06.
+
+## 10:25 real-model early check report in (session_01RnhAjgSyV2Z76gdRnQa32t, head 7fd4024d)
+- Spend USD 1.3763 of the 30 cap (245 calls: chat 76, specialist 97, critic 69, intake 3). Saved /tmp/frbench/live-broad/report.json (secret scan 0/0).
+- Verdicts: works: plan from one line (J1), run stopped by the person (J2). mostly: thinks longer/stronger model, chat changes tasks, one repo one project, skills, monthly cap, first look. partly: remembers past work (E1 fail: date on 3/12, recall on 3/12, 2 replies say recorded thing missing), pause at budget (mid-run wrap-up pause not reached on the real model).
+- 27 findings: 5 major (4 never cut: absence wording not caught, recall cannot list a kind -> 'no decisions', stronger-model footer half the cost/time after a nudge, __pycache__ committed into the person's repo and accepted by the critic; 1: Go ahead re-asks when at-most moves a centime), 12 minor, 10 words; 15 never cut in all.
+- Triage workflow wf_09904a24-fe4 (task w5gktvu3h): 4 cluster agents + consolidator -> new area 'live-early' (planned before helpers-core) + duplicates/elsewhere.
+- Not reached on the real model (re-check later, F or after the fix): pause in the middle of work at a task budget; stop in the middle of work at the monthly cap.
+
+## 10:50 live-early routed
+- Triage wf_09904a24-fe4 done (5 agents, 28 min): saved /tmp/frbench/live-broad/triage.json. 21 items in new area live-early (11 never cut, 6 major; regressions: retrylogcost = L4-money-110, goaheadfloor = L4-chat-201, factdates = L4-chat-101), 3 merged dups (findings 8, 19, 20), 3 to sk-carried-rest (W8j-lce-budgetround never cut after W8j-mgsk-leftcent; W8j-lce-critic-skillread, W8j-lce-stopkept-words at the tail).
+- route-live-early.cjs (backups *.bak-liveearly; twice + after route-sk-agents: md5 cc098366/eebb8eef). Order now: skills-agents, live-early, helpers-core, helpers-visible, sk-carried-rest (also SK sub-run keys). sk-carried-rest 113 items, 20 never cut; triage 1543.
+- Routing re-run order now ends: ... route-sk-winfix.cjs, route-sk-agents.cjs, route-live-early.cjs.
+- Next order: SK3 fix-up -> independent check -> merge -> status commit (+P, Linux/Windows, live-early in NEXT-SESSION.md) -> CI -> stop fix -> live-early (needs an SK-area workflow script for key live-early, like forerunner-phase-e6-SK3.js) -> helpers-core -> helpers-visible -> sk-carried-rest -> F -> P -> G.
+- Live check session finished; keep it (evidence in its container) until live-early is merged, then archive.
+
+## 10:57 UTC (check-in 148)
+- SK3 fix-up (agent adfcccd0b4358b44c) has two commits in wf_a429f7b6-874-3 on 7fd4024d: 78753e7c (SK-27: split parts keep the plan's skills) and 96351a35 (SK-36: critic close, plan drop rule and budget, task-check fence). It is running pnpm check under heavy.lock. Journal 6 lines; no result yet. fix/skills-agents still 7fd4024d.
+- Independent check script written: _wf-scripts/forerunner-sk3-fixupcheck.js (two lenses, failing-first on 7fd4024d). Launch with args {head} when the fix-up returns.
+- live-early routed (21 items) before helpers-core. Usage: last reading 5% at 10:06 (no newer rate-limit event).

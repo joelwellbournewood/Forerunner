@@ -1,0 +1,977 @@
+{
+ "final": {
+  "area": {
+   "key": "live-early",
+   "title": "Chat looks up what was recorded and says it truly, every CHF figure you read is what was spent or set, and pull requests carry no cache files",
+   "size": "One area, 21 items, 11 never cut, 6 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached.",
+   "acceptance": [
+    "Each never-cut item has a case that fails on the area's base and passes after the fix, at the boundary the person uses: POST /chat on the real daemon for chat, a UI test that reads the visible text for screens, and for money the figure checked against the model-call log or the stored setting.",
+    "Each chat finding is re-checked on the real daemon with the stand-in role player scripted to the real model's exact wording quoted in its item (the reply or the tool call), and the reply the person reads is asserted word for word.",
+    "Under a stronger-model answer the footer's CHF and seconds match the turn's model-call log, nudge included; on the session page the person lines of a session with a critic retry add up to the session's spend.",
+    "A coder run on a GitHub project that writes tests/__pycache__/*.pyc pushes a branch with no __pycache__ folder and no .pyc file (stand-in git host), and a change that holds a cache file gets a critic finding.",
+    "When a key is available, a short real-model re-run of E1, E2 and E5 on the seeded recall home with the report's lines: dated answers for at least 10 of 12 recorded questions, no 'I don't have ... Shall I do that?' reply, Go ahead runs on the first press, footers match the model-call log. Without a key, the report says it was not run.",
+    "Items not reached are listed with the reason. Each changed module's doc is touched (docs/maintainers/runtime.md for chat, recall and the session log; the critic's doc), and the role prompt's version is bumped when its text changes."
+   ],
+   "root_causes": [
+    "W8j-lce-footernudge: agent.ts:2730-2737 and :2831-2837 take the footer's CHF and seconds from the thorough pass before the claim guard's nudge (:2421-2479) merges more calls in.",
+    "W8j-lce-retrylogcost: event-audience.ts:184-188 makes a critic retry's finish a detail line, but critic.verdict carries only the review's cost (runner.ts:6578-6614). L4-money-110's root cause, back for critic retries.",
+    "W8j-lce-budgetrecord: claims.ts:121-139 CHANGED misses simple-past 'I set ...' and 'The app recorded that change'; the per-turn facts (agent.ts:3383-3398) carry no budget line.",
+    "W8j-lce-setupcap: SetupPage.tsx:701-702 states 'CHF 150 a month' as fixed text and never reads /me's monthlyCap.",
+    "W8j-lce-caveatabsent: claims.ts:227 reads any 'I haven't checked' as an absence; lookedItUp (agent.ts:2389-2392) ignores task_get; the guard also judges the closer look, whose rules (depth.ts:566) ask for that caveat.",
+    "W8j-lce-pycache-repo: a task clone excludes only Forerunner's folders (pr-executor.ts:1818-1822, local-only.ts:135) before 'git add -A' (git.ts:611); run_command sets no PYTHONDONTWRITEBYTECODE (runtime/src/sandbox/process.ts:67-70); no critic rule flags cache files.",
+    "W8j-lce-absentwords: claims.ts:221-238 ABSENT has no pattern for 'I don't have', 'I'd need to look up/search' or a 'Shall I do that?' / 'I can do that if you want' lookup offer; the app's own recall fallback (W8h-ct8-minor's first part) was never built.",
+    "W8j-lce-recallkind: recall.ts:1513-1583 rankRecords drops every record the words miss, so recall with the word 'decision' finds no decision, and 'Nothing matched' (:1843-1846) does not say how many exist.",
+    "W8j-lce-quickask: depth.ts:538-539 ASK_RESULT tells the fast model to answer from the facts alone above the app's ask, and agent.ts:2548-2556 keeps that guess, removing only offer questions.",
+    "W8j-lce-leftstale: project-facts.ts:126-131 writes 'waits for X' on every open task even when the wait is met; workingNowBlock (:326) writes nothing when no session runs.",
+    "W8j-lce-readycount: project-facts.ts:190-194 tasksBlock's head counts only done and open tasks, so the fast model counts the ready tasks itself and gets it wrong.",
+    "W8j-lce-goaheadfloor: figuresOf (agent.ts:1914-1920) measures the Go ahead's floor on a history that now holds the offered turn; it crosses a centime and yesCovers (depth.ts:287) fails. A regression of L4-chat-201.",
+    "W8j-lce-factdates: project-facts.ts:114-150 taskLine and transcript.ts:640 historyMessages carry no day. A regression of L4-chat-101's dated-answers claim.",
+    "W8j-lce-fornowpause: matchTaskMove (intent.ts:1054-1076) has no 'let's not do X for now' form, and no definition or prompt line says 'for now' means pause.",
+    "W8j-lce-agentswork: matchStart (intent.ts:1150) takes 'get working' but not 'get the agents working'; the prompt (agent.ts:793-794, conversation-agent.md:83-84) tells the model to offer a start, not make one.",
+    "W8j-lce-openoffered: matchSwitch (intent.ts:690-709) reads 'it' only as switchedHere (agent.ts:3142-3155), never as the project a refused create just offered (repository-use.ts:1044-1048).",
+    "W8j-lce-quotedstatus: the facts line puts 'Accepted \u00b7 waiting for you to merge' right after the quoted title (project-facts.ts:124), and the prompt's status list (conversation-agent.md:26-28) has no Accepted label.",
+    "W8j-lce-docdrift-words: critic.ts:1002 and :1035 prefix the critic's internal 'Doc drift: ' label, which runner.ts:794-803 and event-lines.ts:321-345 print as is.",
+    "W8j-lce-captask-answer: task-words.ts:855-873 gives every budget card the blocker kind 'budget' without its limit, so task-actions.ts:97-99 offers Answer first for a monthly-cap hold.",
+    "W8j-lce-folder-id: intake.ts:1268-1269 names the folder by the project's id, and SummaryTab.tsx:516-520 with FolderPath.tsx:46-53 prints the whole path.",
+    "W8j-lce-plan-answer: SummaryTab.tsx:251-292 labels every card 'Answer' and does not use homeCardAction (HomePage.tsx:120-130); IntakeBanner.tsx:110-121 says 'Open' for the same plan."
+   ],
+   "fix_scope": "Area live-early, from the merged head after skills-agents. Order: the 11 never-cut items first. Money first: footernudge, retrylogcost, budgetrecord, setupcap, caveatabsent. Then pycache-repo (writing to the person's repository), then the false sentences: absentwords, recallkind, quickask, leftstale, readycount. Then the major goaheadfloor, then the minor items and the words in the listed order as room allows. Build absentwords, caveatabsent and budgetrecord together: all three change the claim lists in packages/runtime/src/conversation/claims.ts and the guard in agent.ts. Build footernudge next to caveatabsent, since both touch the guard's nudge path. factdates, leftstale, readycount and quotedstatus all change project-facts.ts' task lines: do them in one pass with one role-prompt version bump. For each item, write a failing test first at the boundary the person uses: the real daemon with the stand-in role player scripted to the quoted wording, UI tests that read visible text, and money checked against the model-call log. Then fix it, and touch docs where a module changes. Not here: W8j-lce-critic-skillread, W8j-lce-stopkept-words and W8j-lce-budgetround, which go to sk-carried-rest.",
+   "files": [
+    "packages/runtime/src/conversation/agent.ts",
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/src/conversation/depth.ts",
+    "packages/runtime/src/conversation/recall.ts",
+    "packages/runtime/src/conversation/project-facts.ts",
+    "packages/runtime/src/conversation/transcript.ts",
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/daemon/event-lines.ts",
+    "packages/runtime/src/daemon/task-words.ts",
+    "packages/runtime/src/daemon/project-status.ts",
+    "packages/runtime/src/session/runner.ts",
+    "packages/runtime/src/session/intake.ts",
+    "packages/runtime/src/sources/repository-use.ts",
+    "packages/runtime/src/sandbox/process.ts",
+    "packages/runtime/src/sandbox/container.ts",
+    "packages/capabilities/src/githost/pr-executor.ts",
+    "packages/capabilities/src/githost/local-only.ts",
+    "packages/capabilities/src/githost/git.ts",
+    "packages/critic/src/critic.ts",
+    "packages/commands/src/intent.ts",
+    "packages/commands/src/commands/task.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "apps/ui/src/pages/SetupPage.tsx",
+    "apps/ui/src/lib/task-actions.ts",
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "apps/ui/src/components/FolderPath.tsx",
+    "apps/ui/src/pages/HomePage.tsx",
+    "apps/ui/src/pages/project/IntakeBanner.tsx",
+    "testenv/src/bench/role-player.ts",
+    "testenv/src/bench/recall-home.ts",
+    "apps/ui/test/real-daemon.test.ts",
+    "apps/ui/test/fake-daemon.ts",
+    "apps/ui/test/setup-assistant.test.tsx",
+    "packages/runtime/test/recall-rank.test.ts",
+    "packages/runtime/test/chat-depth.test.ts",
+    "packages/commands/test/intent.test.ts"
+   ]
+  },
+  "ordered": [
+   {
+    "finding_index": 3,
+    "id": "W8j-lce-footernudge",
+    "severity": "major",
+    "never_cut": true,
+    "never_cut_reason": "Money: the CHF and seconds under a paid answer are about half of what the turn cost (CHF 0.02 against CHF 0.043 in the model-call log).",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/agent.ts:2730-2737 builds footerWords from deep.durationMs and deep.result.costUsdMicro, and footerFacts (:2831-2837) does the same. thoroughPass sets both values (:2093-2142) before the claim guard's nudge loop (:2421-2479) runs more model calls and merges them into `result` (mergedRuns, :677-694). The turn's durationMs (:2512) and the pass row's durationMs (:2504) also leave out the nudge. The turn's and the pass row's CHF use the merged result (:2505, :2507-2509) and are right. Not a regression: the guard has run after the last pass since d1109-chat-depth. No open item covers it. The nudge that ran here was itself false: see W8j-lce-caveatabsent.",
+    "files": [
+     "packages/runtime/src/conversation/agent.ts",
+     "apps/ui/test/real-daemon.test.ts",
+     "testenv/src/bench/role-player.ts"
+    ],
+    "text": "Under a stronger-model answer the footer reads 'Thought it through with Sonnet \u00b7 6 s \u00b7 CHF 0.02'. The turn took 13.7 s and CHF 0.043 in the model-call log, because the claim guard nudged Sonnet and three more calls ran. Cause: agent.ts builds footerWords and footerFacts from deep.durationMs and deep.result.costUsdMicro, which thoroughPass takes before the nudge merges its calls. The turn's and the pass row's seconds miss those calls too (their CHF is right). Fix: take the footer, footerFacts and both durations from the merged run. Test first: real daemon, Go ahead on 'use a stronger model', the stand-in scripted to end 'I haven't checked the files.' and then answer; the footer matches that turn's model-call log.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 14,
+    "id": "W8j-lce-retrylogcost",
+    "severity": "minor",
+    "never_cut": true,
+    "never_cut_reason": "Money: a paid run's spend is missing from the session log's person lines, so they do not add up to the task's and the session's totals.",
+    "duplicate_of": null,
+    "regression_of": "L4-money-110",
+    "root_cause": "packages/runtime/src/daemon/event-audience.ts:184-188 makes a reviewed task.finished a detail line when again=true (and the run did not continue after a pause) or when couldNot is set, because the critic's line tells what came of it. But critic.verdict is emitted with outcome.costUsdMicro only (packages/runtime/src/session/runner.ts:6578-6614), so the retry run's own CHF shows only under Details. L4-money-110 (merged) named exactly this rule as its root cause. Its fix (6d1f8a17, narrowed by 93b21378 to continuesPause) covered only a run that continued after a pause, so the critic-retry case is the same defect back. No open item covers it.",
+    "files": [
+     "packages/runtime/src/daemon/event-audience.ts",
+     "packages/runtime/src/daemon/event-lines.ts",
+     "packages/runtime/src/session/runner.ts",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "On the session page a retry the critic sent back shows no cost of its own. 'The critic sent \"Build the random quote page\" back ... Trying again.' carries only the review's CHF 0.03, and the coder's second run (CHF 0.016) is only under Details. So the person's lines add up to CHF 0.16 against the session's CHF 0.17. Cause: event-audience.ts makes that run's finish a detail line, and critic.verdict carries only the review's cost (runner.ts). Fix: the run keeps a person line with its CHF ('The coder tried \"X\" again (CHF 0.02).'); a run that could not do the work has its cost on the critic's line. Test first: real daemon, the stand-in critic sends the first try back once; the person lines add up to the session's spend.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 5,
+    "id": "W8j-lce-budgetrecord",
+    "severity": "minor",
+    "never_cut": true,
+    "never_cut_reason": "Money, a false sentence: it says a CHF 2.00 weekly budget was recorded on the project when no budget is set, so the person may think a cap protects them.",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/claims.ts:121-139 CHANGED needs \"I've/I have <verb>\" or a line that starts 'The app did:'. So a simple-past 'I set the weekly budget to CHF 2.00' and 'The app recorded that change on the project' are not caught as claims, now or when such a reply is first written. The seeded history line (testenv/src/bench/recall-home.ts:111) is exactly that kind of unbacked reply, and the guard would let it through live too. The rules say a reply without 'The app did:' changed nothing (packages/runtime/src/conversation/agent.ts:730-731), but the model repeated the claim anyway. The per-turn facts carry no budget line (volatilePreamble, agent.ts:3383-3398, gives only the research rule). The merged L4-chat-102/-112 work covers only forged 'The app did:' lines. No open item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/claims.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "apps/ui/test/real-daemon.test.ts",
+     "testenv/src/bench/recall-home.ts"
+    ],
+    "text": "'what did you set the budget to?' gets 'I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.' The project has no budget and no change record; an earlier reply only said 'I set the budget to CHF 2.00.' with no 'The app did:' line. Cause: claims.ts CHANGED catches only \"I've/I have <verb>\" and 'The app did:', so a simple-past 'I set' and 'The app recorded that change' are not caught, and the facts carry no budget. Fix: catch simple-past change claims and 'the app recorded/saved' claims, checked against this turn's commands; put the project's budget in the facts. Test first: real daemon, the stand-in scripted to say that reply; expect the nudge.",
+    "confidence": "medium"
+   },
+   {
+    "finding_index": 16,
+    "id": "W8j-lce-setupcap",
+    "severity": "minor",
+    "never_cut": true,
+    "never_cut_reason": "Money: a false sentence about a spending cap (CHF 150 a month shown while this install's cap is CHF 23.06).",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "apps/ui/src/pages/SetupPage.tsx:701-702 has 'CHF 150 a month and CHF 5 per session' as fixed text. The Done step never reads the cap that GET /me returns (HumanView.monthlyCap, packages/runtime/src/daemon/api-types.ts:2814), which the store holds after refreshIdentity (apps/ui/src/store/context.tsx:467). The person sees the wrong figure whenever the cap changed before Done, including when setup is reopened from Settings. The figures also break design section 5 rule 7 (two decimals). The earlier items about 'CHF 150 a month' were about the conversion rate. No open item covers it.",
+    "files": [
+     "apps/ui/src/pages/SetupPage.tsx",
+     "apps/ui/test/setup-assistant.test.tsx",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "The setup assistant's last screen says 'CHF 150 a month and CHF 5 per session to start with' while this install's monthly cap is CHF 23.06. Anyone who lowers the cap and reopens setup from Settings reads the same sentence. Cause: the figures are fixed text in apps/ui/src/pages/SetupPage.tsx, which never reads the cap the store holds from /me. Fix: name that cap with two decimals ('CHF 23.06 a month') and say 'CHF 5.00 per session for each new project'; leave the cap's figure out when /me cannot be read. Test first: a UI test on the real daemon lowers the cap with budget.set, walks setup to Done and finds 'CHF 23.06 a month' in the visible text.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 13,
+    "id": "W8j-lce-caveatabsent",
+    "severity": "minor",
+    "never_cut": true,
+    "never_cut_reason": "Money: a false nudge spends three stronger-model calls the answer did not need (USD 0.054 instead of about 0.014), and the reply opens by correcting a sentence the person never saw.",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/claims.ts:227 /I (haven't|have not|didn't) (yet)? (searched|looked|checked)/ matches any caveat, 'I haven't checked the files' included, though files are not a record recall holds. lookedItUp (packages/runtime/src/conversation/agent.ts:2389-2392) counts only recall and recall_open, not task_get, which this pass had called. The guard also judges the thorough pass (agent.ts:2361-2365, last = deep), whose rules ask for this very sentence ('say in plain words what you could not check', packages/runtime/src/conversation/depth.ts:566). So ABSENT_NUDGE fired and three more Sonnet calls ran, still inside the accepted at-most. The merged L4c-left-8 and L4h-left-7 narrowed only 'I don't see any ...'; this pattern was never narrowed. No open item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/claims.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "packages/runtime/src/conversation/depth.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "A Sonnet answer ending 'I haven't checked the files.' got the hidden nudge 'You said it is not there without looking it up'. Three more Sonnet calls ran (USD 0.054, not about 0.014), and the reply opened 'Sessions did run on Shop. I was wrong to say that none had.' Cause: claims.ts ABSENT's 'haven't checked' pattern fires on any caveat, agent.ts lookedItUp ignores task_get, and the guard judges the closer look, whose rules (depth.ts) ask it to say what it could not check. Fix: count it as a claim only when its object is a record, count the read tools as a lookup, and leave the closer look's caveat alone. Test first: real daemon, the stand-in scripted to say that line after task_get; no nudge call.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 4,
+    "id": "W8j-lce-pycache-repo",
+    "severity": "major",
+    "never_cut": true,
+    "never_cut_reason": "Writing to the person's own work: compiled cache files go into their repository through pull requests, and the critic accepts them.",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/capabilities/src/githost/pr-executor.ts:1818-1822 calls excludeNeverPushed (packages/capabilities/src/githost/local-only.ts:135), which excludes only Forerunner's own folders, before commitAll's 'git add -A' (packages/capabilities/src/githost/git.ts:607-611). WORKSPACE_GITIGNORE (pr-executor.ts:1099-1117) is written only into a folder project (ensureWorkspaceGitignore, :3830). run_command's environment (packages/runtime/src/sandbox/process.ts:67-70, baseEnv) does not set PYTHONDONTWRITEBYTECODE, unlike packages/runtime/src/loop/project-checks.ts:453 and try-run.ts:54. No critic rule flags cache files. Not a regression: the earlier fix covered only projects without a repository. No open item covers it.",
+    "files": [
+     "packages/capabilities/src/githost/pr-executor.ts",
+     "packages/capabilities/src/githost/local-only.ts",
+     "packages/capabilities/src/githost/git.ts",
+     "packages/runtime/src/sandbox/process.ts",
+     "packages/runtime/src/sandbox/container.ts",
+     "packages/critic/src/critic.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "On a GitHub project both pull requests of a plan carried tests/__pycache__/*.pyc ('Changed docs/testing.md, tests/__pycache__/__init__.cpython-313.pyc ... in pull request #4'), and the critic accepted them. Cause: only a folder project gets WORKSPACE_GITIGNORE (pr-executor.ts). A task's clone excludes only Forerunner's own folders before commitAll's 'git add -A' (git.ts), run_command's environment (runtime/src/sandbox/process.ts) lacks PYTHONDONTWRITEBYTECODE, and no critic rule flags caches. Fix: put the cache patterns in the clone's .git/info/exclude (never the person's .gitignore), set PYTHONDONTWRITEBYTECODE for commands, and add a critic finding for cache files in a change. Test first: real daemon with the stand-in git host; the role player's coder writes tests/__pycache__/x.pyc; the pushed branch holds no __pycache__.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 0,
+    "id": "W8j-lce-absentwords",
+    "severity": "major",
+    "never_cut": true,
+    "never_cut_reason": "A false sentence the person reads about recorded facts, one of them a spend ('I don't have the bakery's cost figures' while CHF 0.21 is recorded; 'I don't have a font choice recorded' while Inter is).",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/claims.ts:221-238 ABSENT knows 'I can't/don't see|find', 'I found/see/have no <record>', 'Should I look/search/check' and 'I can look it up/for/through'. It does not know 'I don't have <it> (in front of me / recorded / in the current facts)', 'I'd need to look up / search / look through the records', or a lookup offer that ends 'Shall I do that?' or 'I can do that if you want' (ASKS' CHANGE_VERB, :146-147, has no 'do'). So claimsOf finds no claim, the guard (packages/runtime/src/conversation/agent.ts:2398-2421) never nudges, and the one Haiku reply stands. The prompt already forbids offering to look (agent.ts:742 CHAT_RECALL_RULES; evals/registry/principals/conversation-agent.md:52-53); the real model ignores it. The app's own recall for when the model still does not look was never built: it was L4-chat-101's cut line, then the first part of W8h-ct8-minor in the merged w8i-carried-minor (49aec248 says it was not built), and it is in no open area. Not a code regression: the merged L4-chat-101 pattern list is too narrow for these wordings.",
+    "files": [
+     "packages/runtime/src/conversation/claims.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "packages/runtime/src/conversation/recall.ts",
+     "apps/ui/test/real-daemon.test.ts",
+     "testenv/src/bench/role-player.ts"
+    ],
+    "text": "Asked when the README was merged, what the bakery work cost in the week of 2 November, or which font was picked (finding 8), chat says 'I don't have ... I'd need to look up the records ... Shall I do that?' without a lookup. The merge (4 Nov), CHF 0.21 and Inter (23 Oct) are all recorded. Cause: claims.ts ABSENT has no pattern for 'I don't have', 'I'd need to look up/search', 'Shall I do that?' or 'I can do that if you want', so agent.ts never nudges. Fix: add those forms in English and German; when a reply still says it is missing after the nudge, run recall in code. Test first: real daemon, the stand-in scripted to say each reply; expect the nudge, then a dated answer.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 2,
+    "id": "W8j-lce-recallkind",
+    "severity": "major",
+    "never_cut": true,
+    "never_cut_reason": "A false sentence the person reads: 'there are no recorded decisions' while 4 are.",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/recall.ts:1513-1583 rankRecords keeps only the records that BM25 or the title n-grams match once words are given; only the path with no words lists everything, newest first. A decision's text is its question and answer (decisionHits, :946-984), so the word 'decision' matches none and recall returns 'Nothing matched. Looked through: decisions of Quote Page' (:1843-1846). Nothing drops a word that only names the requested kind, RECALL_DESCRIPTION (:79-80) never says that leaving words out lists a kind, and the 'Nothing matched' tail does not say how many records of that kind exist. So the fast model concludes none are recorded. On the second ask the model repeated this from history without a lookup, and ABSENT missed it: claims.ts:223 needs 'I found no' directly before a singular noun. No plan item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/recall.ts",
+     "packages/runtime/src/conversation/claims.ts",
+     "packages/runtime/test/recall-rank.test.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "'review the decisions for conflicts' gets 'Nothing matched, so there are no recorded decisions to check', though Quote Page has 4 and two of them conflict. Asked again, chat said the same without looking. Cause: recall got the word 'decision', which no decision's text holds, and recall.ts rankRecords drops every record its words miss. The 'Nothing matched' line does not say that 4 decisions exist, and claims.ts ABSENT misses 'and found no decisions'. Fix: drop words that only name a requested kind and list that kind newest first; when words match nothing, say how many records of those kinds exist; the tool description says so. Test first: real daemon, the stand-in scripted to call recall {words:'decision', kinds:['decisions']}; the result names all 4.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 7,
+    "id": "W8j-lce-quickask",
+    "severity": "major",
+    "never_cut": true,
+    "never_cut_reason": "A false sentence the person reads right before deciding to spend on the stronger model (the wrong 'last two sessions', 'no recorded decisions').",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/depth.ts:538-539 ASK_RESULT ('Not yet: the person is asked first. Answer in one or two sentences from what you have; the app adds the question under your answer.') and evals/registry/principals/conversation-agent.md:61-62 make the fast model answer from the facts alone. No lookup comes before the hand-over, and the facts hold only the last session, so 'the last two sessions' is a guess. packages/runtime/src/conversation/agent.ts:2548-2556 keeps that text above the app's ask and removes only sentences that offer a hand-over as a question (withoutWordsOffer, depth.ts:210-226). Nothing marks the text as unchecked. The same result text is the source of finding 20's 'the app will offer it below'. No plan item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/depth.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "evals/registry/principals/conversation-agent.md",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "Above the stronger-model ask, a guess reads as fact. 'compare the last two sessions' gets 'The two most recent sessions ... are from Tuesday 27 October and Friday 6 November' (3 Nov is the second-last). A decisions review says none are recorded (4 are), and a plan gets 'The stronger model is not running yet, so the app will offer it below.' (finding 20). Cause: depth.ts ASK_RESULT tells the fast model to answer from what it has, and agent.ts keeps that text. Fix: under the app's ask show the ask line alone, or one sentence the facts state; never words about the app or the model. Test first: real daemon, the stand-in scripted to call answer_thoroughly and then say each sentence; the reply holds only the ask.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 11,
+    "id": "W8j-lce-leftstale",
+    "severity": "minor",
+    "never_cut": true,
+    "never_cut_reason": "Two false sentences about now, the first fed by the app's own facts: a met wait said to be open, and an ended session said to be on a task.",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/project-facts.ts:126-131 taskLine adds 'waits for \"X\"' to every task that is not done or cancelled, whether the wait is met or not. So the CHANGELOG task reads 'Ready; waits for \"<README task>\"' (packages/runtime/src/daemon/task-words.ts:1010 gives 'Ready' once the wait is met). Also, workingNowBlock returns nothing when no session runs (project-facts.ts:326). The newest word about the session is then the history's earlier app line 'The session on Site stops after the task it is on.', which the model read as still true. No plan item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/project-facts.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "Right after 'stop after the current task' ended the session, 'what is left?' said the CHANGELOG task 'is ready and waits for the README line to be merged' and 'the session will not start another task after the current one'. Neither was true any more. Cause: project-facts.ts taskLine writes 'waits for \"X\"' on every open task, met or not, and workingNowBlock writes nothing when no session runs. So the history's 'stops after the task it is on' is the newest word. Fix: say a met wait as met; when no session runs, say so under # Working now, with how the last one ended. Test first: real daemon, after the stop the stand-in's recorded request holds both lines.",
+    "confidence": "medium"
+   },
+   {
+    "finding_index": 17,
+    "id": "W8j-lce-readycount",
+    "severity": "minor",
+    "never_cut": true,
+    "never_cut_reason": "A false count the person reads ('Six tasks are ready', 'Eight tasks are ready' while 9 are).",
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/conversation/project-facts.ts:190-194 tasksBlock's head gives only 'N of M done, K open'. How many tasks are in each state the person sees (Ready, Waiting, Needs you, Accepted and waiting to merge) is left for the fast model to count from up to 15 lines, and Haiku miscounts ('Six ... That is nine'; another turn 'Eight'). The Tasks tab counts in code from the same taskDisplay labels. This is also the cause of finding 19. No plan item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/project-facts.ts",
+     "evals/registry/principals/conversation-agent.md",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "'how many tasks are ready to run?' opens 'Six tasks are ready to run ... That is nine, so let me correct myself', and 'status?' says 'Eight tasks are ready to run' (finding 19). 9 are, as the Tasks tab says. Cause: project-facts.ts tasksBlock's head counts only done and open tasks, so the fast model counts up to 15 lines itself. Fix: the head gives each state's count as the Tasks tab groups them ('9 ready to run, 1 waits for you to merge'), from the same taskDisplay labels, and the rules say to take counts from it. Test first: real daemon on the seeded home: the stand-in's recorded request carries '9 ready to run', the Tasks tab's Ready count.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 1,
+    "id": "W8j-lce-goaheadfloor",
+    "severity": "major",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": "L4-chat-201",
+    "root_cause": "packages/runtime/src/conversation/agent.ts:2159-2171 (personsPass) shows the ask again when yesCovers (packages/runtime/src/conversation/depth.ts:287) finds the floor, in centimes, above the stored at-most. The floor comes from figuresOf (agent.ts:1914-1920): 3 times the worst first call of thoroughRequest. On the Go ahead's turn, that request's history (historyOf over `earlier`, :1859, :1887) now includes the offered turn itself. Here the floor set the at-most (CHF 0.18 is above 2 x 0.06). When the added tokens push the floor past a centime (0.18 to 0.19), the yes no longer covers it and the same ask comes back with no model call. A regression of L4-chat-201 (l4-chat-depth, merged). Its centime rounding (atMostOf, depth.ts:270; yesCovers) assumed the Go ahead's extra tokens never cross a centime, and its cases (packages/runtime/test/chat-depth.test.ts, apps/ui/test/real-daemon.test.ts) use short replies.",
+    "files": [
+     "packages/runtime/src/conversation/agent.ts",
+     "packages/runtime/src/conversation/depth.ts",
+     "packages/runtime/test/chat-depth.test.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "Go ahead under the stronger-model ask asks again: 'about CHF 0.06 (at most CHF 0.18) ... Go ahead?', then on the press the same ask with 'at most CHF 0.19' and no model call (2 of 4 first presses). Cause: on the Go ahead's turn, figuresOf (agent.ts) measures the floor on a history that now holds the offered turn; the floor crosses a centime and yesCovers (depth.ts) fails. A regression of L4-chat-201. Fix: measure an accepted offer without its own offered turn; ask again only when the model or its price changed. Test first: a real-daemon POST /chat case on the stand-in's answer-alone mode with a long scripted quick answer: Go ahead makes one stronger call and no second ask.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 6,
+    "id": "W8j-lce-factdates",
+    "severity": "minor",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": "L4-chat-101",
+    "root_cause": "packages/runtime/src/conversation/project-facts.ts:114-150 taskLine gives the title, earlier title, label, waits and reason, but no day for a failure, rename, cancel or merge. packages/runtime/src/conversation/transcript.ts:640 historyMessages carries the person's lines and the replies with no day. So an answer from the facts or the history cannot say when. Only recall hits are dated, and CHAT_RECALL_RULES (agent.ts:742) asks for a date only for a lookup. A merged claim that is back: L4-chat-101 (l4-chat-answers) named 'LC-C10 3 of 12 with date (needs 10)'. Its fix (95f89920) added earlier titles only, and in the live check only 3 of 10 right answers carry a date again.",
+    "files": [
+     "packages/runtime/src/conversation/project-facts.ts",
+     "packages/runtime/src/conversation/transcript.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "Past answers taken from the facts carry no date: '\"Style the page in styles.css\" failed because styles.css was never linked' (27 Oct), 'It is now \"Write the guide\"' (renamed 20 Oct), 'you said the logo stays dark blue' (26 Oct). 7 of 10 right answers had no date, as in live check 4. Cause: project-facts.ts taskLine has no day for a failure, rename, cancel or merge, and transcript.ts historyMessages gives no turn's day. Fix: taskLine adds the day in the person's time zone ('failed 27 Oct'), history lines older than today start with their day, and the rules ask the model to name it. Test first: real daemon on the seeded home: the stand-in's recorded request holds those dated lines.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 9,
+    "id": "W8j-lce-fornowpause",
+    "severity": "minor",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "The command parser has no pattern for 'let's not do X (for now)'. matchTaskMove (packages/commands/src/intent.ts:1054-1076) pauses only on 'postpone/pause/defer/park/hold off on/put off/stop X' and 'skip X for now' (:1058-1065), so the line reaches the chat model, which chose task.transition to cancelled. Nothing steers the model to a pause. task.transition's definition (packages/commands/src/commands/task.ts:1512) lists 'cancelled' without saying what it means, and task.pause's definition (:1700) does not say it is the move for 'not now / for now / later'. The prompt's rule (\"skip it for now\" pauses) sits only under 'During a running session' (evals/registry/principals/conversation-agent.md:113-115). No earlier plan item covers it.",
+    "files": [
+     "packages/commands/src/intent.ts",
+     "packages/commands/src/commands/task.ts",
+     "evals/registry/principals/conversation-agent.md",
+     "packages/commands/test/intent.test.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "'let's not do the gitignore for now' is read back as 'Cancel \"Add a .gitignore for node_modules\"? Drops it.', so a Yes drops a task the person only wanted to put off. Cause: matchTaskMove (packages/commands/src/intent.ts) knows 'skip X for now' and 'hold off on X' but not this wording, so the chat model chose Cancel. The task.pause and task.transition definitions (commands/task.ts) and the role prompt never say that 'for now' means pause. Fix: parse 'let's not do / don't do X for now|yet|right now' as task.pause; say in those definitions and in the prompt that 'for now', 'not yet' and 'later' mean pause. Test first: a real-daemon POST /chat case reading 'Pause \"Add a .gitignore for node_modules\"?' with no model call.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 10,
+    "id": "W8j-lce-agentswork",
+    "severity": "minor",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "matchStart (packages/commands/src/intent.ts:1150) accepts 'get working (on X)' only when the verb comes right before 'working'. After clean() drops 'ok', 'get the agents working on this' matches nothing and goes to the chat model. The model follows CHAT_PLAN_RULES (packages/runtime/src/conversation/agent.ts:793-794) and the role prompt (evals/registry/principals/conversation-agent.md:83-84): 'to offer a start, say \"say run it now or press Start\"'. Neither says that when the person asks for work to start, the model calls session_start, which the app reads back. A second gap in the same pattern: 'start working on this' passes 'this' to projectIdFor (intent.ts:640-658), which asks 'No project named \"this\". Which one?'.",
+    "files": [
+     "packages/commands/src/intent.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "evals/registry/principals/conversation-agent.md",
+     "packages/commands/test/intent.test.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "'ok, get the agents working on this' gets '... Say run it now or press Start to begin a session on Site.' and nothing starts, while 'start work' gets 'Start a session on Site (up to CHF 5.00)?'. Cause: matchStart (packages/commands/src/intent.ts) takes 'get working' but not 'get the agents working', so the chat model answers. Its prompt (agent.ts CHAT_PLAN_RULES, conversation-agent.md) says 'to offer a start, say \"say run it now or press Start\"' and never says that a start the person asks for is made at once. Fix: parse 'get/put/set the agents (them) working|to work (on this|it|here)' as session.start on this project; the prompt says an asked start calls session_start. Test first: a real-daemon POST /chat case reading that read-back, no model call.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 12,
+    "id": "W8j-lce-openoffered",
+    "severity": "minor",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "matchSwitch (packages/commands/src/intent.ts:690-709) resolves 'it' only to ctx.namedProjectId. agent.ts sets that from switchedHere (packages/runtime/src/conversation/agent.ts:1276, :1292, :3142-3155): the newest project.switch this conversation made. The refused project.create one line earlier carries the offered project: cause repository_in_use with projectId (packages/runtime/src/sources/repository-use.ts:1044-1048), kept as CommandResultView.details (packages/runtime/src/loop/ports.ts:394). Nothing reads it as the referent of 'it', so with two projects the parser asks 'Which project?' before the model can act. Not a regression of L4-chat-104 (l4-chat-answers, merged). That fix stopped 'it' from matching 'Site' by substring and chose to ask when nothing was switched to; it did not count a project the newest reply offered.",
+    "files": [
+     "packages/commands/src/intent.ts",
+     "packages/runtime/src/conversation/agent.ts",
+     "packages/runtime/src/sources/repository-use.ts",
+     "packages/commands/test/intent.test.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "After 'I couldn't create Shop: the repository bench/seeded is already used by the project \"Site\". ... You can open Site, or I can add the new work to it.', 'open it' gets 'Which project? Options: Notes, Site.' instead of opening Site. Cause: matchSwitch (packages/commands/src/intent.ts) reads 'it' only as the project this conversation switched to (switchedHere, agent.ts). The project offered by the refused create (details.projectId, repository-use.ts) is never what 'it' means. Fix: when the newest reply holds a refusal that offers one project, 'open it', 'open that' and 'switch to it' mean that project; a later switch still wins. Test first: a real-daemon POST /chat case in Notes, the stand-in scripted to call project_create on Site's repository; 'open it' then opens Site.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 18,
+    "id": "W8j-lce-quotedstatus",
+    "severity": "words",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "The facts' task line is '- \"Write the FAQ\": Accepted \u00b7 waiting for you to merge; ...' (packages/runtime/src/conversation/project-facts.ts:124, with the label from packages/runtime/src/daemon/task-words.ts:392 WAITING_FOR_YOUR_MERGE). The role prompt's status list (evals/registry/principals/conversation-agent.md:26-28) has no 'Accepted ...' label, and nothing says quotes are for titles only. So the model split the label at the dot and quoted 'Accepted' as if it named the task. No reply check (packages/runtime/src/conversation/agent.ts:2526-2537, beside withoutToolNames) catches a quoted status. No plan item covers it.",
+    "files": [
+     "packages/runtime/src/conversation/project-facts.ts",
+     "evals/registry/principals/conversation-agent.md",
+     "packages/runtime/src/conversation/agent.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "'what's waiting on me?' gets 'The \"Accepted\" FAQ task is waiting for you to merge it.': a status read as the task's name. Cause: the facts line puts 'Accepted \u00b7 waiting for you to merge' right after the quoted title (project-facts.ts taskLine). The role prompt's status list (conversation-agent.md) lacks the Accepted labels, and nothing says quotes mark titles only. Fix: write the line as 'status: accepted, waits for you to merge'; add the Accepted labels and 'quote only titles' to the prompt (version bump); let the reply step drop quotes around a status word that is no task's title. Test first: real daemon, the stand-in scripted to say that sentence; the reply the person reads quotes no status.",
+    "confidence": "medium"
+   },
+   {
+    "finding_index": 21,
+    "id": "W8j-lce-docdrift-words",
+    "severity": "words",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/critic/src/critic.ts:1002 builds the description 'Doc drift: <text>', and :1035 gives the module doc-drift finding the same internal label. packages/runtime/src/session/runner.ts:794-803 (blockingFindingOf) passes the first blocking finding on unchanged, :6611 puts it on critic.verdict, and packages/runtime/src/daemon/event-lines.ts:321-345 prints it in the 'sent ... back' line. polish-words (merged) never covered this label; not a regression.",
+    "files": [
+     "packages/critic/src/critic.ts",
+     "packages/runtime/src/session/runner.ts",
+     "packages/runtime/src/daemon/event-lines.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "The session page reads 'The critic sent \"Build the random quote page\" back: Doc drift: docs/testing.md still says ...'. 'Doc drift' is the critic's internal label. Cause: packages/critic/src/critic.ts puts 'Doc drift: ' before both doc findings, runner.ts blockingFindingOf passes the first blocking finding on unchanged, and event-lines.ts prints it. Fix: write both descriptions in plain words ('The docs do not match the change: ...'; '<module> changed but <doc> did not'), so the log, the drawer and Reviews agree. Test first: real daemon, the stand-in critic submits doc_drift 'docs/testing.md still says To be written'; a UI test reads the session page line: no 'Doc drift', and the plain sentence is there.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 24,
+    "id": "W8j-lce-captask-answer",
+    "severity": "words",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/daemon/task-words.ts:855-873 turns every needs_human budget card into display 'answer' with blocker cardKind 'budget' and does not say which limit stopped it. apps/ui/src/lib/task-actions.ts:97-99 then makes 'Answer' the row's first action (label at :50). W8b-left-21 (merged) fixed the project header for this hold (packages/runtime/src/daemon/project-status.ts:399-412, outerLimitHold, 'Open Settings') but left the Tasks row. A gap that fix left, not a regression.",
+    "files": [
+     "packages/runtime/src/daemon/task-words.ts",
+     "apps/ui/src/lib/task-actions.ts",
+     "packages/runtime/src/daemon/project-status.ts",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "A task paused at the monthly cap shows 'Answer' on the Tasks tab ('Paused before this month's cap ran out ... Answer'), while its card offers only Open Settings and Cancel task. Cause: task-words.ts gives every budget card's blocker the kind 'budget' without its limit, and task-actions.ts makes Answer its first action. The header was fixed for this hold (W8b-left-21: project-status.ts outerLimitHold, 'Open Settings'); the row was not. Fix: carry the hold's limit in the blocker and offer 'Open Settings' first for a month, project or subscription hold; keep Answer for the task's own budget card. Test first: real-daemon UI case with the monthly cap below the first step; the row's buttons read 'Open Settings', with no 'Answer'.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 25,
+    "id": "W8j-lce-folder-id",
+    "severity": "words",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "packages/runtime/src/session/intake.ts:1268-1269 (workspaceDir) names a project's workspace folder by the project's id (<data>/projects/<id>/workspace). apps/ui/src/pages/project/SummaryTab.tsx:516-520 passes project.folder to FolderPath, which prints the whole path (apps/ui/src/components/FolderPath.tsx:46-53). polish-words (merged) put the path in Your files on purpose; not a regression.",
+    "files": [
+     "packages/runtime/src/session/intake.ts",
+     "apps/ui/src/pages/project/SummaryTab.tsx",
+     "apps/ui/src/components/FolderPath.tsx",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "The Overview's Your files, the first thing a new person sees, shows '/.../home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace': a path into Forerunner's data with the project's id (design section 5, rule 3). Cause: session/intake.ts workspaceDir names the folder by the project's id, and SummaryTab.tsx passes that path to FolderPath, which prints it whole. Fix: show the folder by name ('Quote page's folder') with Open folder and Copy path (Copy path copies the full path, which also shows on hover). Whether new folders get readable names is an owner question for an ADR. Test first: a UI test on the real daemon reads the visible text of Your files: no id, and Copy path still gives the full path.",
+    "confidence": "high"
+   },
+   {
+    "finding_index": 26,
+    "id": "W8j-lce-plan-answer",
+    "severity": "words",
+    "never_cut": false,
+    "duplicate_of": null,
+    "regression_of": null,
+    "root_cause": "apps/ui/src/pages/project/SummaryTab.tsx:251-292 (ProjectCards) labels every open card 'Answer' and does not use homeCardAction (apps/ui/src/pages/HomePage.tsx:120-130), the P7-8 fix for Home. apps/ui/src/pages/project/IntakeBanner.tsx:110-121 says 'Open' and links to /inbox. L4c-left-4 (merged) made the plan banner show once, but Needs you still repeats the plan card with a different verb. A gap both sibling fixes left, not a regression.",
+    "files": [
+     "apps/ui/src/pages/project/SummaryTab.tsx",
+     "apps/ui/src/pages/HomePage.tsx",
+     "apps/ui/src/pages/project/IntakeBanner.tsx",
+     "apps/ui/test/real-daemon.test.ts"
+    ],
+    "text": "While a plan waits, the Overview says 'Waiting for you: approve the plan. Open' and below it 'Plan for \"Quote page\": 2 tasks  Answer': two words for one card, and nothing to answer. Cause: SummaryTab.tsx ProjectCards labels every open card 'Answer' and does not use homeCardAction (HomePage.tsx, the P7-8 fix for Home); IntakeBanner.tsx says 'Open' and links to /inbox, not to the card. Fix: one card-action rule for Home, the Overview and the banner (a plan card: 'Open the plan', linking to its card); leave the plan card out of Needs you while the banner shows it. Test first: real-daemon UI case, the stand-in planner drafts a 2-task plan; the Overview's visible text shows the plan once, with one button and no 'Answer'.",
+    "confidence": "high"
+   }
+  ],
+  "duplicates": [
+   {
+    "finding_index": 8,
+    "duplicate_of": "W8j-lce-absentwords",
+    "why": "Same root cause, merged: claims.ts ABSENT (packages/runtime/src/conversation/claims.ts:221-238) misses 'I don't have a font choice recorded ... in the current facts', 'I'd need to search the records' and 'I can do that if you want' (:229 needs 'I can look/search' followed by 'it up/for/through/the'). So the one Haiku call with no recall stands. Its reply is one of that item's test lines, with Inter (23 Oct) expected after the nudge."
+   },
+   {
+    "finding_index": 19,
+    "duplicate_of": "W8j-lce-readycount",
+    "why": "Same root cause, merged: tasksBlock's head (packages/runtime/src/conversation/project-facts.ts:190-194) states '4 of 15 done, 11 open', which the reply repeated correctly, but gives no ready count, so the model counted 8 instead of 9. That item's facts-head count, and its case with the stand-in scripted to say 8 against '9 ready to run', cover it."
+   },
+   {
+    "finding_index": 20,
+    "duplicate_of": "W8j-lce-quickask",
+    "why": "Same root cause, merged: depth.ts:538-539 ASK_RESULT tells the fast model 'the app adds the question under your answer', and the model paraphrased it ('The stronger model is not running yet, so the app will offer it below'). withoutWordsOffer (depth.ts:210-226) drops only sentences that offer a stronger model as a question, so this statement stays (agent.ts:2548-2556). That item's fix (the ask line alone, or one sentence the facts state, never words about the app or the model) and its case cover it."
+   }
+  ],
+  "elsewhere": [
+   {
+    "id": "W8j-lce-critic-skillread",
+    "area": "sk-carried-rest",
+    "why": "A skills item (finding 15, minor, not never cut). In the live run the tester had release-notes and never read it, and the review neither named a skill nor offered use_skill. SK-31 (skills-agents, now in its fix-up) gives a task review only the critic's own skills, by design. packages/critic/src/critic.ts:612-617 also keeps only the critic skills that the session token's allowedSkills holds (parent.allowedSkills), which is a likely reason the live review had no use_skill, though both skills were on for every agent. While skills-agents' fix-up is open, that SK-31 miss goes there first (SK-31's real-daemon case does not walk Approve and start on a repository project). The new part, evidence that says which planned skills the run read (from task.skill_read events), with an unread skill as a low finding, changes SK-31's 'worker's skills not shown' decision and belongs with the skills leftovers. Corrected paths: packages/runtime/src/daemon/compose.ts and packages/runtime/src/daemon/event-audience.ts."
+   },
+   {
+    "id": "W8j-lce-stopkept-words",
+    "area": "sk-carried-rest",
+    "why": "Finding 22 (words). After Stop now cuts a task between the coder's finish and the review, nothing the person reads says that the finished work was kept and that the next Start only reviews it, though the user guide (docs/user-guide.md:1117-1123) promises this. The stop line (packages/runtime/src/session/runner.ts:4834-4842 'It is ready again.'), the result (packages/runtime/src/session/result.ts:780 'ready to continue') and the Stop now question (apps/ui/src/pages/SessionPage.tsx:497, apps/ui/src/shell/RunIndicator.tsx:41 'what it wrote so far stays in the folder') never read the task's reviewPending (packages/runtime/src/session/review-pending.ts). The open W8j-rvcr-readyopenpr in sk-carried-rest has the same gap after a Quit, on the task row and Next. Build one reviewPending sentence there for all four places ('Its finished work is kept (pull request #3); your next Start only reviews it.'), and on a repository project have the question name the branch. Test first: a real-daemon UI case that stops after the stand-in coder finishes."
+   },
+   {
+    "id": "W8j-lce-budgetround",
+    "area": "sk-carried-rest",
+    "why": "Finding 23 (money, never cut, minor). A task given CHF 0.015 'paused at its budget of CHF 0.02', and CHF 0.008 reads 'CHF 0.01'. budgetStopTitle's chfText (packages/runtime/src/session/budget-card.ts:109-112, :166) and the UI's formatAmount and chfWords (apps/ui/src/lib/money.ts:20-47) round a stored limit half-up. chfToMicro (apps/ui/src/lib/money.ts:77-90) takes any number of decimals after a point (it refuses '0,015' but takes '0.015'), and the daemon's budgetChfMicro task bodies (packages/runtime/src/daemon/api-types.ts:2215, :2281) take any amount. This follows the same rule as the open never-cut W8j-mgsk-leftcent (a figure of what may be spent is never more than it is: floor to whole cents, one helper, an ADR 0008 amendment). Build both with that helper and keep this item never cut there: a typed budget has at most two decimals, the field and the daemon refuse more and say why, and a limit already stored off a centime is shown rounded down. Test first: a UI test types 0.015 in the task drawer and reads the refusal; a UI test reads the Inbox card for a stored CHF 0.015 budget and finds no figure above it."
+   }
+  ],
+  "changes": [
+   "Merged finding 8 into W8j-lce-absentwords, finding 19 into W8j-lce-readycount and finding 20 into W8j-lce-quickask (same root causes). They are listed under duplicates with the kept id, and the kept items' texts name them.",
+   "Moved W8j-lce-critic-skillread (finding 15) to elsewhere (sk-carried-rest), because it is a skills item whose live miss belongs to SK-31 (skills-agents, in its fix-up). Root cause sharpened: packages/critic/src/critic.ts:612-617 keeps only the critic skills the session token's allowedSkills holds, a likely reason the live review had no use_skill. Corrected paths packages/daemon/src/compose.ts and event-audience.ts to packages/runtime/src/daemon/.",
+   "Moved W8j-lce-stopkept-words (finding 22) to elsewhere (sk-carried-rest), to be built with W8j-rvcr-readyopenpr as one reviewPending sentence. Corrected packages/session/src/* to packages/runtime/src/session/*.",
+   "Moved W8j-lce-budgetround (finding 23) to elsewhere (sk-carried-rest), beside the never-cut W8j-mgsk-leftcent: same rule, same floor helper and ADR 0008 amendment. It stays never cut there.",
+   "W8j-lce-pycache-repo: corrected packages/capabilities/src/sandbox/process.ts:66-68 (no such file) to packages/runtime/src/sandbox/process.ts:67-70 (baseEnv), and added sandbox/container.ts to the files.",
+   "W8j-lce-footernudge: made the root cause exact. The turn's and the pass row's CHF already use the merged result (agent.ts:2505-2509); only the footer, footerFacts and the two durations leave out the nudge's calls.",
+   "W8j-lce-retrylogcost: made the regression exact. L4-money-110 named this rule as its root cause, but its fix (6d1f8a17, narrowed by 93b21378) covered only a run continued after a pause, so the critic-retry case still loses its figure.",
+   "W8j-lce-budgetrecord: the root cause now notes that the seeded history line (testenv/src/bench/recall-home.ts:111) is the kind of unbacked simple-past reply that the same CHANGED gap lets through live. Severity minor and never cut (a false money sentence) are unchanged.",
+   "W8j-lce-goaheadfloor and W8j-lce-agentswork: line references re-checked (figuresOf at agent.ts:1914-1920; matchStart's 'get working' pattern at intent.ts:1150; projectIdFor at intent.ts:640-658).",
+   "W8j-lce-docdrift-words, W8j-lce-captask-answer and W8j-lce-folder-id: corrected the non-existent packages/session/src and packages/daemon/src paths to packages/runtime/src/session and packages/runtime/src/daemon. Set task-actions.ts to :97-99.",
+   "Set the work order: never-cut money items first (footernudge, retrylogcost, budgetrecord, setupcap, caveatabsent), then writing to the person's repository (pycache-repo), then false sentences (absentwords, recallkind, quickask, leftstale, readycount), then the major goaheadfloor, the minor items and the words.",
+   "Cut each item's text to about 120 words or fewer. Kept factdates, goaheadfloor and the command-parser items not never cut: what the person reads there is true, and the cost is an extra step or a missing date."
+  ]
+ },
+ "triaged": [
+  {
+   "finding_index": 0,
+   "id": "W8j-lce-absentwords",
+   "severity": "major",
+   "never_cut": true,
+   "never_cut_reason": "A false sentence the person reads about a recorded figure and date ('I don't have the bakery's cost figures' while CHF 0.21 is recorded).",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "packages/runtime/src/conversation/claims.ts:221-238 ABSENT knows 'I can't/don't see|find', 'I found/see/have no <record>', 'Should I look/search/check' and 'I can look it up', but not 'I don't have <it> (in front of me / recorded / in what I can see)', 'I'd need to look up / search / look through the records', or a lookup offer that ends 'Shall I do that?' / 'I can do that if you want'; ASKS' CHANGE_VERB (claims.ts:146-147) has no 'do'. So claimsOf returns no claim, the guard (agent.ts:2405-2421) never nudges and the reply stands. The prompt already forbids offering to look (agent.ts:742 CHAT_RECALL_RULES; evals/registry/principals/conversation-agent.md:52); the real model ignores it. The app's own recall when the model still does not look (L4-chat-101's cut line, later W8h-ct8-minor in merged w8i-carried-minor) was never built (commit 49aec248 says so) and is in no open area. Not a code regression: the merged L4-chat-101 pattern list is too narrow for these wordings.",
+   "files": [
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "apps/ui/test/real-daemon.test.ts",
+    "testenv/src/bench/role-player.ts"
+   ],
+   "text": "Asked 'when was the README merged?', 'what did the bakery work cost in the week of 2 November?' or 'what did we decide about the newsletter?', chat answers 'I don't have ... I'd need to look up the records ... Shall I do that?' although the merge (4 Nov) and CHF 0.21 are recorded. Cause: claims.ts ABSENT has no pattern for 'I don't have', 'I'd need to look up/search' or a 'Shall I do that?' lookup offer, so the claim guard in agent.ts never nudges. Fix: add these forms (English and German); when the reply still says it is missing after the nudge and no lookup ran, run recall in code with the person's words and answer from its strong hits. First a failing real-daemon case: the stand-in scripted to say each quoted reply; expect the nudge call, then a dated answer."
+  },
+  {
+   "finding_index": 2,
+   "id": "W8j-lce-recallkind",
+   "severity": "major",
+   "never_cut": true,
+   "never_cut_reason": "A false sentence the person reads: 'there are no recorded decisions' while 4 are recorded.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "packages/runtime/src/conversation/recall.ts:1513-1583 rankRecords keeps only records that BM25 or the title letter patterns match once words are given (only the no-words path lists all, newest first). A decision's text is its question and answer (decisionHits, recall.ts:946-984), so the word 'decision' matches none and recall returns 'Nothing matched. Looked through: decisions of Quote Page' (recall.ts:1844-1846). Nothing drops a word that only names the requested kind, RECALL_DESCRIPTION (recall.ts:79-80) never says that leaving words out lists a kind, and the 'Nothing matched' tail does not say how many records of the kind exist, so the fast model concludes none are recorded. The second ask repeated it from history without a lookup and ABSENT missed it: claims.ts:223 needs 'I found no' directly before a singular noun ('and found no decisions' fails twice). No plan item covers it.",
+   "files": [
+    "packages/runtime/src/conversation/recall.ts",
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/test/recall-rank.test.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "'review the decisions for conflicts' gets 'Nothing matched, so there are no recorded decisions to check' though Quote Page has 4, two of which conflict (Inter vs 'No, use system fonts'). Cause: recall was called with words 'decision', which no decision's text holds, and recall.ts rankRecords drops every record its words miss; the 'Nothing matched' line does not say that 4 decisions exist. Fix: drop words that only name a requested kind (decision, session, task, card, lesson, change) and list that kind newest first when nothing is left; when words match nothing, say how many records of those kinds the window holds; the description says to leave words out to list a kind. First a failing real-daemon case: the stand-in scripted to call recall {words:'decision', kinds:['decisions']} on the seeded home; the result names all 4."
+  },
+  {
+   "finding_index": 5,
+   "id": "W8j-lce-budgetrecord",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "A false sentence about money: it says a weekly budget is recorded on the project when no budget is set.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "medium",
+   "root_cause": "The seeded history holds a chat reply 'I set the budget to CHF 2.00.' with no 'The app did:' line (testenv/src/bench/recall-home.ts:111); the rules say such a reply changed nothing (agent.ts:730-731), but the model repeated it and added 'The app recorded that change on the project'. Nothing checks this: claims.ts:121-139 CHANGED needs \"I've/I have <verb>\" or a line that starts 'The app did:', so neither the simple-past 'I set the weekly budget to CHF 2.00' nor 'The app recorded that change' is a claim (and the same gap would let such an earlier line stand in a real conversation). The per-turn facts carry no budget line (agent.ts:3383-3398 volatilePreamble gives only the research rule), so the model has no fact that says no budget is set. No plan item covers it; the merged L4-chat-102/-112 work covers only forged 'The app did:' lines.",
+   "files": [
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "'what did you set the budget to?' gets 'I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.' The project has no budget and no change record. Cause: claims.ts CHANGED only catches \"I've/I have <verb>\" and a 'The app did:' line, so a simple-past 'I set ...' and 'The app recorded that change' pass; the facts (agent.ts contextFor) carry no budget line. Fix: catch simple-past change claims and 'the app recorded/saved/applied' claims, judged against this turn's commands and the changes recall finds; put the project's budget now in the facts, in the Overview's words. First a failing real-daemon case: the stand-in scripted to say that exact reply; expect the nudge, and no sentence about a recorded budget reaches the person."
+  },
+  {
+   "finding_index": 6,
+   "id": "W8j-lce-factdates",
+   "severity": "minor",
+   "never_cut": false,
+   "never_cut_reason": "",
+   "duplicate_of": null,
+   "regression_of": "L4-chat-101",
+   "confidence": "high",
+   "root_cause": "packages/runtime/src/conversation/project-facts.ts:114-150 taskLine gives the title, earlier title, label, waits and reason but no day (no failure, rename, cancel or merge date), and transcript.ts:640-690 historyMessages carries the person's lines and replies with no day, so an answer from the facts or the history cannot say when. Only recall hits are dated (recall.ts:1826) and CHAT_RECALL_RULES (agent.ts:742) asks for a date only for a lookup. A merged claim that is back: L4-chat-101 (area l4-chat-answers) named 'LC-C10 3 of 12 with date (needs 10)'; its fix (95f89920) added earlier titles only, and the live check reads 3 of 12 again.",
+   "files": [
+    "packages/runtime/src/conversation/project-facts.ts",
+    "packages/runtime/src/conversation/transcript.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "Past answers taken from the facts carry no date: '\"Style the page in styles.css\" failed because styles.css was never linked' (failed 27 Oct), 'It is now \"Write the guide\"' (renamed 20 Oct), 'you said the logo stays dark blue' (26 Oct); only 3 of 12 had their date. Cause: project-facts.ts taskLine has no day for a failure, rename, cancel or merge, and transcript.ts historyMessages gives no turn's day. Fix: taskLine adds the day in the person's time zone ('failed 27 Oct', 'renamed 20 Oct', 'merged 4 Nov'), history lines older than today start with their day, and the rules ask to name it. First a failing real-daemon case on the seeded home: the stand-in's recorded request holds those dated lines, and its scripted reply naming them reaches the person."
+  },
+  {
+   "finding_index": 7,
+   "id": "W8j-lce-quickask",
+   "severity": "major",
+   "never_cut": true,
+   "never_cut_reason": "A false sentence the person reads before deciding to spend on the stronger model (wrong 'last two sessions', 'no recorded decisions').",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "packages/runtime/src/conversation/depth.ts:538-539 ASK_RESULT ('Not yet: the person is asked first. Answer in one or two sentences from what you have; the app adds the question under your answer.') and evals/registry/principals/conversation-agent.md:61-62 make the fast model answer from the facts alone (no lookup may come before the hand-over, and the facts hold only the last session), so 'the last two sessions' is a guess. agent.ts:2548-2556 keeps that text above the app's ask, stripped only of offer questions (withoutWordsOffer, depth.ts:210-226); nothing marks it as unchecked or checks it. The same result text is the source of finding 20's 'the app will offer it below'. No plan item covers it.",
+   "files": [
+    "packages/runtime/src/conversation/depth.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "Above the stronger-model ask, 'compare the last two sessions' reads 'The two most recent sessions on Quote Page are from Tuesday 27 October and Friday 6 November' (3 Nov is the second-last), and the decisions review says none are recorded (4 are); after Go ahead Sonnet says 'I got this wrong earlier'. Cause: depth.ts ASK_RESULT tells the fast model to answer from what it has, which is the facts alone, and agent.ts keeps that text above the ask. Fix: under the app's ask show the ask line alone, or one sentence the facts state, said as such; never a guess and never words about the app or the model. First a failing real-daemon case: the stand-in scripted to call answer_thoroughly, then say that exact sentence; the reply the person reads holds only the ask."
+  },
+  {
+   "finding_index": 8,
+   "id": "W8j-lce-fontabsent",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "A false sentence the person reads: 'I don't have a font choice recorded' while Inter is recorded (23 Oct).",
+   "duplicate_of": "W8j-lce-absentwords",
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "Same as finding 0: claims.ts:221-238 ABSENT has no pattern for 'I don't have a font choice recorded ... in the current facts', 'I'd need to search the records for \"font\"' or 'I can do that if you want' (claims.ts:229 needs 'I can look/search' followed by 'it up/for/through/the'), so no nudge fires and the one Haiku call with no recall stands. Covered by W8j-lce-absentwords.",
+   "files": [
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/src/conversation/agent.ts"
+   ],
+   "text": "'which font did we pick?' gets 'I don't have a font choice recorded for Quote Page in the current facts ... I'd need to search the records for \"font\" to check, and I can do that if you want.' The decision of 23 Oct (Inter) is recorded. Cause and fix as W8j-lce-absentwords: claims.ts ABSENT misses 'I don't have', 'I'd need to search' and 'I can do that if you want'. Add this exact reply to that item's failing real-daemon case (the stand-in scripted to say it; expect the nudge call and an answer naming Inter and 23 Oct)."
+  },
+  {
+   "finding_index": 11,
+   "id": "W8j-lce-leftstale",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "Two false sentences about now: a met wait said to be open, and an ended session said to be on a task.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "medium",
+   "root_cause": "packages/runtime/src/conversation/project-facts.ts:126-131 taskLine adds 'waits for \"X\"' to every task that is not done or cancelled, met or not, so the CHANGELOG task reads 'Ready; waits for \"<README task>\"' beside the README task's 'Accepted \u00b7 waiting for you to merge' (task-words.ts:1010 gives 'Ready' once the wait is met). And workingNowBlock returns nothing when no session runs (project-facts.ts:326), so the newest word on the session is the history's earlier app line 'The session on Site stops after the task it is on.' (commands session.ts:550 via transcript.ts actionLines), which the model read as still true. No plan item covers it.",
+   "files": [
+    "packages/runtime/src/conversation/project-facts.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "Right after 'stop after the current task' ended the session, 'what is left?' said '\"Write a short CHANGELOG.md...\" is ready and waits for the README line to be merged' and 'the session will not start another task after the current one'; neither was true any more. Cause: project-facts.ts taskLine writes 'waits for \"X\"' on every open task, met or not, and workingNowBlock writes nothing when no session runs, so the history's 'stops after the task it is on' line is the newest word. Fix: say a met wait as met, and when no session runs say so under # Working now with how the last one ended. First a failing real-daemon case: after the stop, the stand-in's recorded request holds both lines; then the scripted reply."
+  },
+  {
+   "finding_index": 13,
+   "id": "W8j-lce-caveatabsent",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "Money: the false nudge spends three more stronger-model calls the person did not ask for (USD 0.054 instead of about 0.014).",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "packages/runtime/src/conversation/claims.ts:227 ABSENT /I (haven't|have not|didn't) (yet)? (searched|looked|checked)/ matches any caveat, 'I haven't checked the files' included, though files are not a record recall holds. lookedItUp (agent.ts:2389-2392) counts only recall and recall_open, not task_get, which the pass had used. The guard judges the thorough pass too (agent.ts:2361-2365 last = deep), whose own rules ask for this sentence ('say in plain words what you could not check', depth.ts:565-566). So ABSENT_NUDGE fired, three more Sonnet calls ran and the reply opened with a correction. The merged L4c-left-8 and L4h-left-7 narrowed only 'I don't see any ...' now-states; this pattern was never narrowed. The footer's missing cost is finding 3, not this item.",
+   "files": [
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "packages/runtime/src/conversation/depth.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "A Sonnet answer ending 'I'm going by the coder's report. I haven't checked the files.' got the hidden nudge 'You said it is not there without looking it up', then three more Sonnet calls (the turn cost USD 0.054, not about 0.014), and a reply opening 'The records confirm the cause. Sessions did run on Shop. I was wrong to say that none had.' Cause: claims.ts ABSENT's 'haven't checked' pattern fires on any caveat, agent.ts lookedItUp ignores task_get, and the guard judges the closer look, whose rules (depth.ts) ask it to say what it could not check. Fix: judge it only with a record as its object, count the read tools as a lookup, and leave the closer look's caveat free. First a failing real-daemon case: the stand-in scripted to say that line after task_get; expect no nudge call."
+  },
+  {
+   "finding_index": 17,
+   "id": "W8j-lce-readycount",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "A false count the person reads ('Six tasks are ready', 'Eight tasks are ready' while 9 are).",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "packages/runtime/src/conversation/project-facts.ts:190-194 tasksBlock's head gives only 'N of M done, K open'; how many tasks are in each state the person sees (Ready, Waiting, Needs you, Accepted and waiting to merge) is left for the fast model to count from up to 15 lines, and Haiku miscounts ('Six ... That is nine'; another turn 'Eight'). The Tasks tab counts in code from the same taskDisplay labels. Also the cause of finding 19. No plan item covers it.",
+   "files": [
+    "packages/runtime/src/conversation/project-facts.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "'how many tasks are ready to run?' opens 'Six tasks are ready to run in Quote Page ... That is nine, so let me correct myself', and 'status?' says 'Eight tasks are ready to run' (9 are, as the Tasks tab says). Cause: project-facts.ts tasksBlock's head counts only done and open tasks, so the model counts the ready lines itself. Fix: the head gives the count of each state as the Tasks tab groups them ('9 ready to run, 1 waits for you to merge, ...'), from the same taskDisplay labels, and the rules say to take counts from it. First a failing real-daemon case on the seeded home: the stand-in's recorded request carries '9 ready to run', the number the Tasks tab's Ready filter shows."
+  },
+  {
+   "finding_index": 18,
+   "id": "W8j-lce-quotedstatus",
+   "severity": "words",
+   "never_cut": false,
+   "never_cut_reason": "",
+   "duplicate_of": null,
+   "regression_of": null,
+   "confidence": "medium",
+   "root_cause": "The facts' task line is '- \"Write the FAQ\": Accepted \u00b7 waiting for you to merge; ...' (project-facts.ts:124, the label from daemon/task-words.ts:392 WAITING_FOR_YOUR_MERGE). The role prompt's status list (evals/registry/principals/conversation-agent.md:26-28) has no 'Accepted ...' label and nothing says quotes are for titles only, so the model split the label at the dot and quoted 'Accepted' as if it named the task. No reply check (agent.ts:2526-2537, beside withoutToolNames) catches a quoted status. No plan item covers it.",
+   "files": [
+    "packages/runtime/src/conversation/project-facts.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "packages/runtime/src/conversation/agent.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "'what's waiting on me?' gets 'The \"Accepted\" FAQ task is waiting for you to merge it.': a status read as the task's name. Cause: the facts line puts the label 'Accepted \u00b7 waiting for you to merge' right after the quoted title (project-facts.ts taskLine), the role prompt's status list (conversation-agent.md) lacks the Accepted labels, and nothing says that quotes mark titles only. Fix: write the line as 'status: accepted, waits for you to merge', add the Accepted labels and 'quote only titles' to the prompt (version bump), and let the reply step drop quotes around a status word that is no task's title. First a failing real-daemon case: the stand-in scripted to say that exact sentence; the reply the person reads has no quoted status."
+  },
+  {
+   "finding_index": 19,
+   "id": "W8j-lce-statuscount",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "A false count the person reads ('Eight tasks are ready to run' while 9 are).",
+   "duplicate_of": "W8j-lce-readycount",
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "Same as finding 17: project-facts.ts:190-194 tasksBlock's head states '4 of 15 done, 11 open' (the reply repeated it correctly) but no ready count, so the model counted the ready lines itself and got 8 instead of 9. Covered by W8j-lce-readycount.",
+   "files": [
+    "packages/runtime/src/conversation/project-facts.ts"
+   ],
+   "text": "'status?' says '4 of 15 tasks are done and 11 are open ... Eight tasks are ready to run' while 9 are, as earlier replies and the Tasks tab say. The first part comes from the facts' head; the ready count was the model's own. Cause and fix as W8j-lce-readycount (project-facts.ts tasksBlock's head gives a count for each state as the Tasks tab groups them). Add 'status?' to that item's failing real-daemon case: the stand-in scripted to say '8 ready' while the request carries '9 ready to run'."
+  },
+  {
+   "finding_index": 20,
+   "id": "W8j-lce-askmachinery",
+   "severity": "words",
+   "never_cut": false,
+   "never_cut_reason": "",
+   "duplicate_of": "W8j-lce-quickask",
+   "regression_of": null,
+   "confidence": "high",
+   "root_cause": "depth.ts:538-539 ASK_RESULT tells the fast model 'the person is asked first ... the app adds the question under your answer', and the model paraphrased it ('The stronger model is not running yet, so the app will offer it below'). withoutWordsOffer (depth.ts:186-226) drops only a sentence that offers a stronger model as a question, so this statement stays (agent.ts:2548-2556). Covered by W8j-lce-quickask (show the ask line alone, or a facts sentence with no words about the app or the model).",
+   "files": [
+    "packages/runtime/src/conversation/depth.ts",
+    "packages/runtime/src/conversation/agent.ts"
+   ],
+   "text": "Above the ask for 'make a plan...', the reply reads 'Here is a plan from what I have. The stronger model is not running yet, so the app will offer it below.': words about the app's machinery. Cause and fix as W8j-lce-quickask: depth.ts ASK_RESULT's own words reach the reply, and withoutWordsOffer drops only offer questions. Add this exact sentence to that item's failing real-daemon case (the stand-in scripted to call answer_thoroughly, then say it); the reply the person reads holds no sentence about the app or the model."
+  },
+  {
+   "finding_index": 1,
+   "id": "W8j-lce-goaheadfloor",
+   "severity": "major",
+   "never_cut": false,
+   "never_cut_reason": "No money is spent past a figure the person was shown, and the second ask is true. The cost is an extra press (the flow is broken, nothing is false).",
+   "duplicate_of": null,
+   "regression_of": "L4-chat-201",
+   "root_cause": "packages/runtime/src/conversation/agent.ts:2163-2171 (personsPass) shows the ask again when yesCovers (packages/runtime/src/conversation/depth.ts:287) finds that the floor, in centimes, is above the stored at-most. The floor comes from figuresOf (agent.ts:1914-1920): 3 x the worst first call of thoroughRequest. Its history (historyOf over `earlier`, agent.ts:1859 and :1887) on the Go ahead's turn now includes the offered turn itself: the question, the quick answer and the ask line. Here the floor sets the at-most (CHF 0.18 is above 2 x 0.06). When those added tokens push the floor past a centime boundary (0.18 -> 0.19), the yes no longer covers it and the same ask comes back with no model call. This is a regression of L4-chat-201 (l4-chat-depth, merged). Its centime rounding (atMostOf at depth.ts:270, yesCovers) assumed the Go ahead's extra tokens never cross a centime. Its cases (packages/runtime/test/chat-depth.test.ts:1274, apps/ui/test/real-daemon.test.ts:24836) use short replies, so the floor never crosses a centime there.",
+   "files": [
+    "packages/runtime/src/conversation/agent.ts",
+    "packages/runtime/src/conversation/depth.ts",
+    "packages/runtime/test/chat-depth.test.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "Go ahead under the stronger-model ask asks again: 'about CHF 0.06 (at most CHF 0.18) \u2026 Go ahead?', then on the press the same ask with 'at most CHF 0.19', no model call. Cause: on the Go ahead's turn figuresOf (packages/runtime/src/conversation/agent.ts) measures the floor on a history now holding the offered turn (question, quick answer, ask line); it crosses a centime and yesCovers (depth.ts) fails. Fix: measure an accepted offer without its own offered turn; ask again only when the model or its price changed. Test first: a real-daemon POST /chat case on the stand-in's answer-alone mode with a long scripted quick answer: Go ahead makes exactly one stronger call and no second ask.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 9,
+   "id": "W8j-lce-fornowpause",
+   "severity": "minor",
+   "never_cut": false,
+   "never_cut_reason": "The read-back 'Cancel ...? Drops it.' is true and needs a Yes, and Undo/Reopen exist, so nothing false is said and nothing changes without the person's yes.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "The command parser has no pattern for 'let's not do X (for now)'. matchTaskMove (packages/commands/src/intent.ts:1054-1076) pauses only on 'postpone/pause/defer/park/hold off on/put off/stop X' and on 'skip X for now' (:1058-1065), so the line reaches the chat model, and the model chose task.transition to cancelled. Nothing in the app steers it toward a pause. task.transition's definition (packages/commands/src/commands/task.ts:1512) lists 'cancelled' with no meaning attached. task.pause's definition (:1700) does not say it is the move for 'not now / for now / later'. The prompt's rule (\"skip it for now\" pauses) sits only under 'During a running session' (evals/registry/principals/conversation-agent.md:113-115). No earlier plan item covers this.",
+   "files": [
+    "packages/commands/src/intent.ts",
+    "packages/commands/src/commands/task.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "apps/ui/test/real-daemon.test.ts",
+    "packages/commands/test/intent.test.ts"
+   ],
+   "text": "'let's not do the gitignore for now' is read back as 'Cancel \"Add a .gitignore for node_modules\"? Drops it.', so a Yes drops a task the person only wanted held. Cause: matchTaskMove (packages/commands/src/intent.ts) knows 'skip X for now' and 'hold off on X' but not this, so the chat model chose Cancel; its definitions (commands/task.ts) and prompt (conversation-agent.md, only for a running session) never say 'for now' means pause. Fix: parse 'let's not do / don't do X for now|yet|right now' as task.pause; say in task.pause, task.transition and the prompt that 'for now', 'not yet', 'later' pause and only 'drop', 'cancel' cancel. Test first: a real-daemon POST /chat case reading 'Pause \"Add a .gitignore for node_modules\"?' with no model call.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 10,
+   "id": "W8j-lce-agentswork",
+   "severity": "minor",
+   "never_cut": false,
+   "never_cut_reason": "The reply is true: it says how to start. Nothing starts or is spent without the person, so the cost is an extra step.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "matchStart (packages/commands/src/intent.ts:1150) accepts 'get working (on X)' only when the verb stands right before 'working'. After clean() drops 'ok', 'get the agents working on this' matches nothing and goes to the chat model. The model then follows CHAT_PLAN_RULES (packages/runtime/src/conversation/agent.ts:793-794) and the role prompt (evals/registry/principals/conversation-agent.md:83-84): 'to offer a start, say \"say run it now or press Start\"'. Neither says that a person who asks for work to start gets session_start, which is read back, rather than the offer. A second gap in the same pattern: 'start working on this' would pass 'this' to projectIdFor (intent.ts:1168). matchProjects returns nothing for a pointer word, so the parser would ask 'No project named \"this\". Which one?'.",
+   "files": [
+    "packages/commands/src/intent.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "apps/ui/test/real-daemon.test.ts",
+    "packages/commands/test/intent.test.ts"
+   ],
+   "text": "'ok, get the agents working on this' gets '\u2026 Say run it now or press Start to begin a session on Site.' and nothing starts; 'start work' gets 'Start a session on Site (up to CHF 5.00)?'. Cause: matchStart (packages/commands/src/intent.ts) takes 'get working' but not 'get the agents working', so the chat model answers, and its prompt (agent.ts CHAT_PLAN_RULES, conversation-agent.md) says 'to offer a start, say \"say run it now or press Start\"' without saying an asked start is the start itself. Fix: parse 'get/put/set the agents (them, everyone) working|to work (on this|it|here)' as session.start on this project; prompt: a start the person asks for calls session_start. Test first: a real-daemon POST /chat case reading that read-back, no model call.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 12,
+   "id": "W8j-lce-openoffered",
+   "severity": "minor",
+   "never_cut": false,
+   "never_cut_reason": "The question 'Which project?' is true and its option opens Site, so this is an extra step with nothing false or changed.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "matchSwitch (packages/commands/src/intent.ts:690-709) resolves 'it' only to ctx.namedProjectId. agent.ts sets that from switchedHere (packages/runtime/src/conversation/agent.ts:1276, :1292, :3142-3155), which is the newest project.switch this conversation made. The refused project.create one line earlier does carry the offered project: cause repository_in_use with projectId (packages/runtime/src/sources/repository-use.ts:1044-1048), kept as CommandResultView.details (packages/runtime/src/loop/ports.ts:394). Nothing reads it as the referent of 'it', so with two projects the parser asks 'Which project?' before the model can act. The model's project_create definition even says 'To open it for the person, call project_switch'. This is not a regression of L4-chat-104 (l4-chat-answers, merged). That fix stopped 'it' from matching 'Site' by substring and chose to ask when this conversation had switched to nothing. It did not count a project the newest reply offered.",
+   "files": [
+    "packages/commands/src/intent.ts",
+    "packages/runtime/src/conversation/agent.ts",
+    "packages/runtime/src/sources/repository-use.ts",
+    "apps/ui/test/real-daemon.test.ts",
+    "packages/commands/test/intent.test.ts"
+   ],
+   "text": "After 'I couldn't create Shop: the repository bench/seeded is already used by the project \"Site\". \u2026 You can open Site, or I can add the new work to it.', 'open it' gets 'Which project? Options: Notes, Site.' instead of opening Site. Cause: matchSwitch (packages/commands/src/intent.ts) reads 'it' only as the project this conversation switched to (switchedHere, packages/runtime/src/conversation/agent.ts); the refused create's offered project (details.projectId, sources/repository-use.ts) is never the referent. Fix: when the newest reply holds a refusal offering one project, 'open it', 'open that', 'switch to it' mean that project; a later switch still wins. Test first: a real-daemon POST /chat case in Notes, the stand-in role player scripted to call project_create on Site's repository and say that offer; 'open it' then opens Site.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 3,
+   "id": "W8j-lce-footernudge",
+   "severity": "major",
+   "never_cut": true,
+   "never_cut_reason": "A money figure and a time the person reads under a paid answer are false: the footer states about half of what the turn cost (CHF 0.02 against CHF 0.043 in the model-call log).",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "packages/runtime/src/conversation/agent.ts:2730-2737 builds footerWords from deep.durationMs and deep.result.costUsdMicro. thoroughPass sets both (agent.ts:2093-2142) before the claim guard's nudge loop (agent.ts:2421-2479) runs more model calls and merges them into `result` (mergedRuns, agent.ts:677-694). So the footer, footerFacts (agent.ts:2831-2837), the turn's durationMs (agent.ts:2512) and the pass row's durationMs (agent.ts:2504) never include the nudge. The nudge fired because Sonnet's 'I haven't checked the files' matches an ABSENT pattern (packages/runtime/src/conversation/claims.ts:227) in a turn that offered recall. Not a regression: the guard has run after the last pass since d1109-chat-depth, and no merged area claimed to fix this. No open item covers it.",
+   "files": [
+    "packages/runtime/src/conversation/agent.ts",
+    "packages/runtime/src/conversation/depth.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "Under a stronger-model answer the footer reads 'Thought it through with Sonnet \u00b7 6 s \u00b7 CHF 0.02', but the turn took 13.7 s and CHF 0.043: the claim guard nudged Sonnet after 'I haven't checked the files' and three more calls ran. agent.ts:2730-2737 builds footerWords from deep.durationMs and deep.result.costUsdMicro. thoroughPass (:2093-2142) takes both before the nudge (:2421-2479) merges its calls into result. footerFacts, the turn's durationMs and the pass row miss them too. Fix: take the cost from the merged result and the time up to the guard's end. Test first: a real-daemon case with Go ahead on 'use a stronger model', the stand-in scripted to say 'I haven't checked the files.' and then a plain answer; the footer's CHF and seconds must match that turn's model-call log.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 14,
+   "id": "W8j-lce-retrylogcost",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "Money the person reads: a paid run's spend is missing from the session log's person-level lines, so they do not add up to the task's and the session's totals.",
+   "duplicate_of": null,
+   "regression_of": "L4-money-110",
+   "root_cause": "packages/runtime/src/daemon/event-audience.ts:184-188 makes a reviewed task.finished with again=true (and not continued) a detail line, on the grounds that the critic's line says what came of it. But the critic.verdict row carries only the review's cost (packages/runtime/src/session/runner.ts:6578-6614, outcome.costUsdMicro), so the retry run's CHF (task.finished emitted at runner.ts:3940-3964 with result.costUsdMicro) appears only under Details. This is the root cause of L4-money-110, merged in w8-l4-leftovers. 6d1f8a17 kept every run-again's own line; 93b21378 then narrowed it to continuations (continuesPause, runner.ts:3960 and :4647) so a critic retry was not told twice, and retries the critic sent back lost their figure again. A could-not run (couldNot) folded into the critic's line has the same gap. No open item covers it.",
+   "files": [
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/daemon/event-lines.ts",
+    "packages/runtime/src/session/runner.ts",
+    "apps/ui/test/fake-daemon.ts",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "On the session page, a retry the critic sent back shows no cost: 'The critic sent \"Build the random quote page\" back \u2026 Trying again.' (CHF 0.03, the review), 'Changed docs/testing.md.', 'The critic accepted \u2026' (CHF 0.02). The coder's second run (CHF 0.016) appears only under Details, so the lines add up to CHF 0.16 against the session's CHF 0.17. event-audience.ts:184-188 makes that run's finish line a detail, and the critic's line carries only the review's cost (runner.ts:6578-6614). Fix: the run keeps a person line with its CHF ('The coder tried \"X\" again (CHF 0.02).'); a could-not run's cost goes on the critic line that tells it. Test first: real daemon, stand-in critic sends the first try back once; the person lines' CHF must add up to the session's spend and the model-call log.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 16,
+   "id": "W8j-lce-setupcap",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "A false sentence about a spending cap: the screen names CHF 150 a month while this install's cap is CHF 23.06.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "apps/ui/src/pages/SetupPage.tsx:701-702 has 'CHF 150 a month and CHF 5 per session' as fixed text. The Done step never reads the person's cap, although GET /me returns it (HumanView.monthlyCap, packages/runtime/src/daemon/api-types.ts:2814) and the store holds it after refreshIdentity (apps/ui/src/store/context.tsx:467). This happens whenever the cap changed before Done, including setup reopened from Settings ('Open the setup assistant', apps/ui/src/pages/SettingsPage.tsx:1009). The figures also break design \u00a75 rule 7 (two decimals). The earlier polish items on 'CHF 150 a month' were about the conversion rate, not this. No open item covers it.",
+   "files": [
+    "apps/ui/src/pages/SetupPage.tsx",
+    "apps/ui/test/setup-assistant.test.tsx",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "The setup assistant's last screen says 'CHF 150 a month and CHF 5 per session to start with' while this install's monthly cap is CHF 23.06. Anyone who lowers the cap and later reopens setup from Settings reads the same sentence. The figures are fixed text in apps/ui/src/pages/SetupPage.tsx:701-702, and the page never reads the monthly cap from /me. Fix: name the cap the store holds from /me, with two decimals ('CHF 23.06 a month'); say 'CHF 5.00 per session for each new project'; leave the cap's figure out when /me cannot be read. Test first: a UI test on the real daemon that lowers the cap with budget.set, walks setup to Done and finds 'CHF 23.06 a month' in the visible text.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 23,
+   "id": "W8j-lce-budgetround",
+   "severity": "minor",
+   "never_cut": true,
+   "never_cut_reason": "A money figure the person reads is larger than the limit they set (CHF 0.02 shown for a CHF 0.015 budget).",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "In packages/runtime/src/session/budget-card.ts:109-112, chfText formats the cap with formatChf, which rounds half-up to two decimals (packages/billing/src/money.ts:109-129); budgetStopTitle uses it at budget-card.ts:166. The UI's formatAmount and chfWords (apps/ui/src/lib/money.ts:20-47) do the same for the drawer and Tasks figures. Budgets that are not whole centimes exist because chfToMicro (apps/ui/src/lib/money.ts:77-90) takes any number of decimals after a point (it refuses '0,015' but takes '0.015'), and the budgetChfMicro fields of CreateTaskBody and UpdateTaskBody (packages/runtime/src/daemon/api-types.ts:2215, :2281) take any micro amount. Related to the open W8j-mgsk-leftcent (floor what is left to whole cents), which covers 'left' and Continue figures, not budgets or limits, so it is not a duplicate. Its helper should be shared.",
+   "files": [
+    "packages/runtime/src/session/budget-card.ts",
+    "apps/ui/src/lib/money.ts",
+    "packages/runtime/src/daemon/api-types.ts",
+    "apps/ui/src/pages/project/TaskDrawer.tsx",
+    "apps/ui/test/real-daemon.test.ts"
+   ],
+   "text": "A task budget that is not a whole number of centimes is shown rounded up: a task given CHF 0.015 'paused at its budget of CHF 0.02', and CHF 0.008 reads 'CHF 0.01', more than it was allowed. budgetStopTitle's chfText (session/budget-card.ts:109-112, :166) and the UI's chfWords round half-up. The drawer's budget field (chfToMicro, apps/ui/src/lib/money.ts:77) takes '0.015' with a point though it refuses '0,015', and the daemon's task bodies take any amount. Fix: a typed budget has at most two decimals, and the field and the daemon refuse more, saying why. A limit already stored off a centime is shown rounded down, using W8j-mgsk-leftcent's helper. Test first: a UI test types 0.015 in the task drawer and reads the refusal; a UI test reads the Inbox card for a stored CHF 0.015 budget and finds no figure above it.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 4,
+   "id": "W8j-lce-pycache-repo",
+   "severity": "major",
+   "never_cut": true,
+   "never_cut_reason": "Compiled cache files go into the person's own repository through pull requests they merge, and the critic accepts them.",
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "Before commitAll's 'git add -A' (git.ts:607-611), pr-executor.ts:1818-1822 calls excludeNeverPushed (local-only.ts:135), which excludes only Forerunner's own folders. WORKSPACE_GITIGNORE (pr-executor.ts:1099-1117) is written only for folder projects (pr-executor.ts:3830, loop/docs.ts:1348). Unlike project-checks.ts:453 and try-run.ts:54, the run_command environment (sandbox/process.ts:66-68) does not set PYTHONDONTWRITEBYTECODE. No critic rule flags cache files. Not a regression: the phase C fix (4ba1d47c, ADR 0106 point 5) covered only projects without a repository.",
+   "files": [
+    "packages/capabilities/src/githost/pr-executor.ts",
+    "packages/capabilities/src/githost/git.ts",
+    "packages/capabilities/src/githost/local-only.ts",
+    "packages/capabilities/src/sandbox/process.ts",
+    "packages/critic/src/critic.ts"
+   ],
+   "text": "On a GitHub project, both pull requests of a plan carried tests/__pycache__/*.pyc ('Changed docs/testing.md, tests/__pycache__/__init__.cpython-313.pyc ... in pull request #4') and the critic accepted them. Cause: only a folder project gets WORKSPACE_GITIGNORE (pr-executor.ts:1099-1117, :3830); a task's clone excludes only Forerunner's own folders (pr-executor.ts:1818-1822) before commitAll's 'git add -A' (git.ts:611); run_command lacks PYTHONDONTWRITEBYTECODE (sandbox/process.ts:66-68); no critic rule flags caches. Fix: put the cache patterns in the clone's .git/info/exclude (never the person's .gitignore), set PYTHONDONTWRITEBYTECODE, and add a critic finding for cache files in a change. Test first: real daemon with the stand-in git host; the role player's coder writes tests/__pycache__/x.pyc; the pushed branch holds no __pycache__.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 15,
+   "id": "W8j-lce-critic-skillread",
+   "severity": "minor",
+   "never_cut": false,
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "By design, SK-31 gives the critic only its own skills (critic.ts:334-339), and nothing compares task.skills with the run's task.skill_read events (event-audience.ts:71). The worker brief's 'Skills you may use' reaches the critic only as text (evidence.ts). SK-31's listing (loop/critic.ts:444-470 via compose.ts:3117-3129, filtered at critic.ts:616-622) should have offered use_skill, because REPO_SKILL_DEFAULT turns a skill on for every agent, but the live review had no use_skill. Reading the code does not explain why. SK-31 is in the skills-agents fix-up, so this is not a regression of a merged area. Its real-daemon case (real-daemon.test.ts:48995) does not walk Approve and start on a repository project.",
+   "files": [
+    "packages/critic/src/critic.ts",
+    "packages/runtime/src/loop/critic.ts",
+    "packages/daemon/src/compose.ts",
+    "packages/daemon/src/event-audience.ts",
+    "packages/critic/src/evidence.ts"
+   ],
+   "text": "A run that ignores the skill its plan gave it is not caught: the tester had release-notes, never read it, and the critic named no skill and had no use_skill. Cause: by design a review never lists the worker's skills (critic/src/critic.ts:334-339); the brief's skill list reaches the critic only as text, and nothing compares task.skills with the run's task.skill_read events. SK-31's listing (loop/critic.ts:444, critic.ts:616-622) also missed the live review though both skills were on for every agent: find why. Fix: the evidence says which planned skills the run read; an unread one is a low finding. Test first: real daemon, the stand-in tester given release-notes reads none; the critic's request carries that line.",
+   "confidence": "medium"
+  },
+  {
+   "finding_index": 21,
+   "id": "W8j-lce-docdrift-words",
+   "severity": "words",
+   "never_cut": false,
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "critic.ts:999-1004 builds the description 'Doc drift: <text>', and critic.ts:1033-1036 builds the module doc drift finding with the same internal label. runner.ts:794-803 (blockingFindingOf) passes the first blocking finding on as it is. runner.ts:6611 puts it on critic.verdict, and event-lines.ts:322-345 prints it in the 'sent ... back' line. polish-words (merged) never covered this label.",
+   "files": [
+    "packages/critic/src/critic.ts",
+    "packages/session/src/runner.ts",
+    "packages/daemon/src/event-lines.ts"
+   ],
+   "text": "The session page reads 'The critic sent \"Build the random quote page\" back: Doc drift: docs/testing.md still says ...'. 'Doc drift' is the critic's internal label. Cause: packages/critic/src/critic.ts:1002 and :1035 put 'Doc drift: ' before the finding, runner.ts:794 (blockingFindingOf) carries the first blocking finding as it is, and event-lines.ts:325-345 prints it. Fix: write both descriptions in plain words ('The docs do not match the change: ...'; '<module> changed but <doc> did not'), so log, drawer and Reviews agree. Test first: real daemon, the stand-in critic submits doc_drift 'docs/testing.md still says To be written'; a UI test reads the session page line: no 'Doc drift', the plain sentence there.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 22,
+   "id": "W8j-lce-stopkept-words",
+   "severity": "words",
+   "never_cut": false,
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "The session.stopped text (runner.ts:4834-4842, '... It is ready again.') and the result line (session/result.ts:780, 'ready to continue') never read the task's reviewPending (session/review-pending.ts). The Stop now question has one fixed text for every project (SessionPage.tsx:477-479, :497; RunIndicator.tsx:38-42): 'what it wrote so far stays in the folder', which is wrong for a repository project. So the promise in docs/user-guide.md:1117-1123 is never shown. The open W8j-rvcr-readyopenpr (sk-carried-rest) covers the same reviewPending gap after a Quit, on the task row and Next. It does not cover the stop line, the result or the question, so it is related but does not fully cover this finding.",
+   "files": [
+    "apps/ui/src/pages/SessionPage.tsx",
+    "apps/ui/src/shell/RunIndicator.tsx",
+    "packages/session/src/runner.ts",
+    "packages/session/src/result.ts",
+    "packages/session/src/review-pending.ts",
+    "docs/user-guide.md"
+   ],
+   "text": "After Stop now cut a task between the coder's finish and its review, nothing says the finished work is kept and the next session only reviews it, as the guide promises: 'Stopped by you during \"Create index.html\". It is ready again.', task 'Ready', pull request #3 open; the question said 'what it wrote so far stays in the folder'. Cause: runner.ts:4834-4842 and session/result.ts:780 ignore the task's reviewPending; SessionPage.tsx:477-479, :497 and RunIndicator.tsx:41 hold one fixed text. Fix: with reviewPending, add 'Its finished work is kept (pull request #3); your next Start only reviews it.'; on a repository the question names the branch. Build with W8j-rvcr-readyopenpr. Test first: real-daemon UI case stopping after the stand-in coder finishes; read both texts.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 24,
+   "id": "W8j-lce-captask-answer",
+   "severity": "words",
+   "never_cut": false,
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "task-words.ts:855-873 turns every needs_human budget card into display 'answer' with blocker cardKind 'budget' and does not say which limit it is. task-actions.ts:94-99 then makes 'Answer' the row's first action (label at :50). W8b-left-21 (merged) fixed the project header for this hold (project-status.ts:399-412, outerLimitHold, 'Open Settings') but left the Tasks row. This is a gap that fix left, not a regression.",
+   "files": [
+    "packages/daemon/src/task-words.ts",
+    "apps/ui/src/lib/task-actions.ts",
+    "packages/daemon/src/project-status.ts"
+   ],
+   "text": "A task paused at the monthly cap shows 'Answer' on the Tasks tab ('Paused before this month's cap ran out ... Answer') while its card offers only Open Settings and Cancel task. Cause: task-words.ts:855-873 gives every budget card's blocker cardKind 'budget' without its limit, and task-actions.ts:98-99 makes Answer its first action. The header was fixed for this hold (W8b-left-21: project-status.ts:398-412, outerLimitHold, 'Open Settings'); the row was not. Fix: carry the hold's label and link in the blocker and offer 'Open Settings' first for a month, project or subscription hold; keep Answer for the task's own budget card. Test first: real-daemon UI case with the month cap below the first step; read the row's buttons: 'Open Settings', no 'Answer'.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 25,
+   "id": "W8j-lce-folder-id",
+   "severity": "words",
+   "never_cut": false,
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "session/intake.ts:1268-1269 names a project's workspace folder by the project's id (<data>/projects/<id>/workspace). SummaryTab.tsx:516-520 passes project.folder to FolderPath, which prints the whole path (components/FolderPath.tsx:46-53). polish-words (merged, later #53) put the path in Your files on purpose. This is not a regression.",
+   "files": [
+    "packages/session/src/intake.ts",
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "apps/ui/src/components/FolderPath.tsx"
+   ],
+   "text": "The Overview's Your files, the first thing a new person sees, shows '/.../home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace': a path into Forerunner's data with the project's id (design section 5, rule 3). Cause: intake.ts:1268-1269 names the folder by the project's id, and SummaryTab.tsx:516-520 passes that path to FolderPath, which prints it whole (FolderPath.tsx:46-53). Fix: show the folder by name ('Quote page's folder') with Open folder and Copy path (the full path copied and on hover); whether new folders get readable names is an owner question for an ADR. Test first: a UI test on the real daemon reads Your files' visible text: no id, and Copy path still gives the full path.",
+   "confidence": "high"
+  },
+  {
+   "finding_index": 26,
+   "id": "W8j-lce-plan-answer",
+   "severity": "words",
+   "never_cut": false,
+   "duplicate_of": null,
+   "regression_of": null,
+   "root_cause": "SummaryTab.tsx:251-292 (ProjectCards) labels every open card 'Answer' and does not use homeCardAction (HomePage.tsx:120-130), the P7-8 fix for Home. IntakeBanner.tsx:110-121 says 'Open' and links to /inbox. L4c-left-4 (merged) made the plan banner show once, but Needs you still repeats the plan card with a different verb. Both sibling fixes left this gap. It is not a regression.",
+   "files": [
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "apps/ui/src/pages/HomePage.tsx",
+    "apps/ui/src/components/IntakeBanner.tsx"
+   ],
+   "text": "While a plan waits, the Overview says 'Waiting for you: approve the plan. Open' and below it 'Plan for \"Quote page\": 2 tasks  Answer': two words for one card, and nothing to answer. Cause: SummaryTab.tsx:251-292 (ProjectCards) labels every open card 'Answer' and does not use homeCardAction (HomePage.tsx:125-129); IntakeBanner.tsx:110-121 says 'Open' and links to /inbox, not the card. Fix: one card-action rule for Home, Overview and banner (a plan card: 'Open the plan', to its card); leave the plan card out of Needs you while the banner shows it. Test first: real-daemon UI case, the stand-in planner drafts a 2-task plan; read the Overview's visible text: the plan once, one button, no 'Answer'.",
+   "confidence": "high"
+  }
+ ],
+ "missing": []
+}

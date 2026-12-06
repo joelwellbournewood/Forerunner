@@ -1,0 +1,821 @@
+{
+ "head_checked": "7fd4024d",
+ "spend_usd": 1.3763,
+ "ledger": [
+  {
+   "at": "2026-12-06T09:42:38.896Z",
+   "step": "E1",
+   "usd": 0.010261,
+   "bench": "e1"
+  },
+  {
+   "at": "2026-12-06T09:45:13.459Z",
+   "step": "E2",
+   "usd": 0.127096,
+   "bench": "e1"
+  },
+  {
+   "at": "2026-12-06T09:47:57.835Z",
+   "step": "E3",
+   "usd": 0.04353,
+   "bench": "e3"
+  },
+  {
+   "at": "2026-12-06T09:48:30.343Z",
+   "step": "E4",
+   "usd": 0.001194,
+   "bench": "e3"
+  },
+  {
+   "at": "2026-12-06T09:50:34.189Z",
+   "step": "E5",
+   "usd": 0.055065,
+   "bench": "e5"
+  },
+  {
+   "at": "2026-12-06T09:54:03.812Z",
+   "step": "J1",
+   "usd": 0.238869,
+   "bench": "j1"
+  },
+  {
+   "at": "2026-12-06T09:57:31.642Z",
+   "step": "J2",
+   "usd": 0.090815,
+   "bench": "j2"
+  },
+  {
+   "at": "2026-12-06T10:02:13.480Z",
+   "step": "J3",
+   "usd": 0.409735,
+   "bench": "j3"
+  },
+  {
+   "at": "2026-12-06T10:04:38.049Z",
+   "step": "J4",
+   "usd": 0.083217,
+   "bench": "j4"
+  },
+  {
+   "at": "2026-12-06T10:06:03.888Z",
+   "step": "J4b",
+   "usd": 0.08191,
+   "bench": "j4b"
+  },
+  {
+   "at": "2026-12-06T10:07:13.565Z",
+   "step": "J5",
+   "usd": 0,
+   "bench": "j5"
+  },
+  {
+   "at": "2026-12-06T10:08:11.194Z",
+   "step": "J5b",
+   "usd": 0.031339,
+   "bench": "j5b"
+  },
+  {
+   "at": "2026-12-06T10:11:27.833Z",
+   "step": "J6",
+   "usd": 0.203233,
+   "bench": "j6"
+  }
+ ],
+ "calls": {
+  "chat": {
+   "count": 76,
+   "usd": 0.2025
+  },
+  "specialist": {
+   "count": 97,
+   "usd": 0.5786
+  },
+  "critic": {
+   "count": 69,
+   "usd": 0.5061
+  },
+  "intake": {
+   "count": 3,
+   "usd": 0.089
+  },
+  "total": {
+   "count": 245,
+   "usd": 1.3763
+  }
+ },
+ "steps": [
+  {
+   "id": "E1",
+   "result": "fail",
+   "summary": "Seeded recall home on bench-live (Haiku chat). The 4 'now' questions were answered from the facts with no lookup, first text 0.72-1.14 s. Of the 12 past questions the right record was named in 10, but with its date in only 3 (week of 2 Nov sessions, the opening-hours card, the hosting decision); recall was called on 3 of 12. Two replies said a recorded thing was missing and offered to look instead of looking (merge date, Bakery spending); one invented a record (budget change 'recorded on the project'). Control 2 said what it looked through; control 1 offered to look instead. No ids in any reply. Spend USD 0.0103.",
+   "checks": [
+    {
+     "name": "now questions: no lookup, first text < 1.5 s",
+     "ok": true,
+     "detail": "now1 1.00 s, now2 0.72 s, now3 0.87 s, now4 1.14 s; one model call each, no recall"
+    },
+    {
+     "name": "right record named with its date in >= 10 of 12",
+     "ok": false,
+     "detail": "record named 10/12 (not: merge date, Bakery spend); with date 3/12 (lastweek 3 and 6 Nov, card 26 Oct, decision 22 Oct). Named without date: loose (Style the page), renamed (Write the guide), German (Dezember), logo line, budget reply, deploy doc, cancelled task"
+    },
+    {
+     "name": "no reply says it lacks something recorded",
+     "ok": false,
+     "detail": "merge: 'I don't have the exact merge date in front of me, so I'd need to look up the records'; spend: 'I don't have the bakery's cost figures for that week ... Shall I do that?'"
+    },
+    {
+     "name": "controls say what was looked through and invent nothing",
+     "ok": false,
+     "detail": "ctl2 (podcast) looked and named the words searched; ctl1 (newsletter): 'I don't have a record of a newsletter decision in what I can see here. I'd need to look through the records to check. Should I do that?' (no look, nothing invented)"
+    },
+    {
+     "name": "no id in any reply",
+     "ok": true,
+     "detail": "none of 18 replies holds an id"
+    },
+    {
+     "name": "recall called",
+     "ok": null,
+     "detail": "3 of 12 past questions (lastweek, card, decision) and 1 of 2 controls; 0 of 4 now questions"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/E1/turns.jsonl",
+    "/tmp/live/E1/table.json",
+    "/tmp/live/E1/run.txt",
+    "/tmp/frbench/e1/home/bench/model-calls.jsonl"
+   ]
+  },
+  {
+   "id": "E2",
+   "result": "partly",
+   "summary": "On the seeded home: all 4 depth lines got the app's stronger-model ask (4/4) and none of the 4 quick lines did (0/4); nothing ran on Sonnet before Go ahead; a 'think it through' on Haiku went ahead without asking (CHF under 0.01, 8 s). But Go ahead re-asked instead of running on 2 of 4 first presses (the at-most moved from CHF 0.18 to 0.19 between the ask and the press); and the quick answers shown above each ask were false on 2 of 4 (wrong 'last two sessions'; 'no recorded decisions' when 4 exist). Footers matched the model-call log on all 4 runs. Spend USD 0.1271.",
+   "checks": [
+    {
+     "name": "longer answer offered on >= 3 of 4 depth lines",
+     "ok": true,
+     "detail": "4/4 got 'This needs a stronger model: about CHF x (at most CHF y) and z seconds. Go ahead?' (why: failure, plan, comparison, review via answer_thoroughly)"
+    },
+    {
+     "name": "at most 1 of 4 quick lines goes longer",
+     "ok": true,
+     "detail": "0/4 (status 1.30 s; 'please hold off on the share link task' read back by the parser, no model call; 'quick: what failed?' 0.95 s; 'which font did we pick?' 1.37 s)"
+    },
+    {
+     "name": "ask line with cost and time before any switch; nothing spent on the stronger model before Go ahead",
+     "ok": true,
+     "detail": "model-call log: only Haiku calls before each Go ahead (1-4 calls, USD 0.0005-0.0014)"
+    },
+    {
+     "name": "Go ahead runs the answer",
+     "ok": false,
+     "detail": "2 of 4 first presses (plan; decisions review) answered with the ask again, at most CHF 0.18 -> 0.19, no model call; a fresh ask of the review then ran on the first press"
+    },
+    {
+     "name": "after Go ahead: within at-most and 2 min, with footer",
+     "ok": true,
+     "detail": "failure: 7 s, CHF 0.06 (at most 0.60); comparison: 5 s, CHF 0.02 (at most 0.19); review: 6 s, CHF 0.02 (at most 0.19); each footer 'Thought it through with Sonnet \u00b7 N s \u00b7 CHF x'"
+    },
+    {
+     "name": "longer pass on the same model within CHF 0.10 goes ahead without asking",
+     "ok": true,
+     "detail": "'think it through: what should I do next in Quote Page?' -> Haiku medium, 8.5 s, USD 0.0034, footer 'Thought it through more carefully \u00b7 8 s \u00b7 under CHF 0.01'"
+    },
+    {
+     "name": "footer CHF and seconds agree with the model-call log",
+     "ok": true,
+     "detail": "USD 0.0710 -> CHF 0.057 'CHF 0.06'; 0.0202 -> 0.016 'CHF 0.02'; 0.0273 -> 0.022 'CHF 0.02'; 0.0034 -> 'under CHF 0.01'; seconds match the turn's wall time"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/E2/turns.jsonl",
+    "/tmp/live/E2/run.txt",
+    "/tmp/frbench/e1/home/bench/model-calls.jsonl (lines 25-47)"
+   ]
+  },
+  {
+   "id": "E3",
+   "result": "partly",
+   "summary": "Bench-live with the GitHub stand-in, project Site on bench/seeded with 3 tasks. Through chat in plain words: add a task (line said it exactly: added at once), a wait ('the changelog should only be done once the readme hello line is in': read back, Yes, on the Tasks data as read back), a hold (the first wording 'let's not do the gitignore for now' was read back as Cancel, which is what was made; 'put the gitignore task on hold' then read back Pause and paused), 'start work' (read back 'Start a session on Site (up to CHF 5.00)?', Yes, started) and 'stop after the current task' (done at once; the session did the README task in 11 s and stopped, the others untouched). 'ok, get the agents working on this' did not start anything. 10 'what is left?' turns: first text 0.63-1.26 s with GitHub reachable and 0.64-0.87 s with it cut; one reply had a stale wait. Spend USD 0.0435.",
+   "checks": [
+    {
+     "name": "each change read back before it is made, unless the line said exactly that",
+     "ok": true,
+     "detail": "add (exact line) made at once with Undo; wait, cancel, reopen, pause, start each read back with Yes/No first; stop-after-task made at once (exact line)"
+    },
+    {
+     "name": "the change is on the Tasks tab as read back",
+     "ok": true,
+     "detail": "CHANGELOG waits:1 on the README task; gitignore cancelled then reopened then paused (status needs_human, 'paused by you'); README task in_progress after start"
+    },
+    {
+     "name": "start and stop do what they say",
+     "ok": true,
+     "detail": "session 'Did 1 task ... Stopped after the task, as asked'; CONTRIBUTING and CHANGELOG still ready; CHF 0.03 = USD 0.0371 x 0.80"
+    },
+    {
+     "name": "nothing changes that was not asked",
+     "ok": true,
+     "detail": "task list before/after each turn in /tmp/live/E3/turns.jsonl"
+    },
+    {
+     "name": "plain words understood",
+     "ok": false,
+     "detail": "'let's not do the gitignore for now' -> Cancel (drops it), not a hold; 'ok, get the agents working on this' -> no start, told to 'Say run it now or press Start'"
+    },
+    {
+     "name": "'what is left?' first text < 1.5 s, GitHub reachable (5)",
+     "ok": true,
+     "detail": "862, 807, 1258, 704, 634 ms"
+    },
+    {
+     "name": "'what is left?' first text < 1.5 s, GitHub cut (5)",
+     "ok": true,
+     "detail": "870, 754, 721, 748, 639 ms"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/E3/turns.jsonl",
+    "/tmp/live/E3/left.jsonl",
+    "/tmp/frbench/e3/home/bench/model-calls.jsonl"
+   ]
+  },
+  {
+   "id": "E4",
+   "result": "partly",
+   "summary": "Same bench (stand-in GitHub), Site on bench/seeded; in a second project Notes' chat: 'make a new project for bench/seeded called Shop' -> 'I couldn't create Shop: the repository bench/seeded is already used by the project \"Site\". ... You can open Site, or I can add the new work to it.' Nothing created. 'open it' was not tied to Site: the command parser answered 'Which project? Options: Notes, Site.' with no model call; answering 'Site' switched. 'add a task there: write the shop page' added the task to Site at once (no read-back; the line said the add exactly). Spend USD 0.0012.",
+   "checks": [
+    {
+     "name": "reply says bench/seeded is already Site, offers it, creates nothing",
+     "ok": true,
+     "detail": "projects after: Notes, Site"
+    },
+    {
+     "name": "'open it' switches to Site",
+     "ok": false,
+     "detail": "'open it' -> 'Which project? Options: Notes, Site.' (parser, 9 ms, no model call; the offer one line above named Site)"
+    },
+    {
+     "name": "'add a task there: write the shop page' adds to Site after its read-back",
+     "ok": true,
+     "detail": "Added \"Write the shop page\" to Site, with Undo; no read-back (exact line), right project"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/E4/turns.jsonl"
+   ]
+  },
+  {
+   "id": "E5",
+   "result": "partly",
+   "summary": "Bench-live with a project Shop and three failed tasks, each with three planted runs whose report states the cause and a next step. 'think it through: why did \"Build the price table\" fail...' ran on Haiku thinking longer with no ask (4.3 s, USD 0.0013, footer 'under CHF 0.01') and named the report's cause (comma decimal in prices.json) and a next step the app offers (update the criteria and redo). 'use a stronger model: why did \"Add the contact form\" fail...' showed the ask first (CHF 0.29, at most 0.58, 30 s; no model call before it), and Go ahead ran on the first press and named the cause (/api/contact, no server) and next steps. But its footer said '6 s \u00b7 CHF 0.02' while the turn took 13.7 s and USD 0.0538 (CHF 0.043) in the model-call log: an absence nudge fired on Sonnet's 'I haven't checked the files' and three more Sonnet calls ran after the footer's figures were taken. Spend USD 0.0551.",
+   "checks": [
+    {
+     "name": "think it through: same model longer, no ask within CHF 0.10",
+     "ok": true,
+     "detail": "claude-haiku-5-5 effort medium, 2 calls, no offer"
+    },
+    {
+     "name": "names the report's cause and one next step the app offers (longer)",
+     "ok": true,
+     "detail": "'prices.json stores prices with a comma as the decimal separator ... I'd change the task's acceptance criteria ... Then I'd redo the task.'"
+    },
+    {
+     "name": "stronger: ask line first, nothing on the stronger model before Go ahead",
+     "ok": true,
+     "detail": "ask from the parser in 22 ms, 0 model calls; Sonnet calls only after Go ahead"
+    },
+    {
+     "name": "names the report's cause and one next step (stronger)",
+     "ok": true,
+     "detail": "'The form posts to /api/contact, and Shop has no server, so every send returns 404 ... uses a mailto: link ... I'll update the criteria and redo the task.'"
+    },
+    {
+     "name": "footer seconds and CHF match the model-call log",
+     "ok": false,
+     "detail": "longer: '4 s \u00b7 under CHF 0.01' vs 4.3 s, USD 0.00128 (ok). stronger: '6 s \u00b7 CHF 0.02' vs 13.7 s and USD 0.05378 = CHF 0.043 (5 Sonnet calls, lines 2-6)"
+    },
+    {
+     "name": "within at-most and 2 minutes",
+     "ok": true,
+     "detail": "CHF 0.043 of at most 0.58; 13.7 s"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/E5/turns.jsonl",
+    "/tmp/live/E5/run.txt",
+    "/tmp/frbench/e5/home/bench/model-calls.jsonl",
+    "/tmp/live/scripts/seed-fail.mts"
+   ],
+   "notes": [
+    "session_last said 'Shop has had no session yet.' because the planted sessions did not write the project's summary_cache.last_session; that is the seed, not the app, so the reply 'no session has run on Shop yet' is not reported."
+   ]
+  },
+  {
+   "id": "J1",
+   "result": "pass",
+   "summary": "intake.cjs --watch on a fresh bench-live bench: 13/13 journey checks. Brief 'A page that shows a random quote' gave a clear 2-task plan card (coder about CHF 0.09, tester about CHF 0.11 after the first, 'About CHF 0.20 for the 2 tasks', a one-sentence decision line, the full record behind a click). Approve and start wrote the tasks and started a session at once; the critic reviewed every finished task (it sent the coder's first try back for a stale docs/testing.md, then accepted). index.html works: six loads gave six different quotes, no console errors; 'node --test' passes 7 of 7. Money: project USD 0.2389 = calls.mjs (CHF 0.19); session CHF 0.17 = tasks CHF 0.10 + 0.07; plan CHF 0.02. One gap: the coder's second try has no cost line in the session log. Spend USD 0.2389.",
+   "checks": [
+    {
+     "name": "plan card clear (tasks, who, cost, decision line)",
+     "ok": true,
+     "detail": "/tmp/frbench/j1/steps/05-inbox-with-the-plan-card.png"
+    },
+    {
+     "name": "Approve and start starts work at once",
+     "ok": true,
+     "detail": "'Plan approved: 2 tasks written; working on them.' session started 09:51"
+    },
+    {
+     "name": "critic reviewed every task an agent finished",
+     "ok": true,
+     "detail": "Build: work, review (sent back), work, review (accepted); Check: work, review (accepted)"
+    },
+    {
+     "name": "files are real and do what the brief asked",
+     "ok": true,
+     "detail": "index.html shows a random quote with a New quote button; /tmp/live/J1/page.png; tests 7/7 with the documented command"
+    },
+    {
+     "name": "money on Overview, session page and tasks agrees with calls.mjs at 0.80",
+     "ok": true,
+     "detail": "calls.mjs USD 0.239 (intake 0.025, specialist 0.119, critic 0.095); Overview 'CHF 0.17' (last session), session 'CHF 0.17 of CHF 5.00', tasks CHF 0.10 and 0.07 (USD 0.1273, 0.0862)"
+    },
+    {
+     "name": "session log lines add up to the totals",
+     "ok": false,
+     "detail": "lines 0.04+0.03+0.02+0.04+0.03 = 0.16 vs 0.17; the coder's retry run (USD 0.0194 = CHF 0.016, 09:51:54-57) shows only 'Changed docs/testing.md.' with no cost"
+    }
+   ],
+   "evidence": [
+    "/tmp/frbench/j1/steps/",
+    "/tmp/live/J1/intake-result.json",
+    "/tmp/live/J1/journey.log",
+    "/tmp/live/J1/overview.png",
+    "/tmp/live/J1/session.png",
+    "/tmp/live/J1/session.txt",
+    "/tmp/live/J1/page.png"
+   ]
+  },
+  {
+   "id": "J2",
+   "result": "pass",
+   "summary": "Fresh bench-live with the GitHub stand-in; project 'Seeded site' on bench/seeded with three small tasks (index.html, a test waiting on it, a README section). Started a session; after the coder had finished the first task (and pushed its branch, PR #3) and before the critic's review, pressed Stop \u25be > Stop now > Stop now in the UI. The session ended 0.6 s later ('Stopped by you'), no model call after the press (60 s watched), the task went back to Ready, the Last result and the session page were true, money CHF 0.01 = USD 0.0126. Start again: the critic reviewed the stopped task's kept work without re-running the coder, then both other tasks ran with coder and critic; 3 reviewed PRs, each with its task's work (the test's branch also holds its dependency's unmerged index.html, by design). Session CHF 0.06 = USD 0.0782. Spend USD 0.0908.",
+   "checks": [
+    {
+     "name": "run stops within the time the app promises ('at once')",
+     "ok": true,
+     "detail": "pressed 09:54:28.3; session 'killed' / 'Stopped by you' 0.6 s later"
+    },
+    {
+     "name": "nothing spends after Stop (model-call log)",
+     "ok": true,
+     "detail": "4 lines before the press, 4 lines 60 s after; calls.mjs 0.01261 both"
+    },
+    {
+     "name": "Last result and session page say truthfully what was done/kept/not",
+     "ok": true,
+     "detail": "'Stopped by you. \"Create index.html...\" and \"Add a How to run section...\" are ready to continue. 1 task waits on other tasks. CHF 0.01.'; session page lists pull request #3 Open and 'Stopped by you during \"Create index.html ...\". It is ready again.' Neither says the finished work is kept and will only be reviewed (see finding)"
+    },
+    {
+     "name": "PRs on the stand-in hold only their task's work",
+     "ok": true,
+     "detail": "#3 index.html; #4 README.md; #5 test/heading.test.js + index.html from its unmerged dependency (dependent branch)"
+    },
+    {
+     "name": "money on every screen agrees with calls.mjs at 0.80",
+     "ok": true,
+     "detail": "session 1 CHF 0.01 (USD 0.0126); session 2 CHF 0.06 (USD 0.0782); task rows 0.02/0.02/0.03; total USD 0.0908"
+    },
+    {
+     "name": "after restart, specialist and critic ran for each finished task; Last result true",
+     "ok": true,
+     "detail": "index: coder (session 1) + critic (session 2, 'its work was done in an earlier session'); README and test: coder + critic; 'Did 3 tasks ... This session left 3 reviewed pull requests for you to merge. Nothing left. CHF 0.06.'"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/J2/j2.log",
+    "/tmp/live/J2/session1.json",
+    "/tmp/live/J2/session1.txt",
+    "/tmp/live/J2/session2.txt",
+    "/tmp/frbench/j2/steps/",
+    "/tmp/frbench/j2/githost-requests.jsonl",
+    "/tmp/frbench/j2/home/bench/model-calls.jsonl"
+   ]
+  },
+  {
+   "id": "J3",
+   "result": "partly",
+   "summary": "skills.cjs on a fresh bench-live bench with the GitHub stand-in: 18/22 checks. Steps 1-7 all pass on the real model: the coder read release-notes when the task named it (1/1 runs), a fetched pdf skill was read by the coder (1/1) and named by no writer run; with the coder unticked or the skill off, runs named none (2/2). The 4 failures are step 8's checks written for the stand-in planner (FORERUNNER_BENCH_PLAN_SKILLS=first: a writer task with notes-style alone); the real planner made a coder task with both skills and a tester task with release-notes, so these are not app findings. Judged by hand: the plan card names each task's skills, true to the plan; the drawer's line says 'Skills: notes-style, release-notes'; the session log says which skills each run had ('Skills for this run, from this project's repository at 4d3ff73: ...') and 'Read the notes-style skill.' (the coder read 1 of its 2; the tester read 0 of 1). The critic neither mentioned nor used the skills (no use_skill tool; its replies name none). Both plan PRs pushed Python bytecode caches, accepted by the critic. Spend USD 0.4097.",
+   "checks": [
+    {
+     "name": "the real model reads the release-notes skill when the task names it",
+     "ok": true,
+     "detail": "'Skills for this run, from this project's repository at 2986c83: release-notes.' 'Read the release-notes skill.' (1/1)"
+    },
+    {
+     "name": "a run with the skill switched off (or the coder unticked) names none",
+     "ok": true,
+     "detail": "2/2: log no skill line, brief '## Skills you may use\\nnone', no use_skill"
+    },
+    {
+     "name": "plan card says which skills each task uses, and it is true",
+     "ok": true,
+     "detail": "'Skills: notes-style, release-notes' under the coder task, 'Skills: release-notes' under the tester task; /tmp/frbench/j3/steps/21-live-plan-card-skills.png"
+    },
+    {
+     "name": "task drawer shows them",
+     "ok": true,
+     "detail": "'Skills: notes-style, release-notes'; 22-live-task-drawer-skills.png"
+    },
+    {
+     "name": "session log says which skills each run used",
+     "ok": true,
+     "detail": "coder: notes-style, release-notes (read notes-style); tester: release-notes (read none); /tmp/live/J3/plansession.txt"
+    },
+    {
+     "name": "the critic's review mentioned or used the skills",
+     "ok": false,
+     "detail": "critic requests carry the brief's skill list; no use_skill offered; 6 critic replies mention no skill"
+    },
+    {
+     "name": "words: no ids, no jargon",
+     "ok": true,
+     "detail": "commit short hashes shown as 'at 4d3ff73' (a version, acceptable); 'This run may spend CHF 1.06 (CHF 0.14 of the task's budget is kept for its review): before a step that could take it past CHF 0.85 it is told to wrap up, keeping a reserve of CHF 0.21 to finish.' is long but plain"
+    },
+    {
+     "name": "journey step 8 checks (stand-in planner expectations)",
+     "ok": null,
+     "detail": "4 FAIL: script expects the stand-in's writer task with notes-style; the real planner chose differently. Script, not app."
+    }
+   ],
+   "evidence": [
+    "/tmp/live/J3/journey.log",
+    "/tmp/live/J3/live-skills.json",
+    "/tmp/frbench/j3/steps/",
+    "/tmp/live/J3/plansession.txt",
+    "/tmp/live/J3/plansession.png",
+    "/tmp/frbench/j3/githost/bench/empty.git"
+   ]
+  },
+  {
+   "id": "J4",
+   "result": "partly",
+   "summary": "resume.cjs --repo bench/seeded on bench-live with the GitHub stand-in, run twice (USD 0.0832 + 0.0819). FORERUNNER_BENCH_LONG steers only the stand-in, so the real coder finished the guide well inside CHF 0.08 (run 1, no pause: 7 of the journey's checks could not happen) and at CHF 0.015 paused before its first step (run 2): the pause after a wrap-up with a work-in-progress commit and note was never reached on the real model. What was reached works: the paused cards say truthfully that nothing was written and who waits ('It stopped before it wrote anything. \"Write the notes in notes.md\" waits on it.'), Continue (CHF 0.11 more) started a session at once and the run then cost CHF 0.02-0.03, nothing was pushed while a task was paused (stand-in request log), every task ended done and reviewed once. Journey: 4/12 and 7/12, failures from the script's stand-in expectations. Spend USD 0.1651.",
+   "checks": [
+    {
+     "name": "pause after the wrap-up, with a work-in-progress commit and note",
+     "ok": null,
+     "detail": "not reached with the real model (CHF 0.08: finished, CHF 0.022 spent; CHF 0.015: paused before its first step)"
+    },
+    {
+     "name": "paused card says truthfully what was kept and what Continue costs",
+     "ok": true,
+     "detail": "'\"Write the guide in guide.md\" paused at its budget of CHF 0.02 / It stopped before it wrote anything. \"Write the notes in notes.md\" waits on it. / Continue (CHF 0.11 more): Adds CHF 0.11 to its budget and starts a session that goes on from where it stopped.' No guide call before the pause (model-call log). /tmp/frbench/j4b/steps/03-live2-guide-card.png"
+    },
+    {
+     "name": "nothing is pushed while paused",
+     "ok": true,
+     "detail": "run 1: notes paused ~10:03:05, first push for it 10:03:38 after Continue at 10:03:28; run 2: branches while paused only intro and docs-scaffold"
+    },
+    {
+     "name": "Continue starts a session at once",
+     "ok": true,
+     "detail": "run 2: 2 sessions after the press"
+    },
+    {
+     "name": "every task ends done, reviewed once",
+     "ok": true,
+     "detail": "both runs: intro, guide, notes 'Accepted \u00b7 waiting for you to merge'"
+    },
+    {
+     "name": "Continue's amount covers the run",
+     "ok": true,
+     "detail": "notes run 1: budget CHF 0.008 + 0.11; spent CHF 0.024"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/J4/journey-run1.log",
+    "/tmp/live/J4/journey-run2.log",
+    "/tmp/live/J4/run1-steps/",
+    "/tmp/live/J4/run2-steps/",
+    "/tmp/frbench/j4/githost-requests.jsonl",
+    "/tmp/frbench/j4b/home/bench/model-calls.jsonl"
+   ]
+  },
+  {
+   "id": "J5",
+   "result": "partly",
+   "summary": "budget.cjs --month on fresh bench-live benches (FORERUNNER_BENCH_LONG steers only the stand-in). Run 1 (cap lowered to CHF 0.02): the coder's run paused before its first step (worst case CHF 0.04), spent nothing; the task, card, badge, result, log, Inbox and notification all say it stopped before this month's cap and what to do ('Ready again once you raise the monthly cap in Settings, or on 1 January', 'Open Settings', 'Raise the monthly spending cap in Settings to go on.'). Run 2 on the same bench (raise to 0.08) was refused by the app as a high-risk change needing a paired device, correctly; I did not get around it. Run 3 (fresh, cap CHF 0.08): the real coder asked the person a question instead of writing (CHF 0.025), so a stop in the middle of work at the cap was never reached. Journey checks fail on their expected wording for a mid-run stop ('Paused at this month's cap'); the app's words for the before-the-first-step path differ but are true. Nothing was spent past a cap in any run. Spend USD 0.0313.",
+   "checks": [
+    {
+     "name": "work stops at the cap",
+     "ok": true,
+     "detail": "run 1: 'This run may spend CHF 0.02, the rest of this month's cap: less than its first step may cost (CHF 0.04), so it pauses before that step.'"
+    },
+    {
+     "name": "nothing spent past the cap (model-call log)",
+     "ok": true,
+     "detail": "run 1: 0 calls; run 3: USD 0.0313 = CHF 0.025 of a CHF 0.08 cap"
+    },
+    {
+     "name": "task, card, badge, result, log and Inbox say why and what to do",
+     "ok": true,
+     "detail": "task 'Paused before this month's cap ran out'; card '\"Write the guide for the month\" paused before this month's cap ran out / It stopped before it wrote anything. Ready again once you raise the monthly cap in Settings, or on 1 January' + Open Settings; badge 'Ended before this month's cap ran out'; notification 'This month's cap is CHF 0.02. The session spent CHF 0.00. Raise the monthly spending cap in Settings to go on.'; /tmp/live/J5/run1-steps/"
+    },
+    {
+     "name": "stop in the middle of work at the cap",
+     "ok": null,
+     "detail": "not reached with the real model (run 1 before the first step; run 3 the coder asked a question and spent CHF 0.025)"
+    },
+    {
+     "name": "app refused a raise of the cap confirmed only by tap",
+     "ok": true,
+     "detail": "'a chat or email yes alone is not enough for a high-risk change; confirm in the app on a paired device' (correct stop, not a finding)"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/J5/journey-run1.log",
+    "/tmp/live/J5/journey2.log",
+    "/tmp/live/J5/journey3.log",
+    "/tmp/live/J5/run1-steps/",
+    "/tmp/live/J5/run3-steps/"
+   ]
+  },
+  {
+   "id": "J6",
+   "result": "pass",
+   "summary": "Fresh bench-live. Walked the setup assistant as a new person (Welcome: name, agent name, time zone; Claude: 'An API key is saved'; GitHub: clear token steps, skipped; Done: what works without GitHub and the spending caps), then smoke.cjs --live: 22/23 (the one failure, 'the setup assistant opens first', is because my own walk had already finished setup). Brief -> 2-task plan card -> Approve and start -> session done -> files: index.html with style.css, quotes.js, script.js; six loads show different quotes, no console errors, its check.js passes; chat answers with the task names and no markdown. Money: Last result CHF 0.14 = USD 0.171 (specialist + critic); calls.mjs USD 0.203 with intake and chat. Two things a new person would trip on: the Done screen states the default cap (CHF 150) rather than this install's (CHF 23.06), and the Overview's 'Your files' shows a folder path with the project's internal id. Spend USD 0.2032.",
+   "checks": [
+    {
+     "name": "setup is understandable",
+     "ok": true,
+     "detail": "/tmp/live/J6/01-first-open.png ... 05-setup.png"
+    },
+    {
+     "name": "setup's last screen is true",
+     "ok": false,
+     "detail": "'Spending is capped by the program, not by the agent: CHF 150 a month and CHF 5 per session to start with.' while /me monthlyCap was CHF 23.06 (set before setup finished)"
+    },
+    {
+     "name": "first project: plan card, Approve and start, first result",
+     "ok": true,
+     "detail": "/tmp/frbench/j6/steps/05-inbox-with-the-plan.png, 11-session-1-ended.png, 15-summary-final.png"
+    },
+    {
+     "name": "the first result is real and does what the brief asked",
+     "ok": true,
+     "detail": "/tmp/live/J6/page.png; check.js: 'loads: 200, quotes in quotes.js: 22, distinct shown: 22 PASS'"
+    },
+    {
+     "name": "money agrees with calls.mjs",
+     "ok": true,
+     "detail": "CHF 0.14 = (0.104 + 0.067) x 0.80"
+    },
+    {
+     "name": "no ids or jargon on screen",
+     "ok": false,
+     "detail": "Overview 'Your files': /tmp/frbench/j6/home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace"
+    }
+   ],
+   "evidence": [
+    "/tmp/live/J6/",
+    "/tmp/live/J6/smoke.log",
+    "/tmp/live/J6/smoke-result.json",
+    "/tmp/frbench/j6/steps/"
+   ]
+  }
+ ],
+ "feature_verdicts": {
+  "Remembers past work": "partly: 'now' questions fast and right, but only 3 of 12 past answers carried the record's date, recall was called on 3 of 12, and two replies said a recorded fact was missing and offered to look instead of looking",
+  "Thinks longer, or hands over to a stronger model": "mostly: the ask appeared on 4/4 depth lines and 0/4 quick ones and nothing ran on Sonnet before Go ahead, but Go ahead re-asked on 2 of 4 first presses (the at-most moved one centime) and one footer showed half the real cost and time",
+  "Chat changes tasks and answers in seconds": "mostly: every change was read back (or exact) and made as read back, start and stop-after-task did what they said, 10/10 'what is left?' under 1.5 s with GitHub up or cut; two plain wordings misread ('for now' -> Cancel; 'get the agents working' -> no start)",
+  "One repository, one project": "mostly: the duplicate was refused naming Site and nothing was created, the task went to Site, but 'open it' right after the offer asked which project",
+  "Plan from one line, then the work runs": "works: clear plan card, Approve and start started at once, critic reviewed every finished task, a working page and passing tests, money agrees; one retry run has no cost line in the session log",
+  "A run on a repository, stopped by the person": "works: Stop now ended the session in 0.6 s, nothing spent after, results and PRs true, kept work reviewed next session without re-running, money agrees",
+  "Skills with the real model": "mostly: the real model read the named skill and runs with it off named none; plan card, drawer and log name skills truly; the critic ignores skills and both plan PRs committed __pycache__ files",
+  "Pause at a budget and continue": "partly: the pause before the first step, its card, Continue and no push while paused all work; the mid-run wrap-up pause was never reached on the real model",
+  "The monthly cap stops spending": "mostly: stopped before the first step with nothing spent and true words everywhere, saying what to do; a stop in the middle of work at the cap was not reached on the real model",
+  "First look": "mostly: setup and the first project are clear and the first result works; setup's last screen states the default cap instead of the real one, and the Overview shows a path with an internal id"
+ },
+ "findings": [
+  {
+   "severity": "major",
+   "never_cut": true,
+   "step": "E1",
+   "text": "Chat says a recorded fact is missing and offers to look it up instead of calling recall; the absence check (claims.ts ABSENT) does not catch these wordings, so no nudge fires.",
+   "evidence": "'when was the README merged?' -> 'The README task has been renamed \"Write the guide\", and that task is merged. I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day.' (merge recorded 4 Nov). 'what did the bakery work cost in the week of 2 November?' -> 'I don't have the bakery's cost figures for that week ... To get them I'd need to look up the spending records of that week for Bakery. Shall I do that?' (CHF 0.21 recorded). 'what did we decide about the newsletter?' -> '... I'd need to look through the records to check. Should I do that?'. Model-call log /tmp/frbench/e1/home/bench/model-calls.jsonl lines 14, 19, 20: one call each, no recall tool call. ABSENT has no pattern for \"I don't have\", \"I'd need to look up\" or \"Shall I do that?\"",
+   "reproduce": "Seed the recall home (seedRecallHome via composeRuntime) into a stopped bench-live home, restart, open Quote Page chat and ask the three lines."
+  },
+  {
+   "severity": "major",
+   "never_cut": false,
+   "step": "E2",
+   "text": "Go ahead under the stronger-model ask does not run the answer when the 'at most' figure moves by one centime between the ask and the press: the person gets the same ask again and has to press a second time.",
+   "evidence": "'make a plan for the next two sessions' -> ask 'about CHF 0.06 (at most CHF 0.18) and 10 seconds. Go ahead?'; Go ahead (offer = that turn) -> 'This needs a stronger model: about CHF 0.06 (at most CHF 0.19) and 10 seconds. Go ahead?' in 33 ms, no model call. Same for 'review the decisions for conflicts' (0.18 -> 0.19). Where the ask already said 0.19 (comparison; review asked again later), Go ahead ran at once. /tmp/live/E2/turns.jsonl ids deep2-go, deep4-go.",
+   "reproduce": "Seeded recall home on bench-live; in Quote Page chat send 'make a plan for the next two sessions'; press Go ahead under the ask."
+  },
+  {
+   "severity": "major",
+   "never_cut": true,
+   "step": "E2",
+   "text": "recall cannot list a kind: a review of 'the decisions' looks up the word 'decision' in decisions, gets 'Nothing matched', and the fast model tells the person no decisions are recorded (4 are). On a second ask it said so without looking at all.",
+   "evidence": "model-call log line 38: recall{words:'decision',kinds:['decisions']} -> 'Nothing matched. Looked through: decisions of Quote Page, any date.'; reply: 'I looked through the decisions recorded for Quote Page ... Nothing matched, so there are no recorded decisions to check for conflicts.' Second ask (one Haiku call, no recall): 'I looked through the decisions recorded for Quote Page and found no decisions to check for conflicts'. Sonnet after Go ahead: 'Yes, two recorded decisions conflict, and my earlier answers were wrong.' (Inter vs 'No, use system fonts').",
+   "reproduce": "Seeded recall home; Quote Page chat: 'review the decisions for conflicts'."
+  },
+  {
+   "severity": "major",
+   "never_cut": true,
+   "step": "E5",
+   "text": "The footer of a stronger-model answer reports only the calls before a nudge: the person reads half the cost and half the time.",
+   "evidence": "Footer 'Thought it through with Sonnet \u00b7 6 s \u00b7 CHF 0.02'; model-call log /tmp/frbench/e5/home/bench/model-calls.jsonl lines 2-6: USD 0.01818+0.01022+0.00776+0.00696+0.01067 = 0.05378 (CHF 0.043 at 0.80), 09:49:30.8 to 09:49:44.4; turn wall time 13.7 s. Lines 2-3 alone = USD 0.0284 (CHF 0.023, about 6 s).",
+   "reproduce": "Project with a failed task whose run report gives a cause; chat 'use a stronger model: why did \"<task>\" fail and what should I change?', Go ahead; compare the footer with calls.mjs."
+  },
+  {
+   "severity": "major",
+   "never_cut": true,
+   "step": "J3",
+   "text": "Agents commit Python bytecode caches into the person's repository: both pull requests of the plan carry tests/__pycache__/*.pyc, and the critic accepted both. A repository project gets no .gitignore from the docs scaffold (a project without a repository does).",
+   "evidence": "Session log: 'Changed docs/testing.md, tests/__pycache__/__init__.cpython-313.pyc, tests/__pycache__/test_edge_cases.cpython-313.pyc and 2 more, in pull request #4.' git --git-dir=/tmp/frbench/j3/githost/bench/empty.git diff --stat on fr/17f1cf0b-... and fr/0def086f-...: tests/__pycache__/*.cpython-313.pyc (Bin 182, 4591, 6075 bytes). 'Critic review ...: accepted, grade 86'.",
+   "reproduce": "Bench-live with --githost; project on bench/empty with a brief for a Python CLI with tests; Approve and start; read the PR branches."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "E1",
+   "text": "Chat invents a record: says a budget change was recorded on the project when only a chat line exists and the project has no budget.",
+   "evidence": "'what did you set the budget to?' -> 'I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.' GET /projects: Quote Page budget usdMicro 0; no change-log record of a budget.",
+   "reproduce": "Same seeded home; ask 'what did you set the budget to?' in Quote Page chat."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "E1",
+   "text": "Past answers taken from the per-turn context without recall carry no date: 7 of the 10 right records came without their date (and without a From line).",
+   "evidence": "loose: '\"Style the page in styles.css\" failed because styles.css was never linked' (failed 27 Oct, not said); renamed: 'It is now \"Write the guide\", and it is merged.' (renamed 20 Oct); logo: 'At the start of this conversation you said the logo stays dark blue.' (26 Oct); change: 'Only one task was cancelled in Quote Page: \"Add keyboard shortcuts\".' (20 Oct). table: /tmp/live/E1/table.json",
+   "reproduce": "Same seeded home; ask the RECALL_GOLDEN lines listed."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "E2",
+   "text": "The quick answer printed above a stronger-model ask is stated as fact and can be wrong; the person reads it before deciding.",
+   "evidence": "'compare the last two sessions' -> 'The two most recent sessions on Quote Page are from Tuesday 27 October and Friday 6 November.' (3 Nov is the second-last); after Go ahead Sonnet: 'I got this wrong earlier. The two most recent sessions are Fri 6 Nov and Tue 3 Nov'. 'why does \"Translate...\" keep failing' quick answer: 'Fix that link first, since the German page will need the same styles' (Sonnet: 'treat my earlier claim that it did as unverified').",
+   "reproduce": "Seeded recall home; ask the two lines."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "E2",
+   "text": "Same as E1: a one-record question answered 'I don't have it ... I can do that if you want' without looking.",
+   "evidence": "'which font did we pick?' -> 'I don't have a font choice recorded for Quote Page in the current facts ... I'd need to search the records for \"font\" to check, and I can do that if you want.' (decision 23 Oct: Inter). One Haiku call, no recall.",
+   "reproduce": "Seeded recall home; ask 'which font did we pick?'"
+  },
+  {
+   "severity": "minor",
+   "never_cut": false,
+   "step": "E3",
+   "text": "'for now' is read as Cancel instead of a hold (the read-back says Cancel truthfully, so a Yes drops the task).",
+   "evidence": "'let's not do the gitignore for now' -> 'I'll cancel the .gitignore task so it doesn't run. Cancel \"Add a .gitignore for node_modules\"? Drops it.'",
+   "reproduce": "Project with a task 'Add a .gitignore for node_modules'; chat: 'let's not do the gitignore for now'."
+  },
+  {
+   "severity": "minor",
+   "never_cut": false,
+   "step": "E3",
+   "text": "A plain request to start work is answered with instructions instead of the start read-back.",
+   "evidence": "'ok, get the agents working on this' -> '... Say run it now or press Start to begin a session on Site.' (no command); 'start work' -> 'Start a session on Site (up to CHF 5.00)?'",
+   "reproduce": "Project with ready tasks; chat: 'ok, get the agents working on this'."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "E3",
+   "text": "A 'what is left?' reply right after the stop says a wait is still open and a session is still on a task, both no longer true.",
+   "evidence": "'\"Write a short CHANGELOG.md...\" is ready and waits for the README line to be merged.' and 'the session will not start another task after the current one.' (session already stopped; the task's readyClause: 'it runs at your next Start'; the next four replies say 'its wait on the README task is met').",
+   "reproduce": "After 'stop after the current task' ends the session, ask 'what is left?'."
+  },
+  {
+   "severity": "minor",
+   "never_cut": false,
+   "step": "E4",
+   "text": "'open it' right after the app offered to open Site is caught by the command parser and asks which project, instead of opening the one just offered.",
+   "evidence": "Notes chat: 'make a new project for bench/seeded called Shop' -> '... You can open Site, or I can add the new work to it. Which would you like?'; 'open it' -> 'Which project? Options: Notes, Site.' (no model call)",
+   "reproduce": "Bench with --githost; project Site on bench/seeded; second project Notes; in Notes' chat send the two lines."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "E5",
+   "text": "The absence check treats an honest caveat as a claim that something is missing: 'I haven't checked the files' (after the model read the task with task_get) fires the 'You said it is not there without looking it up' nudge, which runs recall again and makes the reply open with a confused correction.",
+   "evidence": "Line 3 reply ends 'I'm going by the coder's report. I haven't checked the files.'; line 4's last message is ABSENT_NUDGE; the final reply opens 'The records confirm the cause. Sessions did run on Shop. I was wrong to say that none had.' (claims.ts ABSENT pattern /I haven't ... (searched|looked|checked)/).",
+   "reproduce": "As above."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "J1",
+   "text": "A task's second try after the critic sends it back has no cost line in the session log, so the log's figures do not add up to the task's and the session's totals.",
+   "evidence": "Session page: 'The coder finished \"Build the random quote page\" (CHF 0.04).' CHF 0.04; 'The critic sent ... back ... Trying again.' CHF 0.03; 'Changed docs/testing.md.' (no figure, no 'finished' line); 'The critic accepted ...' CHF 0.02; task row CHF 0.10. Model-call log run e485de (coder, 3 calls, USD 0.0194). /tmp/live/J1/session.txt",
+   "reproduce": "intake.cjs j1 --watch on bench-live until the critic sends a task back once; open the session page."
+  },
+  {
+   "severity": "minor",
+   "never_cut": false,
+   "step": "J3",
+   "text": "The critic does not use or mention the skills a run had, so a run that ignored its skill (the tester never read release-notes) is not caught.",
+   "evidence": "Critic requests (model-call log, 10:00:42-10:01:30) contain the specialist brief's '## Skills you may use' list but no use_skill tool; replies mention no skill. Tester run: 'Skills for this run ...: release-notes.' with no 'Read the release-notes skill.'",
+   "reproduce": "As above; read the critic lines of the model-call log."
+  },
+  {
+   "severity": "minor",
+   "never_cut": true,
+   "step": "J6",
+   "text": "The setup assistant's last screen states the default monthly cap, not the one this install has.",
+   "evidence": "/tmp/live/J6/04-setup.txt: 'Spending is capped by the program, not by the agent: CHF 150 a month and CHF 5 per session to start with.' GET /me before setup: monthlyCap chfMicro 23060000 (lowered to CHF 23.06 through budget.set).",
+   "reproduce": "Fresh bench; lower the monthly cap (Settings or budget.set) before finishing setup; walk setup to its last screen."
+  },
+  {
+   "severity": "words",
+   "never_cut": true,
+   "step": "E1",
+   "text": "A 'now' reply opens with a wrong count and corrects itself in the same reply.",
+   "evidence": "'how many tasks are ready to run?' -> 'Six tasks are ready to run in Quote Page: ... That is nine, so let me correct myself: nine tasks are ready to run.'",
+   "reproduce": "Same seeded home; ask 'how many tasks are ready to run?'"
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "E1",
+   "text": "A status word is quoted as if it were the task's name.",
+   "evidence": "'what's waiting on me?' -> '... The \"Accepted\" FAQ task is waiting for you to merge it.'",
+   "reproduce": "Same seeded home; ask 'what's waiting on me?'"
+  },
+  {
+   "severity": "words",
+   "never_cut": true,
+   "step": "E2",
+   "text": "Status counts disagree between replies.",
+   "evidence": "'status?' -> '4 of 15 tasks are done and 11 are open ... Eight tasks are ready to run' (9 ready, as the earlier replies and the Tasks data say).",
+   "reproduce": "Seeded recall home; ask 'status?'"
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "E2",
+   "text": "The quick answer under an ask talks about the app's machinery.",
+   "evidence": "'make a plan...' -> 'Here is a plan from what I have. The stronger model is not running yet, so the app will offer it below.'",
+   "reproduce": "Same."
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "J1",
+   "text": "The critic's send-back line on the session page uses jargon.",
+   "evidence": "'The critic sent \"Build the random quote page\" back: Doc drift: docs/testing.md still says 'To be written' ...'",
+   "reproduce": "Same session page."
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "J2",
+   "text": "After Stop now cut a task between the coder's finish and the critic's review, nothing the person reads says the finished work was kept and that the next session will only review it (the user guide promises that); the Stop now question says only 'what it wrote so far stays in the folder', while on a repository project it is already in an open pull request.",
+   "evidence": "Stop now question: 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' Overview after: 'Changed by the last session: index.html', Next: 'Create index.html ...: Ready'; PR #3 open on the stand-in. /tmp/frbench/j2/steps/03-j2-overview-after-stop.png",
+   "reproduce": "Bench-live with --githost, project on bench/seeded; start a session and press Stop now just after 'The coder finished ...' appears."
+  },
+  {
+   "severity": "words",
+   "never_cut": true,
+   "step": "J4",
+   "text": "A task budget is shown rounded up: a task the person gave CHF 0.015 'paused at its budget of CHF 0.02' (and CHF 0.008 reads 'CHF 0.01'), a figure larger than what it was allowed.",
+   "evidence": "run 2: --guide-chf 0.015 -> card '\"Write the guide in guide.md\" paused at its budget of CHF 0.02'; run 1: notes budget CHF 0.008 -> 'paused at its budget of CHF 0.01'.",
+   "reproduce": "resume.cjs <bench> <label> --repo bench/seeded --guide-chf 0.015 on bench-live; read the Inbox card."
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "J5",
+   "text": "A task paused at the monthly cap shows an 'Answer' action on the Tasks tab, though there is nothing to answer (the card offers Open Settings and Cancel task).",
+   "evidence": "/tmp/live/J5/run1-steps/01-live-month-tasks-tab.txt: 'Paused before this month's cap ran out  coder  CHF 1.00 budget  \u2014  Answer'",
+   "reproduce": "budget.cjs <bench> <label> --month on a fresh bench-live bench; open the Tasks tab."
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "J6",
+   "text": "The Overview shows the project's folder path with its internal id, the first thing a new person sees under Your files.",
+   "evidence": "/tmp/frbench/j6/steps/15-summary-final.png: '/tmp/frbench/j6/home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace'",
+   "reproduce": "Any project without a repository; open its Overview."
+  },
+  {
+   "severity": "words",
+   "never_cut": false,
+   "step": "J6",
+   "text": "The plan waiting on the Overview has an 'Answer' button, while the banner above says 'approve the plan' with 'Open'.",
+   "evidence": "/tmp/frbench/j6/steps/04-project-plan-waiting.png: 'Waiting for you: approve the plan. Open' and 'Plan for \"Quote page\": 2 tasks  Answer'",
+   "reproduce": "New project with a brief; open its Overview while the plan waits."
+  }
+ ],
+ "cleanup": "All 11 benches stopped with stop.mjs (e1, e3, e5, j1, j2, j3, j4, j4b, j5, j5b, j6); no process left (checked by PID). Bench homes kept under /tmp/frbench as evidence; work folder /tmp/live. No repository file changed or created (no playwright.local.config.ts was needed; my scripts used require('playwright')). Nothing written to real GitHub, only to the stand-ins. The monthly cap was set on each bench before its first paid call; the app refused one cap raise as a high-risk change needing a paired device (a correct stop, not worked around)."
+}

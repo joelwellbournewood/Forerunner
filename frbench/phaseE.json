@@ -11106,6 +11106,162 @@
    "plan_file": "/tmp/frbench/skills-area-plan.json"
   },
   {
+   "key": "live-early",
+   "title": "Chat looks up what was recorded and says it truly, every CHF figure you read is what was spent or set, and pull requests carry no cache files",
+   "problems": [
+    "[major, never cut] W8j-lce-footernudge: Under a stronger-model answer the footer reads 'Thought it through with Sonnet · 6 s · CHF 0.02'. The turn took 13.7 s and CHF 0.043 in the model-call log, because the claim guard nudged Sonnet and three more calls ran. Cause: agent.ts builds footerWords and footerFacts from deep.durationMs and deep.result.costUsdMicro, which thoroughPass takes before the nudge merges its calls. The turn's and the pass row's seconds miss those calls too (their CHF is right). Fix: take the footer, footerFacts and both durations from the merged run. Test first: real daemon, Go ahead on 'use a stronger model', the stand-in scripted to end 'I haven't checked the files.' and then answer; the footer matches that turn's model-call log. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor, never cut] W8j-lce-retrylogcost: On the session page a retry the critic sent back shows no cost of its own. 'The critic sent \"Build the random quote page\" back ... Trying again.' carries only the review's CHF 0.03, and the coder's second run (CHF 0.016) is only under Details. So the person's lines add up to CHF 0.16 against the session's CHF 0.17. Cause: event-audience.ts makes that run's finish a detail line, and critic.verdict carries only the review's cost (runner.ts). Fix: the run keeps a person line with its CHF ('The coder tried \"X\" again (CHF 0.02).'); a run that could not do the work has its cost on the critic's line. Test first: real daemon, the stand-in critic sends the first try back once; the person lines add up to the session's spend. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor, never cut] W8j-lce-budgetrecord: 'what did you set the budget to?' gets 'I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.' The project has no budget and no change record; an earlier reply only said 'I set the budget to CHF 2.00.' with no 'The app did:' line. Cause: claims.ts CHANGED catches only \"I've/I have <verb>\" and 'The app did:', so a simple-past 'I set' and 'The app recorded that change' are not caught, and the facts carry no budget. Fix: catch simple-past change claims and 'the app recorded/saved' claims, checked against this turn's commands; put the project's budget in the facts. Test first: real daemon, the stand-in scripted to say that reply; expect the nudge. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor, never cut] W8j-lce-setupcap: The setup assistant's last screen says 'CHF 150 a month and CHF 5 per session to start with' while this install's monthly cap is CHF 23.06. Anyone who lowers the cap and reopens setup from Settings reads the same sentence. Cause: the figures are fixed text in apps/ui/src/pages/SetupPage.tsx, which never reads the cap the store holds from /me. Fix: name that cap with two decimals ('CHF 23.06 a month') and say 'CHF 5.00 per session for each new project'; leave the cap's figure out when /me cannot be read. Test first: a UI test on the real daemon lowers the cap with budget.set, walks setup to Done and finds 'CHF 23.06 a month' in the visible text. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor, never cut] W8j-lce-caveatabsent: A Sonnet answer ending 'I haven't checked the files.' got the hidden nudge 'You said it is not there without looking it up'. Three more Sonnet calls ran (USD 0.054, not about 0.014), and the reply opened 'Sessions did run on Shop. I was wrong to say that none had.' Cause: claims.ts ABSENT's 'haven't checked' pattern fires on any caveat, agent.ts lookedItUp ignores task_get, and the guard judges the closer look, whose rules (depth.ts) ask it to say what it could not check. Fix: count it as a claim only when its object is a record, count the read tools as a lookup, and leave the closer look's caveat alone. Test first: real daemon, the stand-in scripted to say that line after task_get; no nudge call. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[major, never cut] W8j-lce-pycache-repo: On a GitHub project both pull requests of a plan carried tests/__pycache__/*.pyc ('Changed docs/testing.md, tests/__pycache__/__init__.cpython-313.pyc ... in pull request #4'), and the critic accepted them. Cause: only a folder project gets WORKSPACE_GITIGNORE (pr-executor.ts). A task's clone excludes only Forerunner's own folders before commitAll's 'git add -A' (git.ts), run_command's environment (runtime/src/sandbox/process.ts) lacks PYTHONDONTWRITEBYTECODE, and no critic rule flags caches. Fix: put the cache patterns in the clone's .git/info/exclude (never the person's .gitignore), set PYTHONDONTWRITEBYTECODE for commands, and add a critic finding for cache files in a change. Test first: real daemon with the stand-in git host; the role player's coder writes tests/__pycache__/x.pyc; the pushed branch holds no __pycache__. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[major, never cut] W8j-lce-absentwords: Asked when the README was merged, what the bakery work cost in the week of 2 November, or which font was picked (finding 8), chat says 'I don't have ... I'd need to look up the records ... Shall I do that?' without a lookup. The merge (4 Nov), CHF 0.21 and Inter (23 Oct) are all recorded. Cause: claims.ts ABSENT has no pattern for 'I don't have', 'I'd need to look up/search', 'Shall I do that?' or 'I can do that if you want', so agent.ts never nudges. Fix: add those forms in English and German; when a reply still says it is missing after the nudge, run recall in code. Test first: real daemon, the stand-in scripted to say each reply; expect the nudge, then a dated answer. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[major, never cut] W8j-lce-recallkind: 'review the decisions for conflicts' gets 'Nothing matched, so there are no recorded decisions to check', though Quote Page has 4 and two of them conflict. Asked again, chat said the same without looking. Cause: recall got the word 'decision', which no decision's text holds, and recall.ts rankRecords drops every record its words miss. The 'Nothing matched' line does not say that 4 decisions exist, and claims.ts ABSENT misses 'and found no decisions'. Fix: drop words that only name a requested kind and list that kind newest first; when words match nothing, say how many records of those kinds exist; the tool description says so. Test first: real daemon, the stand-in scripted to call recall {words:'decision', kinds:['decisions']}; the result names all 4. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[major, never cut] W8j-lce-quickask: Above the stronger-model ask, a guess reads as fact. 'compare the last two sessions' gets 'The two most recent sessions ... are from Tuesday 27 October and Friday 6 November' (3 Nov is the second-last). A decisions review says none are recorded (4 are), and a plan gets 'The stronger model is not running yet, so the app will offer it below.' (finding 20). Cause: depth.ts ASK_RESULT tells the fast model to answer from what it has, and agent.ts keeps that text. Fix: under the app's ask show the ask line alone, or one sentence the facts state; never words about the app or the model. Test first: real daemon, the stand-in scripted to call answer_thoroughly and then say each sentence; the reply holds only the ask. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor, never cut] W8j-lce-leftstale: Right after 'stop after the current task' ended the session, 'what is left?' said the CHANGELOG task 'is ready and waits for the README line to be merged' and 'the session will not start another task after the current one'. Neither was true any more. Cause: project-facts.ts taskLine writes 'waits for \"X\"' on every open task, met or not, and workingNowBlock writes nothing when no session runs. So the history's 'stops after the task it is on' is the newest word. Fix: say a met wait as met; when no session runs, say so under # Working now, with how the last one ended. Test first: real daemon, after the stop the stand-in's recorded request holds both lines. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor, never cut] W8j-lce-readycount: 'how many tasks are ready to run?' opens 'Six tasks are ready to run ... That is nine, so let me correct myself', and 'status?' says 'Eight tasks are ready to run' (finding 19). 9 are, as the Tasks tab says. Cause: project-facts.ts tasksBlock's head counts only done and open tasks, so the fast model counts up to 15 lines itself. Fix: the head gives each state's count as the Tasks tab groups them ('9 ready to run, 1 waits for you to merge'), from the same taskDisplay labels, and the rules say to take counts from it. Test first: real daemon on the seeded home: the stand-in's recorded request carries '9 ready to run', the Tasks tab's Ready count. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[major] W8j-lce-goaheadfloor: Go ahead under the stronger-model ask asks again: 'about CHF 0.06 (at most CHF 0.18) ... Go ahead?', then on the press the same ask with 'at most CHF 0.19' and no model call (2 of 4 first presses). Cause: on the Go ahead's turn, figuresOf (agent.ts) measures the floor on a history that now holds the offered turn; the floor crosses a centime and yesCovers (depth.ts) fails. A regression of L4-chat-201. Fix: measure an accepted offer without its own offered turn; ask again only when the model or its price changed. Test first: a real-daemon POST /chat case on the stand-in's answer-alone mode with a long scripted quick answer: Go ahead makes one stronger call and no second ask. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor] W8j-lce-factdates: Past answers taken from the facts carry no date: '\"Style the page in styles.css\" failed because styles.css was never linked' (27 Oct), 'It is now \"Write the guide\"' (renamed 20 Oct), 'you said the logo stays dark blue' (26 Oct). 7 of 10 right answers had no date, as in live check 4. Cause: project-facts.ts taskLine has no day for a failure, rename, cancel or merge, and transcript.ts historyMessages gives no turn's day. Fix: taskLine adds the day in the person's time zone ('failed 27 Oct'), history lines older than today start with their day, and the rules ask the model to name it. Test first: real daemon on the seeded home: the stand-in's recorded request holds those dated lines. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor] W8j-lce-fornowpause: 'let's not do the gitignore for now' is read back as 'Cancel \"Add a .gitignore for node_modules\"? Drops it.', so a Yes drops a task the person only wanted to put off. Cause: matchTaskMove (packages/commands/src/intent.ts) knows 'skip X for now' and 'hold off on X' but not this wording, so the chat model chose Cancel. The task.pause and task.transition definitions (commands/task.ts) and the role prompt never say that 'for now' means pause. Fix: parse 'let's not do / don't do X for now|yet|right now' as task.pause; say in those definitions and in the prompt that 'for now', 'not yet' and 'later' mean pause. Test first: a real-daemon POST /chat case reading 'Pause \"Add a .gitignore for node_modules\"?' with no model call. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor] W8j-lce-agentswork: 'ok, get the agents working on this' gets '... Say run it now or press Start to begin a session on Site.' and nothing starts, while 'start work' gets 'Start a session on Site (up to CHF 5.00)?'. Cause: matchStart (packages/commands/src/intent.ts) takes 'get working' but not 'get the agents working', so the chat model answers. Its prompt (agent.ts CHAT_PLAN_RULES, conversation-agent.md) says 'to offer a start, say \"say run it now or press Start\"' and never says that a start the person asks for is made at once. Fix: parse 'get/put/set the agents (them) working|to work (on this|it|here)' as session.start on this project; the prompt says an asked start calls session_start. Test first: a real-daemon POST /chat case reading that read-back, no model call. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[minor] W8j-lce-openoffered: After 'I couldn't create Shop: the repository bench/seeded is already used by the project \"Site\". ... You can open Site, or I can add the new work to it.', 'open it' gets 'Which project? Options: Notes, Site.' instead of opening Site. Cause: matchSwitch (packages/commands/src/intent.ts) reads 'it' only as the project this conversation switched to (switchedHere, agent.ts). The project offered by the refused create (details.projectId, repository-use.ts) is never what 'it' means. Fix: when the newest reply holds a refusal that offers one project, 'open it', 'open that' and 'switch to it' mean that project; a later switch still wins. Test first: a real-daemon POST /chat case in Notes, the stand-in scripted to call project_create on Site's repository; 'open it' then opens Site. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[words] W8j-lce-quotedstatus: 'what's waiting on me?' gets 'The \"Accepted\" FAQ task is waiting for you to merge it.': a status read as the task's name. Cause: the facts line puts 'Accepted · waiting for you to merge' right after the quoted title (project-facts.ts taskLine). The role prompt's status list (conversation-agent.md) lacks the Accepted labels, and nothing says quotes mark titles only. Fix: write the line as 'status: accepted, waits for you to merge'; add the Accepted labels and 'quote only titles' to the prompt (version bump); let the reply step drop quotes around a status word that is no task's title. Test first: real daemon, the stand-in scripted to say that sentence; the reply the person reads quotes no status. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[words] W8j-lce-docdrift-words: The session page reads 'The critic sent \"Build the random quote page\" back: Doc drift: docs/testing.md still says ...'. 'Doc drift' is the critic's internal label. Cause: packages/critic/src/critic.ts puts 'Doc drift: ' before both doc findings, runner.ts blockingFindingOf passes the first blocking finding on unchanged, and event-lines.ts prints it. Fix: write both descriptions in plain words ('The docs do not match the change: ...'; '<module> changed but <doc> did not'), so the log, the drawer and Reviews agree. Test first: real daemon, the stand-in critic submits doc_drift 'docs/testing.md still says To be written'; a UI test reads the session page line: no 'Doc drift', and the plain sentence is there. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[words] W8j-lce-captask-answer: A task paused at the monthly cap shows 'Answer' on the Tasks tab ('Paused before this month's cap ran out ... Answer'), while its card offers only Open Settings and Cancel task. Cause: task-words.ts gives every budget card's blocker the kind 'budget' without its limit, and task-actions.ts makes Answer its first action. The header was fixed for this hold (W8b-left-21: project-status.ts outerLimitHold, 'Open Settings'); the row was not. Fix: carry the hold's limit in the blocker and offer 'Open Settings' first for a month, project or subscription hold; keep Answer for the task's own budget card. Test first: real-daemon UI case with the monthly cap below the first step; the row's buttons read 'Open Settings', with no 'Answer'. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[words] W8j-lce-folder-id: The Overview's Your files, the first thing a new person sees, shows '/.../home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace': a path into Forerunner's data with the project's id (design section 5, rule 3). Cause: session/intake.ts workspaceDir names the folder by the project's id, and SummaryTab.tsx passes that path to FolderPath, which prints it whole. Fix: show the folder by name ('Quote page's folder') with Open folder and Copy path (Copy path copies the full path, which also shows on hover). Whether new folders get readable names is an owner question for an ADR. Test first: a UI test on the real daemon reads the visible text of Your files: no id, and Copy path still gives the full path. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[words] W8j-lce-plan-answer: While a plan waits, the Overview says 'Waiting for you: approve the plan. Open' and below it 'Plan for \"Quote page\": 2 tasks  Answer': two words for one card, and nothing to answer. Cause: SummaryTab.tsx ProjectCards labels every open card 'Answer' and does not use homeCardAction (HomePage.tsx, the P7-8 fix for Home); IntakeBanner.tsx says 'Open' and links to /inbox, not to the card. Fix: one card-action rule for Home, the Overview and the banner (a plan card: 'Open the plan', linking to its card); leave the plan card out of Needs you while the banner shows it. Test first: real-daemon UI case, the stand-in planner drafts a 2-task plan; the Overview's visible text shows the plan once, with one button and no 'Answer'. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json."
+   ],
+   "decisions": [
+    "Session lead, 2026-12-06 10:45 UTC (live-early check): the owner raised the real-model check budget to USD 100 in total (\"feel free to increase budget for checks up to 100\"); the early check ran in its own session at 7fd4024d for USD 1.38 (cap 30) and found 27 problems. Triage (wf_09904a24-fe4) confirmed each in the code: 21 here, 3 merged into these (findings 8, 19, 20), 3 to sk-carried-rest (W8j-lce-critic-skillread, W8j-lce-stopkept-words, W8j-lce-budgetround). Placed before helpers-core: what a person reads in chat and every money figure come before a new feature.",
+    "Regressions named in the items: W8j-lce-retrylogcost (L4-money-110 fixed only the paused-run case), W8j-lce-goaheadfloor (L4-chat-201), W8j-lce-factdates (L4-chat-101). Each gets a case that would have caught the regression.",
+    "Not reached on the real model in the early check (re-check after this area, within the USD 100): a pause in the middle of work at a task budget after the wrap-up, and a stop in the middle of work at the monthly cap.",
+    "Triage change: Merged finding 8 into W8j-lce-absentwords, finding 19 into W8j-lce-readycount and finding 20 into W8j-lce-quickask (same root causes). They are listed under duplicates with the kept id, and the kept items' texts name them.",
+    "Triage change: Moved W8j-lce-critic-skillread (finding 15) to elsewhere (sk-carried-rest), because it is a skills item whose live miss belongs to SK-31 (skills-agents, in its fix-up). Root cause sharpened: packages/critic/src/critic.ts:612-617 keeps only the critic skills the session token's allowedSkills holds, a likely reason the live review had no use_skill. Corrected paths packages/daemon/src/compose.ts and event-audience.ts to packages/runtime/src/daemon/.",
+    "Triage change: Moved W8j-lce-stopkept-words (finding 22) to elsewhere (sk-carried-rest), to be built with W8j-rvcr-readyopenpr as one reviewPending sentence. Corrected packages/session/src/* to packages/runtime/src/session/*.",
+    "Triage change: Moved W8j-lce-budgetround (finding 23) to elsewhere (sk-carried-rest), beside the never-cut W8j-mgsk-leftcent: same rule, same floor helper and ADR 0008 amendment. It stays never cut there.",
+    "Triage change: W8j-lce-pycache-repo: corrected packages/capabilities/src/sandbox/process.ts:66-68 (no such file) to packages/runtime/src/sandbox/process.ts:67-70 (baseEnv), and added sandbox/container.ts to the files.",
+    "Triage change: W8j-lce-footernudge: made the root cause exact. The turn's and the pass row's CHF already use the merged result (agent.ts:2505-2509); only the footer, footerFacts and the two durations leave out the nudge's calls.",
+    "Triage change: W8j-lce-retrylogcost: made the regression exact. L4-money-110 named this rule as its root cause, but its fix (6d1f8a17, narrowed by 93b21378) covered only a run continued after a pause, so the critic-retry case still loses its figure.",
+    "Triage change: W8j-lce-budgetrecord: the root cause now notes that the seeded history line (testenv/src/bench/recall-home.ts:111) is the kind of unbacked simple-past reply that the same CHANGED gap lets through live. Severity minor and never cut (a false money sentence) are unchanged.",
+    "Triage change: W8j-lce-goaheadfloor and W8j-lce-agentswork: line references re-checked (figuresOf at agent.ts:1914-1920; matchStart's 'get working' pattern at intent.ts:1150; projectIdFor at intent.ts:640-658).",
+    "Triage change: W8j-lce-docdrift-words, W8j-lce-captask-answer and W8j-lce-folder-id: corrected the non-existent packages/session/src and packages/daemon/src paths to packages/runtime/src/session and packages/runtime/src/daemon. Set task-actions.ts to :97-99.",
+    "Triage change: Set the work order: never-cut money items first (footernudge, retrylogcost, budgetrecord, setupcap, caveatabsent), then writing to the person's repository (pycache-repo), then false sentences (absentwords, recallkind, quickask, leftstale, readycount), then the major goaheadfloor, the minor items and the words.",
+    "Triage change: Cut each item's text to about 120 words or fewer. Kept factdates, goaheadfloor and the command-parser items not never cut: what the person reads there is true, and the cost is an extra step or a missing date."
+   ],
+   "root_causes": [
+    "W8j-lce-footernudge: agent.ts:2730-2737 and :2831-2837 take the footer's CHF and seconds from the thorough pass before the claim guard's nudge (:2421-2479) merges more calls in.",
+    "W8j-lce-retrylogcost: event-audience.ts:184-188 makes a critic retry's finish a detail line, but critic.verdict carries only the review's cost (runner.ts:6578-6614). L4-money-110's root cause, back for critic retries.",
+    "W8j-lce-budgetrecord: claims.ts:121-139 CHANGED misses simple-past 'I set ...' and 'The app recorded that change'; the per-turn facts (agent.ts:3383-3398) carry no budget line.",
+    "W8j-lce-setupcap: SetupPage.tsx:701-702 states 'CHF 150 a month' as fixed text and never reads /me's monthlyCap.",
+    "W8j-lce-caveatabsent: claims.ts:227 reads any 'I haven't checked' as an absence; lookedItUp (agent.ts:2389-2392) ignores task_get; the guard also judges the closer look, whose rules (depth.ts:566) ask for that caveat.",
+    "W8j-lce-pycache-repo: a task clone excludes only Forerunner's folders (pr-executor.ts:1818-1822, local-only.ts:135) before 'git add -A' (git.ts:611); run_command sets no PYTHONDONTWRITEBYTECODE (runtime/src/sandbox/process.ts:67-70); no critic rule flags cache files.",
+    "W8j-lce-absentwords: claims.ts:221-238 ABSENT has no pattern for 'I don't have', 'I'd need to look up/search' or a 'Shall I do that?' / 'I can do that if you want' lookup offer; the app's own recall fallback (W8h-ct8-minor's first part) was never built.",
+    "W8j-lce-recallkind: recall.ts:1513-1583 rankRecords drops every record the words miss, so recall with the word 'decision' finds no decision, and 'Nothing matched' (:1843-1846) does not say how many exist.",
+    "W8j-lce-quickask: depth.ts:538-539 ASK_RESULT tells the fast model to answer from the facts alone above the app's ask, and agent.ts:2548-2556 keeps that guess, removing only offer questions.",
+    "W8j-lce-leftstale: project-facts.ts:126-131 writes 'waits for X' on every open task even when the wait is met; workingNowBlock (:326) writes nothing when no session runs.",
+    "W8j-lce-readycount: project-facts.ts:190-194 tasksBlock's head counts only done and open tasks, so the fast model counts the ready tasks itself and gets it wrong.",
+    "W8j-lce-goaheadfloor: figuresOf (agent.ts:1914-1920) measures the Go ahead's floor on a history that now holds the offered turn; it crosses a centime and yesCovers (depth.ts:287) fails. A regression of L4-chat-201.",
+    "W8j-lce-factdates: project-facts.ts:114-150 taskLine and transcript.ts:640 historyMessages carry no day. A regression of L4-chat-101's dated-answers claim.",
+    "W8j-lce-fornowpause: matchTaskMove (intent.ts:1054-1076) has no 'let's not do X for now' form, and no definition or prompt line says 'for now' means pause.",
+    "W8j-lce-agentswork: matchStart (intent.ts:1150) takes 'get working' but not 'get the agents working'; the prompt (agent.ts:793-794, conversation-agent.md:83-84) tells the model to offer a start, not make one.",
+    "W8j-lce-openoffered: matchSwitch (intent.ts:690-709) reads 'it' only as switchedHere (agent.ts:3142-3155), never as the project a refused create just offered (repository-use.ts:1044-1048).",
+    "W8j-lce-quotedstatus: the facts line puts 'Accepted · waiting for you to merge' right after the quoted title (project-facts.ts:124), and the prompt's status list (conversation-agent.md:26-28) has no Accepted label.",
+    "W8j-lce-docdrift-words: critic.ts:1002 and :1035 prefix the critic's internal 'Doc drift: ' label, which runner.ts:794-803 and event-lines.ts:321-345 print as is.",
+    "W8j-lce-captask-answer: task-words.ts:855-873 gives every budget card the blocker kind 'budget' without its limit, so task-actions.ts:97-99 offers Answer first for a monthly-cap hold.",
+    "W8j-lce-folder-id: intake.ts:1268-1269 names the folder by the project's id, and SummaryTab.tsx:516-520 with FolderPath.tsx:46-53 prints the whole path.",
+    "W8j-lce-plan-answer: SummaryTab.tsx:251-292 labels every card 'Answer' and does not use homeCardAction (HomePage.tsx:120-130); IntakeBanner.tsx:110-121 says 'Open' for the same plan."
+   ],
+   "fix_scope": "Area live-early, from the merged head after skills-agents. Order: the 11 never-cut items first. Money first: footernudge, retrylogcost, budgetrecord, setupcap, caveatabsent. Then pycache-repo (writing to the person's repository), then the false sentences: absentwords, recallkind, quickask, leftstale, readycount. Then the major goaheadfloor, then the minor items and the words in the listed order as room allows. Build absentwords, caveatabsent and budgetrecord together: all three change the claim lists in packages/runtime/src/conversation/claims.ts and the guard in agent.ts. Build footernudge next to caveatabsent, since both touch the guard's nudge path. factdates, leftstale, readycount and quotedstatus all change project-facts.ts' task lines: do them in one pass with one role-prompt version bump. For each item, write a failing test first at the boundary the person uses: the real daemon with the stand-in role player scripted to the quoted wording, UI tests that read visible text, and money checked against the model-call log. Then fix it, and touch docs where a module changes. Not here: W8j-lce-critic-skillread, W8j-lce-stopkept-words and W8j-lce-budgetround, which go to sk-carried-rest.",
+   "files": [
+    "packages/runtime/src/conversation/agent.ts",
+    "packages/runtime/src/conversation/claims.ts",
+    "packages/runtime/src/conversation/depth.ts",
+    "packages/runtime/src/conversation/recall.ts",
+    "packages/runtime/src/conversation/project-facts.ts",
+    "packages/runtime/src/conversation/transcript.ts",
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/daemon/event-lines.ts",
+    "packages/runtime/src/daemon/task-words.ts",
+    "packages/runtime/src/daemon/project-status.ts",
+    "packages/runtime/src/session/runner.ts",
+    "packages/runtime/src/session/intake.ts",
+    "packages/runtime/src/sources/repository-use.ts",
+    "packages/runtime/src/sandbox/process.ts",
+    "packages/runtime/src/sandbox/container.ts",
+    "packages/capabilities/src/githost/pr-executor.ts",
+    "packages/capabilities/src/githost/local-only.ts",
+    "packages/capabilities/src/githost/git.ts",
+    "packages/critic/src/critic.ts",
+    "packages/commands/src/intent.ts",
+    "packages/commands/src/commands/task.ts",
+    "evals/registry/principals/conversation-agent.md",
+    "apps/ui/src/pages/SetupPage.tsx",
+    "apps/ui/src/lib/task-actions.ts",
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "apps/ui/src/components/FolderPath.tsx",
+    "apps/ui/src/pages/HomePage.tsx",
+    "apps/ui/src/pages/project/IntakeBanner.tsx",
+    "testenv/src/bench/role-player.ts",
+    "testenv/src/bench/recall-home.ts",
+    "apps/ui/test/real-daemon.test.ts",
+    "apps/ui/test/fake-daemon.ts",
+    "apps/ui/test/setup-assistant.test.tsx",
+    "packages/runtime/test/recall-rank.test.ts",
+    "packages/runtime/test/chat-depth.test.ts",
+    "packages/commands/test/intent.test.ts"
+   ],
+   "acceptance": [
+    "Each never-cut item has a case that fails on the area's base and passes after the fix, at the boundary the person uses: POST /chat on the real daemon for chat, a UI test that reads the visible text for screens, and for money the figure checked against the model-call log or the stored setting.",
+    "Each chat finding is re-checked on the real daemon with the stand-in role player scripted to the real model's exact wording quoted in its item (the reply or the tool call), and the reply the person reads is asserted word for word.",
+    "Under a stronger-model answer the footer's CHF and seconds match the turn's model-call log, nudge included; on the session page the person lines of a session with a critic retry add up to the session's spend.",
+    "A coder run on a GitHub project that writes tests/__pycache__/*.pyc pushes a branch with no __pycache__ folder and no .pyc file (stand-in git host), and a change that holds a cache file gets a critic finding.",
+    "When a key is available, a short real-model re-run of E1, E2 and E5 on the seeded recall home with the report's lines: dated answers for at least 10 of 12 recorded questions, no 'I don't have ... Shall I do that?' reply, Go ahead runs on the first press, footers match the model-call log. Without a key, the report says it was not run.",
+    "Items not reached are listed with the reason. Each changed module's doc is touched (docs/maintainers/runtime.md for chat, recall and the session log; the critic's doc), and the role prompt's version is bumped when its text changes."
+   ],
+   "depends_on": [
+    "skills-agents merged and pushed (CI and the Desktop app workflow green on Windows and Linux) as this area's base.",
+    "The stop fix (W8j-sgfu-stopmiss, -laterow, -stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit) merged first if it is done; otherwise from skills-agents' merged head."
+   ],
+   "handoff_items": [],
+   "owner_questions": [],
+   "size": "One area, 21 items, 11 never cut, 6 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached.",
+   "cut_line": "Never-cut items and the major W8j-lce-goaheadfloor may not be cut. Minor items and words may end in not_done with the reason.",
+   "u_entries": [],
+   "sub_run": "SK",
+   "wave": 44,
+   "items": [
+    "W8j-lce-footernudge",
+    "W8j-lce-retrylogcost",
+    "W8j-lce-budgetrecord",
+    "W8j-lce-setupcap",
+    "W8j-lce-caveatabsent",
+    "W8j-lce-pycache-repo",
+    "W8j-lce-absentwords",
+    "W8j-lce-recallkind",
+    "W8j-lce-quickask",
+    "W8j-lce-leftstale",
+    "W8j-lce-readycount",
+    "W8j-lce-goaheadfloor",
+    "W8j-lce-factdates",
+    "W8j-lce-fornowpause",
+    "W8j-lce-agentswork",
+    "W8j-lce-openoffered",
+    "W8j-lce-quotedstatus",
+    "W8j-lce-docdrift-words",
+    "W8j-lce-captask-answer",
+    "W8j-lce-folder-id",
+    "W8j-lce-plan-answer"
+   ],
+   "counts": {
+    "items": 21,
+    "major": 6,
+    "minor": 10,
+    "words": 5,
+    "never_cut": 11
+   },
+   "evidence": "/tmp/frbench/live-broad/triage.json"
+  },
+  {
    "key": "helpers-core",
    "title": "Helpers, the safe core: each specialist can hand one precise piece of work at a time to a helper that reads, researches, checks in its own sealed copy or drafts, on a cheaper model inside the task's budget, and that can never change your project, push, merge or comment on GitHub",
    "problems": [
@@ -11336,6 +11492,7 @@
     "[docs, never cut] W8j-sknc-macosuentry: A false step the owner reads (never cut; review NB6): the U-entry for W8j-rvcr-macosstep still tells the owner to check a 'desktop-macos-latest' step in 'Check in the app'; no workflow makes it. The guard test keeps only the repo pages right. Correct the U-entry text in docs/requirements.md (and docs/status where quoted) to name only the installer artifacts the Desktop app workflow makes; extend the guard test to the U-entries. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
     "[minor, never cut] W8j-sknc-oversizerate: Money figure (never cut, check first; fix new problem 6): packages/runtime daemon oversize-view.ts prices with today's rate, not the booked CHF. First read what it shows: if it is a spent figure, read the stored chf_micro (views.ts bookedMoney) as every other spent figure now does; if it is an estimate, today's rate is right under ADR 0008 point 2, so say so in the area report and in docs/maintainers and close it. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
     "[minor, never cut] W8j-mgsk-leftcent: Money (never cut; merge problem 6): the same budget left reads differently by device. After a crash the desktop Update says 'the CHF 4.99 left of its budget' (half-up from budgetLeft chfMicro 4986712) while the phone's Continue change card says 'a budget of CHF 4.98' (floored to whole cents on purpose). A figure of what is left must never be more than what is left, and the person must read one figure. Build every 'left' / Continue budget figure with one helper (floor to whole cents, so the Continue starts with exactly what it says), use it on the desktop Update, the Continue start, the phone and approvals-web, and record the rule as an ADR 0008 amendment; cases at 4986712 micro-CHF on the desktop (real daemon), the phone (real state-api) and approvals-web. (sk-carried-nc merge) Source: /tmp/frbench/runW8-SK-merge-sk-carried-nc.json (merge 54776bf5, pushed).",
+    "[minor, never cut] W8j-lce-budgetround: Finding 23 (money, never cut, minor). A task given CHF 0.015 'paused at its budget of CHF 0.02', and CHF 0.008 reads 'CHF 0.01'. budgetStopTitle's chfText (packages/runtime/src/session/budget-card.ts:109-112, :166) and the UI's formatAmount and chfWords (apps/ui/src/lib/money.ts:20-47) round a stored limit half-up. chfToMicro (apps/ui/src/lib/money.ts:77-90) takes any number of decimals after a point (it refuses '0,015' but takes '0.015'), and the daemon's budgetChfMicro task bodies (packages/runtime/src/daemon/api-types.ts:2215, :2281) take any amount. This follows the same rule as the open never-cut W8j-mgsk-leftcent (a figure of what may be spent is never more than it is: floor to whole cents, one helper, an ADR 0008 amendment). Build both with that helper and keep this item never cut there: a typed budget has at most two decimals, the field and the daemon refuse more and say why, and a limit already stored off a centime is shown rounded down. Test first: a UI test types 0.015 in the task drawer and reads the refusal; a UI test reads the Inbox card for a stored CHF 0.015 budget and finds no figure above it. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
     "[minor, never cut] W8j-mgsk-speclimitchf: Money (never cut, check first; merge problem 8): the Tasks row line 'each run stops at CHF 2.40 (the coder's limit)' reads CHF 2.40 / 3.75 / 2.10 at 0.80 / 1.25 / 0.70 because the specialist's per-run limit is held in USD. ADR 0008 point 2 and its amendments (every budget is the CHF set; 'a monthly job's default run cap is CHF') make a limit the person reads a CHF figure whose USD is built at the day's rate. First read where the limit is defined and what stops at it: if it is a spending limit, hold it as CHF and build its USD with budgetAt so the line and the stop read the same CHF at every rate; if it must stay USD (a guard tied to model prices), record that as an ADR 0008 amendment and make the line say that it follows the exchange rate. Cases at 0.70, 0.80 and 1.25 that read the Tasks line and the run's stop. (sk-carried-nc merge) Source: /tmp/frbench/runW8-SK-merge-sk-carried-nc.json (merge 54776bf5, pushed).",
     "[minor, never cut] W8j-mgsk-webplancost: Money (never cut; merge problem 5): approvals-web's plan card shows only the title and 'Nothing is written until you approve it', with no task lines, costs or total, so a person can approve spending there without seeing what it costs (the desktop and the phone show them, and the figures matched at the merge: CHF 0.17 total). This is the money part of W8j-sknc-approvalsplan (major), raised to never cut: do it with that item, first. Show each task's line and figure and the total in CHF as the phone does (W8j-pm5-phoneplan), or, if a figure is not there, say plainly that the costs are on the computer and offer no Approve there; approvals-web cases per card kind with the figures. (sk-carried-nc merge) Source: /tmp/frbench/runW8-SK-merge-sk-carried-nc.json (merge 54776bf5, pushed).",
     "[minor, never cut] W8j-c1-errorlinesecret: Privacy (never cut, check first; C-1 problems_left 6, pre-existing): a tried server's error line is put into the finding the person and the critic read (errorLine() in packages/runtime/src/loop/try-run.ts, now also for a crash after listening), so a server that prints a secret in its error line has it repeated in the finding, the task log and the review. First read whether try output and findings pass the app's secret redaction (the same one the session log and model calls use, if there is one): if they do, add a case that shows a secret-shaped error line redacted in the finding and stop; if not, redact the error line where it enters the finding (and the raw output under 'See what was checked') with that same helper, with cases for both. (win-c1crash) Source: /tmp/frbench/runW8-SK-winc1crash.json (fix 7a7a9324, pushed; review fix-needed, fixup wf_ceced219-26c).",
@@ -11434,7 +11591,9 @@
     "[minor] W8j-skrv3-splitoutcome: A split part's drawer reads 'What done looks like: Not said.' because task.split gives the new part no outcome (so before this branch too). Give each part the outcome its split names, or the parent's outcome narrowed to the part, so the drawer and the critic have one. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB8)",
     "[docs] W8j-skrv3-descdocs: SK-26's Done text says the planning section lists each skill's 'name and description', but planning gives names only (ADR 0124 records why: descriptions are the skill author's text). Make wave8-plan's SK-26 text, the requirement row and the user guide say the same as the ADR. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB3)",
     "[tests] W8j-skrv3-schemastrip: packages/state/test/schema.test.ts now strips every generated line containing \"skills\" in any table, wider than task.skills; narrow the strip to the task.skills column so a later difference in another table is not hidden. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB6)",
-    "[tests] W8j-skrv3-benchrestart: Bench: a full stop.mjs then start.mjs without --fresh on a bench with --githost mints a new token at the stand-in GitHub, fr setup refuses it, and the failed start leaves its githost and proxy running. Make start.mjs stop what it started when it fails, and say in scripts/bench/README.md that restart-daemon.mjs is the way to restart such a bench. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB7)"
+    "[tests] W8j-skrv3-benchrestart: Bench: a full stop.mjs then start.mjs without --fresh on a bench with --githost mints a new token at the stand-in GitHub, fr setup refuses it, and the failed start leaves its githost and proxy running. Make start.mjs stop what it started when it fails, and say in scripts/bench/README.md that restart-daemon.mjs is the way to restart such a bench. (skills-agents fix) Source: /tmp/frbench/runW8-SK-review-skills-agents.json (non_blocking NB7)",
+    "[minor] W8j-lce-critic-skillread: A skills item (finding 15, minor, not never cut). In the live run the tester had release-notes and never read it, and the review neither named a skill nor offered use_skill. SK-31 (skills-agents, now in its fix-up) gives a task review only the critic's own skills, by design. packages/critic/src/critic.ts:612-617 also keeps only the critic skills that the session token's allowedSkills holds (parent.allowedSkills), which is a likely reason the live review had no use_skill, though both skills were on for every agent. While skills-agents' fix-up is open, that SK-31 miss goes there first (SK-31's real-daemon case does not walk Approve and start on a repository project). The new part, evidence that says which planned skills the run read (from task.skill_read events), with an unread skill as a low finding, changes SK-31's 'worker's skills not shown' decision and belongs with the skills leftovers. Corrected paths: packages/runtime/src/daemon/compose.ts and packages/runtime/src/daemon/event-audience.ts. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+    "[words] W8j-lce-stopkept-words: Finding 22 (words). After Stop now cuts a task between the coder's finish and the review, nothing the person reads says that the finished work was kept and that the next Start only reviews it, though the user guide (docs/user-guide.md:1117-1123) promises this. The stop line (packages/runtime/src/session/runner.ts:4834-4842 'It is ready again.'), the result (packages/runtime/src/session/result.ts:780 'ready to continue') and the Stop now question (apps/ui/src/pages/SessionPage.tsx:497, apps/ui/src/shell/RunIndicator.tsx:41 'what it wrote so far stays in the folder') never read the task's reviewPending (packages/runtime/src/session/review-pending.ts). The open W8j-rvcr-readyopenpr in sk-carried-rest has the same gap after a Quit, on the task row and Next. Build one reviewPending sentence there for all four places ('Its finished work is kept (pull request #3); your next Start only reviews it.'), and on a repository project have the question name the branch. Test first: a real-daemon UI case that stops after the stand-in coder finishes. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json."
    ],
    "decisions": [
     "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
@@ -11461,7 +11620,8 @@
     "Session lead, 2026-12-05 14:05 UTC (sg-followup review): review:sg-followup (verdict fix-needed) confirmed the case's assertions are unchanged and the slowdown is gone (3.3 s; CI 3.4 s Linux, 3.6 s Windows before the merge). It CONFIRMED W8j-sgfu-stopmiss by experiment: with a 400 ms delay before kill.register, Stop now answered 'stopped' while both tasks ran to done and CHF 0.04 was spent (row 'stopped', 'Did 2 tasks ... CHF 0.04'). Its blocking finding, W8j-sgfu-stopcleanup, is a test that passes slowly when its Stop misses; it goes right after the never-cut block, to be built with W8j-sgfu-stopmiss and W8j-sgfu-laterow (with W8j-ci-uiwinsplit after it) as their own small fix before helpers-core. W8j-sgfu-plannedblind, W8j-sgfu-docfigures at the end. Its notes 3, 5 and 7 need nothing (pool line docs true; the author's 'git fetch' remark is not in any doc; nothing left behind).",
     "Session lead, 2026-12-05 14:45 UTC (win red 8b716ba4): the skills-find merge head 8b716ba4 is red on Windows only (3 new skills cases in 'unit tests 1 of 2 (windows-latest)'). W8j-win-skfindred is built FIRST after the reset as its own small fix on claude/nifty-knuth-f9udt0 (fix, independent review, push, CI green on both), before the skills-agents continuation; then the never-cut Stop items with W8j-sgfu-stopcleanup and W8j-ci-uiwinsplit.",
     "Session lead, 2026-12-06 07:05 UTC (win-skfindred fix): W8j-win-skfindred is done (fix f83fefa3 and 0e86b11e, independent review pass, Windows CI green on the backup ref, pushed as 0e86b11e): taken out of this area. The fix and its review found W8j-wf-firstfail (never cut, a false sentence: at the end of the never-cut block), W8j-wf-wincopy (major, right after the never-cut block) and W8j-wf-stagefolder, W8j-wf-lfs, W8j-wf-symlink, W8j-wf-diskholds (tail).",
-    "Session lead, 2026-12-06 09:35 UTC (skills-agents fix): fix:skills-agents (head 7fd4024d) found W8j-skag-splitskills, W8j-skag-phoneplan (major, after the major block), W8j-skrv3-badname (never cut) and W8j-skag-editspecialist, W8j-skag-benchpush, W8j-skrv3-nonesay, W8j-skrv3-splitoutcome, W8j-skrv3-descdocs, W8j-skrv3-schemastrip, W8j-skrv3-benchrestart (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge."
+    "Session lead, 2026-12-06 09:35 UTC (skills-agents fix): fix:skills-agents (head 7fd4024d) found W8j-skag-splitskills, W8j-skag-phoneplan (major, after the major block), W8j-skrv3-badname (never cut) and W8j-skag-editspecialist, W8j-skag-benchpush, W8j-skrv3-nonesay, W8j-skrv3-splitoutcome, W8j-skrv3-descdocs, W8j-skrv3-schemastrip, W8j-skrv3-benchrestart (tail). Not routed: SK-33 (the cloud runner loads no skills) is a planned cut the person is told about; the requirement rows, the U-entry and the core-experience lines are the session lead's status commit after the merge.",
+    "Session lead, 2026-12-06 10:45 UTC (live-early check): from the early real-model check's triage, W8j-lce-critic-skillread, W8j-lce-stopkept-words, W8j-lce-budgetround (budgetround never cut, beside W8j-mgsk-leftcent and built with its floor helper; stopkept-words built with W8j-rvcr-readyopenpr as one reviewPending sentence; critic-skillread at the tail)."
    ],
    "u_entries": [],
    "root_causes": [],
@@ -11473,7 +11633,7 @@
    "depends_on": [],
    "handoff_items": [],
    "owner_questions": [],
-   "size": "One area, 110 items, 19 never cut, 15 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+   "size": "One area, 113 items, 20 never cut, 15 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
    "cut_line": "Never-cut items are never cut; the rest in listed order.",
    "sub_run": "SK",
    "wave": 44,
@@ -11489,6 +11649,7 @@
     "W8j-sknc-macosuentry",
     "W8j-sknc-oversizerate",
     "W8j-mgsk-leftcent",
+    "W8j-lce-budgetround",
     "W8j-mgsk-speclimitchf",
     "W8j-mgsk-webplancost",
     "W8j-c1-errorlinesecret",
@@ -11587,14 +11748,16 @@
     "W8j-skrv3-splitoutcome",
     "W8j-skrv3-descdocs",
     "W8j-skrv3-schemastrip",
-    "W8j-skrv3-benchrestart"
+    "W8j-skrv3-benchrestart",
+    "W8j-lce-critic-skillread",
+    "W8j-lce-stopkept-words"
    ],
    "counts": {
-    "items": 110,
-    "never_cut": 19,
+    "items": 113,
+    "never_cut": 20,
     "major": 15,
-    "minor": 50,
-    "words": 14,
+    "minor": 52,
+    "words": 15,
     "docs": 6,
     "tests": 25
    },
@@ -24367,6 +24530,174 @@
    "note": "(skills-run docs)"
   },
   {
+   "n": "W8j-lce-footernudge",
+   "item": "[major, never cut] W8j-lce-footernudge: Under a stronger-model answer the footer reads 'Thought it through with Sonnet · 6 s · CHF 0.02'. The turn took 13.7 s and CHF 0.043 in the model-call log, because the claim guard nudged Sonnet and three more calls ran. Cause: agent.ts builds footerWords and footerFacts from deep.durationMs and deep.result.costUsdMicro, which thoroughPass takes before the nudge merges its calls. The turn's and the pass row's seconds miss those calls too (their CHF is right). Fix: take the footer, footerFacts and both durations from the merged run. Test first: real daemon, Go ahead on 'use a stronger model', the stand-in scripted to end 'I haven't checked the files.' and then answer; the footer matches that turn's model-call log. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-retrylogcost",
+   "item": "[minor, never cut] W8j-lce-retrylogcost: On the session page a retry the critic sent back shows no cost of its own. 'The critic sent \"Build the random quote page\" back ... Trying again.' carries only the review's CHF 0.03, and the coder's second run (CHF 0.016) is only under Details. So the person's lines add up to CHF 0.16 against the session's CHF 0.17. Cause: event-audience.ts makes that run's finish a detail line, and critic.verdict carries only the review's cost (runner.ts). Fix: the run keeps a person line with its CHF ('The coder tried \"X\" again (CHF 0.02).'); a run that could not do the work has its cost on the critic's line. Test first: real daemon, the stand-in critic sends the first try back once; the person lines add up to the session's spend. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-budgetrecord",
+   "item": "[minor, never cut] W8j-lce-budgetrecord: 'what did you set the budget to?' gets 'I set the weekly budget to CHF 2.00, in this conversation. The app recorded that change on the project.' The project has no budget and no change record; an earlier reply only said 'I set the budget to CHF 2.00.' with no 'The app did:' line. Cause: claims.ts CHANGED catches only \"I've/I have <verb>\" and 'The app did:', so a simple-past 'I set' and 'The app recorded that change' are not caught, and the facts carry no budget. Fix: catch simple-past change claims and 'the app recorded/saved' claims, checked against this turn's commands; put the project's budget in the facts. Test first: real daemon, the stand-in scripted to say that reply; expect the nudge. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-setupcap",
+   "item": "[minor, never cut] W8j-lce-setupcap: The setup assistant's last screen says 'CHF 150 a month and CHF 5 per session to start with' while this install's monthly cap is CHF 23.06. Anyone who lowers the cap and reopens setup from Settings reads the same sentence. Cause: the figures are fixed text in apps/ui/src/pages/SetupPage.tsx, which never reads the cap the store holds from /me. Fix: name that cap with two decimals ('CHF 23.06 a month') and say 'CHF 5.00 per session for each new project'; leave the cap's figure out when /me cannot be read. Test first: a UI test on the real daemon lowers the cap with budget.set, walks setup to Done and finds 'CHF 23.06 a month' in the visible text. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-caveatabsent",
+   "item": "[minor, never cut] W8j-lce-caveatabsent: A Sonnet answer ending 'I haven't checked the files.' got the hidden nudge 'You said it is not there without looking it up'. Three more Sonnet calls ran (USD 0.054, not about 0.014), and the reply opened 'Sessions did run on Shop. I was wrong to say that none had.' Cause: claims.ts ABSENT's 'haven't checked' pattern fires on any caveat, agent.ts lookedItUp ignores task_get, and the guard judges the closer look, whose rules (depth.ts) ask it to say what it could not check. Fix: count it as a claim only when its object is a record, count the read tools as a lookup, and leave the closer look's caveat alone. Test first: real daemon, the stand-in scripted to say that line after task_get; no nudge call. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-pycache-repo",
+   "item": "[major, never cut] W8j-lce-pycache-repo: On a GitHub project both pull requests of a plan carried tests/__pycache__/*.pyc ('Changed docs/testing.md, tests/__pycache__/__init__.cpython-313.pyc ... in pull request #4'), and the critic accepted them. Cause: only a folder project gets WORKSPACE_GITIGNORE (pr-executor.ts). A task's clone excludes only Forerunner's own folders before commitAll's 'git add -A' (git.ts), run_command's environment (runtime/src/sandbox/process.ts) lacks PYTHONDONTWRITEBYTECODE, and no critic rule flags caches. Fix: put the cache patterns in the clone's .git/info/exclude (never the person's .gitignore), set PYTHONDONTWRITEBYTECODE for commands, and add a critic finding for cache files in a change. Test first: real daemon with the stand-in git host; the role player's coder writes tests/__pycache__/x.pyc; the pushed branch holds no __pycache__. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-absentwords",
+   "item": "[major, never cut] W8j-lce-absentwords: Asked when the README was merged, what the bakery work cost in the week of 2 November, or which font was picked (finding 8), chat says 'I don't have ... I'd need to look up the records ... Shall I do that?' without a lookup. The merge (4 Nov), CHF 0.21 and Inter (23 Oct) are all recorded. Cause: claims.ts ABSENT has no pattern for 'I don't have', 'I'd need to look up/search', 'Shall I do that?' or 'I can do that if you want', so agent.ts never nudges. Fix: add those forms in English and German; when a reply still says it is missing after the nudge, run recall in code. Test first: real daemon, the stand-in scripted to say each reply; expect the nudge, then a dated answer. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-recallkind",
+   "item": "[major, never cut] W8j-lce-recallkind: 'review the decisions for conflicts' gets 'Nothing matched, so there are no recorded decisions to check', though Quote Page has 4 and two of them conflict. Asked again, chat said the same without looking. Cause: recall got the word 'decision', which no decision's text holds, and recall.ts rankRecords drops every record its words miss. The 'Nothing matched' line does not say that 4 decisions exist, and claims.ts ABSENT misses 'and found no decisions'. Fix: drop words that only name a requested kind and list that kind newest first; when words match nothing, say how many records of those kinds exist; the tool description says so. Test first: real daemon, the stand-in scripted to call recall {words:'decision', kinds:['decisions']}; the result names all 4. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-quickask",
+   "item": "[major, never cut] W8j-lce-quickask: Above the stronger-model ask, a guess reads as fact. 'compare the last two sessions' gets 'The two most recent sessions ... are from Tuesday 27 October and Friday 6 November' (3 Nov is the second-last). A decisions review says none are recorded (4 are), and a plan gets 'The stronger model is not running yet, so the app will offer it below.' (finding 20). Cause: depth.ts ASK_RESULT tells the fast model to answer from what it has, and agent.ts keeps that text. Fix: under the app's ask show the ask line alone, or one sentence the facts state; never words about the app or the model. Test first: real daemon, the stand-in scripted to call answer_thoroughly and then say each sentence; the reply holds only the ask. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-leftstale",
+   "item": "[minor, never cut] W8j-lce-leftstale: Right after 'stop after the current task' ended the session, 'what is left?' said the CHANGELOG task 'is ready and waits for the README line to be merged' and 'the session will not start another task after the current one'. Neither was true any more. Cause: project-facts.ts taskLine writes 'waits for \"X\"' on every open task, met or not, and workingNowBlock writes nothing when no session runs. So the history's 'stops after the task it is on' is the newest word. Fix: say a met wait as met; when no session runs, say so under # Working now, with how the last one ended. Test first: real daemon, after the stop the stand-in's recorded request holds both lines. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-readycount",
+   "item": "[minor, never cut] W8j-lce-readycount: 'how many tasks are ready to run?' opens 'Six tasks are ready to run ... That is nine, so let me correct myself', and 'status?' says 'Eight tasks are ready to run' (finding 19). 9 are, as the Tasks tab says. Cause: project-facts.ts tasksBlock's head counts only done and open tasks, so the fast model counts up to 15 lines itself. Fix: the head gives each state's count as the Tasks tab groups them ('9 ready to run, 1 waits for you to merge'), from the same taskDisplay labels, and the rules say to take counts from it. Test first: real daemon on the seeded home: the stand-in's recorded request carries '9 ready to run', the Tasks tab's Ready count. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
+  },
+  {
+   "n": "W8j-lce-goaheadfloor",
+   "item": "[major] W8j-lce-goaheadfloor: Go ahead under the stronger-model ask asks again: 'about CHF 0.06 (at most CHF 0.18) ... Go ahead?', then on the press the same ask with 'at most CHF 0.19' and no model call (2 of 4 first presses). Cause: on the Go ahead's turn, figuresOf (agent.ts) measures the floor on a history that now holds the offered turn; the floor crosses a centime and yesCovers (depth.ts) fails. A regression of L4-chat-201. Fix: measure an accepted offer without its own offered turn; ask again only when the model or its price changed. Test first: a real-daemon POST /chat case on the stand-in's answer-alone mode with a long scripted quick answer: Go ahead makes one stronger call and no second ask. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-factdates",
+   "item": "[minor] W8j-lce-factdates: Past answers taken from the facts carry no date: '\"Style the page in styles.css\" failed because styles.css was never linked' (27 Oct), 'It is now \"Write the guide\"' (renamed 20 Oct), 'you said the logo stays dark blue' (26 Oct). 7 of 10 right answers had no date, as in live check 4. Cause: project-facts.ts taskLine has no day for a failure, rename, cancel or merge, and transcript.ts historyMessages gives no turn's day. Fix: taskLine adds the day in the person's time zone ('failed 27 Oct'), history lines older than today start with their day, and the rules ask the model to name it. Test first: real daemon on the seeded home: the stand-in's recorded request holds those dated lines. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-fornowpause",
+   "item": "[minor] W8j-lce-fornowpause: 'let's not do the gitignore for now' is read back as 'Cancel \"Add a .gitignore for node_modules\"? Drops it.', so a Yes drops a task the person only wanted to put off. Cause: matchTaskMove (packages/commands/src/intent.ts) knows 'skip X for now' and 'hold off on X' but not this wording, so the chat model chose Cancel. The task.pause and task.transition definitions (commands/task.ts) and the role prompt never say that 'for now' means pause. Fix: parse 'let's not do / don't do X for now|yet|right now' as task.pause; say in those definitions and in the prompt that 'for now', 'not yet' and 'later' mean pause. Test first: a real-daemon POST /chat case reading 'Pause \"Add a .gitignore for node_modules\"?' with no model call. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-agentswork",
+   "item": "[minor] W8j-lce-agentswork: 'ok, get the agents working on this' gets '... Say run it now or press Start to begin a session on Site.' and nothing starts, while 'start work' gets 'Start a session on Site (up to CHF 5.00)?'. Cause: matchStart (packages/commands/src/intent.ts) takes 'get working' but not 'get the agents working', so the chat model answers. Its prompt (agent.ts CHAT_PLAN_RULES, conversation-agent.md) says 'to offer a start, say \"say run it now or press Start\"' and never says that a start the person asks for is made at once. Fix: parse 'get/put/set the agents (them) working|to work (on this|it|here)' as session.start on this project; the prompt says an asked start calls session_start. Test first: a real-daemon POST /chat case reading that read-back, no model call. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-openoffered",
+   "item": "[minor] W8j-lce-openoffered: After 'I couldn't create Shop: the repository bench/seeded is already used by the project \"Site\". ... You can open Site, or I can add the new work to it.', 'open it' gets 'Which project? Options: Notes, Site.' instead of opening Site. Cause: matchSwitch (packages/commands/src/intent.ts) reads 'it' only as the project this conversation switched to (switchedHere, agent.ts). The project offered by the refused create (details.projectId, repository-use.ts) is never what 'it' means. Fix: when the newest reply holds a refusal that offers one project, 'open it', 'open that' and 'switch to it' mean that project; a later switch still wins. Test first: a real-daemon POST /chat case in Notes, the stand-in scripted to call project_create on Site's repository; 'open it' then opens Site. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-quotedstatus",
+   "item": "[words] W8j-lce-quotedstatus: 'what's waiting on me?' gets 'The \"Accepted\" FAQ task is waiting for you to merge it.': a status read as the task's name. Cause: the facts line puts 'Accepted · waiting for you to merge' right after the quoted title (project-facts.ts taskLine). The role prompt's status list (conversation-agent.md) lacks the Accepted labels, and nothing says quotes mark titles only. Fix: write the line as 'status: accepted, waits for you to merge'; add the Accepted labels and 'quote only titles' to the prompt (version bump); let the reply step drop quotes around a status word that is no task's title. Test first: real daemon, the stand-in scripted to say that sentence; the reply the person reads quotes no status. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-docdrift-words",
+   "item": "[words] W8j-lce-docdrift-words: The session page reads 'The critic sent \"Build the random quote page\" back: Doc drift: docs/testing.md still says ...'. 'Doc drift' is the critic's internal label. Cause: packages/critic/src/critic.ts puts 'Doc drift: ' before both doc findings, runner.ts blockingFindingOf passes the first blocking finding on unchanged, and event-lines.ts prints it. Fix: write both descriptions in plain words ('The docs do not match the change: ...'; '<module> changed but <doc> did not'), so the log, the drawer and Reviews agree. Test first: real daemon, the stand-in critic submits doc_drift 'docs/testing.md still says To be written'; a UI test reads the session page line: no 'Doc drift', and the plain sentence is there. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-captask-answer",
+   "item": "[words] W8j-lce-captask-answer: A task paused at the monthly cap shows 'Answer' on the Tasks tab ('Paused before this month's cap ran out ... Answer'), while its card offers only Open Settings and Cancel task. Cause: task-words.ts gives every budget card's blocker the kind 'budget' without its limit, and task-actions.ts makes Answer its first action. The header was fixed for this hold (W8b-left-21: project-status.ts outerLimitHold, 'Open Settings'); the row was not. Fix: carry the hold's limit in the blocker and offer 'Open Settings' first for a month, project or subscription hold; keep Answer for the task's own budget card. Test first: real-daemon UI case with the monthly cap below the first step; the row's buttons read 'Open Settings', with no 'Answer'. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-folder-id",
+   "item": "[words] W8j-lce-folder-id: The Overview's Your files, the first thing a new person sees, shows '/.../home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace': a path into Forerunner's data with the project's id (design section 5, rule 3). Cause: session/intake.ts workspaceDir names the folder by the project's id, and SummaryTab.tsx passes that path to FolderPath, which prints it whole. Fix: show the folder by name ('Quote page's folder') with Open folder and Copy path (Copy path copies the full path, which also shows on hover). Whether new folders get readable names is an owner question for an ADR. Test first: a UI test on the real daemon reads the visible text of Your files: no id, and Copy path still gives the full path. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-plan-answer",
+   "item": "[words] W8j-lce-plan-answer: While a plan waits, the Overview says 'Waiting for you: approve the plan. Open' and below it 'Plan for \"Quote page\": 2 tasks  Answer': two words for one card, and nothing to answer. Cause: SummaryTab.tsx ProjectCards labels every open card 'Answer' and does not use homeCardAction (HomePage.tsx, the P7-8 fix for Home); IntakeBanner.tsx says 'Open' and links to /inbox, not to the card. Fix: one card-action rule for Home, the Overview and the banner (a plan card: 'Open the plan', linking to its card); leave the plan card out of Needs you while the banner shows it. Test first: real-daemon UI case, the stand-in planner drafts a 2-task plan; the Overview's visible text shows the plan once, with one button and no 'Answer'. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "live-early",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
    "n": "HL-1",
    "item": "[major, never cut] HL-1: The run token cannot say 'read the project, draft only in your own copy, start nothing', and the helper's copy would not even fit in it. CapabilityClaims (packages/runtime/src/enforcement/token.ts:10-38) has one allowedPaths list for reading and writing (the hooks' path check, enforcement/hooks.ts:373-386, does not tell them apart) and no role; derive (:109-159) copies the parent's whole tool and secret set when the child names none (subset(), :125-126) and keeps a child path only if it lies inside one of the parent's roots (:127-132), while a task run's token holds [worktree], [sdkCwd] or [] (session/executor.ts:1296-1302), so a copy anywhere else is dropped and the helper could read nothing. Action classes cannot be the filter: routine_reversible covers 'opening a PR, comments, notes, drafts' (enforcement/autonomy.ts:10), the bridged MCP verb table classes create, push, commit, branch, open and close as routine_reversible (extensions/mcp.ts:204-206), and so are browser_click and browser_type (packages/capabilities/src/browser/tools.ts:302, :323), the email draft tool (email/tools.ts:222) and three session commands (packages/commands/src/commands/session.ts:424, :534, :602). Done: (1) a role claim ('task' | 'helper'), optional in issue() with 'task' by default, signed like every claim; (2) the parent's own helpers folder <helpersRoot>/<parentRunId> joins a task run's token when ask_helper is offered to it and it has a working folder (executor.ts:1301: allowedPaths gains it beside the worktree or sdkCwd); helpersRoot is <worktrees>/helpers, inside the session grant's dirs.worktrees (compose.ts:4058-4061; the cloud runner's grant, runner.ts:535), so nothing widens and derive's path rule is unchanged; a parent with no path gets no helpers folder and its helper gets no path; (3) derive's role 'helper' rule: allowedTools must be given (derive throws without), and is cut to a closed list by tool identity, HELPER_TOOLS in helpers/tools.ts: Forerunner's read tools (read_file, list_dir, web_fetch, web_search, use_skill), Claude Code's read tools (cc:Read, cc:NotebookRead, cc:Glob, cc:Grep, cc:LS, cc:WebSearch, cc:TodoWrite), drafting in its copy (write_file, cc:Write, cc:Edit, cc:MultiEdit, cc:NotebookEdit; none when the parent writes no file, registry/tools.ts writesNoFile), run_command only on a container lease (HL-5, HL-7), and a bridged or capability tool only when its decided class is read; nothing else, whatever its class: no push_files, create_or_update_file, create_pull_request, browser_click, email draft, session command, merge_pr, ask_person, ask_helper, cc:Bash or cc:Task; each kept name must also be held by the parent, directly or through CLAUDE_CODE_TOOL_EQUIVALENTS (registry/tools.ts:57-70: cc:Read and cc:NotebookRead for read_file, cc:Write, cc:Edit, cc:MultiEdit and cc:NotebookEdit for write_file, cc:Bash for run_command, cc:WebFetch for web_fetch, cc:Glob, cc:Grep and cc:LS for list_dir); a name the brief asks for and the rule drops gets one log line; allowedPaths = [the helper's copy] only (inside the parent's helpers folder, so derive keeps it); grantedSecrets only as named and held (default none); allowedSkills only as named (skills-run's rule); depth parent+1; (4) the hooks, for a helper token, refuse any tool outside HELPER_TOOLS (helper_not_allowed) as a second check, and never file an approval request for a helper: a call that would need one is refused helper_cannot_ask (no person waits on a helper), so at Advisor, and at Assisted before the plan is approved, a helper only reads; (5) ask_helper itself is class read: it changes no state and its money sits inside the task's cap, so no approval card is filed for it at any level (FREE_AT and decideAutonomy, autonomy.ts:40-86, unchanged).",
    "decision": "fix",
@@ -24629,6 +24960,14 @@
    "area": "sk-carried-rest",
    "evidence": "/tmp/frbench/runW8-SK-merge-sk-carried-nc.json",
    "note": "never cut (sk-carried-nc merge)"
+  },
+  {
+   "n": "W8j-lce-budgetround",
+   "item": "[minor, never cut] W8j-lce-budgetround: Finding 23 (money, never cut, minor). A task given CHF 0.015 'paused at its budget of CHF 0.02', and CHF 0.008 reads 'CHF 0.01'. budgetStopTitle's chfText (packages/runtime/src/session/budget-card.ts:109-112, :166) and the UI's formatAmount and chfWords (apps/ui/src/lib/money.ts:20-47) round a stored limit half-up. chfToMicro (apps/ui/src/lib/money.ts:77-90) takes any number of decimals after a point (it refuses '0,015' but takes '0.015'), and the daemon's budgetChfMicro task bodies (packages/runtime/src/daemon/api-types.ts:2215, :2281) take any amount. This follows the same rule as the open never-cut W8j-mgsk-leftcent (a figure of what may be spent is never more than it is: floor to whole cents, one helper, an ADR 0008 amendment). Build both with that helper and keep this item never cut there: a typed budget has at most two decimals, the field and the daemon refuse more and say why, and a limit already stored off a centime is shown rounded down. Test first: a UI test types 0.015 in the task drawer and reads the refusal; a UI test reads the Inbox card for a stored CHF 0.015 budget and finds no figure above it. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "never cut (live-early check)"
   },
   {
    "n": "W8j-mgsk-speclimitchf",
@@ -25421,6 +25760,22 @@
    "area": "sk-carried-rest",
    "evidence": "/tmp/frbench/runW8-SK-review-skills-agents.json",
    "note": "(skills-agents fix)"
+  },
+  {
+   "n": "W8j-lce-critic-skillread",
+   "item": "[minor] W8j-lce-critic-skillread: A skills item (finding 15, minor, not never cut). In the live run the tester had release-notes and never read it, and the review neither named a skill nor offered use_skill. SK-31 (skills-agents, now in its fix-up) gives a task review only the critic's own skills, by design. packages/critic/src/critic.ts:612-617 also keeps only the critic skills that the session token's allowedSkills holds (parent.allowedSkills), which is a likely reason the live review had no use_skill, though both skills were on for every agent. While skills-agents' fix-up is open, that SK-31 miss goes there first (SK-31's real-daemon case does not walk Approve and start on a repository project). The new part, evidence that says which planned skills the run read (from task.skill_read events), with an unread skill as a low finding, changes SK-31's 'worker's skills not shown' decision and belongs with the skills leftovers. Corrected paths: packages/runtime/src/daemon/compose.ts and packages/runtime/src/daemon/event-audience.ts. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
+  },
+  {
+   "n": "W8j-lce-stopkept-words",
+   "item": "[words] W8j-lce-stopkept-words: Finding 22 (words). After Stop now cuts a task between the coder's finish and the review, nothing the person reads says that the finished work was kept and that the next Start only reviews it, though the user guide (docs/user-guide.md:1117-1123) promises this. The stop line (packages/runtime/src/session/runner.ts:4834-4842 'It is ready again.'), the result (packages/runtime/src/session/result.ts:780 'ready to continue') and the Stop now question (apps/ui/src/pages/SessionPage.tsx:497, apps/ui/src/shell/RunIndicator.tsx:41 'what it wrote so far stays in the folder') never read the task's reviewPending (packages/runtime/src/session/review-pending.ts). The open W8j-rvcr-readyopenpr in sk-carried-rest has the same gap after a Quit, on the task row and Next. Build one reviewPending sentence there for all four places ('Its finished work is kept (pull request #3); your next Start only reviews it.'), and on a repository project have the question name the branch. Test first: a real-daemon UI case that stops after the stand-in coder finishes. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/live-broad/triage.json",
+   "note": "(live-early check)"
   }
  ],
  "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",
