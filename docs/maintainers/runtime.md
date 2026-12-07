@@ -14867,3 +14867,25 @@ Cases: 'live-early fixup 3: GitHub's rate limit on the Start that opens a waitin
 on every request, a restart between; failed before with "GitHub still did not answer: the pull
 request of ..."), and `apps/ui/test/kept-limit-w8j.test.tsx` (the Start dialog, Next and the
 header on the screens).
+
+### A limit-held pull request counts as waiting in the result (live-early fixup 4, 2026-12-07)
+
+Fixup 3 missed one reader of the reason: the runner built `LastSessionOutcome.prWaits` (the done
+tasks of the session whose pull request waits to open) from `reason === PR_WAITS_REASON` only. A
+task whose pull request GitHub's limit refused at the critic's accept got `prLimitReason`, so it was
+left out, and result.ts's "nothing left" builder (W8g-ghw2-lastresult: not while a done task's pull
+request waits to open) added "Nothing left." to the session's result and the Overview's Last result
+beside a Next and a row that said the pull request still opens.
+
+Now `prWaits` takes every done task whose reason `keptForPullRequest` reads (the wait for GitHub to
+answer and the wait for its limit), so "Nothing left." is not said while one waits. The "kept pull
+requests" builder says such a task once: a task with a limit line (`pullRequestsWaiting` with
+`limit`) gets no `prWaitsResultLine` ("once GitHub answers") beside it. `keptPullRequests.waits`
+keeps one entry per task: the accept's try replaces a Start's earlier entry for the same task, so
+the result says what held it at its last try (the reason says the same).
+
+Cases: 'live-early fixup 4: GitHub's rate limit at the critic's accept ...' in
+`apps/ui/test/real-daemon-github-limit.test.ts` (GitHub unreachable while the coder works, then the
+stand-in's secondary limit on the open at the critic's call; a restart between; failed before with
+'...it opens at your next Start once the limit lifts.\nNothing left. CHF 0.01.'), and the builder's
+case in `packages/runtime/test/github-wait.test.ts`.

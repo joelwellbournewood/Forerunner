@@ -4697,7 +4697,12 @@ export class SessionRunner {
                       "accepted",
                     );
                     // live-early fixup 3: GitHub's limit refused it at the accept: the result
-                    // says the limit once, as the Start's kept work says it.
+                    // says the limit once, as the Start's kept work says it. live-early fixup 4:
+                    // what held it at this last try is what the result says (one entry per
+                    // task): a Start's earlier entry for it goes, so its result never says a
+                    // second, older wait beside it.
+                    const earlier = keptPullRequests.waits.findIndex((w) => w.id === task.id);
+                    if (earlier >= 0) keptPullRequests.waits.splice(earlier, 1);
                     if (kept.limit)
                       keptPullRequests.waits.push({
                         id: task.id,
@@ -5234,10 +5239,13 @@ export class SessionRunner {
         : {}),
       done: doneNow.map(named),
       // w8h-github-words (W8g-ghw2-lastresult): the done ones whose pull request waits for GitHub.
-      ...(doneNow.some((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON)
+      // live-early fixup 4 (W8j-stf-sourcewords): or for GitHub's limit to lift: every reason
+      // that keeps a done task's work for its pull request (`keptForPullRequest`), so a result
+      // never says "Nothing left." while one waits to open (its words stay the limit's line).
+      ...(doneNow.some((id) => keptForPullRequest(endState.rows.get(id)?.reason) !== null)
         ? {
             prWaits: doneNow
-              .filter((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON)
+              .filter((id) => keptForPullRequest(endState.rows.get(id)?.reason) !== null)
               .map(named),
           }
         : {}),

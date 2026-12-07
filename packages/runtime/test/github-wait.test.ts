@@ -263,6 +263,33 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       expect(line.replace(/^Did 2 tasks: "[^"]*" and "[^"]*"\. /, "")).not.toContain(long);
     }
   });
+
+  // live-early fixup 4 (W8j-stf-sourcewords): a done task whose pull request GitHub's limit
+  // refused at its accept is in `prWaits` (it waits to open) and in `pullRequestsWaiting` with the
+  // limit: the result says the limit's line once, never also "once GitHub answers", and never
+  // "Nothing left." while it waits. A task kept for GitHub to answer keeps its own line.
+  it("a done task held by GitHub's limit: its limit line once, no 'once GitHub answers' line for it, no 'Nothing left.'", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const [a, b] = named(2);
+    if (!a || !b) throw new Error("two tasks");
+    const one = resultOf({
+      done: [a],
+      prWaits: [a],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+      spentChfMicro: 10_000,
+    }).join("\n");
+    expect(one).toBe(
+      `Did 1 task: "Write a.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts.\nCHF 0.01.`,
+    );
+    const both = resultOf({
+      done: [a, b],
+      prWaits: [a, b],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+    }).join("\n");
+    expect(both).toBe(
+      `Did 2 tasks: "Write a.md" and "Write b.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts. ${prWaitsNext("Write b.md")}`,
+    );
+  });
 });
 
 /**

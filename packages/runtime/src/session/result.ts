@@ -113,6 +113,9 @@ export interface LastSessionOutcome {
    * w8h-github-words (W8g-ghw2-lastresult): done tasks of this session whose work is kept on this
    * computer until GitHub takes its pull request (`PR_WAITS_REASON`), said in Next's words
    * (`prWaitsNext`; several in one sentence, `prWaitsResultLine`); absent when none.
+   * live-early fixup 4 (W8j-stf-sourcewords): also those whose pull request waits for GitHub's
+   * limit to lift (`keptForPullRequest`): each counts as waiting ("Nothing left." is not said),
+   * and is said by its limit line (`pullRequestsWaiting` with `limit`), never again here.
    */
   prWaits?: NamedTask[];
   /**
@@ -658,10 +661,16 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       const opened = o.pullRequestsOpened ?? [];
       // live-early fixup 3: GitHub's limit is said as its limit and when it lifts.
       const limited = (o.pullRequestsWaiting ?? []).flatMap((t) =>
-        typeof t.limit === "string" && t.limit ? [{ title: t.title, limit: t.limit }] : [],
+        typeof t.limit === "string" && t.limit
+          ? [{ id: t.id, title: t.title, limit: t.limit }]
+          : [],
       );
       const still = (o.pullRequestsWaiting ?? []).filter((t) => !t.limit);
-      const waits = o.prWaits ?? [];
+      // live-early fixup 4 (W8j-stf-sourcewords, design section 5 rule 9): a done task whose
+      // pull request waits for GitHub's limit is in `prWaits` too (it waits to open), and its
+      // limit line above already says it: never also "once GitHub answers".
+      const saidByLimit = new Set(limited.map((t) => t.id));
+      const waits = (o.prWaits ?? []).filter((t) => !saidByLimit.has(t.id));
       return [
         ...(opened.length ? [prOpenedResultLine(opened)] : []),
         ...(limited.length ? prLimitResultLines(limited) : []),
