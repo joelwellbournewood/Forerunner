@@ -8118,6 +8118,11 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   then "and N more"; `blockedTaskIds` and `sinceLines` in `project-status.ts`; the summary stays
   the record of the session's end). The UI fake computes them with the same functions. Tests: `test/project-status.test.ts`, and the real-daemon case
   "project status sentence" in `apps/ui/test/real-daemon-core.test.ts`.
+- `/me` names the budget a new project's session starts with (`sessionCapDefault`: billing's
+  `DEFAULT_SESSION_CAP_CHF`, its USD at the day's rate by `defaultSessionCapUsdMicro`), the figure
+  the setup assistant's Done step names; fixup2 live-early N6: before, the page kept its own copy
+  of the constant (test: `apps/ui/test/real-daemon-setup-cap.test.ts`, against billing's constant,
+  the Start check and Settings of a new project).
 - `/me` names the provider in force (`provider`, null without a model): the shell's "Claude is
   not connected" bar reads it.
 - `SessionView.statusText` of a session that completed with tasks waiting for the person

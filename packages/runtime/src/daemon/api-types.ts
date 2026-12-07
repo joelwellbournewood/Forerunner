@@ -2833,6 +2833,13 @@ export const HumanView = z.object({
   defaultAutonomy: z.number().int(),
   monthlyCap: Money,
   /**
+   * fixup2 live-early (N6): the budget one session of a new project may spend, billing's
+   * `DEFAULT_SESSION_CAP_CHF` (CHF 5.00), its USD at the day's rate: the figure the setup
+   * assistant's Done step names, so the page keeps no copy of its own. Absent from an older
+   * daemon (the Done step then names no figure).
+   */
+  sessionCapDefault: Money.optional(),
+  /**
    * The daemon's own `desktop` device row: the paired device this PC is (ADR 0030), which the
    * settings screen names when it confirms a high-risk change (`POST /commands/:id/confirm`
    * with `answer: "device"`). Null only when the daemon registered none.

@@ -1,6 +1,13 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { credentialPolicyOf, formatChf, usdToChfMicro } from "@forerunner/billing";
+import {
+  chfMicro,
+  credentialPolicyOf,
+  DEFAULT_SESSION_CAP_CHF,
+  defaultSessionCapUsdMicro,
+  formatChf,
+  usdToChfMicro,
+} from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
 import { monthlyCapAt, removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
 import {
@@ -1079,6 +1086,12 @@ export function createDaemonApp(
       defaultAutonomy: h.default_autonomy,
       // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
       monthlyCap: monthlyCapAt(h, chf()),
+      // fixup2 live-early (N6): the budget a new project's session starts with, billing's one
+      // constant (the setup assistant's Done step names it; the page keeps no copy).
+      sessionCapDefault: {
+        usdMicro: defaultSessionCapUsdMicro(chf()),
+        chfMicro: chfMicro(DEFAULT_SESSION_CAP_CHF),
+      },
       // This PC's own device row: what a high-risk confirmation from the desktop app names.
       desktopDeviceId: rt.remote.device?.id ?? null,
       agent: rt.agent,

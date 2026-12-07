@@ -323,6 +323,11 @@ import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import {
+  DEFAULT_SESSION_CAP_CHF,
+  defaultSessionCapUsdMicro,
+} from "../../../packages/billing/src/defaults.ts";
+import { chfMicro } from "../../../packages/billing/src/money.ts";
+import {
   SETTING_SPECS,
   startByItselfDescription,
   startByItselfEffect,
@@ -1591,11 +1596,12 @@ function checkFakeDependencies(
 /**
  * The daemon's session cap for a start without a budget: CHF 5.00, its USD at the rate (compose's
  * `sessionCapNow` with billing's `defaultSessionCapUsdMicro`; w8i-redo-words,
- * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate).
+ * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate). fixup2 live-early (N6): billing's
+ * own constant and helper, so the fake's default cannot drift from the daemon's either (before, a
+ * copy: 5_000_000).
  */
-const FAKE_SESSION_CAP_CHF_MICRO = 5_000_000;
-const fakeSessionCapUsd = (chfPerUsd = 0.8): number =>
-  Math.round(FAKE_SESSION_CAP_CHF_MICRO / chfPerUsd);
+const FAKE_SESSION_CAP_CHF_MICRO = chfMicro(DEFAULT_SESSION_CAP_CHF);
+const fakeSessionCapUsd = (chfPerUsd = 0.8): number => defaultSessionCapUsdMicro(chfPerUsd);
 
 /**
  * The daemon's start check (U-040) over the fake's tasks: ready tasks by priority, those whose
@@ -2947,6 +2953,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       ...me,
       // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
       monthlyCap: monthlyCapNow(),
+      // fixup2 live-early (N6), as the daemon: the budget a new project's session starts with
+      // (billing's DEFAULT_SESSION_CAP_CHF at the rate), unless `options.me` names one.
+      sessionCapDefault: me.sessionCapDefault ?? {
+        usdMicro: fakeSessionCapUsd(rateNow()),
+        chfMicro: FAKE_SESSION_CAP_CHF_MICRO,
+      },
       activeProjectId: state.projects.find((p) => p.active)?.id ?? null,
     }),
   );

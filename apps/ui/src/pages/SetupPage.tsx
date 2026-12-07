@@ -284,25 +284,32 @@ export function firstStep(s: SetupStatusView, claudeRefused: boolean): Step {
  * live-early (W8j-lce-setupcap, design §5 rule 7): the Done step's money sentence names this
  * install's monthly cap as GET /me holds it (before: 'CHF 150 a month' as fixed text, while the
  * cap was CHF 23.06), with two decimals, and the default budget a new project's session starts
- * with (the daemon's `DEFAULT_SESSION_CAP_CHF`, CHF 5.00 at any rate). With no /me read yet it
- * names no cap figure.
+ * with as GET /me answers it (`sessionCapDefault`, the daemon's `DEFAULT_SESSION_CAP_CHF`, CHF
+ * 5.00 at any rate). fixup2 live-early (N6): before, the page kept its own copy of that default
+ * (`SESSION_DEFAULT_CHF_MICRO = 5_000_000`), which nothing checked against the daemon's. With no
+ * /me read yet (or an older daemon) it names neither figure.
  */
-export function setupSpendingWords(monthlyCap: { chfMicro: number } | null | undefined): string {
+export function setupSpendingWords(
+  monthlyCap: { chfMicro: number } | null | undefined,
+  sessionCapDefault: { chfMicro: number } | null | undefined,
+): string {
   const month =
     monthlyCap && monthlyCap.chfMicro > 0
       ? `${formatChf(monthlyCap.chfMicro)} a month`
       : "a monthly cap";
-  return `Spending is capped by the program, not by the agent: ${month}, and ${formatChf(SESSION_DEFAULT_CHF_MICRO)} per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.`;
+  const session =
+    sessionCapDefault && sessionCapDefault.chfMicro > 0
+      ? `${formatChf(sessionCapDefault.chfMicro)} per session`
+      : "a budget per session";
+  return `Spending is capped by the program, not by the agent: ${month}, and ${session} for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.`;
 }
-
-/** The session budget a new project starts with (`DEFAULT_SESSION_CAP_CHF` in billing). */
-const SESSION_DEFAULT_CHF_MICRO = 5_000_000;
 
 export function SetupPage() {
   const client = useClient();
   const store = useUiStore();
   const vaultBackend = useUiState((s) => s.connection.health?.vaultBackend ?? null);
   const monthlyCap = useUiState((s) => s.me?.monthlyCap ?? null);
+  const sessionCapDefault = useUiState((s) => s.me?.sessionCapDefault ?? null);
   const navigate = useNavigate();
   const [status, setStatus] = useState<SetupStatusView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -721,7 +728,7 @@ export function SetupPage() {
             className="text-sm text-neutral-600 dark:text-neutral-400"
             data-testid="setup-done-spending"
           >
-            {setupSpendingWords(monthlyCap)}
+            {setupSpendingWords(monthlyCap, sessionCapDefault)}
           </p>
           {restarting ? (
             <Loading what="the background service with your new keys" />
