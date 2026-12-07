@@ -1052,12 +1052,19 @@ export const EventView = z.object({
    */
   detailCost: Money.optional(),
   /**
-   * fixup2 live-early (N5): the words the line's `text` says its own cost in, at its end ("CHF
-   * 0.02" in 'Finished "X" (CHF 0.02).'). The session page shows each line's part of the
-   * session's spend (the rounded running total), so the figures add up as read, and says that
-   * part in these words' place where it reads otherwise. Absent: the text says no figure of its own.
+   * fixup2 live-early (N5): the words the line's `text` says its own cost in ("CHF 0.02" in
+   * 'Finished "X" (CHF 0.02).', at its end; fixup3 live-early, R3: "CHF 0.03" in a paused run's
+   * '... ran out: it spent CHF 0.03 and listed 2 things left to do.'). The session page shows
+   * each line's part of the session's spend (the rounded running total), so the figures add up
+   * as read, and says that part in these words' place where it reads otherwise. Absent: the text
+   * says no figure of its own.
    */
   costQuote: z.string().optional(),
+  /**
+   * fixup3 live-early (R3): where `costQuote` starts in `text` (a paused run's sentence names its
+   * budget and the room kept for its review too, which can read the same figure).
+   */
+  costQuoteAt: z.number().int().nonnegative().optional(),
   at: z.string(),
   /** Escalations and warnings are highlighted. */
   level: z.enum(["info", "warning", "escalation", "error"]),

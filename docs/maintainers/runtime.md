@@ -7923,7 +7923,17 @@ a spend of CHF 0.05); a run's line and a review's say their own figure at their 
 (CHF 0.02).', "…, CHF 0.03."), so `eventView` names those words as `costQuote`
 (`costQuoteOf` in `daemon/event-audience.ts`, set only when the text ends with the line's own
 figure: ` (<figure>).` on `task.finished`, `, <figure>.` on `critic.review`), and the page says
-the line's part in their place. `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+the line's part in their place. A run paused or stopped at a limit says its spend inside its
+sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
+things left to do.', "... stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next step
+would have gone over.", "..., after spending CHF 0.04."), beside its budget, the room kept for its
+review and the task's spend in all; its `costQuote` is the last "it spent", "this run spent" or
+"after spending" figure, found by those words, since the sentence was written at the run's day's
+rate, and `costQuoteAt` says where it starts in `text` (the room kept for its review can read the
+same figure); every quote carries `costQuoteAt` (fixup3 live-early, R3: the paused line said "it
+spent CHF 0.03" beside its CHF 0.02 after a priced task; `test/pause-line-quote.test.ts` reads
+each form `pauseSentence` writes, `apps/ui/test/real-daemon-session-log-money.test.ts` 'a run
+paused at its budget after a priced task ...' a real run). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks

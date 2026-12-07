@@ -12423,8 +12423,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     const detailUsdMicro = detailCostUsdMicro(type, fields, costUsdMicro, reviewed);
     // fixup2 live-early (N5), as the daemon's `eventView`: the words the text says its own cost
-    // in, which the session page says the line's part of the spend in.
-    const costQuote = costQuoteOf(
+    // in, and where they start (fixup3, R3: a paused run's "it spent"), which the session page
+    // says the line's part of the spend in.
+    const quote = costQuoteOf(
       type,
       fields,
       costUsdMicro,
@@ -12443,7 +12444,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // tells a run that could not do the work also shows that run's CHF.
       ...(lineUsdMicro !== costUsdMicro ? { lineCost: money(lineUsdMicro) } : {}),
       ...(detailUsdMicro !== costUsdMicro ? { detailCost: money(detailUsdMicro) } : {}),
-      ...(costQuote ? { costQuote } : {}),
+      ...(quote ?? {}),
       at: new Date().toISOString(),
       level,
       // The daemon's split (design §3.7), with the line's payload (`fakeEventAudience`).

@@ -406,10 +406,20 @@ the view, before the level filters, so a filter never moves a figure) at the ses
 (its spend's CHF over its USD), rounded to the centime, less the total before it, so the figures
 add up at the centimes shown to the spend in the header and the last one ends on it; a line that
 moves the rounded total by nothing reads "less than CHF 0.01", and a line whose text says its own
-figure (the daemon's `costQuote`) says this one in its place, so a line says one figure (fixup2
+figure (the daemon's `costQuote`, at `costQuoteAt`) says this one in its place, so a line says one figure (fixup2
 live-early, N5: three runs of CHF 0.015 read CHF 0.02 three times against a spend of CHF 0.05;
 `session.test.tsx` 'fixup2 live-early', `session-log-figures.test.ts` over 600 random sessions
-at real prices, `real-daemon-session-log-money.test.ts`);
+at real prices, `real-daemon-session-log-money.test.ts`); a run paused or stopped at a limit
+says it in its sentence ("... ran out: it spent CHF 0.02 and listed 2 things left to do; CHF 0.03
+is kept for its review."), its budget and the room kept for its review keeping their own figures,
+and **Tasks in this session** says for each task the figures of its lines in the person's view
+added up (`taskFigures`, whichever view the log is in), where those lines hold all the task spent
+in the session (the daemon's `spent` for it), else the daemon's `spentWords` (a run still in
+flight, a log read in part): so the tasks with the lines of no task add up to the spend in the
+header too (fixup3 live-early, R3: the paused guide read "it spent CHF 0.03" beside CHF 0.02 and
+CHF 0.03 in Tasks in this session, the tasks CHF 0.08 against the session's CHF 0.07;
+`session.test.tsx` 'fixup3 live-early', `real-daemon-session-log-money.test.ts` 'a run paused at
+its budget after a priced task ...');
 **Details** (`details-toggle`, the page's one Details checkbox) adds the
 `detail` events with their seq and type (`event-type`), the level filters and the raw payloads
 (`event-raw`). Its badge shows

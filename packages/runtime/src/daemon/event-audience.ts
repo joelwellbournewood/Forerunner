@@ -251,6 +251,17 @@ export function detailCostUsdMicro(
  * rounded running total, so the figures add up to the spend at the centimes shown; where that
  * part reads otherwise than the line's own figure, the page says it in these words' place, so a
  * line never says two figures. None when the text does not end with the line's own figure.
+ *
+ * fixup3 live-early (R3): a run paused or stopped at a limit says what it spent inside its own
+ * sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
+ * things left to do.', '"X" stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next
+ * step would have gone over.', '... after spending CHF 0.04.'), where the budget and the room
+ * kept for its review are figures too. Its quote is that "spent" figure, found by its words (the
+ * last "it spent", "this run spent" or "after spending"; the run's sentence comes after the
+ * task's title), since the sentence was written at the day's rate of the run and need not read
+ * as `figure` does today. Before, only lines that end with their figure had one, so the paused
+ * line said "it spent CHF 0.03" beside its CHF 0.02 in the column (review2 live-early, R3).
+ * `at` is where the quote starts in `text`: the room kept for its review can read the same.
  */
 export function costQuoteOf(
   type: string,
@@ -258,14 +269,35 @@ export function costQuoteOf(
   ownUsdMicro: number,
   figure: string,
   text: string,
-): string | undefined {
+): { costQuote: string; costQuoteAt: number } | undefined {
   const cost = p.costUsdMicro;
   if (typeof cost !== "number" || cost !== ownUsdMicro || !(cost > 0)) return undefined;
+  if (type === "task.finished" && p.outcome === "paused") {
+    let last: RegExpExecArray | undefined;
+    for (const m of text.matchAll(RUN_SPENT_WORDS)) last = m;
+    const quote = last?.[2];
+    return last && quote
+      ? { costQuote: quote, costQuoteAt: last.index + (last[1]?.length ?? 0) }
+      : undefined;
+  }
   if (type === "task.finished") {
     // As the line says it (`moneyWords`): never "CHF 0.00" for a cost above zero.
     const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
-    return text.endsWith(` (${words}).`) ? words : undefined;
+    return text.endsWith(` (${words}).`)
+      ? { costQuote: words, costQuoteAt: text.length - words.length - 2 }
+      : undefined;
   }
-  if (type === "critic.review") return text.endsWith(`, ${figure}.`) ? figure : undefined;
+  if (type === "critic.review")
+    return text.endsWith(`, ${figure}.`)
+      ? { costQuote: figure, costQuoteAt: text.length - figure.length - 1 }
+      : undefined;
   return undefined;
 }
+
+/**
+ * The words a paused or stopped run's sentence says its own spend in (`pauseSentence`): "it
+ * spent CHF 0.03", "this run spent CHF 0.03, CHF 0.05 in all," (the first figure is the run's),
+ * "after spending CHF 0.04"; group 2 is the figure, as `moneyWords` words it.
+ */
+const RUN_SPENT_WORDS =
+  /(: it spent |: this run spent |, after spending )((?:less than )?CHF [\d',]+\.\d\d)/g;

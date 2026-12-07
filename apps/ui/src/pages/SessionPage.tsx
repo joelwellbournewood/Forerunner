@@ -150,7 +150,14 @@ export function shownFigures(
     const words = now > centimes ? formatChf((now - centimes) * 10_000) : "less than CHF 0.01";
     centimes = now;
     const quote = e.costQuote;
-    const at = quote && own.usdMicro === e.cost.usdMicro ? e.text.lastIndexOf(quote) : -1;
+    // fixup3 live-early (R3): where the daemon says the quote starts (a paused run's "it spent"
+    // figure, before the room kept for its review, which can read the same).
+    const at =
+      quote && own.usdMicro === e.cost.usdMicro
+        ? typeof e.costQuoteAt === "number" && e.text.startsWith(quote, e.costQuoteAt)
+          ? e.costQuoteAt
+          : e.text.lastIndexOf(quote)
+        : -1;
     out.set(e.id, {
       words,
       text:
@@ -158,6 +165,47 @@ export function shownFigures(
           ? `${e.text.slice(0, at)}${words}${e.text.slice(at + quote.length)}`
           : e.text,
     });
+  }
+  return out;
+}
+
+/**
+ * fixup3 live-early (R3): the CHF "Tasks in this session" shows for each task, so the page says
+ * one figure for what a task spent: the figures beside the task's lines in the log as the person
+ * reads it (`personFigures`, Details off), added up, where those lines hold all the task spent in
+ * the session (`spent`, the daemon's ledger figure for the task in this session). Each task's
+ * own spend rounded alone did not: a paused run of CHF 0.0252 read CHF 0.03 there beside its
+ * line's "it spent CHF 0.02" (its part of the session's CHF 0.07), and the tasks added up to
+ * CHF 0.08. Where the lines hold less (a run still in flight, a log read only in part), the
+ * daemon's figure (`spentWords`) stays.
+ */
+export function taskFigures(
+  lines: readonly EventView[],
+  personFigures: ReadonlyMap<string, ShownFigure>,
+  tasks: readonly { id: string; spent: MoneyLike; spentWords: string }[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const t of tasks) {
+    let usd = 0;
+    let centimes = 0;
+    let any = false;
+    for (const e of lines) {
+      const f = personFigures.get(e.id);
+      const p = (e.payload ?? {}) as Record<string, unknown>;
+      if (!f || p.taskId !== t.id) continue;
+      any = true;
+      usd += shownCost(e, false).usdMicro;
+      const m = /^CHF (\d+)\.(\d\d)$/.exec(f.words);
+      if (m) centimes += Number(m[1]) * 100 + Number(m[2]);
+    }
+    out.set(
+      t.id,
+      any && usd === t.spent.usdMicro && t.spent.usdMicro > 0
+        ? centimes > 0
+          ? formatChf(centimes * 10_000)
+          : "less than CHF 0.01"
+        : t.spentWords,
+    );
   }
   return out;
 }
@@ -414,6 +462,12 @@ export function SessionPage() {
     () => shownFigures(shown, details, shownSpent),
     [shown, details, shownSpent],
   );
+  // fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
+  // person reads them (Details off), whichever view the log is in (`taskFigures`).
+  const taskWords = useMemo(() => {
+    const person = events.filter((e) => e.audience === "person");
+    return taskFigures(person, shownFigures(person, false, shownSpent), tasks?.tasks ?? []);
+  }, [events, shownSpent, tasks]);
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warning: 0, escalation: 0, error: 0 };
     for (const e of shown) c[e.level] += 1;
@@ -701,7 +755,7 @@ export function SessionPage() {
                   ) : null}
                   {t.spentWords ? (
                     <span className="ml-auto text-neutral-500" data-testid="session-task-spent">
-                      {t.spentWords}
+                      {taskWords.get(t.id) ?? t.spentWords}
                     </span>
                   ) : null}
                 </li>

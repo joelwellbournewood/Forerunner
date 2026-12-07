@@ -992,15 +992,15 @@ export function eventViews(
         : {}),
     };
     const text = describeEvent(e.type, filled, chfPerUsd);
-    const { costQuote: _own, ...view } = eventView(e, chfPerUsd, reviewed);
-    const costQuote = costQuoteOf(
+    const { costQuote: _own, costQuoteAt: _at, ...view } = eventView(e, chfPerUsd, reviewed);
+    const quote = costQuoteOf(
       e.type,
       filled,
       e.cost_usd_micro,
       chfOf(e.cost_usd_micro, chfPerUsd),
       text,
     );
-    return { ...view, text, ...(costQuote ? { costQuote } : {}) };
+    return { ...view, text, ...(quote ?? {}) };
   });
 }
 
@@ -1069,8 +1069,8 @@ export function eventView(
   const detailUsdMicro = detailCostUsdMicro(e.type, payload, e.cost_usd_micro, reviewed);
   const text = describeEvent(e.type, payload, chfPerUsd);
   // fixup2 live-early (N5): the words the text says the line's own cost in, which the session
-  // page says its part of the spend in (`costQuoteOf`).
-  const costQuote = costQuoteOf(
+  // page says its part of the spend in, and where it starts (`costQuoteOf`).
+  const quote = costQuoteOf(
     e.type,
     payload,
     e.cost_usd_micro,
@@ -1093,7 +1093,7 @@ export function eventView(
     text,
     payload: e.payload,
     cost: money(e.cost_usd_micro, chfPerUsd),
-    ...(costQuote ? { costQuote } : {}),
+    ...(quote ?? {}),
     ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro, chfPerUsd) } : {}),
     ...(detailUsdMicro !== e.cost_usd_micro
       ? { detailCost: money(detailUsdMicro, chfPerUsd) }

@@ -1,3 +1,4 @@
+import { costQuoteOf } from "@forerunner/runtime/daemon/event-audience";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -745,6 +746,173 @@ describe("fixup2 live-early: the session page's CHF figures add up to its spend 
       detailFigures.reduce((sum, f) => sum + centimes(f), 0),
       detailFigures.join(" + "),
     ).toBe(spentShown());
+  });
+});
+
+/**
+ * fixup3 live-early (R3; review2 live-early): a run paused at its budget says what it spent
+ * inside its sentence, before the room kept for its review, which here reads the same CHF 0.03.
+ * After a priced task (CHF 0.0475 of the session), the guide's CHF 0.0252 is CHF 0.02 of the
+ * session's CHF 0.07: its line read "it spent CHF 0.03" beside that CHF 0.02, and "Tasks in this
+ * session" said CHF 0.03 for it, the tasks adding up to CHF 0.08. The line's words now say the
+ * figure beside it (the daemon's `costQuote` and `costQuoteAt`, from `costQuoteOf`), the room
+ * kept for its review keeps its own figure, and the task's row says what its lines say. The
+ * daemon's figures from a real run: real-daemon-session-log-money.test.ts.
+ */
+describe("fixup3 live-early: a paused run's line and 'Tasks in this session' say the figure beside the line (R3)", () => {
+  const centimes = (words: string) => {
+    const m = /CHF (\d+)\.(\d\d)/.exec(words);
+    return m && !/less than CHF 0\.01/.test(words) ? Number(m[1]) * 100 + Number(m[2]) : 0;
+  };
+  const rowFigure = (row: HTMLElement) => {
+    const all = [...(row.textContent ?? "").matchAll(/(?:less than )?CHF \d+\.\d\d/g)];
+    return all.length > 0 ? (all[all.length - 1]?.[0] ?? "") : "";
+  };
+
+  it("with Details off and on, the paused line says it spent the figure beside it, and the task's row says the same", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const base = harness.daemon.state.events.find((e) => e.sessionId === "sess_1");
+    const session = harness.daemon.state.sessions.find((x) => x.id === "sess_1");
+    if (!base || !session) throw new Error("no fixture");
+    // At 0.80: CHF 0.028768 for Alpha's run, CHF 0.018732 for its review, CHF 0.025243 for the
+    // guide's run (the review2 run's figures): CHF 0.072743 in all.
+    session.spent = { usdMicro: 90_929, chfMicro: 72_743 };
+    const run = { usdMicro: 35_960, chfMicro: 28_768 };
+    const review = { usdMicro: 23_415, chfMicro: 18_732 };
+    const guide = { usdMicro: 31_554, chfMicro: 25_243 };
+    const pausedText =
+      '"Write the guide" paused before its budget of CHF 0.06 ran out: it spent CHF 0.03 and listed 2 things left to do; CHF 0.03 is kept for its review.';
+    const pausedPayload = {
+      taskId: "task_g",
+      title: "Write the guide",
+      outcome: "paused",
+      costUsdMicro: guide.usdMicro,
+    };
+    harness.daemon.state.events = harness.daemon.state.events.filter(
+      (e) => e.sessionId !== "sess_1",
+    );
+    harness.daemon.state.events.push(
+      {
+        ...base,
+        id: "ev_alpha",
+        seq: 1,
+        type: "task.finished",
+        text: 'The coder finished "Alpha page" (CHF 0.03).',
+        payload: { taskId: "task_a", title: "Alpha page", costUsdMicro: run.usdMicro },
+        cost: run,
+        costQuote: "CHF 0.03",
+        costQuoteAt: 'The coder finished "Alpha page" ('.length,
+        audience: "person",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_review",
+        seq: 2,
+        type: "critic.review",
+        text: "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.02.",
+        payload: { reviewId: "rev_a", costUsdMicro: review.usdMicro },
+        cost: review,
+        costQuote: "CHF 0.02",
+        audience: "detail",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_verdict",
+        seq: 3,
+        type: "critic.verdict",
+        text: 'The critic accepted "Alpha page".',
+        payload: { taskId: "task_a", reviewId: "rev_a", decision: "accept" },
+        cost: { usdMicro: 0, chfMicro: 0 },
+        lineCost: review,
+        audience: "person",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_guide",
+        seq: 4,
+        type: "task.finished",
+        text: pausedText,
+        payload: pausedPayload,
+        cost: guide,
+        // The daemon's words for where the line says its own spend (`eventView`).
+        ...(costQuoteOf("task.finished", pausedPayload, guide.usdMicro, "CHF 0.03", pausedText) ??
+          {}),
+        audience: "person",
+        level: "warning",
+      },
+    );
+    harness.daemon.state.sessionTasks.sess_1 = [
+      {
+        id: "task_a",
+        title: "Alpha page",
+        projectId: "proj_atlas",
+        here: "Done",
+        now: null,
+        spent: { usdMicro: run.usdMicro + review.usdMicro, chfMicro: 47_500 },
+        spentWords: "CHF 0.05",
+      },
+      {
+        id: "task_g",
+        title: "Write the guide",
+        projectId: "proj_atlas",
+        here: "Paused at its budget",
+        now: null,
+        spent: guide,
+        spentWords: "CHF 0.03",
+      },
+    ];
+    renderApp("/sessions/sess_1", harness);
+    const log = await screen.findByTestId("event-log");
+    await waitFor(() => expect(log).toHaveTextContent("Write the guide"));
+    const header = () =>
+      centimes(
+        /CHF \d+\.\d\d/.exec(screen.getByTestId("session-spend").textContent ?? "")?.[0] ?? "",
+      );
+    expect(header()).toBe(7);
+    const guideRow = () => {
+      const row = screen
+        .getAllByTestId("event-row")
+        .find((r) => (r.textContent ?? "").includes("paused before its budget"));
+      if (!row) throw new Error("no paused line");
+      return row;
+    };
+    const taskRows = await screen.findAllByTestId("session-task");
+    const taskSpent = (title: string) => {
+      const row = taskRows.find((r) => (r.textContent ?? "").includes(title));
+      return row ? (within(row).queryByTestId("session-task-spent")?.textContent ?? "") : "";
+    };
+    for (const details of [false, true]) {
+      if (details) {
+        await user.click(screen.getByTestId("details-toggle"));
+        await waitFor(() => expect(log).toHaveTextContent("Critic review of the work"));
+      }
+      const row = guideRow();
+      const beside = rowFigure(row);
+      expect(beside, row.textContent ?? "").toBe("CHF 0.02");
+      // What its sentence says it spent is the figure beside it ...
+      expect(row.textContent, row.textContent ?? "").toContain(
+        `: it spent ${beside} and listed 2 things left to do`,
+      );
+      // ... and the room kept for its review and its budget keep their own figures.
+      expect(row.textContent).toContain("; CHF 0.03 is kept for its review.");
+      expect(row.textContent).toContain("its budget of CHF 0.06 ran out");
+      const figures = screen.getAllByTestId("event-row").map(rowFigure).filter(Boolean);
+      expect(
+        figures.reduce((s, f) => s + centimes(f), 0),
+        figures.join(" + "),
+      ).toBe(header());
+      // "Tasks in this session": each task says what its lines say, and the tasks add up to the
+      // session's spend (no line here is of no task).
+      expect(taskSpent("Write the guide")).toBe(beside);
+      expect(taskSpent("Alpha page")).toBe("CHF 0.05");
+      expect(centimes(taskSpent("Write the guide")) + centimes(taskSpent("Alpha page"))).toBe(
+        header(),
+      );
+    }
   });
 });
 
