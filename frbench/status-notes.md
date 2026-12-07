@@ -1694,3 +1694,12 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Routed (route-live-early-notes.cjs FIXUP2 = /tmp/frbench/fixup2-items.cjs, run twice, md5 identical): 21 items to sk-carried-rest (5 never cut: paidlimit major, mergecounts, lastseen major, graphql403, keptgone). sk-carried-rest now 149 items, 26 never cut (non-nc: 10 major, 53 minor, 24 words, 6 docs, 30 tests). live-early 20 items unchanged. Fixnote updated.
 - Dashboard v321 (09:40): step 2 status, step 5 = 149 items / 26 must-fix / about 37 h or 18-21 h narrowed; narrowing question counts 30 + 30.
 - Removed merged worktrees wf_a429f7b6-874-1..3, wt-sk-stopfix, wt-win-skfindred. Left: wf_9bd40464-0ea-* and wf_9d68c1b5-109-* (live-early, until merge).
+
+## 10:31 UTC, 7 Dec: check-in 181
+- fixup4:live-early (agent a2a065760f09af47a, run wf_5d725764-8ca) still running: 3 signed commits on fix/live-early: 011a537e (accept path counts a limit-held PR as waiting, never "Nothing left."), dcb42e63 (Last result says the limit-held PR once beside Next), 9820f75b (every reader of a waiting PR counts a limit-held one). Validation in progress; independent check follows.
+- backup-181 pushed d302859e. No owner answer yet.
+
+## 11:13 UTC, 7 Dec: check-in 182
+- fixup4 returned (head 9820f75b; commits 011a537e, dcb42e63, 9820f75b, all signed). Independent check (agent a8f6d377677d073af) fix-needed, ONE blocker, NOT a regression (base 1d38e50f same): with 4+ kept tasks under one limit the grouped sentence '... and N more did not open' does not match RESULT_PR_LIMIT/_ANY, so it is said twice beside Next and is not rewritten when the kept work is gone (and the more/gone branch would write 'of  and 1 more'). Confirmed fixed: accept path no 'Nothing left.' (also after restart), one place per fact for 1-3 tasks, gone rewrite for 1-3 tasks.
+- Fix-again (fixup5, agent a8f882722b9aca991) running since about 11:0x per the script; then check-again. Partial results saved /tmp/frbench/fixup4-partial.jsonl.
+- Non-blocking to route after the run (pre-existing): GET /sessions/:id does not run forgetGoneKeptWork (stale promise until a sweep); fake-daemon has no keptWorkGoneNow/limitResultNow; prStillWaits 'once GitHub answers' line still said beside prWaitsNext in one place (two-installs-feed-tail.test.ts:3531 asserts it); sessionGist says 'wait for GitHub' for a mixed limit/non-limit list; 'there' limit forms only unit-covered (no two-device real-daemon case).
