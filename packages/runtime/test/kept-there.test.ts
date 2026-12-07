@@ -334,6 +334,50 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise read as it is now
   });
 
   /**
+   * live-early fixup 5, the sweep (W8j-stf-sourcewords): the task not named ("and 1 more") was
+   * kept by the same session as the named ones, so it is in their state. Before, with all three
+   * named ones gone it read "One other task: its pull request opens at your next Start once
+   * GitHub answers." beside the gone sentence, and a Did line that lists "and 1 more" was not
+   * read, so the gone sentence named the three again.
+   */
+  it("four named as three and 1 more: all three named gone, the one not named goes with them; two gone, it waits with the third; never 'One other task'", async () => {
+    const titles = ["Page one", "Page two", "Page three", "Page four"];
+    const rows = [];
+    for (const t of titles) rows.push(await accepted(t, PR_WAITS_REASON));
+    const sentence = prWaitsResultLine(titles);
+    const did = `Did 4 tasks: "Page one", "Page two", "Page three" and 1 more. `;
+    const since = clock.nowIso();
+    const here = { deviceId: laptop };
+    await store.task.patch(rows[0]?.id ?? "", { reason: PR_KEPT_GONE_REASON });
+    await store.task.patch(rows[1]?.id ?? "", { reason: PR_KEPT_GONE_REASON });
+    // Two named gone: the one not named waits with "Page three", here and on the desk.
+    expect(await resultAfterWait(store, w.project, since, sentence, here)).toBe(
+      `"Page three" and 1 more: their pull requests open at your next Start once GitHub answers. "Page one" and "Page two": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    expect(await resultAfterWait(store, w.project, since, sentence, { deviceId: desk })).toBe(
+      `"Page three" and 1 more: their pull requests open at a Start on your other computer once GitHub answers. "Page one" and "Page two": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // All three named gone: all four are.
+    await store.task.patch(rows[2]?.id ?? "", { reason: PR_KEPT_GONE_REASON });
+    expect(await resultAfterWait(store, w.project, since, sentence, here)).toBe(
+      `"Page one", "Page two", "Page three" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // Right after the Did line that lists the same four: named once, there.
+    expect(await resultAfterWait(store, w.project, since, `${did}${sentence}`, here)).toBe(
+      `${did}Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // A Did line of other tasks keeps the names.
+    const other = `Did 4 tasks: "Page one", "Page two", "Page four" and 1 more. `;
+    expect(await resultAfterWait(store, w.project, since, `${other}${sentence}`, here)).toBe(
+      `${other}"Page one", "Page two", "Page three" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    for (const text of [sentence, `${did}${sentence}`])
+      expect(await resultAfterWait(store, w.project, since, text, here)).not.toMatch(
+        /One other task|other tasks|opens? at your next Start/,
+      );
+  });
+
+  /**
    * w8i-redo-minor-a, wave 8 (W8i-wnc-quoteregex): the grouped sentence's names were read back
    * with a pattern that stops at the first double quote, so a title with one ('Fix the "Save"
    * button') was found mid-name (' button"'): with that task gone the promise stayed, and with

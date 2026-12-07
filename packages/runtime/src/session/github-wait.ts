@@ -345,12 +345,10 @@ export function limitResultNow(
             ? gone.length === 1 && !moreGone
               ? PR_KEPT_GONE_DETAIL
               : PR_KEPT_GONE_GROUPED_DETAIL
-            : moreGone
-              ? `${joinNames(
-                  gone.map((p) => p.name),
-                  moreGone,
-                )}${PR_KEPT_GONE_GROUPED_TAIL}`
-              : prKeptGoneResultLine(gone.map((p) => p.title)),
+            : prKeptGoneResultLine(
+                gone.map((p) => p.title),
+                moreGone,
+              ),
         );
       }
       return parts.join(" ");
@@ -579,10 +577,12 @@ export function prWaitsResultLine(titles: readonly string[]): string {
  * is gone (`prKeptGoneLine` for one) or kept on the person's other computer (`prWaitsThereNext`
  * for one), as a stored result is read now (run-indicator.ts `keptWorkGoneNow`).
  */
-export function prKeptGoneResultLine(titles: readonly string[]): string {
-  return titles.length === 1 && titles[0] !== undefined
-    ? prKeptGoneLine(titles[0])
-    : `${quotedList(titles)}${PR_KEPT_GONE_GROUPED_TAIL}`;
+export function prKeptGoneResultLine(titles: readonly string[], more = 0): string {
+  if (titles.length === 1 && !more && titles[0] !== undefined) return prKeptGoneLine(titles[0]);
+  // live-early fixup 5 (W8j-stf-sourcewords): `more` counts the tasks the stored sentence did
+  // not name ("and N more"), gone with the named ones.
+  const names = more ? joinNames(titles.map(quoted), more) : quotedList(titles);
+  return `${names}${PR_KEPT_GONE_GROUPED_TAIL}`;
 }
 
 /** The tail of `prKeptGoneResultLine`'s sentence for two or more tasks. */

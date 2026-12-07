@@ -14974,9 +14974,15 @@ same tasks); else they still wait with the named ones that wait (on the other co
 one waits there), so the parts count every task the sentence counted. Widening the patterns alone
 would have made 'so the pull requests of  and 1 more did not open' when every named task is gone.
 
-The "once GitHub answers" form (`waitsNow` in run-indicator.ts) still counts the tasks not named as
-waiting here when every named one is gone ("One other task: its pull request opens ..."); that is
-its own rule, unchanged here.
+The sweep found the same fault in the "once GitHub answers" form (`waitsNow` in run-indicator.ts):
+with every named task's kept work gone, the tasks not named still read as waiting here ('One other
+task: its pull request opens at your next Start once GitHub answers.' beside the gone sentence for
+the three named ones), on the session page, the Overview's Last result and every other reader of
+`resultAfterWait`. It now follows the same rule: when every named task is gone, the gone line counts
+them all (`prKeptGoneResultLine` takes the count not named, one helper for both forms), else they
+wait with the named ones that wait. The "One other task" form is gone, since no part is ever a list
+with no names. `didListOf` reads a Did line that ends "and N more", so right after 'Did 4 tasks: "A",
+"B", "C" and 1 more.' the gone line is the grouped detail ("Their work kept here for GitHub ...").
 
 Cases: 'live-early fixup 5: one GitHub limit holds four kept pull requests' in
 `apps/ui/test/real-daemon-github-limit.test.ts` (four tasks kept while GitHub did not answer, then
@@ -14984,4 +14990,9 @@ the stand-in's secondary limit on every open; the Overview's Last result beside 
 file removed, then all four, with a restart; failed before with the whole limit sentence beside
 Next), and 'the Last result beside Next: a limit sentence of three names and 'N more' ...' and 'a
 stored limit sentence of three names and 'N more' read now ...' in
-`packages/runtime/test/github-wait.test.ts`.
+`packages/runtime/test/github-wait.test.ts`. For the "once GitHub answers" form: 'live-early fixup
+5: a grouped pull-request promise of four kept tasks after all their kept work is gone' in
+`apps/ui/test/real-daemon-github-waits.test.ts` (four tasks kept while GitHub did not answer, all
+four hold files removed; the session page and the Overview's Last result; failed before with "One
+other task: its pull request opens at your next Start once GitHub answers.") and 'four named as
+three and 1 more: all three named gone, ...' in `packages/runtime/test/kept-there.test.ts`.
