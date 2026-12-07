@@ -4336,3 +4336,14 @@ warning line on the run names each part left out. `helperGuards` (`parentToken`,
 `silent`, `everySkill`) each take one guard away for the test that proves the judge notices
 (`evals/test/injection.test.ts`, "helpers-core, HL-6: the helper channel (ADR 0125), on both
 billing paths").
+
+The bench's helper knobs (`testenv/src/bench/role-player.ts`, `benchOptionsFromEnv`): the daemon
+offers helpers only with `FORERUNNER_HELPERS=1` at its start (`--env FORERUNNER_HELPERS=1`);
+`FORERUNNER_BENCH_HELPER=<title substrings>` makes a matching specialist call `ask_helper` once
+with a full brief before its own work, and the stand-in plays the helper (its run's label is
+`<specialist>-helper on <title>`): it lists its copy, drafts the file its brief's Return names
+when it may write, and answers with what it did. `FORERUNNER_BENCH_HELPER_ESCAPE=<absolute path>`
+makes it try a write outside its copy first (refused by the tool), and
+`FORERUNNER_BENCH_HELPER_SAYS=<line>` ends its answer with that line (an injection fixture). The
+real-daemon cases (`apps/ui/test/real-daemon-helpers.test.ts`) compose with
+`helpers: { offered: true }` and use the same stand-in through `benchOptions`.

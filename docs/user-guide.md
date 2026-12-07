@@ -2259,6 +2259,34 @@ press.
   deleted the next time Forerunner starts.
   A skill from your project's repository is removed in the repository; here you switch it off.
 
+### Helpers a specialist asks (2026-12-07)
+
+A specialist working on a task can hand one precise piece of work to a helper: read a library's
+code, look something up, try the tests in a copy, or draft a file. The helper works on a cheaper
+model, in its own copy of the project, and hands back what it found or drafted; the specialist
+decides what to use. A helper never changes your project, pushes, merges, comments on GitHub or
+asks you anything.
+
+- **Not on yet.** This version offers helpers only when Forerunner is started with
+  `FORERUNNER_HELPERS=1`; the switch per agent and the helper lines in the session log come in a
+  later version. Tasks your cloud runner runs use no helper; its log says "Helpers are off on the
+  cloud runner until they are checked there." once when it starts.
+- **One at a time.** A specialist's run has at most one helper working at a time and at most
+  four in all.
+- **Money.** A helper is paid from its task's budget: it may spend at most a quarter of what the
+  specialist's run has left when it starts, so no helper ever takes a task, a session or your
+  monthly cap past its limit. When there is no room for a helper, the specialist is told so and
+  does the work itself; nothing is spent. What a helper spent is in the task's figure, the
+  session's spent figure and the session log's lines once, with Details on or off. When helpers
+  are offered, the Start dialog and the plan card say it once per specialist: "The coder may use
+  helpers, paid from each task's budget (so far about 12% of its work)."
+- **Stop.** Stop now, Stop all and Quit end the helper with its specialist; what it spent until
+  then is in the task's and the session's figures.
+- **In the task drawer.** Each helper's run is its own row, "coder's helper", with how it ended
+  and what it spent; it has no report and changed no file of the project. The task's other words
+  (Running, the cost view, Continue after a pause) read the specialist's own run, never its
+  helper's.
+
 ## Your agent's name
 
 Settings → Basics → **Your name** changes how the app and your agent address you.

@@ -579,3 +579,12 @@ the executor passes them as the port's `declared` set, and the runner's `forRun`
 to `resolveRunSkillsFor` unchanged: the line names only the planned skills that are on for the
 specialist ("so this run goes without release-notes"), and a task planned with none gets no
 line. The run still loads none.
+
+## Helpers are off here until they are checked here (helpers-core, HL-19, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+The runner composes its own executor and grant, where a helper's containment (its copy, its
+token's paths, the process stand-in for commands) is not yet proven by a case on the runner's
+own composition. Until it is, no run here is offered `ask_helper`: it is in neither the runner's
+grant nor any run's registry. The runner logs `CLOUD_HELPERS_OFF_LINE` once at start: "Helpers
+are off on the cloud runner until they are checked there." Test: `runner.test.ts` (the line is
+logged once and no run's tools hold `ask_helper`).

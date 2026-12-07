@@ -306,3 +306,11 @@ its newest `agent.rename` row with it. Before, it listed up to 10,000 rows ascen
 last, which past 10,000 rows was not the newest. No column or index changed, so no migration.
 Tests: packages/state/test/suite.ts 'w8i-carried-minor, wave 8: the newest audit row' on SQLite
 and FORERUNNER_TEST_PG, and packages/runtime/test/agent-name-record.test.ts (10,001 rows).
+
+## No migration for helpers (helpers-core, 2026-12-07)
+A helper's Run row uses the existing `parent_run_id` and `depth` columns and its artifacts
+(`helper_brief`, `helper_result`, the parent's `helper_used`); `SessionRepo.syncSpent` sets
+`spent_usd_micro` to the session's ledger sum in one statement (a stopped run's late usage that
+lands after the session's end). No column, index or migration was added. Migration 0010's
+spent-all rule holds a helper's spend: its ledger rows carry the task id. Tests:
+`packages/runtime/test/helpers-composed.test.ts` (task spent = runs = ledger, session = ledger).

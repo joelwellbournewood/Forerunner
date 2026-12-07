@@ -524,6 +524,42 @@ one card per refusal is filed only by the writer that set the mark. `limits.refu
 and only its category (`refusedCategory`) is shown; the asking, grant and switchNotified marks
 hold no credential value.
 
+### A specialist's helper: its own token, copy and channel (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+A helper is a model run started by a model, so it holds less than its parent on every axis and
+is checked twice:
+
+- **Token.** `CapabilityClaims.role` (`"task"` or `"helper"`) is signed like every claim; an
+  unknown role is refused at issue. `TokenIssuer.derive({ role: "helper" })` requires named
+  tools (a helper never inherits its parent's), keeps only names on the closed list
+  `HELPER_TOOLS` (by identity, never by action class: `routine_reversible` holds pull requests,
+  comments, connector pushes, browser clicks and email drafts) that the parent holds in some
+  form, plus a bridged or capability tool whose decided class is read, and never a name of
+  `HELPER_NEVER` or a connector's push, file write or pull request. Paths: its copy only (it
+  inherits no folder). Secrets: none (it inherits none and the runtime names none). Skills: a
+  subset of the parent's. Depth: the parent's plus one; a helper's child is a helper, and
+  `ask_helper` refuses at the token's max depth.
+- **Hooks.** `EnforcementHooks` checks `helperMayCall(tool)` again at each call of a helper's
+  token (`helper_not_allowed`, an audit row), so a tampered grant or a later change to `derive`
+  still calls nothing else; a call that would need the person's approval is refused
+  (`helper_cannot_ask`), never filed.
+- **Copy.** A standalone plain-file folder; its git data outside it and outside both tokens;
+  Forerunner's own git steps there with system and global config off, hooks at an empty folder,
+  no fsmonitor and no external diff or text conversion, so nothing a helper writes (a
+  `.gitattributes` filter, a planted `.git` file, a nested repository) runs a command here. The
+  parent's folder, refs, `.git/config` and hooks are byte-for-byte unchanged
+  (`helpers-copy.test.ts`, the injection suite's helper cases).
+- **Channel.** What the helper hands back (its text and its patch) is redacted
+  (`@forerunner/platform` `redact`), capped at 20,000 characters and wrapped as untrusted
+  `agent_output` from `helper:<run id>`, with the injection scanner's flags, on both drivers.
+  The parent decides what to apply. The injection suite's `helper` channel (testing.md) plays
+  each case on the loop driver and through Claude Code.
+- **Commands.** A helper runs commands only on a container lease of its own copy; on a
+  subscription without host commands, or with no container, its brief says it cannot, and it
+  never holds `cc:Bash`.
+- **Not on the cloud runner** until a case on the runner's own composition proves the copy and
+  the token's paths there (cloud-runner.md).
+
 ## How to change it
 
 - **Add a backend.** Implement `Vault` from `types.ts`, validate names with
@@ -604,3 +640,6 @@ Capability token and autonomy enforcement: `packages/runtime/test/hooks.test.ts`
 - The install wrapping key is a vault entry (`forerunner.install_wrap_key`) and shows in
   `list()` (and in `fr status`); it is not a user secret, and since 2026-10-25 its reserved
   prefix is refused by every grant path, reference and `fr vault set`.
+- A helper's stored result (helpers-core, ADR 0125): the stored `helper_result` is redacted with the platform's pattern list, not the
+  secrets port's values (a secret the helper read in clear from a file in its copy, in no known
+  shape, would be kept as text). The helper holds no secret itself.

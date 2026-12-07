@@ -197,3 +197,13 @@ run's skills") or one the person switched off while the run went on ("release-no
 off while this task ran"). The hooks write it as a refusal with an audit row, like
 `tool_not_allowed`; the injection suite's `skill-005` case asserts the code and the message.
 
+
+## Helper error codes (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+`ErrorCode` gains `helper_not_allowed` (a helper's call to a tool outside its closed list,
+refused by the hooks whatever its token holds), `helper_cannot_ask` (a helper's call that would
+need the person's approval: refused, never filed), `helper_busy` (`ask_helper` while the run's
+helper still runs), `helper_limit` (past four helpers a run), `helpers_off` (switched off or not
+offered) and `helper_no_room` (no room in the run's, the task's or the session's money for one
+call). `ask_helper`'s refusals are its tool result's text (`<code>: <sentence>`); none of them is
+a GitHub 403 or `provider_rate_limit`.

@@ -15009,3 +15009,89 @@ Sessions row: the limit case above reads the row of the Start the limit held aft
 and after all four are gone (failed before with the gone task still named as waiting), and 'live-early
 fixup 5: a Sessions row never says a gone task's pull request waits' in
 `packages/runtime/test/session-list.test.ts`.
+
+## A specialist's helpers (helpers-core, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+A specialist's task run can hand one precise piece of work to a helper with Forerunner's own
+tool `ask_helper`. The helper reads, researches, checks in its own copy or drafts there, on a
+cheaper model, inside the task's budget; it never changes the project, pushes, merges, comments
+on GitHub or asks the person. Everything lives in `packages/runtime/src/helpers/`:
+
+- `limits.ts`: the numbers in one place. `HELPER_SHARE` 0.25 (a helper's cap is at most a
+  quarter of what its parent's run has left), `HELPERS_PER_RUN` 4, `HELPER_TIMEOUT_MS` 15
+  minutes (less when the parent has less than that plus `HELPER_MARGIN_MS` 5 minutes left),
+  `HELPER_DEPENDENCY_CAP_BYTES` 2 GB, `HELPER_RESULT_MAX_CHARS` 20,000, and the `helpers` and
+  `helpers-git` folders under the worktrees root.
+- `tools.ts` (a leaf the token issuer reads): `HELPER_TOOLS`, the closed list by identity
+  (Forerunner's and Claude Code's read tools, drafting tools, `run_command`), `HELPER_NEVER`
+  (GitHub writes, `merge_pr`, the browser's clicks and typing, email, `ask_person`,
+  `ask_helper`, `cc:Bash`, `cc:Task`, `cc:Agent`, `cc:WebFetch`, `cc:Skill`, and a connector's
+  push, file write or pull request by suffix), `heldThrough` (a name in its parent's form across
+  the drivers), `helperToolsFor` (what a brief's tools become on the helper's driver) and
+  `HELPER_FINISHED_EVENT` (`helper.finished`).
+- `tool.ts`: `ask_helper`'s description (model-facing, asserted exactly in
+  `helpers-core.test.ts`) and `withHelperTool`, which binds it to one run's `HelperRuns`.
+- `copy.ts`: the helper's copy, a standalone folder of plain files (`git ls-files -z --cached
+  --others --exclude-standard`, no index write, the parent's deletions and the never-pushed and
+  skills folders left out, no link followed), its git data a fresh repository outside it with one
+  snapshot commit, every git step run with system and global config off, hooks at an empty
+  folder, no fsmonitor, no external diff or text conversion, and `COMMAND_CACHE_PATTERNS` in its
+  `info/exclude` (as `excludeCommandCaches` does for a task's clone). `helperPatch` diffs the
+  copy against the snapshot; `removeHelperCopy` removes both; `sweepHelperCopies` removes every
+  copy and git data folder a crash left, called by `composeRuntime` at start. Dependency folders
+  (`DEPENDENCY_DIRS`) are copied as plain files only for a helper that may run commands, under
+  the 2 GB cap; copy-on-write cloning is not done.
+- `run.ts`: `HelperRuns`, one per parent run. `ask(input, signal)` refuses before anything
+  starts (`depth_exceeded`, `brief_incomplete`, `helpers_off`, `helper_busy` with the lock taken
+  before any await, `helper_limit`, `helper_no_room` from `room()`: wrapped up, no new work, or one
+  first call at its worst on the helper's model over the helper's cap or any outer room), then
+  takes the copy, derives the helper's token (`role: "helper"`, its copy only, no secret, its
+  skills a subset of the parent's), writes its Run row (`<parent>-h<n>`, `parent_run_id`, depth,
+  `<specialist>-helper`, model, billing source, `prompt_version`), links it to its parent in the
+  session budget (`SessionBudget.linkHelper`), drives it on the parent's driver one rung below
+  (`helperTierOf`), books each call live through the parent's `onStep`, and writes its end once
+  (`helper.finished` with `costUsdMicro` in the payload and the event's own cost 0) on every way
+  it ends: finished, its cap or an outer budget, timed out, failed, stopped. `idle()` resolves
+  once no helper runs; the executor awaits it before the parent's run ends. The result handed
+  back is the helper's text and patch, redacted and capped, marked `untrusted: agent_output`
+  from `helper:<run id>`; the row keeps `helper_brief` and `helper_result`, and `usedArtifact()`
+  gives the parent's `helper_used` (`runs`, `costUsdMicro`).
+- `words.ts`: `helpersPlanLine` ("The coder may use helpers, paid from each task's budget (so
+  far about 12% of its work)."), `specialistsInOrder` and `helpersSwitchedOn`
+  (`model_config.helpers`: `false` or `{ coder: false }`).
+
+Wiring: `LoopTaskExecutor` builds `HelperRuns` for a specialist's task run when
+`deps.helpers.offered` is true, the registry ships the helper prompt
+(`evals/registry/helper/helper.md`, `RegistryLoad.helper`, strict like the critic's) and the
+agent's switch is on; on Claude Code the in-process tool server serves `ask_helper`
+(`SDK_SERVER_TOOL_SOURCE.ask_helper` is `agent_output`, so the PostToolUse hook wraps its
+answer). `composeRuntime` offers helpers when `ComposeOptions.helpers.offered` is true or, unset,
+when `FORERUNNER_HELPERS=1` at the daemon's start; off otherwise (helpers-visible ships the
+switch). A registry file that names `cc:Task` or `cc:Agent` is refused (`CC_TASK_REFUSAL`).
+`RuntimeApp.helpers.lineFor` gives the Start dialog's (`server.ts` `startHelperLines`) and the
+plan card's (`plan-tasks.ts` `planHelperLines`) sentence. The estimates count a helper row's
+cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
+`task.late_cost` (`LATE_COST_EVENT`) says what a stopped run reported after it returned, and
+`SessionRepo.syncSpent` sets the session row's spend to its ledger sum, so a late report counts
+once on the person's lines and on the session.
+
+**A helper's row is never its task's work run (HL-9).** It is always written after its
+parent's, so every reader of "the task's latest run" or "its runs" skips a row with
+`parent_run_id`: `task-context.ts` `workerRuns` (the continued run's "Where the last run
+stopped", kept checks and credential stop), `task-display.ts` (the running row's
+`LATEST_RUNS_READ` window, `taskHeldWork`, and `runKind`: the drawer's kind `helper`, never the
+critic's review), `views.ts` `taskRunFacts` (tries, continued, accepted), the state service's
+`currentTaskOf`, and the readers that already did (`status-board.ts` paused, `followup.ts`
+`triedTimes`, `review-pending.ts` `latestWorkRun`, `runner.ts` `lastWorkSpecialist` and
+`earlierKeptRuns`, `critic.ts` `sourcesOfTask`). Crash recovery's `endDeadSession` closes a
+running helper row as killed like any other. Tests: `helpers-records.test.ts`,
+`review-sources.test.ts` and `status-board.test.ts` "helpers-core (HL-9)", `routes.test.ts`
+(state-api), `tasks.test.tsx` and `real-daemon-helpers.test.ts` (UI).
+
+Tests: `helpers-core.test.ts` (token, closed list, hooks backstop, brief), `helpers-copy.test.ts`
+(the copy, its git data, the sweep, the parent's `.git` byte for byte), `helpers-run.test.ts`
+(every refusal at the centime edge and every way a helper ends, with real tokens, budget and
+copy), `helpers-composed.test.ts` (the composed daemon on an API key and on Claude Code: money
+invariants task = runs = ledger, session = ledger, person lines with Details off and on, and
+`helper_used`), `estimates-helpers.test.ts`, `apps/ui/test/real-daemon-helpers.test.ts` (through
+the UI client) and the injection suite's `helper` channel (testing.md).
