@@ -38,11 +38,11 @@
   ],
   "fixed": [
    {
-    "problem": "N1: when GitHub turned a request away for its rate limit, several readers said something else. Close said \"GitHub did not answer, so #3 was not closed\". Take-over Try again said the docs pull request \"still could not be opened\". A merge held by the limit read \"Accepted \u00b7 merges once GitHub answers\". Open this version, Take this work out, a new repository, the take-over facts, the status issue, files_list and a run the limit stopped each had their own GitHub-down or token sentence. A change could be called a read.",
+    "problem": "N1: when GitHub turned a request away for its rate limit, several readers said something else. Close said \"GitHub did not answer, so #3 was not closed\". Take-over Try again said the docs pull request \"still could not be opened\". A merge held by the limit read \"Accepted · merges once GitHub answers\". Open this version, Take this work out, a new repository, the take-over facts, the status issue, files_list and a run the limit stopped each had their own GitHub-down or token sentence. A change could be called a read.",
     "rule": "R1 (W8j-stf-sourcewords)",
     "failing_test_before": "apps/ui/test/real-daemon-github-limit.test.ts: 3 cases through the UI client against the stand-in GitHub answering a secondary-limit 403 with Retry-After, and a 429 (Close; take-over Try again; Merge, Open this version and Take this work out). packages/runtime/test/github-limit-readers.test.ts: 14 of 15 cases failed on 6b0ed08d. packages/capabilities/test/github.test.ts: \"a limit says whether GitHub refused a read or a change\".",
     "how": "One helper, packages/runtime/src/github-limit-words.ts (githubLimitOf, limitClause, githubLimitWords, githubLimitSentence), now used by every reader. The GitHub host adds details.github, details.use (reads or changes) and resetAt for the primary 429 and for GraphQL's limit. A merge the limit holds waits as rate_limited, with its own log line, task words and Last result line, and after a day asks the person. The zone comes from compose's zoneNow. The fake daemon's Close can answer a limit. Commit 4a7fd79a lets the bench turn the stand-in's limit on with <bench>/githost-limit.json.",
-    "check_in_the_app": "Bench fixup2-live-early, project on bench/seeded with 5 pull requests waiting. With githost-limit.json {status 403, retryAfterSec 600}, the Overview's On GitHub block said \"GitHub's limit on reads is reached until 7 December 06:43, so the pull requests are not listed.\" With the limit only on PUT .../merge, pressing Merge on #3 gave the row \"GitHub's limit on changes is reached until 7 December 06:43, so #3 is not merged yet: Forerunner tries the merge again.\" The task row read \"Accepted \u00b7 merges once GitHub's limit lifts\". No token words appeared and no \"GitHub did not answer\". Screenshots: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fixup2-live-early-steps/02-n1-overview-on-github-read-at-github-s-limit.png, 05-n1-overview-after-merge-at-github-s-limit.png and 06-n1-tasks-after-merge-at-github-s-limit.png (also in /tmp/frbench/fixup2-live-early/steps)."
+    "check_in_the_app": "Bench fixup2-live-early, project on bench/seeded with 5 pull requests waiting. With githost-limit.json {status 403, retryAfterSec 600}, the Overview's On GitHub block said \"GitHub's limit on reads is reached until 7 December 06:43, so the pull requests are not listed.\" With the limit only on PUT .../merge, pressing Merge on #3 gave the row \"GitHub's limit on changes is reached until 7 December 06:43, so #3 is not merged yet: Forerunner tries the merge again.\" The task row read \"Accepted · merges once GitHub's limit lifts\". No token words appeared and no \"GitHub did not answer\". Screenshots: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fixup2-live-early-steps/02-n1-overview-on-github-read-at-github-s-limit.png, 05-n1-overview-after-merge-at-github-s-limit.png and 06-n1-tasks-after-merge-at-github-s-limit.png (also in /tmp/frbench/fixup2-live-early/steps)."
    },
    {
     "problem": "N2: recall dated a task hit by the row's updated_at. A task that failed on 27 Oct and was renamed on 11 Nov reached the model as \"[task, Wed 11 Nov, ...] ... Failed\".",
@@ -80,7 +80,7 @@
     "check_in_the_app": "Walk the setup assistant to Done: the session budget sentence names the figure Settings shows for a new project's session."
    },
    {
-    "problem": "R2 sweep: a running task's Tasks row (\"Running \u00b7 Alice, 12 min\") counted minutes from the task row's updated_at when no run row existed yet. Every claim renewal or cost booking reset it to \"just now\". When the latest run had ended (an earlier failed try), it counted from that old run.",
+    "problem": "R2 sweep: a running task's Tasks row (\"Running · Alice, 12 min\") counted minutes from the task row's updated_at when no run row existed yet. Every claim renewal or cost booking reset it to \"just now\". When the latest run had ended (an earlier failed try), it counted from that old run.",
     "rule": "R2 (W8j-lce-factdates)",
     "failing_test_before": "apps/ui/test/real-daemon-task-times.test.ts \"GET /projects/:id/tasks: no since before the run starts or from an ended run; the run's start once it runs\": base gave the renewal's updated_at for the claimed task with no run, and the ended attempt's start for the other.",
     "how": "taskDisplay's running case sets since only from the latest run while its outcome is \"running\". Otherwise it is null, so the row says no time rather than a wrong one. The fake daemon's projectTaskViews takes its runs (latestRuns).",
@@ -310,7 +310,7 @@
     {
      "issue": "A Start that opens a waiting pull request still says \"GitHub still did not answer\" when GitHub's rate limit refused it. The fix-up missed this reader.",
      "where": "packages/capabilities/src/githost/pr-executor.ts openWaitingPullRequest (~1572-1610): its catch turns every error into { status: \"waits\" }, GitHub's rate limit included. packages/runtime/src/session/runner.ts (~6768-6831) then emits GITHUB_WAIT_EVENT with prStillWaitsLine, and session/result.ts uses prStillWaitsResultLine (session/github-wait.ts:306 and :388-391). The task's label stays PR_WAITS_LABEL. Neither 597b025f nor any later commit in the range touches pr-executor.ts or github-wait.ts.",
-     "evidence": "I reproduced it at the person's boundary with a scratch real-daemon case, modeled on W8g-ghw-B3 in apps/ui/test/real-daemon-github-waits.test.ts. It uses the UI client against the composed daemon. A task's work is kept while GitHub is unreachable. At the next Start, createPullRequest is refused with the GitHub host's own error from the stand-in GitHub, FakeGitHost.secondaryLimit {status:403, retryAfterSec:3600, method:\"POST\"}, which gives code provider_rate_limit. The daemon log shows: `kept work's pull request not opened ... POST /repos/alice/kite/pulls -> 403: You have exceeded a secondary rate limit`. The session log shows: \"You started the session with a budget of CHF 5.00.\" / \"GitHub still did not answer: the pull request of \"Write the offline note in offline.md\" opens at your next Start once it does.\" / \"Session over.\" The session page summary and the Overview Last result show the same \"GitHub still did not answer: ...\" sentence. The Tasks row still reads \"Accepted \u00b7 pull request opens once GitHub answers\". In a second variant every API call is at the limit (secondary 403 with Retry-After on both reads and changes). There the same log has \"GitHub status not read: GitHub's limit on reads is reached until 7 December 09:30; the last good read is from just now.\" right above \"GitHub still did not answer: the pull request of ... opens at your next Start once it does.\", two lines that contradict each other. Both scratch files were deleted. On base the stand-in has no secondaryLimit, and the reader code and words are unchanged, so this is a reader the fix-up missed, not a regression. The report's paths_swept lists the GitHub-wait readers as fixed in 597b025f, but that commit leaves this path as it was.",
+     "evidence": "I reproduced it at the person's boundary with a scratch real-daemon case, modeled on W8g-ghw-B3 in apps/ui/test/real-daemon-github-waits.test.ts. It uses the UI client against the composed daemon. A task's work is kept while GitHub is unreachable. At the next Start, createPullRequest is refused with the GitHub host's own error from the stand-in GitHub, FakeGitHost.secondaryLimit {status:403, retryAfterSec:3600, method:\"POST\"}, which gives code provider_rate_limit. The daemon log shows: `kept work's pull request not opened ... POST /repos/alice/kite/pulls -> 403: You have exceeded a secondary rate limit`. The session log shows: \"You started the session with a budget of CHF 5.00.\" / \"GitHub still did not answer: the pull request of \"Write the offline note in offline.md\" opens at your next Start once it does.\" / \"Session over.\" The session page summary and the Overview Last result show the same \"GitHub still did not answer: ...\" sentence. The Tasks row still reads \"Accepted · pull request opens once GitHub answers\". In a second variant every API call is at the limit (secondary 403 with Retry-After on both reads and changes). There the same log has \"GitHub status not read: GitHub's limit on reads is reached until 7 December 09:30; the last good read is from just now.\" right above \"GitHub still did not answer: the pull request of ... opens at your next Start once it does.\", two lines that contradict each other. Both scratch files were deleted. On base the stand-in has no secondaryLimit, and the reader code and words are unchanged, so this is a reader the fix-up missed, not a regression. The report's paths_swept lists the GitHub-wait readers as fixed in 597b025f, but that commit leaves this path as it was.",
      "expected": "When GitHub's limit refuses a waiting pull request at a Start, the session log line, the session summary, the Last result and the Tasks row say it is GitHub's limit and when it lifts, in the person's zone. For example: \"GitHub's limit on changes is reached until 7 December 09:30, so the pull request of \"X\" did not open: it opens at your next Start.\" On a read refused there (listPullRequests), the words say reads. They never say \"GitHub still did not answer\" or \"once GitHub answers\". This needs a failing-first case in apps/ui/test/real-daemon-github-limit.test.ts or real-daemon-github-waits.test.ts, driven by the stand-in GitHub's secondaryLimit."
     }
    ],
@@ -334,7 +334,7 @@
     {
      "file": "apps/ui/test/real-daemon-github-limit.test.ts",
      "on_head": "pass (3/3)",
-     "on_base": "3/3 fail for the right reason: Close says \"GitHub did not answer, so #3 was not closed\"; take-over Try again says \"The docs pull request still could not...\"; the Merge row stays \"Accepted \u00b7 merges once GitHub answers\" with detail \"GitHub did not answer about #3\" (eventually, at least 30 s)."
+     "on_base": "3/3 fail for the right reason: Close says \"GitHub did not answer, so #3 was not closed\"; take-over Try again says \"The docs pull request still could not...\"; the Merge row stays \"Accepted · merges once GitHub answers\" with detail \"GitHub did not answer about #3\" (eventually, at least 30 s)."
     },
     {
      "file": "packages/capabilities/test/github.test.ts",
@@ -373,28 +373,28 @@
     }
    ],
    "paths_checked": [
-    "Overview pull request listing (daemon/pull-requests.ts) \u2192 \"GitHub's limit on reads is reached until <day time>, so the pull requests are not listed. Try again then.\" errorKind is unreachable, so no Connect GitHub is shown (SummaryTab shows it only for no_token or refused).",
-    "Close on a cancelled task's PR (pull-requests.ts + pull-request-close-words closeLimitedSentence) \u2192 \"GitHub's limit on changes is reached until <t>, so #N was not closed. Try again then.\" / \"... for a few minutes ... Try again in a few minutes.\"",
-    "Open this version (pull-requests.ts ~881) \u2192 \"GitHub's limit on reads is reached until <t>, so its version was not opened. Try again then.\"",
-    "Take this work out, PR read (loop/take-out.ts) \u2192 \"GitHub's limit on reads is reached ..., so nothing was taken out. ...\"",
-    "Take this work out, git take-out \u2192 \"GitHub's limit on changes is reached until <t>, so \"X\" was not taken out. Try again then.\"",
-    "Take this work out, PR open \u2192 \"GitHub's limit on changes is reached until <t>, so the pull request that takes \"X\" out did not open: open <branch> on GitHub.\"",
-    "Take-over Try again / docs scaffold (take-over-retry.ts retryLimitedSentence, session/intake.ts cause) \u2192 \"GitHub's limit on changes is reached ..., so the docs pull request still could not be opened. ...\"",
-    "Merge (loop/merge.ts mergeLimitedSentence; record last_outcome rate_limited) \u2192 session line \"GitHub's limit on changes is reached until <t>, so #N is not merged yet: Forerunner tries the merge again.\"; Tasks row \"Accepted \u00b7 merges once GitHub's limit lifts\"; event-lines \"GitHub's limit on changes held up pull request #N: Forerunner tries the merge again.\"; after a day \"GitHub's limit has held #N for a day: look at it on GitHub, then merge it.\"",
-    "Session result (session/result.ts limitedPrs) \u2192 \"N reviewed pull request(s) merge(s) once GitHub's limit lifts; Forerunner tries again.\"",
-    "Repository create (loop/repo-create-words createRefusedSentence) \u2192 \"GitHub's limit on changes is reached ..., so <owner/name> was not created. ...\", never the token or Administration sentence",
-    "Status issue write (loop/status-board + status-board-words statusWaitsForGitHubSentence) \u2192 \"Status on GitHub: not written yet; GitHub's limit on changes is reached until <t>, then it is written.\"",
-    "Status issue read at a Start (status-board readBoard + statusNotReadLine) \u2192 \"GitHub status not read: GitHub's limit on reads is reached until <t>; the last good read is from ...\"",
-    "On GitHub block (daemon/github-feed.ts unreadLineOf) \u2192 \"GitHub cannot be read right now (since <time>).\" True, but it does not name the limit (non-blocking)",
-    "Chat files_list (conversation/read-tools.ts) \u2192 \"Whether its pull requests are merged is not known: GitHub's limit on reads is reached until <t>.\"",
-    "Executor error in a run (session/runner.ts ~3902-3933) \u2192 summary \"GitHub's limit on <reads|changes> is reached until <t>, so this run stopped.\" (task failed; non-blocking)",
-    "Work together check, take-over facts, together join, take-over Undo (sources/repository-use.ts limitedRead) \u2192 \"GitHub's limit on reads is reached ..., so the project/repository cannot be checked. ...\" (the Undo form has no final period)",
-    "refuseWithoutPush / accessHold (repositoryAccessOf gives unknown) \u2192 no sentence, nothing false",
-    "Status pin under a GraphQL 403 \u2192 forbidden, with no pin claim",
-    "Skills panel sources (skills/find-words re-export githubLimitWords) \u2192 \"GitHub's limit on reads is reached until <t>\"",
-    "Waiting pull request at a Start (pr-executor openWaitingPullRequest \u2192 runner GITHUB_WAIT_EVENT prStillWaitsLine / result prStillWaitsResultLine / PR_WAITS_LABEL) \u2192 still \"GitHub still did not answer: the pull request of \"X\" opens at your next Start once it does.\" and \"Accepted \u00b7 pull request opens once GitHub answers\" (BLOCKING, reproduced)",
-    "GITHUB_WAIT at task begin, session-list \"could not begin: GitHub did not answer\", start-blocked \u2192 never receive provider_rate_limit (githubDidNotAnswer excludes it); the task fails instead, with the run summary above",
-    "Bench stand-in (scripts/bench/githost-server.ts githost-limit.json) \u2192 sets FakeGitHost.secondaryLimit from the file and clears it when the file is removed; bench tooling only"
+    "Overview pull request listing (daemon/pull-requests.ts) → \"GitHub's limit on reads is reached until <day time>, so the pull requests are not listed. Try again then.\" errorKind is unreachable, so no Connect GitHub is shown (SummaryTab shows it only for no_token or refused).",
+    "Close on a cancelled task's PR (pull-requests.ts + pull-request-close-words closeLimitedSentence) → \"GitHub's limit on changes is reached until <t>, so #N was not closed. Try again then.\" / \"... for a few minutes ... Try again in a few minutes.\"",
+    "Open this version (pull-requests.ts ~881) → \"GitHub's limit on reads is reached until <t>, so its version was not opened. Try again then.\"",
+    "Take this work out, PR read (loop/take-out.ts) → \"GitHub's limit on reads is reached ..., so nothing was taken out. ...\"",
+    "Take this work out, git take-out → \"GitHub's limit on changes is reached until <t>, so \"X\" was not taken out. Try again then.\"",
+    "Take this work out, PR open → \"GitHub's limit on changes is reached until <t>, so the pull request that takes \"X\" out did not open: open <branch> on GitHub.\"",
+    "Take-over Try again / docs scaffold (take-over-retry.ts retryLimitedSentence, session/intake.ts cause) → \"GitHub's limit on changes is reached ..., so the docs pull request still could not be opened. ...\"",
+    "Merge (loop/merge.ts mergeLimitedSentence; record last_outcome rate_limited) → session line \"GitHub's limit on changes is reached until <t>, so #N is not merged yet: Forerunner tries the merge again.\"; Tasks row \"Accepted · merges once GitHub's limit lifts\"; event-lines \"GitHub's limit on changes held up pull request #N: Forerunner tries the merge again.\"; after a day \"GitHub's limit has held #N for a day: look at it on GitHub, then merge it.\"",
+    "Session result (session/result.ts limitedPrs) → \"N reviewed pull request(s) merge(s) once GitHub's limit lifts; Forerunner tries again.\"",
+    "Repository create (loop/repo-create-words createRefusedSentence) → \"GitHub's limit on changes is reached ..., so <owner/name> was not created. ...\", never the token or Administration sentence",
+    "Status issue write (loop/status-board + status-board-words statusWaitsForGitHubSentence) → \"Status on GitHub: not written yet; GitHub's limit on changes is reached until <t>, then it is written.\"",
+    "Status issue read at a Start (status-board readBoard + statusNotReadLine) → \"GitHub status not read: GitHub's limit on reads is reached until <t>; the last good read is from ...\"",
+    "On GitHub block (daemon/github-feed.ts unreadLineOf) → \"GitHub cannot be read right now (since <time>).\" True, but it does not name the limit (non-blocking)",
+    "Chat files_list (conversation/read-tools.ts) → \"Whether its pull requests are merged is not known: GitHub's limit on reads is reached until <t>.\"",
+    "Executor error in a run (session/runner.ts ~3902-3933) → summary \"GitHub's limit on <reads|changes> is reached until <t>, so this run stopped.\" (task failed; non-blocking)",
+    "Work together check, take-over facts, together join, take-over Undo (sources/repository-use.ts limitedRead) → \"GitHub's limit on reads is reached ..., so the project/repository cannot be checked. ...\" (the Undo form has no final period)",
+    "refuseWithoutPush / accessHold (repositoryAccessOf gives unknown) → no sentence, nothing false",
+    "Status pin under a GraphQL 403 → forbidden, with no pin claim",
+    "Skills panel sources (skills/find-words re-export githubLimitWords) → \"GitHub's limit on reads is reached until <t>\"",
+    "Waiting pull request at a Start (pr-executor openWaitingPullRequest → runner GITHUB_WAIT_EVENT prStillWaitsLine / result prStillWaitsResultLine / PR_WAITS_LABEL) → still \"GitHub still did not answer: the pull request of \"X\" opens at your next Start once it does.\" and \"Accepted · pull request opens once GitHub answers\" (BLOCKING, reproduced)",
+    "GITHUB_WAIT at task begin, session-list \"could not begin: GitHub did not answer\", start-blocked → never receive provider_rate_limit (githubDidNotAnswer excludes it); the task fails instead, with the run summary above",
+    "Bench stand-in (scripts/bench/githost-server.ts githost-limit.json) → sets FakeGitHost.secondaryLimit from the file and clears it when the file is removed; bench tooling only"
    ],
    "notes": "Verdict fix-needed because one reader still tells the person something false under GitHub's rate limit. When a Start opens a pull request that was kept waiting for GitHub, and GitHub's limit refuses it, the session log, the session page summary and the Overview Last result say \"GitHub still did not answer: ...\" and the Tasks row says \"... once GitHub answers\". I reproduced this at the UI client boundary against the composed real daemon, with the GitHub host's own provider_rate_limit error made by the stand-in GitHub's secondaryLimit (a 403 with Retry-After). When every call is limited, the same log puts the new limit words for the status read directly above \"GitHub still did not answer\". Every reader the fix-up did change says GitHub's limit on reads or changes correctly and the lift time in the person's zone. Its tests fail on base for the right reasons, pass on head, and assert words built by the daemon, not by the stand-in. The touched readers' suites pass on head: 29 runtime files with 554 tests, and 5 real-daemon files with 141 tests. No bench was started. I made no edits to any branch. The scratch tests were deleted, and both worktrees (/tmp/frbench/r1lens-head and /tmp/frbench/r1lens-base) were removed with `git worktree remove --force`. Only their install logs remain at /tmp/frbench/r1lens-head-install.log and /tmp/frbench/r1lens-base-install.log."
   },
@@ -403,21 +403,21 @@
    "verdict": "fix-needed",
    "blocking": [
     {
-     "issue": "R3 regression. A run paused at its budget now has two different figures on one line. The figure column shows the line's share of the running total. The line's text still quotes the run's own spend rounded on its own. 'Tasks in this session' says a third thing that matches the text, not the column. On base all three agreed. costQuoteOf replaces the figure only in task.finished text ending ' (CHF x).' and in critic.review text ending ', CHF x.'. The budget-pause sentence 'paused before its budget of CHF b ran out: it spent CHF y and listed n things left to do.' (budget-pause.ts:520) is not covered. Neither is the hard stop 'The run stopped at CHF b: it spent CHF y, \u2026' (budget-pause.ts:529). So the column and the text disagree as soon as the earlier lines leave the rounded running total on a half centime. The doc comment on costQuoteOf promises 'a line never says two figures', and that is false here.",
-     "evidence": "Real daemon, stand-in role player (composeWithRolePlayer). FORERUNNER_BENCH_LONG='Write the guide' (task budget 45000 \u00b5USD), FORERUNNER_BENCH_USAGE='Alpha:9760', FORERUNNER_BENCH_CRITIC_USAGE='Alpha:4375'. 'Alpha page' is high priority and runs first; then the guide pauses at its budget. The page's own shownFigures over GET /sessions/:id/events gives, with Details off and on alike:\n  CHF 0.03 | The coder finished \"Alpha page\" (CHF 0.03).   (own 28768 \u00b5CHF)\n  CHF 0.02 | Critic review \u2026 / The critic accepted \"Alpha page\".   (own 18732)\n  CHF 0.02 | \"Write the guide\" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2 things left to do.   (own 25243)\n  header Spent CHF 0.07 (72743 \u00b5CHF); the lines add to 7 centimes.\n  GET /sessions/:id/tasks: \"Write the guide\" spentWords = \"CHF 0.03\" (25243 \u00b5CHF); its only line's column says CHF 0.02.\nSessionPage.tsx renders figures.get(e.id).text as the line text and figures.get(e.id).words as the right-hand column. On base, the column was <Money value={shownCost(e)}> = formatMoney(25243 \u00b5CHF) = CHF 0.03, which matched the text and the task row. The probe is kept at /tmp/frbench/rv2le-logs/zz-rv2le-r3.probe.ts.txt and its output at /tmp/frbench/rv2le-logs/r3out.txt.",
+     "issue": "R3 regression. A run paused at its budget now has two different figures on one line. The figure column shows the line's share of the running total. The line's text still quotes the run's own spend rounded on its own. 'Tasks in this session' says a third thing that matches the text, not the column. On base all three agreed. costQuoteOf replaces the figure only in task.finished text ending ' (CHF x).' and in critic.review text ending ', CHF x.'. The budget-pause sentence 'paused before its budget of CHF b ran out: it spent CHF y and listed n things left to do.' (budget-pause.ts:520) is not covered. Neither is the hard stop 'The run stopped at CHF b: it spent CHF y, …' (budget-pause.ts:529). So the column and the text disagree as soon as the earlier lines leave the rounded running total on a half centime. The doc comment on costQuoteOf promises 'a line never says two figures', and that is false here.",
+     "evidence": "Real daemon, stand-in role player (composeWithRolePlayer). FORERUNNER_BENCH_LONG='Write the guide' (task budget 45000 µUSD), FORERUNNER_BENCH_USAGE='Alpha:9760', FORERUNNER_BENCH_CRITIC_USAGE='Alpha:4375'. 'Alpha page' is high priority and runs first; then the guide pauses at its budget. The page's own shownFigures over GET /sessions/:id/events gives, with Details off and on alike:\n  CHF 0.03 | The coder finished \"Alpha page\" (CHF 0.03).   (own 28768 µCHF)\n  CHF 0.02 | Critic review … / The critic accepted \"Alpha page\".   (own 18732)\n  CHF 0.02 | \"Write the guide\" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2 things left to do.   (own 25243)\n  header Spent CHF 0.07 (72743 µCHF); the lines add to 7 centimes.\n  GET /sessions/:id/tasks: \"Write the guide\" spentWords = \"CHF 0.03\" (25243 µCHF); its only line's column says CHF 0.02.\nSessionPage.tsx renders figures.get(e.id).text as the line text and figures.get(e.id).words as the right-hand column. On base, the column was <Money value={shownCost(e)}> = formatMoney(25243 µCHF) = CHF 0.03, which matched the text and the task row. The probe is kept at /tmp/frbench/rv2le-logs/zz-rv2le-r3.probe.ts.txt and its output at /tmp/frbench/rv2le-logs/r3out.txt.",
      "expected": "On every line that carries a cost, the text quotes the figure the column shows. costQuoteOf (or its equivalent) must also return the quoted figure for the budget-pause and hard-stop sentences of task.finished ('it spent CHF y'), so shownFigures rewrites it to the line's share. A real-daemon case is needed: a priced task first, then a budget pause whose share differs from its own rounding. It must assert that the column and the 'it spent' figure are the same. It must also say how 'Tasks in this session' relates to the log for that task. Either it shows the same shares, or the page does not show a task row and that task's only line with different figures for one run.",
      "where": "packages/runtime/src/daemon/event-audience.ts costQuoteOf (lines ~255-270); packages/runtime/src/session/budget-pause.ts:520/529; apps/ui/src/pages/SessionPage.tsx shownFigures (~129-160) and the session-tasks section (~670-710)"
     },
     {
      "issue": "R2: the decision-record day comes from the file's mtime, which is a last-edit field. Chat recall tells the model, and through it the person, that a decision was made on the day the file was last touched (or cloned, or copied). The day the record's name and its Date line give is not used. The fixer listed this under new_problems and did not fix it. It reads the same on base and on head.",
-     "evidence": "Scratch case in packages/runtime/test/chat-recall.test.ts on head, removed afterwards. docs/decisions/2026-10-23-use-inter-for-the-body-text.md contains '# Use Inter for the body text\\n\\nDate: 2026-10-23'. Its mtime was set to 2026-11-09T10:15Z. Running recall {words:'Inter body text', kinds:['decisions']} and then recall_open r1, the model received: 'r1 [decision, Mon 9 Nov, Quote Page, strong] Use Inter for the body text: \u2026' and 'Decided on Mon 9 Nov 11:15.' The record says it was decided on 23 Oct. The day moves whenever the file is edited, checked out or copied.",
-     "expected": "A decision record's day comes from its name (YYYY-MM-DD-\u2026, which the app writes itself from the Today date) or from its 'Date:' line. With neither, recall says no day for it, never the mtime. The sort order follows the same day.",
-     "where": "packages/runtime/src/daemon/decision-views.ts decisionRecords (line 143: updatedAt = statSync(file).mtimeMs) and line 106 (createdAt: record.updatedAt); read by recall.ts decisionHits (the '[decision, <day>' label and the 'Decided \u2026 on <timeWords(createdAt)>' line)"
+     "evidence": "Scratch case in packages/runtime/test/chat-recall.test.ts on head, removed afterwards. docs/decisions/2026-10-23-use-inter-for-the-body-text.md contains '# Use Inter for the body text\\n\\nDate: 2026-10-23'. Its mtime was set to 2026-11-09T10:15Z. Running recall {words:'Inter body text', kinds:['decisions']} and then recall_open r1, the model received: 'r1 [decision, Mon 9 Nov, Quote Page, strong] Use Inter for the body text: …' and 'Decided on Mon 9 Nov 11:15.' The record says it was decided on 23 Oct. The day moves whenever the file is edited, checked out or copied.",
+     "expected": "A decision record's day comes from its name (YYYY-MM-DD-…, which the app writes itself from the Today date) or from its 'Date:' line. With neither, recall says no day for it, never the mtime. The sort order follows the same day.",
+     "where": "packages/runtime/src/daemon/decision-views.ts decisionRecords (line 143: updatedAt = statSync(file).mtimeMs) and line 106 (createdAt: record.updatedAt); read by recall.ts decisionHits (the '[decision, <day>' label and the 'Decided … on <timeWords(createdAt)>' line)"
     }
    ],
    "non_blocking": [
-    "R3, the rest is clean at the person's precision. The A probe was one session: Alpha accepted; Beta could not do the work, then succeeded on its retry; Gamma was sent back by the critic, then accepted. Details off and Details on each added up to the header (50 centimes = Spent CHF 0.50). Each task's lines added up to its 'Tasks in this session' row (10/17/23). The B probe (budget pause, then Continue) added up on both sessions' pages: B1 3 = 3, B2 2 = 2. The session.ended line ('\u2026 CHF 0.50.') and the Spent bar read the same total.",
-    "R3, wider point: 'Tasks in this session' rounds each task on its own (session-list.ts sessionTasksView, moneyWords(formatChf(spent.chfMicro))). The log now shows shares of the running total. So the per-task row and the sum of that task's lines can differ by a centime even without a pause. The task rows also need not add up to the Spent header: three tasks of 15000 \u00b5CHF read CHF 0.02 x3 against CHF 0.05. This was partly true on base too, because lines were rounded on their own. Worth one rule for both.",
+    "R3, the rest is clean at the person's precision. The A probe was one session: Alpha accepted; Beta could not do the work, then succeeded on its retry; Gamma was sent back by the critic, then accepted. Details off and Details on each added up to the header (50 centimes = Spent CHF 0.50). Each task's lines added up to its 'Tasks in this session' row (10/17/23). The B probe (budget pause, then Continue) added up on both sessions' pages: B1 3 = 3, B2 2 = 2. The session.ended line ('… CHF 0.50.') and the Spent bar read the same total.",
+    "R3, wider point: 'Tasks in this session' rounds each task on its own (session-list.ts sessionTasksView, moneyWords(formatChf(spent.chfMicro))). The log now shows shares of the running total. So the per-task row and the sum of that task's lines can differ by a centime even without a pause. The task rows also need not add up to the Spent header: three tasks of 15000 µCHF read CHF 0.02 x3 against CHF 0.05. This was partly true on base too, because lines were rounded on their own. Worth one rule for both.",
     "R3: the session review lines ('planned tasks cost CHF 0.50 against an estimate of CHF 0.17') round each figure on its own. The fixer already noted this. These lines carry no figure column, so they do not change the Details sum.",
     "R2: the plan-answer decision is dated r.answered_at ?? r.updated_at (decision-views.ts:89). Only rows with no answered_at fall back to the last edit; I did not reproduce such a row.",
     "R2: recovery.ts elsewhereOf computes 'last seen' as max(device.last_seen, session.updated_at). The fixer declared it not_done (it needs a design change). I did not reproduce it.",
@@ -432,12 +432,12 @@
     {
      "file": "apps/ui/test/real-daemon-chat-truth.test.ts (N2 recall after rename, N3 merged task day, N4 Docker card cancel)",
      "on_head": "pass",
-     "on_base": "fail for the right reason: '[task, Wed 11 Nov\u2026]' where Tue 27 Oct was expected; 'status: merged; merged 11 Nov' where 4 Nov was expected; 'status: cancelled' with no day"
+     "on_base": "fail for the right reason: '[task, Wed 11 Nov…]' where Tue 27 Oct was expected; 'status: merged; merged 11 Nov' where 4 Nov was expected; 'status: cancelled' with no day"
     },
     {
      "file": "packages/runtime/test/chat-recall.test.ts (N2 unit)",
      "on_head": "pass",
-     "on_base": "fail for the right reason: '[task, Mon 9 Nov\u2026]' where 'day not recorded' was expected"
+     "on_base": "fail for the right reason: '[task, Mon 9 Nov…]' where 'day not recorded' was expected"
     },
     {
      "file": "packages/state/test/merge-merged-at.test.ts (N3)",
@@ -482,7 +482,7 @@
     {
      "file": "scratch R3 probe (real daemon + shownFigures; cases A could-not-do/send-back, B pause+Continue, C priced task then pause); removed",
      "on_head": "A pass, B pass (only my over-strict check fired on the budget figure), C reproduces the blocking two-figures line",
-     "on_base": "not run; base behaviour is read from base SessionPage.tsx, where the column is <Money value={shownCost(e)}> on its own, i.e. CHF 0.03 for 25243 \u00b5CHF"
+     "on_base": "not run; base behaviour is read from base SessionPage.tsx, where the column is <Money value={shownCost(e)}> on its own, i.e. CHF 0.03 for 25243 µCHF"
     }
    ],
    "paths_checked": [
@@ -507,9 +507,307 @@
     "Setup page session budget default -> /me sessionCapDefault <- DEFAULT_SESSION_CAP_CHF at the daemon's rate (server.ts); fake daemon imports the same constant",
     "Start check / Settings session default -> defaultSessionCapUsdMicro(DEFAULT_SESSION_CAP_CHF) via compose.ts sessionCapNow"
    ],
-   "notes": "Stand-in only: composeWithRolePlayer with the bench role player and the stand-in GitHub. No real model, no real GitHub, no secrets read, no bench daemon started. Every test run, tsc and suite ran under flock /tmp/frbench/heavy.lock. I worked in detached worktrees at /tmp/frbench/rv2le-head (4a7fd79a) and /tmp/frbench/rv2le-base (6b0ed08d, with head's test files copied in); both are now removed with git worktree remove --force. The scratch R3 probe and the decision-record case were deleted from the worktrees before removal. A copy of the probe stays at /tmp/frbench/rv2le-logs/zz-rv2le-r3.probe.ts.txt and its output at /tmp/frbench/rv2le-logs/r3out.txt, with the earlier run in r3probe.log. All other logs are under /tmp/frbench/rv2le-logs/ (head-ui-full.log: 155 files, 2294 tests passed). No branch was touched, nothing was pushed, and the main checkout was not touched. On base, N2\u2013N6 and the R2 sweep fail for the stated reasons. Only the real-daemon log-money case fails on base just from construction; session.test.tsx is the true failing-first case for N5. Two blockers. (1) A new R3 disagreement on a budget-pause line: the column says CHF 0.02, the text says 'it spent CHF 0.03', and Tasks in this session says CHF 0.03. On base all three read CHF 0.03. (2) The R2 decision-record day comes from the file mtime and reaches the model as 'Decided on <mtime day>'."
+   "notes": "Stand-in only: composeWithRolePlayer with the bench role player and the stand-in GitHub. No real model, no real GitHub, no secrets read, no bench daemon started. Every test run, tsc and suite ran under flock /tmp/frbench/heavy.lock. I worked in detached worktrees at /tmp/frbench/rv2le-head (4a7fd79a) and /tmp/frbench/rv2le-base (6b0ed08d, with head's test files copied in); both are now removed with git worktree remove --force. The scratch R3 probe and the decision-record case were deleted from the worktrees before removal. A copy of the probe stays at /tmp/frbench/rv2le-logs/zz-rv2le-r3.probe.ts.txt and its output at /tmp/frbench/rv2le-logs/r3out.txt, with the earlier run in r3probe.log. All other logs are under /tmp/frbench/rv2le-logs/ (head-ui-full.log: 155 files, 2294 tests passed). No branch was touched, nothing was pushed, and the main checkout was not touched. On base, N2–N6 and the R2 sweep fail for the stated reasons. Only the real-daemon log-money case fails on base just from construction; session.test.tsx is the true failing-first case for N5. Two blockers. (1) A new R3 disagreement on a budget-pause line: the column says CHF 0.02, the text says 'it spent CHF 0.03', and Tasks in this session says CHF 0.03. On base all three read CHF 0.03. (2) The R2 decision-record day comes from the file mtime and reaches the model as 'Decided on <mtime day>'."
   }
  ],
- "fix3": null,
- "recheck": null
+ "fix3": {
+  "branch": "fixup3-live-early (fix/live-early points to the same commit; set with git branch -f fix/live-early HEAD)",
+  "head_sha": "1d38e50f061fbb3e49ed03a43fbd5b605bdc1e08",
+  "commits": [
+   {
+    "sha": "366fccefe5c9172f9d938055629df6a3a7819bef",
+    "subject": "github wait: kept work's pull request under GitHub's limit says the limit and when it lifts (W8j-stf-sourcewords)"
+   },
+   {
+    "sha": "ba28fa410ed8fa942b57642d8fb440f23bd42fd6",
+    "subject": "session log: a paused run's line and Tasks in this session say the figure beside the line (W8j-lce-retrylogcost)"
+   },
+   {
+    "sha": "1d38e50f061fbb3e49ed03a43fbd5b605bdc1e08",
+    "subject": "decisions: a decision record is dated by the day it names, never its file's time (R2)"
+   }
+  ],
+  "fixed": [
+   {
+    "problem": "R1: work kept on this computer while GitHub did not answer opens its pull request at the next Start or accept. When GitHub's rate limit turned that open away (or the read before it), every reader said GitHub had not answered, while it had answered with its limit. The session log said 'GitHub still did not answer: the pull request of \"X\" opens at your next Start once it does.' The Tasks row said 'Accepted · pull request opens once GitHub answers'. Next, the header, the Last result, the Start dialog and the Sessions row said the same. Cause: PRExecutor.openWaitingPullRequest caught every error and answered `waits` with no cause.",
+    "rule": "A waiting pull request turned away by GitHub's rate limit names the limit and when it lifts, on every reader, never 'did not answer'.",
+    "failing_test_before": "apps/ui/test/real-daemon-github-limit.test.ts 'live-early fixup 3: GitHub's rate limit on the Start that opens a waiting pull request': the stand-in's secondary limit on POST /pulls, then on every request, with a restart in between. On 6b0ed08d and on 4a7fd79a the log says 'GitHub still did not answer: the pull request of \"Write kite/offline.txt for the days offline\" opens at your next Start once it does.' with no limit line. apps/ui/test/kept-limit-w8j.test.tsx fails 3 of 3 on both commits: the Start dialog says 'Nothing can run: no task is ready.' (no start-session-plan), Next is missing, and the header reads 'Done: all 3 tasks.' instead of 'Done: all 3 tasks. 1 pull request opens later; the Overview says when.'",
+    "how": "`waits` now carries `limit` (githubLimitOf). openOrKeepWaiting words it in the owner's zone at that moment for:\n- the log line (prLimitLine: 'GitHub's limit on changes is reached until <day time>, so the pull request of \"X\" did not open: it opens at your next Start once the limit lifts.'; 'reads' when the read was refused);\n- the result (prLimitResultLines);\n- the task's reason (prLimitReason).\nEvery reader of the reason goes through keptForPullRequest:\n- the row (PR_LIMIT_LABEL 'Accepted · pull request opens once GitHub's limit lifts', prLimitDetail, prLimitThereDetail);\n- Next (prLimitNext, prLimitThereNext);\n- the header (opensAfterLimit, counted with the other unopened pull requests);\n- the start check (pullRequestsWaiting[].lifts) and the Start dialog ('if GitHub takes it (GitHub's limit on changes lifts at ...)');\n- the Sessions row's gist;\n- the review-pending sweeps.\nThe fake daemon's start check reads it the same way. A later Start that finds GitHub silent puts the reason back to PR_WAITS_REASON. Docs: runtime.md, capabilities.md, user-guide.md.",
+    "check_in_the_app": "On the bench, keep work while the stand-in GitHub is down, then create githost-limit.json and press Start. The session log says GitHub's limit on changes is reached until <time> and the pull request opens at your next Start once the limit lifts. The Tasks row reads 'Accepted · pull request opens once GitHub's limit lifts'. Next and the Start dialog name the time the limit lifts. The header says '1 pull request opens later; the Overview says when.'"
+   },
+   {
+    "problem": "R3: after a priced task, a run paused at its budget read '\"Write the guide\" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2 things left to do.' with CHF 0.02 beside it in the log's figure column. 'Tasks in this session' said CHF 0.03 for it, so the tasks added up to CHF 0.08 against the session's CHF 0.07. Cause: fixup2's N5 made each line's figure its share of the session's rounded total. costQuoteOf only knew lines that end with their figure, so the paused or stopped sentence ('it spent', 'this run spent', 'after spending') had no quote and kept its own figure.",
+    "rule": "A line's spend in its text is the figure beside it in the log, and each task's figure in 'Tasks in this session' is the sum of its lines' figures, so they add up to the session's spend.",
+    "failing_test_before": "apps/ui/test/real-daemon-session-log-money.test.ts 'a run paused at its budget after a priced task says the figure beside its line, and ...' is a real run: the Alpha page priced, then the guide paused at CHF 0.045. On 4a7fd79a the column says 'CHF 0.02' beside '\"Write the guide\" paused ... it spent CHF 0.03'. apps/ui/test/session.test.tsx 'fixup3 live-early' fails on 4a7fd79a: the screen shows 'it spent CHF 0.03' beside CHF 0.02. Neither test can run on 6b0ed08d (TypeError: shownFigures / costQuoteOf is not a function). The shared figures this line contradicts came after 6b0ed08d, in fixup2 (bbe60cbf, 597b025f), so R3 is a regression of fixup2's N5, and 4a7fd79a is the first commit where the fault exists. packages/runtime/test/pause-line-quote.test.ts fails 5 of 6 on 6b0ed08d with an empty quote (expected '' to match /^(?:less than )?CHF .../).",
+    "how": "costQuoteOf finds a paused or stopped run's spend figure by its words: the last 'it spent', 'this run spent' or 'after spending' match, found by words rather than value because the sentence was written at the run's day's rate. It returns the figure with where it starts. Every quote now carries costQuoteAt (api-types, views, event-audience, the fake daemon). SessionPage replaces the quote at costQuoteAt, so the room kept for the review keeps its own figure when it reads the same. 'Tasks in this session' adds each task's line figures in the person's view (taskFigures) when those lines hold all the task spent in the session. Otherwise it uses the daemon's figure (a run in flight, a log read in part). Docs: apps.md, runtime.md, user-guide.md.",
+    "check_in_the_app": "Run a priced task, then a task with a small budget so it pauses at the budget. On the session page, the paused line's 'it spent CHF x' equals the CHF figure beside that line. The task's amount in 'Tasks in this session' equals the figures beside its lines added up, and the tasks with the untasked lines add up to the session's spend in the header. The 'CHF y is kept for its review' figure is unchanged."
+   },
+   {
+    "problem": "R2: a decision record was dated by its file's modification time, which a clone, a pull or an edit sets. GET /projects/:id/decisions listed records by file time and gave ISO file times as createdAt. The Overview and Docs listed them in that order. Recall labelled the hosting record of 21 Oct 'Tue 10 Nov' and sorted it before older answers. recall_open gave a day and a time. The documents hit for a docs/decisions file read '[document, Tue 10 Nov'.",
+    "rule": "A decision record's day comes from its name (YYYY-MM-DD prefix) or else its 'Date:' line, never the file's time. With neither, it has no day: recall says 'day not recorded' and the list puts it last. The sort follows that day.",
+    "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts 'POST /chat: a decision record is dated by the day it names (file name, else Date line; else none), never its file's time, in recall, recall_open, the documents and the Overview's order'. Three records: 2026-10-21-hosting.md (file time 10 Nov), 0002-quotes-file.md with 'Date: 2026-10-28' (file time 9 Nov), and 0003-colours.md with no date (file time 11 Nov 08:30). On 6b0ed08d and on 4a7fd79a:\n- GET decisions returns the file-time order (colours, hosting, quotes) with ISO file times as createdAt;\n- recall labels r1 'Wed 11 Nov' Colours, r2 'Tue 10 Nov' Hosting and r3 'Mon 9 Nov' Quotes, ahead of the older answers;\n- the documents hit reads '[document, Tue 10 Nov';\n- the opens carry a time.\npackages/runtime/test/decision-record-day.test.ts fails on 6b0ed08d because the export does not exist.",
+    "how": "decision-views.ts decisionRecordDay(name, head) reads the named day: the file-name prefix, else a 'Date:' line (also as a list item or in bold), and only a real calendar day. decisionRecords reads up to 500 names, keeps the 20 newest by that day (undated last), and sets createdAt to 'YYYY-MM-DD' or ''. recall.ts decisionHits dates a record at noon of its day in the person's zone. The open says 'Decided on Wed 21 Oct.' with no time. An undated record is flagged undated: its label says 'day not recorded' and its open says 'The day it was decided is not recorded: the record names none.' documentHits dates docs/decisions chunks the same way through decisionRecordDayOf. api-types documents createdAt. The UI fixture record carries '2026-10-17'. Docs: runtime.md, apps.md.",
+    "check_in_the_app": "In a project's docs folder, write docs/decisions/2026-10-21-hosting.md, a 0002 record with 'Date: 2026-10-28', and a 0003 record with no date, then touch all three so their file times are today. The Overview's decisions and the Docs tab list 0002, then hosting, then 0003 last. Ask the chat 'what did we decide about hosting?': it says Wed 21 Oct, and the open says 'Decided on Wed 21 Oct.' with no time. The undated record says the day is not recorded."
+   }
+  ],
+  "paths_swept": [
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/capabilities/src/githost/pr-executor.ts openWaitingPullRequest",
+    "outcome": "fixed: `waits` carries `limit` (real-daemon-github-limit 'live-early fixup 3')"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/session/runner.ts openOrKeepWaiting (session log line, task reason)",
+    "outcome": "fixed: prLimitLine / prLimitReason (real-daemon-github-limit 'live-early fixup 3')"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/session/result.ts Last result lines",
+    "outcome": "fixed: prLimitResultLines (real-daemon case)"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/daemon/task-words.ts Tasks row label and detail",
+    "outcome": "fixed: PR_LIMIT_LABEL, prLimitDetail, prLimitThereDetail (real-daemon case)"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/daemon/project-status.ts Next and the header count",
+    "outcome": "fixed: prLimitNext and opensAfterLimit (kept-limit-w8j.test.tsx; real-daemon case)"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/session/start-check.ts plus apps/ui StartSessionDialog",
+    "outcome": "fixed: pullRequestsWaiting[].lifts and the dialog sentence (kept-limit-w8j.test.tsx)"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/daemon/session-list.ts Sessions row gist",
+    "outcome": "fixed (real-daemon case)"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "packages/runtime/src/session/review-pending.ts kept-work sweeps",
+    "outcome": "fixed: read through keptForPullRequest"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "apps/ui/test/fake-daemon.ts start check",
+    "outcome": "fixed in the same commit"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "apps/ui run-indicator keptWorkGoneNow (other computer or gone cases)",
+    "outcome": "not fixed: it does not rewrite prStillWaitsLine or prLimitLine for those cases; pre-existing, listed in new_problems"
+   },
+   {
+    "rule": "R1 waiting PR under GitHub's limit",
+    "reader": "On GitHub block unreadLineOf; status-board-words.ts:836-837",
+    "outcome": "not a reader of this reason: they word GitHub reads, not a kept pull request's wait; their 'when GitHub answers' wording is listed in new_problems"
+   },
+   {
+    "rule": "R3 a line's spend equals its figure",
+    "reader": "packages/runtime/src/daemon/event-audience.ts costQuoteOf (paused or stopped sentences)",
+    "outcome": "fixed (pause-line-quote.test.ts)"
+   },
+   {
+    "rule": "R3 a line's spend equals its figure",
+    "reader": "packages/runtime/src/daemon/views.ts and api-types costQuoteAt",
+    "outcome": "fixed"
+   },
+   {
+    "rule": "R3 a line's spend equals its figure",
+    "reader": "apps/ui/src/pages/SessionPage.tsx log line text and figure column",
+    "outcome": "fixed (session.test.tsx 'fixup3 live-early'; real-daemon-session-log-money)"
+   },
+   {
+    "rule": "R3 a line's spend equals its figure",
+    "reader": "apps/ui/src/pages/SessionPage.tsx 'Tasks in this session'",
+    "outcome": "fixed: taskFigures (session.test.tsx; real-daemon-session-log-money)"
+   },
+   {
+    "rule": "R3 a line's spend equals its figure",
+    "reader": "apps/ui/test/fake-daemon.ts costQuoteAt",
+    "outcome": "fixed in the same commit"
+   },
+   {
+    "rule": "R3 a line's spend equals its figure",
+    "reader": "phone SessionScreen",
+    "outcome": "not a reader: it has no figure column, so there is no second figure to contradict"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "packages/runtime/src/daemon/decision-views.ts decisionRecords/decisionViews (GET /projects/:id/decisions)",
+    "outcome": "fixed (real-daemon-chat-truth R2 case; decision-record-day.test.ts)"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "apps/ui Overview DecisionsSection order and DocsTab records order",
+    "outcome": "fixed through the route, which now gives the named-day order and a day or '' (R2 case asserts client.decisions order; decisions.test.tsx and project-tabs.test.tsx pass with the updated fixture)"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "packages/runtime/src/conversation/recall.ts decisionHits (label, recall_open, order, date window)",
+    "outcome": "fixed (R2 case: exact r1..r7, the opens of r6 and r7)"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "packages/runtime/src/conversation/recall.ts documentHits for docs/decisions chunks",
+    "outcome": "fixed (R2 case: '[document, Wed 21 Oct, Quote Page, strong] docs/decisions/2026-10-21-hosting.md')"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "docs-routes updatedAt (Docs tab 'updated')",
+    "outcome": "not a reader of this rule: it says when the file changed, which is what the file time means"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "read-tools files_list",
+    "outcome": "not a reader of this rule: file times are what it reports"
+   },
+   {
+    "rule": "R2 decision record day",
+    "reader": "apps/ui/test/fake-daemon.ts decisions route",
+    "outcome": "already right: it serves fixture views; the fixture record now carries '2026-10-17'"
+   }
+  ],
+  "not_done": [],
+  "validation": [
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm check",
+    "result": "pass: lint, lint:paths, typecheck, unit tests (652 files, 7185 passed, 7 skipped), docs-check ok (125), link-check ok (217), secret-scan clean (2549). The first attempt was stopped by my own 10-minute background limit while still in the unit tests; the re-run passed."
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+    "result": "pass: 5 files passed, 7 skipped (30 tests passed, 94 skipped)"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+    "result": "pass: 14 files, 28 passed, 1 skipped"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+    "result": "PASS: 136 cases (93 hostile, 43 controls), 136 passed, 0 failed"
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+    "result": "pass: 156 files, 2301 tests"
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+    "result": "pass: 48 passed (1.3m)"
+   },
+   {
+    "command": "failing-first on 6b0ed08d and 4a7fd79a (temporary worktrees under /tmp/frbench, now removed)",
+    "result": "R1 and R2 fail for the right reason on both. R3's person-boundary tests fail for the right reason on 4a7fd79a and cannot run on 6b0ed08d (missing fixup2 functions). pause-line-quote fails 5 of 6 on 6b0ed08d."
+   },
+   {
+    "command": "rm apps/ui/playwright.local.config.ts; git status --short",
+    "result": "clean; only the git-ignored apps/ui/test-results/ remains"
+   }
+  ],
+  "new_problems": [
+   "Other documents' recall day is still the file's modification time, which a clone sets. Only docs/decisions records now use a named day.",
+   "A decision record title like '# 0001 — Stack' keeps '— Stack' because the em dash is not stripped (pre-existing).",
+   "R3 edge: a stop sentence 'this run spent CHF a, CHF b in all' could rarely read the same two figures after the substitution.",
+   "R1 pre-existing gaps, not readers of the kept-PR reason, left as they were:\n- run-indicator keptWorkGoneNow does not rewrite prStillWaitsLine or prLimitLine for the other-computer or gone cases;\n- a paid run's pull request open that hits the limit fails the task;\n- the On GitHub block's unreadLineOf does not name the limit;\n- status-board-words.ts:836-837 says 'when GitHub answers';\n- a GraphQL 403 without rate-limit markers is not treated as the limit;\n- the primary limit is worded as 'changes';\n- limit words are rendered in the zone at write time;\n- the Start dialog wording 'if GitHub takes it (...)' is long."
+  ],
+  "notes_for_other_areas": [
+   "After the last validation, I rewrote the R3 and R2 commit messages with git commit-tree -S on identical trees, keeping their dates, and moved the branch with git reset --soft. The trees are unchanged; the commits are signed. The R3 message now says its person-boundary tests fail on 4a7fd79a and cannot run on 6b0ed08d. The R2 message now lists only what the base run showed. The old SHAs eb6128c6 and 05aac417 are replaced by ba28fa41 and 1d38e50f. fix/live-early was moved with git branch -f fix/live-early HEAD.",
+   "I started no bench in this round, so there is no bench or bench home to stop or delete. Both temporary worktrees (/tmp/frbench/wt-fixup3-base and /tmp/frbench/wt-fixup3-pre) are removed.",
+   "Nothing was pushed and no PR was opened."
+  ]
+ },
+ "recheck": {
+  "lens": "Review3 live-early fixup 3 (R1 GitHub limit words, R3 Details CHF adds up, R2 decision record day), 4a7fd79a..1d38e50f",
+  "verdict": "fix-needed",
+  "blocking": [
+   {
+    "issue": "R1, accept path (a regression from this fix-up). The fix-up changes the reason of a kept task whose pull request GitHub's limit refuses to prLimitReason, but runner.ts still builds prWaits only from rows whose reason === PR_WAITS_REASON. A task done in this session whose pull request waits for GitHub's limit is therefore not counted in prWaits. result.ts's 'nothing left' builder (W8g-ghw2-lastresult: 'not while a done task's pull request still waits to open') then adds 'Nothing left.' to the session result and to the Overview's Last result. The same screen's Next and Tasks row say the pull request still opens at the next Start. The fixer says every reader of the reason goes through keptForPullRequest, but these two lines do not. The new real-daemon case covers only the Start path, not the critic's accept in the same session.",
+    "evidence": "Real-daemon probe through the UI's client, stand-in GitHub only. Flow: a first task runs while GitHub answers. GitHub is then unreachable during a second task's run, so the work is kept. At the critic's accept, the stand-in's secondaryLimit refuses POST /repos/alice/rvaccept/pulls (403, Retry-After 3600).\n\nHead 1d38e50f (/tmp/frbench/rv3le-logs/probe-accept-head.txt):\n- Log: \"GitHub's limit on changes is reached until 7 December 11:24, so the pull request of \\\"Write kite/offline.txt for the days offline\\\" did not open: it opens at your next Start once the limit lifts.\"\n- Session summary and Overview Last result both read: \"Did 1 task: ... it opens at your next Start once the limit lifts.\\nNothing left. CHF 0.01.\"\n- Next: \"...its pull request opens at your next Start after GitHub's limit on changes lifts at 7 December 11:24.\"\n- Tasks row: \"Accepted · pull request opens once GitHub's limit lifts\".\n- startCheck: pullRequestsWaiting holds the task, with lifts.\n\nBase 4a7fd79a, same scenario (/tmp/frbench/rv3le-logs/probe-accept-base.txt): no 'Nothing left.' The base had the old R1 wording instead: \"Its pull request waits for GitHub.\"\n\nCode at head:\n- packages/runtime/src/session/runner.ts:5237-5240:\n  ...(doneNow.some((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON) ? { prWaits: doneNow.filter((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON).map(named) } : {})\n- packages/runtime/src/session/result.ts:871:\n  f.openTasks === 0 && o.done.length && !o.prWaits?.length ? [\"Nothing left.\"] : []\n\nThe new reason is set at runner.ts:6860: const reason = limited ? prLimitReason(limited.lifts) : PR_WAITS_REASON.",
+    "expected": "A done task whose pull request waits for GitHub's limit counts as waiting wherever the waiting reason is read. At runner.ts:5237-5240 the check should use keptForPullRequest(reason) !== null, or the nothing-left guard should also look at pullRequestsWaiting entries with a limit. Either way, the limit task must not also get a 'once GitHub answers' line: its limit line stays the only line for that fact. A real-daemon case in apps/ui/test/real-daemon-github-limit.test.ts should cover the accept path: work kept, then GitHub's secondary limit on POST /pulls at the critic's accept. It should assert that the session summary and the Overview's Last result never say 'Nothing left.' while Next says the pull request opens after the limit lifts. That case must fail on 1d38e50f.",
+    "where": "packages/runtime/src/session/runner.ts:5237-5240 (prWaits), packages/runtime/src/session/result.ts:871 ('nothing left' builder); accept path openOrKeepWaiting -> keptPullRequests.waits"
+   }
+  ],
+  "non_blocking": [
+   "R1: on the accept path, the Overview's Last result repeats the whole limit sentence beside Next, which says the same fact. lastResultBesideNext shortens prStillWaits lines but not limit lines (design section 5 rule 9, one place per fact).",
+   "R1: on the accept path with the first task's pull request open, the header reads 'Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.' and leaves out the limit-held one. This is by design (Next says when), but worth checking against W8i-ma-donecount.",
+   "R1: run-indicator keptWorkGoneNow does not rewrite prLimitLine when the kept work is gone. prStillWaitsLine has the same gap from before this fix-up.",
+   "R1: the limit sentence fixes the time in the owner's time zone when the line is written. A zone changed later still shows the old zone's time in stored lines.",
+   "R3: costQuoteOf takes the last RUN_SPENT_WORDS match in the line. A task title or handoff text containing ': it spent CHF x' after the pause sentence's own figure would be picked instead. This is an edge case and was not seen in practice.",
+   "R3: I did not prove that, under Details, the share shown on the paused line equals the person-view share that taskFigures sums for 'Tasks in this session'. The fixer's real-daemon and UI cases saw them equal.",
+   "R2: decision records are now dated by their name or a Date line. Other documents in recall (documentHits) and the read-tools recent-files list still use the file time. That time is when the file changed, which is true for them, so this is not an R2 breach, but it is worth a one-line note in the doc."
+  ],
+  "tests_run": [
+   {
+    "file": "packages/runtime/test/pause-line-quote.test.ts",
+    "on_head": "pass (6/6)",
+    "on_base": "fail (5 of 6: empty quote; the 6th, an expected-undefined case, passes)"
+   },
+   {
+    "file": "packages/runtime/test/decision-record-day.test.ts",
+    "on_head": "pass (13/13)",
+    "on_base": "fail (13/13: decisionRecordDay is not a function)"
+   },
+   {
+    "file": "apps/ui/test/kept-limit-w8j.test.tsx",
+    "on_head": "pass (3/3)",
+    "on_base": "fail (3/3: no limit words in the Start dialog or Next; header reads 'Done: all 3 tasks.')"
+   },
+   {
+    "file": "apps/ui/test/real-daemon-github-limit.test.ts (live-early fixup 3 case)",
+    "on_head": "pass",
+    "on_base": "fail (log says 'GitHub still did not answer: the pull request of \"Write kite/offline.txt for the days offline\" opens at your next Start once it does.')"
+   },
+   {
+    "file": "apps/ui/test/real-daemon-session-log-money.test.ts (paused run figure case)",
+    "on_head": "pass",
+    "on_base": "fail (column shows CHF 0.02 beside 'it spent CHF 0.03')"
+   },
+   {
+    "file": "apps/ui/test/session.test.tsx (fixup3 R3 case)",
+    "on_head": "pass",
+    "on_base": "fail (screen shows 'it spent CHF 0.03' beside CHF 0.02)"
+   },
+   {
+    "file": "apps/ui/test/real-daemon-chat-truth.test.ts (R2 decision record day case)",
+    "on_head": "pass",
+    "on_base": "fail (records ordered and dated by the file's time, ISO file times)"
+   },
+   {
+    "file": "apps/ui full UI suite (vitest.config.ts, under flock /tmp/frbench/heavy.lock)",
+    "on_head": "pass (156 files, 2301 tests)",
+    "on_base": "not run"
+   },
+   {
+    "file": "scratch probe apps/ui/test/zz-rv3le-accept.test.ts (R1 accept path, deleted afterwards)",
+    "on_head": "'Nothing left.' in the session summary and the Overview Last result beside a limit-held pull request (regression)",
+    "on_base": "no 'Nothing left.' (old 'waits for GitHub' wording)"
+   }
+  ],
+  "paths_checked": [
+   "packages/runtime/src/session/runner.ts (openOrKeepWaiting ~6792-6900, accept path ~4690, prWaits 5237-5240, review paused emit 4517)",
+   "packages/runtime/src/session/result.ts (pullRequestsWaiting with limit, prLimitResultLines, 'nothing left' builder 871)",
+   "packages/runtime/src/session/github-wait.ts (keptForPullRequest, prLimitReason, prLimitLine)",
+   "packages/runtime/src/github-limit-words.ts (limitLiftsWords)",
+   "packages/capabilities/src/githost/pr-executor.ts (openWaitingPullRequest limit)",
+   "packages/runtime/src/daemon/project-status.ts, task-words.ts, session-list.ts, start-check.ts, review-pending.ts",
+   "apps/ui/src/pages/project/StartSessionDialog.tsx",
+   "packages/runtime/src/daemon/event-audience.ts (costQuoteOf, RUN_SPENT_WORDS, lineCostUsdMicro, detailCostUsdMicro)",
+   "packages/runtime/src/daemon/views.ts (costQuoteOf callers 996, 1073)",
+   "packages/runtime/src/session/executor.ts (pauseSentence caller: hard stops and wrap-ups both carry outcome 'paused')",
+   "packages/runtime/src/session/budget-pause.ts (pauseSentence forms, reviewPausedWords quotes no spend)",
+   "packages/runtime/src/daemon/event-lines.ts (critic.review_failed/paused words)",
+   "apps/ui/src/pages/SessionPage.tsx (shownFigures costQuoteAt, taskFigures)",
+   "packages/runtime/src/daemon/decision-views.ts (decisionRecordDay, decisionRecordDayOf)",
+   "packages/runtime/src/conversation/recall.ts (decisionHits, documentHits record days)",
+   "packages/runtime/src/conversation/read-tools.ts and daemon/docs-routes.ts (remaining mtime readers: file-changed times, not R2)",
+   "apps/ui/test/fake-daemon.ts, apps/ui/test/fixtures.ts"
+  ],
+  "notes": "I checked each fix-up claim on its own. R2 is fixed: decision records take their day from the name prefix or a Date line, never the file time, in decisionHits, documentHits and the Overview's order; the fail-first tests fail on base for the right reason. R3 is fixed: every pauseSentence form (wrap_up, the kept-for-review room, and both hard-stop forms) comes from executor.ts with outcome 'paused', and costQuoteOf's RUN_SPENT_WORDS covers all of them; the fail-first tests fail on base and pass on head. R1 is fixed on the Start path, which the new real-daemon case covers. On the accept path, the change of reason the fix makes causes a new 'Nothing left.' in the session result and the Overview's Last result, beside a Next that says the pull request still waits (blocking finding above). Probe outputs are in /tmp/frbench/rv3le-logs/probe-accept-head.txt and /tmp/frbench/rv3le-logs/probe-accept-base.txt. The UI suite on head under the heavy lock is in /tmp/frbench/rv3le-logs/head-ui-full.log. Stand-ins only (bench provider and the stand-in GitHub); no real model, no real GitHub, no secrets used. Cleanup: the scratch probe was deleted, base's copied test files were reverted, both worktrees (/tmp/frbench/wt-rv3le-base and /tmp/frbench/wt-rv3le-head) were removed, and no playwright.local.config.ts was left. /home/user/Forerunner's working tree and branches were not touched."
+ },
+ "verdict": "fix-needed",
+ "saved_at": "2026-12-07T09:36:31.540Z",
+ "note": "Resumed after a container restart at ~09:10 UTC (run wf_9d68c1b5-109, task wgtd4f7d9); recheck agent a500076f4d466031f."
 }

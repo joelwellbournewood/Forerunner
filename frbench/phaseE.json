@@ -11147,7 +11147,7 @@
     "Triage change: Set the work order: never-cut money items first (footernudge, retrylogcost, budgetrecord, setupcap, caveatabsent), then writing to the person's repository (pycache-repo), then false sentences (absentwords, recallkind, quickask, leftstale, readycount), then the major goaheadfloor, the minor items and the words.",
     "Triage change: Cut each item's text to about 120 words or fewer. Kept factdates, goaheadfloor and the command-parser items not never cut: what the person reads there is true, and the cost is an extra step or a missing date.",
     "Session lead, 2026-12-06 22:15 UTC (stopfix notes): the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit; their triage rows are in area \"sk-stopfix (done)\". Its notes: W8j-stf-sourcewords, W8j-stf-pauselevels, W8j-stf-pausesender (never cut) in live-early after W8j-lce-readycount; W8j-stf-statusretry, W8j-stf-doublestop, W8j-stf-freezewindow, W8j-stf-startgate, W8j-stf-readpromise, W8j-stf-ownpauselog in sk-carried-rest (statusretry never cut at the end of the never-cut block, from the merge walk; doublestop after the majors; the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it.",
-    "Session lead, 2026-12-07 (live-early notes): live-early's fixer did not reach W8j-lce-docdrift-words, W8j-lce-captask-answer, W8j-lce-folder-id, W8j-lce-plan-answer (words, no room after the never-cut items): moved to the tail of sk-carried-rest. New in sk-carried-rest: W8j-lce-promptbackstop. The real-model re-runs of live-early's live_check steps belong to step F."
+    "Session lead, 2026-12-07 (live-early notes): live-early's fixer did not reach W8j-lce-docdrift-words, W8j-lce-captask-answer, W8j-lce-folder-id, W8j-lce-plan-answer (words, no room after the never-cut items): moved to the tail of sk-carried-rest. New in sk-carried-rest: W8j-lce-promptbackstop, W8j-lce-paidlimit, W8j-lce-mergecounts, W8j-lce-lastseen, W8j-lce-graphql403, W8j-lce-keptgone, W8j-lce-handoffday, W8j-lce-mergedatnow, W8j-lce-pre15merged, W8j-lce-reviewround, W8j-lce-planansweredday, W8j-lce-whymissing, W8j-lce-docrecallday, W8j-lce-stopquote, W8j-lce-limitzone, W8j-lce-ongithublimit, W8j-lce-changeswording, W8j-lce-dialoglong, W8j-lce-emdash, W8j-lce-headerlimit, W8j-lce-quotematch, W8j-lce-sharetasks. The real-model re-runs of live-early's live_check steps belong to step F."
    ],
    "root_causes": [
     "W8j-lce-footernudge: agent.ts:2730-2737 and :2831-2837 take the footer's CHF and seconds from the thorough pass before the claim guard's nudge (:2421-2479) merges more calls in.",
@@ -11502,6 +11502,11 @@
     "[minor, never cut] W8j-skfrv-updatesempty: A false sentence the person reads (never cut; skills-find review note 6): the empty Skill updates sentence 'Every fetched skill is on its source's newest version.' also shows when a source cannot be read, which says more than is known. When a source cannot be read, name it and say its skills could not be checked (and when they last were); say 'newest' only for skills whose source was read. Cases: one source down and one up, both down, both up (real daemon and the Updates page). (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
     "[minor, never cut] W8j-skfrv-changedfiles: A false sentence the person reads (never cut; skills-find review note 7): changedFiles lists files left out for Windows (CON.txt, 'trail.') as changed whenever the source commit moves, so the Skill updates row names files that never changed. Compare only the files that are kept (and say left-out files once, as the row does at fetch); a case where only the commit moves and the left-out files are unchanged lists no changed file. (skills-find review) Source: /tmp/frbench/runW8-SK-review-skills-find.json (review of ee965bf0, verdict pass) and /tmp/frbench/runW8-SK-winstatuswrite.json (581c5f7a).",
     "[minor, never cut] W8j-stf-statusretry: A false sentence other people read on GitHub (stop-fix merge walk, pre-existing; /tmp/frbench/runW8-SK-merge-stopfix.json problems_left 1). When the status issue's trailing body rebuild fails because GitHub cannot be reached (daemon.log 'status issue body not rebuilt ... ECONNREFUSED'), nothing retries it until the next session event: the issue's summary kept 'Working on now: <task> ... until 00:12 UTC' after both sessions were stopped, while the writer's own comment said 'Nothing in progress'. Code: StatusBoard.maybeBody / rebuildBody in packages/runtime/src/loop/status-board.ts. Fix: a failed rebuild is kept as pending and retried when GitHub answers again (the same read point that lifts the GitHub wait), and on start. A failing-first case: cut GitHub, stop the session, restore GitHub, and the summary says nothing is in progress without a new session event. (stopfix notes) Source: /tmp/frbench/runW8-SK-stopfix.json (fields reviews, fixup.not_done, review2.non_blocking).",
+    "[major, never cut] W8j-lce-paidlimit: Money: a paid run whose pull-request open, or a push's read, hits GitHub's rate limit fails the task ('<limit>, so this run stopped.') instead of keeping the paid work and opening its pull request at no cost once the limit lifts, as GITHUB_WAIT keeps it when GitHub does not answer (githubDidNotAnswer excludes provider_rate_limit; session/runner.ts ~3902-3933, pr-executor.ts). Fix: the limit keeps the work like an unanswered GitHub, with the limit words and the lift time on every reader; red-first real-daemon case with the stand-in's secondaryLimit on POST /pulls after a priced run: the task is kept, not failed, and nothing is paid again. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor, never cut] W8j-lce-mergecounts: False sentence: Overview after a Merge held by GitHub's limit: the header says '4 pull requests and the docs one wait for you to merge' while Last result still says 'This session left 5 reviewed pull requests for you to merge'. One count for both while a merge waits for the limit; red-first real-daemon case reading both through the UI client. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[major, never cut] W8j-lce-lastseen: False sentence (design change): recovery.ts elsewhereOf takes the other computer's 'last seen' as max(device.last_seen, session.updated_at), so this computer's own writes to the row (chat's session.pause/resume, which lacks the other-computer guard the /sessions/:id/pause route has, and plan approval) make the session list and page say 'last seen at <this computer's write>'. Fix: a stamp only the runner writes (column and migration) or presence beats from every desktop; give chat's pause the route's guard; red-first real-daemon case: a chat pause on this computer never moves the other computer's last seen. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor, never cut] W8j-lce-graphql403: GitHub's secondary limit on GraphQL: a 403 with no Retry-After, no x-ratelimit-remaining 0 and no RATE_LIMITED body maps to tool_not_allowed (github.ts graphql ~1234-1325), while REST matches SECONDARY_LIMIT_RE on the message. No false sentence was found today (the pin reader treats it as forbidden without a pin claim), but any reader that words tool_not_allowed as a permission would tell the person their token may not do it. Fix: the same message match on GraphQL; red-first unit case in packages/capabilities/test/github.test.ts. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor, never cut] W8j-lce-keptgone: False sentence: apps/ui run-indicator keptWorkGoneNow does not rewrite prStillWaitsLine or prLimitLine (fixup3) when the kept work is on the other computer or that computer is gone, so the line can still say the pull request 'opens at your next Start' when this computer's Start cannot open it. Fix with a red-first UI case for both cases (pre-existing, found by live-early fixup 3). (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
     "[major] W8j-wf-wincopy: On Windows a project whose own repository holds a name Windows cannot hold (what?.md, a:b.txt, CON.txt, README.md beside readme.md) cannot get its working copy: docs.refreshCopy makes a full clone with checkout and Git for Windows refuses it (exit 128, 'invalid path'), so the docs, the Files tab and run worktrees fail for that project; repository skills are read from objects and are not affected after 0e86b11e. Decide with evidence: a sparse or no-checkout copy with the unsafe paths left out and said once on the project (the same left-out sentence as SK-14), or a plain refusal that names the files; never a half-written worktree a run then pushes from. Failing first with a plumbed repository (hash-object, update-index --cacheinfo with core.protectNTFS=false) on every platform; CI on Windows. (win-skfindred fix) Source: /tmp/frbench/runW8-SK-win-skfindred.json (fix new_problems and not_done; review non_blocking).",
     "[major] W8j-sknc-approvalsplan: The approvals web page shows no planTasks, links or Continue, and the user guide has no section on it (fix new problem 9, review NB8). A plan card there cannot be judged as on the desktop or the phone. Show the plan's tasks, figures, total and decision as the phone now does (W8j-pm5-phoneplan), the links, and Continue for a crash Update (or say plainly that Continue is on the computer); add a user guide section on the approvals web page; approvals-web cases per card kind. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
     "[major] W8j-sknc-phonecontinue: The phone's Continue on a crash Update starts a new session of the project with the budget left; the remote plan cannot name `continues`, so it is not a true continuation (fix new problem 2): the new session does not know what the crashed one kept, and the line says 'what is left of that session's budget'. Let the remote plan carry `continues` (state-api views.ts, the Remote screen's location.state.continueStart) so the desktop's start is the same Continue as the desktop's own; a case through the real state-api and a real-daemon case. (sk-carried-nc rest) Source: /tmp/frbench/runW8-SK-fix-sk-carried-nc.json (e58de070) and runW8-SK-review-sk-carried-nc.json (pass).",
@@ -11608,7 +11613,23 @@
     "[words] W8j-lce-captask-answer: A task paused at the monthly cap shows 'Answer' on the Tasks tab ('Paused before this month's cap ran out ... Answer'), while its card offers only Open Settings and Cancel task. Cause: task-words.ts gives every budget card's blocker the kind 'budget' without its limit, and task-actions.ts makes Answer its first action. The header was fixed for this hold (W8b-left-21: project-status.ts outerLimitHold, 'Open Settings'); the row was not. Fix: carry the hold's limit in the blocker and offer 'Open Settings' first for a month, project or subscription hold; keep Answer for the task's own budget card. Test first: real-daemon UI case with the monthly cap below the first step; the row's buttons read 'Open Settings', with no 'Answer'. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json. (moved from live-early: not reached by its fix) (live-early notes)",
     "[words] W8j-lce-folder-id: The Overview's Your files, the first thing a new person sees, shows '/.../home/data/projects/01a24ad4-2ab1-71d0-9805-4191a2c81439/workspace': a path into Forerunner's data with the project's id (design section 5, rule 3). Cause: session/intake.ts workspaceDir names the folder by the project's id, and SummaryTab.tsx passes that path to FolderPath, which prints it whole. Fix: show the folder by name ('Quote page's folder') with Open folder and Copy path (Copy path copies the full path, which also shows on hover). Whether new folders get readable names is an owner question for an ADR. Test first: a UI test on the real daemon reads the visible text of Your files: no id, and Copy path still gives the full path. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json. (moved from live-early: not reached by its fix) (live-early notes)",
     "[words] W8j-lce-plan-answer: While a plan waits, the Overview says 'Waiting for you: approve the plan. Open' and below it 'Plan for \"Quote page\": 2 tasks  Answer': two words for one card, and nothing to answer. Cause: SummaryTab.tsx ProjectCards labels every open card 'Answer' and does not use homeCardAction (HomePage.tsx, the P7-8 fix for Home); IntakeBanner.tsx says 'Open' and links to /inbox, not to the card. Fix: one card-action rule for Home, the Overview and the banner (a plan card: 'Open the plan', linking to its card); leave the plan card out of Needs you while the banner shows it. Test first: real-daemon UI case, the stand-in planner drafts a 2-task plan; the Overview's visible text shows the plan once, with one button and no 'Answer'. (live-early check) Source: /tmp/frbench/live-broad/report.json (real-model check on 7fd4024d) and /tmp/frbench/live-broad/triage.json. (moved from live-early: not reached by its fix) (live-early notes)",
-    "[minor] W8j-lce-promptbackstop: live-early's fixer (not_done): the chat now reads 'for now', 'not yet' and 'later' as a pause and 'get the agents working' as a start in its parser, before the model is asked (W8j-lce-fornowpause, W8j-lce-agentswork), but the conversation role prompt and the session_start / task tool definitions say nothing about these wordings, so another wording the parser does not know reaches the model with no rule. Fix: one sentence each in the role prompt or the tool definitions ('for now', 'not yet', 'later' mean pause, never cancel; a start the person asked for calls session_start), asserting the exact text the model receives; bump the role prompt version. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json."
+    "[minor] W8j-lce-promptbackstop: live-early's fixer (not_done): the chat now reads 'for now', 'not yet' and 'later' as a pause and 'get the agents working' as a start in its parser, before the model is asked (W8j-lce-fornowpause, W8j-lce-agentswork), but the conversation role prompt and the session_start / task tool definitions say nothing about these wordings, so another wording the parser does not know reaches the model with no rule. Fix: one sentence each in the role prompt or the tool definitions ('for now', 'not yet', 'later' mean pause, never cancel; a start the person asked for calls session_start), asserting the exact text the model receives; bump the role prompt version. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-handoffday: R2: reachedStatusAt dates a task that a session's handoff lists by that session's ended_at, not by when the task reached the state, so across midnight or a pause the day can be one day late (project-facts taskDaysOf). (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-mergedatnow: R2: mergedThrough and finish stamp 'now' as merge_record.merged_at for a merge done through another pull request or by Forerunner itself, not GitHub's merged_at; use GitHub's merged_at when it is read, and say when the day is the record's. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-pre15merged: R2: records merged before migration 0015 have merged_at NULL and read 'day not recorded'; fill it from GitHub's merged_at at the next good read of that pull request. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-reviewround: R3: the session review summary's aggregate CHF figures ('planned tasks cost CHF 0.50 against an estimate of CHF 0.17') are rounded one by one, so they can differ by a centime from the spend; one rounding rule with the log's shares. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-planansweredday: R2: the plan-answer decision is dated r.answered_at ?? r.updated_at (decision-views.ts:89); a row without answered_at falls back to its last edit. Say 'day not recorded' instead. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-whymissing: R1 edge: status-board-words.ts:836-837 can say 'Status on GitHub: last updated ...; it updates when GitHub answers.' under GitHub's limit when the waiting write did not keep `limit`; keep the limit on that write and word it. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-docrecallday: R2: recall dates documents other than docs/decisions records by the file's modification time, which a clone or checkout sets; label it as when the file changed here, or use the last commit's day; at least say so in one line in the recall maintainer doc (recheck of fixup 3). (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-stopquote: R3 edge (fixup3 ba28fa41): a stop sentence 'this run spent CHF a, CHF b in all' can rarely read the same two figures after the share substitution; quote the running total so the two never collapse into one wrong pair. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-limitzone: R1: GitHub's limit words (until <day time>) are rendered in the owner's zone at write time; a later zone change shows the old zone. Store the instant and word it at read. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[words] W8j-lce-ongithublimit: The On GitHub block (daemon/github-feed.ts, status-board-words unreadLineOf) says 'GitHub cannot be read right now (since 14:05).' under GitHub's limit, beside the listing's 'GitHub's limit on reads is reached until ...'; name the limit and when it lifts there too. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[words] W8j-lce-changeswording: The primary limit (x-ratelimit-remaining 0) is one budget for every request, but a refused write words it 'GitHub's limit on changes'; say 'GitHub's limit' for the primary limit and keep 'on changes' for the secondary write limit. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[words] W8j-lce-dialoglong: The Start dialog's waiting pull request sentence 'if GitHub takes it (...)' (fixup3) is long; one short sentence with the lift time. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[words] W8j-lce-emdash: A decision record title like '# 0001 — Stack' keeps '— Stack' in the Decisions list and recall; strip the number and the dash. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-headerlimit: Recheck (live-early fixup 3): on the accept path with the first task's pull request open, the header reads 'Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.' and leaves out the pull request GitHub's limit holds (Next says when). Check it against W8i-ma-donecount (header count = waiting to merge) and say the held one where the header counts what waits. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[minor] W8j-lce-quotematch: R3 edge (recheck of fixup 3): costQuoteOf takes the last RUN_SPENT_WORDS match in the line, so a task title or handoff text containing ': it spent CHF x' after the pause sentence's own figure would be rewritten instead; anchor the match to the sentence the runner wrote. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+    "[tests] W8j-lce-sharetasks: R3 (recheck of fixup 3): no case proves that under Details the share on a paused line equals the person-view share taskFigures sums for 'Tasks in this session'; add a real-daemon case with a priced task, then a budget pause, then a continued run, asserting the two agree. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json."
    ],
    "decisions": [
     "Session lead, 2026-12-04 13:55 UTC (w8j-carried-rest review rest): from the w8j-carried-rest review (pass): W8j-rvcr-mergequit, W8j-rvcr-allowdefault, W8j-rvcr-macosstep, W8j-rvcr-testingdoc, W8j-rvcr-allowformat, W8j-rvcr-readyopenpr. Placed here because w8j-plain-words had started (13:43). Never-cut items first.",
@@ -11639,7 +11660,7 @@
     "Session lead, 2026-12-06 10:45 UTC (live-early check): from the early real-model check's triage, W8j-lce-critic-skillread, W8j-lce-stopkept-words, W8j-lce-budgetround (budgetround never cut, beside W8j-mgsk-leftcent and built with its floor helper; stopkept-words built with W8j-rvcr-readyopenpr as one reviewPending sentence; critic-skillread at the tail).",
     "Session lead, 2026-12-06 17:40 UTC (sc10 fix notes): from the W8j-ci-sc10retries fix and its independent check (pass, merged as f03eb14e, docs narrowed in e0870115): W8j-sc10-twopeople (major, check first) after the other majors; W8j-sc10-standingaps and W8j-sc10-sessionengine (tests) at the tail. The intake risk the fix found (a real plan whose criteria name a sibling's file) is a live check in F (/tmp/frbench/plan-step-F-adds.md), not an item here.",
     "Session lead, 2026-12-06 22:15 UTC (stopfix notes): the stop fix (09c903df, a6a1f155, b259884a, 99b3f05f; reviews stop/firstfail/split pass after one fix-up, review2 pass; merge wf_3dd11b00-c9d) fixed W8j-sgfu-stopmiss, W8j-sgfu-laterow, W8j-sgfu-stopcleanup, W8j-wf-firstfail, W8j-ci-uiwinsplit; their triage rows are in area \"sk-stopfix (done)\". Its notes: W8j-stf-sourcewords, W8j-stf-pauselevels, W8j-stf-pausesender (never cut) in live-early after W8j-lce-readycount; W8j-stf-statusretry, W8j-stf-doublestop, W8j-stf-freezewindow, W8j-stf-startgate, W8j-stf-readpromise, W8j-stf-ownpauselog in sk-carried-rest (statusretry never cut at the end of the never-cut block, from the merge walk; doublestop after the majors; the rest at the tail). The test file apps/ui/test/real-daemon.test.ts no longer exists: apps/ui/test/real-daemon-harness.ts plus real-daemon-<topic>.test.ts; never re-create it.",
-    "Session lead, 2026-12-07 (live-early notes): live-early's fixer did not reach W8j-lce-docdrift-words, W8j-lce-captask-answer, W8j-lce-folder-id, W8j-lce-plan-answer (words, no room after the never-cut items): moved to the tail of sk-carried-rest. New in sk-carried-rest: W8j-lce-promptbackstop. The real-model re-runs of live-early's live_check steps belong to step F."
+    "Session lead, 2026-12-07 (live-early notes): live-early's fixer did not reach W8j-lce-docdrift-words, W8j-lce-captask-answer, W8j-lce-folder-id, W8j-lce-plan-answer (words, no room after the never-cut items): moved to the tail of sk-carried-rest. New in sk-carried-rest: W8j-lce-promptbackstop, W8j-lce-paidlimit, W8j-lce-mergecounts, W8j-lce-lastseen, W8j-lce-graphql403, W8j-lce-keptgone, W8j-lce-handoffday, W8j-lce-mergedatnow, W8j-lce-pre15merged, W8j-lce-reviewround, W8j-lce-planansweredday, W8j-lce-whymissing, W8j-lce-docrecallday, W8j-lce-stopquote, W8j-lce-limitzone, W8j-lce-ongithublimit, W8j-lce-changeswording, W8j-lce-dialoglong, W8j-lce-emdash, W8j-lce-headerlimit, W8j-lce-quotematch, W8j-lce-sharetasks. The real-model re-runs of live-early's live_check steps belong to step F."
    ],
    "u_entries": [],
    "root_causes": [],
@@ -11651,7 +11672,7 @@
    "depends_on": [],
    "handoff_items": [],
    "owner_questions": [],
-   "size": "One area, 128 items, 21 never cut, 11 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
+   "size": "One area, 149 items, 26 never cut, 13 major. Never-cut items first (money first), then the major items, then as many as room allows in the listed order; say which were reached. Last SK area.",
    "cut_line": "Never-cut items are never cut; the rest in listed order.",
    "sub_run": "SK",
    "wave": 44,
@@ -11677,6 +11698,11 @@
     "W8j-skfrv-updatesempty",
     "W8j-skfrv-changedfiles",
     "W8j-stf-statusretry",
+    "W8j-lce-paidlimit",
+    "W8j-lce-mergecounts",
+    "W8j-lce-lastseen",
+    "W8j-lce-graphql403",
+    "W8j-lce-keptgone",
     "W8j-wf-wincopy",
     "W8j-sknc-approvalsplan",
     "W8j-sknc-phonecontinue",
@@ -11783,16 +11809,32 @@
     "W8j-lce-captask-answer",
     "W8j-lce-folder-id",
     "W8j-lce-plan-answer",
-    "W8j-lce-promptbackstop"
+    "W8j-lce-promptbackstop",
+    "W8j-lce-handoffday",
+    "W8j-lce-mergedatnow",
+    "W8j-lce-pre15merged",
+    "W8j-lce-reviewround",
+    "W8j-lce-planansweredday",
+    "W8j-lce-whymissing",
+    "W8j-lce-docrecallday",
+    "W8j-lce-stopquote",
+    "W8j-lce-limitzone",
+    "W8j-lce-ongithublimit",
+    "W8j-lce-changeswording",
+    "W8j-lce-dialoglong",
+    "W8j-lce-emdash",
+    "W8j-lce-headerlimit",
+    "W8j-lce-quotematch",
+    "W8j-lce-sharetasks"
    ],
    "counts": {
-    "items": 128,
-    "never_cut": 21,
-    "major": 11,
-    "minor": 58,
-    "words": 21,
+    "items": 149,
+    "never_cut": 26,
+    "major": 13,
+    "minor": 72,
+    "words": 25,
     "docs": 7,
-    "tests": 31
+    "tests": 32
    },
    "plan_file": "/tmp/frbench/skills-area-plan.json",
    "split_from": "sk-w8j-carried"
@@ -25083,6 +25125,46 @@
    "note": "never cut (stopfix notes)"
   },
   {
+   "n": "W8j-lce-paidlimit",
+   "item": "[major, never cut] W8j-lce-paidlimit: Money: a paid run whose pull-request open, or a push's read, hits GitHub's rate limit fails the task ('<limit>, so this run stopped.') instead of keeping the paid work and opening its pull request at no cost once the limit lifts, as GITHUB_WAIT keeps it when GitHub does not answer (githubDidNotAnswer excludes provider_rate_limit; session/runner.ts ~3902-3933, pr-executor.ts). Fix: the limit keeps the work like an unanswered GitHub, with the limit words and the lift time on every reader; red-first real-daemon case with the stand-in's secondaryLimit on POST /pulls after a priced run: the task is kept, not failed, and nothing is paid again. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "never cut (live-early notes)"
+  },
+  {
+   "n": "W8j-lce-mergecounts",
+   "item": "[minor, never cut] W8j-lce-mergecounts: False sentence: Overview after a Merge held by GitHub's limit: the header says '4 pull requests and the docs one wait for you to merge' while Last result still says 'This session left 5 reviewed pull requests for you to merge'. One count for both while a merge waits for the limit; red-first real-daemon case reading both through the UI client. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "never cut (live-early notes)"
+  },
+  {
+   "n": "W8j-lce-lastseen",
+   "item": "[major, never cut] W8j-lce-lastseen: False sentence (design change): recovery.ts elsewhereOf takes the other computer's 'last seen' as max(device.last_seen, session.updated_at), so this computer's own writes to the row (chat's session.pause/resume, which lacks the other-computer guard the /sessions/:id/pause route has, and plan approval) make the session list and page say 'last seen at <this computer's write>'. Fix: a stamp only the runner writes (column and migration) or presence beats from every desktop; give chat's pause the route's guard; red-first real-daemon case: a chat pause on this computer never moves the other computer's last seen. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "never cut (live-early notes)"
+  },
+  {
+   "n": "W8j-lce-graphql403",
+   "item": "[minor, never cut] W8j-lce-graphql403: GitHub's secondary limit on GraphQL: a 403 with no Retry-After, no x-ratelimit-remaining 0 and no RATE_LIMITED body maps to tool_not_allowed (github.ts graphql ~1234-1325), while REST matches SECONDARY_LIMIT_RE on the message. No false sentence was found today (the pin reader treats it as forbidden without a pin claim), but any reader that words tool_not_allowed as a permission would tell the person their token may not do it. Fix: the same message match on GraphQL; red-first unit case in packages/capabilities/test/github.test.ts. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "never cut (live-early notes)"
+  },
+  {
+   "n": "W8j-lce-keptgone",
+   "item": "[minor, never cut] W8j-lce-keptgone: False sentence: apps/ui run-indicator keptWorkGoneNow does not rewrite prStillWaitsLine or prLimitLine (fixup3) when the kept work is on the other computer or that computer is gone, so the line can still say the pull request 'opens at your next Start' when this computer's Start cannot open it. Fix with a red-first UI case for both cases (pre-existing, found by live-early fixup 3). (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "never cut (live-early notes)"
+  },
+  {
    "n": "W8j-wf-firstfail",
    "item": "[major, never cut] W8j-wf-firstfail: A false sentence the person reads (never cut; there before, made sharper by 0e86b11e): a project whose FIRST repository-skills read fails with nothing kept (its copy cannot be made, the repository is unreachable, or a slow read that then fails) gets an empty view: the Skills panel shows nothing for it and, when no other skill exists, says 'No skills yet'; after 0e86b11e a slow read that then fails first shows 'This project's skills are still being read from its repository; the next look at this list shows them.' and then 'No skills yet', so that promise is not kept. Say in plain words that the project's skills cannot be read now and why (the same words the fetched rows use), and never 'No skills yet' for a project whose read failed. Failing first at the person's boundary: a SkillCatalog case (first read fails quickly; slow then fails), a real-daemon GET /skills case with the fake daemon in step, and an apps/ui extensions case for the panel line. (win-skfindred fix) Source: /tmp/frbench/runW8-SK-win-skfindred.json (fix new_problems and not_done; review non_blocking).",
    "decision": "done",
@@ -25960,6 +26042,134 @@
    "decision": "fix",
    "area": "sk-carried-rest",
    "evidence": "/tmp/frbench/runW8-SK-fix-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-handoffday",
+   "item": "[minor] W8j-lce-handoffday: R2: reachedStatusAt dates a task that a session's handoff lists by that session's ended_at, not by when the task reached the state, so across midnight or a pause the day can be one day late (project-facts taskDaysOf). (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-mergedatnow",
+   "item": "[minor] W8j-lce-mergedatnow: R2: mergedThrough and finish stamp 'now' as merge_record.merged_at for a merge done through another pull request or by Forerunner itself, not GitHub's merged_at; use GitHub's merged_at when it is read, and say when the day is the record's. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-pre15merged",
+   "item": "[minor] W8j-lce-pre15merged: R2: records merged before migration 0015 have merged_at NULL and read 'day not recorded'; fill it from GitHub's merged_at at the next good read of that pull request. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-reviewround",
+   "item": "[minor] W8j-lce-reviewround: R3: the session review summary's aggregate CHF figures ('planned tasks cost CHF 0.50 against an estimate of CHF 0.17') are rounded one by one, so they can differ by a centime from the spend; one rounding rule with the log's shares. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-planansweredday",
+   "item": "[minor] W8j-lce-planansweredday: R2: the plan-answer decision is dated r.answered_at ?? r.updated_at (decision-views.ts:89); a row without answered_at falls back to its last edit. Say 'day not recorded' instead. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-whymissing",
+   "item": "[minor] W8j-lce-whymissing: R1 edge: status-board-words.ts:836-837 can say 'Status on GitHub: last updated ...; it updates when GitHub answers.' under GitHub's limit when the waiting write did not keep `limit`; keep the limit on that write and word it. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-docrecallday",
+   "item": "[minor] W8j-lce-docrecallday: R2: recall dates documents other than docs/decisions records by the file's modification time, which a clone or checkout sets; label it as when the file changed here, or use the last commit's day; at least say so in one line in the recall maintainer doc (recheck of fixup 3). (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-stopquote",
+   "item": "[minor] W8j-lce-stopquote: R3 edge (fixup3 ba28fa41): a stop sentence 'this run spent CHF a, CHF b in all' can rarely read the same two figures after the share substitution; quote the running total so the two never collapse into one wrong pair. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-limitzone",
+   "item": "[minor] W8j-lce-limitzone: R1: GitHub's limit words (until <day time>) are rendered in the owner's zone at write time; a later zone change shows the old zone. Store the instant and word it at read. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-ongithublimit",
+   "item": "[words] W8j-lce-ongithublimit: The On GitHub block (daemon/github-feed.ts, status-board-words unreadLineOf) says 'GitHub cannot be read right now (since 14:05).' under GitHub's limit, beside the listing's 'GitHub's limit on reads is reached until ...'; name the limit and when it lifts there too. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-changeswording",
+   "item": "[words] W8j-lce-changeswording: The primary limit (x-ratelimit-remaining 0) is one budget for every request, but a refused write words it 'GitHub's limit on changes'; say 'GitHub's limit' for the primary limit and keep 'on changes' for the secondary write limit. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-dialoglong",
+   "item": "[words] W8j-lce-dialoglong: The Start dialog's waiting pull request sentence 'if GitHub takes it (...)' (fixup3) is long; one short sentence with the lift time. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-emdash",
+   "item": "[words] W8j-lce-emdash: A decision record title like '# 0001 — Stack' keeps '— Stack' in the Decisions list and recall; strip the number and the dash. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-headerlimit",
+   "item": "[minor] W8j-lce-headerlimit: Recheck (live-early fixup 3): on the accept path with the first task's pull request open, the header reads 'Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.' and leaves out the pull request GitHub's limit holds (Next says when). Check it against W8i-ma-donecount (header count = waiting to merge) and say the held one where the header counts what waits. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-quotematch",
+   "item": "[minor] W8j-lce-quotematch: R3 edge (recheck of fixup 3): costQuoteOf takes the last RUN_SPENT_WORDS match in the line, so a task title or handoff text containing ': it spent CHF x' after the pause sentence's own figure would be rewritten instead; anchor the match to the sentence the runner wrote. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
+   "note": "(live-early notes)"
+  },
+  {
+   "n": "W8j-lce-sharetasks",
+   "item": "[tests] W8j-lce-sharetasks: R3 (recheck of fixup 3): no case proves that under Details the share on a paused line equals the person-view share taskFigures sums for 'Tasks in this session'; add a real-daemon case with a priced task, then a budget pause, then a continued run, asserting the two agree. (live-early notes) Source: /tmp/frbench/runW8-SK-fix-live-early.json (not_done), runW8-SK-review-live-early.json (non_blocking), runW8-SK-fixup-live-early.json and the second fix-up's report runW8-SK-fixup2-live-early.json.",
+   "decision": "fix",
+   "area": "sk-carried-rest",
+   "evidence": "/tmp/frbench/runW8-SK-fixup2-live-early.json",
    "note": "(live-early notes)"
   }
  ],
