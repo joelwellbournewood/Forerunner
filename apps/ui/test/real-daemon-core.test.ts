@@ -10680,7 +10680,11 @@ describe("w8f-words-fake, wave 8: a task your gone computer's session holds is n
       .map((c) => JSON.stringify(c.messages))
       .find((m) => m.includes("# Working now"));
     expect(facts).toContain("running_sessions: 0");
-    expect(facts).toContain(`\\"Fix the menu\\": ${lastSeen}`);
+    // live-early (W8j-lce-quotedstatus): the facts say "status:" and the badge in lower case
+    // after the title, so no status word stands right after a quoted title.
+    expect(facts).toContain(
+      `\\"Fix the menu\\": status: on your other computer, last seen at 08:00`,
+    );
     expect(facts).not.toContain("Running");
 
     await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });

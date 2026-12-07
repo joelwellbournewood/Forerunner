@@ -1720,7 +1720,9 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
         source: "text",
       });
       const told = JSON.stringify(chatCalls.at(-1) ?? {});
-      expect(told).toContain(`- \\"${A}\\": Accepted · its kept work is gone`);
+      // live-early (W8j-lce-quotedstatus): "status:" and the badge in lower case after the title,
+      // its " · " read as ", ".
+      expect(told).toContain(`- \\"${A}\\": status: accepted, its kept work is gone`);
       expect(told).toContain(
         `\\"${B}\\": its pull request opens at your next Start once GitHub answers. \\"${A}\\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
