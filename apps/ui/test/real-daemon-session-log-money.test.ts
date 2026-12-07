@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { dirname } from "node:path";
+import { dirname } from "@forerunner/platform/paths";
 import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
 import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";

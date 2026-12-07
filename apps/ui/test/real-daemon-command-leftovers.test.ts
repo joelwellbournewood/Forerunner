@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname } from "node:path";
 import { join, run } from "@forerunner/platform";
+import { dirname } from "@forerunner/platform/paths";
 import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
