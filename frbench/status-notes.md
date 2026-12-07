@@ -1673,3 +1673,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 - fixup3:live-early (agent ab65d8b95d81054d3) started; recheck follows. If recheck still fails: route what is left to sk-carried-rest (never cut where it is a false sentence or money) and merge; do not loop again.
 - To route after the run (unless fixup3 fixes them): paid run hitting the limit fails the task instead of keeping the work (money, never cut, major); Overview counts disagree while a merge waits for the limit (never cut); elsewhereOf last seen from updated_at (never cut, design); GraphQL secondary 403 without Retry-After -> tool_not_allowed (never cut); handoff day by session ended_at; merged_at 'now' for own merges; pre-0015 merges no day; session review aggregate rounding; Tasks in this session per-task rounding; On GitHub block lacks limit words; plan-answer decision updated_at fallback; status-board whyMissing edge; "limit on changes" wording.
 - No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
+
+## 08:20 UTC, 7 Dec: check-in 178
+- fixup3:live-early (agent ab65d8b95d81054d3): R1 committed 366fccef (kept work's PR under the limit says the limit), R3 committed eb6128c6 (paused run's line and Tasks in this session say the figure beside the line); both signed. Left: R2 decision day from name/Date line; validation; then recheck.
+- No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
