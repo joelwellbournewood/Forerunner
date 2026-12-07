@@ -1,0 +1,36 @@
+[smoke] bench merge-sk: UI http://127.0.0.1:3220, daemon http://127.0.0.1:49620, home /tmp/frbench/merge-sk/home
+[smoke] ok   the setup assistant opens first
+[smoke] ok   the Claude step offers a way past it without a key
+[smoke] note: the Done step says "Until Claude is connected your agent cannot start work" (true here: --provider bench serves a stand-in model and no key is saved)
+[smoke] ok   Home shows an empty project list with New project
+[smoke] ok   the plan from the brief reaches the Inbox: Waiting for you: approve the plan. Open
+[smoke] ok   the Inbox shows the plan card
+[smoke] ok   the plan card says how many tasks it plans (at least one): 2 task(s)
+[smoke] ok   the plan card has no change-card JSON or risk badges
+[smoke] ok   the plan card offers Approve and start
+[smoke] ok   approving says what happened: Done: Plan approved: 2 tasks written; working on them.
+[smoke] ok   approving writes the plan's tasks, as many as the card said: 2 task(s) written; the card said 2
+[smoke] ok   the plan card named every task it wrote
+[smoke] ok   Approve and start starts a session: 01a25092-f237-704f-8bfa-104124900d2b
+[smoke] ok   session 1 ends: completed; the page shows "Done"
+[smoke] ok   every planned task is done: 2/2 done after 1 session(s)
+[smoke] ok   every task the agents can do is done (the rest wait on you): 2/2 done
+[smoke] ok   the project's folder exists: /tmp/frbench/merge-sk/home/data/projects/01a25092-e76a-7114-a78e-b5a9fd3b64d6/workspace
+[smoke] ok   the work wrote files to the project's folder: .gitignore, AGENTS.md, CLAUDE.md, README.md, index.html, script.js, styles.css
+[smoke] ok   the brief's page is there: an .html page with a stylesheet and a script (files or inline): 1 .html, 1 .css, 1 .js; index.html has nothing inline
+[smoke] ok   the page has its stylesheet and script: written files it links, or inline: index.html: styles.css, script.js
+[smoke] note: the project's folder is /tmp/frbench/merge-sk/home/data/projects/01a25092-e76a-7114-a78e-b5a9fd3b64d6/workspace (a project without a repository works there, U-037)
+[smoke] ok   the Overview shows the project's folder under Your files: /tmp/frbench/merge-sk/home/data/projects/01a25092-e76a-7114-a78e-b5a9fd3b64d6/workspace
+[smoke] ok   the Files tab lists the page the work wrote: index.html
+[smoke] ok   the project Chat answers: [stand-in model] I was given no earlier turn of this conversation, 1 project in the system prompt with one marked active, a task list, project doc excerpts, no lessons, the facts now, today, active_project, unread_messages, open_requests, running_sessions, thinking_longer, and 37 command tools. Fir…
+[smoke] ok   the chat reply names a task: "Build the random quote page in index.html, styles.css and script.js"
+[smoke] ok   the chat reply shows no markdown asterisks: [stand-in model] I was given no earlier turn of this conversation, 1 project in the system prompt with one marked activ…
+[smoke] ok   the critic reviewed the work: model calls {"intake":1,"specialist":9,"critic":6,"chat":1}
+[smoke] 25/25 checks passed, 0 finding(s), 0 recorded problem(s); model calls {"intake":1,"specialist":9,"critic":6,"chat":1}
+[smoke] what the model calls cost: 17 calls, USD 0.000 (17 without a price)
+  intake        1 call   USD 0.000  (fake-sonnet)
+  specialist    9 calls  USD 0.000  (fake-sonnet)
+  critic        6 calls  USD 0.000  (fake-sonnet)
+  chat          1 call   USD 0.000  (fake-haiku)
+  without a price: fake-sonnet x16, fake-haiku x1
+[smoke] result: /tmp/frbench/merge-sk/steps/smoke-result.json

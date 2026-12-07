@@ -1,0 +1,55 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site
+Ready: 2 tasks wait for your Start
+Start session
+
+Notes for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+"Write the cache notes in NOTES.md" was merged on which day?
+Make this a task
+[stand-in model] From the record of Mon 7 Dec: Write the cache notes in NOTES.md: Merged. Its pull request was merged on 7 Dec.
+
+From: Write the cache notes in NOTES.md (7 Dec)
+
+review the decisions for conflicts
+Make this a task
+Offered: a stronger model, about CHF 0.07 (at most CHF 0.14). Not taken.
+go through the decisions for conflicts
+Make this a task
+[stand-in model] Two of the decisions may conflict.
+use a stronger model: why did "Write the retry guide in RETRY.md" need a second try?
+Make this a task
+Offered: a stronger model, about CHF 0.07 (at most CHF 0.14). You went ahead.
+Go ahead.
+[stand-in model] Thought it through after 3 lookups. I could not check what no record holds.
+
+Thought it through with Sonnet · 1 s · CHF 0.05
+
+let's not do the deploy notes for now
+
+Pause "Write the deploy notes"? No session runs it until you press Resume. (you said no)
+
+no
+Cancelled; nothing was changed.
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

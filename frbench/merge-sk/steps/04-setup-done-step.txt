@@ -18,7 +18,7 @@ Done
 
 You can finish this any time from Settings → Accounts and keys. Until Claude is connected your agent cannot start work. Without GitHub your agent works in each project's own folder on this computer.
 
-Spending is capped by the program, not by the agent: CHF 150 a month and CHF 5 per session to start with. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.
+Spending is capped by the program, not by the agent: CHF 150.00 a month, and CHF 5.00 per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.
 
 Back
 Start using Forerunner

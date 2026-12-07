@@ -1,0 +1,14 @@
+
+> forerunner@1.0.4 test:integration /home/user/Forerunner
+> vitest run --project integration
+
+
+ RUN  v4.1.12 /home/user/Forerunner
+
+
+ Test Files  11 passed | 1 skipped (12)
+      Tests  119 passed | 5 skipped (124)
+   Start at  12:47:08
+   Duration  56.95s (transform 4.95s, setup 115ms, import 16.11s, tests 39.49s, environment 1ms)
+
+EXIT 0

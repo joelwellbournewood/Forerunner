@@ -1,0 +1,59 @@
+Forerunner
+Pause level 1
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Pause level 1 · reads the project's skills
+just started
+Stop ▾
+Pause level 1
+Reads the project's skills (0 of 1 done)
+Open running session
+
+A page that greets the visitor
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Pause level 1 · reads the project's skills
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Create index.html": Ready
+Your files
+
+On GitHub: bench/pause-level-1
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

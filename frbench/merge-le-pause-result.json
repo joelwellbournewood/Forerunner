@@ -1,0 +1,188 @@
+{
+  "bench": "merge-le-walk",
+  "startedAt": "2026-12-07T12:54:25.209Z",
+  "checks": [
+    {
+      "name": "pauselevels L0: pressed while preparing (no task started at the press)",
+      "ok": true,
+      "detail": "session.started,session.skills_reading"
+    },
+    {
+      "name": "pauselevels L0: ends 'Stopped after the task, as asked'",
+      "ok": true,
+      "detail": "stopped / Stopped after the task, as asked"
+    },
+    {
+      "name": "pauselevels L0: log says 'Stopped after the task, as asked: 1 not started.'",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | Stopped after the task, as asked: 1 not started."
+    },
+    {
+      "name": "pauselevels L0: no plan card filed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "pauselevels L0: no 'plan for you to approve' line",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pauselevels L0: no model call after the press; task Ready",
+      "ok": true,
+      "detail": "0->0, task ready"
+    },
+    {
+      "name": "pauselevels L1: pressed while preparing (no task started at the press)",
+      "ok": true,
+      "detail": "session.started,session.skills_reading"
+    },
+    {
+      "name": "pauselevels L1: ends 'Stopped after the task, as asked'",
+      "ok": true,
+      "detail": "stopped / Stopped after the task, as asked"
+    },
+    {
+      "name": "pauselevels L1: log says 'Stopped after the task, as asked: 1 not started.'",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | Stopped after the task, as asked: 1 not started."
+    },
+    {
+      "name": "pauselevels L1: no plan card filed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "pauselevels L1: no 'plan for you to approve' line",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "pauselevels L1: no model call after the press; task Ready",
+      "ok": true,
+      "detail": "0->0, task ready"
+    },
+    {
+      "name": "sourcewords: the stand-in answered its secondary limit while the panel read",
+      "ok": true,
+      "detail": "secondary rate limit on: {\"status\":403,\"retryAfterSec\":600}"
+    },
+    {
+      "name": "sourcewords: the panel never says the project needs a sign-in or that git could not read",
+      "ok": true,
+      "detail": "Limit site | Limit site | This project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04."
+    },
+    {
+      "name": "sourcewords: the panel says GitHub's limit",
+      "ok": true,
+      "detail": "Limit site | Limit site | This project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04."
+    }
+  ],
+  "cases": {
+    "level0": {
+      "level": 0,
+      "project": "01a25091-dfd4-76c7-b417-419c5010b171",
+      "projectLevel": 0,
+      "session": "01a25091-eb34-71a5-9337-a4e594f99f0f",
+      "startResult": "started",
+      "rowText": "Pause level 0 · reads the project's skills",
+      "typesAtPress": [
+        "session.started",
+        "session.skills_reading"
+      ],
+      "callsAtPress": 0,
+      "answer": {
+        "status": "paused",
+        "statusText": "Stopping after this task"
+      },
+      "status": "stopped",
+      "statusText": "Stopped after the task, as asked",
+      "types": [
+        "session.started",
+        "session.skills_reading",
+        "session.skills_read",
+        "memory.loaded",
+        "session.brief",
+        "github.status_read",
+        "peers.feed",
+        "session.planned",
+        "session.promised",
+        "inbox.message",
+        "docs.status_skipped",
+        "session.ended",
+        "notification"
+      ],
+      "personLines": [
+        "You started the session with a budget of CHF 5.00.",
+        "Stopped after the task, as asked: 1 not started."
+      ],
+      "callsAtEnd": 0,
+      "task": "ready",
+      "newCards": [],
+      "newMessages": [
+        "Pause level 0: Stopped after the task, as asked. \"Create index.html\" is ready to continue."
+      ],
+      "inboxShowsPlan": false
+    },
+    "level1": {
+      "level": 1,
+      "project": "01a25092-0a29-772b-9aa9-ac25696dc555",
+      "projectLevel": 1,
+      "session": "01a25092-13ff-772f-bce8-07e10741bbb1",
+      "startResult": "started",
+      "rowText": "Pause level 1 · reads the project's skills",
+      "typesAtPress": [
+        "session.started",
+        "session.skills_reading"
+      ],
+      "callsAtPress": 0,
+      "answer": {
+        "status": "paused",
+        "statusText": "Stopping after this task"
+      },
+      "status": "stopped",
+      "statusText": "Stopped after the task, as asked",
+      "types": [
+        "session.started",
+        "session.skills_reading",
+        "session.skills_read",
+        "memory.loaded",
+        "session.brief",
+        "github.status_read",
+        "peers.feed",
+        "session.planned",
+        "session.promised",
+        "inbox.message",
+        "docs.status_skipped",
+        "session.ended",
+        "notification"
+      ],
+      "personLines": [
+        "You started the session with a budget of CHF 5.00.",
+        "Stopped after the task, as asked: 1 not started."
+      ],
+      "callsAtEnd": 0,
+      "task": "ready",
+      "newCards": [],
+      "newMessages": [
+        "Pause level 1: Stopped after the task, as asked. \"Create index.html\" is ready to continue."
+      ],
+      "inboxShowsPlan": false
+    },
+    "sourcewords": {
+      "project": "01a25092-350e-77e0-82ca-92c4e64a4bce",
+      "skillsRoute": "{\"skills\":[],\"agents\":[{\"id\":\"coder\",\"label\":\"the coder\"},{\"id\":\"data-analyst\",\"label\":\"the data analyst\"},{\"id\":\"designer\",\"label\":\"the designer\"},{\"id\":\"migration-specialist\",\"label\":\"the migration specialist\"},{\"id\":\"ops-deploy\",\"label\":\"the deployment specialist\"},{\"id\":\"researcher\",\"label\":\"the researcher\"},{\"id\":\"reviewer\",\"label\":\"the reviewer\"},{\"id\":\"science-evaluator\",\"label\":\"the evaluator\"},{\"id\":\"tester\",\"label\":\"the tester\"},{\"id\":\"writer-marketing\",\"label\":\"the writer\"},{\"id\":\"planning\",\"label\":\"the project manager\"},{\"id\":\"chat\",\"label\":\"the chat\"},{\"id\":\"critic\",\"label\":\"the critic\"}],\"projects\":[{\"id\":\"01a25090-099e-7272-adbb-cb5daafb558d\",\"name\":\"Notes site\"},{\"id\":\"01a25090-8299-738c-b7de-3fdea250d987\",\"name\":\"Quote page\"},{\"id\":\"01a25091-dfd4-76c7-b417-419c5010b171\",\"name\":\"Pause level 0\"},{\"id\":\"01a25092-0a29-772b-9aa9-ac25696dc555\",\"name\":\"Pause level 1\"},{\"id\":\"01a25092-350e-77e0-82ca-92c4e64a4bce\",\"name\":\"Limit site\"}],\"reading\":[],\"unreadable\":[{\"projectId\":\"01a25092-350e-77e0-82ca-92c4e64a4bce\",\"projectName\":\"Limit site\",\"line\":\"This project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04.\"}]}",
+      "panelLines": [
+        "Limit site",
+        "Limit site",
+        "This project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04."
+      ],
+      "panelText": "Forerunner\nLimit site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nExtensions\n0 of 0 enabled\nall kinds\nConnectors and MCP servers\nSkills\nSpecialists\nCapabilities\nModel providers\nAdd\nConnectors and MCP servers\n\nNone installed.\n\nSkills\nFind skills\nLimit site\n\nThis project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04.\n\nSpecialists\n\nNone added here. The built-in specialists come with Forerunner and are not listed as extensions; their models are in Settings → Models per agent and specialist.\n\nCapabilities\n\nLocal voice is installed and chosen in Settings → Voice, which also shows the voice providers in force. A cloud voice capability here (voice-deepgram, voice-cartesia, voice-elevenlabs) is used instead while it is on; type its key in the box on its row.\n\nNone installed.\n\nModel providers\n\nThe model provider and its API key or subscription token are set in Settings (the setup); nothing here changes them.",
+      "githostLog": [
+        "secondary rate limit on: {\"status\":403,\"retryAfterSec\":600}"
+      ]
+    }
+  },
+  "problems": [],
+  "endedAt": "2026-12-07T12:54:55.559Z"
+}

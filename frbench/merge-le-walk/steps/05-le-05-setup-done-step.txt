@@ -1,0 +1,24 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Set up Forerunner
+✓ Welcome
+Claude (skipped)
+✓ GitHub
+Done
+✗ Claude is not connected yet.
+✓ GitHub is connected.
+
+You can finish this any time from Settings → Accounts and keys. Until Claude is connected your agent cannot start work.
+
+Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project. Change both in Settings: Monthly spending cap, and Budget per session for each project. For safer coding tasks, install Docker Desktop; Forerunner works without it.
+
+Back
+Start using Forerunner

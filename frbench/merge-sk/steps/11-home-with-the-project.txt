@@ -8,12 +8,12 @@ connected
 Talk
 Ctrl+K
 ⚙
-Quote page · the tester works on "Check that index.html, styles.css and…"
+Quote page · picks the next task
 just started
 Stop ▾
 Home
 Working now
-Quote page · the tester works on "Check that index.html, styles.css and…"
+Quote page · picks the next task
 just started
 Stop ▾
 Projects

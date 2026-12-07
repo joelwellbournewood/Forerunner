@@ -1,0 +1,845 @@
+{
+ "ci": {
+  "workflows": [
+   {
+    "file": ".github/workflows/ci.yml",
+    "triggers": "pull_request (every PR, no path filter); push to branches [main, \"claude/**\", \"ccr-**\", \"!claude/*-backup/**\"] (backup refs excluded since 3a15f4c9, 2026-12-01 22:12 UTC); workflow_dispatch with no inputs. concurrency: group ci-${{ github.ref }}, cancel-in-progress: true, so a newer run on the same ref cancels the older one, while runs on different refs run side by side. env FORCE_COLOR=1, pnpm 10.28.0, node 22.",
+    "jobs": [
+     {
+      "name": "check (ubuntu-latest)",
+      "runs_on": "ubuntu-latest + postgres:16 service container (FORERUNNER_TEST_PG set)",
+      "timeout_min": "45",
+      "steps_summary": "checkout (full history), pnpm install --frozen-lockfile, pnpm lint && pnpm lint:paths, pnpm typecheck, pnpm test:unit, pnpm test:integration, vitest --project e2e tests/e2e/scenarios (gate harnesses and scenarios), pnpm --filter @forerunner/live test, pnpm test:injection, pnpm secrets:scan and secrets:scan --logs, docs:check (only when the event is pull_request), pnpm docs:links, pnpm docs:schema plus git diff --exit-code on data-model.md, upload test logs"
+     },
+     {
+      "name": "app tests (ubuntu-latest)",
+      "runs_on": "ubuntu-latest (no Postgres)",
+      "timeout_min": "45",
+      "steps_summary": "install, pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test (jsdom vitest, including the real-daemon-*.test.ts files), secrets:scan --logs, upload logs"
+     },
+     {
+      "name": "check (windows-latest)",
+      "runs_on": "windows-latest + preinstalled PostgreSQL started by a pwsh step",
+      "timeout_min": "60",
+      "steps_summary": "install, start PG and create forerunner_test, typecheck, test:integration, e2e scenarios, live offline tests, test:injection, secrets:scan (repo and logs), upload logs. No lint, no unit tests (those are in unit-windows), no docs checks"
+     },
+     {
+      "name": "unit tests 1 of 2 / 2 of 2 (windows-latest)",
+      "runs_on": "windows-latest, matrix shard [1,2], fail-fast false",
+      "timeout_min": "60",
+      "steps_summary": "install, pnpm test:unit --shard=N/2, secrets:scan --logs, upload logs. Shard 2 holds dependent-branches-merge.test.ts (the longest file)"
+     },
+     {
+      "name": "gitleaks",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "10",
+      "steps_summary": "checkout with full history, gitleaks/gitleaks-action@v2. On push it scans the pushed commit range. On workflow_dispatch it runs `gitleaks detect` over the whole history, which reports 592 historical fixture findings and fails every time"
+     },
+     {
+      "name": "dependency audit",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "10",
+      "steps_summary": "install, pnpm audit --audit-level high"
+     },
+     {
+      "name": "sandbox and runner image",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "30",
+      "steps_summary": "buildx build of services/cloud-runner/Dockerfile (gha cache write), smoke test with docker run node -e"
+     },
+     {
+      "name": "full-review task in the Docker sandbox",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "30",
+      "steps_summary": "install, build forerunner-runner:local (cache read only), node scripts/sandbox-full-review.mjs: starts the real daemon on the stand-in model, runs one tier-2 task in the Docker sandbox, checks events and records, uploads the result"
+     }
+    ]
+   },
+   {
+    "file": ".github/workflows/desktop.yml",
+    "triggers": "pull_request and push, both with a paths filter (apps/**, packages/**, testenv/src/bench/**, testenv/src/provider/**, scripts/*runtime-payload*, scripts/installed-check.*, scripts/desktop-window-check.*, evals/registry/**, the workflow file). push branches [main, \"claude/**\", \"!claude/*-backup/**\"]. Also workflow_dispatch with no inputs. concurrency: desktop-${{ github.ref }}, cancel-in-progress: true",
+    "jobs": [
+     {
+      "name": "tauri build (ubuntu-22.04 / windows-latest)",
+      "runs_on": "matrix [ubuntu-22.04, windows-latest], fail-fast false",
+      "timeout_min": "60",
+      "steps_summary": "pnpm, node, Rust stable with rustfmt and clippy, rust-cache, Linux system packages, install, Playwright Chromium, pnpm --filter @forerunner/ui test:ui (Playwright, 46-48 specs against the fake daemon, retries 0, 1 worker), cargo fmt --check, cargo clippy --all-targets -D warnings, cargo test, tauri build --ci (unsigned unless secrets are set), runtime-payload-smoke.mjs, installed-check.sh (.deb and AppImage) or installed-check.ps1 (MSI), upload build-<os>"
+     },
+     {
+      "name": "UI unit tests (ubuntu-22.04 / windows-latest)",
+      "runs_on": "matrix [ubuntu-22.04, windows-latest], fail-fast false",
+      "timeout_min": "60",
+      "steps_summary": "install, pnpm --filter @forerunner/ui test, pnpm --filter @forerunner/approvals-web test (the same suites CI's app-tests job runs on Linux, run here again on ubuntu-22.04 and on Windows)"
+     },
+     {
+      "name": "desktop window check (windows-latest)",
+      "runs_on": "windows-latest, needs build",
+      "timeout_min": "40",
+      "steps_summary": "installs the build's MSI into Program Files, then node scripts/desktop-window-check.mjs drives the installed app's WebView2 window over CDP on the stand-in model (New project, plan card, Approve and start, session, Tasks tab, links, Open folder). Uploads screenshots and logs"
+     },
+     {
+      "name": "installers (every test job passed)",
+      "runs_on": "ubuntu-latest, needs build, ui-unit and window",
+      "timeout_min": "15",
+      "steps_summary": "upload-artifact/merge renames build-<os> to desktop-<os>"
+     },
+     {
+      "name": "no installers from a red run",
+      "runs_on": "ubuntu-latest, runs when build, ui-unit or window did not succeed",
+      "timeout_min": "10",
+      "steps_summary": "gh api deletes the run's build-* artifacts"
+     }
+    ]
+   },
+   {
+    "file": ".github/workflows/android.yml",
+    "triggers": "pull_request with paths [apps/**, packages/**, the workflow]; push to main only, with the same paths; workflow_dispatch. A push to claude/** never starts it. concurrency: android-${{ github.ref }}, cancel-in-progress",
+    "jobs": [
+     {
+      "name": "tauri android build + emulator tests",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "90",
+      "steps_summary": "Java 17, Android SDK and NDK 27, Rust Android targets, install, keystore (generated if no secret), google-services (optional), tauri android build --apk (x86_64 and aarch64), apksigner verify (development key allowed), Gradle Kotlin unit tests with the FCM compile check, free disk, KVM, API 30 aosp_atd emulator running pnpm --filter @forerunner/mobile test:emulator, upload APK"
+     }
+    ]
+   },
+   {
+    "file": ".github/workflows/build-item.yml",
+    "triggers": "workflow_dispatch only. Inputs: item (string, required), stage (build|review|fix), prompt (string, required), base (default ccr-4d8a843c-1k9syk, which is stale), model (default claude-opus-5-5), budget_usd (default 12), max_turns (default 400), rust (bool). concurrency: build-item-${{ inputs.item }}, cancel-in-progress false. permissions contents/pull-requests/issues write, id-token write",
+    "jobs": [
+     {
+      "name": "<stage> <item>",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "330",
+      "steps_summary": "checks out base, checks out or creates wave/<item>, install, optional Tauri libs and Rust, anthropics/claude-code-action@v1 with ANTHROPIC_API_KEY and a prefix-allowlisted tool set, effort high, a budget cap and a turn cap. Commits unsigned as 'Claude Code (API build)'. Then pushes HEAD to refs/heads/wave/<item> with GITHUB_TOKEN, committing leftovers as a 'wip:' snapshot"
+     }
+    ]
+   },
+   {
+    "file": ".github/workflows/fresh-install.yml",
+    "triggers": "workflow_dispatch; schedule cron '17 4 * * 1' (Mondays, which runs on the default branch claude/forerunner-1-0-build-o53s04); pull_request with paths scripts/fresh-install.* and the workflow file. No concurrency group",
+    "jobs": [
+     {
+      "name": "fresh install (ubuntu-latest / windows-latest)",
+      "runs_on": "matrix [ubuntu-latest, windows-latest]",
+      "timeout_min": "30",
+      "steps_summary": "runs scripts/fresh-install.sh --non-interactive or fresh-install.ps1 and fails if it takes 900 s or more"
+     }
+    ]
+   },
+   {
+    "file": ".github/workflows/release.yml",
+    "triggers": "push of tags v*. No concurrency group",
+    "jobs": [
+     {
+      "name": "desktop (ubuntu-22.04 / windows-latest)",
+      "runs_on": "matrix",
+      "timeout_min": "90",
+      "steps_summary": "release-version check, tauri build with signing secrets, runtime-payload smoke, installed-app check, upload desktop-<os>"
+     },
+     {
+      "name": "android apk",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "90",
+      "steps_summary": "keystore secret required, version check, tauri android build --apk, apksigner verify"
+     },
+     {
+      "name": "runner image to GHCR",
+      "runs_on": "ubuntu-latest",
+      "timeout_min": "30",
+      "steps_summary": "version check, build and push ghcr.io/<owner>/forerunner-runner:<tag> and :latest"
+     },
+     {
+      "name": "GitHub release",
+      "runs_on": "ubuntu-latest, needs desktop, android and runner-image",
+      "timeout_min": "none set",
+      "steps_summary": "download artifacts, release notes, signed manifest when UPDATE_SIGNING_KEY is set, SHA256SUMS, softprops/action-gh-release"
+     }
+    ]
+   }
+  ],
+  "local_vs_ci": [
+   {
+    "suite": "Lint (Biome) and path lint",
+    "local_command": "pnpm lint && pnpm lint:paths (part of pnpm check)",
+    "in_ci": "CI check (ubuntu-latest) only",
+    "notes": "Not run on Windows. It does not depend on the OS."
+   },
+   {
+    "suite": "Typecheck",
+    "local_command": "pnpm typecheck (part of pnpm check)",
+    "in_ci": "CI check (ubuntu-latest) and check (windows-latest)"
+   },
+   {
+    "suite": "Unit tests (vitest project unit: packages, services, testenv, evals, scripts, apps/mobile/e2e)",
+    "local_command": "pnpm test / pnpm test:unit (part of pnpm check)",
+    "in_ci": "CI check (ubuntu-latest), all files in one step; Windows in unit tests 1 of 2 and 2 of 2 (--shard)",
+    "notes": "The services tests (state-api, cloud-runner) and evals/test are in this project, so they run in CI on both OSes."
+   },
+   {
+    "suite": "Docs check (module changed means its doc changed)",
+    "local_command": "pnpm docs:check (part of pnpm check)",
+    "in_ci": "CI check (ubuntu-latest) only when the event is pull_request. It never runs on push or workflow_dispatch",
+    "notes": "On every run triggered by a push or a dispatch, this check is missing from CI."
+   },
+   {
+    "suite": "Link check",
+    "local_command": "pnpm docs:links (part of pnpm check)",
+    "in_ci": "CI check (ubuntu-latest)"
+   },
+   {
+    "suite": "Secret scan",
+    "local_command": "pnpm secrets:scan (part of pnpm check)",
+    "in_ci": "CI: repository and logs on check (ubuntu-latest) and check (windows-latest); --logs in app tests and both Windows unit shards. CI also runs gitleaks, which nothing runs locally",
+    "notes": "On workflow_dispatch, gitleaks scans the full history and always fails (592 historical findings)."
+   },
+   {
+    "suite": "Integration tests (stand-ins, Postgres phase gates)",
+    "local_command": "pnpm test:integration with FORERUNNER_TEST_PG set",
+    "in_ci": "CI check (ubuntu-latest) with the postgres:16 service; check (windows-latest) with the preinstalled PostgreSQL",
+    "notes": "Postgres is always present in CI. Locally, rule 11 needs it only for areas that change packages/state."
+   },
+   {
+    "suite": "E2E scenarios and phase gates (vitest project e2e, tests/e2e/scenarios)",
+    "local_command": "pnpm test:e2e",
+    "in_ci": "CI check (ubuntu-latest) and check (windows-latest), as pnpm exec vitest run --project e2e tests/e2e/scenarios (the same file set)"
+   },
+   {
+    "suite": "Prompt-injection suite",
+    "local_command": "pnpm test:injection",
+    "in_ci": "CI check (ubuntu-latest) and check (windows-latest)"
+   },
+   {
+    "suite": "Live harness offline tests",
+    "local_command": "(covered by pnpm test:unit; also pnpm --filter @forerunner/live test)",
+    "in_ci": "CI check (ubuntu-latest) and check (windows-latest), as an extra step"
+   },
+   {
+    "suite": "UI suite (apps/ui vitest, jsdom plus real-daemon-*.test.ts, about 156 files and 2300 tests)",
+    "local_command": "cd apps/ui && pnpm vitest run --config vitest.config.ts (pnpm --filter @forerunner/ui test)",
+    "in_ci": "CI app tests (ubuntu-latest); Desktop app UI unit tests (ubuntu-22.04) and UI unit tests (windows-latest)",
+    "notes": "Runs twice on Linux for every push that matches the Desktop paths. The Windows run is the longest job of a push (about 37 min after the b259884a split)."
+   },
+   {
+    "suite": "Approvals web tests",
+    "local_command": "pnpm --filter @forerunner/approvals-web test",
+    "in_ci": "CI app tests (ubuntu-latest); Desktop UI unit tests (ubuntu-22.04 and windows-latest)"
+   },
+   {
+    "suite": "Playwright UI tests (about 48 specs, fake daemon, retries 0, 1 worker)",
+    "local_command": "pnpm --filter @forerunner/ui test:ui (playwright test)",
+    "in_ci": "Desktop app tauri build job on ubuntu-22.04 and windows-latest",
+    "notes": "The same playwright.config.ts in both places, with retries: 0. It runs only when the Desktop paths filter matches, which it does for any change under apps/** or packages/**."
+   },
+   {
+    "suite": "Rust shell checks",
+    "local_command": "cargo fmt --check, cargo clippy --all-targets -- -D warnings, cargo test (apps/desktop/src-tauri)",
+    "in_ci": "Desktop app tauri build job, both OSes"
+   },
+   {
+    "suite": "Installers, installed-app check, runtime payload smoke",
+    "local_command": "not run locally",
+    "in_ci": "Desktop app tauri build job, both OSes (MSI and NSIS on Windows; .deb and AppImage on Linux)"
+   },
+   {
+    "suite": "Installed app window driven over CDP (screenshots)",
+    "local_command": "not run locally",
+    "in_ci": "Desktop app desktop window check (windows-latest)"
+   },
+   {
+    "suite": "Docker sandbox full-review task and runner image",
+    "local_command": "not run locally (no Docker on the machine)",
+    "in_ci": "CI sandbox and runner image, and full-review task in the Docker sandbox (ubuntu-latest)"
+   },
+   {
+    "suite": "Dependency audit",
+    "local_command": "pnpm audit (the merge agent runs it)",
+    "in_ci": "CI dependency audit (ubuntu-latest)"
+   },
+   {
+    "suite": "Schema doc is current",
+    "local_command": "pnpm docs:schema (not part of pnpm check)",
+    "in_ci": "CI check (ubuntu-latest): regenerates the doc and git diff --exit-code"
+   },
+   {
+    "suite": "Bench walk (real daemon and real UI, stand-in model and stand-in GitHub; scripts/bench/journeys/*.cjs, two-people, area walks, screenshots judged by an agent)",
+    "local_command": "node scripts/bench/start.mjs ... ; node scripts/bench/journeys/<journey>.cjs ; scripts/bench/stop.mjs",
+    "in_ci": "not in CI",
+    "notes": "The journeys are Node and Playwright scripts, so a runner could execute them. The pass/fail judgment of screenshots is the agent's. The closest CI equivalents are the Windows window check and the Linux sandbox full-review."
+   },
+   {
+    "suite": "Failing-first (new tests on the base commit must fail)",
+    "local_command": "the check agent runs the new tests in a base worktree",
+    "in_ci": "not in CI"
+   },
+   {
+    "suite": "Repeat runs of new cases (5x) to catch flakes",
+    "local_command": "vitest run of the named files several times",
+    "in_ci": "not in CI (each suite runs once per push)"
+   },
+   {
+    "suite": "Commit signature check, conflict-marker search",
+    "local_command": "git log --show-signature / git verify-commit; git grep -n \"^<<<<<<< \"",
+    "in_ci": "not in CI"
+   },
+   {
+    "suite": "Android build and emulator tests",
+    "local_command": "not run locally",
+    "in_ci": "Android app workflow only on PRs, pushes to main, or workflow_dispatch. Never on claude/** pushes (last run 47467218358, dispatched 2026-12-05)"
+   },
+   {
+    "suite": "Fresh install timing",
+    "local_command": "not run locally",
+    "in_ci": "Fresh install timing: weekly schedule on the default branch claude/forerunner-1-0-build-o53s04, or dispatch"
+   },
+   {
+    "suite": "Gate evidence check",
+    "local_command": "pnpm gates:verify (not in pnpm check)",
+    "in_ci": "not in CI (release.md says 'to be added to check')"
+   }
+  ],
+  "recent_durations": [
+   {
+    "workflow": "CI (after the split, e01c51ba, 2026-12-05 12:09 to 2026-12-06 22:45)",
+    "job": "check (ubuntu-latest)",
+    "os": "ubuntu-latest",
+    "median_min": 16.8,
+    "max_min": 21.4,
+    "runs_sampled": 12
+   },
+   {
+    "workflow": "CI (after the split)",
+    "job": "app tests (ubuntu-latest)",
+    "os": "ubuntu-latest",
+    "median_min": 17.4,
+    "max_min": 27.7,
+    "runs_sampled": 12
+   },
+   {
+    "workflow": "CI (after the split)",
+    "job": "check (windows-latest)",
+    "os": "windows-latest",
+    "median_min": 12.6,
+    "max_min": 14.6,
+    "runs_sampled": 11
+   },
+   {
+    "workflow": "CI (after the split)",
+    "job": "unit tests 1 of 2 (windows-latest)",
+    "os": "windows-latest",
+    "median_min": 17.4,
+    "max_min": 19.6,
+    "runs_sampled": 10
+   },
+   {
+    "workflow": "CI (after the split)",
+    "job": "unit tests 2 of 2 (windows-latest)",
+    "os": "windows-latest",
+    "median_min": 27.1,
+    "max_min": 35.2,
+    "runs_sampled": 12
+   },
+   {
+    "workflow": "CI (after the split)",
+    "job": "gitleaks / dependency audit / sandbox image / Docker full-review (each)",
+    "os": "ubuntu-latest",
+    "median_min": 2.2,
+    "max_min": 2.4,
+    "runs_sampled": 12
+   },
+   {
+    "workflow": "CI (after the split)",
+    "job": "whole run, created to last job end (first attempt, every test job green)",
+    "os": "both",
+    "median_min": 26.1,
+    "max_min": 35.2,
+    "runs_sampled": 9
+   },
+   {
+    "workflow": "CI (before the split, 2026-12-01 to 2026-12-05)",
+    "job": "check (ubuntu-latest), one job for everything",
+    "os": "ubuntu-latest",
+    "median_min": 27.6,
+    "max_min": 39.9,
+    "runs_sampled": 29
+   },
+   {
+    "workflow": "CI (before the split)",
+    "job": "check (windows-latest), one job for everything",
+    "os": "windows-latest",
+    "median_min": 42.9,
+    "max_min": 54.8,
+    "runs_sampled": 28
+   },
+   {
+    "workflow": "Desktop app (ui-unit job era, from 2026-12-04 19:22)",
+    "job": "UI unit tests (ubuntu-22.04)",
+    "os": "ubuntu-22.04",
+    "median_min": 19.3,
+    "max_min": 30.4,
+    "runs_sampled": 13
+   },
+   {
+    "workflow": "Desktop app (ui-unit job era)",
+    "job": "UI unit tests (windows-latest)",
+    "os": "windows-latest",
+    "median_min": 42.9,
+    "max_min": 57,
+    "runs_sampled": 12
+   },
+   {
+    "workflow": "Desktop app (after the real-daemon split, b259884a)",
+    "job": "UI unit tests (ubuntu-22.04)",
+    "os": "ubuntu-22.04",
+    "median_min": 10.8,
+    "max_min": 11.2,
+    "runs_sampled": 3
+   },
+   {
+    "workflow": "Desktop app (after the real-daemon split, b259884a)",
+    "job": "UI unit tests (windows-latest)",
+    "os": "windows-latest",
+    "median_min": 36.9,
+    "max_min": 37.1,
+    "runs_sampled": 3
+   },
+   {
+    "workflow": "Desktop app (ui-unit job era)",
+    "job": "tauri build (Playwright, cargo fmt/clippy/test, tauri build, installed check)",
+    "os": "ubuntu-22.04",
+    "median_min": 7.5,
+    "max_min": 13.7,
+    "runs_sampled": 13
+   },
+   {
+    "workflow": "Desktop app (ui-unit job era)",
+    "job": "tauri build (Playwright, cargo fmt/clippy/test, tauri build, installed check)",
+    "os": "windows-latest",
+    "median_min": 22.4,
+    "max_min": 30.9,
+    "runs_sampled": 13
+   },
+   {
+    "workflow": "Desktop app (before the ui-unit split, UI tests inside the build job)",
+    "job": "tauri build",
+    "os": "windows-latest",
+    "median_min": 42.7,
+    "max_min": 59.5,
+    "runs_sampled": 22
+   },
+   {
+    "workflow": "Desktop app",
+    "job": "desktop window check (starts about 18 to 31 min after the run, once the Windows build ends)",
+    "os": "windows-latest",
+    "median_min": 2.4,
+    "max_min": 2.8,
+    "runs_sampled": 13
+   },
+   {
+    "workflow": "Desktop app",
+    "job": "whole run, created to last job end (first attempt, all green)",
+    "os": "both",
+    "median_min": 43.7,
+    "max_min": 58.2,
+    "runs_sampled": 12
+   },
+   {
+    "workflow": "Desktop app (after b259884a)",
+    "job": "whole run, created to last job end",
+    "os": "both",
+    "median_min": 37.5,
+    "max_min": 37.7,
+    "runs_sampled": 3
+   },
+   {
+    "workflow": "CI and Desktop app",
+    "job": "queue time (job created_at to started_at), every sampled job",
+    "os": "both",
+    "median_min": 0,
+    "max_min": 0.17,
+    "runs_sampled": 68
+   },
+   {
+    "workflow": "Android app",
+    "job": "whole run (successful runs, 2026-10-25 to 2026-12-05)",
+    "os": "ubuntu-latest",
+    "median_min": 10.9,
+    "max_min": 16.1,
+    "runs_sampled": 9
+   },
+   {
+    "workflow": "Fresh install timing",
+    "job": "whole run",
+    "os": "ubuntu-latest + windows-latest",
+    "median_min": 8.8,
+    "max_min": 9.7,
+    "runs_sampled": 8
+   },
+   {
+    "workflow": "Release",
+    "job": "whole run (successful)",
+    "os": "all",
+    "median_min": 14.8,
+    "max_min": 23.7,
+    "runs_sampled": 6
+   }
+  ],
+  "backup_refs": "Pushes to claude/nifty-knuth-f9udt0-backup/* no longer start CI or the Desktop app workflow. Both now have \"!claude/*-backup/**\" in their push branch filters (commit 3a15f4c9, 2026-12-01 22:12 UTC; the comment was corrected in 0f19f062). GitHub reads the filter from the pushed commit's workflow file. Push-triggered runs on backup refs happened from 2026-11-03 19:47 to 2026-12-01 23:09 UTC: 36 CI and 30 Desktop runs in the API history (about 53 on 2026-12-01 alone). The last was CI 46767024002 on backup/w8h-fix at 63948f94, a commit older than the exclusion. Since then, every backup-ref run was a workflow_dispatch: CI 47618583973 (backup/win-skfindred, 0e86b11e, 2026-12-06 06:34), CI 47689542101 and Desktop 47689544985 (backup/sk-stopfix, b259884a, 19:08), and CI 47704009015 and Desktop 47704011305 (backup/sk-stopfix, 99b3f05f, 21:27). So workflow_dispatch can target a backup ref, and the head_branch is that ref. All three dispatched CI runs ended \"failure\", and only because of the gitleaks job: on workflow_dispatch, gitleaks-action runs `gitleaks detect` over all 2924 commits and reports 592 historical fixture findings. Every test job in those runs passed, and both dispatched Desktop runs were green. Concurrency: ci-${{ github.ref }}, desktop-${{ github.ref }} and android-${{ github.ref }} each cancel an in-progress run on the same ref and never block other refs. build-item-${{ inputs.item }} queues instead of cancelling. Fresh install and Release have no group. Of the last 50 CI runs, 12 were cancelled. Eight of those were superseded by a newer push to the same ref (for example 47531716546, cancelled after 3 min). Four hit the 45-minute timeout before the 2026-12-05 split (47484019727, 47488556768, 47497609655 attempt 2, 47509631076). All 9 cancelled Desktop runs in the last 50 were superseded. Runs on different refs do overlap. On 2026-12-01 18:15:48-18:16:00, three backup refs each started a CI and a Desktop run (46712665853, 46712674974, 46712681594, 46712665844, 46712674965, 46712681506): 18 to 20 jobs ran at once, 6 of them on Windows, and every job started within 1 to 10 s of being created. Across about 68 sampled runs, the longest job queue was 10 s.",
+  "failure_record": "CI, last 50 runs (2026-12-01 20:22 to 2026-12-06 22:45): 28 success, 10 failure, 12 cancelled. The 10 failures:\n(a) Infrastructure/config, 3 runs: 47704009015, 47689542101 and 47618583973. The only red job was gitleaks, which fails on every workflow_dispatch because it scans the full history (log of job 146254267085: \"leaks found: 592\", fixtures such as packages/platform/test/log.test.ts from 2026-10-19).\n(b) External, 3 runs: dependency audit on 46745027324, 46756163068 and 46767024002. pnpm audit found 12 advisories (3 high, 1 critical; react-router <7.18.5 via approvals-web, ws <8.23.0 via mobile). These came from new upstream advisories, not from the code change.\n(c) Flake: 46767024002, check (ubuntu-latest), Integration tests. services/cloud-runner/test/runner.integration.test.ts \"waitFor: nothing after 5000 ms\". The same SHA 63948f94 passed integration on the work-branch run 46756163068.\n(d) Real Windows-only faults, 2 runs: 47527482264 and 47531984443, unit tests 1 of 2 (windows-latest), 3 tests each. packages/runtime/test/skills-sources.test.ts hit ENOENT opening 'tricky\\\\what?.md' (a name Windows cannot hold), and skills-find-repo.test.ts failed with \"expected [] to deeply equal [Array(2)]\". Fixed by the win-skfindred work, which was dispatched on backup/win-skfindred.\n(e) Timing on a slow Windows runner: 47493468618, check (windows-latest), unit. packages/runtime/test/loop-docs.test.ts timed out at 20000 ms; 1 failed of 7006.\n(f) Real fault exposed by a slow runner: 47653778539, check (windows-latest), e2e. tests/e2e/scenarios/10-two-people \"still waiting after 60 s for Ada's session to end\". The root cause was a stand-in plan whose criteria named a file a sibling task makes, so two tasks ran 4 times each. Fixed in cb5016ed (W8j-ci-sc10retries).\nSince the split (2026-12-05 12:09), no CI job has timed out. The red CI runs since then are (a), (d) and (f).\n\nDesktop app, last 50 runs (2026-12-01 13:31 to 2026-12-06 22:45): 33 success, 8 failure, 9 cancelled (all superseded). Failures:\n- 47048377428 and 47033070006 (two attempts): UI unit tests on both OSes, apps/ui/test/two-installs.test.ts take-out case, \"expected 'Taking the work out: the answer comes\u2026' to be 'Opened #5\u2026'\". This was a real race in a new test, failing on two commits and on Linux and Windows; it is the later W8i-win-takeout fix.\n- 47484019808: Windows UI unit tests, real-daemon \"timed out waiting for the agent to be free\". This is a flake: it passed on attempt 2. The run stayed red because the installers job failed on attempt 2.\n- 46729009524: Windows Playwright failed with \"page.goto: net::ERR_NO_BUFFER_SPACE\" (Windows runner socket exhaustion, infrastructure); 45 other specs passed.\n- 47200440610, 46721003853, 46679470131, 46660018956: Windows (and one Linux) UI unit failures in the pre-split build job. Their logs were not read.\nNo Desktop run has failed since 47484019808 (2026-12-05 05:28).\n\nFive sampled runs between 2026-12-02 and 2026-12-05 turned green only after a re-run of the failed job (attempt 2): 46831250025, 46954823794, 47123901357 (Windows tauri build), 47073542632 (check windows) and 47484019808 (Windows UI unit). Windows timing is the main source of CI noise, and the binding rules do not count a re-run as evidence.\n\nOther workflows:\n- Android: 20 runs total, all dispatches. The last 8 succeeded (2026-10-25 to 2026-12-05). The 12 failures were in 2026-10-20 to 10-23, while the emulator setup was being built.\n- Build item: 45 dispatches, all on 2026-10-23 between 12:00 and 12:52, with up to about 20 dispatched within a minute. 42 failed. 25 failed in the Claude step with result is_error:true: some after 1 turn, $0 and 0.5 s, so the API refused the call; job 120417976135 failed after 90 turns, $2.00 and 8 permission denials. 17 failed in the push step with \"fatal: Authentication failed\" (job 120406612872). Only 3 succeeded. The workflow has not been used since.\n- Fresh install: 8 of 9 succeeded.\n- Release: 6 of 9 succeeded; rc.1 to rc.3 failed.",
+  "gaps": [
+   "Bench walks are not in CI: the real daemon and real UI with a stand-in model and stand-in GitHub, the scripts/bench/journeys/*.cjs journeys including the two-person walk, the area walks, and the agent reading the screenshots. The journeys are Node and Playwright scripts that a runner could execute, but CI has no job for them, and the judgment of the screenshots is done by an agent. The closest CI checks are narrower: the Windows desktop window check (installed MSI, one core journey, screenshots as an artifact) and the Linux Docker sandbox full-review (one tier-2 task on the stand-in model).",
+   "Failing-first proof is not in CI. Nothing runs the new tests on the base commit and requires them to fail, or reproduces the finding on base at the person's boundary. CI runs only the head.",
+   "Repeat runs are not in CI. Local validation reruns new cases (the '5 runs' in recent areas) to catch flakes; CI runs each suite once per push.",
+   "docs:check runs in CI only for pull_request events. Push and workflow_dispatch runs, which are the only ones this work branch gets, never run it. pnpm check runs it locally every time.",
+   "Commit signature verification and the conflict-marker search (git grep '^<<<<<<< ') are not in CI. Biome and tsc would catch markers in code, but not in Markdown.",
+   "Old-store and migration upgrade checks are not in CI: a store built at an older commit, opened at the new commit at several CHF rates. Neither are the money, Quit, crash and phone walks on benches. Only whatever unit or integration tests cover these runs in CI.",
+   "Android is not in CI for the work branch. android.yml runs only on PRs, pushes to main, or dispatch; it last ran on 2026-12-05 by dispatch. AGENTS.md's definition of done asks for Android green for app changes.",
+   "Fresh install timing runs only weekly, on the default branch claude/forerunner-1-0-build-o53s04, not on the work branch.",
+   "pnpm gates:verify runs nowhere in CI and is not in pnpm check.",
+   "Local validation is Linux only. In the other direction, CI catches what the local machine cannot: everything on Windows (paths such as 'what?.md', slow-runner timing), the installers and installed-app checks, the window check, the Docker sandbox, gitleaks and the schema-doc diff. Recent red CI runs were mostly Windows faults that local validation had passed.",
+   "Postgres: CI always runs integration against Postgres (a service container on Linux, the preinstalled server on Windows). Locally it is required only for areas that touch packages/state, so CI is the stricter side here.",
+   "Playwright uses the same playwright.config.ts locally and in CI: retries 0, 1 worker, fake daemon. CI runs it on both ubuntu-22.04 and windows-latest, but only when the Desktop paths filter matches."
+  ],
+  "parallel_runs_seen": "Yes. On 2026-12-01 at 18:15:48-18:16:00 UTC, pushes to three backup refs started 3 CI runs and 3 Desktop runs at once (46712665853, 46712674974, 46712681594, 46712665844, 46712674965, 46712681506). Up to 20 jobs ran concurrently, 6 of them on Windows, and each job started 1 to 10 s after it was created. They ran full length in parallel; for example, check (windows-latest) ran 47 to 49 min in each of two runs. Concurrency groups are per ref (ci-${{ github.ref }}, desktop-${{ github.ref }}, android-${{ github.ref }}, cancel-in-progress true), so runs on different refs never cancel or serialize each other, and only a newer run on the same ref cancels the older one. In the last 50 runs, that cancelled 8 CI and 9 Desktop runs. build-item uses build-item-${{ inputs.item }} with cancel false, so it queues per item. fresh-install and release have no group.",
+  "notes": "Can GitHub CI run the full validation for several bundles in parallel?\n\nMostly yes for the test suites; no for the parts that need judgment.\n\nCapacity. The repository is public, so GitHub-hosted standard Linux and Windows runners cost nothing. Under GitHub's public-repository runner spec, each job gets a 4 vCPU / 16 GB machine of its own, about the size of the whole local machine. One push runs about 16 jobs (CI 9, Desktop 6 to 7) and peaks at about 14 at once, 5 of them on Windows.\n- The owner is a User account. GitHub documents a concurrent-job cap of 20 for Free and 40 for Pro; jobs beyond the cap queue, they do not fail. I could not read the plan through the API.\n- On Free, that is about 1.4 bundles at once before queuing. On Pro, about 2 to 3.\n- Observed: 20 concurrent jobs started with at most 10 s of queue, and no sampled job waited longer.\n\nTime per bundle on CI:\n- CI workflow: about 26 min median, 35 max.\n- Desktop workflow: 37.5 min after b259884a (3 runs), 44 median and 58 max before.\n- The critical path is the Windows UI suite: 36.5 to 37.1 min after the real-daemon split, up to 57 min before. Next is unit tests 2 of 2 on Windows (27 median, 35 max).\n- Compare the local 45 to 60 min, serialized behind one lock, Linux only.\n\nTriggering:\n- Pushes to the backup refs are excluded on purpose.\n- workflow_dispatch on a backup ref works (5 dispatches on 2026-12-06), but every dispatched CI run goes red on gitleaks alone, with 592 historical findings. That is one failure email per dispatch even when all tests pass. Running bundles on CI as they are now would make those red runs routine. Fixing it needs a workflow or gitleaks config change and the owner's decision, for example a gitleaks baseline or allowlist, or scanning only the range on dispatch.\n- A pull_request from a backup ref into the work branch would also run docs:check and Android, against the merge commit (the bundle merged onto the current head). It would mean opening PRs.\n- Each bundle needs its own ref; two pushes to one ref cancel each other.\n- The merge agent's rapid pushes to the work branch cancel the CI of the intermediate merges, so only the last pushed commit gets a full CI run.\n\nWhy the emails. Failed runs since 2026-12-01 come from four causes:\n- gitleaks on dispatch (3)\n- pnpm audit advisories (3)\n- real Windows faults that local validation passed (4)\n- flakes (1 CI integration run, plus Windows UI timeouts)\n\nAlso, five Desktop or CI runs (2026-12-02 to 12-05) went green only on a re-run.\n\nBuild item (Claude Code itself running on Actions, billed to an API key) was tried on 2026-10-23: 42 of 45 runs failed (Claude step errors, and push authentication failures). Its default base is stale, it pushes unsigned commits to wave/<item>, and neither the signing rule nor the allowed push refs (claude/nifty-knuth-f9udt0 and its -backup/*) permit that. It is not a ready path.\n\nWorking files are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/ci: runs_p*.json, wf_*.json, jobs/*.json, logs/*.log. Nothing in the repository was modified, and no workflow was dispatched or re-run."
+ },
+ "cloud": {
+  "this_container": {
+   "cpus": "4 (nproc). Load average 0.95 at 12:16 UTC. Uptime 3:04: the VM restarted at about 09:12, and the disk survived the restart.",
+   "memory": "15 GiB total (16,473,404 kB). No swap. At 12:16, 1.1 GiB was in use and 14 GiB was available. Notes lines 76-78 say the VM restarted twice when two agents ran heavy suites at the same time (unit + UI suite; tsc + vitest), so memory is the likely cause. That is why only one heavy command runs at a time, under /tmp/frbench/heavy.lock.",
+   "disk_free": "/, /tmp and /home/user are the same /dev/vda filesystem: 252 G size, 31 G used, 39 G available (45%). /tmp/frbench alone is about 13 GB. Measured needs of one full validation (sk-carried-nc logs in /tmp/frbench): unit suite in pnpm check, 628 files / 6,944 tests, 543 s. UI suite, 136 files / 2,200 tests, 1,060 s (about 18 min). e2e, 14 files, 124 s. Integration without Postgres 35 s (30 passed, 91 skipped); with Postgres it is 117 tests (merge-4). Injection, 114 cases. Playwright, 48 tests, 1.2 min. state-api 14 s, approvals-web 5 s. Add lint, typecheck, docs and the bench walk, and the total is about 45-60 min of serial work. That fits one container at a time. A second one at the same time does not fit in 16 GB without swap."
+  },
+  "environment": "get_environment (no args): environment 'Forerunner' (env_014Em6W5tDBpPfFBkFXjszJU), personal, current, editable_by_you=true. Network: UNRESTRICTED. has_setup_script=false (script empty). The environment has no repositories listed. Environment variable NAMES: FORERUNNER_ANTHROPIC_API_KEY, FORERUNNER_TEST_GITHUB_TOKEN. No network secrets. Other environments: Default, Mathlearn. GH_TOKEN and GITHUB_TOKEN are also set in the container (platform-provided; checked with test -n only). ANTHROPIC_API_KEY and FORERUNNER_TEST_PG are unset. Environment variables are fixed when a session starts: on 6 Dec this session still had the old key (401), while the child created at 09:38 got the new one (200). The child's startup log listed the steps provision, clone, setup_script, start_cc. It showed 'Saving setup for next time' (setup_source building_checkpoint), the clone took 3.5 s, and Claude Code came from a warm spare. No setup_script step ran because there is none. Nothing is installed by the environment itself.",
+  "tools_needed": [
+   {
+    "tool": "Node.js v22.23.5 (/opt/node22/bin/node)",
+    "present_here": "yes",
+    "how_it_got_here": "Base image (/opt/node22, files stamped 1980-01-02)",
+    "fresh_session_would_have_it": "yes"
+   },
+   {
+    "tool": "pnpm 10.28.0 (/opt/node22/bin/pnpm -> /opt/node-tools; matches packageManager pnpm@10.28.0) and its store",
+    "present_here": "yes. Store /root/.local/share/pnpm/store/v10, 1.1 GB, created here 2026-12-01 10:30",
+    "how_it_got_here": "pnpm comes from the base image. The store was filled by installs in this session.",
+    "fresh_session_would_have_it": "yes. The child's `pnpm install --frozen-lockfile` finished in 5.5 s, so its store was warm, probably from the warm spare or saved checkpoint (cause not proven). Plan for a few minutes if it is cold."
+   },
+   {
+    "tool": "PostgreSQL 16.15 (postgresql-16, client, initdb and pg_ctl under /usr/lib/postgresql/16/bin)",
+    "present_here": "Binaries yes. The system cluster 16/main is down and FORERUNNER_TEST_PG is unset, so integration tests skip the Postgres cases unless a run sets it.",
+    "how_it_got_here": "Base image: the dpkg list is dated 2026-11-20, and apt history has no hand install of it. Tests read FORERUNNER_TEST_PG. scripts/dev-postgres.sh tries a server already on :5432, then Docker postgres:16, then a local server. Agents here use a throwaway cluster (runW8-W8j-merge-4.json): `runuser -u postgres -- initdb -D /tmp/frbench/pg-X -U postgres --auth=trust`, pg_ctl on a free port (55633), socket in a postgres-owned folder, then `FORERUNNER_TEST_PG=postgres://postgres@127.0.0.1:55633/postgres flock /tmp/frbench/heavy.lock pnpm test:integration`, then stop and delete. CI uses a postgres:16 service on Ubuntu and the preinstalled server on Windows.",
+    "fresh_session_would_have_it": "yes (binaries). The child must run the same initdb/pg_ctl recipe, which takes seconds."
+   },
+   {
+    "tool": "Docker",
+    "present_here": "Client 29.9.3 (/usr/bin/docker) only. The daemon cannot be reached.",
+    "how_it_got_here": "Base image (client only)",
+    "fresh_session_would_have_it": "Same as here: no daemon. The 4 tests in packages/runtime/test/sandbox.integration.test.ts skip, here and in a child. CI's 'sandbox and runner image' and 'full-review task in the Docker sandbox' jobs cover them. This is no change from today."
+   },
+   {
+    "tool": "Playwright browsers (/opt/pw-browsers: chromium-1243, chromium_headless_shell-1243, ffmpeg; PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers)",
+    "present_here": "yes",
+    "how_it_got_here": "Base image (1980 stamps). The global playwright in /opt/node-tools is 1.63.0, but the repo pins @playwright/test ^1.64.1 (1.64.1 installed). So runs use an uncommitted apps/ui/playwright.local.config.ts with launchOptions.executablePath /opt/pw-browsers/chromium. The lead gave the child the same file.",
+    "fresh_session_would_have_it": "yes, provided the child writes the same local Playwright config (never committed)"
+   },
+   {
+    "tool": "Rust/cargo 1.97.0 (rustup stable, x86_64-unknown-linux-gnu)",
+    "present_here": "yes",
+    "how_it_got_here": "Base image (/root/.rustup and /root/.cargo/bin stamped 1980). Build cache in /tmp/frbench/cargo-target (since Dec 2).",
+    "fresh_session_would_have_it": "yes, but with a cold cargo build"
+   },
+   {
+    "tool": "Linux packages for the desktop shell (libwebkit2gtk-4.1-dev, libgtk-3-dev, libayatana-appindicator3-dev, librsvg2-dev, patchelf, libasound2-dev, libxdo-dev)",
+    "present_here": "yes",
+    "how_it_got_here": "Installed by hand in this container. /var/log/apt/history.log shows `apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libasound2-dev libxdo-dev` at 2026-12-02 16:36:45-16:36:52. build-essential, libssl-dev and xvfb were already in the base image.",
+    "fresh_session_would_have_it": "NO. A child that runs cargo clippy/test in apps/desktop/src-tauri must apt-get these first (about 10 s plus download; the network is unrestricted), or the environment needs a setup script, which the owner must approve."
+   },
+   {
+    "tool": "git commit signing",
+    "present_here": "yes. gpg.format=ssh; user.signingkey=/home/claude/.ssh/commit_signing_key.pub (a 0-byte placeholder); gpg.ssh.program=/tmp/code-sign, a link to /opt/env-runner/environment-manager created at 09:11 at container start; commit.gpgsign=true. All set in /root/.gitconfig (stamped 1980). No allowedSignersFile, so local `%G?` shows N. GitHub reports verified=true, reason=valid on the last 5 commits of claude/nifty-knuth-f9udt0.",
+    "how_it_got_here": "Platform: the environment-manager signs, and it is linked in at each container start",
+    "fresh_session_would_have_it": "Very likely (same env-runner and gitconfig), but not proven: the earlier child never committed. Check the first child push with gh api repos/joelwellbournewood/forerunner/commits/<sha> (.commit.verification)."
+   },
+   {
+    "tool": "gh 2.89.0 (/usr/local/bin/gh) with GH_TOKEN",
+    "present_here": "yes",
+    "how_it_got_here": "Base image plus a platform token",
+    "fresh_session_would_have_it": "yes (the child's brief mentions its GH_TOKEN). Only REST `gh api` works; GraphQL and porcelain commands are refused."
+   },
+   {
+    "tool": "flock (/usr/bin/flock), git 2.43.0, xvfb",
+    "present_here": "yes",
+    "how_it_got_here": "Base image",
+    "fresh_session_would_have_it": "yes"
+   },
+   {
+    "tool": "Plan and bench files (/tmp/frbench), workflow scripts (.claude/worktrees/_wf-scripts, 35 files)",
+    "present_here": "yes",
+    "how_it_got_here": "Written by this session since Nov/Dec",
+    "fresh_session_would_have_it": "NO. The child's /tmp started empty except what it created. Fetch from the backup branch, or give the child a brief (see plan_files)."
+   }
+  ],
+  "plan_files": "Only in this container: /tmp/frbench (about 13 GB, 1,746 top-level entries), which holds plan JSON, notes, briefs, workflow args, bench homes, logs and screenshots. Also the lead's scratchpad (the notes cite scratchpad/live-broad-brief.md, scratchpad/*-args.cjs), and .claude/worktrees/_wf-scripts (35 scripts). The earlier child's /tmp held nothing from here.\n\nBackup branch claude/nifty-knuth-f9udt0-backup/plan-files is at 72b63040 (2026-12-07 11:13 UTC, 'check-in 182: live-early fixup4 done'). The lead pushes it at each check-in (backup-NNN.log, about every 40 min). Its tree: README.md; frbench/ with 53,197 files in 1,471 top-level entries; workflow-scripts/ with 566 files, which include all 35 current _wf-scripts. The README says logs, screenshots and bench folders are left out. Some bench homes went in as gitlinks (embedded repos), so their contents are not there.\n\nChecked against the live folder:\n- Identical in both: phaseE.json (5.3 MB), wave8-plan.json (1.9 MB), owner-decisions-2026-11-09.md, plan-step-P.md.\n- Missing from the backup: step5-items.json (108 KB, written 12:11 today: the export of the 149 step-5 items). Also all *.log files (backup-*, ci-*, desktop-*, fix-*-check/ui/e2e/pw, merge-w43d-*, sg-*, split-*, rv5le-*), shots and logs folders, and heavy.lock.\n- Stale in the backup: status-notes.md (331,465 vs 332,896 bytes locally; it lacks the 12:16 owner entry).\n- Not in the backup: scratchpad files.\n\nHow a child would get them: `git fetch origin claude/nifty-knuth-f9udt0-backup/plan-files`, then `git show` or `git archive` of the frbench/<file> it needs into its own /tmp/frbench. Better: the lead pushes a fresh backup right before spawning, so step5-items.json and the notes are in it. The lead also writes one small per-bundle brief (base SHA, item texts, binding rules, the Postgres and Playwright recipes, the report shape) and passes it in the create_session prompt or as a file on that ref. That way no child has to read the 5 MB spec.",
+  "push_route": "What works today (from this session): this session's outcome branch is claude/nifty-knuth-f9udt0 (get_session outcomes). Pushes to claude/nifty-knuth-f9udt0-backup/* are accepted; origin has 82 claude/* refs, most of them backups. Seen in the notes: force pushes are refused (line 617: 'the non-fast-forward push to the old backup names was refused (no force)'), and branch deletions are refused (backup README: 'GitHub refuses deletions from it').\n\nThe earlier child had no outcome branch (current_branches {\"\":null}) and never pushed.\n\nChild route: create_session with outcome_branch='claude/nifty-knuth-f9udt0-backup/<bundle>'. The tool says the child then pushes directly to that branch with no suffix. Fixer, fix-up and check children each get their own ref, and every update must be fast-forward only. Merges and the push to claude/nifty-knuth-f9udt0 stay in this session, one at a time. This has not been tested: one child should first push one trivial signed commit to a new backup ref, to confirm that the git proxy accepts a child's push outside a session-derived name.\n\nCI: the ci.yml and desktop.yml push triggers exclude 'claude/*-backup/**', so a child's push starts no CI. Windows and Linux evidence before a merge needs a workflow_dispatch on that ref (as done for sk-stopfix). Otherwise CI runs only after the merge into claude/nifty-knuth-f9udt0.\n\nSigning: commits are signed by the platform signer, not by a key in the repo. /root/.gitconfig sets gpg.format=ssh, commit.gpgsign=true, and gpg.ssh.program=/tmp/code-sign, a link to /opt/env-runner/environment-manager created at container start; the signingkey path is a 0-byte placeholder. GitHub marks the recent work-branch commits verified/valid. A child runs the same env-runner, so it should be set up the same way, but this is unproven. Check .commit.verification through gh api after the child's first push. The commit trailer's Claude-Session line will name the child's session.\n\nNot suitable as it is: .github/workflows/build-item.yml (Claude on GitHub Actions). It commits unsigned as noreply@anthropic.com and pushes wave/<item>, which breaks both the signed-commit rule and the branch rule.",
+  "child_history": "session_01RnhAjgSyV2Z76gdRnQa32t, 'Forerunner real-model check'. Created by this session (parent_session_id = session_01RnhAjh3NRzs8pWu1az7fYz) on 2026-12-06 at 09:38:09, in the Forerunner environment. Source: forerunner at 7fd4024d. Model Opus 5.5, auto mode, tags forerunner/live-check, no effort level set (this session runs at xhigh; create_session does not pass effort on). It had no outcome branch.\n\nStart: sandbox allocated 09:38:09, 'Saving setup for next time (building_checkpoint)', clone 09:38:10-14, Claude Code from a warm spare, first command 09:38:22.\n\nTask: a real-model check only (steps E1-E5, J1-J6), at most USD 30. No edits, commits, pushes or PRs. Report by send_message to this session and in its final message.\n\nWhat it did: tested the key (200; this session still had the old 401 key). Ran `pnpm install --frozen-lockfile`, which finished in 5.5 s with pnpm 10.28.0; that was its only install. Read the bench docs. Created /tmp/live; its /tmp had no /tmp/frbench. Ran 11 benches one at a time with --provider bench-live and the stand-in GitHub. Used Playwright through the /opt/pw-browsers/chromium override; one screenshot step at 09:53 'failed', and it carried on. It needed no Postgres, Rust, tests or apt packages.\n\nIt finished at 10:16:31: 38 min wall, 191 turns, about USD 14 of Claude usage at list price; the app's own model spend was USD 1.38 of 30. It sent its report in 3 send_message parts, all delivered (messages are capped at 64 KiB), and repeated it in its final message. It ended with all benches stopped and nothing written to the repository or to real GitHub.\n\nWhat it could not do: the auto-mode permission check blocked one Bash call (raising the monthly cap through the API with confirm:\"device\"), and it did not try another way. Two steps were not reached with the real model: the pause in the middle of work (J4) and the stop at the monthly cap (J5).\n\nNever exercised in a child: commits, signing, pushes, the full validation, Postgres, and the desktop shell. Its transcript is large (about 500 KB per 100 events), so reading children through list_events costs a lot of context; prefer their send_message reports and result files pushed to their ref.",
+  "blockers": [
+   "Shared plan usage: every session draws on the same account's seven-day limit (rate_limit_info seven_day, resets 1797138000 = Sun 13 Dec 05:00 UTC). Last week a single stream reached 90% by Sat 5 Dec 14:33 and the lead had to wrap up. Notes line 1174 says: 'usage is the binding limit... two streams would only reach the line sooner'. N parallel children use that weekly budget N times faster, so parallel work raises the rate only while usage lasts. The last reading was 17% at 16:20 on 6 Dec; none since.",
+   "A child push to claude/nifty-knuth-f9udt0-backup/<bundle> through create_session outcome_branch is untested. The proxy might allow only the child's own branch name. Force pushes and deletions are refused, as here.",
+   "Signing in a child is likely (same env-runner, /tmp/code-sign link to /opt/env-runner/environment-manager, platform gitconfig) but unproven, because the earlier child never committed.",
+   "The desktop-shell Linux packages (libwebkit2gtk-4.1-dev, libgtk-3-dev, libayatana-appindicator3-dev, librsvg2-dev, patchelf, libasound2-dev, libxdo-dev) were installed here by hand on Dec 2 and are not in a fresh session. A child that touches apps/desktop/src-tauri must apt-get them, or the environment needs a setup script, which only the owner can approve.",
+   "The plan files exist only in /tmp/frbench. The backup branch is up to about an hour behind (at 11:13 now), lacks step5-items.json, has an older status-notes.md, and leaves out logs and scratchpad files. Each child needs a fresh backup push plus a per-bundle brief.",
+   "CI does not run on backup refs (ci.yml and desktop.yml exclude claude/*-backup/**). Windows and Linux evidence per bundle needs a workflow_dispatch; otherwise CI runs only after the merge.",
+   "The merge stays serial in this container: each merge is a full validation of 45-60 min plus walks. Parallel fixers and checks move the bottleneck to the merge queue unless the bundles are file-disjoint and merges are pipelined.",
+   "Parallel bundles that touch the same hotspot files (for example apps/ui real-daemon tests or the runtime daemon) will conflict at merge, so bundles must be planned to touch separate files.",
+   "Effort is not inherited by create_session (this session runs at xhigh). The tool says the effort field 'is refused where create_session is pre-approved', so a child may run at the default effort unless it is set.",
+   "The child container's size was never recorded; that it matches the 4 CPU / 15-16 GB here is an assumption. Docker has no daemon in any session, so the 4 sandbox integration tests rely on CI, the same as today.",
+   "Auto-mode permission checks in a child can block individual commands (one denial in the earlier child). A child must stop and report rather than work around a denial."
+  ],
+  "notes": "Verdict: technically yes, with the same per-bundle quality, given about 2-5 minutes of setup per child. Each child gets its own container (presumably the same 4 CPU / 16 GB size, not verified) with node 22, pnpm 10.28, Postgres 16 binaries, Playwright chromium, Rust and gh already present. Each container can run one full validation at a time without competing for this box's heavy.lock. So k children can run k fix+validate or check pipelines in parallel, while this session keeps the serial merge, the full validation after each merge, the signature check and the push.\n\nPer-child setup that must be in the brief:\n1. pnpm install --frozen-lockfile.\n2. The uncommitted apps/ui/playwright.local.config.ts that points at /opt/pw-browsers/chromium.\n3. The throwaway Postgres: runuser initdb, pg_ctl on a free port, FORERUNNER_TEST_PG.\n4. apt-get of the desktop packages if the bundle touches src-tauri.\n5. The heavy-lock rule inside its own container.\n6. Fetch the base SHA and the plan-files ref.\n7. Push only fast-forward to its own backup ref.\n8. Report through send_message (64 KiB cap) plus a result JSON on its ref.\n\nThe independent check should be a separate child that fetches the base and head SHAs from the fixer's ref, so it stays independent. A setup script that apt-installs the desktop packages (and could pre-run pnpm install) would remove the main fresh-session gap. That is an environment change, so the owner must approve it on a card. I proposed nothing.\n\nBefore scaling out, run one cheap pilot child to prove three untested points: an outcome_branch push to a backup ref, GitHub verified=true on the child's commit, and the timing of a full validation in a child container.\n\nGitHub-hosted runners: the CI matrix already runs both platforms (ubuntu check 15 min, app tests 27 min, Windows unit shards 18-35 min, UI on Windows up to 53 min of a 60-min limit, per notes 1317/1445/1541). Pushes to backup refs need dispatch.\n\nFiles cited: /tmp/frbench/status-notes.md; /tmp/frbench/runW8-W8j-merge-4.json (Postgres recipe); /tmp/frbench/sk-carried-nc-*.log (suite timings); /var/log/apt/history.log; /root/.gitconfig; /home/user/Forerunner/.github/workflows/ci.yml, desktop.yml, build-item.yml; /home/user/Forerunner/scripts/dev-postgres.sh; /home/user/Forerunner/vitest.config.ts. Child event dumps: /root/.claude/projects/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/tool-results/mcp-claude-code-remote-list_events-1796645769086-wrh6p1.txt and ...-1796645814487-fsherj.txt.\n\nI created no files in the repository. I stopped one long `du` I had started (background task bl2587lgz) to keep load off the machine. No tests, pnpm, builds or benches were run, and nothing was pushed or dispatched."
+ },
+ "limits": {
+  "runner_specs": "GitHub's docs say standard GitHub-hosted runners in PUBLIC repositories have:\n- ubuntu-latest (and the other ubuntu-2x.04 labels): 4 CPUs, 16 GB RAM, 14 GB SSD, x64.\n- windows-latest: 4 CPUs, 16 GB RAM, 14 GB SSD, x64.\n- Arm runners (ubuntu-24.04-arm, windows-11-arm): also 4 CPUs and 16 GB for public repositories.\n- Private repositories get half of this: 2 CPUs and 8 GB.\n\nSo each CI job gets roughly the same machine as the local 16 GB, 4-CPU, no-swap box, and every job has a whole machine to itself. \"Larger runners\" with more cores exist but are billed even for public repositories. Vitest's default on these runners is pool forks with isolate on, so 4 CPUs means about 3 test workers.\n\nMeasured on this repository: speed varies a lot between runners. testing.md records 1.4 to 1.9 times between the fastest and slowest. The same job (check, windows-latest) took 10.4 to 54.8 minutes over the last 60 runs.",
+  "concurrency": "Concurrent jobs on standard GitHub-hosted runners (Actions limits page):\n- Free: 20 at once (up to 5 macOS).\n- Pro: 40.\n- Team: 60.\n- Enterprise: 500.\n- GitHub Support can raise these on request.\n\nThe limit covers Linux and Windows jobs together; Windows has no separate cap (only macOS does). Jobs over the limit wait in the queue; they do not fail. Other limits: 256 jobs per matrix, 500 workflow runs queued per 10 seconds, and 1,500 trigger events per 10 seconds per repository.\n\nThe owner's plan cannot be read from here:\n- `gh api users/joelwellbournewood` is refused by the session proxy (only endpoints under repos/... are allowed).\n- `gh api user` returns `\"plan\": null`.\n- The gitleaks job log says the account \"is an individual user\", so it is a personal account on Free or Pro. Plan on 20 at once unless the owner confirms Pro (40).\n\nMeasured load (last 60 runs, 393 jobs):\n- One push to the work branch starts CI (9 jobs) and Desktop app (4 jobs at once, then the window check and installers). At most 13 jobs ran at the same time.\n- No job waited more than 5 seconds for a runner.\n- One push uses about 165 runner-minutes. CI is about 84: windows unit shard 2 25.6, shard 1 11.3, check-linux 19.3, check-windows 14.6, app tests 7.5, and small jobs. Desktop is about 80: UI unit windows 36.5, tauri build windows 22.5, UI unit linux 10, tauri build linux 7.5, window check 2.7.\n- At 20 at once, that is at most about 7 full CI validations per hour in theory, and more like 3 to 5 in practice because one validation cannot fill the runners. Pro doubles this. Locally the rate is 1 per 45 to 60 minutes.\n\nWall time of one push today is about 37 minutes (Desktop), set by the windows-latest UI unit test step. That step took 35.7 minutes in run 47711982603 and 31.6 to 57.0 minutes over the last 18 runs; most of those runs came before the real-daemon split, against a 60-minute job limit.",
+  "cost": "Runner minutes cost nothing here. The billing page says: \"The use of standard GitHub-hosted runners is free: In public repositories\". The Actions billing page says Actions usage \"is free for standard GitHub-hosted runners in public repositories, and for self-hosted runners\". The minutes do not reduce the plan's included allowance ($12 a month on Free, $18 on Pro). For comparison, private-repository rates are $0.006 per minute for Linux 2-core and $0.010 for Windows 2-core. Larger runners are billed even for public repositories.\n\nStorage is less clear. The limits and billing pages list artifact storage per plan (500 MB Free, 1 GB Pro, 2 GB Team) and 10 GB of cache per repository, and neither page says whether public repositories are exempt. In practice it is not blocking: the newest 100 unexpired artifacts total about 6.2 GB, and Desktop installer artifacts average about 195 MB each.\n\nThe one real money cost on GitHub is `.github/workflows/build-item.yml`. It calls the real model with the ANTHROPIC_API_KEY secret, with a $12 default budget per run and a 330-minute limit.",
+  "other_limits": "Time limits:\n- A job on a GitHub-hosted runner can run up to 6 hours; a workflow run up to 35 days.\n- This repository sets its own job limits: check-linux and app tests 45 minutes, the Windows jobs and the Desktop build and ui-unit jobs 60, the window check 40.\n\nAPI rate limits:\n- A user token gets 5,000 REST requests per hour; GITHUB_TOKEN gets 1,000 per hour per repository.\n- Secondary limits: at most 100 requests at once, 900 points per minute for REST, 80 content-creating requests per minute and 500 per hour.\n- Polling 10 runs every 30 seconds is about 1,200 requests per hour, which fits. A dispatch is a POST and counts against the content-creating limit.\n\nworkflow_dispatch:\n- At most 25 inputs and 65,535 characters of input.\n- The workflow file must exist on the default branch, which is claude/forerunner-1-0-build-o53s04. All six workflows are there and active.\n- The REST page lists a 200 response with the new run's ID and URLs, so a new run can be tracked without searching.\n- Events created with GITHUB_TOKEN start no workflow runs, except workflow_dispatch and repository_dispatch.\n\nArtifacts and cache:\n- Plan artifact allowance as above; retention on public repositories can be set from 1 to 90 days.\n- Cache: 10 GB per repository with least-recently-used eviction, 200 cache uploads and 1,500 downloads per minute.\n\nProxy note: this session's proxy refuses some Actions paths (`actions/permissions`, `actions/cache/usage`). Run lists, job lists, job logs and artifact lists work.",
+  "sharding": "How each tool splits a suite:\n- Vitest 4.1.12 (read in its BaseSequencer.shard) takes the sha1 of each file's path relative to the root, sorts by it and cuts the list into equal file counts. It is deterministic and puts every file in exactly one shard. It splits files, never cases, and does not balance by duration. Each file still runs in its own forked process (pool forks, isolate on).\n- Playwright shards by file when fullyParallel is false, which is how this repo's config is set (workers 1, retries 0). It shards by test only when fullyParallel is true.\n\nSafety for each suite:\n\n1. UI vitest suite (apps/ui/vitest.config.ts, 156 files, globalSetup testenv/src/test-tmp-global-setup.ts): safe to split by file.\n- Every real-daemon file composes its own runtime on its own `mkdtempSync(join(tmpdir(), \"fr-ui-real-\u2026\"))` home and ends it. real-daemon-harness.ts says \"A helper keeps no state between files\".\n- Every server listens on port 0: real-daemon-core, real-daemon-tasks, two-installs.ts, FakeGitHost, and fake-state-service (defaults to 0).\n- Each shard's globalSetup makes its own `frt-<time>` run folder; two runs that start in the same second get the next second.\n- The only state that outlives a describe is setPersonZone inside real-daemon-quit.test.ts, and it stays in that file.\n- browser-imports.test.ts and test-tmp.test.ts read files and the environment, not other files' results.\n- What changes: only CPU load and which files run side by side. Fewer neighbours means less load, so load-dependent flakes that slow Windows runners used to catch (W8h-flake-win, win-flake2/3) could show up less often. The approvals-web suite should run in one shard only.\n\n2. Playwright (48 tests, apps/ui/playwright.config.ts): safe, but there is little to gain.\n- Every spec except temp-folder.spec.ts (which keeps no state) calls `resetDaemon` or `resetState` in beforeEach, so order does not matter.\n- Each shard runner picks its own free ports and token and starts its own fake daemon, fake state service and Vite server. globalTimeout (360 s) applies per shard.\n- The step takes 1.4 to 1.6 minutes in the tauri build job, while each shard would pay about 0.5 to 1 minute of server and browser startup. Not worth sharding.\n\n3. Real-daemon tests: covered by item 1. They need no Postgres, real GitHub or network; `api.github.com` appears only inside expected-message strings.\n\n4. Integration and e2e projects (fileParallelism false, one Postgres): could be split across jobs, each with its own Postgres. Schemas are already random (`fr_state_test_<hex>`, `fr_migrate_test_<hex>`).\n\nMeasured gain. Per-file times from the windows-latest UI job log of run 47711982603 (job 146279562611): 5,829 s of test time in 2,124 s of wall time.\n- Longest files: two-installs-feed-tail 1,260 s, two-installs 965 s, real-daemon-merge 565 s, real-daemon-repository 352 s, real-daemon-github-waits 305 s.\n- Hash shards put 45/55% of the time in 2 shards, 37/21/42% in 3, and 36/9/35/19% in 4.\n- 2 shards: about 21 to 22 minutes instead of 36, because two-installs-feed-tail alone takes 21 minutes on Windows.\n- 3 or 4 shards gain nothing more until two-installs-feed-tail.test.ts (61 tests) and two-installs.test.ts (53 tests) are split by describe, the way real-daemon.test.ts was.\n- After those splits, 4 shards balanced by duration (for example a custom `sequence.sequencer` or explicit file lists) would come to about 9 to 12 minutes on Windows.\n- Linux UI is already 10 to 17 minutes.\n\nEven then, one push still takes about 26 minutes: windows unit shard 2 is set by packages/runtime/test/dependent-branches-merge.test.ts (1,121 to 2,081 s on Windows), and the windows tauri build includes a 13.1-minute installed-app check.",
+  "repo_fit": "1. Every dispatched run is red because of gitleaks. On workflow_dispatch, gitleaks-action scans the whole history and reports \"leaks found: 592\", while on push it scans only the pushed commits. This is why CI runs 47704009015, 47689542101 and 47618583973 on backup refs failed while their test jobs passed. Validating many bundles in parallel through dispatched runs would show red CI every time, and send a failure email each time, until this is handled. How to handle it is the owner's call (for example a commit range or a reviewed baseline); it must not be done by weakening the check silently.\n\n2. Runs on the same ref cancel each other. ci.yml and desktop.yml group by ref (`ci-${{ github.ref }}`, `desktop-${{ github.ref }}`) with cancel-in-progress true. Parallel validations need one ref each, for example claude/nifty-knuth-f9udt0-backup/<bundle>.\n\n3. Backup refs do not start CI on push. Both workflows exclude `claude/*-backup/**`, so each bundle needs two dispatches (CI and Desktop app). Desktop's push filter also skips commits that touch none of its listed paths. The docs check step runs only on pull_request, so push and dispatch runs never run `pnpm docs:check`; it still has to run locally.\n\n4. CI does not cover everything in the local validation: the bench walk, the check agent's base-must-fail runs, the signature check and docs:check. CI runs pnpm test:unit, integration, the e2e scenarios, injection, the UI and approvals-web suites, Playwright, cargo fmt, clippy and test, and the Tauri build.\n\n5. Nothing in the test suites shares state between jobs.\n- Each job is its own machine.\n- check-linux gets its own Postgres service container on 5432; Windows starts the preinstalled PostgreSQL.\n- Test schemas are random; homes come from mkdtemp under a per-run temp folder; ports are 0; the stand-in GitHub (FakeGitHost, MemoryGitHost) runs per test on 127.0.0.1.\n- No suite calls real GitHub or a real model. The live harness tests skip without keys.\n\n6. Two small risks exist only when several runs share one machine (two shards on one runner, or locally):\n- Playwright's `freePort()` opens a port, closes it and hands the number on, and pins it with `||=` in the environment. An inherited FORERUNNER_UI_PORT or FAKE_PORT would make two runs collide.\n- In two-installs.ts, `gitDoor.open()` listens again on the same port after closing it, which can fail with EADDRINUSE if another process takes that port in between.\nSeparate runners are not affected.\n\n7. Timing-sensitive tests: Vitest testTimeout is 20 s, harness waits are 45 s and 90 s, there are performance tests, and there are no retries anywhere (Playwright retries 0). More runs means any flake surfaces more often as a red run and an email. That is correct under the no-retry rule, but every red run costs a person or agent time to look at.\n\n8. Runner variance and job limits: windows-latest UI unit has taken up to 57.0 of its 60 minutes, and check-windows up to 54.8 of 60. Sharding gives room; raising limits is ruled out by testing.md.\n\n9. Shared caches: setup-node pnpm cache, Swatinem rust-cache and the docker `type=gha` cache share the repository's 10 GB, which is scoped by ref and evicts least-recently-used entries. Many bundle refs mean more cold starts and slower jobs, but the same results. The sandbox-image job writes the cache and sandbox-full-review only reads it, by design.\n\n10. Artifacts: each Desktop run uploads about 195 MB per OS of installers (plus traces and logs). Many parallel runs multiply storage. Retention could be shortened for backup refs.\n\n11. Hosted model builds do not meet the binding rules. build-item.yml runs real-model builds on a hosted runner, but:\n- it commits unsigned (it sets only user.name and user.email);\n- it pushes `wave/<item>` refs, which are outside the allowed refs claude/nifty-knuth-f9udt0 and its -backup/* refs;\n- its default base is `ccr-4d8a843c-1k9syk`;\n- the CI push trigger has no `wave/**`, and pushes made with GITHUB_TOKEN start no workflows anyway;\n- it was last used on 2026-10-23, when 5 runs failed.\nAs written it cannot be used under the rules. Forks cannot see its secret, which does not matter for the owner's own branches.",
+  "sources": [
+   "https://docs.github.com/en/actions/reference/runners/github-hosted-runners",
+   "https://docs.github.com/en/actions/reference/limits",
+   "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+   "https://docs.github.com/en/actions/concepts/billing-and-usage",
+   "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
+   "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+   "https://docs.github.com/en/rest/actions/workflows",
+   "https://vitest.dev/guide/improving-performance",
+   "https://playwright.dev/docs/test-sharding",
+   "/home/user/Forerunner/node_modules/.pnpm/vitest@4.1.12_*/node_modules/vitest/dist/chunks/coverage.DM_a_rWm.js (BaseSequencer.shard: sha1 of relative path, sorted, equal slices)",
+   "/home/user/Forerunner/apps/ui/vitest.config.ts",
+   "/home/user/Forerunner/apps/ui/playwright.config.ts",
+   "/home/user/Forerunner/apps/ui/e2e/helpers.ts and /home/user/Forerunner/apps/ui/e2e/mobile-helpers.ts (resetDaemon/resetState in beforeEach)",
+   "/home/user/Forerunner/apps/ui/test/real-daemon-harness.ts",
+   "/home/user/Forerunner/apps/ui/test/two-installs.ts (gitDoor re-listen on same port)",
+   "/home/user/Forerunner/testenv/src/test-tmp.ts and /home/user/Forerunner/testenv/src/test-tmp-global-setup.ts",
+   "/home/user/Forerunner/vitest.config.ts",
+   "/home/user/Forerunner/.github/workflows/ci.yml",
+   "/home/user/Forerunner/.github/workflows/desktop.yml",
+   "/home/user/Forerunner/.github/workflows/build-item.yml",
+   "/home/user/Forerunner/docs/maintainers/testing.md (The CI jobs and why they are split; The real-daemon files)",
+   "gh api repos/joelwellbournewood/forerunner/actions/runs (last 60 runs, 393 jobs: queue waits, peak concurrency, durations)",
+   "gh api repos/joelwellbournewood/forerunner/actions/runs/47711982603/jobs and actions/jobs/146279562611/logs (windows-latest UI per-file times)",
+   "gh api repos/joelwellbournewood/forerunner/actions/runs/47704009015/jobs gitleaks log (workflow_dispatch full-history scan, 592 findings)",
+   "gh api repos/joelwellbournewood/forerunner/actions/artifacts (about 6.2 GB in newest 100, desktop about 195 MB each)",
+   "gh api user (plan: null); gh api users/joelwellbournewood refused by proxy",
+   "Scratch data: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/jobs.tsv, /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/uiwin-dur.txt"
+  ]
+ },
+ "design": {
+  "options": [
+   {
+    "name": "A. As now (local, two agents, one heavy command at a time)",
+    "how": "Per bundle: a fixer sub-agent writes failing-first tests and the fix, then runs the full local validation (pnpm check, integration, e2e, injection, the UI suite, Playwright, bench walk). An independent check agent reproduces on base and head and runs the UI suite. A merge agent runs the full validation again plus walks, checks signatures and pushes. CI then runs on Linux and Windows after the push. Every heavy command waits on /tmp/frbench/heavy.lock in one 16 GB, 4-CPU container.",
+    "rate_vs_now": "Baseline. The lead's own estimate (dashboard v322, 12:25 today) is about 39 h for the 156 step-5 items (19-22 h if narrowed), about 4 items/h. Heavy-lock time per bundle with one fix-up round is roughly: fixer validation 45-60 min, bench 15-20, check 40-45 (UI suite 18 min plus base/head runs plus bench), fix-up validation 45-60 plus recheck 30-45, merge validation 45-60 plus walks 20-40. That is about 4-4.8 h, all serialized behind one lock. So about 9-10 bundles x 4 h is roughly the 39 h, and the lock, not the agents, is the bottleneck. Some areas take far longer: live-early ran from 22:50 on 6 Dec to its merge at about 12:23 on 7 Dec (about 13.5 h for 20 items, five fix-up rounds).",
+    "quality_effect": "Failing-first: met (local check agent). No weaken/skip/retry: met. Independent check: met. Full validation after every merge: met, Linux only. CI green on Windows and Linux: met only after the push. 4 of the last 10 red CI runs were real Windows faults that local validation had passed (skills-sources 'what?.md', skills-find-repo, sc10 two-people), so Windows faults reach the work branch before anyone sees them. Signed commits and push refs: met.",
+    "risks": [
+     "Windows faults are found only after the merge is pushed (run 47527482264, 47531984443 and 47653778539).",
+     "Two heavy suites at once restarted the VM twice, so the lock cannot be loosened.",
+     "Any container restart (09:10 today) stops the one lane in flight."
+    ],
+    "blockers": [],
+    "limits_and_cost": "No new cost. GitHub runner minutes are free (public repository). Claude usage is about 0.56%/h of the weekly limit for one stream last week (85% at Sat 5 Dec 12:09 after about 151 h). On 6 Dec it ran about 1.4%/h (11% at 12:59, 17% at 16:20, with the real-model child). Step 5 would use about 22-55% of the weekly limit at any speed."
+   },
+   {
+    "name": "B. Local fixers and checks; the full suites for each bundle head run on GitHub CI (Linux and Windows) on its own backup ref, several bundles at once",
+    "how": "One-time change: add a push include for a backup sub-namespace to ci.yml and desktop.yml after the negation, e.g. branches [main, \"claude/**\", \"ccr-**\", \"!claude/*-backup/**\", \"claude/*-backup/ci-*\"]. A later positive pattern re-includes a ref, and GitHub reads the filter from the pushed commit. Pushing a bundle head to claude/nifty-knuth-f9udt0-backup/ci-<bundle> then starts CI (9 jobs) and the Desktop app (UI suite and Playwright on both OSes, cargo fmt/clippy/test, tauri build, installed-app check, Windows window check). gitleaks scans only the pushed range on a push: verified on run 46767024002, a push of a new backup branch, where gitleaks was success. This avoids the 592-finding full-history scan that turns every workflow_dispatch red, without touching gitleaks. Locally, under the lock, the fixer runs only: install, lint plus typecheck (catches cheap breakage before a 40-min CI round), the new tests on base (must fail) and head (must pass, 5 runs), the touched test files, docs:check (CI runs it only on pull_request) and the bench area walk. The check agent stays local and independent: base/head reproduction at the person's boundary, new tests base/head, a bench walk. It reads the CI and Desktop runs for the exact head SHA itself through gh api (first attempt, every job green, per-suite counts not below the reference). Fix-ups fast-forward the same ref; the concurrency group cancels the superseded run. In this variant the merge keeps its local full validation. Variants: shard the Windows UI unit job in two (critical path about 37 to about 27 min, since unit shard 2 on Windows then leads at about 27); or open a PR from the ci- ref into the work branch, which also runs docs:check and Android on the merge preview but doubles the job count.",
+    "rate_vs_now": "Local heavy-lock time per bundle drops from about 4-4.8 h to about 3.2 h: fixer about 32 min, check about 25, fix-up about 40 per round, merge still about 80. That allows a third local agent. Each round's latency stays about the same (coding 50-90 min plus about 15 min local plus about 40 min CI, versus coding plus 45-60 min local plus lock waits), so the gain is throughput, not latency. Step 5 would take about 30-33 h instead of about 39 (about 1.2-1.3x), because the serial local merge validation still holds the lock. CI capacity is not the limit: one push is about 14 jobs at peak (5 on Windows), about 165 runner-minutes and about 37 min wall. At 20 concurrent jobs (Free) a second simultaneous push queues partly and adds about 15-25 min; at 40 (Pro) it does not.",
+    "quality_effect": "Failing-first: same (local, targeted, by the check agent). Never weaken/skip/retry: same, if a run with run_attempt > 1 is never accepted as evidence and every red job is diagnosed. Independent check: same, and stronger in one way: the checker reads CI by SHA itself instead of trusting a local log. Full validation after every merge: same (still local in this variant). CI green on Windows and Linux: better. Every bundle head is proven on both OSes, with Postgres always on and the installed-app and window checks, BEFORE it is merged; today only after the push. The local full run covered nothing CI lacks except docs:check, the bench walk, failing-first, the 5x repeats and the signature check, and all of those stay local. CI's e2e step runs the same file set as pnpm test:e2e (vitest.config.ts e2e include is tests/e2e/scenarios/**). Signed commits: same. Push refs: claude/nifty-knuth-f9udt0-backup/ci-* is within the allowed backup namespace.",
+    "risks": [
+     "More CI runs surface more Windows timing flakes as red runs. Under the no-retry rule each one is a finding to fix (as with win-flake2/3), which costs agent time and usage.",
+     "On the Free plan's 20 concurrent jobs, two or three pushes at once queue and add latency. Jobs queue rather than fail.",
+     "The workflow change must be in each bundle's base commit, or the push starts nothing.",
+     "Each bundle uses up a ref. The session cannot delete refs or force-push, so backup refs accumulate (82 claude/* refs already).",
+     "Artifacts: each green Desktop run keeps about 195 MB per OS of installers. Retention for ci- refs may need shortening.",
+     "A bundle head proven on its old base can still conflict with later merges. That is caught at the merge, not here."
+    ],
+    "blockers": [
+     "The two-line trigger change in ci.yml and desktop.yml, plus the testing.md update, must be made, validated and merged into the work branch first. The lead can make it; it weakens no check.",
+     "If dispatch is used instead of the push include, the gitleaks full-history scan makes every run red. Changing gitleaks is the owner's call."
+    ],
+    "limits_and_cost": "Runner minutes free (public repository, standard runners). Concurrency 20 (Free) or 40 (Pro); the plan is unreadable from here. REST polling of about 10 runs every 30 s is about 1,200 requests/h, under the 5,000/h token limit. Claude usage per bundle is about the same as A, or slightly lower because no agent babysits 45-60 min local runs. The burn per hour rises with the rate."
+   },
+   {
+    "name": "C. Parallel cloud sessions, one per bundle or lane, each with its own machine; checks in separate sessions; this session merges",
+    "how": "create_session per bundle with outcome_branch claude/nifty-knuth-f9udt0-backup/<bundle> and a per-bundle brief (base SHA, item texts, binding rules, the Postgres and Playwright recipes, the report shape). Before spawning, the lead pushes a fresh plan-files backup that includes step5-items.json and the notes. Each child installs (5.5 s warm in the earlier child), writes the uncommitted playwright.local.config.ts, starts a throwaway Postgres, apt-gets the desktop packages if it touches src-tauri, and runs fixer plus full local validation plus bench walk in its own container with its own heavy lock. It then pushes fast-forward to its ref and reports through send_message plus a result JSON on its ref. A separate check child fetches base and head and checks independently. This session merges one at a time with its local full validation, then pushes.",
+    "rate_vs_now": "Fixing and checking run k-wide, but the merge stays local and serial: about 80 min per bundle (validation 45-60 plus walks). Step 5 is then merge-bound at about 1.3 h per bundle: about 13-14 h of merges plus about 5-6 h of pipeline fill, so about 17-20 h (about 2-2.3x). Setup and a pilot take about 4-6 h first. Each child adds about 10-20% Claude usage overhead (setup, reading briefs and AGENTS.md; the earlier 38-min check child cost about USD 14 at list price).",
+    "quality_effect": "Failing-first, no-retry and the local full validation are all the same if the brief binds them. Independent check: same, as a separate child. Full validation after merge: same (local). CI on both OSes: still only after the push, unless combined with B. Signed commits: likely but unproven (the earlier child never committed). Push refs: same namespace, but each child's push route is untested. Risks to quality: create_session does not pass effort on, and the effort field is refused where create_session is pre-approved, so a child may run at default effort instead of xhigh. Children also lack the lead's history: the five live-early repeats came from partial fixes, and thin briefs raise that risk.",
+    "risks": [
+     "A child at default effort makes weaker fixes, which costs extra fix-up rounds.",
+     "Each bundle needs a self-contained brief. Missing context gives repeat findings.",
+     "The lead's attention grows with k: reading k reports, routing leftovers, resolving merge conflicts in hotspots (fake-daemon.ts, real-daemon-*.test.ts, two-installs*.test.ts, runner.ts, result.ts, testing.md).",
+     "Reading children's transcripts costs a lot of context (about 500 KB per 100 events), so reports must come by send_message (64 KiB cap) or result files.",
+     "Usage burns k times faster and reaches the 92% line sooner."
+    ],
+    "blockers": [
+     "The push from a child to a backup ref through outcome_branch is untested. The proxy may allow only session-derived names.",
+     "GitHub verification of a child's signed commit is unproven.",
+     "The desktop-shell apt packages are not in a fresh session. That needs a setup-script approval card for the owner, or each child installs them, or src-tauri bundles stay local.",
+     "The plan files exist only in /tmp/frbench. The backup is about an hour stale and lacks step5-items.json.",
+     "The child container's size has not been measured (assumed 4 CPU / 16 GB)."
+    ],
+    "limits_and_cost": "All children draw on the same seven-day limit (reset Sun 13 Dec 05:00 UTC, owner's line 92%). Total usage per bundle is about the same plus 10-20% overhead, spent k times faster. No GitHub cost."
+   },
+   {
+    "name": "D1. Hybrid: B for validation plus pipelined, CI-validated merges (local agents only)",
+    "how": "B as above, plus the merge moves its full suites to CI as well. The merge agent merges up to k=2-3 checked bundles in sequence into signed merge commits M1..Mk. Each Mi is pushed to its own ref claude/nifty-knuth-f9udt0-backup/ci-merge-<n>-<i>, so every merge gets its own full CI validation on Linux and Windows, all in parallel. This keeps 'full validation after every merge' literal, with no bisect needed: the first red Mi names the bundle. Locally, under the lock and on Mk only: the conflict-marker search, docs:check, signature verification of every new commit, bench smoke plus each bundle's area walk, the old-store and migration check when packages/state changed, and pnpm audit. An optional Android dispatch per batch that touches apps/ or packages/ is a gain over today. When everything is green, the merge agent fast-forwards claude/nifty-knuth-f9udt0 to Mk. Its push-triggered CI on the same SHA must also be green on both OSes. On a red Mi, it drops bundle i, rebuilds the later merges without it and routes it back to its fixer.",
+    "rate_vs_now": "Local lock time per bundle is about 2.2-2.4 h: fixer about 32 min, check about 25, fix-up about 52 (1.3 rounds), merge about 30 (walks, docs, signatures, old store). Three local agents (2 fixers plus 1 check or merge) give an agent-bound rate of about 1.7 h per bundle. So step 5 is about 19-24 h instead of about 39 (about 1.6-2x), about 6.5-8 items/h. The merge per bundle drops from about 75-90 min to about 30-45 min amortized: CI about 40 min, shared by k merges. With 3 Mi refs at once (about 42 jobs) a Free-plan account queues, and that batch takes about 60-75 min.",
+    "quality_effect": "Same as B, and the post-merge full suites run on both OSes (Linux plus Windows, Postgres always) instead of Linux only. Every local-only item (walks, docs:check, signatures, conflict markers, old-store checks, failing-first, 5x repeats) stays local. Android can be added per batch. Nothing is weakened; no rule is bent.",
+    "risks": [
+     "A red Mi invalidates the later merges, so they must be rebuilt (cheap) and CI rerun (about 40 min).",
+     "Bundles must be file-disjoint, or merges conflict. The shared files (fake-daemon.ts, real-daemon tests, testing.md) need one owning lane at a time.",
+     "CI queueing on Free with k=3.",
+     "The same flake-visibility cost as B."
+    ],
+    "blockers": [
+     "The same trigger change as B.",
+     "A CI-evidence helper (find runs by SHA for CI and Desktop, wait, require run_attempt 1 and all jobs success, extract per-suite counts) and updated fixer, check and merge workflow scripts must be written first."
+    ],
+    "limits_and_cost": "Free runners. Usage per bundle about the same as A, spent about 2x faster. Step 5 still costs about 22-55% of the weekly limit, depending on the per-hour burn, so a current usage reading decides whether it fits before the 13 Dec reset."
+   },
+   {
+    "name": "D2. Hybrid: D1 plus one or two cloud child sessions as extra fixer lanes (stage 2)",
+    "how": "D1 runs locally. After a pilot proves the push route, signing, effort and timing, add 1-2 child sessions as fixer lanes for file-disjoint bundles. Each child pushes fast-forward to claude/nifty-knuth-f9udt0-backup/ci-<bundle>. In its own container it runs only the targeted tests, lint, typecheck, docs:check and the bench walk; CI does the full suites. Independent checks stay with local check agents (or a check child). Merges, signatures and the work-branch push stay with this session as in D1. src-tauri bundles stay local unless the owner approves a setup script with the desktop packages.",
+    "rate_vs_now": "Bound by the lead's merges and attention, about 0.75-1 h per bundle, plus about 6 h of pipeline fill: step 5 about 14-17 h (about 2.3-2.8x). Setup is about 3 h on top of D1. Not much beyond about 3x: the merge chain, one independent check per bundle, the orchestrator's check-ins, 2-3 rounds of about 40 min CI per bundle, and the weekly usage line are all serial or shared.",
+    "quality_effect": "As D1, provided each child runs at the same effort, gets the binding-rules brief and has its commits verified through gh api before the merge. Weaker if a child runs at default effort or with a thin brief, so this is gated on the pilot.",
+    "risks": [
+     "All of C's risks for the child lanes, reduced because children do no merges, run no full local validation and get only file-disjoint bundles.",
+     "Merge-queue saturation: more fixers than the lead can merge just builds a queue."
+    ],
+    "blockers": [
+     "C's blockers for the child lanes: untested outcome_branch push, unproven signing, effort setting, desktop packages (owner card), fresh plan-files backup."
+    ],
+    "limits_and_cost": "Usage overhead about 10-20% per child bundle, and the burn about 3x today's per hour. Runner use up to about 3-4 pushes per 40 min, which queues on Free and fits on Pro."
+   },
+   {
+    "name": "E. Claude itself on GitHub Actions (build-item.yml)",
+    "how": "Dispatch build-item.yml per item: anthropics/claude-code-action on a hosted runner with the ANTHROPIC_API_KEY secret, pushing refs/heads/wave/<item>.",
+    "rate_vs_now": "Potentially wide (20 jobs at once), but its record is 3 successes in 45 dispatches on 2026-10-23 (25 Claude-step errors, 17 push authentication failures). Not usable as written.",
+    "quality_effect": "Worse. Commits are unsigned (only user.name and user.email are set). It pushes wave/<item>, outside the allowed refs. Its default base ccr-4d8a843c-1k9syk is stale. Pushes made with GITHUB_TOKEN start no CI. There is no independent check, bench walk or failing-first proof on base.",
+    "risks": [
+     "It breaks the signed-commit and push-ref rules.",
+     "It is billed to an API key in USD (default budget USD 12 per run), separate from the plan's weekly limit."
+    ],
+    "blockers": [
+     "Signing and push-ref rules, auth failures, stale base; it would need a redesign and owner decisions."
+    ],
+    "limits_and_cost": "API spend per run (up to USD 12 by default). Runner minutes free. Not recommended."
+   }
+  ],
+  "recommended": {
+   "summary": "Possible in part, and worth doing in two stages; not 'at scale'. Stage 1 (D1): keep the fixers, independent checks and merges as they are, but run the full test suites for every bundle head and every merge commit on GitHub's free Linux and Windows runners. Each one goes on its own claude/nifty-knuth-f9udt0-backup/ci-<name> ref, started by a push trigger. On this machine run only what CI cannot do: failing-first on base, the 5x repeats, docs:check, bench walks, signatures and old-store checks. Run three local agents instead of two. Step 5 then takes about 19-24 h instead of about 39 h, and quality goes up: Windows faults are found before the merge instead of after the push. Stage 2 (D2), only after a pilot and only if usage allows: add one or two cloud child sessions as extra fixer lanes for file-disjoint bundles. That brings it to about 14-17 h. The ceiling is about 2.5-3x, set by things that stay serial: one merge chain, one independent check per bundle, about 40 min of CI per round, the lead's attention and the shared weekly usage limit. If usage binds this week, no option finishes more items per week; only narrowing step 5 or using less per item does.",
+   "pipeline": [
+    "0. This session, before scaling: get a current weekly-usage reading (last known 17% at 16:20 on 6 Dec). Scale up only if the headroom to the owner's 92% line exceeds about 1.3 times the estimated step-5 use (about 22% at last week's 0.56%/h, up to about 55% at 6 Dec's 1.4%/h). Keep the stop at 92%.",
+    "1. This session (once): add the push include \"claude/*-backup/ci-*\" after the \"!claude/*-backup/**\" negation in .github/workflows/ci.yml and desktop.yml, and update docs/maintainers/testing.md. Signed commit, merged into claude/nifty-knuth-f9udt0 after the live-early merge. Prove it with one trial push that starts both workflows, with gitleaks green on the pushed range.",
+    "2. This session: turn the step5-bundle-plan output (still running) into about 10-12 file-disjoint bundles in 2 lanes. Each hotspot file (fake-daemon.ts, real-daemon-*.test.ts, two-installs*.test.ts, runner.ts, result.ts, testing.md) is owned by one lane at a time.",
+    "3. Fixer sub-agents (local worktrees, up to 2 at once): failing-first tests at the person's boundary, then the fix. Under heavy.lock: install, lint, typecheck, new tests on base (fail) and head (pass, 5 runs), the touched test files, docs:check, bench area walk. Signed commits. Push fast-forward to claude/nifty-knuth-f9udt0-backup/ci-<bundle>, which starts CI and the Desktop app on Linux and Windows. Wait on the runs by SHA through gh api. Fix any red job; never re-run one.",
+    "4. Check sub-agent (local, its own base and head worktrees, the third agent): reproduce each finding on base at the person's boundary and show it fixed on head; new tests fail on base and pass on head; bench walk. Read the CI and Desktop runs for the exact head SHA itself: attempt 1, every job success, per-suite test counts not below the reference. Fix-ups fast-forward the same ref, and the check repeats.",
+    "5. Merge agent (serial, pipelined, this session's workflow): merge up to 2-3 passed bundles into signed merge commits M1..Mk. Push each Mi to claude/nifty-knuth-f9udt0-backup/ci-merge-<n>-<i>; CI validates every merge on both OSes in parallel. Locally on Mk: conflict-marker search, docs:check, signature verification, bench smoke and each bundle's area walk, the old-store and migration check when packages/state changed, pnpm audit. Optionally dispatch Android when apps/ or packages/ changed. When everything is green, fast-forward claude/nifty-knuth-f9udt0 to Mk; its push CI must be green on Windows and Linux. On a red Mi, drop bundle i, rebuild the later merges and route the bundle back.",
+    "6. Stage 2 (after the pilot in first_trial, if usage headroom allows): 1-2 cloud child sessions (create_session, outcome_branch claude/nifty-knuth-f9udt0-backup/ci-<bundle>, effort set to match this session) take extra fixer bundles that do not touch src-tauri (unless the owner approved the setup script). They run step 3 in their own containers and report by send_message plus a result JSON on their ref. Checks stay with local check agents, and merges stay with this session."
+   ],
+   "expected_rate": "Stage 1 (D1): step 5 in about 19-24 h instead of about 39 h, about 6.5-8 items/h against about 4, so about 1.6-2x. It is bound by local heavy-lock time (about 2.2-2.4 h per bundle instead of about 4-4.8 h) and three agents' work time. Stage 2 (D2): about 14-17 h (about 2.3-2.8x), bound by the serial merge chain and the lead's attention (about 0.75-1 h per bundle). If the owner narrows step 5 (19-22 h today), each figure roughly halves. CI is not the constraint: one validation is about 37 min wall and about 165 free runner-minutes. Two or three pushes at once queue on Free (20 jobs) and not on Pro (40). Weekly usage per bundle is about the same in every option, so a faster rate reaches the 92% line sooner.",
+   "quality_guards": [
+    "CI evidence counts only for attempt 1 on the exact SHA, with every job success. The helper rejects run_attempt > 1. A red job is a finding to diagnose and fix, never re-run (the no-retry rule).",
+    "Coverage parity: per-suite counts from the CI logs must not fall below the local reference (unit about 7,194, UI 2,305, Playwright 48, integration with Postgres about 119, e2e 28, injection 136). A drop stops the pipeline.",
+    "Failing-first stays local and independent: the new tests must fail on base and pass on head (5 runs). The check agent reproduces at the person's boundary on base.",
+    "An independent check for every bundle. The checker reads CI itself through gh api, never the fixer's summary.",
+    "Full validation after every merge: each merge commit Mi gets its own CI run on Linux and Windows, plus the local walks, docs:check, conflict markers, signatures and old-store checks.",
+    "The work-branch tip is pushed only when it equals a validated Mk, and its push CI must be green on Windows and Linux.",
+    "Every new commit is checked through gh api (.commit.verification verified=true) before the fast-forward. Pushes go only to claude/nifty-knuth-f9udt0 and claude/nifty-knuth-f9udt0-backup/ci-*.",
+    "One heavy command at a time on this machine (heavy.lock unchanged). Watch memory with the third agent.",
+    "Bundles are file-disjoint, and hotspot files have one owning lane at a time.",
+    "The owner's usage line (92%) is the hard stop. Read usage before adding a lane."
+   ],
+   "setup_work": [
+    "CI trigger change: the include pattern in ci.yml and desktop.yml, the testing.md section 'The CI jobs and why they are split', signed commit, merge, a trial push that proves both workflows start and gitleaks scans only the range. About 1-1.5 h.",
+    "CI-evidence helper script (gh api REST: runs by head_sha for CI and Desktop app, wait, require attempt 1 and all jobs success, fetch failed-job logs, extract per-suite counts, compare with the reference). About 1.5-2 h.",
+    "Rewrite the fixer, check and merge workflow templates in .claude/worktrees/_wf-scripts for the targeted local set, the ci- ref push and wait, the checker reading CI by SHA, and pipelined Mi refs with walks on Mk. About 2-3 h.",
+    "Finalize the file-disjoint bundle plan with hotspot ownership from step5-bundle-plan, and add the 7 items routed after the export. About 1 h.",
+    "Allow 3 local agents (2 fixers plus 1 check or merge) with the heavy lock unchanged, and a memory check. About 0.25 h.",
+    "Stage 2 only: pilot child (push to a backup ci- ref through outcome_branch, verified signature, effort, timings), a brief template, a fresh plan-files backup push, and a setup-script proposal for the desktop packages and pnpm install. About 3 h.",
+    "Optional: shard the Windows UI unit job in 2 in desktop.yml (approvals-web in one shard only), which cuts the CI critical path from about 37 to about 27 min. It adds one Windows job per push, so only if CI latency, not runner concurrency, becomes the limit. About 1.5-2 h."
+   ],
+   "owner_actions": [
+    "Nothing blocks stage 1. The trigger change weakens no check, and failure emails for the ci- refs are fine by you.",
+    "If this session cannot read it, tell it your current weekly usage percentage (claude.ai usage settings). That decides how far to scale before the 13 Dec reset.",
+    "Optional: say whether your GitHub account is Free (20 concurrent jobs) or Pro (40). On Free, two or three validations at once queue and wait.",
+    "Decide whether to narrow step 5 (still open). Narrowing halves the time under every option.",
+    "Stage 2 only: approve the environment setup-script card (desktop-shell apt packages plus pnpm install) if child sessions should take src-tauri bundles, and accept the effort-level prompt for children if one appears.",
+    "Later: delete the accumulated backup refs if you want; the session cannot delete refs."
+   ],
+   "first_trial": "After the live-early merge, make the trigger change. Then run one small file-disjoint bundle (5-8 'tests' or 'words' items that touch no hotspot file) through the stage-1 flow, alongside the normal lane. Once only, on the same head SHA, also run the old local full validation and compare it with CI suite by suite (files and tests per suite: unit, integration with Postgres, e2e, injection, UI, approvals-web, Playwright, cargo). Pass criteria:\n- Both workflows start on the push to claude/nifty-knuth-f9udt0-backup/ci-trial-1.\n- gitleaks scans only the range and is green.\n- Every job is green on attempt 1 on Linux and Windows.\n- CI counts are at least the local counts.\n- The independent check passes, reading CI by SHA.\n- The merge through a ci-merge ref validates and fast-forwards with verified signatures.\n- The bundle's local heavy-lock time is at most about 2.5 h.\n- Free memory stays safe with three agents.\nAlso record the usage percentage before and after, to measure usage per bundle. About 4-6 h of wall time. Stage 2 gets its own small pilot: one child, one trivial signed commit pushed through outcome_branch to a ci- ref, verified through gh api, with effort and timing recorded."
+  },
+  "unknowns": [
+   "Current weekly usage: last known 17% at 16:20 on 6 Dec, with no reading in about 20 h. Burn rate is 0.56%/h (last week) to about 1.4%/h (6 Dec), so step 5 needs about 22-55% of the weekly limit, and it is unknown whether that fits under 92% before the 13 Dec 05:00 reset.",
+   "Owner's GitHub plan (Free with 20 concurrent jobs or Pro with 40). gh api user returns plan null.",
+   "Whether gitleaks-action scans only the pushed range on every new-branch push. Evidence: success on push run 46767024002 to a new backup ref. Not tested on a ref whose base is far behind.",
+   "Whether a third local agent is safe for memory when only heavy commands are serialized (the VM restarts came from two heavy suites at once, not from agents).",
+   "Real heavy-lock minutes per stage under the stage-1 flow. The 2.2-2.4 h per bundle is an estimate from suite timings (unit 543 s, UI 1,060 s, e2e 124 s, Playwright 1.2 min) and the notes' timelines.",
+   "Fix-up rounds per bundle: usually 1 (B1/B2), but live-early took 5. Rounds dominate a bundle's lifecycle and each adds a CI round of about 40 min.",
+   "How many bundles step5-bundle-plan yields and how file-disjoint they can be, given that every route change must touch apps/ui/test/fake-daemon.ts and a real-daemon file.",
+   "The Windows flake rate at higher CI volume under the no-retry rule (5 runs needed a re-run between 2 and 5 Dec; few since the 5 Dec split).",
+   "Child sessions: whether a push through outcome_branch to a backup ref is accepted, whether the child's commits verify on GitHub, whether effort can be set, and the child container's size.",
+   "Artifact storage limits for this public repository with many green Desktop runs (about 195 MB per OS each; about 6.2 GB in the newest 100 artifacts so far)."
+  ]
+ },
+ "critic": {
+  "verdict": "needs-changes",
+  "problems": [
+   {
+    "what": "Playwright stops running for some bundles and merges. Stage 1 takes Playwright and the full UI suite out of the local fixer and merge steps and relies on the Desktop app workflow. That workflow is gated by a paths filter, so for many changes it never starts, and then Playwright runs nowhere. The Windows UI suite, cargo and the installer checks are also skipped.",
+    "evidence": "In .github/workflows/desktop.yml the push paths are apps/**, packages/**, testenv/src/bench/**, testenv/src/provider/**, a few scripts and evals/registry/**. Files the UI tests and Playwright depend on are not in that list: apps/ui/vitest.config.ts uses ../../testenv/src/ci-env.ts and test-tmp-global-setup.ts, apps/ui/playwright.config.ts imports ../../testenv/src/test-tmp.ts, and the real-daemon and two-installs tests import testenv. Root package.json, pnpm-lock.yaml (for example a dependency bump for an audit advisory) and vitest.config.ts are not in it either. The recommendation's own repo_fit point 3 says Desktop 'skips commits that touch none of its listed paths', but stage 1 does not deal with it. Today the local fixer and merge run Playwright every time, and it takes only 1.2 minutes.",
+    "fix": "Keep Playwright (about 1.2 min) in the local merge on Mk and in the fixer. Also make the CI-evidence helper treat a missing Desktop run for the head SHA as missing evidence and dispatch Desktop on that ref. Desktop has no gitleaks job, so a dispatched run can be green. Alternatively, add testenv/src/**, package.json, pnpm-lock.yaml and the root vitest and tsconfig files to the paths filter."
+   },
+   {
+    "what": "The rule 'attempt 1 on the exact SHA' can be got around. Pushing the same SHA to a new ci- ref, or rebuilding a merge, gives a fresh attempt-1 run. That is a re-run under another name.",
+    "evidence": "quality_guards say 'The helper rejects run_attempt > 1'. But each ref has its own concurrency group (ci-${{ github.ref }}, desktop-${{ github.ref }}), so a new ref always starts a new attempt-1 run. The merge pipeline also pushes Mk twice: once on its ci-merge ref and once when the work branch is fast-forwarded.",
+    "fix": "The helper should list every run for the head SHA, across all refs and events (GET /actions/runs?head_sha=...). Any red job in any of them blocks the SHA until someone diagnoses it and fixes it with a new commit. Write this into the rule before the helper is built."
+   },
+   {
+    "what": "The binding validation doc is changed without being recorded. Only testing.md is updated in the plan.",
+    "evidence": "In docs/maintainers/validation.md, the author's checklist (lines about 117-134) says '`pnpm check` is green locally, and so are pnpm test:integration, pnpm test:e2e ... the UI's own suite ... and Playwright'. It also says merged work is 'validated together after the merge (the same commands)'. In stage 1 the fixer skips local unit, integration, e2e, the UI suite and Playwright, and the merge runs none of them locally. AGENTS.md calls that doc binding. setup_work lists only 'the testing.md section'.",
+    "fix": "Write an ADR and change validation.md so that it says exactly what replaces the local run: CI evidence by SHA (every run green, per-suite counts, Desktop present). Name what stays local: docs:check, failing-first, the 5 repeat runs, walks, signatures and conflict markers. Tell the owner, because this changes the quality process they set."
+   },
+   {
+    "what": "The gitleaks evidence is misread. The run that is cited as proof scanned nothing.",
+    "evidence": "The gitleaks job log for run 46767024002 (job 143070348254) says 'event type: push' and then 'No commits to scan'. It was green because 63948f94 was already on the remote. The claimed range behaviour does show elsewhere: runs 46712665853 and 46712681594 ('--log-opts=--no-merges --first-parent f16272f1^..cbff8ced', '2 commits scanned') and 46712674974 ('--log-opts=-1', '1 commits scanned'). It follows that if a bundle's commits were pushed earlier to any other ref (for example a WIP backup), its ci- push scans nothing.",
+    "fix": "Cite the right runs. Make the pilot check pass only when the gitleaks log shows 'N commits scanned' with N equal to the bundle's new commits, not just a green job. Fixers should push the bundle commits for the first time to their ci- ref."
+   },
+   {
+    "what": "The rate claim leaves out setup time and does not add up at the stated bundle count.",
+    "evidence": "At 2.2-2.4 h of heavy-lock time per bundle, the lock is the limit (the 1.7 h 'agent-bound' figure is lower). 19-24 h therefore means about 9-10 bundles, but pipeline step 2 plans '10-12 file-disjoint bundles', which gives 22-29 h. The recommendation's own stage-1 setup list adds about 5.75-7.75 h more (trigger change 1-1.5, helper 1.5-2, templates 2-3, bundle plan 1, agent change 0.25), and the trigger change needs its own full validation under the lock. None of that is in the 19-24 h. The per-stage lock minutes (fixer 32, check 25) are estimates, not measured. 5 runs of real-daemon or two-installs files can take longer than that on their own.",
+    "fix": "Quote the rate as roughly 27-36 h for this step 5, about 1.1-1.45x including setup, and about 1.6-1.8x once set up. Measure the lock minutes in the first trial before promising more."
+   },
+   {
+    "what": "Weekly usage, not wall time, is the likely limit this week, and the setup spends usage before it saves any.",
+    "evidence": "The last reading was 17% at 16:20 on 6 Dec. At the stated 0.56-1.4%/h for the roughly 20 h since, usage is now about 28-45%, leaving about 47-64% to the 92% line. Step 5 needs 22-55%. Setup is about 6-8 h of agent work, about 3-11% more. The reset is about 137 h away, so option A also finishes in wall time well before it. The step-0 gate in the recommendation (headroom over 1.3 times step-5 use) leaves setup out, and at the upper burn rate it probably fails.",
+    "fix": "Count setup usage in step 0. If headroom is tight, do only the cheap, quality-raising part this week: the trigger change, with the lead reading CI by SHA. Defer the template and pipeline rewrite."
+   },
+   {
+    "what": "Each bundle now goes through about three times as many CI runs, and the plan has no rule for red runs that no code change can fix.",
+    "evidence": "Each bundle is now checked on its head plus every fix-up, then on Mi, then on the work-branch push of Mk. The failure record shows runner-side failures ('page.goto: net::ERR_NO_BUFFER_SPACE', run 46729009524), Windows timing flakes, and dependency-audit failures from new upstream advisories (46745027324, 46756163068, 46767024002). With 'every job success' required, one new advisory turns every ci- run red at once and stops all lanes. The rate model assumes 1.3 rounds and allows nothing for these.",
+    "fix": "Before scaling: an audit-fix bundle jumps the queue. The owner decides how a runner-only failure is recorded and cleared, without counting a re-run as evidence. Plan for about 15-25% of bundles needing an extra CI round."
+   },
+   {
+    "what": "Android stays 'optional', although the definition of done asks for it.",
+    "evidence": "AGENTS.md, Definition of done: 'CI green on Windows and Linux (and Android for app changes)'. android.yml runs only on PRs, pushes to main or dispatch. It has no gitleaks job, and a successful run takes about 11 min on one job. D1 calls an Android dispatch 'optional ... a gain over today'.",
+    "fix": "Require an Android dispatch on each Mk whose batch touches apps/** or packages/**, and count it in the CI-evidence helper."
+   },
+   {
+    "what": "Smaller point: every new ci- ref starts with a cold cache and adds cache entries that can push out the work branch's.",
+    "evidence": "Desktop on backup/sk-stopfix: the first dispatch (47689544985) took tauri build Windows 30 min and Linux 13. The next one (47704011305) took 22 and 5. Caches are shared only with the same ref and the default branch (claude/forerunner-1-0-build-o53s04), and there is a 10 GB cap per repository. It is not on the critical path (Windows UI is about 36-37 min).",
+    "fix": "No quality impact. If work-branch runs slow down, save the rust cache only on the work branch."
+   }
+  ],
+  "rate_view": "The roughly 2x speed-up of stage 1 is only believable once setup is done. Counting setup and the bundle count the recommendation itself plans, it is not. At 2.2-2.4 h of heavy-lock time per bundle, 10-12 file-disjoint bundles come to 22-29 h. Stage-1 setup adds about 6-8 h of work, with one full validation of its own under the lock. More CI checkpoints per bundle add some extra fix-up rounds (flakes, runner faults, audit advisories). My estimate for this step 5 is about 27-36 h against about 39 h, so about 1.1-1.45x. Steady state after setup is about 1.6-1.8x. Stage 2 (about 14-17 h) depends on a pilot that has not run, and its numbers should be treated as a ceiling. More importantly, about 137 h remain before the 13 Dec reset, and usage is probably already about 28-45%. Weekly usage, not wall time, is likely the limit this week. No option finishes more items before the reset. Stage 1's setup spends 3-11% of the weekly limit before it saves anything, so it pays off only if the current reading leaves room for step 5 plus setup with margin. CI capacity is not the limit: free runners, 10 s maximum queue observed, and 20 concurrent jobs (Free) queue rather than fail.",
+  "quality_view": "The main quality gain is real: Windows and Postgres faults would be found before the merge rather than after the push. The CI suites match the local ones: e2e runs the same tests/e2e/scenarios include, services and evals are in the unit project, and approvals-web runs in app tests. The recommendation would lower quality quietly in five places:\n1. Playwright, the Windows UI suite, cargo and the installer checks never run for bundles or merges whose changes fall outside desktop.yml's paths filter. Examples are testenv/src/githost, test-tmp or ci-env, root package.json, pnpm-lock.yaml and vitest.config.ts. Stage 1 also drops the local 1.2-minute Playwright run, so for those changes Playwright runs nowhere.\n2. The 'attempt 1 only' guard can be got around by pushing the same SHA to a new ci- ref.\n3. validation.md's binding 'green locally ... and Playwright' checklist and 'the same commands after the merge' are replaced without an ADR or a change to that doc.\n4. Android stays optional, although AGENTS.md's definition of done requires it for app changes.\n5. Intermediate merge commits M1..Mk-1 get CI only. Walks, docs:check and old-store checks run only on Mk. This is acceptable but should be said.\nThe gitleaks 'verified' claim cites a run that scanned zero commits, so the pilot must check the scanned-commit count in the log.\nNot a problem: pushing workflow-file changes from this session already works (3a15f4c9, e01c51ba, b259884a). Failing-first, the independent check, signatures and the push namespace are kept."
+ }
+}

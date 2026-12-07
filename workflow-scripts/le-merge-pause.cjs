@@ -26,6 +26,17 @@ const benchDir = path.dirname(b0.home);
 const UI = b0.uiUrl;
 const REPO = "bench/seeded";
 const callsOf = (sid) => R.modelCalls(NAME).filter((c) => c.sessionId === sid).length;
+/** A fresh repository on the stand-in GitHub (its own token, never printed): one per project. */
+async function newRepo(name) {
+  const info = JSON.parse(fs.readFileSync(path.join(benchDir, "githost.json"), "utf8"));
+  const res = await fetch(`${info.url}/user/repos`, {
+    method: "POST",
+    headers: { authorization: `token ${info.token}`, accept: "application/vnd.github+json", "content-type": "application/json" },
+    body: JSON.stringify({ name, private: true, auto_init: true }),
+  });
+  if (res.status !== 201 && res.status !== 422) throw new Error(`create ${name}: ${res.status}`);
+  return `${info.login}/${name}`;
+}
 
 async function main() {
   const { browser, page } = await R.openApp(NAME, { freshProfile: true });
@@ -36,7 +47,7 @@ async function main() {
       const project = await R.api(NAME, "POST", "/projects", {
         name: `Pause level ${level}`,
         goal: "A page that greets the visitor",
-        repos: [REPO],
+        repos: [await newRepo(`pause-level-${level}`)],
         autonomyLevel: level,
       });
       c.project = project.id;
@@ -124,7 +135,7 @@ async function main() {
       const project = await R.api(NAME, "POST", "/projects", {
         name: "Limit site",
         goal: "A page",
-        repos: [REPO],
+        repos: [await newRepo("limit-site")],
       });
       c.project = project.id;
       const limitFile = path.join(benchDir, "githost-limit.json");

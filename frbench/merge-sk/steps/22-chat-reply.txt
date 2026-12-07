@@ -26,7 +26,7 @@ Ask what is going on, what failed and why, or what is left. Tell me what to chan
 
 What is the state of my project and what is left to do?
 Make this a task
-[stand-in model] I was given no earlier turn of this conversation, 1 project in the system prompt with one marked active, a task list, project doc excerpts, no lessons, the facts now, today, active_project, unread_messages, open_requests, running_sessions, thinking_longer, and 37 command tools. First task: "Build the random quote page in index.html, styles.css and script.js": Done.
+[stand-in model] I was given no earlier turn of this conversation, 1 project in the system prompt with one marked active, a task list, project doc excerpts, no lessons, the facts now, today, active_project, unread_messages, open_requests, running_sessions, thinking_longer, and 37 command tools. First task: "Build the random quote page in index.html, styles.css and script.js": status: done.
 Think it throughThinks longer on this model: about 30 seconds, at most CHF 0.14.
 Send
 Try:

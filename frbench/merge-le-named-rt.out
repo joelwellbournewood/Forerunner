@@ -1,0 +1,54 @@
+
+ RUN  v4.1.12 /home/user/Forerunner
+
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: The README task has been renamed "Write the guide", and that task is merged. I don't have the exact merge date in front of me, so I'd need to look up the records to give you the day. 20ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: I don't have the bakery's cost figures for that week. To get them I'd need to look up the spending records of that week for Bakery. Shall I do that? 14ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: I'd need to look through the records to check. Should I do that? 3ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: I don't have a font choice recorded for Quote Page in the current facts. I'd need to search the records for "font", and I can do that if you want. 0ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: I don't have a record of a newsletter decision. 0ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: I looked through the decisions recorded for Quote Page and found no decisions to check for conflicts. 0ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: Dazu habe ich keine Angaben. 1ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > absent: Ich müsste in den Aufzeichnungen nachsehen. 0ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > a bare 'Shall I do that?' is an absence claim only beside words of looking 4ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > 'I haven't checked the files' is no absence claim; 'I haven't searched the records' is a caveat a read tool backs; the closer look's caveats are not judged 2ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > 'I set the weekly budget to CHF 2.00' and 'The app recorded that change' are change claims; asks and conditions are not 2ms
+ ✓ |unit| packages/runtime/test/chat-claims-live.test.ts > live-early: claims the live models made > lookedUpNote is the model-facing text, word for word 0ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the project summary is refreshed at session end and readable aloud (A.6) > session end writes goal, stage, last session, the next three steps, open questions and spend; the summary view speaks every field 97ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the handoff note at session end (F.7) > carries done, in flight, blocked and next, and reaches the peer as a handoff that needs an ack 51ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: solo and paired mode (C.7) > solo: a project whose only member is the agent hands off to nobody and still notifies the human 38ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: solo and paired mode (C.7) > paired: every other member of the project gets the handoff 38ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the PM in code picks the specialist and caps the depth (C.1, C.6) > plan items carry each task's specialist (coder by default) and the principal's token starts at depth 0 with max depth 2 48ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: a run that times out (D.17) > leaves the task failed with the partial summary as the reason, lists it as blocked in the handoff, and the session goes on 42ms
+stdout | packages/runtime/test/closeout-sessions.test.ts > live-early: a pause message read while the session prepares counts only from its own agent (W8j-stf-pausesender) > the session's own pause, sent by the pause port while it prepares, still stops it before its first task
+2026-12-07T12:51:24.195Z INFO  [session-ports] session pausing: the task in flight finishes, no new one starts {"sessionId":"019cad58-c168-7649-8ac1-a20b43f49183","reason":"lunch"}
+
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked between tasks (E.4) > a message that arrives during a task is delivered and read before the next task is claimed 45ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > live-early: a pause message read while the session prepares counts only from its own agent (W8j-stf-pausesender) > a peer's pause-shaped message naming the session is read at the take-in and stops nothing: the task runs and the session ends done 39ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > live-early: a pause message read while the session prepares counts only from its own agent (W8j-stf-pausesender) > the session's own pause, sent by the pause port while it prepares, still stops it before its first task 41ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a requires_ack stop sent during the last task is read before the summary cache and the handoff are written, and the session ends stopped on it 55ms
+stdout | packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a pause from the pause port during the last task is acknowledged and the row ends stopped, not left paused
+2026-12-07T12:51:24.368Z INFO  [session-ports] session pausing: the task in flight finishes, no new one starts {"sessionId":"019cad58-c168-76ad-99ad-c10e998a64e0","reason":"lunch"}
+
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > an ordinary message sent during the last task is read before the writes and named in the handoff; the session still completes 69ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a pause from the pause port during the last task is acknowledged and the row ends stopped, not left paused 41ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a session already stopped for another reason keeps its reason; the stop read at the end is named but not its cause 36ms
+stdout | packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a pause read at the end of a session that fails does not leave the row paused; the next session starts
+2026-12-07T12:51:24.484Z INFO  [session-ports] session pausing: the task in flight finishes, no new one starts {"sessionId":"019cad58-c168-76ec-a1de-4af0fe86f86f","reason":"lunch"}
+
+stderr | packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a pause read at the end of a session that fails does not leave the row paused; the next session starts
+2026-12-07T12:51:24.485Z ERROR [session] session failed {"sessionId":"019cad58-c168-76ec-a1de-4af0fe86f86f","error":"planner unavailable"}
+
+stderr | packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a message read at the end is carried past a session that ended before its startup receipts
+2026-12-07T12:51:24.553Z ERROR [session] session failed {"sessionId":"019cad58-c168-7718-bbe7-171ba8a83600","error":"peer list unavailable"}
+
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a stop read at the end names the memory write that followed it in after_stop 44ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a pause read at the end of a session that fails does not leave the row paused; the next session starts 51ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > a message read at the end is carried past a session that ended before its startup receipts 81ms
+ ✓ |unit| packages/runtime/test/closeout-sessions.test.ts > closeout: the inbox is re-checked before the session-end writes (E.4) > nothing waiting at the end: no event, no handoff field, no summary line 34ms
+
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+   Start at  12:51:17
+   Duration  7.41s (transform 4.71s, setup 99ms, import 6.40s, tests 903ms, environment 0ms)
+
+EXIT 0

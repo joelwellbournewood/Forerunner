@@ -237,7 +237,7 @@ async function main() {
       // W8j-lce-absentwords + W8j-lce-factdates: the live model's 'I don't have ... Shall I look that up?'.
       const c = {};
       const before = callsNow().length;
-      const r = await chat(ctx, `when was "${mergedTitle}" merged?`);
+      const r = await chat(ctx, `"${mergedTitle}" was merged on which day?`);
       const turn = callsNow().slice(before);
       c.reply = r.reply;
       c.calls = turn.length;

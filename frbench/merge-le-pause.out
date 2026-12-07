@@ -1,0 +1,16 @@
+PASS pauselevels L0: pressed while preparing (no task started at the press) :: session.started,session.skills_reading
+PASS pauselevels L0: ends 'Stopped after the task, as asked' :: stopped / Stopped after the task, as asked
+PASS pauselevels L0: log says 'Stopped after the task, as asked: 1 not started.' :: You started the session with a budget of CHF 5.00. | Stopped after the task, as asked: 1 not started.
+PASS pauselevels L0: no plan card filed :: []
+PASS pauselevels L0: no 'plan for you to approve' line
+PASS pauselevels L0: no model call after the press; task Ready :: 0->0, task ready
+PASS pauselevels L1: pressed while preparing (no task started at the press) :: session.started,session.skills_reading
+PASS pauselevels L1: ends 'Stopped after the task, as asked' :: stopped / Stopped after the task, as asked
+PASS pauselevels L1: log says 'Stopped after the task, as asked: 1 not started.' :: You started the session with a budget of CHF 5.00. | Stopped after the task, as asked: 1 not started.
+PASS pauselevels L1: no plan card filed :: []
+PASS pauselevels L1: no 'plan for you to approve' line
+PASS pauselevels L1: no model call after the press; task Ready :: 0->0, task ready
+PASS sourcewords: the stand-in answered its secondary limit while the panel read :: secondary rate limit on: {"status":403,"retryAfterSec":600}
+PASS sourcewords: the panel never says the project needs a sign-in or that git could not read :: Limit site | Limit site | This project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04.
+PASS sourcewords: the panel says GitHub's limit :: Limit site | Limit site | This project's skills cannot be read now: GitHub's limit on reads is reached until 7 December 13:04.
+EXIT 0

@@ -1,0 +1,75 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site
+Waiting for you: "Pick the page colour in COLOUR.md"
+Answer
+Start session
+
+Notes for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+"Pick the page colour in COLOUR.md": the specialist asks you
+Answer
+Last result
+Read aloud
+
+"Pick the page colour in COLOUR.md" needs your decision (Inbox).
+Did 2 tasks: "Write the cache notes in NOTES.md" and "Write the retry guide in RETRY.md".
+This session left 2 reviewed pull requests for you to merge. CHF 0.05.
+
+just now · Open the session
+
+Next
+"Pick the page colour in COLOUR.md": Needs your answer
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the cache notes in NOTES.md" · pull request #3
+Open
+Merge
+Open this version
+"Write the retry guide in RETRY.md" · pull request #4
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: NOTES.md, RETRY.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
