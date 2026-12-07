@@ -14948,3 +14948,40 @@ refuses only the first pull request the Start opens, `times: 1`; failed before w
 left. CHF 0.01.', then, with the hold file removed, with the whole limit sentence in the Last
 result), and the builder's, the helper's and `limitResultNow`'s cases in
 `packages/runtime/test/github-wait.test.ts`.
+
+### The limit sentence for four or more tasks is read too (live-early fixup 5, 2026-12-07)
+
+When one GitHub limit holds four or more kept pull requests, the result's limit sentence names three,
+then "and N more" (`prLimitResultLines` through `quotedList`): 'GitHub's limit on changes is
+reached until 7 December 12:51, so the pull requests of "A", "B", "C" and 1 more did not open: they
+open at your next Start once the limit lifts.' Both of fixup 4's readers of that sentence missed this
+form: their patterns (`RESULT_PR_LIMIT`, `RESULT_PR_LIMIT_ANY` in github-wait.ts) took the names as
+`"…"` followed directly by " did not open", so a list that ends "and 1 more" never matched. Beside
+Next, which names three and "and 1 more", the Overview's Last result said the whole sentence a second
+time (design section 5 rule 9), and once the kept work was gone the Last result and the session page
+still promised the pull requests (`keptWorkGoneNow` in run-indicator.ts applies `limitResultNow`).
+
+Now both patterns take an optional "and N more" after the last name. `limitOnceBesideNext` shortens
+the sentence beside Next as it does a shorter one ('"A", "B", "C" and 1 more: their pull requests
+wait for GitHub's limit to lift.', or "Their pull requests wait for GitHub's limit to lift." right
+after a Did line that lists the same tasks), as the "once GitHub answers" form already was
+(`sayOnceBesideNext`); a task not named is not checked against Next, whose own cap says "and N more"
+too. `limitResultNow` treats the tasks not named as on the same computer as the named ones and in
+the same state: when every named task's kept work is gone, the whole sentence becomes the gone
+line ('"A", "B", "C" and 1 more: the work kept here for GitHub is not on this computer any more, so
+no pull requests open; Redo does them again.', or the grouped detail after a Did line that lists the
+same tasks); else they still wait with the named ones that wait (on the other computer when a named
+one waits there), so the parts count every task the sentence counted. Widening the patterns alone
+would have made 'so the pull requests of  and 1 more did not open' when every named task is gone.
+
+The "once GitHub answers" form (`waitsNow` in run-indicator.ts) still counts the tasks not named as
+waiting here when every named one is gone ("One other task: its pull request opens ..."); that is
+its own rule, unchanged here.
+
+Cases: 'live-early fixup 5: one GitHub limit holds four kept pull requests' in
+`apps/ui/test/real-daemon-github-limit.test.ts` (four tasks kept while GitHub did not answer, then
+the stand-in's secondary limit on every open; the Overview's Last result beside Next, then one hold
+file removed, then all four, with a restart; failed before with the whole limit sentence beside
+Next), and 'the Last result beside Next: a limit sentence of three names and 'N more' ...' and 'a
+stored limit sentence of three names and 'N more' read now ...' in
+`packages/runtime/test/github-wait.test.ts`.

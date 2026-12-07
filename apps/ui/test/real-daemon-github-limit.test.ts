@@ -928,3 +928,187 @@ describe("live-early fixup 4: a Start that does a new task while GitHub's limit 
     }
   }, 300_000);
 });
+
+// live-early fixup 5 (W8j-stf-sourcewords, the fourth review's finding): one GitHub limit holds
+// four kept pull requests, so the result's limit sentence names three, then "and 1 more"
+// (`prLimitResultLines`). Its readers never matched that form (the names had to end on a quote
+// right before " did not open"): beside Next, which says when each opens, the Overview's Last
+// result said the whole sentence a second time, and once the kept work was gone the Last result
+// and the session page still said the pull requests open at the next Start once the limit lifts.
+describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8j-stf-sourcewords)", () => {
+  it("four tasks' work kept while GitHub did not answer; at the next Start GitHub's secondary limit refuses all four pull requests: the Overview's Last result says their wait once and short beside Next, which names three and '1 more'; when one task's kept work goes, the session page and the Last result say it is gone and the other three still wait; when all four are gone, they say so for all four and promise no pull request, also after a restart", async () => {
+    let off = false;
+    const unreachable = () =>
+      new ForerunnerError(
+        "provider_error",
+        "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+        { retryable: true },
+      );
+    const w = await limitWorld(
+      "limitfour",
+      { "README.md": "# limitfour\n" },
+      (gh) =>
+        new Proxy(gh, {
+          get(target, prop) {
+            const value = Reflect.get(target, prop);
+            if (typeof value !== "function") return value;
+            return (...args: unknown[]) =>
+              off
+                ? Promise.reject(unreachable())
+                : (value as (...a: unknown[]) => unknown).apply(target, args);
+          },
+        }) as GitHubHost,
+    );
+    let { rt, client } = await w.compose();
+    const start = async (projectId: string): Promise<string> => {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId });
+      expect(started.result).toBe("started");
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(id)).status !== "running",
+        "the session to end (at least 120 s)",
+        async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+        120_000,
+      );
+      await settleSessions(rt);
+      return id;
+    };
+    try {
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/limitfour"],
+      });
+      // A first task runs with GitHub answering, so this computer has the project's copy.
+      await client.createTask(project.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await start(project.id);
+      const TITLES = ["one", "two", "three", "four"].map((n) => `Write kite/${n}.txt`);
+      const kept: { id: string; title: string }[] = [];
+      for (const title of TITLES) {
+        const t = await client.createTask(project.id, {
+          title,
+          outcome: `${title.slice(6)} holds one line`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        kept.push({ id: t.id, title });
+      }
+      // GitHub does not answer: the four tasks' work is kept on this computer and accepted.
+      off = true;
+      await start(project.id);
+      off = false;
+      for (const t of await client.tasks(project.id))
+        if (TITLES.includes(t.title))
+          expect(t.display?.label, t.title).toBe(
+            "Accepted · pull request opens once GitHub answers",
+          );
+      const pullsOpen = async () =>
+        (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
+      const openBefore = (await pullsOpen()).length;
+
+      // GitHub answers again, but its secondary limit refuses every pull request the Start opens:
+      // a 403 with a Retry-After of an hour on the open (a change).
+      w.host.secondaryLimit = {
+        status: 403,
+        retryAfterSec: HOUR,
+        method: "POST",
+        path: /\/repos\/alice\/limitfour\/pulls$/,
+      };
+      const before = Date.now();
+      const id = await start(project.id);
+      const after = Date.now();
+      w.host.secondaryLimit = null;
+      expect(await pullsOpen()).toHaveLength(openBefore);
+
+      const q = TITLES.map((t) => `"${t}"`);
+      const clauses = liftedLines(
+        before,
+        after,
+        (at) => `GitHub's limit on changes is reached until ${at}`,
+      );
+      const lifts = liftedLines(before, after, (at) => `GitHub's limit on changes lifts at ${at}`);
+      const limitNext = (title: string) =>
+        lifts.map((l) => `"${title}": its pull request opens at your next Start after ${l}.`);
+      const GONE_ONE = `${q[0]}: the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`;
+      const GONE_ALL = `${q[0]}, ${q[1]}, ${q[2]} and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`;
+
+      // 1. All four wait. The session page keeps the whole sentence; the Overview's Last result
+      // sits beside Next, which says when each opens: there it says the wait once and short.
+      const page = (await client.session(id)).summary ?? "";
+      expect(
+        clauses.map(
+          (c) =>
+            `${c}, so the pull requests of ${q[0]}, ${q[1]}, ${q[2]} and 1 more did not open: they open at your next Start once the limit lifts.`,
+        ),
+        page,
+      ).toContain(page.split("\n")[0]);
+      let summary = await client.projectSummary(project.id);
+      let next = summary.next ?? [];
+      expect(next, next.join("\n")).toHaveLength(4);
+      for (const [i, title] of TITLES.slice(0, 3).entries())
+        expect(limitNext(title), next.join("\n")).toContain(next[i]);
+      expect(next[3]).toBe("and 1 more");
+      let last = summary.lastSession?.summary ?? "";
+      expect(last.split("\n")[0], last).toBe(
+        `${q[0]}, ${q[1]}, ${q[2]} and 1 more: their pull requests wait for GitHub's limit to lift.`,
+      );
+      expect(last).not.toMatch(/did not open|opens? at your next Start|Nothing left/);
+
+      // 2. One task's kept work goes (its hold file removed by hand). The other three still wait:
+      // two named and the one not named, so the count stays four in all.
+      rmSync(join(rt.dirs.worktrees, kept[0]?.id ?? "", ".git", PUSH_HELD_FILE));
+      expect(
+        ((await client.startCheck(project.id)).pullRequestsWaiting ?? []).map((p) => p.title),
+      ).toEqual(TITLES.slice(1));
+      const pageOne = (await client.session(id)).summary ?? "";
+      expect(
+        clauses.map(
+          (c) =>
+            `${c}, so the pull requests of ${q[1]}, ${q[2]} and 1 more did not open: they open at your next Start once the limit lifts. ${GONE_ONE}`,
+        ),
+        pageOne,
+      ).toContain(pageOne.split("\n")[0]);
+      summary = await client.projectSummary(project.id);
+      next = summary.next ?? [];
+      expect(next, next.join("\n")).toHaveLength(3);
+      last = summary.lastSession?.summary ?? "";
+      expect(last.split("\n")[0], last).toBe(
+        `${q[1]}, ${q[2]} and 1 more: their pull requests wait for GitHub's limit to lift. ${GONE_ONE}`,
+      );
+
+      // 3. All four go: nothing waits any more, and nothing promises their pull requests.
+      for (const t of kept.slice(1)) rmSync(join(rt.dirs.worktrees, t.id, ".git", PUSH_HELD_FILE));
+      expect((await client.startCheck(project.id)).pullRequestsWaiting ?? []).toEqual([]);
+      const expectAllGone = async () => {
+        for (const t of await client.tasks(project.id))
+          if (TITLES.includes(t.title))
+            expect(t.display?.label, t.title).toBe("Accepted · its kept work is gone");
+        const now = await client.projectSummary(project.id);
+        expect((now.next ?? []).join("\n")).not.toMatch(/limit|pull request/);
+        const lastNow = now.lastSession?.summary ?? "";
+        const pageNow = (await client.session(id)).summary ?? "";
+        for (const text of [lastNow, pageNow]) {
+          expect(text.split("\n")[0], text).toBe(GONE_ALL);
+          expect(text).not.toMatch(/limit|opens? at your next Start|of {1,2}and|"" and/);
+        }
+      };
+      await expectAllGone();
+      // The daemon starts again on the same home: the stored result reads the same.
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await expectAllGone();
+    } finally {
+      w.host.secondaryLimit = null;
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+      rmSync(w.work, { recursive: true, force: true });
+    }
+  }, 300_000);
+});

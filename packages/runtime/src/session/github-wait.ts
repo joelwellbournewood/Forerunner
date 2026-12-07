@@ -319,28 +319,38 @@ export function limitResultNow(
       }));
       const named = (where: "here" | "there" | "gone") => placed.filter((p) => p.at === where);
       if (!named("gone").length && !named("there").length) return sentence;
-      // The tasks not named ("and N more") were kept by the same session, so on the same computer
-      // as the named ones: there when any named one is, else here.
-      const moreThere = named("there").length ? list.more : 0;
-      const moreHere = moreThere ? 0 : list.more;
+      // live-early fixup 5: the tasks not named ("and N more") were kept by the same session, so
+      // they are on the same computer as the named ones and in the same state: gone when every
+      // named one is gone; else they wait with the named ones that wait, there when any named one
+      // waits there, else here. So no part is ever an empty list of names ("of  and 1 more"),
+      // and the parts count every task the sentence counted.
+      const moreGone = named("gone").length === placed.length ? list.more : 0;
+      const moreThere = !moreGone && named("there").length ? list.more : 0;
+      const moreHere = list.more - moreGone - moreThere;
       const limitLine = (names: readonly string[], more: number, start: string) =>
         names.length === 1 && !more
           ? `${clause}, so the pull request of ${names[0]} did not open: it opens at ${start} once the limit lifts.`
           : `${clause}, so the pull requests of ${joinNames(names, more)} did not open: they open at ${start} once the limit lifts.`;
       const parts: string[] = [];
       const here = named("here").map((p) => p.name);
-      if (here.length || moreHere) parts.push(limitLine(here, moreHere, NEXT_START_HERE));
+      if (here.length) parts.push(limitLine(here, moreHere, NEXT_START_HERE));
       const there = named("there").map((p) => p.name);
       if (there.length) parts.push(limitLine(there, moreThere, NEXT_START_THERE));
-      const gone = named("gone").map((p) => p.title);
+      const gone = named("gone");
       if (gone.length) {
-        const did = parts.length || list.more ? null : didListBefore(whole, at);
+        // Right after a Did line that lists the very same tasks, named once, there.
+        const did = parts.length ? null : didListBefore(whole, at);
         parts.push(
           did && sameList(did, list)
-            ? gone.length === 1
+            ? gone.length === 1 && !moreGone
               ? PR_KEPT_GONE_DETAIL
               : PR_KEPT_GONE_GROUPED_DETAIL
-            : prKeptGoneResultLine(gone),
+            : moreGone
+              ? `${joinNames(
+                  gone.map((p) => p.name),
+                  moreGone,
+                )}${PR_KEPT_GONE_GROUPED_TAIL}`
+              : prKeptGoneResultLine(gone.map((p) => p.title)),
         );
       }
       return parts.join(" ");
@@ -355,9 +365,17 @@ function joinNames(names: readonly string[], more: number): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
+/*
+ * live-early fixup 5 (W8j-stf-sourcewords): the names of both patterns below are a list as
+ * `quotedList` writes it, and four or more tasks held by one limit end it with "and N more"
+ * ('"A", "B", "C" and 1 more did not open'). Before, the names had to end on a quote right before
+ * " did not open", so neither reader ever matched that form: beside Next it was said whole a
+ * second time, and once the kept work was gone it still promised the pull requests.
+ */
+
 /** The result's limit sentence (`prLimitResultLines`), here or (as read there) on the other computer. */
 const RESULT_PR_LIMIT_ANY =
-  /(GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now)), so the pull (?:request|requests) of ("[^\n]*?") did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
+  /(GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now)), so the pull (?:request|requests) of ("[^\n]*?"(?: and \d+ more)?) did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
 
 /** Next's line for a pull request that waits for GitHub's limit to lift, here or there. */
 const NEXT_PR_LIMIT =
@@ -365,7 +383,7 @@ const NEXT_PR_LIMIT =
 
 /** The result's sentence for kept work GitHub's limit refused (`prLimitResultLines`). */
 const RESULT_PR_LIMIT =
-  /GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now), so the pull (request|requests) of ("[^\n]*?") did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
+  /GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now), so the pull (request|requests) of ("[^\n]*?"(?: and \d+ more)?) did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
 
 const NEXT_START_HERE = "your next Start";
 const NEXT_START_THERE = "a Start on your other computer";
@@ -564,8 +582,12 @@ export function prWaitsResultLine(titles: readonly string[]): string {
 export function prKeptGoneResultLine(titles: readonly string[]): string {
   return titles.length === 1 && titles[0] !== undefined
     ? prKeptGoneLine(titles[0])
-    : `${quotedList(titles)}: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`;
+    : `${quotedList(titles)}${PR_KEPT_GONE_GROUPED_TAIL}`;
 }
+
+/** The tail of `prKeptGoneResultLine`'s sentence for two or more tasks. */
+const PR_KEPT_GONE_GROUPED_TAIL =
+  ": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.";
 
 /**
  * w8i-redo-minor-a (W8i-rw-gonenames): `prKeptGoneResultLine` for the very tasks the "Did N

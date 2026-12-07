@@ -434,6 +434,105 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
     // Next says only one of the two: the grouped sentence stays whole.
     expect(lastResultBesideNext(grouped, [prLimitNext(a.title, lifts)])).toBe(grouped);
   });
+
+  // live-early fixup 5 (W8j-stf-sourcewords): four or more tasks held by one limit make the
+  // grouped sentence that names three, then "and N more" (`prLimitResultLines`). Its readers
+  // never matched it (the names had to end on a quote right before " did not open"), so beside
+  // Next it was said whole a second time. Now it is said short, as the "once GitHub answers" one.
+  it("the Last result beside Next: a limit sentence of three names and 'N more' is short, after a Did line that lists the same tasks and alone", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const lifts = "GitHub's limit on changes lifts at 7 December 11:24";
+    const five = named(5);
+    const [grouped] = prLimitResultLines(five.map((t) => ({ title: t.title, limit: clause })));
+    expect(grouped).toBe(
+      `${clause}, so the pull requests of "Write a.md", "Write b.md", "Write c.md" and 2 more did not open: they open at your next Start once the limit lifts.`,
+    );
+    if (!grouped) throw new Error("a grouped line");
+    // Next names three, then "and 2 more" (its own cap of three).
+    const next = [...five.slice(0, 3).map((t) => prLimitNext(t.title, lifts)), "and 2 more"];
+    expect(lastResultBesideNext(grouped, next)).toBe(
+      `"Write a.md", "Write b.md", "Write c.md" and 2 more: their pull requests wait for GitHub's limit to lift.`,
+    );
+    const did = 'Did 5 tasks: "Write a.md", "Write b.md", "Write c.md" and 2 more. ';
+    expect(lastResultBesideNext(`${did}${grouped}\nCHF 0.05.`, next)).toBe(
+      `${did}Their pull requests wait for GitHub's limit to lift.\nCHF 0.05.`,
+    );
+    // The result's own builder says it so: the same text as `prLimitResultLines`, read the same.
+    const result = resultOf({
+      done: five,
+      prWaits: five,
+      pullRequestsWaiting: five.map((t) => ({ ...t, limit: clause })),
+      spentChfMicro: 50_000,
+    }).join("\n");
+    expect(result).toBe(`${did}${grouped}\nCHF 0.05.`);
+    // On the computer that did not keep the work, Next says so; the short form is true there too.
+    const there = [...five.slice(0, 3).map((t) => prLimitThereNext(t.title, lifts)), "and 2 more"];
+    expect(lastResultBesideNext(grouped, there)).toBe(lastResultBesideNext(grouped, next));
+    // Next does not say each named task's wait for the limit: the sentence stays whole.
+    expect(lastResultBesideNext(grouped, next.slice(0, 2))).toBe(grouped);
+    expect(
+      lastResultBesideNext(
+        grouped,
+        five.slice(0, 3).map((t) => prWaitsNext(t.title)),
+      ),
+    ).toBe(grouped);
+  });
+
+  // live-early fixup 5 (W8j-stf-sourcewords): the same sentence read now (`keptWorkGoneNow`). The
+  // tasks it does not name were kept by the same session, so they are on the same computer as the
+  // named ones and in the same state: gone when every named one is gone, else they still wait with
+  // the named ones that wait. Before, it was never read (the names did not match), and once it
+  // matched, every named one gone made 'so the pull requests of  and 1 more did not open'.
+  it("a stored limit sentence of three names and 'N more' read now: all gone, some gone, there, after a Did line", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const four = named(4);
+    const [grouped] = prLimitResultLines(four.map((t) => ({ title: t.title, limit: clause })));
+    if (!grouped) throw new Error("a grouped line");
+    const whereOf =
+      (at: Record<string, "here" | "there" | "gone">) =>
+      (name: string): { title: string; at: "here" | "there" | "gone" } | null => {
+        const title = name.replace(/^"|"$/g, "");
+        const where = at[title];
+        return where ? { title, at: where } : null;
+      };
+    const allGone = whereOf({ "Write a.md": "gone", "Write b.md": "gone", "Write c.md": "gone" });
+    expect(limitResultNow(grouped, allGone)).toBe(
+      '"Write a.md", "Write b.md", "Write c.md" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.',
+    );
+    // Right after a Did line that lists the same tasks: named once, there.
+    const did = 'Did 4 tasks: "Write a.md", "Write b.md", "Write c.md" and 1 more. ';
+    expect(limitResultNow(`${did}${grouped}`, allGone)).toBe(
+      `${did}Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // One gone: the other two named and the one not named still wait (three in all).
+    const oneGone = whereOf({ "Write a.md": "gone", "Write b.md": "here", "Write c.md": "here" });
+    expect(limitResultNow(grouped, oneGone)).toBe(
+      `${clause}, so the pull requests of "Write b.md", "Write c.md" and 1 more did not open: they open at your next Start once the limit lifts. ${prKeptGoneLine("Write a.md")}`,
+    );
+    // Two gone: one named and the one not named still wait.
+    const twoGone = whereOf({ "Write a.md": "gone", "Write b.md": "gone", "Write c.md": "here" });
+    expect(limitResultNow(grouped, twoGone)).toBe(
+      `${clause}, so the pull requests of "Write c.md" and 1 more did not open: they open at your next Start once the limit lifts. "Write a.md" and "Write b.md": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // Kept on the other computer: all of them open at a Start there.
+    const allThere = whereOf({
+      "Write a.md": "there",
+      "Write b.md": "there",
+      "Write c.md": "there",
+    });
+    expect(limitResultNow(grouped, allThere)).toBe(
+      `${clause}, so the pull requests of "Write a.md", "Write b.md", "Write c.md" and 1 more did not open: they open at a Start on your other computer once the limit lifts.`,
+    );
+    // All waiting here: left as written.
+    const allHere = whereOf({ "Write a.md": "here", "Write b.md": "here", "Write c.md": "here" });
+    expect(limitResultNow(grouped, allHere)).toBe(grouped);
+    // A name it does not know: left as written.
+    expect(limitResultNow(grouped, whereOf({ "Write a.md": "gone" }))).toBe(grouped);
+    // Never an empty list of names, whatever is gone.
+    for (const at of [allGone, oneGone, twoGone, allThere]) {
+      expect(limitResultNow(`${did}${grouped}`, at)).not.toMatch(/of {2}and|of and|"" and/);
+    }
+  });
 });
 
 /**
