@@ -300,6 +300,70 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     expect((await again.client.task(created.id)).helpers).toEqual(drawerBefore);
   }, 120_000);
 
+  it("Settings, Models, the coder's Helpers Off (HL-13): one change log row, kept across a restart; the coder's next run has no ask_helper, its Helpers section says helpers are off, and the log has no helper line", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-helpers-switch-"));
+    homes.push(home);
+    const w = await world({}, home);
+    const coderRow = async (client: DaemonClient) =>
+      (await client.modelSettings()).specialists.find((s) => s.name === "coder")?.helpers;
+    expect(await coderRow(w.client)).toEqual({
+      words: "Helpers: On",
+      on: true,
+      switchable: true,
+      source: "default",
+    });
+    // What the Settings switch sends (settings-helpers.test.tsx walks the page).
+    const rowsBefore = (await w.rt.store.changeLog.list()).length;
+    const set = await w.client.executeCommands({
+      commands: [
+        {
+          name: "model.settings.set",
+          params: { agent: w.agentId, specialist: "coder", field: "helpers", value: false },
+        },
+      ],
+      wordsUsed: "Settings: Helpers for the coder specialist to Off",
+      source: "ui",
+    });
+    expect(set.status, JSON.stringify(set)).toBe("done");
+    expect((await w.rt.store.changeLog.list()).length).toBe(rowsBefore + 1);
+    await settleSessions(w.rt);
+    await w.rt.close();
+    rt = undefined;
+    const again = await world({}, home);
+    expect(await coderRow(again.client)).toEqual({
+      words: "Helpers: Off",
+      on: false,
+      switchable: true,
+      source: "agent",
+    });
+    // An unmeasured specialist has no switch (HL-22).
+    expect(
+      (await again.client.modelSettings()).specialists.find((s) => s.name === "tester")?.helpers,
+    ).toEqual({
+      words: "Helpers: Off until measured",
+      on: false,
+      switchable: false,
+      source: "default",
+    });
+    const { projectId } = await project(again);
+    await again.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const sessionId = await runToEnd(again.client, again.agentId, projectId);
+    const coder = again.specialistCalls.filter((c) => (c.system ?? "").includes("# Coder"));
+    expect(coder.length).toBeGreaterThan(0);
+    for (const c of coder) {
+      expect((c.tools ?? []).map((t) => t.name)).not.toContain("ask_helper");
+      expect(c.system).toContain("## Helpers\n\nHelpers are off for you.\n");
+      expect(c.system).not.toContain("ask_helper");
+    }
+    const events = await again.client.sessionEvents(sessionId);
+    expect(events.filter((e) => HELPER_LINES.includes(e.type))).toEqual([]);
+  }, 120_000);
+
   it("Stop while the helper works: its line says it was stopped with the coder's run, the drawer says Stopped, each CHF once", async () => {
     const w = await world();
     const { projectId } = await project(w);

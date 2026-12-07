@@ -125,7 +125,14 @@ import {
   pullRequestClosedSentence,
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
-import { helpersPlanLine, specialistsInOrder } from "@forerunner/runtime/helpers/words";
+import {
+  helpersMeasured,
+  helpersPlanLine,
+  helpersSettingWords,
+  helpersSwitch,
+  helpersSwitchedOn,
+  specialistsInOrder,
+} from "@forerunner/runtime/helpers/words";
 import {
   createRefusedSentence,
   firstPushFailedSentence,
@@ -1031,7 +1038,17 @@ export interface FakeDaemonState {
    * each specialist's helper share (`EstimateModel.helperShare`); a test sets it. The Start
    * dialog and the plan card then say `helpersPlanLine` for each specialist of the plan.
    */
-  helpers: { offered: boolean; share: Record<string, number | null>; off?: string[] };
+  /**
+   * helpers-core (HL-8) and helpers-visible (HL-13): whether helpers are offered here, each
+   * specialist's helper share, and the person's switch per specialist (`set`: true on, false off;
+   * `off` is the older list of specialists switched off).
+   */
+  helpers: {
+    offered: boolean;
+    share: Record<string, number | null>;
+    off?: string[];
+    set?: Record<string, boolean>;
+  };
   credentialGrants: string[];
   /**
    * w8i-fake-drift (W8f-left-36): the person's quiet hours hold a start now, as the daemon's
@@ -7354,6 +7371,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     };
     const words = typed.title || typed.outcome || typed.acceptance_criteria.length ? typed : null;
     for (const sp of view.specialists) sp.runsOn = runsOnFor(sp.name, projectId, words);
+    // helpers-visible (HL-13), as the daemon: each specialist's helpers where they are offered.
+    if (state.helpers.offered)
+      for (const sp of view.specialists) {
+        const config = helpersConfigNow();
+        sp.helpers = {
+          words: helpersSettingWords(config, sp.name),
+          on: helpersSwitchedOn(config, sp.name),
+          switchable: helpersMeasured(sp.name),
+          source: helpersSwitch(config, sp.name) === null ? "default" : "agent",
+        };
+      }
     // l4-selftasks-carried (L4-other-1 D-5), as the daemon: the line of a specialist that writes
     // no file names a file the typed words ask for.
     const file = fileTheWordsWrite([typed.outcome, ...typed.acceptance_criteria]);
@@ -7957,8 +7985,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   /** helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`. */
   function helpersLineNow(specialist: string): string | null {
     if (!state.helpers.offered || !(specialist in FAKE_REGISTRY_TOOLS)) return null;
-    if (state.helpers.off?.includes(specialist)) return null;
+    if (!helpersSwitchedOn(helpersConfigNow(), specialist)) return null;
     return helpersPlanLine(specialist, state.helpers.share[specialist] ?? null);
+  }
+
+  /**
+   * helpers-visible (HL-13): the agent's `model_config` as far as helpers go, from the fake's
+   * switches, so the daemon's own rule (`helpersSwitchedOn`) and words read it.
+   */
+  function helpersConfigNow(): { helpers: Record<string, { enabled: boolean }> } {
+    const helpers: Record<string, { enabled: boolean }> = {};
+    for (const n of state.helpers.off ?? []) helpers[n] = { enabled: false };
+    for (const [n, v] of Object.entries(state.helpers.set ?? {})) helpers[n] = { enabled: v };
+    return { helpers };
   }
 
   function skillsOnNow(projectId: string, specialist: string): string[] {
@@ -9511,6 +9550,47 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure, read at the rate.
           state.sessionBudgets[project.id] = Math.round(amountChf * 1_000_000);
           return { before: { sessionBudgetChf: 5 }, after: { sessionBudgetChf: amountChf } };
+        },
+      };
+    }
+    if (name === "model.settings.set" && params.field === "helpers") {
+      // helpers-visible (HL-13), as the daemon's command: a measured specialist's helpers on
+      // (true), off (false) or back to the default (null: on); one change log row.
+      const sp = typeof params.specialist === "string" ? params.specialist : "";
+      if (!state.modelSettings.specialists.some((x) => x.name === sp))
+        return refuse("no such agent mode or specialist", "not_found");
+      if (!helpersMeasured(sp))
+        return refuse(
+          `the ${sp} specialist's helpers are off until measured; there is no switch to set`,
+        );
+      if (params.value !== null && typeof params.value !== "boolean")
+        return refuse("helpers: on is true, off is false, the default null");
+      const value = params.value as boolean | null;
+      const current = helpersSwitch(helpersConfigNow(), sp);
+      const say = (v: boolean | null) => (v === null ? "the default (on)" : v ? "on" : "off");
+      const what = `the helpers of the ${sp} specialist for Alice`;
+      return {
+        name,
+        params,
+        risk: "low",
+        card: card(
+          {
+            command: name,
+            what,
+            oldValue: say(current),
+            newValue: say(value),
+            scope: "global",
+            sentence: `Set ${what} from ${say(current)} to ${say(value)}. Undo.`,
+          },
+          "low",
+        ),
+        apply: () => {
+          const set = { ...(state.helpers.set ?? {}) };
+          if (value === null) delete set[sp];
+          else set[sp] = value;
+          state.helpers.set = set;
+          state.helpers.off = (state.helpers.off ?? []).filter((n) => n !== sp);
+          return { before: { value: current }, after: { value } };
         },
       };
     }

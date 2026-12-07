@@ -3044,6 +3044,21 @@ export const ModelSettingsView = z.object({
        * drawer."; null for every specialist with a write tool. An older daemon leaves it out.
        */
       writesNoFile: z.string().nullable().optional(),
+      /**
+       * helpers-visible (HL-13, HL-22; ADR 0125): the specialist's helpers here, when this
+       * install offers helpers: Settings' words ("Helpers: On", "Helpers: Off", "Helpers: Off
+       * until measured"), whether they are on, whether the person can switch them (a measured
+       * specialist), and whether the switch is the person's own or the default (on). Absent when
+       * helpers are not offered here, or from an older daemon.
+       */
+      helpers: z
+        .object({
+          words: z.string(),
+          on: z.boolean(),
+          switchable: z.boolean(),
+          source: z.enum(["default", "agent"]),
+        })
+        .optional(),
     }),
   ),
   /** Why the principal's `model_config` was ignored, when it does not validate. */

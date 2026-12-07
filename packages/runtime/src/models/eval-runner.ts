@@ -20,6 +20,7 @@ import { SessionBudget } from "../enforcement/budget.ts";
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { CapsBilling, CapsPort } from "../enforcement/ports.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
+import { withHelpersSection } from "../helpers/prompt.ts";
 import type { ProviderRegistry } from "../provider/registry.ts";
 import type { Registry } from "../registry/index.ts";
 import { loopToolsFor } from "../registry/tools.ts";
@@ -353,7 +354,8 @@ export class LoopEvalRunner implements EvalRunnerPort {
           provider,
           model: input.model,
           billingSourceId: this.deps.billingSourceId,
-          system: spec.prompt,
+          // HL-13: no ask_helper here, so its prompt says helpers are off.
+          system: withHelpersSection(spec.prompt, false),
           messages: [{ role: "user", content: renderBrief(brief) }],
           tools,
           pricing,

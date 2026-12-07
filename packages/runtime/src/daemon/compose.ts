@@ -1331,6 +1331,8 @@ export interface RuntimeApp {
    */
   helpers: {
     lineFor(specialist: string): Promise<string | null>;
+    /** helpers-visible (HL-13): whether this install offers helpers at all (Settings' rows). */
+    offered(): boolean;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -4785,7 +4787,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // The runtime's merge step (J.9, ADR 0062); no model is offered it (no registry has it).
       MERGE_PR_TOOL,
       // helpers-core (HL-2): a task run's token holds it only when the executor offers helpers.
-      ASK_HELPER_TOOL,
+      // helpers-visible (review of helpers-core): the session's grant holds it only where this
+      // install offers helpers at all; before, every session's grant held it.
+      ...(helpersOffered && registry.helper ? [ASK_HELPER_TOOL] : []),
     ],
     // The project's workspace folder joins the paths (U-037): a project without a repository
     // runs its tasks there, and a run token derived from this grant keeps only paths inside it.
@@ -8129,6 +8133,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       timeZone: zoneNow,
     },
     helpers: {
+      offered: () => helpersOffered && !!registry.helper,
       lineFor: async (specialist) => {
         if (!helpersOffered || !registry.helper) return null;
         if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;

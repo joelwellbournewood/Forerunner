@@ -200,6 +200,108 @@ describe("model.settings.set", () => {
   });
 });
 
+describe("model.settings.set, field helpers (helpers-visible HL-13, ADR 0125)", () => {
+  const ports = {
+    specialists: () => ["coder", "researcher", "tester"],
+    capabilities: () => ({ acceptsTemperature: false, fastMode: false }),
+  };
+
+  it("switches one specialist's helpers off and on with one change log row each, a sentence and an undo", async () => {
+    const w = await world();
+    w.ports.modelSettings = ports;
+    const before = (await w.store.changeLog.list()).length;
+    const plan = await w.executor.plan(
+      {
+        name: "model.settings.set",
+        params: { specialist: "coder", field: "helpers", value: false },
+      },
+      w.ctx(),
+    );
+    expect(plan.impact.risk).toBe("low");
+    const off = done(
+      await w.executor.execute({
+        name: "model.settings.set",
+        params: { specialist: "coder", field: "helpers", value: false },
+        ctx: w.ctx({ source: "ui" }),
+      }),
+    );
+    expect(off.sentence).toBe(
+      "Set the helpers of the coder specialist for Alice from the default (on) to off. Undo.",
+    );
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
+      helpers: { coder: { enabled: false } },
+    });
+    expect((await w.store.changeLog.list()).length).toBe(before + 1);
+    const on = done(
+      await w.executor.execute({
+        name: "model.settings.set",
+        params: { specialist: "coder", field: "helpers", value: true },
+        ctx: w.ctx(),
+      }),
+    );
+    expect(on.sentence).toBe(
+      "Set the helpers of the coder specialist for Alice from off to on. Undo.",
+    );
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
+      helpers: { coder: { enabled: true } },
+    });
+    done(await w.executor.undo(on.changeLogId, w.ctx()));
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
+      helpers: { coder: { enabled: false } },
+    });
+    // null goes back to the default (on): the entry goes, and the emptied key with it.
+    done(
+      await w.executor.execute({
+        name: "model.settings.set",
+        params: { specialist: "coder", field: "helpers", value: null },
+        ctx: w.ctx(),
+      }),
+    );
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({});
+    await w.store.close();
+  });
+
+  it("refuses an unmeasured specialist, a value that is not on or off, and an agent mode", async () => {
+    const w = await world();
+    w.ports.modelSettings = ports;
+    const run = (params: Record<string, unknown>) =>
+      w.executor.execute({ name: "model.settings.set", params, ctx: w.ctx() });
+    const tester = refused(await run({ specialist: "tester", field: "helpers", value: true }));
+    expect(tester.code).toBe("validation");
+    expect(tester.reason).toContain(
+      "the tester specialist's helpers are off until measured; there is no switch to set",
+    );
+    expect(refused(await run({ specialist: "coder", field: "helpers", value: "off" })).code).toBe(
+      "validation",
+    );
+    expect(refused(await run({ mode: "planning", field: "helpers", value: false })).code).toBe(
+      "validation",
+    );
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({});
+    await w.store.close();
+  });
+
+  it("helpers-core's older all-off form becomes one entry per measured specialist, so switching one on keeps the other off", async () => {
+    const w = await world();
+    w.ports.modelSettings = ports;
+    await w.store.agent.patch(w.agent.id, { model_config: { helpers: false } });
+    const on = done(
+      await w.executor.execute({
+        name: "model.settings.set",
+        params: { specialist: "coder", field: "helpers", value: true },
+        ctx: w.ctx(),
+      }),
+    );
+    expect(on.sentence).toBe(
+      "Set the helpers of the coder specialist for Alice from off to on. Undo.",
+    );
+    expect((await w.store.agent.mustGet(w.agent.id)).model_config).toEqual({
+      helpers: { coder: { enabled: true }, researcher: { enabled: false } },
+    });
+    await w.store.close();
+  });
+});
+
 describe("l4-money-pause, run L4: the reserve setting's description, as chat reads it (L4-money-109)", () => {
   it("says the share is kept for the critic's reviews: work, a fix after a send-back included, stops below it", async () => {
     const { SETTING_SPECS } = await import("../src/commands/settings.ts");

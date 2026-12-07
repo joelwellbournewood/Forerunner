@@ -315,6 +315,12 @@ describe("helpers-core (HL-8): the Start dialog's and the plan card's sentence",
     expect(helpersSwitchedOn({}, "coder")).toBe(true);
     expect(helpersSwitchedOn({ helpers: false }, "coder")).toBe(false);
     expect(helpersSwitchedOn({ helpers: { coder: false } }, "coder")).toBe(false);
-    expect(helpersSwitchedOn({ helpers: { coder: false } }, "writer")).toBe(true);
+    expect(helpersSwitchedOn({ helpers: { coder: false } }, "researcher")).toBe(true);
+    // helpers-visible (HL-13): the switch as Settings writes it.
+    expect(helpersSwitchedOn({ helpers: { coder: { enabled: false } } }, "coder")).toBe(false);
+    expect(helpersSwitchedOn({ helpers: { coder: { enabled: true } } }, "coder")).toBe(true);
+    // helpers-visible (HL-22): a specialist whose helpers were not measured is off, whatever is set.
+    expect(helpersSwitchedOn({}, "writer-marketing")).toBe(false);
+    expect(helpersSwitchedOn({ helpers: { tester: { enabled: true } } }, "tester")).toBe(false);
   });
 });

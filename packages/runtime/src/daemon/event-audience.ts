@@ -99,12 +99,20 @@ export const HELPER_EVENT_TYPES = [
 
 /**
  * The refusals the person's log tells: their switch, turned off while the run ran, and a budget
- * with no room for a helper. The rest (a busy helper, the limit per run, an incomplete brief, a
- * helper asking for one) are the run's own matters, under Details.
+ * with no room for a helper. The rest (`HELPER_DETAIL_REFUSALS`: a busy helper, the limit per run,
+ * an incomplete brief, a helper asking for one) are the run's own matters, under Details. The
+ * codes are a closed set (`HelperRefusalCode`); the rule names the Details ones, so an unmarked
+ * line of a person type stays a person line, as for every other type.
  */
 export const HELPER_PERSON_REFUSALS: ReadonlySet<string> = new Set([
   "helpers_off",
   "helper_no_room",
+]);
+export const HELPER_DETAIL_REFUSALS: ReadonlySet<string> = new Set([
+  "helper_busy",
+  "helper_limit",
+  "brief_incomplete",
+  "depth_exceeded",
 ]);
 
 /** The types a person reads by default; every other type is a detail. */
@@ -199,8 +207,8 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
   if (type === "billing.fallback" && p.repeat === true) return "detail";
   // C5-left-1 (CE-11): a stop's switch is told once per session; a later task's is a detail.
   if (type === "billing.switch" && p.repeat === true) return "detail";
-  if (type === "helper.refused")
-    return HELPER_PERSON_REFUSALS.has(String(p.code ?? "")) ? "person" : "detail";
+  if (type === "helper.refused" && HELPER_DETAIL_REFUSALS.has(String(p.code ?? "")))
+    return "detail";
   // l4-selftasks-108: a task check that made no call (nothing to pay, nothing changed).
   if (type === TASK_CHECKED_EVENT && p.called === false) return "detail";
   // A retry in the same session is told by what came of it (design §3.7: about eight lines per

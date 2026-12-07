@@ -404,7 +404,7 @@ describe("registry loader on the repository registry", () => {
     expect(changed.hash).not.toBe(reg.hash);
     const coder = changed.specialist("coder");
     expect(coder.sha8).not.toBe(reg.specialist("coder").sha8);
-    expect(coder.promptVersion.startsWith("coder@1.0.0+")).toBe(true);
+    expect(coder.promptVersion.startsWith("coder@1.1.0+")).toBe(true);
     expect(changed.specialist("tester").promptVersion).toBe(reg.specialist("tester").promptVersion);
   });
 });

@@ -88,6 +88,20 @@ export const AgentModelConfigSchema = z.looseObject({
       RunSettingsOverrideSchema,
     )
     .optional(),
+  /**
+   * helpers-visible (HL-13, ADR 0125): each specialist's helpers switch, `{ enabled }`, set by
+   * `model.settings.set` field `helpers`; no entry is the default (on for a measured specialist,
+   * `helpers/words.ts`). helpers-core's older forms (`false` for all, `{ coder: false }`) still read.
+   */
+  helpers: z
+    .union([
+      z.literal(false),
+      z.record(
+        z.string().regex(NAME_RE, "specialist names are registry names"),
+        z.union([z.literal(false), z.object({ enabled: z.boolean() }).strict()]),
+      ),
+    ])
+    .optional(),
 });
 export type AgentModelConfig = z.infer<typeof AgentModelConfigSchema>;
 

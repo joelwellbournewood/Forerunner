@@ -44,6 +44,7 @@ import {
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { parentHelpersFolder } from "../helpers/copy.ts";
+import { withHelpersSection } from "../helpers/prompt.ts";
 import { HelperRuns } from "../helpers/run.ts";
 import { withHelperTool } from "../helpers/tool.ts";
 import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
@@ -1505,6 +1506,8 @@ export class LoopTaskExecutor implements TaskExecutor {
       !!helpersWorkDir &&
       (await this.helpersOn(session.agent_id, spec.name));
     const helperTool = offerHelpers ? [ASK_HELPER_TOOL] : [];
+    // HL-13: a run without ask_helper reads "Helpers are off for you." in its Helpers section.
+    const runPrompt = withHelpersSection(spec.prompt, offerHelpers);
     const allowedTools =
       choice.driver === "sdk"
         ? [
@@ -1923,7 +1926,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           credential,
           model,
           effort,
-          systemPrompt: spec.prompt,
+          systemPrompt: runPrompt,
           prompt: userText,
           cwd,
           // 'sites': the page reader runs here, through the SDK's tool server, and every page it
@@ -1998,7 +2001,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           model,
           billingSourceId: choice.sourceId,
           ...(choice.billing ? { billing: choice.billing } : {}),
-          system: spec.prompt,
+          system: runPrompt,
           messages: [{ role: "user", content: userText }],
           tools,
           pricing: this.loopPricing(runModel, fast),

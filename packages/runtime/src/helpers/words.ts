@@ -29,15 +29,50 @@ export function specialistsInOrder(names: readonly (string | null | undefined)[]
 }
 
 /**
- * Whether a specialist's helpers are switched on for an agent (the agent's `model_config.helpers`:
- * `false` switches every specialist's off, `{ coder: false }` the coder's). helpers-visible owns
- * the switch's screen; the executor and the sentences read it here, one rule.
+ * helpers-visible (HL-22, ADR 0125): the specialists whose helpers were measured (F's live check)
+ * and so may use helpers. Every other specialist's helpers are off until measured: its run is
+ * never offered `ask_helper`, its switch is not offered, and Settings says so in these words.
  */
-export function helpersSwitchedOn(modelConfig: unknown, specialist: string): boolean {
+export const HELPERS_MEASURED: readonly string[] = ["coder", "researcher"];
+export const HELPERS_OFF_UNTIL_MEASURED = "Helpers: Off until measured";
+
+/** Whether a specialist's helpers were measured (`HELPERS_MEASURED`). */
+export function helpersMeasured(specialist: string): boolean {
+  return HELPERS_MEASURED.includes(specialist.trim().toLowerCase());
+}
+
+/**
+ * The switch as the agent set it for a specialist (`model_config.helpers.<specialist>.enabled`,
+ * HL-13; the older `false` and `{ <specialist>: false }` read as off), or null when it set none.
+ */
+export function helpersSwitch(modelConfig: unknown, specialist: string): boolean | null {
   const cfg = (modelConfig ?? {}) as Record<string, unknown>;
   const h = cfg.helpers;
   if (h === false) return false;
-  if (h && typeof h === "object" && (h as Record<string, unknown>)[specialist] === false)
-    return false;
-  return true;
+  if (!h || typeof h !== "object" || Array.isArray(h)) return null;
+  const own = (h as Record<string, unknown>)[specialist];
+  if (own === false) return false;
+  if (own && typeof own === "object" && !Array.isArray(own)) {
+    const enabled = (own as Record<string, unknown>).enabled;
+    if (typeof enabled === "boolean") return enabled;
+  }
+  return null;
+}
+
+/**
+ * Whether a specialist's helpers are switched on for an agent: a measured specialist's are on
+ * unless the agent switched them off (Settings → Models, `model.settings.set` with field
+ * `helpers`); any other specialist's are off until measured (HL-22). The executor (at each run
+ * and each `ask_helper` call), the Start dialog's and the plan card's sentences and Settings read
+ * it here, one rule.
+ */
+export function helpersSwitchedOn(modelConfig: unknown, specialist: string): boolean {
+  if (!helpersMeasured(specialist)) return false;
+  return helpersSwitch(modelConfig, specialist) !== false;
+}
+
+/** Settings' words for a specialist's helpers: "Helpers: On", "Helpers: Off", or not measured. */
+export function helpersSettingWords(modelConfig: unknown, specialist: string): string {
+  if (!helpersMeasured(specialist)) return HELPERS_OFF_UNTIL_MEASURED;
+  return helpersSwitchedOn(modelConfig, specialist) ? "Helpers: On" : "Helpers: Off";
 }

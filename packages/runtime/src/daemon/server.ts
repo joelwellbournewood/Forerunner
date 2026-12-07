@@ -4396,6 +4396,8 @@ export function createDaemonApp(
         credentials: await rt.chooser.table(),
         // l4-selftasks-carried (L4-other-1 D-5): the typed words name a file to write.
         words: [typed.outcome, ...typed.acceptance_criteria],
+        // helpers-visible (HL-13): each specialist's helpers and their switch.
+        helpersOffered: rt.helpers.offered(),
       }),
     );
   });
