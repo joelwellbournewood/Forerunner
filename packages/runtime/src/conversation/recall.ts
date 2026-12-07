@@ -42,7 +42,7 @@ import { ForerunnerOfLine, forerunnerOfLine } from "../loop/status-read.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { ANSWER_CARD_KEYS, isChatOnlyCard } from "../wiring/request-answers.ts";
 import { decisionPairs } from "../wiring/state-ports.ts";
-import { mergeStandOf } from "./project-facts.ts";
+import { mergeStandOf, taskDaysOf } from "./project-facts.ts";
 import {
   dateOfDay,
   dayNumber,
@@ -139,6 +139,12 @@ export interface RecallRecord {
   key: string;
   /** When it happened (ISO-8601 UTC). */
   at: string;
+  /**
+   * live-early fixup 2 (W8j-lce-factdates): no record says when it happened (a task done, failed
+   * or cancelled before the records of that move were kept): the hit says "day not recorded" and
+   * `at` (when it was written) only orders and bounds the search.
+   */
+  undated?: true;
   projectId: string | null;
   projectName: string | null;
   /** Its title, or the first words of a line. */
@@ -631,14 +637,26 @@ function recallHere(deps: {
   };
 }
 
-/** Status words of every task of a project (design §2's map, the Tasks screen's words). */
-async function taskLabels(c: KindContext, rows: readonly TaskRow[]): Promise<Map<string, string>> {
+/**
+ * Status words of every task of a project (design §2's map, the Tasks screen's words), and the
+ * display context they were read with (its merge records date a merged task).
+ */
+async function taskLabels(
+  c: KindContext,
+  rows: readonly TaskRow[],
+): Promise<{
+  labels: Map<string, string>;
+  ctx: Awaited<ReturnType<typeof loadTaskDisplayContext>>;
+}> {
   c.deps.scope.reads++;
   // w8f-words-fake (W8h-od3-taskrunning): a task a gone computer's session holds, as the Tasks
   // list says it ("On your other computer, last seen at 05:06"), never "Running".
   const ctx = await loadTaskDisplayContext(c.deps.store, rows, null, recallHere(c.deps));
-  return new Map(rows.map((t) => [t.id, taskDisplay(t, ctx).label]));
+  return { labels: new Map(rows.map((t) => [t.id, taskDisplay(t, ctx).label])), ctx };
 }
+
+/** A done, failed or cancelled task: its hit is dated by when it got there, or by no day. */
+const DATED_BY_MOVE = new Set(["done", "failed", "cancelled"]);
 
 async function taskHits(
   c: KindContext,
@@ -649,10 +667,15 @@ async function taskHits(
     c.deps.scope.reads++;
     const rows = await store.task.forProject(p.id, {}, { limit: RECALL_BOUNDS.tasks });
     c.deps.scope.reads++;
-    const renames = earlierTitles(
-      await store.changeLog.forProject(p.id, { limit: RECALL_BOUNDS.changes }),
-    );
-    const labels = await taskLabels(c, rows);
+    const changes = await store.changeLog.forProject(p.id, { limit: RECALL_BOUNDS.changes });
+    const renames = earlierTitles(changes);
+    const { labels, ctx } = await taskLabels(c, rows);
+    // live-early fixup 2 (W8j-lce-factdates, N2): the day the facts give it, from the record of
+    // the move (a merged task's merge, a failure's session, a cancel in Changes). Before, a hit
+    // was dated by the row's last change (`updated_at`), so a failed task renamed days later read
+    // as failed on the day of the rename. An open task's hit is dated by when it was written.
+    c.deps.scope.reads++;
+    const days = await taskDaysOf(store, p.id, rows, changes, ctx.merges);
     for (const t of rows) {
       const earlier = renames.get(t.id) ?? [];
       const merge = t.status === "done" ? await mergeWords(c, p, t) : null;
@@ -675,7 +698,8 @@ async function taskHits(
       out.push({
         kind: "tasks",
         key: `task:${t.id}`,
-        at: t.updated_at,
+        at: days.get(t.id) ?? t.created_at,
+        ...(!days.has(t.id) && DATED_BY_MOVE.has(t.status) ? { undated: true } : {}),
         projectId: p.id,
         projectName: p.name,
         title: `${t.title}${nth}`,
@@ -1900,7 +1924,8 @@ export function recallTools(deps: RecallDeps): ToolSpec[] {
       }
       const lines = ranked.map((h, i) => {
         const r = h.record;
-        const head = `r${i + 1} [${KIND_WORD[r.kind]}, ${dateWords(r.at, deps.timeZone, today)}, ${r.projectName ?? "no project"}, ${h.strong ? "strong" : "weak"}] ${cut(r.title, 100)}`;
+        const day = r.undated ? "day not recorded" : dateWords(r.at, deps.timeZone, today);
+        const head = `r${i + 1} [${KIND_WORD[r.kind]}, ${day}, ${r.projectName ?? "no project"}, ${h.strong ? "strong" : "weak"}] ${cut(r.title, 100)}`;
         const said = r.detail ?? r.body;
         const snippet =
           said && said !== r.title
@@ -1961,7 +1986,9 @@ export function recallTools(deps: RecallDeps): ToolSpec[] {
       }
       const stepRecord: StepRecord = {
         kind: record.kind,
-        date: dayWords(localDate(Date.parse(record.at), deps.timeZone), today),
+        date: record.undated
+          ? ""
+          : dayWords(localDate(Date.parse(record.at), deps.timeZone), today),
         title:
           record.kind === "documents"
             ? (record.title.split(" > ")[0] ?? record.title)
@@ -2021,9 +2048,9 @@ export function namedSources(
   // ('"Ask for the opening hours" needs your answers') does not name the task as well.
   let rest = said;
   const matches = (r: RecallRecord, dateCounts: boolean, text: string) => {
-    const date = dayWords(localDate(Date.parse(r.at), timeZone), today);
+    const date = r.undated ? "" : dayWords(localDate(Date.parse(r.at), timeZone), today);
     const names = namesOf(r);
-    if (!names.some((n) => text.includes(n)) && !(dateCounts && said.includes(norm(date))))
+    if (!names.some((n) => text.includes(n)) && !(dateCounts && date && said.includes(norm(date))))
       return false;
     for (const n of names) rest = rest.split(n).join(" ");
     return true;
@@ -2031,7 +2058,7 @@ export function namedSources(
   const push = (r: RecallRecord) => {
     if (keys.has(r.key) || out.length >= 3) return;
     keys.add(r.key);
-    const date = dayWords(localDate(Date.parse(r.at), timeZone), today);
+    const date = r.undated ? "" : dayWords(localDate(Date.parse(r.at), timeZone), today);
     out.push({ kind: KIND_WORD[r.kind], title: cut(titleOf(r), 80), date, link: r.link });
   };
   for (const r of scope.opened) if (matches(r, true, said)) push(r);

@@ -5281,7 +5281,15 @@ in one project cancelled a task in another. Now:
   a task written in its status and never changed since reached it when it was written; with no
   record, no day.
   Before, the row's `updated_at`, so a rename moved "failed 27 Oct" to the rename's day. The
-  change log is read once for the renames and the days), the day a rename happened
+  change log is read once for the renames and the days; `taskDaysOf` is the one reader of a
+  task's day, and recall's task hits use it too: live-early fixup 2 (N2), a hit's head date is the
+  day the facts give (the merge, the failure's session, the cancel in Changes), an open task's
+  the day it was written, and a done, failed or cancelled task no record dates reads "day not
+  recorded" (`RecallRecord.undated`: no step or source date; when it was written still orders
+  and bounds the search). Before, a hit was dated by `updated_at`, so a failed task renamed on
+  11 Nov read "[task, Wed 11 Nov, ...]"; tests `chat-recall.test.ts` "day not recorded" and the
+  real daemon's "recall dates a failed task renamed days later" in
+  `real-daemon-chat-truth.test.ts`), the day a rename happened
   ('(earlier "Write the README", renamed 20 Oct)'), and a wait that is met as met ('its wait for
   "X" is met (it is done)'; before, every open task read 'waits for "X"' after X was done, and the
   chat said a Ready task "waits for the README line to be merged"); an open wait the status

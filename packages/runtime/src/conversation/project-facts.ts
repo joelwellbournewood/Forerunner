@@ -388,6 +388,36 @@ async function reachedStatusAt(
   return out;
 }
 
+/**
+ * live-early fixup 2 (W8j-lce-factdates, N2): the day each task's present state happened, by task
+ * id, for every reader that dates a task to the person or the model (the facts' task lines,
+ * recall's task hits): a merged task's merge (its merge record), any other done, failed or
+ * cancelled task's move there (`reachedStatusAt`). A task absent from the map has no record of
+ * that day, and no day is said for it; never the row's last change (`updated_at`).
+ */
+export async function taskDaysOf(
+  store: Pick<StateStore, "session" | "humanRequest">,
+  projectId: string,
+  rows: readonly TaskRow[],
+  changes: readonly ChangeLogRow[],
+  merges:
+    | ReadonlyMap<
+        string,
+        Pick<MergeRecordRow, "state"> & Partial<Pick<MergeRecordRow, "updated_at">>
+      >
+    | undefined,
+): Promise<Map<string, string>> {
+  const reached = await reachedStatusAt(store, projectId, rows, changes);
+  const out = new Map<string, string>();
+  for (const t of rows) {
+    const m = merges?.get(t.id);
+    // A merged task's day is its merge's (the task row changed when it was accepted).
+    const day = (m?.state === "merged" && m.updated_at) || reached.get(t.id);
+    if (day) out.set(t.id, day);
+  }
+  return out;
+}
+
 /** The ids an older session row lists as done (`handoff.done`), before its result was kept. */
 function handoffDoneIds(handoff: unknown): string[] {
   if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return [];
@@ -495,7 +525,7 @@ export async function tasksBlock(
   const byId = new Map(rows.map((t) => [t.id, t]));
   const changes = await changesOf(store, projectId);
   const earlier = renamesIn(changes);
-  const reached = await reachedStatusAt(store, projectId, rows, changes);
+  const days = await taskDaysOf(store, projectId, rows, changes, ctx.merges);
   const max = opts.max ?? CONTEXT_TASKS_MAX;
   const shown = new Map(ordered.map((t) => [t.id, taskDisplay(t, ctx)]));
   const lines: string[] = [];
@@ -508,11 +538,9 @@ export async function tasksBlock(
         (id) => byId.get(id),
         earlier.get(t.id),
         opts.timezone,
-        // A merged task's day is its merge's (the task row changed when it was accepted); any
-        // other's is when it reached its status (fixup-live-early, review B3).
-        (ctx.merges?.get(t.id)?.state === "merged" && ctx.merges.get(t.id)?.updated_at) ||
-          reached.get(t.id) ||
-          null,
+        // A merged task's day is its merge's; any other's is when it reached its status
+        // (fixup-live-early, review B3; `taskDaysOf`).
+        days.get(t.id) ?? null,
       ),
     );
   // live-early (W8j-lce-readycount): the counts as the Tasks tab groups them.

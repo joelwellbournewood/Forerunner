@@ -677,6 +677,45 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     }
   });
 
+  // live-early fixup 2 (W8j-lce-factdates, N2): recall dated a task hit by the row's last change
+  // (`updated_at`), so the CSS task that failed on 27 Oct and was renamed on 11 Nov came back from
+  // recall as a hit of 11 Nov, and the model answered "when did it fail?" with the rename's day.
+  // The facts already said "failed 27 Oct" (review B3); recall now dates the hit the same way.
+  it("POST /chat: recall dates a failed task renamed days later by the day it failed, in the result the model receives", async () => {
+    const a = await open({});
+    try {
+      const t = a.seeded.tasks;
+      const failed = (await a.client.tasks(a.seeded.quote)).find(
+        (x) => x.id === t["Style the page in styles.css"],
+      );
+      expect(failed?.status).toBe("failed");
+      // The person renames it on 11 Nov through the Tasks tab's Edit (PUT /tasks/:id).
+      await a.client.updateTask(failed?.id as string, {
+        version: failed?.version as number,
+        title: "Style the page with one stylesheet",
+      });
+      expect((await a.rt.store.task.mustGet(failed?.id as string)).updated_at.slice(0, 10)).toBe(
+        RECALL_HOME_NOW.slice(0, 10),
+      );
+      const before = a.calls().length;
+      const r = await a.chat("what happened to the stylesheet task?");
+      const turn = a.calls().slice(before);
+      // The stand-in looked it up: recall's own result, as the model receives it.
+      const found = toolResults(turn, "recall").join("\n");
+      const hit = found
+        .split("\n")
+        .find((l) => /^r\d+ \[task, [^\]]*\] Style the page with one stylesheet: /.test(l));
+      expect(hit, found).toMatch(
+        /^r\d+ \[task, Tue 27 Oct, Quote Page, (strong|weak)\] Style the page with one stylesheet: Failed: /,
+      );
+      expect(found).not.toMatch(/\[task, Wed 11 Nov, Quote Page, \w+\] Style the page/);
+      expect(r.reply).not.toMatch(/11 Nov/);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
   // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
   // "This needs a stronger model: about CHF 0.06 (at most CHF 0.18) ... Go ahead?" asked again
   // with "at most CHF 0.19" and made no call (2 of 4 first presses). The Go ahead's own turn

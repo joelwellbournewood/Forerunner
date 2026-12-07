@@ -810,11 +810,15 @@ describe("d1109-chat-recall, run C: CR-2 sessions and tasks", () => {
     ]);
     // The status is the Tasks row's ("Merged", "Accepted · waiting for you to merge"); the merge
     // sentence is the facts' (`mergeStandOf`), with the merge's date.
+    // live-early fixup2 (W8j-lce-factdates, changed for design): the hit is dated by the day it was
+    // merged (4 Nov), not by its rename (2 Nov, the row's `updated_at`).
     expect(inner(readme).split("\n")[0]).toBe(
-      'r1 [task, Mon 2 Nov, Quote Page, strong] Write the guide: Merged. Earlier called "Write the README". Its pull request was merged on 4 Nov.',
+      'r1 [task, Wed 4 Nov, Quote Page, strong] Write the guide: Merged. Earlier called "Write the README". Its pull request was merged on 4 Nov.',
     );
+    // Changed for design as above: the FAQ was done by the session of 28 Oct, not on 26 Oct (the
+    // day it was written down).
     expect(inner(faq).split("\n")[0]).toBe(
-      "r1 [task, Mon 26 Oct, Quote Page, strong] Write the FAQ: Accepted · waiting for you to merge. Its pull request waits for your Merge: #3 waits for you to merge it: press Merge on the Overview.",
+      "r1 [task, Wed 28 Oct, Quote Page, strong] Write the FAQ: Accepted · waiting for you to merge. Its pull request waits for your Merge: #3 waits for you to merge it: press Merge on the Overview.",
     );
     await task(w, "Write the tests");
     await w.clock.advance(60_000);
@@ -832,6 +836,30 @@ describe("d1109-chat-recall, run C: CR-2 sessions and tasks", () => {
     expect(inner(twins)).toMatch(
       /^Two tasks are called "Write the tests": the (older|first) one and the (newer|second|latest) one\. Say which, for example "Write the tests \(the (older|first) one\)"\.$/,
     );
+    await w.store.close();
+  });
+
+  it("live-early fixup2 (W8j-lce-factdates, N2): a cancelled task whose cancel no record dates reads 'day not recorded' in what recall gives the model, never the day it was later edited", async () => {
+    const w = await setup({
+      more: async (x) => {
+        // Written cancelled on 7 Nov (no change, card or session records the cancel), edited
+        // on 9 Nov: the row's `updated_at` is the edit's day, which is not when it was cancelled.
+        await x.clock.set("2026-11-07T09:00:00.000Z");
+        const t = await task(x, "Draw the logo", { status: "cancelled", reason: "Not needed." });
+        await x.clock.set("2026-11-09T09:00:00.000Z");
+        await x.store.task.update(t.id, t.version, { title: "Draw the small logo" } as never);
+      },
+    });
+    const [found] = await lookups(w, [
+      { tool: "recall", input: { words: "small logo", kinds: ["tasks"] } },
+    ]);
+    const line = inner(found)
+      .split("\n")
+      .find((l) => l.includes("] Draw the small logo"));
+    expect(line).toMatch(
+      /^r\d+ \[task, day not recorded, Quote Page, strong\] Draw the small logo: /,
+    );
+    expect(inner(found)).not.toContain("9 Nov");
     await w.store.close();
   });
 
@@ -1594,9 +1622,10 @@ describe("l4-chat-answers, run L4", () => {
     });
     expect(w.steps).toContain("Looking through everything recorded…");
     // What recall gave the model holds the record with its merge date.
+    // live-early fixup2 (W8j-lce-factdates, changed for design): dated by the merge day, not the rename.
     const found = inner(w.results(2)[0]);
     expect(found).toContain(
-      'r1 [task, Mon 2 Nov, Quote Page, strong] Write the guide: Merged. Earlier called "Write the README". Its pull request was merged on 4 Nov.',
+      'r1 [task, Wed 4 Nov, Quote Page, strong] Write the guide: Merged. Earlier called "Write the README". Its pull request was merged on 4 Nov.',
     );
     expect(res.reply).toBe(
       '"Write the guide" (earlier "Write the README") was merged on Wed 4 Nov.',
