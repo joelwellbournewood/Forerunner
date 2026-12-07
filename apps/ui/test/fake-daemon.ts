@@ -4155,6 +4155,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         sandboxReady(),
         state.taskMeta,
         goneTasks(),
+        state.runs,
       ),
     ).map((t) => {
       const why = heldOf(projectId, t.id);

@@ -4007,6 +4007,10 @@ row back as it was, with Mark done again".
   tasks of `state.goneElsewhere`'s working sessions (their `currentTask`) as `gone`, so the
   daemon's own `taskDisplay` words them; `GET /sessions/:id/tasks` turns a gone session's
   "Running" entry into the gone words; a gone Sessions row's `spentWords` drops " so far".
+- Fake daemon (fixup2 live-early, W8j-lce-factdates sweep): `taskViewsOf` gives
+  `projectTaskViews` the fake's `state.runs`, and `latestRuns` (fake-tasks.ts) holds each task's
+  latest run as the daemon's `TaskDisplayContext.runs` does (a run the drawer lists as "Running"
+  is in flight): a running row's minutes count from that run only, as the daemon's.
 - Desktop shell (W8h-od4-quit, never cut): `quit_confirm_text` says "A session is running on this
   computer. Quitting stops it ..." ("2 sessions are running on this computer. ..."), because
   `/health`'s `activeSessions` now counts only this computer's sessions; a session of the person's

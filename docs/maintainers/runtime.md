@@ -1598,8 +1598,11 @@ past a session that failed before its receipts; an empty inbox adds nothing.
 badge and filter, the drawer, the Start dialog and the chat read: Draft; Ready; `Waiting for
 "X"` (a dependency not done); `Stuck: "X" failed` / `was cancelled` (one that will not finish by
 itself); Waiting for Docker (tier 2+ while the sandbox is not ready, read from
-`sandbox.readiness.current()`); Running (with the agent's name and the run's start from its
-run row, never the claim's id); Being reviewed; Needs your answer (an open Inbox card about the
+`sandbox.readiness.current()`); Running (with the agent's name, never the claim's id, and
+`since`, the start of the run in flight: the task's latest run while its `outcome` is "running";
+no run in flight, no time, never the task row's `updated_at`, which a claim renewal or a cost
+booking moves, nor an ended earlier attempt's start; fixup2 live-early, W8j-lce-factdates;
+`test/real-daemon-task-times.test.ts`); Being reviewed; Needs your answer (an open Inbox card about the
 task, linked by `blocker.requestId`); Paused by you (`needs_human` the person set, no card:
 `isPausedByPerson` reads `author_human`); Paused (another `needs_human` without a card, with its
 reason); `Failed: <reason>` (`plainReason`: one line, no ids, no ladder words); Done ("Done:

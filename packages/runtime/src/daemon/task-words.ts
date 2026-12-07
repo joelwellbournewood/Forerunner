@@ -120,8 +120,14 @@ export interface TaskDisplayContext {
   >;
   /** Whether the Docker sandbox is ready; null when it was not checked yet. */
   sandboxReady: boolean | null;
-  /** The latest run of each task: when it began and who runs it. */
-  runs: ReadonlyMap<string, Pick<RunRow, "created_at" | "specialist">>;
+  /**
+   * The latest run of each task: when it began, who runs it and whether it still runs (the
+   * executor writes its row with `outcome` "running"; a run that ended has its result).
+   */
+  runs: ReadonlyMap<
+    string,
+    Pick<RunRow, "created_at" | "specialist"> & Partial<Pick<RunRow, "outcome">>
+  >;
   /** Agents' names by id: a running task names its agent, never an id. */
   agentNames: ReadonlyMap<string, string>;
   /**
@@ -854,7 +860,13 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       const agentName = task.claimed_by ? (ctx.agentNames.get(task.claimed_by) ?? null) : null;
       return display("running", "Running", "info", {
         agentName,
-        since: run?.created_at ?? task.updated_at,
+        // fixup2 live-early (W8j-lce-factdates sweep): the minutes on the row ("Running · Alice,
+        // 12 min") count from the run in flight. Before, a task claimed before its run's row
+        // was written counted from the task row's `updated_at` (every claim renewal, cost
+        // booking or edit reset it to "just now"), and one whose latest run had ended (an
+        // earlier failed try, the critic's review before a send-back) from that old run.
+        // Without a run in flight it says no time, never a wrong one.
+        since: run?.outcome === "running" ? run.created_at : null,
         ...(run?.specialist ? { detail: `The ${run.specialist} is working on it.` } : {}),
         cancelWork: cancelWorkOf(task, ctx, { running: true }),
       });
