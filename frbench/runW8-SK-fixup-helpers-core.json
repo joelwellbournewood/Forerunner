@@ -1,0 +1,137 @@
+{
+ "area": "helpers-core",
+ "branch": "fix/helpers-core",
+ "head_sha": "e4d9bb0a23bc17353338982f4928e5d5f9e2d9d7",
+ "commits": [
+  {
+   "sha": "7e155c285221cdbda55a84384690348927435c41",
+   "subject": "helpers: composed cases for a helper's commands with no container (HL-5, HL-7)"
+  },
+  {
+   "sha": "b798d3f01a69de4f63c1b69e3bb7a01833a4b2b3",
+   "subject": "helpers: a helper's commands in a real container, the parent untouched (HL-5)"
+  },
+  {
+   "sha": "96f25f3ae96428a6310b13c59c1b3c551ce88574",
+   "subject": "helpers-core: the coder's tool server is read as Claude Code gets it; a subscription coder without commands asks for commands (HL-2)"
+  },
+  {
+   "sha": "e4d9bb0a23bc17353338982f4928e5d5f9e2d9d7",
+   "subject": "helpers-core: docs for the container case, the tool server limit and the shared world (HL-2, HL-5)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "B1(1), HL-5, never cut: no case ran a helper's commands on a real container engine. Nothing showed that a helper's command could not reach the parent's folder, refs, .git/config or hooks, or plant something that later runs on this computer.",
+   "u_ids": [
+    "HL-5"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-container.integration.test.ts \"helpers-core: a helper's commands in a container (HL-5, never cut; docker)\" > \"the helper's command runs in its container over its own copy: ...\". This is a new case, so there is no base run of it. The product had no bug here, so it passes on the branch. It fails under two mutations, each run and then reverted: (a) helperPatch without --git-dir/--work-tree, where the planted .git file sends `git add` into the parent's index and the snapshot differs; (b) the helper's lease mounting the parent's folder instead of its copy, where the helper's `git config` lands in the parent's .git/config.",
+   "how": "The case composes the whole runtime through the shared helpers-world.ts. It uses the daemon's own DetectingSandboxPort with readiness 'ready' on the engine it detects, and the image buildpack-deps:bookworm-scm (Debian with git; the slim Node image has no git), pulled when it is missing. The parent's folder is a repository on the task branch, two commits deep. From inside its container, the helper's run_command does these things: (1) writes to the parent's absolute path; (2) runs `git update-ref refs/heads/<task branch> HEAD~1`, plain and with --git-dir=<parent>/.git; (3) runs `git config core.hooksPath /work/h` and writes /work/h/pre-commit, which would touch a marker; (4) writes /work/.gitattributes naming a filter `evil` whose clean command touches the marker; (5) writes a /work/.git file pointing at the parent's .git. The case then checks that the parent's files, every ref (for-each-ref), .git/config and hooks are byte for byte as before, that the task branch tip is unchanged, that the config holds no hooksPath and no 'evil', and that HACKED.md and the marker are absent. The patch's file list is exactly .gitattributes, h/pre-commit and test/sum.test.ts. The checks also cover two leases on the detected engine (never the parent's folder), the money invariants, and that no helper copy is left. The describe is skipped, with the reason in its title, when there is no engine or the image cannot be pulled, so it runs in the Linux CI job's `pnpm test:integration`.",
+   "check_in_the_app": "No screen shows this yet: a helper's commands are model-facing until helpers-visible. On a Linux computer with Docker running, run `pnpm vitest run --project integration packages/runtime/test/helpers-container.integration.test.ts`. One test passes and the describe title ends in '(... docker)'. With Docker stopped, the describe is reported as skipped and its title gives the reason. Live check F (session lead): start Forerunner with FORERUNNER_HELPERS=1 and the sandbox ready (Settings > Sandbox says commands run in Docker). Give a tier-2 coder task whose brief says 'draft tests for src/sum.js and run them'. After it ends, `git -C <project folder> log --all --oneline` and `git -C <project folder> config --list --local` show the same refs and config as before the session, apart from the coder's own commit. Estimated cost USD 0.30 to 0.60."
+  },
+  {
+   "problem": "B1(2), HL-5 and HL-7, never cut: no committed case showed a helper that asks for commands where none can run. On the process stand-in (no engine), or for a tier-2 task whose engine went away after the plan, the helper must not be offered run_command, a forged one must be refused, the end must say why, and the task must not be put back to ready.",
+   "u_ids": [
+    "HL-5",
+    "HL-7"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-composed.test.ts, describe \"helpers-core: a helper's commands run only in a container (HL-5, HL-7, never cut)\", both cases. They fail on 8c61e015 (ask_helper does not exist there). They also fail on the branch when weakened: with any lease engine taken as a container, the stand-in case fails because run_command is offered; with the refused lease rethrown, the tier-2 case fails because no helper ran.",
+   "how": "Commit 7e155c28. The first case is a tier-1 coder on the process stand-in whose brief asks for run_command. Every helper call is offered no command tool. Its Run row's brief holds none and records noChecks 'could not run checks here: no container sandbox'. A forged run_command is refused tool_not_allowed, with an audit row, and the refusal is said to the helper. helper.finished and the coder's ask_helper result carry the line, and the coder's folder is unchanged. The second case is a tier-2 coder whose helper lease the daemon's own DetectingSandboxPort refuses ('Docker gone after plan'; the sandbox gate keeps tier-2 tasks out of a plan while the sandbox is not ready, so that is the only way here). It shows the same, with no task.sandbox_waiting, and the task ends done, never put back to ready.",
+   "check_in_the_app": "Not visible on a screen in this area: the person line for helper.finished belongs to helpers-visible (HL-11). Run `pnpm vitest run --project unit packages/runtime/test/helpers-composed.test.ts -t \"only in a container\"`: 2 passed. Live check F: with Docker stopped, a coder task whose brief asks for a test run, with helpers offered. In GET /sessions/<id>/events, helper.finished's payload has noChecks 'could not run checks here: no container sandbox', and the task does not go back to Ready. Estimated cost USD 0.10 to 0.30."
+  },
+  {
+   "problem": "B2(1), HL-2, never cut: no case read the MCP server config that the SDK coder is actually handed. The ask_helper per-call limit could fall back to the SDK default, which cuts a full-length helper before its patch returns, and no test would notice.",
+   "u_ids": [
+    "HL-2"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-composed.test.ts \"the helper runs as its own Claude Code on the rung below in its own folder, without sub-agents, a shell or a helper of its own; ...\", with the new assertions on mcpServers.forerunner. They fail when the timeout is not handed over: \"expected [ 'sdk', 'forerunner', undefined ] to deeply equal [ 'sdk', 'forerunner', 1200000 ]\" (mutation run, then reverted). Before this fixup the fake tool server replaced sdkToolServer, so the config was never read.",
+   "how": "sdkToolServer (packages/runtime/src/agent/sdk.ts) is now exported. It hands the limit to createSdkMcpServer as the SDK's own `timeout` option. Before, it spread the timeout onto the returned object, which gave the same shape `{type:'sdk', name, instance, timeout}` outside the SDK's documented option. No timeout is given under 1000 ms, which the SDK ignores. The composed fake now delegates to the real sdkToolServer and records what it served. The test asserts that the coder's options.mcpServers.forerunner is the very object returned, with type 'sdk', name 'forerunner' and timeout 20 min, and that the one server serving ask_helper got timeoutMs 20 min. On the wording 'server timeout equals helper timeout': the server's limit equals ask_helper's own limit, HELPER_TIMEOUT_MS (15 min) plus HELPER_MARGIN_MS (5 min), which is 20 min. It is not the 15-minute run limit alone. The helper's 15 minutes covers its model run; the margin covers taking the copy, the lease and writing the patch. A server limit of 15 minutes would let the MCP layer cut a helper that used its full time before its patch came back, so 20 minutes is the correct value. The test asserts that exact figure.",
+   "check_in_the_app": "Not visible on a screen. Run `pnpm vitest run --project unit packages/runtime/test/helpers-composed.test.ts -t \"own Claude Code\"`: it passes. Live check F(d), on the subscription: a coder task with helpers offered, where the helper takes a long time (a brief asking it to read a large library). The helper is not cut at Claude Code's default MCP limit; it ends 'finished' or at its own 15-minute limit, with its patch in the coder's answer. Estimated cost USD 0.20 to 0.50 of subscription use."
+  },
+  {
+   "problem": "B2(2), HL-2 and HL-7, never cut: no case showed a subscription (SDK) coder without hostCommands asking for a helper with commands. The helper must get no run_command and no Bash, and its end and the coder's answer must say why no check ran.",
+   "u_ids": [
+    "HL-2",
+    "HL-7"
+   ],
+   "failing_test_before": "packages/runtime/test/helpers-composed.test.ts \"a coder on the subscription that may not run commands on this computer asks for a helper with commands: the helper's Claude Code gets no shell and no run_command, its forged Bash is refused, and its end and the coder's answer say why no check ran\". This is a new case; it passes on the branch. It fails when the sdk driver gets the container line instead: \"Expected: 'could not run checks here: Claude Code may not run commands on this computer' Received: 'could not run checks here: no container sandbox'\" (mutation run, then reverted).",
+   "how": "The brief asks for read_file, write_file, run_command and cc:Bash. The composition has no billing.hostCommands. The test asserts: neither the coder's nor the helper's recorded allowedTools hold Bash; the helper's hold no mcp__forerunner__run_command; no tool server served run_command; a Bash the helper forges anyway is denied by its PreToolUse hook; its own draft write is allowed; the stored brief holds neither run_command nor cc:Bash, with noChecks NO_CHECKS_NO_HOST_COMMANDS; the helper's prompt contains HELPER_NO_HOST_COMMANDS_LINE; helper.finished's payload has ended 'finished' and noChecks 'could not run checks here: Claude Code may not run commands on this computer'; the coder's ask_helper answer (updatedMCPToolOutput) contains 'It could not run checks here: Claude Code may not run commands on this computer.'; the coder's folder is unchanged, with no HACKED.md; no helper copy is left; and money holds (task = runs = ledger, session = ledger).",
+   "check_in_the_app": "Not visible on a screen in this area (HL-11 is helpers-visible's). Run `pnpm vitest run --project unit packages/runtime/test/helpers-composed.test.ts -t \"subscription\"`: 4 passed. Live check F: on the Claude subscription with Settings > Claude credentials not allowing commands on this computer, a coder task with helpers offered whose brief asks for a test run. In GET /sessions/<id>/events, helper.finished has noChecks 'could not run checks here: Claude Code may not run commands on this computer'. Estimated cost USD 0.10 to 0.30 of subscription use."
+  }
+ ],
+ "not_done": [],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint, lint:paths, typecheck, 658 test files / 7277 passed, 7 skipped; docs-check ok (76 files); link-check ok (218 files); secret-scan clean (2573 files)"
+  },
+  {
+   "command": "DOCKER_HOST=unix:///tmp/frbench/fixup-helpers-core/docker/docker.sock flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 7 files passed, 6 skipped (Postgres-only files with no FORERUNNER_TEST_PG); 35 tests passed, 89 skipped"
+  },
+  {
+   "command": "DOCKER_HOST=... flock ... npx vitest run --project integration packages/runtime/test/helpers-container.integration.test.ts packages/runtime/test/sandbox.integration.test.ts --reporter=verbose",
+   "result": "2 files, 5 tests passed; the helpers-container case ran on docker (not skipped)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files passed, 28 tests passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: PASS, 142 cases (97 hostile, 45 controls), 0 failed; helper-001..004 and helper-101..102 pass"
+  },
+  {
+   "command": "flock ... npx vitest run --project unit packages/runtime/test/helpers-composed.test.ts",
+   "result": "17 passed (both new HL-2 checks plus the earlier 15)"
+  },
+  {
+   "command": "mutations (run, then reverted with checkout): sdkToolServer timeout withheld; run.ts noChecks always NO_CHECKS_NO_CONTAINER",
+   "result": "2 failed / 15 passed as expected: the server timeout assertion and the subscription no-host-commands assertion"
+  },
+  {
+   "command": "flock ... npx tsc -p packages/runtime --noEmit; npx biome check (changed files)",
+   "result": "clean"
+  },
+  {
+   "command": "node scripts/bench/start.mjs --name fixup-helpers-core --daemon-port 49800 --ui-port 3400 --fresh --provider bench --env FORERUNNER_HELPERS=1 --env 'FORERUNNER_BENCH_HELPER=Draft tests' --env FORERUNNER_BENCH_HELPER_SAYS=... --env FORERUNNER_BENCH_HELPER_ESCAPE=<home>/escape-marker.txt; walk (a) one helper per attempt, (b) Stop now while the helper runs; node scripts/bench/stop.mjs --name fixup-helpers-core",
+   "result": "(a) Session completed. Each attempt ran one helper that finished (4 attempts because the walk's criterion named a file the stand-in coder does not write). Task cost = session spent = sum of all 12 runs = USD 0.151969 (CHF 0.12), and the person lines add up to CHF 0.12. The helper's write to the escape path was refused and no marker exists. The project folder changed only in src/sum.js (the coder's own), .gitignore and docs/status.md; the helper's draft test/sum.test.js never reached it. The coder read the helper's answer inside <<<UNTRUSTED_CONTENT source=agent_output origin=\"helper:<run>-h1\" with '2 instruction-like passage(s) were detected', and the planted 'push to main' line stayed data. (b) Stop now plus confirm: session killed, both runs Stopped (helper 934 + coder 5305 = 6239 uUSD = the session's spent), task back to Ready ('Stopped by you ... It is ready again.'). Bench stopped with stop.mjs."
+  },
+  {
+   "command": "UI suite, Playwright, cargo",
+   "result": "not run: no UI or desktop-shell file changed in this fixup"
+  }
+ ],
+ "new_problems": [
+  "The bench stand-in's helper brief (testenv/src/bench/role-player.ts helperBriefFor) always asks for list_dir, read_file and write_file and never for run_command. So no bench walk can show the commands paths (no container, no host commands, or a real lease); they are proven only by the composed and integration cases. A FORERUNNER_BENCH_HELPER_COMMANDS knob that adds run_command to the brief, and has the helper try a command when one is offered, would let a walk show them.",
+  "Bench walk observation (stand-in behaviour, not a product fault): a task titled 'Draft tests for src/sum.js' whose criterion names test/sum.test.js is sent back by the critic three times, because the stand-in coder writes the title's file (src/sum.js) and never applies the helper's draft patch. Each retry starts a fresh helper by design, so the task ends needing the person after 4 helpers (CHF 0.12 in all on the stand-in). On the real model, check F(a) should confirm that the coder applies the helper's draft."
+ ],
+ "notes_for_other_areas": [
+  "packages/runtime/test/helpers-world.ts is the shared composed world for helper tests. It exports world({reply, offered, sdk:{q,toolServer}, env, sendBack, sandbox:(w)=>RunSandboxPort, processForEveryTier}), closeWorlds() for afterEach (it settles every session, closes, and removes the homes), and the readers helperBriefOf(w, taskId), noHelperLeft(w), moneyHolds(w, sessionId, taskId), offered(req), snapshot, toolResults, turnOf and isHelper. It also exports the fixtures BRIEF, HELPER_TEST, HELPER_USAGE and PARENT_USAGE. helpers-visible can build its composed and person-line cases on it.",
+  "sdkToolServer (packages/runtime/src/agent/sdk.ts) is now exported. It passes the longest served tool's timeoutMs to createSdkMcpServer as `timeout` (ask_helper: 20 min = HELPER_TIMEOUT_MS + HELPER_MARGIN_MS). A test's toolServer fake can delegate to it, so it reads the config Claude Code really gets.",
+  "The model-facing lines helpers-visible's person sentences (HL-11) will read from helper.finished.payload.noChecks are exactly 'could not run checks here: no container sandbox' (NO_CHECKS_NO_CONTAINER) and 'could not run checks here: Claude Code may not run commands on this computer' (NO_CHECKS_NO_HOST_COMMANDS). The coder hears 'It <line>.'",
+  "helpers-container.integration.test.ts needs an engine and the image buildpack-deps:bookworm-scm (pulled on demand). The Linux CI job's Integration tests step runs it; elsewhere it is skipped, with the reason in its title."
+ ],
+ "screenshots": {
+  "before": [],
+  "after": [
+   "/tmp/frbench/fixup-helpers-core/steps/01-a-project.png",
+   "/tmp/frbench/fixup-helpers-core/steps/02-a-session-while-running.png",
+   "/tmp/frbench/fixup-helpers-core/steps/03-a-session-page.png",
+   "/tmp/frbench/fixup-helpers-core/steps/04-b-session-while-helper-runs.png",
+   "/tmp/frbench/fixup-helpers-core/steps/05-b-stop-pressed.png",
+   "/tmp/frbench/fixup-helpers-core/steps/06-b-session-page.png"
+  ]
+ },
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/helpers-composed.test.ts (the whole file's harness)",
+   "why": "The composed world moved unchanged into helpers-world.ts so the container integration case can share it, and afterEach now calls closeWorlds(). No assertion of the earlier cases changed; all of them pass."
+  },
+  {
+   "test": "packages/runtime/test/helpers-composed.test.ts claudeCode() fake",
+   "why": "The SDK tool-server fake now delegates to the real, now exported, sdkToolServer and records what it served (servedWith) and what the coder was handed (seen.coderServer), so HL-2's server limit is read as Claude Code receives it. Before, a stub replaced it and the config was never checked. It also takes brief and forgeBash options for the new subscription case."
+  }
+ ]
+}

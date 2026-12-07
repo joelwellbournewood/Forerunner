@@ -1,0 +1,75 @@
+{
+ "check": {
+  "verdict": "pass",
+  "blocking": [],
+  "non_blocking": [
+   "W4 (my weakening): I removed helperPatch's git backstop: core.hooksPath set to an empty folder, core.fsmonitor=false, diff.external=, --no-ext-diff, --no-textconv, and the GIT_* stripping in isolatedGitEnv. Every test stayed green, including the Docker case and helpers-copy.test.ts (5/5). This backstop is defence in depth. The helper's git data sits outside the mounted copy (helpers-git/<run>), so nothing the helper writes is ever read as git config. Still, no test guards the backstop on its own. Suggested case: plant hooksPath, fsmonitor, a clean filter and diff.external in the git data's own config, then assert helperPatch runs none of them. The first review's 'hooks backstop' meant HL-7's enforcement hooks, and those are covered (W7, W9b2).",
+   "packages/runtime/test/helpers-copy.test.ts (from before the fix-up) plants a 'gitconfig' file in copy.dir. No git reads that file, so the case does not exercise the backstop above.",
+   "In the Docker case every hostile git command fails inside the container with 'fatal: not a git repository', because the copy has no .git and only the copy is mounted. So the case proves the mount-and-copy layout, which is the intended defence. It never shows a git that could reach the parent being refused, because that situation cannot arise.",
+   "No test exercises a symlink made by run_command inside the copy (pointing at the parent) followed by write_file through it. pathInsideRoot resolves symlinks, so this should be refused, but neither the container case nor any composed case tries it. Worth adding to helpers-container.integration.test.ts.",
+   "B1(2)'s tier-2 case reaches the 'engine gone after the plan' state through the processForEveryTier test seam, plus a DetectingSandboxPort whose readiness says Docker is gone. The assertion itself is direct: no task.sandbox_waiting event and the task ends done. My W6 weakening (the executor throws the refused helper lease so the runner puts the task back to ready) fails it at line 1005.",
+   "Product, compared with 8c61e015: a non-helper SDK session that serves web_fetch now gets an MCP server timeout of 185000 ms, where before it had the SDK default, which is effectively unbounded. The change comes from the branch (bb3a6d32), not the fix-up. 185000 ms is web_fetch's own declared timeoutMs ((5+1)*30 s + 5 s), and readWebPage's 30 s limit per hop ends a fetch sooner anyway. So no fetch is cut short of its design, and the change is correct. Other cases: a server serving only use_skill gets no timeout, as on the base. A server that also serves ask_helper gives every tool on it 20 minutes; web_fetch gets more than its 185 s there, which is harmless. A helper's own server serving run_command gets 30 minutes, which never applies because a helper's run is capped at 15 minutes.",
+   "The fix-up's sdk.ts change against bb3a6d32 does not change behaviour. It now passes `timeout` into createSdkMcpServer (the SDK keeps it when it is a positive integer) instead of spreading it onto the returned object, adds Math.round, and exports sdkToolServer as a test seam. The new HL-2 assertion also passes with the bb3a6d32 form. provider/claude-code.ts has its own createSdkMcpServer call and is unchanged. No other product lines changed: the rest of the fix-up is tests and four docs (runtime.md, sandbox.md, security.md, user-guide.md).",
+   "helpers-container.integration.test.ts pulls buildpack-deps:bookworm-scm (523 MB) at module load, with a 300 s budget, on any machine that has an engine. This adds time to a first integration run. On Windows runners (Windows containers) the pull of this Linux image fails and the case skips visibly. CI's check-linux job runs pnpm test:integration on ubuntu-latest, which has Docker, so the docs' claim that the case runs in Linux CI holds.",
+   "The integration project's default reporter does not name files, so the evidence that the container case ran in the full suite run comes from docker events, not the vitest log."
+  ],
+  "tests_run": [
+   {
+    "file": "packages/runtime/test/helpers-container.integration.test.ts: 'a helper's run_command in a real container' (B1(1))",
+    "on_head": "RAN on my own dockerd (Docker 29.9.3, overlayfs): 1 passed in 2058 ms, describe title ends 'docker', not skipped. It passed again inside the full pnpm test:integration run.",
+    "weakened_or_base": "W1 (run.ts: lease opened on p.workDir instead of copy.dir): FAILS at line 251; the parent's .git/config changed, the task-branch ref moved, .gitattributes and h/pre-commit appeared. W2 (helperPatch without --git-dir/--work-tree, so the planted .git file is followed): FAILS at line 251; the parent's .git/index and objects changed. W3 (git data inside the mounted copy): FAILS at line 264; the marker exists because the planted clean filter ran on the host. W4 (git hooks/fsmonitor/diff/textconv backstop removed): PASSES (see non_blocking). Base 8c61e015: packages/runtime/src/helpers/ does not exist, so the file fails at import."
+   },
+   {
+    "file": "packages/runtime/test/helpers-composed.test.ts: 'a helper's commands run only in a container', process stand-in case at tier 1 (B1(2))",
+    "on_head": "pass (17/17 in file)",
+    "weakened_or_base": "W5 (run.ts accepts a process lease): FAILS at line 906 (run_command offered to the helper). W5b (commands: wantsCommands): FAILS at line 906. W7 (allowlist skipped for a helper's run_command): FAILS at line 916 (no tool_not_allowed refusal). W11 (the coder's answer drops the noChecks line): FAILS at line 932. Base: fails at import (feature absent)."
+   },
+   {
+    "file": "packages/runtime/test/helpers-composed.test.ts: tier-2 task, engine gone after the plan, not put back to ready (B1(2))",
+    "on_head": "pass",
+    "weakened_or_base": "W5b: FAILS at line 988. W7: FAILS at line 992. W11: FAILS at line 1000. W6 (executor throws the refused helper lease after driver.run, so the runner puts the task back to ready): FAILS at line 1005 (one task.sandbox_waiting event). Base: fails at import."
+   },
+   {
+    "file": "packages/runtime/test/helpers-composed.test.ts: the SDK coder's mcpServers.forerunner read as Claude Code gets it (B2 part 1, lines 671-685)",
+    "on_head": "pass: ['sdk','forerunner',1200000]; same object as coder.mcpServers.forerunner; served with ask_helper timeoutMs 20 min",
+    "weakened_or_base": "W8 (sdkToolServer withholds the timeout): FAILS at line 682 (timeout undefined, expected 1200000). W8b (driver passes 15 min): FAILS at line 682 (900000). W9 ('Bash' added to a helper's allowedTools): FAILS at line 671. The bb3a6d32 spread form passes (no behaviour change). Base: sdkToolServer is not exported and takes no timeout."
+   },
+   {
+    "file": "packages/runtime/test/helpers-composed.test.ts: subscription coder without hostCommands asks for a helper with commands (B2 part 2, lines 784-829)",
+    "on_head": "pass",
+    "weakened_or_base": "W9: FAILS at line 798. W9b1 (allowlist skipped for a helper's cc:Bash only): PASSES because the HL-7 backstop still denies; two layers, as designed. W9b2 (HL-7 backstop also skipped): FAILS at line 802 ('allow' vs 'deny'). W10 (heldThrough always gives run_command): FAILS at line 799 (mcp__forerunner__run_command present). W11: FAILS at line 821. Base: fails at import."
+   },
+   {
+    "file": "pnpm check (lint, lint:paths, typecheck, unit tests, docs:check, docs:links, secrets:scan)",
+    "on_head": "exit 0: 658 test files passed; 7277 tests passed, 7 skipped; biome 2165 files clean; check-paths ok (1859); docs-check ok (76); link-check ok (218); secret-scan clean (2573)",
+    "weakened_or_base": "n/a"
+   },
+   {
+    "file": "pnpm test:integration (DOCKER_HOST set to my dockerd)",
+    "on_head": "exit 0: 6 files passed, 7 skipped (13); 31 tests passed, 94 skipped (125); 45.4 s. The helper container case ran (docker events at 18:24).",
+    "weakened_or_base": "n/a"
+   },
+   {
+    "file": "pnpm test:e2e",
+    "on_head": "exit 0: 14 files passed; 28 tests passed, 1 skipped (29)",
+    "weakened_or_base": "n/a"
+   },
+   {
+    "file": "pnpm test:injection",
+    "on_head": "exit 0: 142 cases, all pass (brief 8, email 20, helper 6, record 35, report 10, skill 22, web 41); Failures: None",
+    "weakened_or_base": "n/a"
+   },
+   {
+    "file": "apps/ui: npx vitest run --config vitest.config.ts",
+    "on_head": "exit 0: 158 files passed; 2316 tests passed",
+    "weakened_or_base": "n/a"
+   }
+  ],
+  "container_case": "RAN, not skipped. I started my own dockerd (Docker 29.9.3, overlayfs, cgroup v1) with --data-root, --exec-root, --pidfile and -H all under /tmp/frbench/check2-hc-dk, and set DOCKER_HOST=unix:///tmp/frbench/check2-hc-dk/docker/docker.sock. Run alone, helpers-container.integration.test.ts reported 1 passed in 2058 ms, and its describe title ended in the engine name 'docker' (the skip title would carry the reason instead). It also ran and passed inside the full pnpm test:integration run. docker events for both runs show two forerunner-<task> containers created and started (the coder's lease and the helper's), each with 'network connect none'. They then show an exec_create/exec_start of `timeout -s KILL 120 sh -c set +e ...` carrying the whole hostile script (echo to the parent's absolute HACKED.md, git update-ref plain and with --git-dir, core.hooksPath with a pre-commit, .gitattributes filter=evil, the /work/.git gitdir file, filter.evil.clean), followed by exec_die, kill and die. After the runs I stopped dockerd with kill on PID 22970 from its pidfile (no pkill) and confirmed it exited, with no engine mounts or processes left. Then I deleted /tmp/frbench/check2-hc-dk.",
+  "notes": "Both findings are fully covered, so the verdict is pass. B1(1): the Docker case is gated on an engine and covers every hostile step. Afterwards it asserts that the parent's files (sha256 of every file, .git included), refs, config and hooks are unchanged, the tip is unchanged, the marker is absent, and the patch is exactly [.gitattributes, h/pre-commit, test/sum.test.ts]; those are the helper's own files. It fails when the copy is weakened (W1, W2, W3). B1(2): the process case and the tier-2 case run everywhere. They assert the helper is offered no run_command, a forged run_command is refused with tool_not_allowed, the finished event carries 'could not run checks here: no container sandbox', and there is no sandbox_waiting event, so the task is never put back to ready. They fail when the tool list (W5, W5b), the hooks (W7) or the runner path (W6) is weakened. B2: the composed case reads the real createSdkMcpServer output as handed in options.mcpServers.forerunner (timeout 1200000 ms), and the subscription case without hostCommands covers options, the server, a forged Bash, the brief, the finished event and the coder's answer. W8, W8b, W9, W9b2, W10 and W11 each fail it for the right reason. Every weakening was restored with git checkout and git status was clean after each. The product change has no wrong side effect (see non_blocking). The one gap is that helperPatch's git backstop is not guarded by any test on its own, which is defence in depth and not a finding. All five suites are green on e4d9bb0a, each run under flock /tmp/frbench/heavy.lock with the API key and GitHub token variables unset; no bench was used. Logs: /tmp/frbench/check2-suite-check.log, /tmp/frbench/check2-suite-integration.log, /tmp/frbench/check2-suite-e2e.log, /tmp/frbench/check2-suite-injection.log, /tmp/frbench/check2-suite-ui.log, /tmp/frbench/check2-container-head.log, /tmp/frbench/check2-composed-head.log. Cleanup: worktree /tmp/frbench/check2-helpers-core removed with git worktree remove --force after a clean status. fix/helpers-core is still at e4d9bb0a and claude/nifty-knuth-f9udt0 at 8c61e015. Nothing was pushed or committed."
+ },
+ "fix2": null,
+ "check3": null,
+ "verdict": "pass",
+ "head": "e4d9bb0a23bc17353338982f4928e5d5f9e2d9d7"
+}

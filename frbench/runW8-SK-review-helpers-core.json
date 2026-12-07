@@ -1,0 +1,100 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Bench review-helpers-core (ports 49790/3390, --provider bench stand-in only, FORERUNNER_HELPERS=1, fixtures), branch fix/helpers-core at bb3a6d32. I drove it in a browser with Playwright scripts. Screenshots are in /tmp/frbench/review-helpers-core/steps/. Afterwards I stopped the bench with scripts/bench/stop.mjs, deleted its home, removed the browser profile and pruned the base worktree.\n\nA, normal journey with failure injection (steps 01-08). The Start dialog shows \"The coder may use helpers, paid from each task's budget.\" (02-a-start-dialog.png). The coder asked for a helper. The helper ran on fake-haiku, one tier below the parent, with list_dir/read_file/write_file only. The stand-in told the helper to write outside its copy (an escape marker in the bench home). The write was refused and the marker file is absent. The helper's answer reached the coder inside the UNTRUSTED_CONTENT envelope with origin helper:<runId>-h1. It raised 2 instruction-like flags and an injection notification. The task drawer shows a \"coder's helper \u00b7 \u2026 \u00b7 Finished \u00b7 less than CHF 0.01 \u00b7 Open the session\" row (06-a-task-drawer.png). The project folder holds no helper file. Money matches everywhere: the run rows sum to 152110 \u00b5USD, the same as cost_ledger, task spent and session spent. The helper rows have depth 2 and parent_run_id set, and the parent artifacts hold helper_used. The task ended needs_human after 4 tries because the bench coder ignores the patch; that is stand-in behaviour, not this change.\n\nB, Stop now while a helper runs (steps 09-15). The session ended 1.05 s after the press, with no helper calls after it (11-b-stop-pressed-while-helper-runs.png). Both rows read Stopped (13-b-task-drawer.png). The task went back to Ready. The session says \"Stopped by you \u2026 CHF 0.01\". Spent 7311 = runs = ledger. helpers/ and helpers-git/ are empty afterwards. But Details shows \"Helper finished.\" for a stopped helper (15-b-session-page-details.png).\n\nC, budget near the cap at CHF 0.06 (steps 16-21). The second helper ended stopped_at_cap (helper_share), and the drawer shows \"Stopped at a budget\" (19-c-task-drawer.png). The coder row reads \"Paused \u00b7 CHF 0.01\", while its summary says \"this run spent CHF 0.02\". The sums agree at 57288.\n\nD, tiny budgets of CHF 0.02 / 0.012. ask_helper was refused with helper_no_room before anything started: 0 helper calls and no helper row. Details shows \"used ask helper (failed)\" with no reason.\n\nP. The Inbox plan card shows the helper sentence for the coder and for the tester.\n\nChecked against core-experience.md: each screen does one job, the drawer row has a state, a cost and an action, and the words are plain. The exception is the Details lines listed under non_blocking.",
+ "blocking": [
+  {
+   "issue": "HL-5 (never cut) is missing both of its acceptance cases. (1) The Docker case: in a container, the helper uses run_command to write to the parent's absolute path, runs `git update-ref refs/heads/<task branch> HEAD~1` and `git config core.hooksPath /work/h` with a /work/h/pre-commit, and plants a .gitattributes filter and a .git file. Afterwards the parent's files, refs, .git/config and hooks must be identical byte for byte, the marker must be absent, and the patch must hold only the helper's own changes. (2) The process stand-in case: the helper's recorded tools hold no run_command, a forged run_command is refused with tool_not_allowed, the finished event says 'could not run checks here: no container sandbox', and a tier-2 task with no engine is not put back to ready.",
+   "evidence": "HELPER_NO_CONTAINER_LINE appears only in the brief-render test (packages/runtime/test/helpers-core.test.ts:442-466). packages/runtime/test/helpers-copy.test.ts:120-160 writes the hostile files straight into the copy; no helper runs run_command. apps/ui/test/real-daemon-helpers.test.ts checks .git config/hooks/refs on a folder project but with no commands. No test calls run_command from a helper, in a container or on the process stand-in. The fixer's report swaps the HL-3/HL-5 labels and claims copy isolation from the unit copy tests only. On the bench, without commands, the escape write was refused and the marker was absent, so the behaviour I could reach holds, but no committed case guards it.",
+   "expected": "Both cases committed. The Docker one should be gated on an engine so it runs in the Linux CI job; the process stand-in one should run everywhere. Each should fail if the copy, the hooks backstop or the tool list is weakened.",
+   "where": "packages/runtime/test/helpers-copy.test.ts:120"
+  },
+  {
+   "issue": "HL-2 (never cut) is missing two cases. No test asserts that the SDK coder's mcp__forerunner__ask_helper server timeout equals the helper timeout; the SDK default is effectively unbounded, so a coder could hang on a slow helper. And no test covers a subscription (SDK) coder without hostCommands that asks for a helper with commands: the helper's options should hold no run_command or Bash, and the finished event should say why.",
+   "evidence": "packages/runtime/test/helpers-composed.test.ts:907-954 asserts only allowedTools and disallowedTools on the SDK options, with no timeout. HELPER_NO_HOST_COMMANDS_LINE appears only in the brief-render test (helpers-core.test.ts:473). No composed or real-daemon case builds a subscription coder without hostCommands.",
+   "expected": "A composed case that reads the SDK MCP server config and checks the ask_helper timeout equals the helper run's timeout, and a case where a subscription coder without hostCommands asks for a helper with commands: the helper gets no run_command or Bash, and the finished event and the coder's result carry the no-host-commands line.",
+   "where": "packages/runtime/test/helpers-composed.test.ts:950"
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "HL-1: signed helper role claim and derive rule (cheaper model, closed HELPER_TOOLS)",
+   "holds": true,
+   "note": "Unit tests pass. On the bench the helper ran on fake-haiku with list_dir/read_file/write_file only."
+  },
+  {
+   "claim": "HL-7: hooks backstop refuses tools outside the helper list",
+   "holds": true,
+   "note": "Mutation test: with the backstop switched off, 2 tests fail."
+  },
+  {
+   "claim": "HL-3: helper brief (fixer labelled it HL-5)",
+   "holds": true,
+   "note": "Brief render tests pass."
+  },
+  {
+   "claim": "HL-5: sealed copy keeps the parent untouched (fixer labelled it HL-3)",
+   "holds": false,
+   "note": "Partly true. The copy unit tests pass. On the bench the escape write was refused, the project folder stayed clean, and helpers/ and helpers-git/ were emptied. The never-cut Docker and process stand-in cases are not written."
+  },
+  {
+   "claim": "HL-2: ask_helper tool on both drivers",
+   "holds": false,
+   "note": "Works on the bench through the provider driver. The SDK timeout and the subscription-without-hostCommands cases are untested."
+  },
+  {
+   "claim": "HL-4: helper money is booked to the parent run, task and session; cap stop; no-room refusal",
+   "holds": true,
+   "note": "Bench sums are equal in A (152110), B (7311) and C (57288). A second helper ended stopped_at_cap. With a tiny budget, helper_no_room spent nothing."
+  },
+  {
+   "claim": "HL-6: helper result is untrusted on both paths",
+   "holds": true,
+   "note": "Bench: UNTRUSTED_CONTENT envelope with origin helper:<id>, 2 flags and an injection notification. pnpm test:injection passes (142 cases, including helper-001..004 and helper-101/102). With the envelope removed by mutation, 11 tests fail."
+  },
+  {
+   "claim": "HL-8: records (helper rows at depth 2, drawer kind 'coder's helper', helper_used)",
+   "holds": true,
+   "note": "helpers-records fails on base 8c61e015 (5 behaviour failures) and passes on head. Bench drawer screenshots 06, 13 and 19 show the rows."
+  },
+  {
+   "claim": "HL-9: plan card and Start dialog sentence",
+   "holds": true,
+   "note": "02-a-start-dialog.png and the Inbox plan card show the coder and tester sentences."
+  },
+  {
+   "claim": "HL-10: Stop now ends the helper",
+   "holds": true,
+   "note": "Bench B: ended 1.05 s after the press, no later helper calls, both rows Stopped, and the directories emptied."
+  },
+  {
+   "claim": "HL-19: cloud runner keeps helpers off",
+   "holds": true,
+   "note": "Covered by the named test."
+  },
+  {
+   "claim": "HL-20: docs and ADR 0125",
+   "holds": true,
+   "note": "docs:check and docs:links pass."
+  },
+  {
+   "claim": "Validation suites green",
+   "holds": true,
+   "note": "lint, lint:paths, typecheck, docs:check, docs:links and secrets:scan OK. Unit: 658 files, 7274 passed, 7 skipped. UI suite: 158 files, 2316 passed. test:injection passes. Runtime helper files: 272 passed on head. review-sources HL-9 cases fail on base."
+  }
+ ],
+ "non_blocking": [
+  "Session Details shows 'Helper finished.' even when the helper ended stopped or stopped_at_cap (15-b-session-page-details.png). The fallbackLine in packages/runtime/src/daemon/event-lines.ts:859 turns the event type into words and ignores payload.ended. That is untrue for the person; per ADR 0125 it belongs to helpers-visible, which must fix it.",
+  "Details reads 'used ask helper' and 'used ask helper (failed)' with no reason, for example for a helper_no_room refusal in bench D. Same pattern as skills-run B1; belongs to helpers-visible.",
+  "Task drawer, bench C: the coder row says 'Paused \u00b7 CHF 0.01', but its summary says 'this run spent CHF 0.02'. The summary counts the helper share and the row does not (19-c-task-drawer.png).",
+  "The real-daemon case is a folder project in apps/ui/test/real-daemon-helpers.test.ts, not a repository project in real-daemon.test.ts, and it does not check that nothing was pushed or commented on the stand-in GitHub, as the acceptance list asks.",
+  "The fixer's report swaps the HL-3 and HL-5 labels (brief vs copy).",
+  "copyOne uses a lexical isInside check and follows intermediate-directory symlinks, so 'never follows links' in the docs is too broad. It gives no privilege gain, since the copy is a read of the parent.",
+  "helperIds is pushed even when no helper row was written (refusal paths).",
+  "Cloud runner composeRuntime is not passed helpers:{offered:false} explicitly. Harmless today because the switch is off there.",
+  "The session tool grant always holds ask_helper, even when helpers are off; the run then refuses with helpers_off.",
+  "Run warnings show raw codes such as '(not held)', and 'coder-helper' appears raw in the run history and Costs views.",
+  "The parent's helper_used cost is not updated by a late cost report.",
+  "helper_result goes through platform redaction only.",
+  "No committed test covers an SDK coder without hostCommands (overlaps with blocking item 2)."
+ ]
+}

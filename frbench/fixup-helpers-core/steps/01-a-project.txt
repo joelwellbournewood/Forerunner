@@ -1,0 +1,41 @@
+Forerunner
+Sums fixup walk
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums fixup walk
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Draft tests for src/sum.js": Ready
+Your files
+/tmp/frbench/fixup-helpers-core/home/data/projects/01a25191-dc8e-7715-a35a-7bad452be72c/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

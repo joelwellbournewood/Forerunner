@@ -1,0 +1,39 @@
+Forerunner
+Sums stop walk 2
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums stop walk 2 · the coder works on "Draft tests for src/sum.js"
+just started
+Stop ▾
+Sums stop walk 2 · session at 17:36
+Working
+Agent
+Open the project
+All sessions
+Live
+Stop after this task
+Stop now
+Current task
+"Draft tests for src/sum.js" · coder
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+looked at the folder
+Steps
+2
+Spent of this session's budget
+less than CHF 0.01 of CHF 5.00 (0%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Running
+less than CHF 0.01
+Details
+Follow
+17:36
+You started the session with a budget of CHF 5.00.
+17:36
+The coder started "Draft tests for src/sum.js" (about CHF 0.10).

@@ -1782,3 +1782,15 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Fixer's new_problems for helpers-visible: raw 'coder-helper' name in run history and /costs; refused ask_helper reason missing from the person's log; helper_result redaction only via platform redact(); helper_used.costUsdMicro on parent row misses late cost after Stop; two bench-only artefacts.
 - Review (agent a2e0d2ec) started 16:23, running suites in worktree -2.
 - No owner reply.
+
+## 17:55 UTC, 7 Dec: check-in 191
+- backup-188 pushed 2f53f1fe.
+- helpers-core review returned 17:06 (saved /tmp/frbench/runW8-SK-review-helpers-core.json): fix-needed, 2 blocking, both never-cut tests: (B1) HL-5 sealed copy: Docker case (helper run_command writes parent path, update-ref, hooksPath, .gitattributes filter, .git file -> parent byte-identical) and process stand-in case (no run_command, forged one refused, no-container line, tier-2 not re-readied); (B2) HL-2: SDK ask_helper MCP timeout = helper timeout; subscription coder without hostCommands asking a helper with commands. Bench walks A-D and P otherwise held; money equal in each walk.
+- Non-blocking money/words items (helper finished for stopped, parent row vs summary CHF, refusal reason, late cost on helper_used, raw names) appended to /tmp/frbench/helpers-visible-fixnote.md as must-fix (backup .bak-hcreview).
+- Fixup agent af83df9b running since 17:06 (e2e suite in worktree -3 at 17:52).
+- No owner reply.
+
+## 18:00 UTC, 7 Dec: helpers-core workflow done; independent check of the fix-up launched
+- wf_ae64943e-52d completed at about 17:55: fix (bb3a6d32), review fix-needed (2 never-cut test gaps), fixup head e4d9bb0a (4 commits): Docker container case (ran on a dockerd the fixer started; parent byte-identical; fails under 2 mutations), process stand-in no-container cases, SDK tool server timeout read as Claude Code gets it (sdkToolServer exported, server timeout = longest tool timeoutMs), subscription without hostCommands case. Validation: check 7277/7, integration 35/89 skipped (no FORERUNNER_TEST_PG), e2e 28/1, injection 142/0, bench walks a/b money held. Report /tmp/frbench/runW8-SK-fixup-helpers-core.json.
+- Launched check2 (task w842gb0ee, run wf_4f3853ab-18f, script _wf-scripts/forerunner-sk-helpers-core-check2.js): independent check of bb3a6d32..e4d9bb0a, own weakenings, own dockerd, sdk.ts side effects, full suites; fix-again and check-again only if needed. Then the merge (build-sk-merge.cjs helpers-core <origin head>).
+- 07 Dec 18:39 UTC: helpers-core check2 PASSED (W4 git backstop and symlink-via-run_command gaps went into the helpers-visible fixnote as never-cut). Merge launched (wf_2ee1f6f0-df2, task w4y382wmp) on 8c61e015 with a private dockerd for the helper container case.

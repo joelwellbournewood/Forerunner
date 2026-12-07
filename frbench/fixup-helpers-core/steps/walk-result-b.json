@@ -1,0 +1,26 @@
+{
+  "b": {
+    "sessionId": "01a25194-82c1-73ec-b172-4c409c84f71a",
+    "status": "killed",
+    "sessionText": "Forerunner\nSums stop walk 2\n▾\nHome\nInbox2\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSums stop walk 2 · session at 17:36\nStopped by you\nAgent\nOpen the project\nAll sessions\nSteps\n5\nSpent of this session's budget\nless than CHF 0.01 of CHF 5.00 (0%)\nTasks in this session\n\"Draft tests for src/sum.js\"\nWorked on\nnow: Ready\nless than CHF 0.01\n\nStopped by you. \"Draft tests for src/sum.js\" is ready to continue. Less than CHF 0.01.\n\nRead aloud\nDetails\nFollow\n17:36\nYou started the session with a budget of CHF 5.00.\n17:36\nThe coder started \"Draft tests for src/sum.js\" (about CHF 0.10).\n17:37\nStopped by you during \"Draft tests for src/sum.js\". It is ready again.\nless than CHF 0.01\n17:37\nSession over. Less than CHF 0.01.",
+    "runs": [
+      [
+        "helper",
+        "coder-helper",
+        "Stopped",
+        934
+      ],
+      [
+        "work",
+        "coder",
+        "Stopped",
+        5305
+      ]
+    ],
+    "sessionSpent": {
+      "usdMicro": 6239,
+      "chfMicro": 4991
+    },
+    "taskStatus": "ready"
+  }
+}
