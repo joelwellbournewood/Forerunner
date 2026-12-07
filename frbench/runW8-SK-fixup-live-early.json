@@ -1,0 +1,142 @@
+{
+ "area": "live-early",
+ "branch": "fix/live-early",
+ "head_sha": "6b0ed08d2d5b4c8b6ce7dc77c5971c06761c7889",
+ "commits": [
+  {
+   "sha": "2eadc8a8",
+   "subject": "githost: GitHub's secondary rate limit is a rate limit, never a refused token (W8j-stf-sourcewords)"
+  },
+  {
+   "sha": "223fa1dd",
+   "subject": "session log: under Details each cost is on one line, so Details adds up to the session's spend (W8j-lce-retrylogcost)"
+  },
+  {
+   "sha": "5ffc1e19",
+   "subject": "chat facts: a task's day is when it reached its status, never its last edit (W8j-lce-factdates)"
+  },
+  {
+   "sha": "6b0ed08d",
+   "subject": "chat facts: a task cancelled or marked done from its Inbox card keeps the day the card was answered (W8j-lce-factdates)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "B1: GitHub's secondary rate limit (a 403 with 'You have exceeded a secondary rate limit' and Retry-After) was mapped to tool_not_allowed. The pull request list said the saved token cannot read the repository and offered Connect GitHub. The status issue writer stopped as no_permission, and a role read failed closed, though the limit lifts by itself.",
+   "u_ids": [
+    "W8j-stf-sourcewords"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-repository.test.ts 'live-early, SK: GitHub's secondary rate limit on the pull request read is a limit, never a refused token'; packages/capabilities/test/github.test.ts secondary-limit cases",
+   "how": "github.ts request(): a 429, or a 403 with Retry-After or GitHub's limit words, becomes provider_rate_limit: retryable, with resetAt from Retry-After. A short Retry-After is waited out and the request is sent again. A 403 without either stays tool_not_allowed. find-words.ts githubLimitWords gives 'GitHub's limit on reads is reached until <time>'. pull-requests.ts says '... so the pull requests are not listed.' (errorKind unreachable, so no Connect GitHub), with the time in the person's zone (ProjectPullRequestsDeps.timeZone).",
+   "check_in_the_app": "Open a project whose GitHub answers with the secondary rate limit, then open its Overview. Under pull requests it reads 'GitHub's limit on reads is reached until <time>, so the pull requests are not listed.' It offers no Connect GitHub and never says the token cannot read the repository. Bench: /tmp/frbench/fixup-live-early/steps/10-b1-at-the-secondary-limit-project-overview.png ('... until 6 December 23:53', Halifax time)."
+  },
+  {
+   "problem": "B2: under Details on the session page, the critic's review cost showed twice: on its 'Critic review ...' line and again on the critic's verdict line. The Details figures then added up to far more than the session spent.",
+   "u_ids": [
+    "W8j-lce-retrylogcost"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-session-log-money.test.ts 'under Details the review's CHF is on its 'Critic review' line once, never again on the critic's verdict line'",
+   "how": "detailCostUsdMicro (daemon/event-audience.ts) gives a line that names a review, whose own critic.review line is in the log, its cost less that review's. eventView sets it as the optional detailCost. GET /sessions/:id/events reads the session's critic.review lines when a page or the stream names a review it has not read (namesUnreadReview). SessionPage.tsx shownCost shows detailCost under Details. The fake daemon's pushEvent does the same. The person's view is unchanged.",
+   "check_in_the_app": "Run a session whose critic reviews a task, open its session page and turn on Details. The review's CHF appears once, on its 'Critic review of the work' line, and the verdict line under it shows no CHF. The CHF figures under Details add up to the session's spend, within rounding of each line. Bench: steps/05 (Details off) and 06 (Details on). Session spend 41781 \u00b5CHF, Details lines sum to 41780."
+  },
+  {
+   "problem": "B3: the chat facts named the day a task failed, was cancelled or finished from task.updated_at, so renaming or editing a task after it failed moved 'failed <day>' to the edit's day. The bench walk of the fix also found that a task cancelled (or marked done) from its Inbox card had no day at all: card answers write no Changes row and no session result.",
+   "u_ids": [
+    "W8j-lce-factdates"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts 'POST /chat: a failed task renamed and a cancelled one edited after the fact keep the day they failed and were cancelled in the facts'; packages/runtime/test/chat-facts.test.ts B3 cases, including 'tasksBlock: a task its Inbox card cancelled or marked done has the day the card was answered; Try again on its card after the day says no day' (got '- \"Style the page\": status: cancelled' with no day)",
+   "how": "project-facts.ts reachedStatusAt reads when each done, failed or cancelled task reached its status from the records of that move:\n- the newest Changes row that moved it there (never one undone, nor an Undo's own row);\n- the end of a session whose result lists it as done, failed or cancelled;\n- an answered Inbox card whose answer, read with that card's own reader (cardMove), cancelled it or marked it done.\nIf a later change or card answer moved the task out of that status (Try again, Redo), no day is given. A task written in its status and never changed since uses created_at. With no record, no day. A merged task keeps its merge record's day.",
+   "check_in_the_app": "In a project, let a task fail, and cancel another from its Inbox card (Cancel task, then Yes, cancel task). On a later day, rename the failed task with Edit in its drawer on the Tasks tab and change the cancelled task's waits. Then ask the chat 'Which tasks failed or were cancelled, and on which day?'. The answer gives the day each one failed or was cancelled, not the day of the edit. Bench (TZ America/Halifax), at 04:01 UTC on 7 Dec, after the rename and the dependency edit, the facts read:\n- '\"Style the page with a print stylesheet for A4 paper\" (earlier \"Style the page with a print stylesheet\", renamed 7 Dec): status: failed: ...; failed 6 Dec'\n- '\"Style the page in styles.css\": status: cancelled; cancelled 6 Dec'\nSee steps/11-12 and b3-facts-after-midnight.txt."
+  }
+ ],
+ "not_done": [],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint, typecheck, 648 test files, 7146 passed and 7 skipped, docs-check ok (77 files), link-check ok, secret-scan clean"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped (live gates), 30 tests passed and 94 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files passed, 28 tests passed and 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+   "result": "exit 0: 152 files passed, 2281 tests passed"
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts)",
+   "result": "exit 0: 48 passed. The local config was then deleted and was never committed."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: 136 cases, Failures: None"
+  },
+  {
+   "command": "npx vitest run --project unit packages/runtime/test/chat-facts.test.ts",
+   "result": "14 passed. The new card case failed before the 6b0ed08d fix."
+  },
+  {
+   "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/real-daemon-chat-truth.test.ts",
+   "result": "12 passed"
+  },
+  {
+   "command": "bench fixup-live-early (--provider bench, TZ America/Halifax): walk of B1, B2 and B3",
+   "result": "B1: the Overview shows the limit sentence with no Connect GitHub. B2: the Details sum matches the session spend within rounding. B3: before and after local midnight, the facts say 'failed 6 Dec' and 'cancelled 6 Dec' after a drawer rename and a dependency edit on 7 Dec. Bench stopped with stop.mjs --clean; steps/ kept."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '; git status --short",
+   "result": "No conflict markers. Clean tree. fix/live-early = HEAD 6b0ed08d."
+  }
+ ],
+ "new_problems": [
+  "The close-PR press and the take-over retry still say 'GitHub did not answer' for a rate limit. They do not read provider_rate_limit / githubLimitWords yet.",
+  "recall.ts (~line 678) dates a task hit from task.updated_at, so a renamed task's recall date moves to the rename's day. B3 fixed only the facts block.",
+  "A merged task's day in the facts comes from the merge record's updated_at, not when the merge happened. A later touch of the merge record would move it.",
+  "The sandbox notice card's Cancel task gives no day in the facts. sandbox-wiring.ts keeps the task ids in the card body, not on the human_request row's task_id, so cardMove cannot see them.",
+  "Under Details each line's CHF is rounded on its own, so the per-line sum can differ from the session spend by about 1 \u00b5CHF (bench: 41780 against 41781)."
+ ],
+ "notes_for_other_areas": [
+  "EventView has the optional detailCost field (USD micro): the cost to show for a line under Details. SessionPage shownCost uses it. Use it for any new Details view so a review's cost is never shown twice.",
+  "daemon/event-audience.ts exports detailCostUsdMicro, reviewIdOf, reviewCostsOf and namesUnreadReview.",
+  "ProjectPullRequestsDeps.timeZone (compose passes zoneNow) gives limit times in the person's zone. find-words.ts githubLimitWords(e, zone) is the sentence for a provider_rate_limit from GitHub.",
+  "github.ts maps the secondary rate limit (a 403 with Retry-After or limit words) and a 429 to provider_rate_limit with resetAt. Readers should check kind provider_rate_limit, not 403.",
+  "project-facts.ts:\n- reachedStatusAt(store, projectId, rows, changes) gives, by task id, when each done, failed or cancelled task reached its status;\n- cardMove(humanRequestRow) reads an answered Inbox card as done, cancelled, out or null;\n- changesOf and renamesIn read the change log once.\nRecall could reuse reachedStatusAt for its task-hit dates."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/real-daemon-session-log-money.test.ts (expectOwnFiguresUnderDetails)",
+   "why": "Under Details each line used to show its own stored cost. Now a verdict line shows its cost less the review it names, so the check became 'the Details figures add up to the session spend'."
+  },
+  {
+   "test": "apps/ui/test/session.test.tsx",
+   "why": "Under Details the critic's verdict line shows no CHF when the review's own line carries it."
+  },
+  {
+   "test": "packages/runtime/test/skills-source-words.test.ts",
+   "why": "The secondary rate limit is now provider_rate_limit with resetAt, not tool_not_allowed, so the expected source words changed to the limit sentence."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-skills.test.ts",
+   "why": "Same design change: a GitHub secondary limit on the skills source read is a limit with a reset time, not a refused token."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fixup-live-early/steps/05-b2-session-log-details-off.png",
+   "/tmp/frbench/fixup-live-early/steps/09-b1-before-project-overview.png",
+   "/tmp/frbench/fixup-live-early/steps/04-b3-tasks-one-failed-one-cancelled-before-midnight.png",
+   "/tmp/frbench/fixup-live-early/steps/08-b3-tasks-one-failed-one-cancelled-before-local-midnight.png"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-live-early/steps/06-b2-session-log-details-on.png",
+   "/tmp/frbench/fixup-live-early/steps/10-b1-at-the-secondary-limit-project-overview.png",
+   "/tmp/frbench/fixup-live-early/steps/07-b3-inbox-after-yes-cancel-task.png",
+   "/tmp/frbench/fixup-live-early/steps/11-b3-after-midnight-drawer-edit-rename-the-failed-task.png",
+   "/tmp/frbench/fixup-live-early/steps/12-b3-after-midnight-drawer-saved-the-rename.png"
+  ]
+ }
+}
