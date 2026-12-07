@@ -15033,7 +15033,8 @@ on GitHub or asks the person. Everything lives in `packages/runtime/src/helpers/
   `helpers-core.test.ts`) and `withHelperTool`, which binds it to one run's `HelperRuns`.
 - `copy.ts`: the helper's copy, a standalone folder of plain files (`git ls-files -z --cached
   --others --exclude-standard`, no index write, the parent's deletions and the never-pushed and
-  skills folders left out, no link followed), its git data a fresh repository outside it with one
+  skills folders left out, no link followed, neither the file nor a folder on its way:
+  `plainFoldersOnTheWay`), its git data a fresh repository outside it with one
   snapshot commit, every git step run with system and global config off, hooks at an empty
   folder, no fsmonitor, no external diff or text conversion, and `COMMAND_CACHE_PATTERNS` in its
   `info/exclude` (as `excludeCommandCaches` does for a task's clone). `helperPatch` diffs the
@@ -15069,9 +15070,10 @@ answer). That server's per-call limit (HL-2) is the longest of its tools' own `t
 (`ask_helper`'s: `HELPER_TIMEOUT_MS` plus `HELPER_MARGIN_MS`, 20 minutes), handed to
 `createSdkMcpServer` as its `timeout` by `sdkToolServer` (`agent/sdk.ts`, exported for the
 composed tests; under 1000 ms the SDK ignores it, so none is given), so Claude Code never cuts a
-full-length helper before its patch is back. `composeRuntime` offers helpers when `ComposeOptions.helpers.offered` is true or, unset,
-when `FORERUNNER_HELPERS=1` at the daemon's start; off otherwise (helpers-visible ships the
-switch). A registry file that names `cc:Task` or `cc:Agent` is refused (`CC_TASK_REFUSAL`).
+full-length helper before its patch is back. `composeRuntime` offers helpers unless
+`ComposeOptions.helpers.offered` is false (the cloud runner's) or, unset, the daemon starts with
+`FORERUNNER_HELPERS=0` (helpers-visible, HL-22: on by default; before, only with
+`FORERUNNER_HELPERS=1`). A registry file that names `cc:Task` or `cc:Agent` is refused (`CC_TASK_REFUSAL`).
 `RuntimeApp.helpers.lineFor` gives the Start dialog's (`server.ts` `startHelperLines`) and the
 plan card's (`plan-tasks.ts` `planHelperLines`) sentence. The estimates count a helper row's
 cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
@@ -15124,3 +15126,92 @@ in the Linux CI job): from inside, a write to the parent's folder by its absolut
 pre-commit hook, a `.gitattributes` filter and a `.git` file pointing at the parent's `.git`;
 the parent's files, refs, `.git/config` and hooks are byte for byte as before, no marker a hook
 or filter would write exists, and the patch holds only the helper's own files.
+
+## What the person sees of a helper, the switch and the measure (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+helpers-visible makes each helper a fact the person can read and turn off, measures what its
+asker kept, tells the critic, and turns helpers on by default for the specialists that were
+measured (ADR 0125 amendment 2026-12-07).
+
+**Records.** `HelperRuns` hands the runner four steps; the runner writes `helper.started` (the
+ask, the model, the cap), `helper.finished` (how it ended, `costUsdMicro` its own spend, with the
+event's cost 0), `helper.used` (once the asker's run ended) and `helper.refused` (the code).
+`event-audience.ts` puts `helper.started`, `helper.finished`, `helper.used` and the
+`helpers_off` and `helper_no_room` refusals (`HELPER_PERSON_REFUSALS`) on the person's log and the
+other refusals in Details. Every surface words them through one leaf, `helpers/event-line.ts`
+(`helperEventLine`), over `helpers/lines.ts` (`helperStartedLine`, `helperFinishedLine`,
+`helperUsedLine`, `helperRefusedLine`): the daemon's event views, the state service's
+`eventView`, the phone and the UI's stand-in daemon. The asker's `task.finished` carries only its
+own run's cost; the helper's line carries the helper's, so a person line's sum counts each once.
+`GET /tasks/:id` has `helpers[]` (`helpers/entry.ts`, shared with the fake daemon): the ask, the
+model, how it ended, what it spent, its checks, the used line and "What it returned".
+
+**The used measure (HL-12).** `helpers/used.ts` runs once the asker's run ended:
+`addedLinesOf` reads the patch's added lines per file (`normalizeLine`: whitespace at the edges
+ignored, blank lines left out), and `keptLinesOf` counts those found in the asker's folder now
+(`linesInside`) less the lines the file held when the helper ended, matched as multisets, so a
+draft the asker rewrote counts only what survived and a dropped one counts 0; `shareOf` is kept
+over added. `helperResultsOf` reads the asker's own "Helper result: used | partly used: <what> |
+not used: <why>" lines (`said` "not said" when missing). The
+helper's row keeps `helper_used` (`addedLines`, `keptLines`, `share`, `said`, `reason`) at most
+once; the asker's row's `helper_used` names its helpers (`runs`) and holds no money.
+
+**The switch (HL-13).** `helpers/words.ts`: `HELPERS_MEASURED` (`coder`, `researcher`),
+`helpersSwitchedOn(modelConfig, specialist)` (a measured specialist is on unless
+`model_config.helpers.<name>.enabled` is false; an unmeasured one is off; helpers-core's
+`false` and `{ coder: false }` still read) and `helpersSettingWords` ("Helpers: On", "Helpers:
+Off", "Helpers: Off until measured"). `model.settings.set` takes field `helpers` for one
+specialist (true, false, or null for the default), one change log row with its Undo; an
+unmeasured specialist is refused in words. `GET /settings/models` gives each specialist's
+`helpers` (words, on, switchable, source) where this install offers helpers. The executor reads
+the switch at each run (`LoopTaskExecutor`: `offerHelpers`) and `HelperRuns.ask` reads it again
+at each call (`helpers_off` mid-run; a helper already working finishes).
+
+**The offer rule (HL-14, HL-22).** A specialist's task run is offered `ask_helper` when the
+composition offers helpers (on unless `helpers.offered: false` or `FORERUNNER_HELPERS=0`), the
+registry ships the helper prompt and the specialist's switch is on. `withHelpersSection(prompt,
+offered)` (`helpers/prompt.ts`) keeps the specialist file's "## Helpers" section for a run that
+is offered `ask_helper` and replaces it with `HELPERS_OFF_LINE` ("Helpers are off for you.")
+otherwise, on both drivers and in the model watch's eval runs (`eval-runner.ts`), so a run
+without the tool reads no other word of helpers. The session's grant (`sessionGrant` in
+`compose.ts`) holds `ask_helper` only where this install offers helpers. The cloud runner
+composes with `helpers: { offered: false }` (HL-19 stands).
+
+**The critic (HL-16).** `helpers/review.ts` `helpersReviewSection(helpers, parentOutcome, diff)`
+builds "Helpers on this task" (`HELPERS_REVIEW_HEADING`): per helper (at most
+`HELPERS_REVIEW_MAX` 8) its ask, cost, end, used line and the hunks of the task's diff whose
+added lines match its draft (`HELPERS_REVIEW_HUNK_CHARS` 4,000), never the draft's own text, and
+`HELPERS_REVIEW_COPY_RULE`. `loop/critic.ts` `reviewHelpersFor` passes it to the critic as
+`ReviewContext.helpers` with its tokens, so the review's price holds it. `session/web-sources.ts`
+`withWebSourceLog(tools, log, "helper")` marks the pages a helper read (`WebSource.via`), which the
+review's evidence says "(read by its helper ...)" and the drawer "(read by its helper)"
+(`task-display.ts` `byHelper`). The helper's brief has `HELPER_EVIDENCE_LINE` under "##
+Evidence" (`brief.ts`).
+
+**Redaction.** The helper's text and patch go through `HelperPorts.redact`, the run's
+`EnforcementHooks.redactKnown` (the secrets port's known values, as tool output is), before the
+platform's credential patterns, on both drivers.
+
+**The copy's git steps (check2).** Beyond helpers-core's isolation, `copy.ts` writes
+`HELPER_GIT_ATTRIBUTES` into the git data's `info/attributes` at the snapshot and before each
+patch (no filter, diff driver, ident, encoding or line-end conversion for any path, outranking
+every `.gitattributes`), and `resetLinks` resets the index entries of a link or nested
+repository the helper made (modes 120000 and 160000) to the snapshot's before the diff.
+
+**Eval driver (HL-21).** `helpers/eval-driver.ts` `executorEvalDriver({ driver, source,
+scriptedHelper })` composes the runtime per case as `fr daemon` does with helpers offered, runs
+the case as a task in a project folder and returns the folder, the report, the run's tool calls
+from the audit rows (an `ask_helper` that started a helper carries the brief its row kept) and the
+money of all the task's runs. `scriptedHelperProvider` answers a helper's calls with the case's
+`helper_reply` (no model call); `helpersEvalReport` and `HELPERS_EVAL_PASS_LINES` state step F's
+pass lines verbatim; `helperMeasuresOf` reads each helper's use as the drawer does.
+
+Tests: `helpers-visible.test.ts` (the four events, their audience and words, the money on each
+line), `helpers-run.test.ts` (the HL-12 measure: a rewritten draft, a dropped one, whitespace
+edges; the known-value scrub), `helpers-switch.test.ts` (the description, the ten sections, the
+switch through `model.settings.set`, the unmeasured tester and writer, the default composition),
+`helpers-composed.test.ts` (the default offer and `FORERUNNER_HELPERS=0`), `helpers-review.test.ts`
+(the critic's block, the pages a helper read on both drivers), `helpers-copy.test.ts` and
+`helpers-container.integration.test.ts` (check2), `helpers-eval-driver.test.ts`, and the UI's
+`real-daemon-helpers-visible.test.ts`, `real-daemon-helpers.test.ts` (a repository project:
+nothing pushed or written on GitHub while the helper runs) and `settings-helpers.test.tsx`.

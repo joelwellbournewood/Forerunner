@@ -2267,10 +2267,10 @@ model, in its own copy of the project, and hands back what it found or drafted; 
 decides what to use. A helper never changes your project, pushes, merges, comments on GitHub or
 asks you anything.
 
-- **Not on yet.** This version offers helpers only when Forerunner is started with
-  `FORERUNNER_HELPERS=1`; the switch per agent and the helper lines in the session log come in a
-  later version. Tasks your cloud runner runs use no helper; its log says "Helpers are off on the
-  cloud runner until they are checked there." once when it starts.
+- **Who may use one.** Since 7 December 2026 the coder and the researcher may use helpers
+  (see the next paragraph); the other specialists may not yet. Tasks your cloud runner runs use no
+  helper; its log says "Helpers are off on the cloud runner until they are checked there." once
+  when it starts.
 - **One at a time.** A specialist's run has at most one helper working at a time and at most
   four in all.
 - **Money.** A helper is paid from its task's budget: it may spend at most a quarter of what the
@@ -2291,6 +2291,29 @@ asks you anything.
   and what it spent; it has no report and changed no file of the project. The task's other words
   (Running, the cost view, Continue after a pause) read the specialist's own run, never its
   helper's.
+
+#### Helpers you can see and switch off (2026-12-07)
+
+- **On for the coder and the researcher.** Settings, Models has a Helpers column. The coder and
+  the researcher read "Helpers: On"; click it, choose Off and click **Save** to switch that
+  specialist's helpers off (it then reads "Helpers: Off"), and the same way on again. The change is one row in Changes, with Undo. A helper already working
+  finishes; the specialist's next ask is refused and the session log says "The coder asked for a
+  helper, but its helpers are switched off now; it goes on without one." The other specialists
+  read "Helpers: Off until measured": they get helpers once Forerunner has measured how well
+  they use them.
+- **In the session log.** Each helper is a few lines: "The coder asked a helper (Haiku) to draft
+  the tests for src/sum.ts; it may spend up to CHF 0.30 of this task's budget.", then how it
+  ended and what it spent ("The coder's helper finished in 2 min for CHF 0.04: a draft of 12
+  lines."), then what the coder did with it ("The coder used the helper's draft (10 of 12 lines
+  kept)."). "Kept" is counted in the coder's files after its run, not taken from what the coder
+  says. When there was no room in the budget for a helper, the log says so and nothing was
+  spent. What each helper spent is on its own line, so the lines still add up to the session's
+  spent figure.
+- **In the task drawer.** A Helpers section below Skills lists each helper: what it was asked,
+  how it ended, what it spent, whether it checked its draft, what the specialist kept, and "What
+  it returned". A web page a helper read is marked "(read by its helper)".
+- **The review.** The critic is told which parts of the work came from a helper and reviews them
+  as the specialist's own.
 
 ## Your agent's name
 

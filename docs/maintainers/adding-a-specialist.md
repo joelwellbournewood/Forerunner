@@ -369,6 +369,22 @@ critic calibration gate (phase 3) runs both variants of both sets through the cr
 accept >= 90% of clean results and catch >= 80% of seeded defects. The expected-output driver
 makes both variants reproducible without a model.
 
+### Helpers (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+Every specialist file has a `## Helpers` section before its house rules: when a helper pays off
+for this specialist, when it does not, how to write the brief (`goal`, `contextLinks`,
+`returns`, `acceptance`, `tools`, `tier`), how to integrate a draft (read it, apply what you keep
+with your own writes) and the line its report ends with, "Helper result: used", "Helper result:
+partly used: <what you kept>" or "Helper result: not used: <why>". The reviewer's says its
+helper writes no file. `helpers-switch.test.ts` asserts each section and the file's version.
+
+A run that is not offered `ask_helper` reads that section as one line, "Helpers are off for
+you." (`withHelpersSection`), so the section's words must not be needed elsewhere in the file.
+A new specialist is off until measured: add its `helper` eval cases (tag `helper`, a
+`tool_call` check, testing.md) and, once step F measured it, its name to `HELPERS_MEASURED`
+(`packages/runtime/src/helpers/words.ts`); only then does Settings show its switch and its runs
+get `ask_helper` by default.
+
 ## How to change it
 
 ### Add a specialist (human or PM proposal)

@@ -896,5 +896,8 @@ task's project:
 - A task's planned skills (`task.skills`, ADR 0124 amendment 2026-12-06) narrow only its
   specialist's listing. The critic's listing is still the skills on for the critic in the task's
   project, whatever the plan named for the task, and its price is added as before.
-- The helpers-visible area adds its Helpers block after these fields, here and in
-  `loop/critic.ts`.
+- helpers-visible (HL-16) adds `ReviewContext.helpers` (`{ section, tokens }`): the "Helpers on
+  this task" block, placed after the rendered brief and before the skills listing, its tokens
+  in the room estimate (`sizedToRoom`). `loop/critic.ts` `reviewHelpersFor` builds it from the
+  task's helper rows (`helpers/review.ts`, runtime.md); absent, the review is exactly as
+  before.

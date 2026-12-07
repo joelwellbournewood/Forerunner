@@ -4779,3 +4779,24 @@ coder's helper…" and `real-daemon-helpers.test.ts` (both drawer cases through 
 The Start dialog and the plan card show one line per specialist that may use helpers
 (`helpers` on the start check, `planHelpers` on a plan card's view), when the daemon offers
 them; `helpers-sentence.test.tsx`.
+
+## Helpers the person sees, and the switch (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+- **Session page.** The four helper events are lines like any other (`text` is the daemon's
+  sentence, `helperEventLine`); a helper's finished line carries its own CHF, the asker's end
+  line its own run's, so the lines add up to the header's spend with Details off and on. The
+  ended line of a helper has "What it returned".
+- **Task drawer.** `Helpers` (`TaskDrawer.tsx`) lists `detail.helpers` below "Skills:": who asked
+  and the ask, how it ended, what it spent, its checks, the used line and "What it returned". A
+  page a helper read says "(read by its helper)" in the pages the review read.
+- **Settings, Models.** `ModelSettingsSection.tsx` shows a Helpers column where the install
+  offers helpers: "Helpers: On", "Helpers: Off" (a switch for a measured specialist, running
+  `model.settings.set` with field `helpers`, one Changes row) or "Helpers: Off until measured"
+  (no switch).
+- **Fake daemon.** `fake-daemon.ts` and `fake-tasks.ts` build the same views from the daemon's
+  own leaves (`helpers/entry.ts`, `helpers/event-line.ts`, `helpersSwitchedOn`).
+
+Tests: `helpers-visible.test.tsx`, `settings-helpers.test.tsx` (the Settings walk, run on the
+Linux and Windows CI jobs), `tasks.test.tsx` "a page the run's helper read says so",
+`real-daemon-helpers-visible.test.ts` and `real-daemon-helpers.test.ts` (with a repository
+project).

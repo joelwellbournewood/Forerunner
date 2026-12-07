@@ -4338,7 +4338,7 @@ warning line on the run names each part left out. `helperGuards` (`parentToken`,
 billing paths").
 
 The bench's helper knobs (`testenv/src/bench/role-player.ts`, `benchOptionsFromEnv`): the daemon
-offers helpers only with `FORERUNNER_HELPERS=1` at its start (`--env FORERUNNER_HELPERS=1`);
+offers helpers by default (helpers-visible, HL-22; `--env FORERUNNER_HELPERS=0` turns them off);
 `FORERUNNER_BENCH_HELPER=<title substrings>` makes a matching specialist call `ask_helper` once
 with a full brief before its own work, and the stand-in plays the helper (its run's label is
 `<specialist>-helper on <title>`): it lists its copy, drafts the file its brief's Return names
@@ -4346,4 +4346,47 @@ when it may write, and answers with what it did. `FORERUNNER_BENCH_HELPER_ESCAPE
 makes it try a write outside its copy first (refused by the tool), and
 `FORERUNNER_BENCH_HELPER_SAYS=<line>` ends its answer with that line (an injection fixture). The
 real-daemon cases (`apps/ui/test/real-daemon-helpers.test.ts`) compose with
-`helpers: { offered: true }` and use the same stand-in through `benchOptions`.
+`helpers: { offered: true }`, or with no choice where they test the default, and use the same
+stand-in through `benchOptions`.
+
+## Helpers: the role player's draft, the tool_call check and step F's driver (helpers-visible, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+**The role player (HL-17).** With `FORERUNNER_BENCH_HELPER=<title substrings>`, a matching
+coder whose title says "draft tests for" asks its helper for the test beside the file the title
+names, writes the helper's draft into its own folder (the asker's write, so HL-12's measure
+counts it) and reports "Helper result: used: ..."; the stand-in daemon's scripted session has
+the researcher's helper when helpers are offered. The bench's helper journey
+(`scripts/bench/journeys/helpers.cjs`, on a bench started with `--env
+"FORERUNNER_BENCH_HELPER=Draft tests for"`) walks it: the Start dialog's line, the log's helper
+lines and their money, the drawer's Helpers section, the project's files holding only the
+coder's writes, and Settings' Helpers column. On the base of helpers-visible every helper check
+failed (helpers were off by default); after it, each passes.
+
+**The tool_call check (HL-15).** `evals/src/checks.ts` grades `{ kind: "tool_call", tool,
+expect: "called" | "not_called", input?: { <field>: <regex> } }` from the calls a driver records
+(`EvalRunResult.toolCalls`; every regex must match in one call). The expected-output driver reads
+`expected_tool_calls`, and a seeded defect's `tool_calls`, so `pnpm eval:check` proves each case
+can fail. `evals/registry/evals/{coder,researcher}/021-032-*.json` are the `helper` cases (tag
+`helper`, `HELPER_EVAL_TAG`): five that should delegate, five that should not, two integration
+cases with a scripted `helper_reply` (a good draft, a wrong one), at USD 2.00 each (a run on the
+subscription at USD 0.50 reaches its wrap-up line after its first call, so every ask was refused
+`helper_no_room`). The model watch (`eval-runner.ts`) and the critic's calibration skip them.
+
+**Step F's driver (HL-21).** `packages/runtime/src/helpers/eval-driver.ts`
+`executorEvalDriver` runs each case through the real executor with helpers offered, on the loop
+driver or Claude Code; `scripts/helpers-eval.mjs` (`pnpm helpers:eval --specialist coder
+--driver loop|sdk --provider bench|anthropic --out <dir> [--plan-usd <n>]`) runs the decision
+cases unscripted and the integration cases with their scripted helper, and writes
+`helpers-eval.json` and `helpers-eval.txt` with `HELPERS_EVAL_PASS_LINES` (exit 1 when a line
+fails). `--provider anthropic` reads `ANTHROPIC_API_KEY` (loop) or `CLAUDE_CODE_OAUTH_TOKEN` and
+`FORERUNNER_PLAN_USD_MONTHLY` (sdk); the stand-in's call log goes into `--out`. On the stand-in
+it proves the wiring only (6 of 10 decisions on the last run); the real model's judgement is
+step F's. Tests: `evals/test/checks.test.ts`, `evals/test/eval-sets.test.ts`,
+`packages/runtime/test/helpers-eval-driver.test.ts`, `scripts/helpers-eval.test.ts`.
+
+**The container case on CI.** `helpers-container.integration.test.ts` falls back to
+`mirror.gcr.io/library/buildpack-deps:bookworm-scm` when Docker Hub refuses the pull (a 429 made
+it skip at the helpers-core merge); the Linux job pulls the image with retries first and sets
+`FORERUNNER_HELPER_CONTAINER_REQUIRED=1`, so a case that still cannot run fails instead of
+skipping. Locally without Docker it skips with the reason in its title; a private `dockerd` and
+`DOCKER_HOST` run it.
