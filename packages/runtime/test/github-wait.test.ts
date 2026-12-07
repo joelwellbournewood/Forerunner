@@ -6,9 +6,14 @@ import {
   GITHUB_WAIT_LABEL,
   githubWaitLine,
   githubWaitNext,
+  lastResultBesideNext,
   opensWaitingSentence,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
+  prLimitLine,
+  prLimitNext,
+  prLimitResultLines,
+  prLimitThereNext,
   prNumberOfUrl,
   prOpenedLine,
   prStillWaitsLine,
@@ -289,6 +294,64 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
     expect(both).toBe(
       `Did 2 tasks: "Write a.md" and "Write b.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts. ${prWaitsNext("Write b.md")}`,
     );
+  });
+
+  // live-early fixup 4 (W8j-stf-sourcewords, design section 5 rule 9): beside Next, which says
+  // when a limit-held pull request opens, the Overview's Last result says the wait once and short,
+  // as it does for a pull request that waits for GitHub to answer.
+  it("the Last result beside Next: a limit line Next says is short, after a Did line and alone, one and grouped, here and there", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const lifts = "GitHub's limit on changes lifts at 7 December 11:24";
+    const [a, b] = named(2);
+    if (!a || !b) throw new Error("two tasks");
+    const one = resultOf({
+      done: [a],
+      prWaits: [a],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+      spentChfMicro: 10_000,
+    }).join("\n");
+    expect(lastResultBesideNext(one, [prLimitNext(a.title, lifts)])).toBe(
+      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\nCHF 0.01.`,
+    );
+    // On the computer that did not keep the work, Next says so; the short form is true there too.
+    expect(lastResultBesideNext(one, [prLimitThereNext(a.title, lifts)])).toBe(
+      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\nCHF 0.01.`,
+    );
+    // Next does not say this task's wait for the limit: the result keeps its whole sentence.
+    expect(lastResultBesideNext(one, [prWaitsNext(a.title)])).toBe(one);
+    expect(lastResultBesideNext(one, [prLimitNext("Write c.md", lifts)])).toBe(one);
+    expect(lastResultBesideNext(one, [])).toBe(one);
+    // One limited and one waiting for GitHub to answer: each said short, by its own Next line.
+    const both = resultOf({
+      done: [a, b],
+      prWaits: [a, b],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+    }).join("\n");
+    expect(lastResultBesideNext(both, [prLimitNext(a.title, lifts), prWaitsNext(b.title)])).toBe(
+      `Did 2 tasks: "Write a.md" and "Write b.md". "Write a.md": its pull request waits for GitHub's limit to lift. "Write b.md": its pull request waits for GitHub.`,
+    );
+    // A Start's result with no Did line (the kept pull request alone), on reads, a few minutes.
+    const alone = prLimitLine(a.title, "GitHub's limit on reads is reached for a few minutes");
+    expect(
+      lastResultBesideNext(alone, [prLimitNext(a.title, "GitHub's limit on reads lifts")]),
+    ).toBe(`"Write a.md": its pull request waits for GitHub's limit to lift.`);
+    // Two held by the same limit: one grouped sentence, short beside Next when Next says both.
+    const [grouped] = prLimitResultLines([
+      { title: a.title, limit: clause },
+      { title: b.title, limit: clause },
+    ]);
+    if (!grouped) throw new Error("a grouped line");
+    const next = [prLimitNext(a.title, lifts), prLimitNext(b.title, lifts)];
+    expect(
+      lastResultBesideNext(`Did 2 tasks: "Write a.md" and "Write b.md". ${grouped}`, next),
+    ).toBe(
+      `Did 2 tasks: "Write a.md" and "Write b.md". Their pull requests wait for GitHub's limit to lift.`,
+    );
+    expect(lastResultBesideNext(grouped, next)).toBe(
+      `"Write a.md" and "Write b.md": their pull requests wait for GitHub's limit to lift.`,
+    );
+    // Next says only one of the two: the grouped sentence stays whole.
+    expect(lastResultBesideNext(grouped, [prLimitNext(a.title, lifts)])).toBe(grouped);
   });
 });
 

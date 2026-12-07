@@ -238,8 +238,59 @@ export function lastResultBesideNext(text: string, next: readonly string[]): str
       },
     );
   }
-  return out;
+  return limitOnceBesideNext(out, next);
 }
+
+/**
+ * live-early fixup 4 (W8j-stf-sourcewords, design section 5 rule 9): the same for the result's
+ * sentence when GitHub's limit refused the pull request (`prLimitResultLines`): Next says when it
+ * opens (`prLimitNext`, `prLimitThereNext`), so beside it the Last result says 'Did 1 task: "X".
+ * Its pull request waits for GitHub's limit to lift.' after a Did line that lists the same tasks,
+ * else '"X": its pull request waits for GitHub's limit to lift.' (the Sessions row's words),
+ * "their pull requests wait" for two or more. Shortened only when Next says each named task's wait
+ * for the limit. Before, the Last result repeated the whole limit sentence beside Next.
+ */
+function limitOnceBesideNext(text: string, next: readonly string[]): string {
+  const named = next.flatMap((line) => {
+    const m = NEXT_PR_LIMIT.exec(line);
+    return m?.[1] ? [m[1]] : [];
+  });
+  if (!named.length) return text;
+  const inNext = (name: string) => named.some((n) => sameTask(n, name));
+  let out = text;
+  let from = 0;
+  for (;;) {
+    RESULT_PR_LIMIT.lastIndex = from;
+    const m = RESULT_PR_LIMIT.exec(out);
+    if (!m) return out;
+    const [whole, number, names] = m;
+    const grouped = number === "requests";
+    const list = names && sentenceStart(out, m.index) ? nameList(names, inNext) : null;
+    if (!list || list.names.length + (list.more ? 1 : 0) > 1 !== grouped) {
+      from = m.index + whole.length;
+      continue;
+    }
+    const did = didListBefore(out, m.index);
+    const short =
+      did && sameList(did, list)
+        ? grouped
+          ? "Their pull requests wait for GitHub's limit to lift."
+          : "Its pull request waits for GitHub's limit to lift."
+        : grouped
+          ? `${names}: their pull requests wait for GitHub's limit to lift.`
+          : `${names}: its pull request waits for GitHub's limit to lift.`;
+    out = `${out.slice(0, m.index)}${short}${out.slice(m.index + whole.length)}`;
+    from = m.index + short.length;
+  }
+}
+
+/** Next's line for a pull request that waits for GitHub's limit to lift, here or there. */
+const NEXT_PR_LIMIT =
+  /^("[^\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) after GitHub's limit on (?:reads|changes) lifts(?: at [^\n]+)?\.$/;
+
+/** The result's sentence for kept work GitHub's limit refused (`prLimitResultLines`). */
+const RESULT_PR_LIMIT =
+  /GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now), so the pull (request|requests) of ("[^\n]*?") did not open: (?:it opens|they open) at your next Start once the limit lifts\./g;
 
 const NEXT_START_HERE = "your next Start";
 const NEXT_START_THERE = "a Start on your other computer";

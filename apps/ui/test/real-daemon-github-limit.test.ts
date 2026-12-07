@@ -482,7 +482,16 @@ describe("live-early fixup 3: GitHub's rate limit on the Start that opens a wait
           ),
         ).toContain(row?.detail);
         const summary = await client.projectSummary(project.id);
-        expect(lines).toContain(summary.lastSession?.summary?.split("\n")[0]);
+        // The Overview's Last result sits beside Next, which says when the pull request opens:
+        // the Last result says it once, short (one place per fact), never the whole limit line.
+        const last = summary.lastSession?.summary ?? "";
+        expect(last.split("\n")[0]).toBe(
+          `"${KEPT}": its pull request waits for GitHub's limit to lift.`,
+        );
+        expect(
+          last.split("\n").filter((l) => lines.some((line) => l.includes(line))),
+          last,
+        ).toHaveLength(0);
         const next = summary.next ?? [];
         expect(
           next.filter((n) =>
@@ -719,7 +728,11 @@ describe("live-early fixup 4: GitHub's rate limit at the critic's accept of work
         // The Overview's Last result: the same session, never "Nothing left." beside a Next that
         // says its pull request opens after the limit lifts.
         const last = summary.lastSession?.summary ?? "";
-        expect(last.split("\n")[0]).toMatch(new RegExp(`^Did 1 task: "${KEPT}"\\. `));
+        // Beside Next, which says when it opens, the Last result says it once and short.
+        expect(last.split("\n")[0]).toBe(
+          `Did 1 task: "${KEPT}". Its pull request waits for GitHub's limit to lift.`,
+        );
+        expect(limitLines(last), last).toBe(0);
         expect(last).not.toMatch(/Nothing left/);
         expect(last).not.toMatch(/once GitHub answers|did not answer|waits for GitHub\./);
         // The Start that opens it is still offered, with when the limit lifts.

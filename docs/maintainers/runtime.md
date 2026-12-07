@@ -14889,3 +14889,26 @@ Cases: 'live-early fixup 4: GitHub's rate limit at the critic's accept ...' in
 stand-in's secondary limit on the open at the critic's call; a restart between; failed before with
 '...it opens at your next Start once the limit lifts.\nNothing left. CHF 0.01.'), and the builder's
 case in `packages/runtime/test/github-wait.test.ts`.
+
+### The Last result says a limit-held pull request once beside Next (live-early fixup 4, 2026-12-07)
+
+Design section 5 rule 9 (one place per fact). `lastResultBesideNext` (github-wait.ts), applied to the
+Overview's Last result in views.ts and in the UI's fake daemon, shortened the sentence of a pull
+request that waits for GitHub to answer when Next says it, but not fixup 3's limit sentence
+(`prLimitResultLines`: "GitHub's limit on changes is reached until 7 December 11:50, so the pull
+request of "X" did not open: it opens at your next Start once the limit lifts."), so the Last result
+said the whole limit sentence beside Next's '"X": its pull request opens at your next Start after
+GitHub's limit on changes lifts at 7 December 11:50.'
+
+Now `limitOnceBesideNext` reads Next's limit lines (`prLimitNext`, `prLimitThereNext`) and shortens
+each limit sentence whose named tasks Next all names (compared with `sameTask`, as the other form):
+'Did 1 task: "X". Its pull request waits for GitHub's limit to lift.' right after a Did line that
+lists the same tasks, else '"X": its pull request waits for GitHub's limit to lift.' (the Sessions
+row's words); "Their pull requests wait for GitHub's limit to lift." for the grouped sentence. A
+limit sentence Next does not say (Next says "once GitHub answers", or names another task, or only
+one of a group) stays whole. The session page keeps the whole sentence: it has no Next beside it.
+
+Cases: both limit cases in `apps/ui/test/real-daemon-github-limit.test.ts` read the Overview's Last
+result through the UI's client (the Start-path case of fixup 3 and the accept-path case above;
+failed before with the whole limit sentence), and 'the Last result beside Next: a limit line ...'
+in `packages/runtime/test/github-wait.test.ts`.
