@@ -159,10 +159,10 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
 <header>
   <h1>What is left on Forerunner</h1>
   <p class="lede"><b>Step 1 is done and step 2 is running; nine steps are left.</b> My part, up to step 7, should be done about 14–15 December. Then you install the new version and walk your checklist. Fixing what it finds, and the phone app, follow in the week of 20 December. If the work runs longer, it moves into the next week, and the later steps move with it.</p>
-  <p class="stamp">Updated Monday 7 December 2026, 00:05 UTC. All times are UTC.</p>
+  <p class="stamp">Updated Monday 7 December 2026, 04:40 UTC. All times are UTC.</p>
   <div class="figs" role="list">
     <div class="fig" role="listitem"><div class="n">Step 2 <small>of 10</small></div><div class="l">running now: fixing what the real-model check found</div></div>
-    <div class="fig" role="listitem"><div class="n">169</div><div class="l">items to fix in steps 2 to 5; 44 of them are <a href="#mustfix">must-fix</a></div></div>
+    <div class="fig" role="listitem"><div class="n">170</div><div class="l">items to fix in steps 2 to 5; 44 of them are <a href="#mustfix">must-fix</a></div></div>
     <div class="fig" role="listitem"><div class="n">85–105 <small>h</small></div><div class="l">of work left by my estimate, plus fixing what your checklist finds; past estimates were too low</div></div>
     <div class="fig" role="listitem"><div class="n">USD 1.38</div><div class="l">of the USD 100 for real-model checks spent so far</div>
       <div class="meter" aria-label="USD 1.38 of 100 spent"><i style="width:1.4%;background:var(--ink)"></i></div></div>
@@ -257,7 +257,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <div class="bd">
         <h3><span class="num">5</span>The last leftovers</h3>
         <p class="what">The rest of the skills and two-person work: money figures that agree on every device, safety and privacy gaps, untrue sentences, the larger fixes (Windows working copies, the phone's Continue, a Merge lost at Quit, the two failing two-person steps), then wording, docs, tests and small bugs.</p>
-        <p class="meta"><span><b>123</b> items</span><span><b>21</b> must-fix</span><span>about <b>31 h</b>, or about <b>15–18 h</b> narrowed</span><span class="tag t-you">You: may I narrow it?</span></p>
+        <p class="meta"><span><b>128</b> items</span><span><b>21</b> must-fix</span><span>about <b>32 h</b>, or about <b>15–18 h</b> narrowed</span><span class="tag t-you">You: may I narrow it?</span></p>
         <details><summary>Examples</summary><ul>
           <li>After a crash the desktop says "CHF 4.99 left" while the phone says "CHF 4.98" for the same budget.</li>
           <li>The approvals web page's plan card shows no tasks, costs or total, so spending can be approved there unseen.</li>
@@ -265,7 +265,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
           <li>Merge pressed while GitHub is slow, then Quit: the merge never happens and nothing says so.</li>
           <li>Settings has no Time zone row; only the setup assistant can change it.</li>
           <li>The two failing two-person steps: after the must-fix items, I first find which change broke each one, then fix it.</li>
-          <li>The list holds 123 items: 21 must-fix, and of the other 102, 10 major, 41 small bugs, 16 wording, 6 docs and 29 test items. 5 items that were step 1's are done; 6 new ones came from step 1's checks.</li>
+          <li>The list holds 128 items: 21 must-fix, and of the other 107, 10 major, 42 small bugs, 20 wording, 6 docs and 29 test items. 5 items that were step 1's are done; 6 new ones came from step 1's checks; 5 came from step 2 (4 wording items it had no room for, and 1 small item).</li>
         </ul></details>
       </div>
     </li>
@@ -357,12 +357,12 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
 <aside class="side">
   <div class="box b-now">
     <h3>Running now</h3>
-    <p>Step 2, started 22:48: one agent fixes the 24 items, must-fix first, each with a test that fails before the fix; then an agent who did not write the fixes checks them on the test machine; then the merge. About 9 hours.</p>
+    <p>Step 2, started 22:48. The fix and its independent check are done. The check sent back 3 gaps, fixed by 04:28 with every test green. That fix-up's own report named 3 more places with the same faults: two more ways chat can give the wrong day, and two GitHub buttons that call GitHub's rate limit "GitHub did not answer". So a second short fix-up runs now (from 04:30), then two independent checks, then the merge. Merge expected around midday.</p>
   </div>
   <div class="box b-you">
     <h3>Waiting on you</h3>
     <ul>
-      <li><b>By Tuesday 8 December:</b> may I narrow step 5? It may start then. Without an answer, all 123 items stay in.</li>
+      <li><b>By Tuesday 8 December:</b> may I narrow step 5? It may start then. Without an answer, all 128 items stay in.</li>
       <li><b>Defaults that apply first</b>, unless you say otherwise: folder names (step 2, about 7 Dec), helper spending (step 3, about 7–8 Dec), which specialists get helpers (step 4, about 8 Dec).</li>
       <li><b>Before about 14 December, optional:</b> a second GitHub account; your Claude login for the subscription check.</li>
       <li><b>About 15–16 December, or the week of 20th:</b> install the new version and walk six steps on Linux and on Windows (one needs Docker Desktop).</li>
@@ -388,6 +388,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <li>An early real-model check (USD 1.38): of 10 features, 2 work, 6 mostly work and 2 only partly. Of its 27 findings, 21 are step 2 (3 more were duplicates of those) and 3 are in step 5.</li>
       <li>Windows went red again at 13:46 on a two-person test; the fault was in the test's stand-in, fixed at 17:39. Everything green on Windows and Linux at 18:15.</li>
       <li>Step 1, the Stop fix, merged at 22:10, after a second agent's check caught one more gap and it was fixed. Step 2 started at 22:48.</li>
+      <li>Step 2 (7 Dec): fix done at about 02:20. The independent check sent back 3 gaps (GitHub's rate limit read as "no access", the review's cost shown twice under Details, a wrong day in chat), fixed by 04:28. A second short fix-up for 3 more places with the same faults started at 04:30.</li>
     </ul>
   </div>
 </aside>
@@ -399,7 +400,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
   <div class="tw"><table class="stack plain">
     <thead><tr><th>Question</th><th>Needed by</th><th>If you do not answer</th></tr></thead>
     <tbody>
-      <tr><td><b>May I narrow step 5?</b> Keep the 22 wording and docs items, checked together by one reviewer instead of one by one (each still gets its test). Move the 29 test-only items to after the hand-over. Keep the small bugs a person meets (such as the missing Time zone setting) and two tests built the same way as one that once failed on Windows; move the other small bugs to after the hand-over. Moved items are not done in these ten steps: they go on a list for after the hand-over, and you decide then which to do. If you agree, I show you both lists first.</td><td>Tue 8 Dec if step 5 starts this week, otherwise 13 Dec</td><td>All 123 items stay in step 5.</td></tr>
+      <tr><td><b>May I narrow step 5?</b> Keep the 26 wording and docs items, checked together by one reviewer instead of one by one (each still gets its test). Move the 29 test-only items to after the hand-over. Keep the small bugs a person meets (such as the missing Time zone setting) and two tests built the same way as one that once failed on Windows; move the other small bugs to after the hand-over. Moved items are not done in these ten steps: they go on a list for after the hand-over, and you decide then which to do. If you agree, I show you both lists first.</td><td>Tue 8 Dec if step 5 starts this week, otherwise 13 Dec</td><td>All 128 items stay in step 5.</td></tr>
       <tr><td>Should new project folders get readable names instead of an internal id?</td><td>Step 2, about 7 Dec</td><td>Folders keep their id names on disk; the app shows each folder by its project's name either way.</td></tr>
       <tr><td>How much may one helper spend?</td><td>Step 3, about 7–8 Dec</td><td>At most a quarter of what its specialist's run has left of the task budget, at most four helpers per run, on a cheaper model.</td></tr>
       <tr><td>Which specialists get helpers?</td><td>Step 4, about 8 Dec</td><td>The coder and the researcher are measured in step 6 and keep helpers only if that shows they help. The other eight get helpers within the same limits, watched on the Performance page's Helpers row; if that row is not built, they stay off until measured.</td></tr>
