@@ -748,9 +748,14 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
           return mergedDisplay(merge);
         case "waiting_checks":
           // W15-68: a merge that waits because GitHub did not answer says so, not checks.
-          return merge.last_outcome === HOST_UNREACHABLE
-            ? display("done", "Accepted · merges once GitHub answers", "good", { detail })
-            : display("done", "Accepted · merges when its checks pass", "good");
+          if (merge.last_outcome === HOST_UNREACHABLE)
+            return display("done", "Accepted · merges once GitHub answers", "good", { detail });
+          // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the merge.
+          if (merge.last_outcome === "rate_limited")
+            return display("done", "Accepted · merges once GitHub's limit lifts", "good", {
+              detail,
+            });
+          return display("done", "Accepted · merges when its checks pass", "good");
         case "merging":
           return display("done", "Accepted · merging", "good");
         case "queued": {

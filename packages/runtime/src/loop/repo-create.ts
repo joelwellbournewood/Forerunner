@@ -151,6 +151,11 @@ export interface RepoCreatorDeps {
   worktreeRoot: string;
   /** Called once the project is linked (the daemon tells the screens). */
   onLinked?: (projectId: string) => void;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for when GitHub's rate
+   * limit lifts in a refusal.
+   */
+  timeZone?: () => Promise<string | undefined>;
 }
 
 const NO_TOKEN =
@@ -278,7 +283,8 @@ export class RepoCreator implements RepoCommandPort {
               return store.project.patch(project.id, { settings });
             })
             .catch(() => undefined);
-        throw new ForerunnerError("provider_error", createRefusedSentence(preview, e), {
+        const zone = await this.deps.timeZone?.().catch(() => undefined);
+        throw new ForerunnerError("provider_error", createRefusedSentence(preview, e, zone), {
           cause: e,
         });
       }

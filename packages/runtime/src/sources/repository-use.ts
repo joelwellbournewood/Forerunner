@@ -10,6 +10,7 @@ import {
 } from "@forerunner/capabilities";
 import { type Clock, currentPlatform, ForerunnerError, type Platform } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
+import { githubLimitSentence } from "../github-limit-words.ts";
 import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import { DEFAULT_REPO_HOSTS, parseRepoLocator, type RepoLocator, repoKey } from "./locators.ts";
@@ -998,6 +999,18 @@ export class RepositoryUse {
     return this.deps.host().catch(() => null);
   }
 
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): a read GitHub's rate limit refused, said as
+   * GitHub's limit and when it lifts in the person's zone ("GitHub's limit on reads is reached
+   * until 5 December 14:02, so the repository cannot be checked. Try again then."), never as
+   * GitHub not answering. Null: the error is no rate limit of GitHub's.
+   */
+  private async limitedRead(e: unknown, what: string): Promise<string | null> {
+    if (!e) return null;
+    const zone = await this.zone();
+    return githubLimitSentence(e, what, { ...(zone ? { timeZone: zone } : {}), use: "reads" });
+  }
+
   private async zone(): Promise<string | null> {
     try {
       return (await this.deps.timezone?.()) ?? null;
@@ -1068,18 +1081,24 @@ export class RepositoryUse {
     // before, the first failure was git's or GitHub's own words, or "GitHub did not answer".
     if (opts.together && host) await this.refuseWithoutPush(host, ref, locator);
     let read: RepositoryRead | null = null;
+    let thrown: unknown = null;
     if (host) {
       try {
         read = await this.readRepo(host, ref);
-      } catch {
+      } catch (e) {
         read = null;
+        thrown = e;
       }
     }
     if (!read) {
       // The one fail-open place (ADR 0117): creation never waits on GitHub's answer; the
       // Overview's line appears once the copy shows another project's marker. Work together
       // needs the id from GitHub, so it is refused instead.
-      if (opts.together) throw linkRefusal(TOGETHER_UNREADABLE, { cause: "github_unreadable" });
+      if (opts.together)
+        throw linkRefusal(
+          (await this.limitedRead(thrown, "the project cannot be checked")) ?? TOGETHER_UNREADABLE,
+          { cause: "github_unreadable" },
+        );
       return { repository: ref };
     }
     const verdict = verdictOf(read, index, this.deps.clock.now());
@@ -1315,8 +1334,18 @@ export class RepositoryUse {
       });
     const host = await this.host();
     let read: RepositoryRead | null = null;
-    if (host) read = await this.readRepo(host, repo.ref).catch(() => null);
-    if (!read) throw linkRefusal(TAKE_OVER_UNREADABLE, { cause: "github_unreadable" });
+    let thrown: unknown = null;
+    if (host)
+      read = await this.readRepo(host, repo.ref).catch((e: unknown) => {
+        thrown = e;
+        return null;
+      });
+    if (!read)
+      throw linkRefusal(
+        (await this.limitedRead(thrown, "the repository cannot be checked")) ??
+          TAKE_OVER_UNREADABLE,
+        { cause: "github_unreadable" },
+      );
     this.reads.set(repo.key, { at: this.deps.clock.now(), read });
     const index = await this.index();
     const verdict = verdictOf(read, index, this.deps.clock.now());
@@ -1372,8 +1401,17 @@ export class RepositoryUse {
     // w8-shared-repo (W8-repo-1): the Overview's Work together press, as New project's.
     if (host) await this.refuseWithoutPush(host, repo.ref, repo.locator);
     let read: RepositoryRead | null = null;
-    if (host) read = await this.readRepo(host, repo.ref).catch(() => null);
-    if (!read) throw linkRefusal(TOGETHER_UNREADABLE, { cause: "github_unreadable" });
+    let thrown: unknown = null;
+    if (host)
+      read = await this.readRepo(host, repo.ref).catch((e: unknown) => {
+        thrown = e;
+        return null;
+      });
+    if (!read)
+      throw linkRefusal(
+        (await this.limitedRead(thrown, "the project cannot be checked")) ?? TOGETHER_UNREADABLE,
+        { cause: "github_unreadable" },
+      );
     const now = this.deps.clock.now();
     this.reads.set(repo.key, { at: now, read });
     // The project's own marks (its earlier docs or status pull requests) name no other project:
@@ -1486,8 +1524,11 @@ export class RepositoryUse {
       if (its.some((pr) => pr.merged)) return TAKE_OVER_UNDO_MERGED;
       if (its.some((pr) => pr.state === "open")) return TAKE_OVER_UNDO_OPEN;
       return null;
-    } catch {
-      return TAKE_OVER_UNDO_UNREADABLE;
+    } catch (e) {
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit says so and when it
+      // lifts (this reason is a clause, with no full stop of its own).
+      const limited = await this.limitedRead(e, "the repository cannot be checked");
+      return limited ? limited.replace(/\.$/, "") : TAKE_OVER_UNDO_UNREADABLE;
     }
   }
 

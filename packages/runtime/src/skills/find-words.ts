@@ -4,6 +4,8 @@
  * can import it.
  */
 
+import { limitClause } from "../github-limit-words.ts";
+
 /** `owner/name` on GitHub. */
 export const OWNER_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
@@ -150,24 +152,19 @@ export function sourceProblemOfError(e: unknown, timeZone?: string): string {
 
 /**
  * live-early fixup (W8j-stf-sourcewords): GitHub's rate limit in the words every reader shares,
- * "GitHub's limit on reads is reached until 5 March 14:05" (`resetAt` in the person's zone), "for
- * a few minutes" for the secondary limit without a time (GitHub's own words), else "for now"; an
- * epoch-0 reset is no time. Null when the error is no rate limit (`provider_rate_limit`).
+ * "GitHub's limit on reads is reached until 5 March 14:05". Fixup 2: the helper lives in
+ * `github-limit-words.ts`, which every reader of a GitHub failure uses (a change is never called
+ * a read there); re-exported here for the skills panel's readers.
  */
-export function githubLimitWords(e: unknown, timeZone?: string): string | null {
-  if ((e as { code?: unknown } | null | undefined)?.code !== "provider_rate_limit") return null;
-  const message = e instanceof Error ? e.message : String(e);
-  const details = (e as { details?: Record<string, unknown> }).details;
-  const at = typeof details?.resetAt === "string" ? details.resetAt : null;
-  return limitWords(message, at, timeZone);
-}
+export { githubLimitWords } from "../github-limit-words.ts";
 
 function limitWords(message: string, liftsAt: string | null, timeZone?: string): string {
   const lifts = liftsAt && Date.parse(liftsAt) > 0 ? liftsAt : null;
-  if (lifts) return `GitHub's limit on reads is reached until ${readAtWords(lifts, timeZone)}`;
-  return /secondary rate limit/i.test(message)
-    ? "GitHub's limit on reads is reached for a few minutes"
-    : "GitHub's limit on reads is reached for now";
+  return limitClause(
+    { liftsAt: lifts, secondary: /secondary rate limit/i.test(message), use: "reads" },
+    "reads",
+    timeZone,
+  );
 }
 
 /** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */

@@ -218,6 +218,11 @@ export interface ResultFacts {
    */
   checksPendingPrs?: number;
   unansweredPrs?: number;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): those GitHub's rate limit held (`rate_limited`,
+   * tried again), said as GitHub's limit, never as GitHub not answering.
+   */
+  limitedPrs?: number;
 }
 
 /** One change the agent made to its own task list in a session (ADR 0119). */
@@ -317,7 +322,12 @@ export function taskCheckLeftOutLine(
 }
 
 /** Merge outcomes that merge by themselves later (merge-in-app): not left for the person. */
-export const MERGE_WAITS: ReadonlySet<string> = new Set(["checks_pending", "unreachable"]);
+export const MERGE_WAITS: ReadonlySet<string> = new Set([
+  "checks_pending",
+  "unreachable",
+  // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held it; tried again too.
+  "rate_limited",
+]);
 
 /** The status words a waiting task's dependency is named with. */
 function stateWords(status: string | null): string {
@@ -820,6 +830,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
             f.unansweredPrs === 1
               ? "1 reviewed pull request merges once GitHub answers; Forerunner tries again."
               : `${f.unansweredPrs} reviewed pull requests merge once GitHub answers; Forerunner tries again.`,
+          ]
+        : []),
+      ...(f.limitedPrs
+        ? [
+            f.limitedPrs === 1
+              ? "1 reviewed pull request merges once GitHub's limit lifts; Forerunner tries again."
+              : `${f.limitedPrs} reviewed pull requests merge once GitHub's limit lifts; Forerunner tries again.`,
           ]
         : []),
     ],

@@ -791,7 +791,20 @@ export type StatusPlace =
   | { kind: "no_permission"; repo: string }
   | { kind: "other_project"; repo: string; projectName: string | null; tookOver?: boolean }
   | { kind: "closed"; issue: number }
-  | { kind: "waiting"; lastAt: string | null }
+  | {
+      kind: "waiting";
+      lastAt: string | null;
+      /**
+       * live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the write: when it
+       * lifts (null: GitHub did not say), whether it is GitHub's secondary limit, and whether
+       * GitHub limited a read or a change on the way (absent: a change, as the write is).
+       */
+      limit?: {
+        liftsAt: string | null;
+        secondary: boolean;
+        use?: "reads" | "changes" | null;
+      } | null;
+    }
   | { kind: "not_yet" }
   | { kind: "on"; issue: number; pinned: boolean | null; lastAt: string | null };
 
@@ -806,7 +819,19 @@ export function noIssuePermissionSentence(repo: string): string {
 }
 
 /** GitHub did not answer: the last write's time in the person's zone. */
-export function statusWaitsForGitHubSentence(lastClock: string | null): string {
+export function statusWaitsForGitHubSentence(
+  lastClock: string | null,
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the write, in words
+   * ("GitHub's limit on changes is reached until 5 December 14:02"): said so, never as GitHub
+   * not answering.
+   */
+  limit?: string | null,
+): string {
+  if (limit)
+    return lastClock
+      ? `Status on GitHub: last updated ${lastClock}; ${limit}, then it updates.`
+      : `Status on GitHub: not written yet; ${limit}, then it is written.`;
   return lastClock
     ? `Status on GitHub: last updated ${lastClock}; it updates when GitHub answers.`
     : "Status on GitHub: not written yet; it is written when GitHub answers.";
@@ -856,7 +881,12 @@ export const STATUS_NOT_YET_SENTENCE =
 export const PUBLIC_REPOSITORY_SENTENCE = "Everyone who can see this repository can read it.";
 
 /** The one sentence for a place, as Settings shows it under the switch. */
-export function statusPlaceSentence(place: StatusPlace, lastClock: string | null): string | null {
+export function statusPlaceSentence(
+  place: StatusPlace,
+  lastClock: string | null,
+  /** live-early fixup 2: the waiting write's GitHub limit in words (`limitClause`). */
+  limit?: string | null,
+): string | null {
   switch (place.kind) {
     case "none":
       return null;
@@ -873,7 +903,7 @@ export function statusPlaceSentence(place: StatusPlace, lastClock: string | null
     case "closed":
       return closedIssueSentence(place.issue);
     case "waiting":
-      return statusWaitsForGitHubSentence(lastClock);
+      return statusWaitsForGitHubSentence(lastClock, limit);
     case "not_yet":
       return STATUS_NOT_YET_SENTENCE;
     case "on":
@@ -882,9 +912,13 @@ export function statusPlaceSentence(place: StatusPlace, lastClock: string | null
 }
 
 /** The Docs tab's Status row (exact text): the status is the app's, and also on GitHub. */
-export function docsStatusNote(place: StatusPlace, lastClock: string | null): string {
+export function docsStatusNote(
+  place: StatusPlace,
+  lastClock: string | null,
+  limit?: string | null,
+): string {
   if (place.kind === "on") return `In the app; also on GitHub: issue #${place.issue}`;
-  const sentence = statusPlaceSentence(place, lastClock);
+  const sentence = statusPlaceSentence(place, lastClock, limit);
   return sentence ?? "In the app";
 }
 

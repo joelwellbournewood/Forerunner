@@ -1569,9 +1569,13 @@ export function createDaemonApp(
         retryIntake: async (p) => {
           const out = await rt.intake.retryDocsPullRequest(p.id);
           if (!out) return null;
-          if ("error" in out) return { error: out.error };
+          if ("error" in out)
+            return { error: out.error, ...("cause" in out ? { cause: out.cause } : {}) };
           return { prUrl: "prUrl" in out ? (out.prUrl ?? null) : null };
         },
+        // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the
+        // person's zone.
+        timeZone: () => rt.skills.timeZone(),
       },
       project,
     );

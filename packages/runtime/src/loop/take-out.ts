@@ -16,6 +16,7 @@ import {
   takeOutOpenedSentence,
   unknownShapeSentence,
 } from "../daemon/take-out-words.ts";
+import { githubLimitSentence, githubLimitWords } from "../github-limit-words.ts";
 import { parsePullUrl } from "./merge.ts";
 import { MERGED_THROUGH, throughNumberOf } from "./merge-mode.ts";
 
@@ -65,6 +66,11 @@ export interface TaskTakeOutDeps {
   agentId: string;
   /** A take-out opened, merged or closed: the project's screens read again. */
   changed?: (projectId: string) => void;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for the time GitHub's
+   * rate limit lifts in a refusal.
+   */
+  timeZone?: () => Promise<string | undefined>;
 }
 
 /**
@@ -129,6 +135,12 @@ export class TaskTakeOut {
     return out;
   }
 
+  /** The person's time zone now, for when GitHub's rate limit lifts (live-early fixup 2). */
+  private async zone(): Promise<{ timeZone?: string }> {
+    const zone = await this.deps.timeZone?.().catch(() => undefined);
+    return zone ? { timeZone: zone } : {};
+  }
+
   /**
    * "Take this work out" on task `taskId` (see the module comment). One at a time per task: a
    * second press while the first runs is refused, so two clicks never open two pull requests.
@@ -187,7 +199,15 @@ export class TaskTakeOut {
         taskId,
         error: redact(errorMessage(e)).slice(0, 300),
       });
-      return refused("GitHub did not answer, so nothing was taken out. Try again later.");
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is said as its limit and
+      // when it lifts, never as GitHub not answering.
+      const limited = githubLimitSentence(e, "nothing was taken out", {
+        ...(await this.zone()),
+        use: "reads",
+      });
+      return refused(
+        limited ?? "GitHub did not answer, so nothing was taken out. Try again later.",
+      );
     }
     // L4-github-112: its pull request was closed, but its reviewed change reached main through a
     // pull request that built on it (the watcher's merged-through record): only its own commits
@@ -226,8 +246,13 @@ export class TaskTakeOut {
       });
     } catch (e) {
       this.logger.warn("take-out failed", { taskId, error: redact(errorMessage(e)).slice(0, 500) });
+      const limited = githubLimitSentence(e, `${quoted(task.title)} was not taken out`, {
+        ...(await this.zone()),
+        use: "changes",
+      });
       return refused(
-        `${quoted(task.title)} was not taken out: GitHub or git refused it. Try again, or undo it on GitHub.`,
+        limited ??
+          `${quoted(task.title)} was not taken out: GitHub or git refused it. Try again, or undo it on GitHub.`,
         later,
       );
     }
@@ -286,8 +311,12 @@ export class TaskTakeOut {
           taskId,
           error: redact(errorMessage(e)).slice(0, 500),
         });
+        // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit says so and when.
+        const limit = githubLimitWords(e, (await this.zone()).timeZone, "changes");
         return refused(
-          `The branch that takes ${quoted(task.title)} out is on GitHub, but its pull request did not open: open ${done.branch} on GitHub.`,
+          limit
+            ? `${limit}, so the pull request that takes ${quoted(task.title)} out did not open: open ${done.branch} on GitHub.`
+            : `The branch that takes ${quoted(task.title)} out is on GitHub, but its pull request did not open: open ${done.branch} on GitHub.`,
           later,
         );
       }

@@ -119,6 +119,7 @@ import {
 } from "@forerunner/runtime/daemon/join-words";
 import {
   closeFailedSentence,
+  closeLimitedSentence,
   closeNotCancelledSentence,
   closeNotOpenSentence,
   pullRequestClosedSentence,
@@ -1173,8 +1174,13 @@ export interface FakeDaemonState {
   /**
    * l4-github-carried: set by a test, the next Close of `<project id>#<number>` fails as GitHub
    * refuses or does not answer; the row stays, as the daemon's `ProjectPullRequests.close`.
+   * live-early fixup 2 (W8j-stf-sourcewords): `{ limitedUntil }` is GitHub's rate limit on
+   * changes until that time, said as the daemon says it (`closeLimitedSentence`).
    */
-  pullRequestCloseFails: Record<string, "refused_token" | "no_access" | "unreachable">;
+  pullRequestCloseFails: Record<
+    string,
+    "refused_token" | "no_access" | "unreachable" | { limitedUntil: string }
+  >;
   /** How many times `GET /projects` was read (leftovers7-merge: the list follows other changes). */
   projectListReads: number;
   /**
@@ -12170,6 +12176,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const fails = state.pullRequestCloseFails[`${id}#${number}`];
     if (fails) {
       delete state.pullRequestCloseFails[`${id}#${number}`];
+      if (typeof fails === "object") {
+        const limit = {
+          code: "provider_rate_limit",
+          message: "PATCH /repos/o/r/pulls/1 -> 403: You have exceeded a secondary rate limit.",
+          details: { github: true, use: "changes", resetAt: fails.limitedUntil },
+        };
+        return refused(
+          closeLimitedSentence(number, limit) ?? closeFailedSentence(number, "unreachable"),
+        );
+      }
       return refused(closeFailedSentence(number, fails));
     }
     prs.waiting = prs.waiting.filter((r) => r.number !== number);

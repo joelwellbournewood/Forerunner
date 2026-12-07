@@ -126,6 +126,14 @@ export const GITHUB_DID_NOT_ANSWER = "github_did_not_answer";
  */
 const SECONDARY_LIMIT_RE = /secondary rate limit|abuse detection|rate limit exceeded/i;
 
+/**
+ * live-early fixup 2: whether a request is a read or a change, for a rate limit's words (GET and
+ * HEAD read; every other method changes something on GitHub).
+ */
+function useOf(method: string): "reads" | "changes" {
+  return /^(?:GET|HEAD)$/i.test(method) ? "reads" : "changes";
+}
+
 /** A Retry-After in whole seconds as milliseconds, or null (absent, or a date GitHub never sends). */
 function retryAfterMsOf(headers: Headers): number | null {
   const retryAfter = headers.get("retry-after")?.trim() ?? "";
@@ -304,7 +312,12 @@ export class GitHubHost implements GitHost {
         opts.onResponse?.(res);
         return undefined as T;
       }
-      if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
+      // live-early fixup 2: GitHub answers its primary limit with a 403 or a 429 (its docs), both
+      // with no requests left; before, a 429 read as the secondary limit with no time it lifts.
+      if (
+        (res.status === 403 || res.status === 429) &&
+        res.headers.get("x-ratelimit-remaining") === "0"
+      ) {
         const reset = Number(res.headers.get("x-ratelimit-reset") ?? 0) * 1000;
         const waitMs = Math.max(0, reset - this.clock.now());
         if (attempt < 2 && waitMs <= this.maxWait * 1000) {
@@ -313,7 +326,13 @@ export class GitHubHost implements GitHost {
         }
         throw new ForerunnerError("provider_rate_limit", "GitHub API rate limit exceeded", {
           retryable: true,
-          details: { resetAt: new Date(reset).toISOString() },
+          details: {
+            resetAt: new Date(reset).toISOString(),
+            status: res.status,
+            path,
+            github: true,
+            use: useOf(method),
+          },
         });
       }
       // live-early fixup (W8j-stf-sourcewords): GitHub's secondary rate limit (a 403 or 429 with
@@ -371,9 +390,16 @@ export class GitHubHost implements GitHost {
           limited && retryAfterMs !== null
             ? new Date(this.clock.now() + retryAfterMs).toISOString()
             : null;
+        // live-early fixup 2: a limit says whether the refused request was a read or a change
+        // (`use`), so no reader calls a refused close, merge or issue write a read.
         throw new ForerunnerError(code, message, {
           ...(limited ? { retryable: true } : {}),
-          details: { status: res.status, path, ...(resetAt ? { resetAt } : {}) },
+          details: {
+            status: res.status,
+            path,
+            ...(resetAt ? { resetAt } : {}),
+            ...(limited ? { github: true, use: useOf(method) } : {}),
+          },
         });
       }
       opts.onResponse?.(res);
@@ -1222,7 +1248,13 @@ export class GitHubHost implements GitHost {
           }
           throw new ForerunnerError("provider_rate_limit", "GitHub GraphQL rate limit exceeded", {
             retryable: true,
-            details: { operation: opName, retryAfterMs: waitMs },
+            details: {
+              operation: opName,
+              retryAfterMs: waitMs,
+              resetAt: new Date(this.clock.now() + waitMs).toISOString(),
+              github: true,
+              use: /^\s*mutation\b/.test(query) ? "changes" : "reads",
+            },
           });
         }
       }
@@ -1262,7 +1294,13 @@ export class GitHubHost implements GitHost {
           }
           throw new ForerunnerError("provider_rate_limit", "GitHub GraphQL rate limit exceeded", {
             retryable: true,
-            details: { operation: opName, retryAfterMs: waitMs },
+            details: {
+              operation: opName,
+              retryAfterMs: waitMs,
+              resetAt: new Date(this.clock.now() + waitMs).toISOString(),
+              github: true,
+              use: /^\s*mutation\b/.test(query) ? "changes" : "reads",
+            },
           });
         }
         const message = `graphql ${opName}: ${errors.map((e) => e.message ?? e.type ?? "error").join("; ")}`;

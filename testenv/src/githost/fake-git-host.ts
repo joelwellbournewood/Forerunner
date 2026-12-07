@@ -90,6 +90,24 @@ export interface UserSummary {
   type: "User" | "Organization";
 }
 
+/** GitHub's secondary rate limit, as `FakeGitHost.secondaryLimit` answers it. */
+export interface SecondaryLimit {
+  /** 403 (GitHub's usual answer) or 429. */
+  status: 403 | 429;
+  /** Seconds in the answer's Retry-After; absent, GitHub's answer without one. */
+  retryAfterSec?: number;
+  /** Only requests with this method (GET, POST, PATCH, PUT, DELETE); all when absent. */
+  method?: string;
+  /** Only requests whose path matches; all when absent. */
+  path?: RegExp;
+  /** Only this many answers, then the limit clears itself; every request while absent. */
+  times?: number;
+}
+
+/** GitHub's own words for its secondary rate limit (REST). */
+export const SECONDARY_LIMIT_MESSAGE =
+  "You have exceeded a secondary rate limit. Please wait a few minutes before you try again. If you reach out to GitHub Support for help, please include the request ID.";
+
 export class FakeGitHost {
   readonly clock: Clock;
   readonly store: HostStore;
@@ -108,6 +126,15 @@ export class FakeGitHost {
   private readonly privateEmails = new Map<string, Set<string>>();
   private requestCounter = 0;
   private baseUrlValue = "";
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): GitHub's secondary rate limit, on demand. While
+   * set, each API request that matches (`method`, `path`) is answered as GitHub answers its
+   * secondary limit: `status` (403 or 429), GitHub's message, and `Retry-After: retryAfterSec`
+   * when given; with `times`, only that many requests, then it clears itself. git over HTTP is
+   * never limited (GitHub's secondary limit is the API's). Off (null) by default; a test sets it
+   * (`host.secondaryLimit = { status: 403, retryAfterSec: 600, method: "PATCH" }`).
+   */
+  secondaryLimit: SecondaryLimit | null = null;
 
   private constructor(opts: FakeGitHostOptions) {
     this.clock = opts.clock ?? systemClock;
@@ -706,6 +733,29 @@ export class FakeGitHost {
         ? this.limiter.consume(key)
         : { ...this.limiter.peek(key), exceeded: false };
       c.set("rate", rate);
+      // live-early fixup 2: the secondary limit, when a test set it (before the primary one is
+      // told: GitHub answers it with requests still left).
+      const limit = this.secondaryLimit;
+      if (
+        limit &&
+        (!limit.method || limit.method.toUpperCase() === c.req.method.toUpperCase()) &&
+        (!limit.path || limit.path.test(c.req.path))
+      ) {
+        if (limit.times !== undefined) {
+          limit.times -= 1;
+          if (limit.times <= 0) this.secondaryLimit = null;
+        }
+        const res = c.json(
+          {
+            message: SECONDARY_LIMIT_MESSAGE,
+            documentation_url: `${DOCS_URL}/overview/rate-limits-for-the-rest-api#about-secondary-rate-limits`,
+          },
+          limit.status,
+        );
+        if (limit.retryAfterSec !== undefined)
+          res.headers.set("Retry-After", String(limit.retryAfterSec));
+        return res;
+      }
       const setRateHeaders = (headers: Headers) => {
         headers.set("X-RateLimit-Limit", String(rate.limit));
         headers.set("X-RateLimit-Remaining", String(rate.remaining));

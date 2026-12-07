@@ -2937,3 +2937,24 @@ is ready)."
   being pushed or reviewed), the Inbox's Update says so: 'Your last session was interrupted when
   Forerunner closed. "Style the page" keeps its work on this computer; your next Start reviews it
   without running it again.' Before, it said "Nothing was left half done."
+
+### When GitHub's limit is reached (2026-12-07)
+
+GitHub limits how many requests one account may send in a while. When it turns Forerunner away
+for that, every place that tells you says it is GitHub's limit, whether it held a read or a change,
+and when it lifts in your time zone; never that your token has no access and never that GitHub did
+not answer:
+
+- **Close** on a pull request: "GitHub's limit on changes is reached until 5 December 15:02, so #3
+  was not closed. Try again then." **Open this version**, **Take this work out**, a new repository
+  and **Try again** on a take-over say the same about what did not happen.
+- A reviewed pull request whose merge GitHub's limit held waits: its task reads "Accepted · merges
+  once GitHub's limit lifts", the session log says "GitHub's limit on changes held up pull request
+  #4: Forerunner tries the merge again.", and the Last result counts it ("1 reviewed pull request
+  merges once GitHub's limit lifts; Forerunner tries again."). If the limit still holds it after a
+  day, Forerunner asks you: "GitHub's limit has held #4 for a day: look at it on GitHub, then merge
+  it."
+- The status row says "Status on GitHub: last updated 14:05; GitHub's limit on changes is reached
+  until 5 December 15:02, then it updates.", and what waited goes out once the limit lifts.
+- When GitHub gave no time, the sentence says "for a few minutes" (its secondary limit) or "for
+  now".

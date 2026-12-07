@@ -181,6 +181,33 @@ function stub(): Promise<{
             permissions: { pull: true, push: true, admin: false },
           });
         }
+        // live-early fixup 2 (W8j-stf-sourcewords): the secondary limit on a change (an issue
+        // write), GitHub's primary limit as a 429 with no requests left (its docs: a 403 or a
+        // 429), and GraphQL's RATE_LIMITED in a 200 body.
+        if (u === "/repos/o/secondary/issues")
+          return json(
+            403,
+            {
+              message:
+                "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+            },
+            { "retry-after": "600" },
+          );
+        if (u === "/repos/o/primary-429")
+          return json(
+            429,
+            { message: "API rate limit exceeded for user ID 1." },
+            {
+              "x-ratelimit-remaining": "0",
+              "x-ratelimit-reset": String(Date.parse("2026-03-05T14:05:00.000Z") / 1000),
+            },
+          );
+        if (u === "/graphql")
+          return json(
+            200,
+            { errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] },
+            { "retry-after": "600" },
+          );
         // A refusal that is no limit stays a refusal.
         if (u === "/repos/o/forbidden")
           return json(403, { message: "Resource not accessible by integration" });
@@ -359,9 +386,12 @@ describe("GitHubHost", () => {
     expect(issueRefusalOf(refused)).toBe("rate_limited");
     const bare = await gh.getRepo({ owner: "o", name: "secondary-bare" }).catch((e: unknown) => e);
     expect(bare).toMatchObject({ code: "provider_rate_limit", retryable: true });
+    // live-early fixup 2: the limit says it is GitHub's and that the refused request was a read.
     expect((bare as ForerunnerError).details).toEqual({
       status: 403,
       path: "/repos/o/secondary-bare",
+      github: true,
+      use: "reads",
     });
     // GitHub's 429 and its older words for the same limit.
     const many = await gh.getRepo({ owner: "o", name: "secondary-429" }).catch((e: unknown) => e);
@@ -375,6 +405,51 @@ describe("GitHubHost", () => {
     const forbidden = await gh.getRepo({ owner: "o", name: "forbidden" }).catch((e: unknown) => e);
     expect(forbidden).toMatchObject({ code: "tool_not_allowed", details: { status: 403 } });
     expect(issueRefusalOf(forbidden)).toBe("no_permission");
+  });
+
+  // live-early fixup 2 (W8j-stf-sourcewords): every reader says whether GitHub limited a read or
+  // a change, and when it lifts. Before: no limit said which it was (so a refused close, merge or
+  // status issue write read as "GitHub's limit on reads"), GitHub's primary limit as a 429 carried
+  // no time it lifts (it read as the secondary limit), and GraphQL's limit carried none either.
+  it("a limit says whether GitHub refused a read or a change, and a 429 with no requests left or GraphQL's RATE_LIMITED says when it lifts", async () => {
+    const clock = new SimulatedClock("2026-03-05T13:05:00.000Z");
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock, maxRateLimitWaitSec: 60 });
+    const read = await gh.getRepo({ owner: "o", name: "secondary" }).catch((e: unknown) => e);
+    expect(read).toMatchObject({
+      code: "provider_rate_limit",
+      details: { github: true, use: "reads", resetAt: "2026-03-05T13:07:00.000Z" },
+    });
+    const write = await gh
+      .createIssue({ owner: "o", name: "secondary" }, { title: "Status", body: "b" })
+      .catch((e: unknown) => e);
+    expect(write).toMatchObject({
+      code: "provider_rate_limit",
+      retryable: true,
+      details: {
+        status: 403,
+        github: true,
+        use: "changes",
+        resetAt: "2026-03-05T13:15:00.000Z",
+      },
+    });
+    const primary = await gh.getRepo({ owner: "o", name: "primary-429" }).catch((e: unknown) => e);
+    expect(primary).toMatchObject({
+      code: "provider_rate_limit",
+      message: "GitHub API rate limit exceeded",
+      details: {
+        status: 429,
+        github: true,
+        use: "reads",
+        resetAt: "2026-03-05T14:05:00.000Z",
+      },
+    });
+    const graphql = await gh
+      .graphql("mutation AddItem { addProjectV2ItemById { item { id } } }", {})
+      .catch((e: unknown) => e);
+    expect(graphql).toMatchObject({
+      code: "provider_rate_limit",
+      details: { github: true, use: "changes", resetAt: "2026-03-05T13:15:00.000Z" },
+    });
   });
 
   it("a short Retry-After on GitHub's secondary limit is waited out once, as the primary limit's reset is", async () => {

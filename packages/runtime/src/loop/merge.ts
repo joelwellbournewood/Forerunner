@@ -41,6 +41,7 @@ import { SessionBudget } from "../enforcement/budget.ts";
 import { approvalKeyFor, type EnforcementHooks, type RunContext } from "../enforcement/hooks.ts";
 import type { AuditPort } from "../enforcement/ports.ts";
 import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
+import { githubLimitOf, limitClause } from "../github-limit-words.ts";
 import {
   folderWaitOver,
   MERGE_MODE_WORDS,
@@ -275,6 +276,19 @@ export function mergePrTool(deps: MergePrToolDeps): ToolSpec<MergePrInput> {
       };
     },
   };
+}
+
+/**
+ * live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the merge: the record waits
+ * as for a GitHub that did not answer, and its sentence says it is GitHub's limit and when it
+ * lifts, in the person's zone (before: "GitHub did not answer about #4: Forerunner tries the
+ * merge again."). A merge is a change on GitHub, so a limit the error does not name is the
+ * limit on changes. Null: no rate limit of GitHub's.
+ */
+export function mergeLimitedSentence(n: number, e: unknown, timeZone?: string): string | null {
+  const limit = githubLimitOf(e);
+  if (!limit) return null;
+  return `${limitClause(limit, "changes", timeZone)}, so ${prName(n)} is not merged yet: Forerunner tries the merge again.`;
 }
 
 /** "#4" for the pull request in a sentence. */
@@ -877,6 +891,11 @@ export interface ReviewedPrMergeDeps extends MergePrToolDeps {
   gate?: typeof mayMerge;
   /** True while the kill switch holds this agent's work (Stop all): the retry pass waits. */
   stopped?: (agentId: string) => boolean;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for the time GitHub's
+   * rate limit lifts in a merge record's sentence.
+   */
+  timeZone?: () => Promise<string | undefined>;
 }
 
 /** What a merge in a session brings: its token, budget and stop. */
@@ -901,6 +920,11 @@ export class ReviewedPrMerge implements MergePort {
 
   constructor(private readonly deps: ReviewedPrMergeDeps) {
     this.tool = mergePrTool(deps);
+  }
+
+  /** The person's time zone now (live-early fixup 2), or undefined (the computer's own zone). */
+  private async zone(): Promise<string | undefined> {
+    return (await this.deps.timeZone?.().catch(() => undefined)) ?? undefined;
   }
 
   /**
@@ -1527,13 +1551,24 @@ export class ReviewedPrMerge implements MergePort {
       // Tasks label read it); before, it read "merges when its checks pass" whatever stopped it.
       const unreachable =
         e instanceof ForerunnerError && e.code === "provider_error" && e.retryable === true;
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is said as its limit.
+      const limited =
+        now?.state === "merging"
+          ? mergeLimitedSentence(record.pr_number, e, await this.zone())
+          : null;
       if (now?.state === "merging")
         await store.mergeRecord
           .move(record.id, "waiting_checks", {
-            sentence: unreachable
-              ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
-              : `${prName(record.pr_number)} merges when its checks pass.`,
-            ...(unreachable ? { last_outcome: "unreachable" } : {}),
+            sentence:
+              limited ??
+              (unreachable
+                ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
+                : `${prName(record.pr_number)} merges when its checks pass.`),
+            ...(limited
+              ? { last_outcome: "rate_limited" }
+              : unreachable
+                ? { last_outcome: "unreachable" }
+                : {}),
           })
           .catch(() => undefined);
       throw e;
@@ -1669,15 +1704,20 @@ export class ReviewedPrMerge implements MergePort {
       if (signal.aborted)
         throw new ForerunnerError("killed", `session stopped during the merge: ${errorMessage(e)}`);
       const unreachable = e instanceof ForerunnerError && (e.retryable || e.code === "timeout");
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit (retryable too) is its
+      // own wait, said as GitHub's limit and when it lifts; never "GitHub did not answer".
+      const limited = mergeLimitedSentence(record.pr_number, e, await this.zone());
       result = {
         content: `not merged: ${errorMessage(e)}`,
         isError: true,
         artifacts: {
-          status: unreachable ? "unreachable" : "failed",
+          status: limited ? "rate_limited" : unreachable ? "unreachable" : "failed",
           message: errorMessage(e),
-          sentence: unreachable
-            ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
-            : `The merge of ${prName(record.pr_number)} failed: open it on GitHub and merge it yourself.`,
+          sentence:
+            limited ??
+            (unreachable
+              ? `GitHub did not answer about ${prName(record.pr_number)}: Forerunner tries the merge again.`
+              : `The merge of ${prName(record.pr_number)} failed: open it on GitHub and merge it yourself.`),
           updated: false,
         } satisfies MergePrArtifacts,
       };
@@ -1884,7 +1924,10 @@ export class ReviewedPrMerge implements MergePort {
     pressed = false,
   ): Promise<MergeOutcome> {
     const { store } = this.deps;
-    const waits = outcome.status === "checks_pending" || outcome.status === "unreachable";
+    const waits =
+      outcome.status === "checks_pending" ||
+      outcome.status === "unreachable" ||
+      outcome.status === "rate_limited";
     const stuck = waits && record.attempts >= MAX_MERGE_ATTEMPTS;
     const to: MergeRecordState = waits && !stuck ? "waiting_checks" : "left_to_you";
     // A day of waiting says what it waited on: running checks, or GitHub not answering.
@@ -1892,7 +1935,9 @@ export class ReviewedPrMerge implements MergePort {
       ? (outcome.sentence ?? "")
       : outcome.status === "unreachable"
         ? `GitHub has not answered about ${prName(record.pr_number)} for a day: look at it on GitHub, then merge it.`
-        : `The checks of ${prName(record.pr_number)} have not finished in a day: look at them on GitHub, then merge it.`;
+        : outcome.status === "rate_limited"
+          ? `GitHub's limit has held ${prName(record.pr_number)} for a day: look at it on GitHub, then merge it.`
+          : `The checks of ${prName(record.pr_number)} have not finished in a day: look at them on GitHub, then merge it.`;
     const wasLeft = record.state === "left_to_you" && !pressed;
     let out: MergeOutcome = { ...outcome, sentence };
     try {

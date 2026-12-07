@@ -4291,3 +4291,15 @@ own files, as a live coder's pytest run did (W8j-lce-pycache-repo). With the fix
 branch holds only its work and the critic's "Changed files" lists only it
 (`apps/ui/test/real-daemon-command-leftovers.test.ts`); before, both caches reached the branch.
 A checker task never writes them.
+
+## GitHub's secondary limit on one request (live-early fixup 2, 2026-12-07)
+
+`FakeGitHost.secondaryLimit = { status: 403 | 429, retryAfterSec?, method?, path?: RegExp,
+times? }` (`testenv/src/githost/fake-git-host.ts`) makes the stand-in GitHub answer the matching
+API requests (all, or `times` of them) with GitHub's secondary-limit body
+(`SECONDARY_LIMIT_MESSAGE`) and the `Retry-After` given, as GitHub does; `null` ends it. The
+fault is in the stand-in, so the daemon's own GitHub host maps it. Used by
+`apps/ui/test/real-daemon-github-limit.test.ts` (Close, take-over Try again, Merge, Open this
+version, Take this work out, through the UI client) and
+`packages/runtime/test/github-limit-readers.test.ts` (every other reader, table-driven, plus the
+merge record, session log line, task words and session result).

@@ -9,6 +9,8 @@
  * Overview's 'Cancelled, still open on GitHub' list offers it beside Open."
  */
 
+import { githubLimitSentence } from "../github-limit-words.ts";
+
 /** The button's one-line consequence (design §3: every action says what it does, ≤ 100). */
 export const CLOSE_PULL_REQUEST_EXPLAIN =
   "Closes this pull request on GitHub; you can reopen it there.";
@@ -44,4 +46,17 @@ export function closeFailedSentence(
     default:
       return `GitHub did not answer, so #${n} was not closed. Try again later.`;
   }
+}
+
+/**
+ * live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit refused the close. Nothing
+ * changed, and the sentence says it is GitHub's limit on changes and when it lifts, in the
+ * person's zone (before: "GitHub did not answer, so #4 was not closed."). Null when the error is
+ * no rate limit of GitHub's.
+ */
+export function closeLimitedSentence(n: number, e: unknown, timeZone?: string): string | null {
+  return githubLimitSentence(e, `#${n} was not closed`, {
+    ...(timeZone ? { timeZone } : {}),
+    use: "changes",
+  });
 }

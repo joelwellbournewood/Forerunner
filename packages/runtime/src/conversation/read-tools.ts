@@ -4,6 +4,7 @@ import { join, relative, toPosix } from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { z } from "zod";
 import type { ToolResult, ToolSpec } from "../agent/tools.ts";
+import { githubLimitWords } from "../github-limit-words.ts";
 import {
   cancelledPullRequests,
   donePullRequests,
@@ -75,9 +76,21 @@ async function hostPullRequestLines(deps: ReadToolDeps, project: ProjectRow): Pr
   // L3-github-10: a cancelled task's pull request, which a cancel leaves open on GitHub.
   const dropped = await cancelledPullRequests(deps.store, project.id);
   if (!prs.length && !dropped.length) return [];
-  const open = await deps.openPullRequests(project.id).catch(() => null);
-  if (open === null)
-    return ["Whether its pull requests are merged is not known: GitHub did not answer."];
+  let thrown: unknown = null;
+  const open = await deps.openPullRequests(project.id).catch((e: unknown) => {
+    thrown = e;
+    return null;
+  });
+  if (open === null) {
+    // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is said as its limit and
+    // when it lifts (the person's zone), never as GitHub not answering.
+    const limit = githubLimitWords(thrown, deps.recall?.timeZone, "reads");
+    return [
+      limit
+        ? `Whether its pull requests are merged is not known: ${limit}.`
+        : "Whether its pull requests are merged is not known: GitHub did not answer.",
+    ];
+  }
   const waiting = prs.filter((p) => open.includes(p.url));
   const gone = prs.filter((p) => !open.includes(p.url));
   const leftOpen = dropped.filter((p) => open.includes(p.url));

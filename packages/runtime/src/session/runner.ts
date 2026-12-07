@@ -56,6 +56,7 @@ import {
   reviewOnlyPriceUsdMicro,
   withinTaskBudget,
 } from "../estimates/model.ts";
+import { githubLimitOf, githubLimitWords } from "../github-limit-words.ts";
 import {
   type CriticPort,
   DEFAULT_MEMORY_TOKEN_BUDGET,
@@ -3901,6 +3902,17 @@ export class SessionRunner {
               code === "unavailable" && e instanceof ForerunnerError
                 ? (e.details.wait as unknown as CredentialWait | undefined)
                 : undefined;
+            // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit stopped the task's
+            // GitHub work (its pull request, a push's read): the summary says it is GitHub's limit
+            // and when it lifts, in the owner's zone; never GitHub's method, path and status line.
+            const limited = githubLimitOf(e)
+              ? githubLimitWords(
+                  e,
+                  (await store.human.get(agent.owner_human_id).catch(() => undefined))?.timezone ??
+                    undefined,
+                  "changes",
+                )
+              : null;
             result = wait
               ? {
                   outcome: "usage_limit",
@@ -3917,7 +3929,7 @@ export class SessionRunner {
                         : code === "killed"
                           ? "killed"
                           : "failed",
-                  summary: errorMessage(e),
+                  summary: limited ? `${limited}, so this run stopped.` : errorMessage(e),
                   costUsdMicro: 0,
                   errorCode: code,
                 };
@@ -5371,6 +5383,8 @@ export class SessionRunner {
       // W15-70: the checks that still run and a GitHub that did not answer, said apart.
       checksPendingPrs: merges.filter((m) => m.status === "checks_pending").length,
       unansweredPrs: merges.filter((m) => m.status === "unreachable").length,
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit, said as its limit.
+      limitedPrs: merges.filter((m) => m.status === "rate_limited").length,
     };
     const resultLines = sessionResultLines(resultFacts);
     const summary = resultLines.join("\n");

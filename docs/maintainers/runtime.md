@@ -14732,3 +14732,41 @@ answer is not "stopped", waits for the agent to be free and checks the session e
 it fails at once ("expected +0 to be 1"; without that check, "expected 'stopped' not to be
 'stopped'"), in 3.4 s.
 
+
+## GitHub's limit on every reader (live-early fixup 2, W8j-stf-sourcewords, 2026-12-07)
+
+`src/github-limit-words.ts` is the one place GitHub's rate limit becomes words:
+`githubLimitOf(e)` (null for any other error, and for a model provider's `provider_rate_limit`),
+`limitClause` / `githubLimitWords` ("GitHub's limit on changes is reached until 5 December 15:02",
+the time in the person's zone; "for a few minutes" for the secondary limit without a time, else
+"for now"), `githubLimitAgain` and `githubLimitSentence` ("<limit>, so #3 was not closed. Try
+again then."). The use comes from the error (`details.use`, capabilities.md) and else from the
+caller, so a write is never called a read. No file or network, so the fake daemon may import it.
+
+Readers that now say it (each had said "GitHub did not answer", "cannot create" or a token
+refusal): Close and Open this version (`daemon/pull-request-close-words.ts`,
+`daemon/pull-requests.ts`), take-over Try again (`daemon/take-over-retry.ts`, `timeZone` dep),
+the reviewed merge (`loop/merge.ts`: the record waits as `waiting_checks` with `last_outcome:
+"rate_limited"`, `MergeStatus` `rate_limited`, which is in `MERGE_WAITS`; after
+`MAX_MERGE_ATTEMPTS` "GitHub's limit has held #N for a day: look at it on GitHub, then merge it."),
+the session log line (`event-lines.ts` "GitHub's limit on changes held up pull request #N:
+Forerunner tries the merge again."), the task row ("Accepted · merges once GitHub's limit
+lifts"), the session result ("1 reviewed pull request merges once GitHub's limit lifts; Forerunner
+tries again."), a run the limit stopped ("<limit>, so this run stopped."), Take this work out and
+its pull request (`loop/take-out.ts`), the status issue write and read (`loop/status-board.ts`
+keeps the error's use and when it lifts on the waiting place), New repository and Work together
+(`loop/repo-create.ts`), the take-over facts and Undo (`sources/repository-use.ts`), the chat's
+`files_list` (`conversation/read-tools.ts`) and the skills reader (`skills/find-words.ts`
+re-exports `githubLimitWords`). `compose.ts` passes `zoneNow` as `timeZone` to the four services
+that word it.
+
+Readers left as they are: the session list, GitHub wait, start-blocked, project status and
+`GITHUB_WAIT_REASON` are set only when `githubDidNotAnswer` is true, which it never is for a
+limit; push words are git over HTTP, which GitHub does not rate limit; `refuseWithoutPush` and the
+access hold read a limit as "unknown" and claim nothing.
+
+Cases: `apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in GitHub answering a
+secondary-limit 403 with `Retry-After` and a 429, through the UI client; failed before with "GitHub
+did not answer, so #3 was not closed", "The docs pull request still could not be opened" and
+"Accepted · merges once GitHub answers") and `packages/runtime/test/github-limit-readers.test.ts`
+(13 readers table-driven, the merge path and a model provider's limit; 14 of 15 failed before).

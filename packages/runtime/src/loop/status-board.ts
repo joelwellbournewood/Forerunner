@@ -22,6 +22,12 @@ import {
   safeSegment,
 } from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
+import {
+  type GithubUse,
+  githubLimitOf,
+  githubLimitWords,
+  limitClause,
+} from "../github-limit-words.ts";
 import { scanForInjection } from "../injection/scan.ts";
 import { handoffOf, keptOf } from "../session/budget-pause.ts";
 import { clockTime } from "../session/credential-wait.ts";
@@ -127,6 +133,12 @@ export interface StatusBoardState {
   login: string | null;
   /** Where the status is, for Settings, the Docs tab and the guide. */
   place: StatusPlace["kind"];
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the waiting write (when it
+   * lifts, whether it is the secondary limit, and whether GitHub limited a read or a change on
+   * the way); null or absent: GitHub did not answer.
+   */
+  limit?: { liftsAt: string | null; secondary: boolean; use?: GithubUse | null } | null;
   placeRepo: string | null;
   placeName: string | null;
   /** Whether the repository is public (Settings says who can read the issue). */
@@ -333,6 +345,11 @@ export interface StatusBoardDeps {
   bodyIntervalMs?: number;
   /** A write GitHub did not take is tried again after this many milliseconds (default 60 s). */
   retryMs?: number;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for when GitHub's rate
+   * limit lifts in the session log's "GitHub status not read" line.
+   */
+  timeZone?: () => Promise<string | undefined>;
   /** While a task runs, its lines are written again this often (default 30 minutes). */
   refreshMs?: number;
   /**
@@ -591,7 +608,7 @@ export class StatusBoard implements StatusBoardPort {
       case "closed":
         return s.issue ? { kind: "closed", issue: s.issue } : { kind: "not_yet" };
       case "waiting":
-        return { kind: "waiting", lastAt: s.sentAt };
+        return { kind: "waiting", lastAt: s.sentAt, ...(s.limit ? { limit: s.limit } : {}) };
       case "on":
         return s.issue
           ? { kind: "on", issue: s.issue, pinned: s.pinned, lastAt: s.sentAt }
@@ -623,12 +640,23 @@ export class StatusBoard implements StatusBoardPort {
       (place.kind === "waiting" || place.kind === "on") && place.lastAt
         ? clockTime(place.lastAt, timezone, this.deps.clock.now())
         : null;
+    // live-early fixup 2 (W8j-stf-sourcewords): a write GitHub's rate limit held says so and
+    // when the limit lifts, in the person's zone; a status write is a change on GitHub.
+    const limit =
+      place.kind === "waiting" && place.limit
+        ? limitClause({ ...place.limit, use: place.limit.use ?? null }, "changes", timezone)
+        : null;
     return {
-      sentence: statusPlaceSentence(place, last),
-      docsNote: docsStatusNote(place, last),
+      sentence: statusPlaceSentence(place, last, limit),
+      docsNote: docsStatusNote(place, last, limit),
       public: this.isPublic(project.id),
       issue: place.kind === "on" ? place.issue : null,
     };
+  }
+
+  /** The person's time zone now (live-early fixup 2), or undefined (the computer's own zone). */
+  private async zoneNow(): Promise<string | undefined> {
+    return (await this.deps.timeZone?.().catch(() => undefined)) ?? undefined;
   }
 
   /** Whether the repository is public (null: not known yet). */
@@ -784,7 +812,9 @@ export class StatusBoard implements StatusBoardPort {
     } catch (e) {
       logger.info("status issue not read", { projectId: project.id, error: errorMessage(e) });
       this.markReadFailed(project.id, true);
-      return { ok: false, reason: notReadReason(issueRefusalOf(e)), read: last };
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit says when it lifts.
+      const limit = githubLimitWords(e, await this.zoneNow(), "reads");
+      return { ok: false, reason: limit ?? notReadReason(issueRefusalOf(e)), read: last };
     }
   }
 
@@ -1670,8 +1700,14 @@ export class StatusBoard implements StatusBoardPort {
         await this.write(projectId, { ...want, force: true, again: true });
         return;
       } else {
-        // GitHub did not answer: the text waits; tried again later.
-        changeState("waiting");
+        // GitHub did not answer: the text waits; tried again later. live-early fixup 2
+        // (W8j-stf-sourcewords): GitHub's rate limit is kept as such, so the sentence says it.
+        const limited = refusal === "rate_limited" ? githubLimitOf(e) : null;
+        changeState("waiting", {
+          limit: limited
+            ? { liftsAt: limited.liftsAt, secondary: limited.secondary, use: limited.use }
+            : null,
+        });
         this.timer(`retry:${projectId}`, this.deps.retryMs ?? 60_000, () => this.resume(projectId));
       }
       logger.info("status issue write waits", {

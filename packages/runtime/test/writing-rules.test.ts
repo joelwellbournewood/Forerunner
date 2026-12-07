@@ -480,7 +480,8 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
     // Both MERGE_WAITS statuses merge by themselves later: "checks_pending" and "unreachable"
     // (GitHub did not answer; Forerunner tries the merge again). W15-70: each is said as what it
     // is (P7-5 said both in one line: "once its checks pass or GitHub answers").
-    expect([...MERGE_WAITS].sort()).toEqual(["checks_pending", "unreachable"]);
+    // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is a third, said as its limit.
+    expect([...MERGE_WAITS].sort()).toEqual(["checks_pending", "rate_limited", "unreachable"]);
     const lines = (checksPendingPrs: number, unansweredPrs = 0) =>
       sessionResultLines({
         outcome: {
@@ -512,6 +513,31 @@ describe("polish-words, wave 13: the words a person reads (design §5)", () => {
     );
     expect(lines(1)).not.toMatch(/GitHub answers/);
     expect(lines(0, 1)).not.toMatch(/checks pass/);
+    const limited = (limitedPrs: number) =>
+      sessionResultLines({
+        outcome: {
+          done: [{ id: "t", title: "Write the page" }],
+          failed: [],
+          needsYou: [],
+          leftOver: [],
+          waiting: [],
+          waitingForDocker: [],
+          stopReason: "queue_empty",
+          spentChfMicro: 20_000,
+        },
+        inReview: [],
+        leftOutForBudget: [],
+        sessionCapChfMicro: 1_000_000,
+        openTasks: 0,
+        limitedPrs,
+      }).join(" ");
+    expect(limited(1)).toContain(
+      "1 reviewed pull request merges once GitHub's limit lifts; Forerunner tries again.",
+    );
+    expect(limited(2)).toContain(
+      "2 reviewed pull requests merge once GitHub's limit lifts; Forerunner tries again.",
+    );
+    expect(limited(1)).not.toMatch(/GitHub answers|checks pass/);
   });
 
   it("the session result's failed line reads the run's report plain, cut at a word (L-18)", () => {

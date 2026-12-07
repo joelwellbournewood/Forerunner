@@ -1425,3 +1425,15 @@ the result dropped; a push that goes through: no hold, the last kept result name
 request; a push GitHub refuses after a stop: `failed`, no hold, the result dropped; `pushCutShort`
 on git's words); real-daemon-quit.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short" (the cut
 there is the push's git ended by a signal; GitHub's refusal after Quit is its own case).
+
+## GitHub's limit says whether it held a read or a change (live-early fixup 2, 2026-12-07)
+
+Every `provider_rate_limit` the GitHub host throws carries `details.github: true` and
+`details.use`: `"reads"` for a GET or HEAD and for a GraphQL query, `"changes"` for any other
+method and for a GraphQL mutation (`requestUse`). A 429 or 403 with `x-ratelimit-remaining: 0` is
+the primary limit with `resetAt` from `x-ratelimit-reset`, whatever its status; GraphQL's
+`RATE_LIMITED` error carries the same details. Readers word it through
+`packages/runtime/src/github-limit-words.ts` (runtime.md), so a refused close, merge or status
+write is never called a read. Case: `github.test.ts` "a limit says whether GitHub refused a read
+or a change, and a 429 with no requests left or GraphQL's RATE_LIMITED says when it lifts" (failed
+before: no `use`, and the 429 and GraphQL limits had no `resetAt`).
