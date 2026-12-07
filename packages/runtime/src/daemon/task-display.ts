@@ -122,11 +122,16 @@ export async function loadTaskDisplayContext(
   }
   for (const t of projectTasks) {
     if (t.status !== "claimed" && t.status !== "in_progress") continue;
-    const latest = await store.run.list({ task_id: t.id } as never, {
-      orderBy: [{ column: "created_at", direction: "desc" }],
-      limit: 1,
-    });
-    if (latest[0]) runs.set(t.id, latest[0]);
+    // helpers-core (HL-9): the run in flight is the specialist's, never its helper's row (written
+    // after it): before, the row said "The coder-helper is working on it." with the helper's
+    // minutes, and no minutes once the helper had ended while the coder still ran.
+    const latest = (
+      await store.run.list({ task_id: t.id } as never, {
+        orderBy: [{ column: "created_at", direction: "desc" }],
+        limit: LATEST_RUNS_READ,
+      })
+    ).find((r) => !r.parent_run_id);
+    if (latest) runs.set(t.id, latest);
     if (t.claimed_by && !agentNames.has(t.claimed_by)) {
       const agent = await store.agent.get(t.claimed_by);
       if (agent) agentNames.set(agent.id, agent.name);
@@ -253,9 +258,9 @@ export async function taskHeldWork(
   const latest = (
     await store.run.list({ task_id: task.id } as never, {
       orderBy: [{ column: "created_at", direction: "desc" }],
-      limit: 5,
+      limit: LATEST_RUNS_READ,
     })
-  ).find((r) => r.specialist !== "critic");
+  ).find((r) => isWorkRun(r));
   if (!latest) return false;
   if (
     task.status === "ready" &&
@@ -499,12 +504,29 @@ export function runOutcomeWords(outcome: string, sourceKind?: string | null): st
   }
 }
 
+/**
+ * How many of a task's newest Run rows a "latest work run" read looks through: its reviews and
+ * up to `HELPERS_PER_RUN` helper rows per run come after the run they belong to.
+ */
+const LATEST_RUNS_READ = 12;
+
 /** The critic's run rows of a task are its reviews (`specialist: "critic"`, views.runMode). */
 const REVIEW_SPECIALIST = "critic";
 
 /** A specialist's own run of the task (not the critic's review, not a sub-run). */
 function isWorkRun(r: Pick<RunRow, "specialist" | "parent_run_id">): boolean {
   return r.specialist !== REVIEW_SPECIALIST && !r.parent_run_id;
+}
+
+/**
+ * What a run of the task is in the drawer: a specialist's own run, the critic's review, or a
+ * helper one of them asked (helpers-core HL-9, ADR 0125: its row has a `parent_run_id`).
+ */
+export function runKind(
+  r: Pick<RunRow, "specialist" | "parent_run_id">,
+): "work" | "review" | "helper" {
+  if (r.parent_run_id) return "helper";
+  return r.specialist === REVIEW_SPECIALIST ? "review" : "work";
 }
 
 interface RunReport {
@@ -712,7 +734,11 @@ export async function taskDetail(
   // Why a review stopped before its verdict (C-41): who stopped its session, or the cancel.
   const stopReasons = new Map<string, { reason: string | null; passed: boolean }>();
   for (const r of runRows)
-    if (!isWorkRun(r) && STOPPED_OUTCOMES.has(r.outcome) && !stopReasons.has(r.session_id)) {
+    if (
+      runKind(r) === "review" &&
+      STOPPED_OUTCOMES.has(r.outcome) &&
+      !stopReasons.has(r.session_id)
+    ) {
       const handoff = (await store.session.get(r.session_id))?.handoff;
       // W8b-left-10: and whether its spend reached the limit, as the badge reads it.
       stopReasons.set(r.session_id, {
@@ -752,12 +778,14 @@ export async function taskDetail(
       from && to
         ? drawerRunLine(to, from, formatChf(money(r.cost_usd_micro, rateOf(r.session_id)).chfMicro))
         : null;
-    const work = isWorkRun(r);
-    const stoppedReview = !work && STOPPED_OUTCOMES.has(r.outcome);
+    // helpers-core (HL-9): a helper's row is none of the task's work runs and no review; before,
+    // the drawer named it "Review by the critic" and, stopped, "Review stopped".
+    const kind = runKind(r);
+    const stoppedReview = kind === "review" && STOPPED_OUTCOMES.has(r.outcome);
     const web = runWebSources(r.artifacts);
     return {
       id: r.id,
-      kind: work ? ("work" as const) : ("review" as const),
+      kind,
       specialist: r.specialist,
       startedAt: r.created_at,
       durationMs: r.duration_ms,

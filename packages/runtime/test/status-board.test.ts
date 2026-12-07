@@ -903,6 +903,66 @@ describe("w8-status-write, wave 8: the writer", () => {
       expect(holdsPrivateText(line), line).toBe(false);
   });
 
+  it("helpers-core (HL-9): a paused task whose run asked a helper is listed as paused; the helper's row, written after it, is not its last run", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const task = await ada.store.task.insert({
+      project_id: K,
+      title: "Add a footer to footer.html",
+      status: "in_progress",
+    });
+    ada.board.taskStarted(K, task);
+    await ada.board.settled();
+    await ada.store.task.patch(task.id, { status: "needs_human" });
+    const session = await ada.store.session.insert({
+      agent_id: (await ada.store.agent.list({}))[0]?.id as string,
+      project_id: K,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 1,
+      step_cap: 1,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "running",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+    });
+    const parent = await ada.store.run.insert({
+      task_id: task.id,
+      session_id: session.id,
+      specialist: "coder",
+      model: "m",
+      provider: "fake",
+      effort: "medium",
+      cost_usd_micro: 1000,
+      outcome: "paused",
+      artifacts: [
+        { handoff: { stopped: "The footer is in footer.html", leftToDo: ["Style the footer"] } },
+      ],
+    });
+    await clock.advance(60_000);
+    await ada.store.run.insert({
+      id: `${parent.id}-h1`,
+      task_id: task.id,
+      session_id: session.id,
+      parent_run_id: parent.id,
+      depth: parent.depth + 1,
+      specialist: "coder-helper",
+      model: "m",
+      provider: "fake",
+      effort: "low",
+      cost_usd_micro: 400,
+      outcome: "completed",
+    });
+    ada.board.taskBoundary(K);
+    await ada.board.settled();
+    const text = (await commentsOn(github, 1))[0]?.body ?? "";
+    expect(text).toContain(
+      '\nPaused\n- "Add a footer to footer.html" · done: The footer is in footer.html · left: Style the footer',
+    );
+  });
+
   it("fixup-w8-status-write: Quit clears a running task's Working on now line the session's end did not reach; after the close no event and no timer writes", async () => {
     const { clock, github, make } = await world();
     const ada = await make("ada", "dev-ada", "Ada's agent");

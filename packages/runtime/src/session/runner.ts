@@ -14,6 +14,7 @@ import {
   type JsonObject,
   monotonicId,
   type ProjectRow,
+  type RunRow,
   SESSION_TRANSITIONS,
   type SessionRow,
   type StateStore,
@@ -847,15 +848,35 @@ function blockingFindingOf(
 }
 
 /**
- * The specialist of the task's latest work run (not the critic's review), from any session:
- * who ran it last, so a hand-over in a later session still says from whom.
+ * The specialist of the task's latest work run (not the critic's review, not a helper's run),
+ * from any session: who ran it last, so a hand-over in a later session still says from whom.
+ * Exported for its records test (helpers-core HL-9).
  */
-async function lastWorkSpecialist(store: StateStore, taskId: string): Promise<string | null> {
+export async function lastWorkSpecialist(
+  store: StateStore,
+  taskId: string,
+): Promise<string | null> {
   const runs = (await store.run.forTask(taskId)).filter(
     (r) => r.specialist !== "critic" && !r.parent_run_id,
   );
   runs.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   return runs.at(-1)?.specialist ?? null;
+}
+
+/**
+ * The task's earlier work runs that stopped with work kept (`KEPT_WORK_OUTCOMES`), newest first:
+ * not the critic's reviews, not a helper's run (helpers-core HL-9), not the run `runId` itself.
+ */
+export function earlierKeptRuns(runs: readonly RunRow[], runId: string | undefined): RunRow[] {
+  return runs
+    .filter(
+      (r) =>
+        r.specialist !== "critic" &&
+        !r.parent_run_id &&
+        r.id !== runId &&
+        KEPT_WORK_OUTCOMES.includes(r.outcome),
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 
 /** One step of a task's run, as the executor reports it to the runner (`onStep`). */
@@ -6217,15 +6238,7 @@ export class SessionRunner {
       // Before (the review of d1109-oversize-pause), only `paused` counted, so a hard stop at the
       // project's budget that got no further was never one, and its card went on by itself at
       // each raise.
-      const earlier = (await store.run.forTask(task.id))
-        .filter(
-          (r) =>
-            r.specialist !== "critic" &&
-            !r.parent_run_id &&
-            r.id !== result.runId &&
-            KEPT_WORK_OUTCOMES.includes(r.outcome),
-        )
-        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+      const earlier = earlierKeptRuns(await store.run.forTask(task.id), result.runId);
       const last = earlier.find((r) => keptOf(r.artifacts));
       const lastKept = last ? keptOf(last.artifacts) : null;
       // C2-left-3: what the run said (its report and handoff) counts too.

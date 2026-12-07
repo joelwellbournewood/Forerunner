@@ -8,7 +8,11 @@ import { currentChfRate, eventView, sessionView } from "../views.ts";
 
 async function currentTaskOf(ctx: RouteContext, s: SessionRow) {
   if (s.status !== "running" && s.status !== "paused") return null;
-  const [run] = await ctx.store.run.forSession(s.id, { orderBy: "created_at desc", limit: 1 });
+  // helpers-core (HL-9): the session's latest run of its own, never a helper's row (written
+  // after the run that asked it): before, the phone named "coder-helper" as who works on it.
+  const run = (
+    await ctx.store.run.forSession(s.id, { orderBy: "created_at desc", limit: 12 })
+  ).find((r) => !r.parent_run_id);
   if (!run?.task_id) return null;
   const task = await ctx.store.task.get(run.task_id);
   return task ? { id: task.id, title: task.title, specialist: run.specialist } : null;

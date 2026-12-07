@@ -361,6 +361,8 @@ export function fakeTaskDetail(
     switchLine?: string;
     /** Why a review stopped before its verdict, as the daemon words it (`reviewStopWords`). */
     stoppedBecause?: string;
+    /** helpers-core (HL-9): the run that asked this helper; its row is the helper's. */
+    parentRunId?: string;
   }[],
   /** What the review ran and tried (ADR 0104), when a test seeded it. */
   evidence?: TaskReviewEvidence,
@@ -384,30 +386,35 @@ export function fakeTaskDetail(
         (v) => v.dependsOn.includes(task.id) && v.status !== "done" && v.status !== "cancelled",
       )
       .map((v) => ({ taskId: v.id, title: v.title })),
-    // As the daemon: the critic's runs are the reviews, with no report or files of their own.
+    // As the daemon: the critic's runs are the reviews, with no report or files of their own;
+    // a helper's run (HL-9) reports to the run that asked it, never here, and changes no file.
     runs: mine.map((r) => {
-      const review = r.specialist === "critic";
+      const helper = !!r.parentRunId;
+      const review = !helper && r.specialist === "critic";
       // As the daemon (C-41): a review stopped from outside says so and who stopped it.
       const stoppedReview = review && (r.outcome === "killed" || r.outcome === "stopped");
       return {
         id: r.id,
-        kind: review ? ("review" as const) : ("work" as const),
+        kind: helper ? ("helper" as const) : review ? ("review" as const) : ("work" as const),
         specialist: r.specialist,
         startedAt: r.createdAt,
         durationMs: r.durationMs,
         cost: r.cost,
         outcome: stoppedReview
           ? "Review stopped"
-          : r.outcome === "success"
+          : r.outcome === "success" || (helper && r.outcome === "completed")
             ? "Finished"
-            : r.outcome,
+            : // As the daemon's `runOutcomeWords`: a stopped helper is stopped, never a review.
+              helper && (r.outcome === "killed" || r.outcome === "stopped")
+              ? "Stopped"
+              : r.outcome,
         report: stoppedReview
           ? `The review stopped before the critic decided: ${r.stoppedBecause ?? "it was stopped"}.`
-          : review
+          : review || helper
             ? null
             : (r.report ?? "Wrote the page and checked it loads."),
-        ...(r.fullReport && !review ? { fullReport: r.fullReport } : {}),
-        files: review ? [] : (r.files ?? ["index.html"]),
+        ...(r.fullReport && !review && !helper ? { fullReport: r.fullReport } : {}),
+        files: review || helper ? [] : (r.files ?? ["index.html"]),
         ...(r.sessionId ? { sessionId: r.sessionId } : {}),
         ...(r.webSources?.length ? { webSources: r.webSources } : {}),
         ...(r.switchLine ? { switchLine: r.switchLine } : {}),

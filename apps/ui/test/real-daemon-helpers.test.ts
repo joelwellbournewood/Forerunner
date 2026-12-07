@@ -203,6 +203,24 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     expect(ended).toHaveLength(1);
     expect(ended[0]?.cost.usdMicro).toBe(0);
     expect(runs.filter((r) => r.parent_run_id !== null)).toHaveLength(1);
+    // HL-9: the drawer names the helper's run as the coder's helper, finished, with what it
+    // spent, and pairs the coder's report with the coder's run, never with the helper's.
+    const drawer = await client.task(created.id);
+    const shown = drawer.runs.find((r) => r.id === helper.id);
+    expect(shown).toMatchObject({
+      kind: "helper",
+      specialist: "coder-helper",
+      outcome: "Finished",
+      report: null,
+      files: [],
+    });
+    expect(shown?.cost.usdMicro).toBe(helper.cost_usd_micro);
+    const own = drawer.runs.find((r) => r.id === parent.id);
+    expect(own?.kind).toBe("work");
+    expect(own?.report).not.toBeNull();
+    expect(drawer.runs.filter((r) => r.kind === "review").map((r) => r.specialist)).toEqual(
+      drawer.runs.filter((r) => r.specialist === "critic").map((r) => r.specialist),
+    );
 
     // The helper's write by the project folder's absolute path was refused, and said to it.
     const toldHelper = helperResults(w.specialistCalls);
@@ -309,7 +327,15 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     expect(ended).toHaveLength(1);
     expect(ended[0]?.cost.usdMicro).toBe(0);
     // The task is back to ready, its figure holds both runs.
-    const { task } = await client.task(created.id);
+    const { task, runs: shownRuns } = await client.task(created.id);
+    // HL-9: the drawer says the coder's run and its helper's were stopped; before, the helper's
+    // read "Review by the critic", "Review stopped", with a reason about the review.
+    expect(
+      shownRuns.map((r) => [r.kind, r.specialist, r.outcome, r.report, r.cost.usdMicro]),
+    ).toEqual([
+      ["helper", "coder-helper", "Stopped", null, helper?.cost_usd_micro],
+      ["work", "coder", "Stopped", expect.anything(), parent?.cost_usd_micro],
+    ]);
     expect(task.status).toBe("ready");
     expect(task.actual.usdMicro).toBe(
       (parent?.cost_usd_micro ?? 0) + (helper?.cost_usd_micro ?? 0),

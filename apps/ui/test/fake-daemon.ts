@@ -817,6 +817,11 @@ export interface FakeDaemonState {
     stoppedBecause?: string;
     /** C5-left-1, CS-6: a run the policy moved to another credential (the daemon's words). */
     switchLine?: string;
+    /**
+     * helpers-core (HL-9): the run that asked this helper. As the daemon, `GET /tasks/:id` names
+     * it a `helper` run (never the critic's review) with no report or files of its own.
+     */
+    parentRunId?: string;
   })[];
   /**
    * What the critic's last review of a task ran and tried (ADR 0104), by task id; a done task

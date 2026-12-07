@@ -685,9 +685,12 @@ export const TaskDetailView = z.object({
       id: z.string(),
       /**
        * `work`: a specialist's run, with its report and files; `review`: the critic's review of
-       * the work (its verdict is in `review`), which carries no report or files of its own.
+       * the work (its verdict is in `review`), which carries no report or files of its own;
+       * `helper` (helpers-core HL-9, ADR 0125): a helper one of the task's runs asked, its
+       * `specialist` the asker's with `-helper`, which reports to that run, not here, and changes
+       * no file of the project.
        */
-      kind: z.enum(["work", "review"]),
+      kind: z.enum(["work", "review", "helper"]),
       specialist: z.string(),
       startedAt: z.string(),
       durationMs: z.number().int().nullable(),
