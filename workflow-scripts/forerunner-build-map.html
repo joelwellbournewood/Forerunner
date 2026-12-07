@@ -158,12 +158,12 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
 <div class="wrap">
 <header>
   <h1>What is left on Forerunner</h1>
-  <p class="lede"><b>Steps 1 and 2 are done and step 3 is running; eight steps are left.</b> My part, up to step 7, should be done about 17–19 December if my weekly allowance lasts (it moved from 14–15 December: step 5 is bigger than I estimated). Then you install the new version and walk your checklist. Fixing what it finds, and the phone app, follow in the week of 20 December, or the week of 27 December if the allowance runs out first. If the work runs longer, it moves into the next week, and the later steps move with it.</p>
-  <p class="stamp">Updated Monday 7 December 2026, 13:50 UTC. All times are UTC.</p>
+  <p class="lede"><b>Steps 1 to 3 are done and step 4 is running; seven steps are left.</b> My part, up to step 7, should be done about 17–19 December if my weekly allowance lasts (it moved from 14–15 December: step 5 is bigger than I estimated). Then you install the new version and walk your checklist. Fixing what it finds, and the phone app, follow in the week of 20 December, or the week of 27 December if the allowance runs out first. If the work runs longer, it moves into the next week, and the later steps move with it.</p>
+  <p class="stamp">Updated Monday 7 December 2026, 19:40 UTC. All times are UTC.</p>
   <div class="figs" role="list">
-    <div class="fig" role="listitem"><div class="n">Step 3 <small>of 10</small></div><div class="l">running now: the helpers' safe core</div></div>
-    <div class="fig" role="listitem"><div class="n">178</div><div class="l">items to fix in steps 3 to 5; 38 of them are <a href="#mustfix">must-fix</a></div></div>
-    <div class="fig" role="listitem"><div class="n">100–130 <small>h</small></div><div class="l">of work left by my estimate (it was 85–105 h; step 5 grew), plus fixing what your checklist finds</div></div>
+    <div class="fig" role="listitem"><div class="n">Step 4 <small>of 10</small></div><div class="l">running now: helpers you can see and switch off</div></div>
+    <div class="fig" role="listitem"><div class="n">179</div><div class="l">items to fix in steps 4 and 5; 36 of them are <a href="#mustfix">must-fix</a></div></div>
+    <div class="fig" role="listitem"><div class="n">90–120 <small>h</small></div><div class="l">of work left by my estimate (step 3 is done; step 5 grew earlier), plus fixing what your checklist finds</div></div>
     <div class="fig" role="listitem"><div class="n">USD 1.38</div><div class="l">of the USD 100 for real-model checks spent so far</div>
       <div class="meter" aria-label="USD 1.38 of 100 spent"><i style="width:1.4%;background:var(--ink)"></i></div></div>
     <div class="fig" role="listitem"><div class="n">17%</div><div class="l">of my weekly Claude allowance at the last reading (6 Dec, 16:20); probably 40–50% now. I stop at 92%</div>
@@ -216,28 +216,26 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       </div>
     </li>
 
-    <li class="now">
+    <li class="donepart">
       <div class="mk"><span></span></div>
       <div class="bd">
-        <h3><span class="num">3</span>Helpers: the safe core</h3>
-        <p class="what">A specialist can hand one small job at a time to a cheaper helper that reads, researches, checks or drafts in its own separate copy, inside the task's budget. A helper can never change your project, push, merge or comment on GitHub. Helpers stay off until step 4 is done.</p>
-        <p class="meta"><span class="tag t-now">Now</span><span><b>12</b> items</span><span><b>9</b> must-fix</span><span>about <b>8–10 h</b></span><span class="tag t-you">You: helper spending, or the default stands</span></p>
-        <details><summary>Examples</summary><ul>
-          <li>A helper may read the project, write only in its own copy, and start nothing.</li>
-          <li>Its spending counts inside its specialist's budget; no helper starts when the session or the month is nearly used up.</li>
-          <li>Its checks run in its own copy, and its commands only in a closed-off container.</li>
-          <li>What a helper hands back is treated as outside text, so an instruction hidden in it cannot steer the specialist.</li>
-          <li>The cost estimate before Start counts helpers, and the cloud runner keeps the same rules.</li>
+        <h3><span class="num">3</span>Helpers, the safe core: done</h3>
+        <p class="what muted">Merged 7 December at 19:21. A specialist can hand one small job at a time to a cheaper helper that works in its own sealed copy, inside the task's budget, and can never change your project, push, merge or comment on GitHub. Helpers stay off for everyone until step 4 is done. Every test suite passed on the merged version. GitHub's automatic checks had not started yet: GitHub Actions had an outage from 19:29, and I read them when it is back.</p>
+        <details><summary>What was in it</summary><ul>
+          <li>A helper may read the project, write only in its own copy, and start nothing; its commands run only in a closed-off container.</li>
+          <li>Its spending counts inside its specialist's budget. Your default stood: at most a quarter of what the run has left, at most four helpers per run, on a cheaper model.</li>
+          <li>The first review found two tests missing: a helper's commands in a real container, and the coder's tool server on a Claude subscription. Both were added; an independent check then showed each test fails when the guard it covers is removed, and ran the container test for real.</li>
+          <li>Moved to step 4 as must-fix: a stopped helper is shown as "Helper finished."; a row says CHF 0.01 where the summary says CHF 0.02; a failed helper call shows no reason; a late cost is not added to the helper's line; two raw names show ('coder-helper', '(not held)'); and two security tests the check found missing.</li>
         </ul></details>
       </div>
     </li>
 
-    <li>
+    <li class="now">
       <div class="mk"><span></span></div>
       <div class="bd">
         <h3><span class="num">4</span>Helpers you can see and switch off</h3>
         <p class="what">Every helper shows in the session log, the task's record and the Performance page, with what it cost and whether its work was used. You can switch helpers off for each specialist in Settings. Only after this step can helpers be switched on.</p>
-        <p class="meta"><span><b>10</b> items</span><span><b>0</b> must-fix</span><span>about <b>8–10 h</b></span><span class="tag t-you">You: which specialists get helpers, or the default stands</span></p>
+        <p class="meta"><span class="tag t-now">Now</span><span><b>10</b> items, plus <b>13</b> from step 3</span><span><b>7</b> must-fix</span><span>about <b>10–12 h</b></span><span class="tag t-you">You: which specialists get helpers, or the default stands</span></p>
         <details><summary>Examples</summary><ul>
           <li>Log lines such as "The coder asked a helper (Haiku) to draft unit tests", with what it cost.</li>
           <li>A "Helpers: On / Off" switch for each specialist in Settings, Models.</li>
@@ -357,14 +355,14 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
 <aside class="side">
   <div class="box b-now">
     <h3>Running now</h3>
-    <p>Step 3, started 13:00. One agent builds the helpers' safe core in its own copy and tests it; then a second agent checks it independently on the test bench; any fix-ups follow, then the merge. Step 2 merged at 12:56, with every test suite passing; GitHub's checks on Windows and Linux run now. The step-5 bundle plan and the check of the GitHub and cloud speed-up idea are done; my recommendation is in chat, and three new questions are in <a href="#decisions">Your decisions</a>. The bundle plan had gaps (7 items missing, some rules split across bundles that would collide); I fix it after step 4 merges, before step 5 starts.</p>
+    <p>Step 4 started 19:32 UTC. One agent builds it in its own copy and tests it; a second agent checks it on the test bench; fix-ups follow, then the merge. Step 3 merged at 19:21 with every test suite passing; GitHub Actions has an outage, so its automatic checks run when GitHub is back. The step-5 bundle plan and the check of the GitHub and cloud speed-up idea are done; my recommendation is in chat, and three new questions are in <a href="#decisions">Your decisions</a>. The bundle plan had gaps (7 items missing, some rules split across bundles that would collide); I fix it after step 4 merges, before step 5 starts.</p>
   </div>
   <div class="box b-you">
     <h3>Waiting on you</h3>
     <ul>
       <li><b>Now, if you can:</b> your current weekly Claude usage (I cannot read it from here), and whether your GitHub account is on the Free or the Pro plan.</li>
       <li><b>By Sunday 13 December:</b> may I narrow step 5? It starts about 14 December. Without an answer, all 156 items stay in.</li>
-      <li><b>Defaults that apply</b>, unless you say otherwise: helper spending (step 3, now), which specialists get helpers (step 4, about 8 Dec). Folder names kept the default in step 2: id names on disk, shown by project name.</li>
+      <li><b>Defaults that apply</b>, unless you say otherwise: which specialists get helpers (step 4, now). Helper spending kept the default in step 3. Folder names kept the default in step 2: id names on disk, shown by project name.</li>
       <li><b>Before about 16 December, optional:</b> a second GitHub account; your Claude login for the subscription check.</li>
       <li><b>About 19–21 December:</b> install the new version and walk six steps on Linux and on Windows (one needs Docker Desktop).</li>
       <li><b>Week of 20 December:</b> a check on your phone.</li>
@@ -408,7 +406,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <tr><td><b>May I add a step to the gitleaks secret scan so it also scans commits that arrive through a merge?</b> Today GitHub's gitleaks scan skips them, so no merged fix since 1 Dec has had that scan. The secret scan in my own checks still runs at every stage. The new step only adds a scan; it removes nothing.</td><td>Sun 13 Dec</td><td>Gitleaks stays exactly as it is, as you said.</td></tr>
       <tr><td>Cloud sessions working side by side: may I try one in a small trial, and use more only if it passes?</td><td>Sun 13 Dec</td><td>No cloud sessions. They are unproven here, and they would use the weekly allowance faster without finishing more items a week.</td></tr>
       <tr><td>Should new project folders get readable names instead of an internal id?</td><td>Step 2, about 7 Dec</td><td>Folders keep their id names on disk; the app shows each folder by its project's name either way.</td></tr>
-      <tr><td>How much may one helper spend?</td><td>Step 3, about 7–8 Dec</td><td>At most a quarter of what its specialist's run has left of the task budget, at most four helpers per run, on a cheaper model.</td></tr>
+      <tr><td>How much may one helper spend?</td><td>Default kept in step 3 (7 Dec)</td><td>At most a quarter of what its specialist's run has left of the task budget, at most four helpers per run, on a cheaper model.</td></tr>
       <tr><td>Which specialists get helpers?</td><td>Step 4, about 8 Dec</td><td>The coder and the researcher are measured in step 6 and keep helpers only if that shows they help. The other eight get helpers within the same limits, watched on the Performance page's Helpers row; if that row is not built, they stay off until measured.</td></tr>
       <tr><td>Can you give a second GitHub account for the live two-person check (a token for forerunner-sandbox with Contents, Pull requests and Issues read and write)?</td><td>Step 6, about 16–17 Dec</td><td>Both people use your account, so another person's access and the take-over rules (who may take over a repository after 14 days) cannot be checked.</td></tr>
       <tr><td>Can you sign in with your Claude subscription for the final check?</td><td>Step 6, about 16–17 Dec</td><td>The subscription path is not checked, and the report says so. It last ran on the real model on 20 Oct.</td></tr>
@@ -478,7 +476,7 @@ tr.grp th{padding-top:18px;font-size:15px;color:var(--ink);border-bottom:1px sol
       <tr><td>Install on Windows and Linux</td><td><span class="st s-mostly">Mostly</span></td><td>Installers build and install on both; on Windows the installed app's own window is driven through a first project. Linux gets an install check only. You have not installed this version yet.</td><td>Steps 1, 6 and 8</td></tr>
       <tr><td>Use a Claude subscription instead of an API key</td><td><span class="st s-unchk">Not checked</span></td><td>Not run on the real model since 20 Oct; fixes since were tested with stand-ins only.</td><td>Step 6 with your login, or step 8</td></tr>
       <tr><td>The phone app</td><td><span class="st s-unchk">Not reviewed yet</span></td><td>It exists and parts were brought in line with the desktop along the way (latest 4 Dec); its own review is step 10.</td><td>Steps 5 and 10</td></tr>
-      <tr><td>Helpers</td><td><span class="st s-notyet">Not built yet</span></td><td>Built in steps 3 and 4; off for everyone until step 4 is done. Who gets them is under Your decisions.</td><td>Steps 3, 4 and 6</td></tr>
+      <tr><td>Helpers</td><td><span class="st s-partly">Partly</span></td><td>The safe core is built (step 3); what you see and the switches come in step 4. Off for everyone until step 4 is done. Who gets them is under Your decisions.</td><td>Steps 3, 4 and 6</td></tr>
     </tbody>
   </table></div>
   </details>

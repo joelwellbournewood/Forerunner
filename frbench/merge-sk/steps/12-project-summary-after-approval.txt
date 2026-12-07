@@ -12,9 +12,10 @@ Quote page · the tester works on "Check that index.html, styles.css and…"
 just started
 Stop ▾
 Quote page
-Picks the next task (2 of 2 done)
+Done: all 2 tasks.
+Open your files
 Create a repository
-Open running session
+Start session
 
 A page that shows a random quote each time it is opened
 
@@ -28,12 +29,19 @@ Quote page · the tester works on "Check that index.html, styles.css and…"
 just started
 Stop ▾
 Last result
+Read aloud
 
-Running now: Open the session
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+Nothing left. CHF 0.04.
+
+just now · Open the session · All 2 sessions
 
 Your files
-/tmp/frbench/merge-sk/home/data/projects/01a25092-e76a-7114-a78e-b5a9fd3b64d6/workspace
+/tmp/frbench/merge-sk/home/data/projects/01a251f3-691e-707e-871f-47910453b257/workspace
 Copy path
+
+Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md
+
 See every file
 Research reads: any public website · Change
 Decisions
