@@ -1059,6 +1059,12 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
         `${q[0]}, ${q[1]}, ${q[2]} and 1 more: their pull requests wait for GitHub's limit to lift.`,
       );
       expect(last).not.toMatch(/did not open|opens? at your next Start|Nothing left/);
+      // The Sessions row of that Start: what waits, in one sentence of at most 100 characters.
+      const gistOf = async () =>
+        (await client.projectSessions(project.id)).rows.find((r) => r.id === id)?.gist ?? "";
+      let gist = await gistOf();
+      expect(gist).toMatch(/: their pull requests wait for GitHub's limit to lift\.$/);
+      expect(gist).toContain("one.txt");
 
       // 2. One task's kept work goes (its hold file removed by hand). The other three still wait:
       // two named and the one not named, so the count stays four in all.
@@ -1081,6 +1087,11 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
       expect(last.split("\n")[0], last).toBe(
         `${q[1]}, ${q[2]} and 1 more: their pull requests wait for GitHub's limit to lift. ${GONE_ONE}`,
       );
+      // fixup 5, the sweep: the Sessions row names only the three that still wait (before: all
+      // four, one of them gone).
+      gist = await gistOf();
+      expect(gist).toMatch(/: their pull requests wait for GitHub's limit to lift\.$/);
+      expect(gist).not.toContain("one.txt");
 
       // 3. All four go: nothing waits any more, and nothing promises their pull requests.
       for (const t of kept.slice(1)) rmSync(join(rt.dirs.worktrees, t.id, ".git", PUSH_HELD_FILE));
@@ -1097,6 +1108,11 @@ describe("live-early fixup 5: one GitHub limit holds four kept pull requests (W8
           expect(text.split("\n")[0], text).toBe(GONE_ALL);
           expect(text).not.toMatch(/limit|opens? at your next Start|of {1,2}and|"" and/);
         }
+        // fixup 5, the sweep: the Sessions row says their kept work is gone, as their rows do
+        // (before: "...: their pull requests wait for GitHub's limit to lift.").
+        const gistNow = await gistOf();
+        expect(gistNow).toMatch(/: their kept work is gone\.$/);
+        expect(gistNow).not.toMatch(/wait|limit/);
       };
       await expectAllGone();
       // The daemon starts again on the same home: the stored result reads the same.

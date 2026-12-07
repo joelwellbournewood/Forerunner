@@ -14984,6 +14984,15 @@ wait with the named ones that wait. The "One other task" form is gone, since no 
 with no names. `didListOf` reads a Did line that ends "and N more", so right after 'Did 4 tasks: "A",
 "B", "C" and 1 more.' the gone line is the grouped detail ("Their work kept here for GitHub ...").
 
+The sweep also found the Sessions row (daemon/session-list.ts `sessionGist`, also the chat's recall
+of a session through `sessionRowView`): a Start that only met GitHub says from its stored record
+which pull requests it left waiting (`prsWaiting`), and it kept saying '"A" and 3 more: their pull
+requests wait for GitHub's limit to lift.' after their kept work was gone. `prsWaitingNow` now reads
+each of those tasks when the row is shown: one whose kept work is gone (its reason
+`PR_KEPT_GONE_REASON`, as the sweeps write it) moves to `prsGone`, the rest stay as the Start
+recorded them. The gist names only the ones that still wait, and when none does it says what their
+rows say: '"A": its kept work is gone.' or '"A" and "B": their kept work is gone.'
+
 Cases: 'live-early fixup 5: one GitHub limit holds four kept pull requests' in
 `apps/ui/test/real-daemon-github-limit.test.ts` (four tasks kept while GitHub did not answer, then
 the stand-in's secondary limit on every open; the Overview's Last result beside Next, then one hold
@@ -14995,4 +15004,8 @@ stored limit sentence of three names and 'N more' read now ...' in
 `apps/ui/test/real-daemon-github-waits.test.ts` (four tasks kept while GitHub did not answer, all
 four hold files removed; the session page and the Overview's Last result; failed before with "One
 other task: its pull request opens at your next Start once GitHub answers.") and 'four named as
-three and 1 more: all three named gone, ...' in `packages/runtime/test/kept-there.test.ts`.
+three and 1 more: all three named gone, ...' in `packages/runtime/test/kept-there.test.ts`. For the
+Sessions row: the limit case above reads the row of the Start the limit held after one hold file
+and after all four are gone (failed before with the gone task still named as waiting), and 'live-early
+fixup 5: a Sessions row never says a gone task's pull request waits' in
+`packages/runtime/test/session-list.test.ts`.

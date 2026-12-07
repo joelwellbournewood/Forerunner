@@ -1,6 +1,7 @@
 import { formatChf } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
+import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { elsewhereOf, goneComputerStatus, isIntakeSession, namesOf } from "../session/recovery.ts";
 import {
@@ -124,7 +125,37 @@ export interface SessionRecord {
   prsOpened?: NamedTask[];
   /** live-early fixup 3: `limit` when GitHub's rate limit refused it (`pullRequestsWaiting`). */
   prsWaiting?: (NamedTask & { limit?: string })[];
+  /**
+   * live-early fixup 5, the sweep (W8j-stf-sourcewords): of `prsWaiting`, the tasks whose kept
+   * work is gone from this computer now (`PR_KEPT_GONE_REASON`, `prsWaitingNow`); they no longer
+   * wait, so `sessionGist` never says they do.
+   */
+  prsGone?: NamedTask[];
   githubWaits?: NamedTask[];
+}
+
+/**
+ * live-early fixup 5, the sweep (W8j-stf-sourcewords): a record's waiting pull requests as their
+ * tasks read now: a task whose kept work is gone (its row's reason `PR_KEPT_GONE_REASON`, as the
+ * sweeps write it) moves to `prsGone`; any other stays as the Start recorded it. Before, the
+ * Sessions row (and the chat's recall of it) kept saying their pull requests wait for GitHub, or
+ * for its limit, once the work was gone.
+ */
+export async function prsWaitingNow(
+  store: StateStore,
+  record: SessionRecord,
+): Promise<SessionRecord> {
+  const waiting = record.prsWaiting ?? [];
+  if (!waiting.length) return record;
+  const still: typeof waiting = [];
+  const gone: NamedTask[] = [];
+  for (const t of waiting) {
+    const row = await store.task.get(t.id).catch(() => undefined);
+    if (row?.reason === PR_KEPT_GONE_REASON) gone.push({ id: t.id, title: t.title });
+    else still.push(t);
+  }
+  if (!gone.length) return record;
+  return { ...record, prsWaiting: still, prsGone: gone };
 }
 
 /** The named outcome a session row keeps (`handoff.outcome`), or null for an older row. */
@@ -298,6 +329,12 @@ export function sessionGist(r: SessionRecord): string {
         : limited
           ? `${names}: their pull requests wait for GitHub's limit to lift.`
           : `${names}: their pull requests wait for GitHub.`,
+    );
+  // live-early fixup 5, the sweep: every one's kept work is gone now, as its row says.
+  const gone = r.prsGone ?? [];
+  if (gone.length)
+    return fitted(titles(gone), (names) =>
+      gone.length === 1 ? `${names}: its kept work is gone.` : `${names}: their kept work is gone.`,
     );
   const cannot = r.githubWaits ?? [];
   if (cannot.length)
@@ -741,7 +778,7 @@ export async function sessionRowView(
     ? await workingWords(store, row, ctx.tasks, ctx.here)
     : planning
       ? planningGist(await planningFactsOf(store, row))
-      : sessionGist(record as SessionRecord);
+      : sessionGist(await prsWaitingNow(store, record as SessionRecord));
   const waits =
     !working && !planning && ctx.blockedNow ? await ctx.blockedNow(row.handoff) : undefined;
   return {
