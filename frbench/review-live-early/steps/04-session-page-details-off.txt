@@ -1,0 +1,65 @@
+Forerunner
+Quotes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quotes · session at 02:28
+Done
+Jo's agent
+Open the project
+All sessions
+Steps
+63
+Spent of this session's budget
+CHF 0.58 of CHF 5.00 (12%)
+Tasks in this session
+"Build the random quote page in index.html, styles.css and script.js"
+Done
+CHF 0.31
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.27
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together". Nothing left. CHF 0.58.
+
+Read aloud
+Details
+Follow
+02:28
+You started the session with a budget of CHF 5.00.
+02:28
+The coder started "Build the random quote page in index.html, styles.css and…" (about CHF 0.13).
+02:28
+Changed index.html, script.js and styles.css.
+02:28
+The coder finished "Build the random quote page in index.html, styles.css and…" (CHF 0.06).
+CHF 0.06
+02:28
+The critic sent "Build the random quote page in index.html, styles.css and…" back: The change does not meet the first acceptance criterion as written. Trying again.
+CHF 0.08
+02:28
+The coder tried "Build the random quote page in index.html, styles.css and…" again (CHF 0.08).
+CHF 0.08
+02:28
+The critic accepted "Build the random quote page in index.html, styles.css and…".
+CHF 0.08
+02:28
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+02:28
+The tester could not do "Check that index.html, styles.css and script.js work…": "The work needs something I do not have here, so I stopped without changing any file". Trying again.
+CHF 0.11
+02:28
+Changed checks/check-that-index-html-styles-css-and-scr.md.
+02:28
+The tester tried "Check that index.html, styles.css and script.js work…" again (CHF 0.08).
+CHF 0.08
+02:28
+The critic accepted "Check that index.html, styles.css and script.js work…".
+CHF 0.08
+02:28
+Session over: 2 done. CHF 0.58.

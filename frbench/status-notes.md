@@ -1630,3 +1630,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Review prompt edited: by fix rule 1, the fixer's new_problems 1-4 (recheckInbox pause/stop from any sender; github.ts 403 secondary limit -> tool_not_allowed for other readers; Details double-counts the review cost; project-facts day from updated_at) are blocking if reproduced.
 - Resumed with resumeFromRunId wf_9bd40464-0ea at 02:17: new task w58mtavk5. Fix came from cache; review:live-early started (agent a3a3f11ade6599763, worktree wf_9bd40464-0ea-2).
 - To route after the run: not_done words W8j-lce-docdrift-words, -captask-answer, -folder-id, -plan-answer, and the model-path backstop for fornowpause/agentswork (minor) -> sk-carried-rest. Real-model re-runs stay with F.
+
+## 02:47 UTC, 7 Dec: check-in 171
+- review:live-early (w58mtavk5, agent a3a3f11ade6599763, worktree wf_9bd40464-0ea-2) running since 02:17; UI suite under heavy.lock since 02:41. fix/live-early unchanged at 2582df61.
+- No owner-facing change. Usage: no new reading since 17% at 16:20.

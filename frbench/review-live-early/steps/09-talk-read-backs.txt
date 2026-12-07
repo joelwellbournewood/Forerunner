@@ -1,0 +1,42 @@
+Forerunner
+Quotes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quotes
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A random quote page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+let's not do the deploy notes for now
+
+Pause "Write the deploy notes"? No session runs it until you press Resume. (you said no)
+
+no
+Cancelled; nothing was changed.
+ok, get the agents working on this
+
+Start a session on Quotes (up to CHF 5.00)? (you said no)
+
+no
+Cancelled; nothing was changed.
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

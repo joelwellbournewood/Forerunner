@@ -1,0 +1,47 @@
+Forerunner
+Quotes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quotes
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A random quote page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Nothing was left to run.
+
+6 min ago · Open the session · All 3 sessions
+
+Next
+"Write the deploy notes": Ready
+Your files
+/tmp/frbench/review-live-early/home/data/projects/01a24e54-cb77-71b7-9a02-8e6d7b93bf20/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quotes: Approved. (Jo, 7 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+No matching command.

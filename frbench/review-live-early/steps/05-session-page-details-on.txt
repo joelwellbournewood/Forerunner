@@ -1,0 +1,187 @@
+Forerunner
+Quotes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quotes · session at 02:28
+Done
+Jo's agent
+Open the project
+All sessions
+Steps
+63
+Spent of this session's budget
+CHF 0.58 of CHF 5.00 (12%)
+Tasks in this session
+"Build the random quote page in index.html, styles.css and script.js"
+Done
+CHF 0.31
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.27
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together". Nothing left. CHF 0.58.
+
+Read aloud
+Show:
+Updates (70)
+Details
+Show the raw events
+Follow
+02:28
+You started the session with a budget of CHF 5.00.
+02:28
+Reading the project's skills.
+02:28
+Read the project's skills: none is on.
+02:28
+Memory: 0 lessons, 0 of 1500 tokens.
+02:28
+State brief ready: 0 unread, 1 ready task.
+02:28
+No other agent works on this project right now.
+02:28
+Plan: the first session you approved with the project plan, in its order.
+02:28
+It promised 2 tasks, about CHF 0.26.
+02:28
+Gave 1 note to "Build the random quote page in index.html, styles.css and script.js".
+02:28
+The coder started "Build the random quote page in index.html, styles.css and…" (about CHF 0.13).
+02:28
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+02:28
+looked at the folder
+02:28
+wrote index.html
+02:28
+wrote styles.css
+02:28
+wrote script.js
+02:28
+ran node --check script.js: ok
+02:28
+Changed index.html, script.js and styles.css.
+02:28
+The coder finished "Build the random quote page in index.html, styles.css and…" (CHF 0.06).
+CHF 0.06
+02:28
+The critic started a light review (attempt 1).
+02:28
+Critic review of the work (a light review): sent back for changes, grade 35, 2 findings, CHF 0.08.
+CHF 0.08
+02:28
+The critic sent "Build the random quote page in index.html, styles.css and…" back: The change does not meet the first acceptance criterion as written. Trying again.
+CHF 0.08
+02:28
+Continuing with "Build the random quote page in index.html, styles.css and script.js".
+02:28
+Read a request message from Critic.
+02:28
+Gave 1 note to "Build the random quote page in index.html, styles.css and script.js".
+02:28
+The coder started "Build the random quote page in index.html, styles.css and…" (about CHF 0.13).
+02:28
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+02:28
+looked at the folder
+02:28
+read index.html
+02:28
+read styles.css
+02:28
+read script.js
+02:28
+wrote index.html
+02:28
+wrote styles.css
+02:28
+wrote script.js
+02:28
+ran node --check script.js: ok
+02:28
+The coder tried "Build the random quote page in index.html, styles.css and…" again (CHF 0.08).
+CHF 0.08
+02:28
+The critic started a light review (attempt 2).
+02:28
+Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.08.
+CHF 0.08
+02:28
+The critic accepted "Build the random quote page in index.html, styles.css and…".
+CHF 0.08
+02:28
+Continuing with "Check that index.html, styles.css and script.js work together".
+02:28
+Gave 1 note to "Check that index.html, styles.css and script.js work together".
+02:28
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+02:28
+This run may spend CHF 1.60: before a step that could take it past CHF 1.28 it is told to wrap up, keeping a reserve of CHF 0.32 to finish.
+02:28
+looked at the folder
+02:28
+The tester could not do "Check that index.html, styles.css and script.js work…": "The work needs something I do not have here, so I stopped without changing any file".
+CHF 0.03
+02:28
+The critic started a light review (attempt 1).
+02:28
+Critic review of the work (a light review): sent back for changes, grade 35, 3 findings, CHF 0.08.
+CHF 0.08
+02:28
+The tester could not do "Check that index.html, styles.css and script.js work…": "The work needs something I do not have here, so I stopped without changing any file". Trying again.
+CHF 0.08
+02:28
+Continuing with "Check that index.html, styles.css and script.js work together".
+02:28
+Read a request message from Critic.
+02:28
+Gave 1 note to "Check that index.html, styles.css and script.js work together".
+02:28
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+02:28
+This run may spend CHF 1.60: before a step that could take it past CHF 1.28 it is told to wrap up, keeping a reserve of CHF 0.32 to finish.
+02:28
+looked at the folder
+02:28
+read index.html
+02:28
+read styles.css
+02:28
+read script.js
+02:28
+ran node --check script.js: ok
+02:28
+wrote checks/check-that-index-html-styles-css-and-scr.md
+02:28
+Changed checks/check-that-index-html-styles-css-and-scr.md.
+02:28
+The tester tried "Check that index.html, styles.css and script.js work…" again (CHF 0.08).
+CHF 0.08
+02:28
+The critic started a light review (attempt 2).
+02:28
+Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.08.
+CHF 0.08
+02:28
+The critic accepted "Check that index.html, styles.css and script.js work…".
+CHF 0.08
+02:28
+Took 2 items from the next-session queue into this session.
+02:28
+Created the project status in docs/status.md.
+02:28
+Memory: recorded 8 lessons (2 merged, 0 rejected).
+02:28
+Session review measured: 2 of 2 planned tasks done; the planned tasks cost CHF 0.58 against an estimate of CHF 0.26.
+02:28
+Session review: planned tasks cost CHF 0.58, over their estimate of CHF 0.26 by 119%, with 2 tasks tried again (grade 85, 1 finding).
+02:28
+Session over: 2 done. CHF 0.58.
+02:28
+Notified you: "Quotes: did 2 tasks: "Build the…" and "Check that…"".
