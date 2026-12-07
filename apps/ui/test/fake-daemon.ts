@@ -207,6 +207,7 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import {
+  costQuoteOf,
   detailCostUsdMicro,
   eventAudience,
   lineCostUsdMicro,
@@ -12401,6 +12402,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       if (id) reviewed.set(id, e.cost.usdMicro);
     }
     const detailUsdMicro = detailCostUsdMicro(type, fields, costUsdMicro, reviewed);
+    // fixup2 live-early (N5), as the daemon's `eventView`: the words the text says its own cost
+    // in, which the session page says the line's part of the spend in.
+    const costQuote = costQuoteOf(
+      type,
+      fields,
+      costUsdMicro,
+      formatChf(money(costUsdMicro).chfMicro),
+      text,
+    );
     const event: EventView = {
       id: nextId("ev"),
       sessionId: session.id,
@@ -12413,6 +12423,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // tells a run that could not do the work also shows that run's CHF.
       ...(lineUsdMicro !== costUsdMicro ? { lineCost: money(lineUsdMicro) } : {}),
       ...(detailUsdMicro !== costUsdMicro ? { detailCost: money(detailUsdMicro) } : {}),
+      ...(costQuote ? { costQuote } : {}),
       at: new Date().toISOString(),
       level,
       // The daemon's split (design §3.7), with the line's payload (`fakeEventAudience`).

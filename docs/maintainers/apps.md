@@ -400,7 +400,16 @@ that tells a run that could not do the work shows that run's CHF too, and the da
 `detailCost`, else the line's own `cost`, under Details, where the review's CHF is on its own
 "Critic review" line and the critic's verdict line shows none of it, so both views add up to the
 session's spend, live-early W8j-lce-retrylogcost and its fixup (B2), `session.test.tsx`,
-`real-daemon-session-log-money.test.ts`);
+`real-daemon-session-log-money.test.ts`; each line shows not its own figure rounded alone but its
+part of the session's spend, `shownFigures`: the running total of the view's lines (every line of
+the view, before the level filters, so a filter never moves a figure) at the session's own rate
+(its spend's CHF over its USD), rounded to the centime, less the total before it, so the figures
+add up at the centimes shown to the spend in the header and the last one ends on it; a line that
+moves the rounded total by nothing reads "less than CHF 0.01", and a line whose text says its own
+figure (the daemon's `costQuote`) says this one in its place, so a line says one figure (fixup2
+live-early, N5: three runs of CHF 0.015 read CHF 0.02 three times against a spend of CHF 0.05;
+`session.test.tsx` 'fixup2 live-early', `session-log-figures.test.ts` over 600 random sessions
+at real prices, `real-daemon-session-log-money.test.ts`);
 **Details** (`details-toggle`, the page's one Details checkbox) adds the
 `detail` events with their seq and type (`event-type`), the level filters and the raw payloads
 (`event-raw`). Its badge shows

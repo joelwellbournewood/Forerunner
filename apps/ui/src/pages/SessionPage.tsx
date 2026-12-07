@@ -11,16 +11,8 @@ import { type StreamMode, subscribeSessionEvents } from "../api/sse.ts";
 import { ExternalLink } from "../components/ExternalLink.tsx";
 import { ReadAloud } from "../components/ReadAloud.tsx";
 import { EventText } from "../components/RichText.tsx";
-import {
-  Badge,
-  Button,
-  ErrorBanner,
-  Loading,
-  Money,
-  SpendBar,
-  statusTone,
-} from "../components/ui.tsx";
-import { formatMoney } from "../lib/money.ts";
+import { Badge, Button, ErrorBanner, Loading, SpendBar, statusTone } from "../components/ui.tsx";
+import { formatChf, formatMoney, type MoneyLike } from "../lib/money.ts";
 import { currentFromLog, ENDED_SESSION } from "../lib/session-steps.ts";
 import { formatTime } from "../lib/time.ts";
 import { useClient, useStreamOptions, useUiState } from "../store/context.tsx";
@@ -113,6 +105,61 @@ export interface SessionPullRequest {
  */
 export function shownCost(e: EventView, details: boolean): EventView["cost"] {
   return details ? (e.detailCost ?? e.cost) : (e.lineCost ?? e.cost);
+}
+
+/** A line's CHF as the session page shows it, and its text saying the same figure. */
+export interface ShownFigure {
+  /** "CHF 0.02", or "less than CHF 0.01" for a line that moves the spend by less than a centime. */
+  words: string;
+  text: string;
+}
+
+/**
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the CHF figure each line of `lines` (the lines the
+ * page shows, in order, Details on or off) shows, and its text, so the figures the person reads
+ * add up, at the centimes shown, to the session's spend the page shows (`spent`). Each line's own
+ * figure rounded alone did not: three runs of CHF 0.015 each read CHF 0.02 three times, CHF 0.06,
+ * against the session's CHF 0.05 (spent 45000 µCHF). Each line shows instead how far it moves the
+ * running total, rounded to the centime: the total in USD (each line's figure, `shownCost`) at
+ * the session's own rate (its spend's CHF over its USD, the rate the daemon books its lines at),
+ * so the last line ends on the spend exactly. A line is within a centime of its own figure; one
+ * that moves the rounded total by nothing reads "less than CHF 0.01". A line whose text says its
+ * own figure (`costQuote`) says this one in its place. Lines without a cost show none.
+ */
+export function shownFigures(
+  lines: readonly EventView[],
+  details: boolean,
+  spent?: MoneyLike | null,
+): Map<string, ShownFigure> {
+  const out = new Map<string, ShownFigure>();
+  const rate = spent && spent.usdMicro > 0 && spent.chfMicro > 0 ? spent : null;
+  let usd = 0;
+  let chf = 0;
+  let centimes = 0;
+  for (const e of lines) {
+    const own = shownCost(e, details);
+    usd += own.usdMicro;
+    chf += own.chfMicro;
+    if (!(own.chfMicro > 0)) continue;
+    const total = rate
+      ? usd === rate.usdMicro
+        ? rate.chfMicro
+        : Math.round((usd * rate.chfMicro) / rate.usdMicro)
+      : chf;
+    const now = Math.max(centimes, Math.round(total / 10_000));
+    const words = now > centimes ? formatChf((now - centimes) * 10_000) : "less than CHF 0.01";
+    centimes = now;
+    const quote = e.costQuote;
+    const at = quote && own.usdMicro === e.cost.usdMicro ? e.text.lastIndexOf(quote) : -1;
+    out.set(e.id, {
+      words,
+      text:
+        at >= 0 && quote
+          ? `${e.text.slice(0, at)}${words}${e.text.slice(at + quote.length)}`
+          : e.text,
+    });
+  }
+  return out;
 }
 
 /**
@@ -359,6 +406,13 @@ export function SessionPage() {
   const visible = useMemo(
     () => (details ? shown.filter((e) => filters.has(e.level)) : shown),
     [shown, filters, details],
+  );
+  // fixup2 live-early (N5): each line's CHF as its part of the session's spend, over every line
+  // of this view (a level filter hides lines, never moves a figure), so the figures add up.
+  const shownSpent = session?.spent ?? null;
+  const figures = useMemo(
+    () => shownFigures(shown, details, shownSpent),
+    [shown, details, shownSpent],
   );
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warning: 0, escalation: 0, error: 0 };
@@ -782,9 +836,13 @@ export function SessionPage() {
                     }`}
                   />
                 ) : null}
-                <EventText type={e.type} text={e.text} className="font-sans text-sm" />
-                {shownCost(e, details).chfMicro > 0 ? (
-                  <Money value={shownCost(e, details)} className="ml-auto text-neutral-500" />
+                <EventText
+                  type={e.type}
+                  text={figures.get(e.id)?.text ?? e.text}
+                  className="font-sans text-sm"
+                />
+                {figures.has(e.id) ? (
+                  <span className="ml-auto text-neutral-500">{figures.get(e.id)?.words}</span>
                 ) : null}
               </div>
               {e.changeId ? <ChangeUndo line={e} /> : null}

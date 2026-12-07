@@ -241,3 +241,31 @@ export function detailCostUsdMicro(
   const told = id ? reviewed.get(id) : undefined;
   return told === undefined ? ownUsdMicro : Math.max(0, ownUsdMicro - told);
 }
+
+/**
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the words a log line's text says its own cost in,
+ * when it says it at its end: a run's line ('Finished "X" (CHF 0.02).', 'The coder tried "X"
+ * again (CHF 0.02).') and a review's ("Critic review of the work …, CHF 0.03."). `figure` is the
+ * line's own cost (`costUsdMicro`, the event's cost) as its text words it ("CHF 0.02", from
+ * `chfOf`). The session page shows each line's CHF as its part of the session's spend, the
+ * rounded running total, so the figures add up to the spend at the centimes shown; where that
+ * part reads otherwise than the line's own figure, the page says it in these words' place, so a
+ * line never says two figures. None when the text does not end with the line's own figure.
+ */
+export function costQuoteOf(
+  type: string,
+  p: Record<string, unknown>,
+  ownUsdMicro: number,
+  figure: string,
+  text: string,
+): string | undefined {
+  const cost = p.costUsdMicro;
+  if (typeof cost !== "number" || cost !== ownUsdMicro || !(cost > 0)) return undefined;
+  if (type === "task.finished") {
+    // As the line says it (`moneyWords`): never "CHF 0.00" for a cost above zero.
+    const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
+    return text.endsWith(` (${words}).`) ? words : undefined;
+  }
+  if (type === "critic.review") return text.endsWith(`, ${figure}.`) ? figure : undefined;
+  return undefined;
+}

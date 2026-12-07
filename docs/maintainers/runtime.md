@@ -7913,7 +7913,14 @@ read (`namesUnreadReview`). A retry the critic sent back keeps its own line with
 coder tried "X" again (CHF 0.02).' (before, its line was a detail and the critic's line after it
 showed only the review's figure, so the live check's person lines said CHF 0.16 against the
 session's CHF 0.17; `apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines,
-and the Details lines, against the session's spend). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+and the Details lines, against the session's spend). The session page shows each line's CHF as
+its part of the session's spend, the rounded running total, so the figures add up at the
+centimes shown (fixup2 live-early, N5: each line rounded alone read CHF 0.02 three times against
+a spend of CHF 0.05); a run's line and a review's say their own figure at their end ('Finished "X"
+(CHF 0.02).', "…, CHF 0.03."), so `eventView` names those words as `costQuote`
+(`costQuoteOf` in `daemon/event-audience.ts`, set only when the text ends with the line's own
+figure: ` (<figure>).` on `task.finished`, `, <figure>.` on `critic.review`), and the page says
+the line's part in their place. `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks

@@ -962,7 +962,9 @@ adds the internal steps in words (the brief, memory, each tool call, each start 
 retry, the notifications sent) and the level filters; escalations are highlighted. Each cost
 shows on one line in either view, so the figures add up to what the session spent: under
 Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
-critic's line after it shows no figure. Under it,
+critic's line after it shows no figure. They add up as you read them, to the centime: each line
+shows what it adds to the session's spend, rounded, so a line can read a centime more or less
+than it would alone, and one that adds less than a centime reads "less than CHF 0.01". Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at

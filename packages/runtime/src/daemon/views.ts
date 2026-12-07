@@ -106,6 +106,7 @@ import type {
 import { PERFORMANCE_DEFAULT_DAYS, PERFORMANCE_MAX_DAYS } from "./api-types.ts";
 import { costByCredentialWords } from "./credential-policy-view.ts";
 import {
+  costQuoteOf,
   detailCostUsdMicro,
   LEFT_TO_OTHERS_REASONS,
   lineCostUsdMicro,
@@ -990,10 +991,16 @@ export function eventViews(
         ? { specialist: known.specialist }
         : {}),
     };
-    return {
-      ...eventView(e, chfPerUsd, reviewed),
-      text: describeEvent(e.type, filled, chfPerUsd),
-    };
+    const text = describeEvent(e.type, filled, chfPerUsd);
+    const { costQuote: _own, ...view } = eventView(e, chfPerUsd, reviewed);
+    const costQuote = costQuoteOf(
+      e.type,
+      filled,
+      e.cost_usd_micro,
+      chfOf(e.cost_usd_micro, chfPerUsd),
+      text,
+    );
+    return { ...view, text, ...(costQuote ? { costQuote } : {}) };
   });
 }
 
@@ -1060,6 +1067,16 @@ export function eventView(
   const payload = (e.payload ?? {}) as Record<string, unknown>;
   const lineUsdMicro = lineCostUsdMicro(e.type, payload, e.cost_usd_micro);
   const detailUsdMicro = detailCostUsdMicro(e.type, payload, e.cost_usd_micro, reviewed);
+  const text = describeEvent(e.type, payload, chfPerUsd);
+  // fixup2 live-early (N5): the words the text says the line's own cost in, which the session
+  // page says its part of the spend in (`costQuoteOf`).
+  const costQuote = costQuoteOf(
+    e.type,
+    payload,
+    e.cost_usd_micro,
+    chfOf(e.cost_usd_micro, chfPerUsd),
+    text,
+  );
   const level: EventView["level"] = /error|failed/.test(e.type)
     ? "error"
     : /escalat/.test(e.type) || payload.escalation
@@ -1073,9 +1090,10 @@ export function eventView(
     sessionId: e.session_id,
     seq: e.seq,
     type: e.type,
-    text: describeEvent(e.type, payload, chfPerUsd),
+    text,
     payload: e.payload,
     cost: money(e.cost_usd_micro, chfPerUsd),
+    ...(costQuote ? { costQuote } : {}),
     ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro, chfPerUsd) } : {}),
     ...(detailUsdMicro !== e.cost_usd_micro
       ? { detailCost: money(detailUsdMicro, chfPerUsd) }

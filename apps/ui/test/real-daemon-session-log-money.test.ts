@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
 import { readSseStream } from "../src/api/sse.ts";
-import { shownCost } from "../src/pages/SessionPage.tsx";
+import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
 /**
@@ -201,5 +201,56 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     const live = streamed.find((e) => e.seq === last.seq) as EventView;
     expect(shownCost(live, true).usdMicro).toBe(0);
     expect(shownCost(live, false)).toEqual(shownCost(last, false));
+  }, 90_000);
+
+  /**
+   * fixup2 live-early (N5): the figures the page shows add up at the centimes it shows them, to
+   * the spend it shows, with Details off and on, and a line's words say the figure beside it:
+   * the daemon names the words each run's and review's line says its own figure in
+   * (`costQuote`, at the line's end), which the page says that line's part of the spend in.
+   * Many random sessions at real prices: session-log-figures.test.ts; the screen:
+   * session.test.tsx 'fixup2 live-early'.
+   */
+  it("the CHF figures beside the lines add up to the session's spend as the page shows them, and each line says one figure", async () => {
+    const title = "Build the random quote page";
+    const { client, id, events } = await runSession(
+      { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      title,
+      "index.html shows a random quote",
+    );
+    const spent = (await client.session(id)).spent;
+    const centimes = (words: string) =>
+      /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^CHF /, "")) * 100);
+    const quoted = events.filter((e) => e.costQuote);
+    // Every run and every review says its own figure at its end, and the daemon names it.
+    expect(
+      quoted.map((e) => e.type).sort(),
+      events.map((e) => `${e.type}: ${e.text}`).join("\n"),
+    ).toEqual(["critic.review", "critic.review", "task.finished", "task.finished"]);
+    for (const e of quoted) {
+      expect(
+        e.text.endsWith(`(${e.costQuote}).`) || e.text.endsWith(`, ${e.costQuote}.`),
+        e.text,
+      ).toBe(true);
+    }
+    for (const details of [false, true]) {
+      const view = details ? events : events.filter((e) => e.audience === "person");
+      const figures = shownFigures(view, details, spent);
+      const read = view
+        .filter((e) => figures.has(e.id))
+        .map((e) => `${figures.get(e.id)?.words}: ${figures.get(e.id)?.text}`);
+      const sum = [...figures.values()].reduce((s, f) => s + centimes(f.words), 0);
+      // The header's figure, as the page rounds it (`formatChf`: half-up on the micro amount).
+      expect(sum, read.join("\n")).toBe(Math.round(spent.chfMicro / 10_000));
+      for (const f of figures.values()) {
+        const said = new Set(
+          [...f.text.matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]),
+        );
+        expect(
+          [...said].filter((w) => w !== f.words),
+          f.text,
+        ).toEqual([]);
+      }
+    }
   }, 90_000);
 });

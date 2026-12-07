@@ -629,6 +629,126 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
 });
 
 /**
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the CHF figures the session page shows add up,
+ * at the centimes shown, to the spend it shows ("Spent of this session's budget"). Each line's
+ * own figure, rounded alone, did not: three steps of CHF 0.015 each (18 750 µUSD at 0.80) read
+ * CHF 0.02 three times, CHF 0.06, beside the session's CHF 0.05 (45 000 µCHF). Each line now shows
+ * its part of the rounded running total, and a line whose text says its own figure says that
+ * part. The daemon's figures and words: real-daemon-session-log-money.test.ts; many random
+ * sessions at real prices: session-log-figures.test.ts.
+ */
+describe("fixup2 live-early: the session page's CHF figures add up to its spend as read (W8j-lce-retrylogcost)", () => {
+  /** "CHF 0.05" as centimes; "less than CHF 0.01" as none. */
+  const centimes = (words: string) => {
+    const m = /CHF (\d+)\.(\d\d)/.exec(words);
+    return m && !/less than CHF 0\.01/.test(words) ? Number(m[1]) * 100 + Number(m[2]) : 0;
+  };
+  /** The figure a row shows at its end, after its text. */
+  const rowFigure = (row: HTMLElement) => {
+    const all = [...(row.textContent ?? "").matchAll(/(?:less than )?CHF \d+\.\d\d/g)];
+    return all.length > 0 ? (all[all.length - 1]?.[0] ?? "") : "";
+  };
+
+  it("with Details off and on, the figures beside the lines add up to the spend in the header, and each line's text says its own figure", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const base = harness.daemon.state.events.find((e) => e.sessionId === "sess_1");
+    const session = harness.daemon.state.sessions.find((x) => x.id === "sess_1");
+    if (!base || !session) throw new Error("no fixture");
+    session.spent = { usdMicro: 56_250, chfMicro: 45_000 };
+    const step = { usdMicro: 18_750, chfMicro: 15_000 };
+    harness.daemon.state.events = harness.daemon.state.events.filter(
+      (e) => e.sessionId !== "sess_1",
+    );
+    harness.daemon.state.events.push(
+      {
+        ...base,
+        id: "ev_a",
+        seq: 1,
+        type: "task.finished",
+        text: 'The coder finished "Write the scope" (CHF 0.02).',
+        payload: { taskId: "t1", title: "Write the scope", costUsdMicro: 18_750 },
+        cost: step,
+        costQuote: "CHF 0.02",
+        audience: "person",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_review",
+        seq: 2,
+        type: "critic.review",
+        text: "Critic review of the work (a light review): approved, grade 90, 0 findings, CHF 0.02.",
+        payload: { reviewId: "rev_9", costUsdMicro: 18_750 },
+        cost: step,
+        costQuote: "CHF 0.02",
+        audience: "detail",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_verdict",
+        seq: 3,
+        type: "critic.verdict",
+        text: 'The critic approved "Write the scope".',
+        payload: { taskId: "t1", reviewId: "rev_9", decision: "approve" },
+        cost: step,
+        detailCost: { usdMicro: 0, chfMicro: 0 },
+        audience: "person",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_b",
+        seq: 4,
+        type: "task.finished",
+        text: 'The coder finished "Add the index" (CHF 0.02).',
+        payload: { taskId: "t2", title: "Add the index", costUsdMicro: 18_750 },
+        cost: step,
+        costQuote: "CHF 0.02",
+        audience: "person",
+        level: "info",
+      },
+    );
+    renderApp("/sessions/sess_1", harness);
+    const log = await screen.findByTestId("event-log");
+    await waitFor(() => expect(log).toHaveTextContent("Add the index"));
+    const spentShown = () => {
+      const header = screen.getByTestId("session-spend").textContent ?? "";
+      return centimes(/CHF \d+\.\d\d/.exec(header)?.[0] ?? "");
+    };
+    expect(spentShown()).toBe(5);
+    const read = () => {
+      const rows = screen.getAllByTestId("event-row");
+      const figures = rows.map(rowFigure).filter(Boolean);
+      for (const row of rows) {
+        // A line says one figure: its text's own figure is the one beside it.
+        const said = new Set(
+          [...(row.textContent ?? "").matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]),
+        );
+        expect(said.size, row.textContent ?? "").toBeLessThanOrEqual(1);
+      }
+      return figures;
+    };
+    const personFigures = read();
+    expect(personFigures, personFigures.join(" + ")).toHaveLength(3);
+    expect(
+      personFigures.reduce((sum, f) => sum + centimes(f), 0),
+      personFigures.join(" + "),
+    ).toBe(spentShown());
+
+    await user.click(screen.getByTestId("details-toggle"));
+    await waitFor(() => expect(log).toHaveTextContent("Critic review of the work"));
+    const detailFigures = read();
+    expect(detailFigures, detailFigures.join(" + ")).toHaveLength(3);
+    expect(
+      detailFigures.reduce((sum, f) => sum + centimes(f), 0),
+      detailFigures.join(" + "),
+    ).toBe(spentShown());
+  });
+});
+
+/**
  * w8h-own-devices-rest, wave 8 (W8g-od2-sessionpage, never cut: a false sentence). The session
  * page of a session the person's other computer runs (reached through 'Open the running
  * session') read "Working" and "Live" and offered Stop after this task and Stop now for a gone
