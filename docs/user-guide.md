@@ -2280,6 +2280,11 @@ asks you anything.
   session's spent figure and the session log's lines once, with Details on or off. When helpers
   are offered, the Start dialog and the plan card say it once per specialist: "The coder may use
   helpers, paid from each task's budget (so far about 12% of its work)."
+- **Commands.** A helper runs the project's tests or other commands only in the Docker sandbox,
+  on its own copy, never on your computer itself. Without Docker, or on your Claude
+  subscription when Claude Code may not run commands on this computer, it does not run them and
+  its specialist is told why ("could not run checks here: no container sandbox" or "...: Claude
+  Code may not run commands on this computer").
 - **Stop.** Stop now, Stop all and Quit end the helper with its specialist; what it spent until
   then is in the task's and the session's figures.
 - **In the task drawer.** Each helper's run is its own row, "coder's helper", with how it ended

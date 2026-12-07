@@ -556,7 +556,12 @@ is checked twice:
   each case on the loop driver and through Claude Code.
 - **Commands.** A helper runs commands only on a container lease of its own copy; on a
   subscription without host commands, or with no container, its brief says it cannot, and it
-  never holds `cc:Bash`.
+  never holds `cc:Bash`. What it runs there cannot reach its parent: the container mounts the
+  copy only, and Forerunner's patch step reads the copy through its own git data, so a `.git`
+  file, hook or filter planted from inside runs nothing here
+  (`helpers-container.integration.test.ts` on a real engine; `helpers-composed.test.ts` for
+  the process stand-in, a forged `run_command` and Bash, and the subscription without host
+  commands).
 - **Not on the cloud runner** until a case on the runner's own composition proves the copy and
   the token's paths there (cloud-runner.md).
 

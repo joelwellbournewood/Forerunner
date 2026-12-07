@@ -15065,7 +15065,11 @@ Wiring: `LoopTaskExecutor` builds `HelperRuns` for a specialist's task run when
 (`evals/registry/helper/helper.md`, `RegistryLoad.helper`, strict like the critic's) and the
 agent's switch is on; on Claude Code the in-process tool server serves `ask_helper`
 (`SDK_SERVER_TOOL_SOURCE.ask_helper` is `agent_output`, so the PostToolUse hook wraps its
-answer). `composeRuntime` offers helpers when `ComposeOptions.helpers.offered` is true or, unset,
+answer). That server's per-call limit (HL-2) is the longest of its tools' own `timeoutMs`
+(`ask_helper`'s: `HELPER_TIMEOUT_MS` plus `HELPER_MARGIN_MS`, 20 minutes), handed to
+`createSdkMcpServer` as its `timeout` by `sdkToolServer` (`agent/sdk.ts`, exported for the
+composed tests; under 1000 ms the SDK ignores it, so none is given), so Claude Code never cuts a
+full-length helper before its patch is back. `composeRuntime` offers helpers when `ComposeOptions.helpers.offered` is true or, unset,
 when `FORERUNNER_HELPERS=1` at the daemon's start; off otherwise (helpers-visible ships the
 switch). A registry file that names `cc:Task` or `cc:Agent` is refused (`CC_TASK_REFUSAL`).
 `RuntimeApp.helpers.lineFor` gives the Start dialog's (`server.ts` `startHelperLines`) and the
@@ -15098,3 +15102,25 @@ Stop, Quit through `POST /shutdown`, the critic sending the parent back (each at
 helper), the parent's next call failing, and the parent saying it could not do the work;
 `AcceptingCriticProvider`'s `sendBack` sends the first reviews back), `estimates-helpers.test.ts`, `apps/ui/test/real-daemon-helpers.test.ts` (through
 the UI client) and the injection suite's `helper` channel (testing.md).
+
+The composed world (`helpers-world.ts`: `world()`, `closeWorlds()` for `afterEach`, which
+settles every session before closing and removes the homes, and the readers `helperBriefOf`,
+`noHelperLeft`, `moneyHolds`, `offered`) is shared by `helpers-composed.test.ts` and
+`helpers-container.integration.test.ts`. Commands (HL-5, HL-7, never cut):
+`helpers-composed.test.ts` "a helper's commands run only in a container" (a coder that holds
+`run_command` on the process stand-in: no `run_command` offered to its helper, a forged one
+refused `tool_not_allowed`, `helper.finished` with "could not run checks here: no container
+sandbox"; a tier-2 task whose engine went away after the plan is not put back to ready) and, on
+Claude Code, the coder's `mcpServers.forerunner` read as handed (`type` `sdk`, `timeout` 20
+minutes) and a coder without host commands asking for `run_command` and `cc:Bash` (neither in
+the helper's options nor its tool server, a forged Bash denied by its hooks,
+`HELPER_NO_HOST_COMMANDS_LINE` in its brief, "could not run checks here: Claude Code may not
+run commands on this computer" on `helper.finished` and in the coder's answer).
+`helpers-container.integration.test.ts` runs a helper's `run_command` in a real container
+through the daemon's `DetectingSandboxPort` (`buildpack-deps:bookworm-scm`, Debian with git,
+pulled on demand; skipped visibly with the reason without an engine or the image, so it runs
+in the Linux CI job): from inside, a write to the parent's folder by its absolute path,
+`git update-ref` of the task branch back one commit, `git config core.hooksPath` with a
+pre-commit hook, a `.gitattributes` filter and a `.git` file pointing at the parent's `.git`;
+the parent's files, refs, `.git/config` and hooks are byte for byte as before, no marker a hook
+or filter would write exists, and the patch holds only the helper's own files.
