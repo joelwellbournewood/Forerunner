@@ -6,6 +6,7 @@ import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { describe, expect, it } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
+import { PUSH_HELD_FILE } from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import type { DaemonClient } from "../src/api/client.ts";
@@ -748,6 +749,176 @@ describe("live-early fixup 4: GitHub's rate limit at the critic's accept of work
       composed = await w.compose();
       ({ rt, client } = composed);
       await expectWaitsForLimit();
+    } finally {
+      w.host.secondaryLimit = null;
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+      rmSync(w.work, { recursive: true, force: true });
+    }
+  }, 300_000);
+});
+
+// live-early fixup 4, the sweep (W8j-stf-sourcewords): the result's "nothing left" read which
+// pull requests still wait to open from the session's own done tasks only (`prWaits`). A Start
+// whose new task is done and whose kept pull request (an earlier session's) GitHub's limit
+// refused said "Nothing left." beside the limit's line and beside a Next and a Tasks row that say
+// that pull request still opens. Now it counts every done task whose pull request waits to open
+// (`keptForPullRequest`), this session's or an earlier one's.
+describe("live-early fixup 4: a Start that does a new task while GitHub's limit holds an earlier kept pull request (W8j-stf-sourcewords)", () => {
+  it("work kept while GitHub did not answer; at the next Start GitHub's secondary limit refuses that pull request once and the new task's pull request opens: the session's result and the Overview's Last result never say 'Nothing left.' while the kept one waits, also after a restart; once its kept work is gone, the Last result says so and promises no pull request", async () => {
+    let off = false;
+    const unreachable = () =>
+      new ForerunnerError(
+        "provider_error",
+        "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+        { retryable: true },
+      );
+    const w = await limitWorld(
+      "limitnew",
+      { "README.md": "# limitnew\n" },
+      (gh) =>
+        new Proxy(gh, {
+          get(target, prop) {
+            const value = Reflect.get(target, prop);
+            if (typeof value !== "function") return value;
+            return (...args: unknown[]) =>
+              off
+                ? Promise.reject(unreachable())
+                : (value as (...a: unknown[]) => unknown).apply(target, args);
+          },
+        }) as GitHubHost,
+    );
+    let { rt, client } = await w.compose();
+    const start = async (projectId: string): Promise<string> => {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId });
+      expect(started.result).toBe("started");
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(id)).status !== "running",
+        "the session to end (at least 60 s)",
+        async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      return id;
+    };
+    try {
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/limitnew"],
+      });
+      // A first task runs with GitHub answering, so this computer has the project's copy.
+      await client.createTask(project.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await start(project.id);
+      const KEPT = "Write kite/offline.txt for the days offline";
+      const kept = await client.createTask(project.id, {
+        title: KEPT,
+        outcome: "kite/offline.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // GitHub does not answer: the work is kept on this computer and accepted.
+      off = true;
+      await start(project.id);
+      off = false;
+      const rowOf = async () =>
+        (await client.tasks(project.id)).find((t) => t.id === kept.id)?.display;
+      expect((await rowOf())?.label).toBe("Accepted · pull request opens once GitHub answers");
+      const NEW = "Write kite/rules.txt with the club's rules";
+      const added = await client.createTask(project.id, {
+        title: NEW,
+        outcome: "kite/rules.txt lists the rules",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const pullsOpen = async () =>
+        (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
+      const openBefore = await pullsOpen();
+      // GitHub answers; its secondary limit refuses the first pull request the Start opens (the
+      // kept one, at its start), then lifts, so the new task's pull request opens.
+      w.host.secondaryLimit = {
+        status: 403,
+        retryAfterSec: HOUR,
+        method: "POST",
+        path: /\/repos\/alice\/limitnew\/pulls$/,
+        times: 1,
+      };
+      const before = Date.now();
+      const id = await start(project.id);
+      const after = Date.now();
+      w.host.secondaryLimit = null;
+      const tasks = await client.tasks(project.id);
+      expect(
+        tasks.find((t) => t.id === added.id)?.status,
+        tasks.map((t) => `${t.title}=${t.status}`).join(", "),
+      ).toBe("done");
+      const openNow = await pullsOpen();
+      expect(openNow.length, openNow.join("\n")).toBeGreaterThan(openBefore.length);
+      expect(
+        openNow.some((t) => t.includes("offline")),
+        openNow.join("\n"),
+      ).toBe(false);
+
+      const line = (at: string) =>
+        `GitHub's limit on changes is reached until ${at}, so the pull request of "${KEPT}" did not open: it opens at your next Start once the limit lifts.`;
+      const lines = [...new Set(liftedLines(before, after, line))];
+      const lifts = liftedLines(before, after, (at) => `GitHub's limit on changes lifts at ${at}`);
+      /** How many times `text` says the limit's line. */
+      const limitLines = (text: string) => lines.reduce((n, l) => n + text.split(l).length - 1, 0);
+      const expectKeptWaits = async () => {
+        expect((await rowOf())?.label).toBe(
+          "Accepted · pull request opens once GitHub's limit lifts",
+        );
+        const summary = await client.projectSummary(project.id);
+        const next = summary.next ?? [];
+        expect(
+          next.filter((n) =>
+            lifts.some(
+              (l) => n === `"${KEPT}": its pull request opens at your next Start after ${l}.`,
+            ),
+          ),
+          next.join("\n"),
+        ).toHaveLength(1);
+        // The session's result: the new task done, the kept one's limit said once, and never
+        // "Nothing left." while it waits to open.
+        const result = (await client.session(id)).summary ?? "";
+        expect(result.split("\n")[0], result).toMatch(new RegExp(`^Did 1 task: "${NEW}"\\. `));
+        expect(limitLines(result), result).toBe(1);
+        expect(result).not.toMatch(/Nothing left/);
+        // The Overview's Last result beside Next: the kept one's wait once and short.
+        const last = summary.lastSession?.summary ?? "";
+        expect(last, last).toContain(
+          `"${KEPT}": its pull request waits for GitHub's limit to lift.`,
+        );
+        expect(limitLines(last), last).toBe(0);
+        expect(last).not.toMatch(/Nothing left/);
+      };
+      await expectKeptWaits();
+      // The daemon starts again on the same home: the stored result reads the same.
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await expectKeptWaits();
+
+      // The kept work goes (its hold file removed by hand): the stored limit sentence no longer
+      // promises its pull request, as the "once GitHub answers" one does not (W8g-sm2-holdgone).
+      // Before: the Last result still said it opens at your next Start once the limit lifts.
+      rmSync(join(rt.dirs.worktrees, kept.id, ".git", PUSH_HELD_FILE));
+      expect((await client.startCheck(project.id)).pullRequestsWaiting ?? []).toEqual([]);
+      expect((await rowOf())?.label).toBe("Accepted · its kept work is gone");
+      const summary = await client.projectSummary(project.id);
+      const last = summary.lastSession?.summary ?? "";
+      expect(last.split("\n")[0], last).toBe(
+        `Did 1 task: "${NEW}". "${KEPT}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+      );
+      expect(last).not.toMatch(/limit|opens at your next Start|Nothing left/);
     } finally {
       w.host.secondaryLimit = null;
       await settleSessions(rt);

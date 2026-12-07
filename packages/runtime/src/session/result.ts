@@ -215,6 +215,13 @@ export interface ResultFacts {
   workLeftChfMicro?: number;
   /** Open tasks of the project after the session (not done, not cancelled). */
   openTasks: number;
+  /**
+   * live-early fixup 4 (W8j-stf-sourcewords): done tasks of the project whose pull request still
+   * waits to open after the session (`keptPullRequestsWaiting`: for GitHub to answer or for its
+   * limit to lift), this session's or an earlier one's, here or on the other computer. "Nothing
+   * left." is not said while one waits. Absent: none counted (only `prWaits` then).
+   */
+  prsWaitingToOpen?: number;
   /** Reviewed pull requests the session merged, and those it left open for the person. */
   mergedPrs?: number;
   openPrs?: number;
@@ -875,9 +882,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
   {
     name: "nothing left",
     line: 3,
-    // W8g-ghw2-lastresult: not while a done task's pull request still waits to open.
+    // W8g-ghw2-lastresult: not while a done task's pull request still waits to open. live-early
+    // fixup 4 (W8j-stf-sourcewords): any done task's, an earlier session's too (a Start whose
+    // kept pull request GitHub's limit refused said "Nothing left." beside that limit's line).
     build: (f, o) =>
-      f.openTasks === 0 && o.done.length && !o.prWaits?.length ? ["Nothing left."] : [],
+      f.openTasks === 0 && o.done.length && !o.prWaits?.length && !f.prsWaitingToOpen
+        ? ["Nothing left."]
+        : [],
   },
   {
     name: "cost",

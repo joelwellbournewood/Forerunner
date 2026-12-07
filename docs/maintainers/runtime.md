@@ -14912,3 +14912,39 @@ Cases: both limit cases in `apps/ui/test/real-daemon-github-limit.test.ts` read 
 result through the UI's client (the Start-path case of fixup 3 and the accept-path case above;
 failed before with the whole limit sentence), and 'the Last result beside Next: a limit line ...'
 in `packages/runtime/test/github-wait.test.ts`.
+
+### Every reader of "waits to open" counts a limit-held pull request (live-early fixup 4, 2026-12-07)
+
+The sweep after the two fixes above: each place that decides from a task's reason whether its pull
+request still waits to open reads `keptForPullRequest` (the wait for GitHub to answer and the wait
+for its limit), now also through one helper for the counts, `keptPullRequestsWaiting(tasks)`
+(github-wait.ts: the done tasks `keptForPullRequest` reads). Two readers did not:
+
+- The result's "nothing left" (result.ts) counted only the session's own done tasks (`prWaits`).
+  A Start whose new task was done while GitHub's limit refused an earlier session's kept pull
+  request said 'Did 1 task: "New". GitHub's limit on changes is reached until ..., so the pull
+  request of "Kept" did not open: ... This session left 1 reviewed pull request for you to merge.
+  Nothing left. CHF 0.01.' The runner now gives the result `ResultFacts.prsWaitingToOpen`, the
+  project's done tasks whose pull request waits to open at the session's end (`endState.all`
+  through `keptPullRequestsWaiting`, here or on the other computer, this session's or an earlier
+  one's), and "Nothing left." is not said while one waits. `prWaits` goes through the same helper.
+- `keptWorkGoneNow` (daemon/run-indicator.ts), which reads a stored result when shown, rewrote the
+  "once GitHub answers" promise of a task whose kept work is gone (`PR_KEPT_GONE_REASON`) or kept on
+  the other computer, but left the limit sentence promising "it opens at your next Start once the
+  limit lifts" for work that was gone. `limitResultNow` (github-wait.ts) now reads each limit
+  sentence by its names: gone work gets the gone words (`prKeptGoneLine`, or the row's detail right
+  after a Did line that lists the same tasks), work kept on the other computer opens "at a Start on
+  your other computer once the limit lifts" (and `lastResultBesideNext` shortens that form beside
+  Next too), names it does not know stay as written.
+
+The other readers were already right: Next and the header (project-status.ts), the Tasks row
+(task-words.ts), the Start check (start-check.ts), the gone sweep and the other-computer set
+(review-pending.ts: `forgetGoneKeptWork`, `keptThereOf`), the runner's Start and accept tries and
+its gone check (`openOrKeepWaiting`), and the UI's fake daemon (its Next and `pullRequestsWaiting`).
+
+Cases: 'live-early fixup 4: a Start that does a new task while GitHub's limit holds an earlier kept
+pull request' in `apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in's secondary limit
+refuses only the first pull request the Start opens, `times: 1`; failed before with '... Nothing
+left. CHF 0.01.', then, with the hold file removed, with the whole limit sentence in the Last
+result), and the builder's, the helper's and `limitResultNow`'s cases in
+`packages/runtime/test/github-wait.test.ts`.

@@ -91,6 +91,17 @@ export function keptForPullRequest(
   return m?.[1] ? { lifts: m[1] } : null;
 }
 
+/**
+ * live-early fixup 4 (W8j-stf-sourcewords): the done tasks whose pull request waits to open, for
+ * GitHub to answer or for its limit to lift (`keptForPullRequest`), as every count of them reads
+ * it (before, the session's result counted only `PR_WAITS_REASON`, and only its own tasks).
+ */
+export function keptPullRequestsWaiting<T extends { status: string; reason?: string | null }>(
+  tasks: readonly T[],
+): T[] {
+  return tasks.filter((t) => t.status === "done" && keptForPullRequest(t.reason) !== null);
+}
+
 /** The row's detail under the limit (`PR_LIMIT_LABEL`). */
 export function prLimitDetail(lifts: string): string {
   return `Its work is kept on this computer, and your next Start after ${lifts} opens its pull request.`;
@@ -284,13 +295,77 @@ function limitOnceBesideNext(text: string, next: readonly string[]): string {
   }
 }
 
+/**
+ * live-early fixup 4, the sweep (W8j-stf-sourcewords): a stored result's limit sentences
+ * (`prLimitResultLines`) read when shown, as `keptWorkGoneNow` reads the "once GitHub answers"
+ * ones: a task whose kept work is gone (`at` "gone") gets the gone words (`prKeptGoneLine`, or the
+ * row's detail right after a Did line that lists the same tasks), one kept on the other computer
+ * ("there") opens "at a Start on your other computer". `whereOf` reads a quoted name; a sentence
+ * that names one it does not know stays as written. Before, the limit sentence kept promising a
+ * pull request for work that was gone.
+ */
+export function limitResultNow(
+  text: string,
+  whereOf: (name: string) => { title: string; at: "here" | "there" | "gone" } | null,
+): string {
+  return text.replace(
+    RESULT_PR_LIMIT_ANY,
+    (sentence: string, clause: string, names: string, at: number, whole: string) => {
+      const list = sentenceStart(whole, at) ? nameList(names, (n) => whereOf(n) !== null) : null;
+      if (!list) return sentence;
+      const placed = list.names.map((name) => ({
+        name,
+        ...(whereOf(name) ?? { title: "", at: "here" }),
+      }));
+      const named = (where: "here" | "there" | "gone") => placed.filter((p) => p.at === where);
+      if (!named("gone").length && !named("there").length) return sentence;
+      // The tasks not named ("and N more") were kept by the same session, so on the same computer
+      // as the named ones: there when any named one is, else here.
+      const moreThere = named("there").length ? list.more : 0;
+      const moreHere = moreThere ? 0 : list.more;
+      const limitLine = (names: readonly string[], more: number, start: string) =>
+        names.length === 1 && !more
+          ? `${clause}, so the pull request of ${names[0]} did not open: it opens at ${start} once the limit lifts.`
+          : `${clause}, so the pull requests of ${joinNames(names, more)} did not open: they open at ${start} once the limit lifts.`;
+      const parts: string[] = [];
+      const here = named("here").map((p) => p.name);
+      if (here.length || moreHere) parts.push(limitLine(here, moreHere, NEXT_START_HERE));
+      const there = named("there").map((p) => p.name);
+      if (there.length) parts.push(limitLine(there, moreThere, NEXT_START_THERE));
+      const gone = named("gone").map((p) => p.title);
+      if (gone.length) {
+        const did = parts.length || list.more ? null : didListBefore(whole, at);
+        parts.push(
+          did && sameList(did, list)
+            ? gone.length === 1
+              ? PR_KEPT_GONE_DETAIL
+              : PR_KEPT_GONE_GROUPED_DETAIL
+            : prKeptGoneResultLine(gone),
+        );
+      }
+      return parts.join(" ");
+    },
+  );
+}
+
+/** Quoted names as a list: '"A"', '"A" and "B"', '"A", "B" and 2 more'. */
+function joinNames(names: readonly string[], more: number): string {
+  if (more) return `${names.join(", ")} and ${more} more`;
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** The result's limit sentence (`prLimitResultLines`), here or (as read there) on the other computer. */
+const RESULT_PR_LIMIT_ANY =
+  /(GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now)), so the pull (?:request|requests) of ("[^\n]*?") did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
+
 /** Next's line for a pull request that waits for GitHub's limit to lift, here or there. */
 const NEXT_PR_LIMIT =
   /^("[^\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) after GitHub's limit on (?:reads|changes) lifts(?: at [^\n]+)?\.$/;
 
 /** The result's sentence for kept work GitHub's limit refused (`prLimitResultLines`). */
 const RESULT_PR_LIMIT =
-  /GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now), so the pull (request|requests) of ("[^\n]*?") did not open: (?:it opens|they open) at your next Start once the limit lifts\./g;
+  /GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now), so the pull (request|requests) of ("[^\n]*?") did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
 
 const NEXT_START_HERE = "your next Start";
 const NEXT_START_THERE = "a Start on your other computer";

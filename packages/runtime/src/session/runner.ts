@@ -173,6 +173,7 @@ import {
   GITHUB_WAIT_REASON,
   githubWaitLine,
   keptForPullRequest,
+  keptPullRequestsWaiting,
   PR_KEPT_GONE_REASON,
   PR_WAITS_REASON,
   prKeptGoneLine,
@@ -5164,6 +5165,13 @@ export class SessionRunner {
     });
     const uniq = (ids: readonly string[]) => [...new Set(ids)];
     const doneNow = uniq(completed).filter((id) => endState.rows.get(id)?.status === "done");
+    // live-early fixup 4 (W8j-stf-sourcewords): the done tasks whose pull request waits to open
+    // (`keptPullRequestsWaiting`: for GitHub to answer or for its limit to lift), this session's
+    // (`prWaits`) and the project's (`prsWaitingToOpen`, an earlier session's too).
+    const prsWaitingNow = keptPullRequestsWaiting(endState.all);
+    const prWaitsNow = keptPullRequestsWaiting(
+      doneNow.flatMap((id) => endState.rows.get(id) ?? []),
+    ).map((t) => t.id);
     const failedNow = uniq(failed).filter((id) => endState.rows.get(id)?.status === "failed");
     // A task the person paused or stopped (the Tasks tab's Pause and Stop: needs_human by
     // them, no card) waits on nobody: it is "Paused by you", not a decision in the Inbox
@@ -5242,13 +5250,7 @@ export class SessionRunner {
       // live-early fixup 4 (W8j-stf-sourcewords): or for GitHub's limit to lift: every reason
       // that keeps a done task's work for its pull request (`keptForPullRequest`), so a result
       // never says "Nothing left." while one waits to open (its words stay the limit's line).
-      ...(doneNow.some((id) => keptForPullRequest(endState.rows.get(id)?.reason) !== null)
-        ? {
-            prWaits: doneNow
-              .filter((id) => keptForPullRequest(endState.rows.get(id)?.reason) !== null)
-              .map(named),
-          }
-        : {}),
+      ...(prWaitsNow.length ? { prWaits: prWaitsNow.map(named) } : {}),
       failed: failedNow.map((id) => ({
         ...named(id),
         reason: endState.rows.get(id)?.reason ?? "",
@@ -5413,6 +5415,7 @@ export class SessionRunner {
           }
         : {}),
       openTasks: endState.openTasks,
+      prsWaitingToOpen: prsWaitingNow.length,
       mergedPrs: merges.filter((m) => m.status === "merged").length,
       // merge-in-app: a merge that waits for its checks (or a silent GitHub) merges by itself
       // later, so it is not one the person must merge.
