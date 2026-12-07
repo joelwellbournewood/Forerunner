@@ -1043,13 +1043,27 @@ reads. Every body is read through `json()`, which maps an abort to the same retr
 task folder's lock) tells whether a commit is on the default branch; `takeOut` with `through`
 reverts only the task's own commits that another pull request's merge brought in (`throughPlan`).
 
-A refusal the REST transport throws carries `details: { status, path }`, plus `retryAt` (an ISO
-time on the injected Clock) when GitHub sent a `Retry-After` in seconds, as it does for its
-secondary rate limit (a 403 whose message says "secondary rate limit"). The 403 keeps its code
-(`tool_not_allowed`) and GitHub's words; the skills reader turns it into "GitHub's limit on
-reads is reached until <time>" (live-early, W8j-stf-sourcewords; `github.test.ts` "a 403 for
-GitHub's secondary rate limit keeps GitHub's words and carries its Retry-After as retryAt"). The
-primary limit's `provider_rate_limit` carries `resetAt` as before.
+A refusal the REST transport throws carries `details: { status, path }`. GitHub's secondary
+rate limit (a 429, or a 403 with a `Retry-After` or GitHub's words for the limit: "secondary rate
+limit", "abuse detection", "rate limit exceeded") is a rate limit, as the primary one is:
+`provider_rate_limit`, retryable, with GitHub's own words in the message and `resetAt` (an ISO
+time on the injected Clock) when GitHub sent a `Retry-After` in seconds. A `Retry-After` the host
+may wait (`maxRateLimitWaitSec`, 120 s by default) is waited out and the request sent again, at
+most twice, as the primary limit's reset is. Live-early's first fix kept the 403 as
+`tool_not_allowed` with a `retryAt`, so every reader of that code told the person the token had
+no access: the pull request list said "The saved GitHub token cannot read o/r" with Connect
+GitHub, the status issue writer stopped as `no_permission`, and a role read failed closed as
+"none" (the review of live-early, blocking finding 1). Now `issueRefusalOf` says `rate_limited`,
+the status issue writer waits and tries again, the pull request list says "GitHub's limit on reads
+is reached until <time>, so the pull requests are not listed." (`githubLimitWords`, the person's
+zone; "for a few minutes" without a time) with no Connect GitHub, and the skills reader says
+"GitHub's limit on reads is reached until <time>". A 403 without either ("Resource not accessible
+by integration") stays `tool_not_allowed`. Cases: `github.test.ts` "a 403 for GitHub's secondary
+rate limit is a rate limit ..." and "a short Retry-After on GitHub's secondary limit is waited out
+once ..." (failed before the fix: `tool_not_allowed`), and `real-daemon-repository.test.ts`
+"live-early, SK: GitHub's secondary rate limit on the pull request read ..." (the composed
+daemon's own GitHub host, built from the saved token, through the UI client; failed before with
+"The saved GitHub token cannot read alice/limits").
 
 ## l4-github-carried (run L4, 2026-11-24): branch segments and the merge that brought a change
 

@@ -23,6 +23,7 @@ import {
 import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
+import { githubLimitWords } from "../skills/find-words.ts";
 import { shownNameOf } from "../sources/repository-words.ts";
 import type {
   ProjectPullRequestsView,
@@ -174,6 +175,11 @@ export interface ProjectPullRequestsDeps {
    * watcher's next poll.
    */
   closedAtPress?: (task: TaskRow, info: PullRequestInfo) => Promise<void>;
+  /**
+   * live-early fixup (W8j-stf-sourcewords): the person's time zone, for when GitHub's rate limit
+   * lifts in the list's sentence ("... until 5 March 14:05, so the pull requests are not listed.").
+   */
+  timeZone?: () => Promise<string | undefined>;
 }
 
 /** "Open this version" of a waiting pull request (merged-actions), as `ProjectDocs` has it. */
@@ -515,6 +521,20 @@ export class ProjectPullRequests {
           waiting: [],
           error: `The saved GitHub token cannot read ${repository.fullName}: give it access to the repository, or save another one in Settings.`,
           errorKind: "refused",
+          mode: modeView,
+        };
+      // live-early fixup (W8j-stf-sourcewords): GitHub's rate limit (the primary one, or the
+      // secondary one GitHub answers with a 403 or 429) says so and when it lifts: it lifts by
+      // itself, so no Connect GitHub. Before, the secondary limit read as a token that cannot read
+      // the repository, and the primary one as GitHub not answering.
+      const zone = await this.deps.timeZone?.().catch(() => undefined);
+      const limit = githubLimitWords(e, zone);
+      if (limit)
+        return {
+          repository,
+          waiting: [],
+          error: `${limit}, so the pull requests are not listed.`,
+          errorKind: "unreachable",
           mode: modeView,
         };
       return {

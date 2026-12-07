@@ -3718,6 +3718,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     copyMarker: (projectId) => docs.copyMarker(projectId),
     // w8f-feed-tail (W8e-left-60): the person's other computer's pull requests are said so.
     ownLogin: (projectId) => statusBoard.read(projectId).login,
+    // live-early fixup (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the person's zone.
+    timeZone: zoneNow,
     // fixup-w8-feed-tail (W8d-left-8): the header's docs count survives a restart.
     projectsRoot: dataAssets.projectsRoot,
     // L4-github-124 (a): a pull request the pressed chain builds on, read closed at the press,

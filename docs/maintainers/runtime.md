@@ -3829,9 +3829,13 @@ still run (a `waiting_checks` row among its `first`) is `waiting_checks` too, no
 without a saved GitHub token (the
 daemon's `hasToken`; a git host a test injects stands for one) it asks GitHub nothing and says "Add
 a GitHub token in Settings to see the pull requests." (`errorKind: "no_token"`); a 401 says the
-token was refused, a 403 or 404 that it cannot read the repository (`refused`); anything else
-"GitHub did not answer, so the pull requests are not listed. Try again later." (`unreachable`), the
-error in the log only. `merge` answers at once: `refused` with the row's sentence, or `queued` with
+token was refused, a 403 or 404 that it cannot read the repository (`refused`); GitHub's rate
+limit (the primary one, or the secondary one GitHub answers with a 403 or 429, live-early fixup)
+"GitHub's limit on reads is reached until <time>, so the pull requests are not listed." (`unreachable`,
+so no Connect GitHub; `githubLimitWords` in `skills/find-words.ts`, the time in the person's zone from
+the deps' `timeZone`, "for a few minutes" when GitHub said no time); anything else "GitHub did not
+answer, so the pull requests are not listed. Try again later." (`unreachable`), the error in the log
+only. `merge` answers at once: `refused` with the row's sentence, or `queued` with
 the order: `ReviewedPrMerge.approveInOrder(chain, humanId)` pins a record where there is none (no
 reviewed commit: the click merges the pull request as it is on GitHub now, and the answer says so)
 and moves every record of the chain to `queued` with `approval: "person"`, persisted before the

@@ -119,6 +119,19 @@ export const MAX_LIST_PAGES = 100;
  */
 export const GITHUB_DID_NOT_ANSWER = "github_did_not_answer";
 
+/**
+ * live-early fixup (W8j-stf-sourcewords): GitHub's words for its secondary rate limit ("You have
+ * exceeded a secondary rate limit", and the older "You have triggered an abuse detection
+ * mechanism"), for a 403 that comes without a Retry-After.
+ */
+const SECONDARY_LIMIT_RE = /secondary rate limit|abuse detection|rate limit exceeded/i;
+
+/** A Retry-After in whole seconds as milliseconds, or null (absent, or a date GitHub never sends). */
+function retryAfterMsOf(headers: Headers): number | null {
+  const retryAfter = headers.get("retry-after")?.trim() ?? "";
+  return /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : null;
+}
+
 /** The `next` URL of a GitHub `Link` header, or null when this was the last page. */
 export function nextPageUrl(link: string | null | undefined): string | null {
   if (!link) return null;
@@ -303,6 +316,14 @@ export class GitHubHost implements GitHost {
           details: { resetAt: new Date(reset).toISOString() },
         });
       }
+      // live-early fixup (W8j-stf-sourcewords): GitHub's secondary rate limit (a 403 or 429 with
+      // Retry-After) is waited out as the primary limit's reset is, when the wait is short.
+      const retryAfterMs =
+        res.status === 403 || res.status === 429 ? retryAfterMsOf(res.headers) : null;
+      if (retryAfterMs !== null && attempt < 2 && retryAfterMs <= this.maxWait * 1000) {
+        await this.clock.sleep(retryAfterMs + 50);
+        continue;
+      }
       if (res.status >= 500 && attempt < 2) {
         await this.clock.sleep(250 * 2 ** attempt);
         continue;
@@ -319,8 +340,19 @@ export class GitHubHost implements GitHost {
         } catch {
           // no body
         }
-        const code =
-          res.status === 401
+        // live-early fixup (W8j-stf-sourcewords, the review's blocking finding 1): GitHub's
+        // secondary rate limit (a 429, or a 403 with a Retry-After or GitHub's words for the
+        // limit) is a rate limit, retryable, with when it lifts (`resetAt`, from the Retry-After)
+        // as the primary limit has, and GitHub's own words in the message. Before, every 403 was
+        // `tool_not_allowed`, so each reader said the token had no access: the pull request list
+        // "The saved GitHub token cannot read o/r" with Connect GitHub, the status issue writer
+        // stopped as "no_permission", a role read failed closed as "none".
+        const limited =
+          res.status === 429 ||
+          (res.status === 403 && (retryAfterMs !== null || SECONDARY_LIMIT_RE.test(said)));
+        const code = limited
+          ? "provider_rate_limit"
+          : res.status === 401
             ? "provider_auth"
             : res.status === 403
               ? "tool_not_allowed"
@@ -335,15 +367,13 @@ export class GitHubHost implements GitHost {
                   : res.status === 405 || res.status === 409 || res.status === 422
                     ? "validation"
                     : "provider_error";
-        // live-early (W8j-stf-sourcewords): a refusal that says when to ask again (GitHub's
-        // secondary rate limit: a 403 or 429 with Retry-After) carries when, so the words that
-        // name it can say when the limit lifts.
-        const retryAfter = res.headers.get("retry-after")?.trim() ?? "";
-        const retryAt = /^\d+$/.test(retryAfter)
-          ? new Date(this.clock.now() + Number(retryAfter) * 1000).toISOString()
-          : null;
+        const resetAt =
+          limited && retryAfterMs !== null
+            ? new Date(this.clock.now() + retryAfterMs).toISOString()
+            : null;
         throw new ForerunnerError(code, message, {
-          details: { status: res.status, path, ...(retryAt ? { retryAt } : {}) },
+          ...(limited ? { retryable: true } : {}),
+          details: { status: res.status, path, ...(resetAt ? { resetAt } : {}) },
         });
       }
       opts.onResponse?.(res);
@@ -1160,9 +1190,8 @@ export class GitHubHost implements GitHost {
 
   /** How long a rate-limited response asks us to wait, or null when it is not a rate limit. */
   private rateLimitWaitMs(res: Response): number | null {
-    const retryAfter = res.headers.get("retry-after");
-    if (retryAfter !== null && /^\d+$/.test(retryAfter.trim()))
-      return Number(retryAfter.trim()) * 1000;
+    const retryAfterMs = retryAfterMsOf(res.headers);
+    if (retryAfterMs !== null) return retryAfterMs;
     if (res.headers.get("x-ratelimit-remaining") === "0") {
       const reset = Number(res.headers.get("x-ratelimit-reset") ?? 0) * 1000;
       return Math.max(0, reset - this.clock.now());

@@ -361,7 +361,9 @@ them as you left them; an open file or task stays on its own tab.
   critic", "Accepted by you at sign-off", "Marked done without the critic's review", and
   Forerunner's own docs pull requests (the project's docs and its status), which you merge when
   you like. The Last result says how many reviewed pull requests that session left for you;
-  this list is every one that waits now);
+  this list is every one that waits now. When GitHub's limit on reads is reached, the list says
+  so and until when, "GitHub's limit on reads is reached until 5 March 14:05, so the pull
+  requests are not listed."; the limit lifts by itself, and your GitHub token needs no change);
   **Decisions** (each question you answered with your answer, your name and the day: "Where
   should the page be published? Only as a local file for now. (Robin, 1 Nov)", the plan you
   approved, and the decision records in the project's folder, which open in Docs); and **Note

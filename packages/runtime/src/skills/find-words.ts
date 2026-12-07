@@ -93,8 +93,9 @@ export function nameTakenLine(name: string, from: string): string {
  * live-early (W8j-stf-sourcewords): GitHub's own refusals say what happened. Its rate limit (the
  * host's "GitHub API rate limit exceeded", or a 403/429 with GitHub's "secondary rate limit") is
  * "GitHub's limit on reads is reached until 5 March 14:05" when `liftsAt` says when it lifts
- * (the host's `resetAt` or the answer's Retry-After), "for a few minutes" for the secondary limit
- * without it (GitHub's own words), else "for now"; a 5xx GitHub answered after the host's retries
+ * (the host's `resetAt`: the primary limit's reset or the secondary limit's Retry-After), "for a
+ * few minutes" for the secondary limit without it (GitHub's own words), else "for now"; a 5xx
+ * GitHub answered after the host's retries
  * is "GitHub could not answer the read"; another API refusal is "GitHub refused the read". Before,
  * each of these read "git could not read it" though git was never asked, and the secondary
  * limit's 403 read as a sign-in this computer does not have. git's own HTTP answers (a source's
@@ -106,14 +107,8 @@ export function sourceProblemOf(
   opts: { liftsAt?: string | null; timeZone?: string } = {},
 ): string {
   const api = GITHUB_API_RE.test(message);
-  if (/rate limit/i.test(message) && (api || /GitHub/.test(message))) {
-    const lifts = opts.liftsAt && Date.parse(opts.liftsAt) > 0 ? opts.liftsAt : null;
-    if (lifts)
-      return `GitHub's limit on reads is reached until ${readAtWords(lifts, opts.timeZone)}`;
-    return /secondary rate limit/i.test(message)
-      ? "GitHub's limit on reads is reached for a few minutes"
-      : "GitHub's limit on reads is reached for now";
-  }
+  if (/rate limit/i.test(message) && (api || /GitHub/.test(message)))
+    return limitWords(message, opts.liftsAt ?? null, opts.timeZone);
   if ((api && /-> 5\d\d\b/.test(message)) || /^GitHub request failed after retries/.test(message))
     return "GitHub could not answer the read";
   if (/returned error: 5\d\d\b/.test(message)) return "it could not answer the read";
@@ -143,14 +138,36 @@ const GITHUB_API_RE = /^(?:GET|POST|PUT|PATCH|DELETE) \/\S* -> \d{3}\b|^GitHub (
 
 /**
  * live-early (W8j-stf-sourcewords): `sourceProblemOf` for a thrown error, with when a rate limit
- * lifts from the error's details (the GitHub host's `resetAt`, or `retryAt` from a refusal's
- * Retry-After), said in the person's time zone.
+ * lifts from the error's details (the GitHub host's `resetAt`: the primary limit's reset, or the
+ * secondary limit's Retry-After), said in the person's time zone.
  */
 export function sourceProblemOfError(e: unknown, timeZone?: string): string {
   const message = e instanceof Error ? e.message : String(e);
   const details = (e as { details?: Record<string, unknown> } | null | undefined)?.details;
-  const at = [details?.resetAt, details?.retryAt].find((v): v is string => typeof v === "string");
-  return sourceProblemOf(message, { liftsAt: at ?? null, ...(timeZone ? { timeZone } : {}) });
+  const at = typeof details?.resetAt === "string" ? details.resetAt : null;
+  return sourceProblemOf(message, { liftsAt: at, ...(timeZone ? { timeZone } : {}) });
+}
+
+/**
+ * live-early fixup (W8j-stf-sourcewords): GitHub's rate limit in the words every reader shares,
+ * "GitHub's limit on reads is reached until 5 March 14:05" (`resetAt` in the person's zone), "for
+ * a few minutes" for the secondary limit without a time (GitHub's own words), else "for now"; an
+ * epoch-0 reset is no time. Null when the error is no rate limit (`provider_rate_limit`).
+ */
+export function githubLimitWords(e: unknown, timeZone?: string): string | null {
+  if ((e as { code?: unknown } | null | undefined)?.code !== "provider_rate_limit") return null;
+  const message = e instanceof Error ? e.message : String(e);
+  const details = (e as { details?: Record<string, unknown> }).details;
+  const at = typeof details?.resetAt === "string" ? details.resetAt : null;
+  return limitWords(message, at, timeZone);
+}
+
+function limitWords(message: string, liftsAt: string | null, timeZone?: string): string {
+  const lifts = liftsAt && Date.parse(liftsAt) > 0 ? liftsAt : null;
+  if (lifts) return `GitHub's limit on reads is reached until ${readAtWords(lifts, timeZone)}`;
+  return /secondary rate limit/i.test(message)
+    ? "GitHub's limit on reads is reached for a few minutes"
+    : "GitHub's limit on reads is reached for now";
 }
 
 /** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */

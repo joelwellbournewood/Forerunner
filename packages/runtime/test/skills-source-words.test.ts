@@ -21,11 +21,13 @@ describe("live-early: the words for a source GitHub refused to read (W8j-stf-sou
       retryable: true,
       details,
     });
+  // live-early fixup: the GitHub host throws the secondary limit as a rate limit with GitHub's
+  // words and `resetAt` from its Retry-After (it was a `tool_not_allowed` with `retryAt`).
   const secondary = (details: Record<string, unknown>) =>
     new ForerunnerError(
-      "tool_not_allowed",
+      "provider_rate_limit",
       "GET /repos/o/x -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
-      { details: { status: 403, path: "/repos/o/x", ...details } },
+      { retryable: true, details: { status: 403, path: "/repos/o/x", ...details } },
     );
 
   it("GitHub's rate limit says when it lifts, in the person's zone", () => {
@@ -52,7 +54,7 @@ describe("live-early: the words for a source GitHub refused to read (W8j-stf-sou
   });
 
   it("GitHub's secondary limit (a 403) is a limit with its Retry-After, or a few minutes; never a sign-in", () => {
-    expect(sourceProblemOfError(secondary({ retryAt: "2026-12-05T13:04:00.000Z" }), "UTC")).toBe(
+    expect(sourceProblemOfError(secondary({ resetAt: "2026-12-05T13:04:00.000Z" }), "UTC")).toBe(
       "GitHub's limit on reads is reached until 5 December 13:04",
     );
     expect(sourceProblemOfError(secondary({}))).toBe(

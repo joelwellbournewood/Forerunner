@@ -1,8 +1,9 @@
 import { createServer, type Server } from "node:http";
-import { ForerunnerError, SimulatedClock } from "@forerunner/platform";
+import { ForerunnerError, SimulatedClock, SystemClock } from "@forerunner/platform";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitHubHost } from "../src/githost/github.ts";
 import { MemoryGitHost } from "../src/githost/memory.ts";
+import { issueRefusalOf } from "../src/githost/types.ts";
 
 interface Seen {
   method: string;
@@ -21,6 +22,7 @@ function stub(): Promise<{
 }> {
   const seen: Seen[] = [];
   const rateLimitOnce = { on: false };
+  const secondaryOnce = { n: 0 };
   const other = { url: "" };
   return new Promise((resolve) => {
     const server = createServer((req, res) => {
@@ -147,6 +149,41 @@ function stub(): Promise<{
             message:
               "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
           });
+        // live-early fixup: GitHub may send the secondary limit as a 429, and its older words.
+        if (u === "/repos/o/secondary-429")
+          return json(
+            429,
+            { message: "You have exceeded a secondary rate limit." },
+            { "retry-after": "600" },
+          );
+        if (u === "/repos/o/abuse")
+          return json(403, {
+            message:
+              "You have triggered an abuse detection mechanism. Please wait a few minutes before you try again.",
+          });
+        // A short Retry-After the first time, then the answer: the host waits it out, once.
+        if (u === "/repos/o/secondary-once") {
+          secondaryOnce.n++;
+          if (secondaryOnce.n === 1)
+            return json(
+              403,
+              { message: "You have exceeded a secondary rate limit." },
+              { "retry-after": "1" },
+            );
+          return json(200, {
+            name: "secondary-once",
+            full_name: "o/secondary-once",
+            owner: { login: "o" },
+            default_branch: "main",
+            private: true,
+            html_url: "http://x/o/secondary-once",
+            clone_url: "http://x/o/secondary-once.git",
+            permissions: { pull: true, push: true, admin: false },
+          });
+        }
+        // A refusal that is no limit stays a refusal.
+        if (u === "/repos/o/forbidden")
+          return json(403, { message: "Resource not accessible by integration" });
         json(404, { message: `unhandled ${u}` });
       });
     });
@@ -300,23 +337,52 @@ describe("GitHubHost", () => {
 
   // live-early (W8j-stf-sourcewords): a refusal that says when to ask again carries when, so the
   // skills panel can say when GitHub's limit lifts; one without Retry-After carries no time.
-  it("a 403 for GitHub's secondary rate limit keeps GitHub's words and carries its Retry-After as retryAt", async () => {
+  // live-early fixup (the review's blocking finding 1): GitHub's secondary rate limit is a rate
+  // limit (`provider_rate_limit`, retryable, `resetAt` from its Retry-After) as the primary limit
+  // is, never `tool_not_allowed`: every reader of that code told the person the token had no
+  // access (the pull request list: "The saved GitHub token cannot read o/r", with Connect
+  // GitHub), the status issue writer stopped trying ("no_permission"), and a role read failed
+  // closed as "none". Before the fix the code was `tool_not_allowed` here.
+  it("a 403 for GitHub's secondary rate limit is a rate limit that keeps GitHub's words and says when it lifts from its Retry-After", async () => {
     const clock = new SimulatedClock("2026-03-05T13:05:00.000Z");
-    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock });
+    // A Retry-After longer than the host waits: it gives up at once and says when.
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock, maxRateLimitWaitSec: 60 });
     const refused = await gh.getRepo({ owner: "o", name: "secondary" }).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(ForerunnerError);
     expect(refused).toMatchObject({
-      code: "tool_not_allowed",
+      code: "provider_rate_limit",
+      retryable: true,
       message:
         "GET /repos/o/secondary -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
-      details: { status: 403, path: "/repos/o/secondary", retryAt: "2026-03-05T13:07:00.000Z" },
+      details: { status: 403, path: "/repos/o/secondary", resetAt: "2026-03-05T13:07:00.000Z" },
     });
+    expect(issueRefusalOf(refused)).toBe("rate_limited");
     const bare = await gh.getRepo({ owner: "o", name: "secondary-bare" }).catch((e: unknown) => e);
+    expect(bare).toMatchObject({ code: "provider_rate_limit", retryable: true });
     expect((bare as ForerunnerError).details).toEqual({
       status: 403,
       path: "/repos/o/secondary-bare",
     });
+    // GitHub's 429 and its older words for the same limit.
+    const many = await gh.getRepo({ owner: "o", name: "secondary-429" }).catch((e: unknown) => e);
+    expect(many).toMatchObject({
+      code: "provider_rate_limit",
+      details: { status: 429, resetAt: "2026-03-05T13:15:00.000Z" },
+    });
+    const abuse = await gh.getRepo({ owner: "o", name: "abuse" }).catch((e: unknown) => e);
+    expect(abuse).toMatchObject({ code: "provider_rate_limit", details: { status: 403 } });
+    // A 403 that is no limit stays a refusal.
+    const forbidden = await gh.getRepo({ owner: "o", name: "forbidden" }).catch((e: unknown) => e);
+    expect(forbidden).toMatchObject({ code: "tool_not_allowed", details: { status: 403 } });
+    expect(issueRefusalOf(forbidden)).toBe("no_permission");
   });
+
+  it("a short Retry-After on GitHub's secondary limit is waited out once, as the primary limit's reset is", async () => {
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock: new SystemClock() });
+    const before = s.seen.filter((x) => x.url === "/repos/o/secondary-once").length;
+    expect((await gh.getRepo({ owner: "o", name: "secondary-once" })).name).toBe("secondary-once");
+    expect(s.seen.filter((x) => x.url === "/repos/o/secondary-once").length - before).toBe(2);
+  }, 15_000);
 });
 
 describe("MemoryGitHost merge", () => {

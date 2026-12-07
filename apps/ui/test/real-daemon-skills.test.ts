@@ -363,15 +363,18 @@ describe("the UI client against the real daemon: a project's repository skills (
       expect(await lineNow()).toEqual([
         "This project's skills cannot be read now: GitHub could not answer the read.",
       ]);
-      // GitHub's secondary rate limit: a 403 with its own words and a Retry-After.
+      // GitHub's secondary rate limit: a 403 with its own words and a Retry-After, as the GitHub
+      // host throws it (live-early fixup: a rate limit with `resetAt`, no longer
+      // `tool_not_allowed`; the real host's case is real-daemon-repository's "live-early, SK").
       refuse = new ForerunnerError(
-        "tool_not_allowed",
+        "provider_rate_limit",
         "GET /repos/o/skilled-unread -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
         {
+          retryable: true,
           details: {
             status: 403,
             path: "/repos/o/skilled-unread",
-            retryAt: "2026-03-05T13:07:00.000Z",
+            resetAt: "2026-03-05T13:07:00.000Z",
           },
         },
       );
@@ -380,9 +383,9 @@ describe("the UI client against the real daemon: a project's repository skills (
       ]);
       // The same without a Retry-After: GitHub's own "a few minutes".
       refuse = new ForerunnerError(
-        "tool_not_allowed",
+        "provider_rate_limit",
         "GET /repos/o/skilled-unread -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
-        { details: { status: 403, path: "/repos/o/skilled-unread" } },
+        { retryable: true, details: { status: 403, path: "/repos/o/skilled-unread" } },
       );
       expect(await lineNow()).toEqual([
         "This project's skills cannot be read now: GitHub's limit on reads is reached for a few minutes.",
