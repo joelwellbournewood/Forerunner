@@ -15,6 +15,7 @@ import {
   quotedWords,
   RETRY_CARD_OPTIONS,
   type ReviewEvidence,
+  type ReviewHelpers,
   type ReviewOutput,
   type ReviewSkills,
   type ReviewTier,
@@ -47,6 +48,8 @@ import { renderSkillsSection } from "../brief.ts";
 import type { ContextManager } from "../context/manager.ts";
 import { fileTools } from "../daemon/tools.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
+import { githubSectionsTokens } from "../estimates/model.ts";
+import { helpersReviewSection } from "../helpers/review.ts";
 import { DEFAULT_CEILING, nextRung, retryAction, tierOfModel } from "../models/ladder.ts";
 import type { EffectiveModelConfig } from "../models/settings.ts";
 import type { ProviderRegistry } from "../provider/registry.ts";
@@ -772,6 +775,9 @@ export class CriticLoop implements CriticPort {
       }
       // skills-agents (SK-31): the skills on for the critic in this project, read once here.
       const reviewSkills = await this.reviewSkillsFor(task.project_id);
+      // helpers-visible (HL-16): what the task's specialist asked its helpers, and which hunks
+      // of its diff match their drafts; never a draft.
+      const reviewHelpers = await this.reviewHelpersFor(task.id, evidence.diff ?? "");
       const review = (budgetUsdMicro = req.budgetUsdMicro) =>
         (lease
           ? new CriticService({
@@ -794,6 +800,7 @@ export class CriticLoop implements CriticPort {
             ...(asksPerson ? { questionsCardInstead: true } : {}),
             ...(root && readTools.length ? { project: { root, tools: readTools } } : {}),
             ...(reviewSkills ? { skills: reviewSkills } : {}),
+            ...(reviewHelpers ? { helpers: reviewHelpers } : {}),
             // L3-run-10: the review started once its first model call is under way (the
             // limits allowed it); a review refused before that call never says it started.
             // d1116-budget-all: each call's cost reaches the task as the call ends (a call a stop
@@ -1205,6 +1212,25 @@ export class CriticLoop implements CriticPort {
    * later review (`keptSourcesOf`; a row written before keeps the addresses only). The run under
    * review (`currentRunId`) is left out: its own pages come with its result.
    */
+  /**
+   * helpers-visible (HL-16, ADR 0125): the "Helpers on this task" block of the task's review:
+   * every helper its runs asked (oldest first), with the hunks of `diff` that match each draft.
+   * Null when no run of the task asked a helper.
+   */
+  async reviewHelpersFor(taskId: string, diff: string): Promise<ReviewHelpers | null> {
+    const runs = await this.deps.store.run.forTask(taskId).catch(() => []);
+    const helpers = runs
+      .filter((r) => r.parent_run_id !== null && r.specialist !== "critic")
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+    const outcomeOf = new Map(runs.map((r) => [r.id, r.outcome as string]));
+    const section = helpersReviewSection(
+      helpers,
+      (h) => outcomeOf.get((h as { parent_run_id?: string | null }).parent_run_id ?? "") ?? null,
+      diff,
+    );
+    return section ? { section, tokens: githubSectionsTokens(section) } : null;
+  }
+
   private async sourcesOfTask(
     taskId: string,
     currentRunId: string | undefined,

@@ -211,6 +211,14 @@ export interface HelperBriefFrame {
   drafts: boolean;
 }
 
+/**
+ * helpers-visible (HL-16, ADR 0125): the evidence rule every helper brief states. The critic
+ * reviews the parent's work against the files and pages that were read (a page the helper read
+ * is in that evidence, marked as its helper's), so a fact that names no source is unsourced.
+ */
+export const HELPER_EVIDENCE_LINE =
+  "- Give each fact you return its source: the file's path in your copy (with the line when it matters) or the web page's address. Your parent's work is reviewed against the files and pages that were read; a fact without its source counts as unsourced.";
+
 /** The sentence a helper's brief carries when it cannot run commands (HL-5). */
 export const HELPER_NO_CONTAINER_LINE =
   "You cannot run commands here: this computer has no container sandbox. Read, research and draft only.";
@@ -237,6 +245,9 @@ export function renderHelperBrief(b: HelperBrief, frame: HelperBriefFrame): stri
       ? "- You may draft files in your copy; your changes are handed back as a patch."
       : "- You write no file: hand back what you found as text.",
     `- ${frame.noCommands ?? "You may run commands in your copy's container sandbox; say which you ran and what they printed."}`,
+    // helpers-visible (HL-16): the evidence rule, as the review applies it.
+    `## Evidence`,
+    HELPER_EVIDENCE_LINE,
     renderSkillsSection(frame.skills),
   ].join("\n");
 }

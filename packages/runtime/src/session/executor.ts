@@ -1848,6 +1848,9 @@ export class LoopTaskExecutor implements TaskExecutor {
     // the port refuses (a tier 2+ task with no engine) or a driver that throws still ends the
     // Run row: it is closed as "error" before the error reaches the runner, so run history,
     // the cost view and the estimate feedback never see a run that never ended.
+    // The pages the run read, for the critic (ADR 0107): its own reads through web_fetch, and
+    // (helpers-visible, HL-16) its helpers' reads, marked as theirs.
+    const webSources: WebSource[] = [];
     // helpers-core (HL-2, HL-4, HL-5, HL-10): this run's helpers, on its own billing source and
     // driver, booked to the task and the session as its own calls are.
     const helpers =
@@ -1868,12 +1871,11 @@ export class LoopTaskExecutor implements TaskExecutor {
             webAccess: webAccessOf(project?.settings),
             modelLadder: modelConfig?.ladder,
             onEvent,
+            webSources,
           })
         : null;
     let lease: RunSandboxLease | null = null;
     let result: DriverOutcome;
-    // The pages the run read, for the critic (ADR 0107); the loop driver's `web_fetch` only.
-    const webSources: WebSource[] = [];
     // The search results it saw, opened or not ('web-search'), for the critic.
     const searchSeen: SearchSeen[] = [];
     // skills-find (SK-8): where the run may run commands (in the sandbox on an API key; through
@@ -2587,6 +2589,8 @@ export class LoopTaskExecutor implements TaskExecutor {
     webAccess: ReturnType<typeof webAccessOf>;
     modelLadder: EffectiveModelConfig["ladder"] | undefined;
     onEvent: (ev: RunEvent) => void;
+    /** The parent's page log: a page its helper reads joins it, marked (HL-16). */
+    webSources: WebSource[];
   }): HelperRuns {
     const port = this.deps.helpers as ExecutorHelpersPort;
     const { task, child, spec, choice } = at;
@@ -2675,7 +2679,14 @@ export class LoopTaskExecutor implements TaskExecutor {
               },
             }
           : {}),
-        tools: () => (sdk ? withClaudeCodeTools(registry()) : registry()),
+        // helpers-visible (HL-16): the pages the helper reads join the parent's log, marked as
+        // its helper's, so the critic checks a cited claim against them and says who read them.
+        tools: () =>
+          withWebSourceLog(
+            sdk ? withClaudeCodeTools(registry()) : registry(),
+            at.webSources,
+            "helper",
+          ),
         classOf: (name) => registry().get(name)?.actionClass,
         // The secrets port's known values, on both drivers (one port for the process).
         redact: (text) => this.deps.driver.redactKnown?.(text) ?? text,

@@ -126,6 +126,8 @@ export interface World {
   helperResults: string[];
   /** What the coder was handed back by ask_helper. */
   parentResults: string[];
+  /** The critic stand-in: every review request it was sent (helpers-visible, HL-16). */
+  critic: AcceptingCriticProvider;
 }
 
 export async function world(
@@ -143,6 +145,8 @@ export async function world(
     sandbox?: (w: World) => RunSandboxPort;
     /** Tests only: the sandbox reads as ready and every tier may use the process stand-in. */
     processForEveryTier?: boolean;
+    /** The page reader may read this computer's loopback (a test's own page server). */
+    webReadLoopback?: boolean;
   } = {},
 ): Promise<World> {
   const home = mkdtempSync(join(tmpdir(), "fr-helpers-composed-"));
@@ -157,6 +161,7 @@ export async function world(
     return defaultReply(w, req);
   }, clock);
   const provider = new AnthropicStub(scripted);
+  const critic = new AcceptingCriticProvider(provider, over.sendBack ?? 0);
   const rt = await composeRuntime({
     env: {
       FORERUNNER_HOME: home,
@@ -168,13 +173,14 @@ export async function world(
     clock,
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
     vault: new MemoryVault(over.sdk ? { [SECRET_NAMES.anthropicOauth]: OAUTH } : {}),
-    provider: new AcceptingCriticProvider(provider, over.sendBack ?? 0),
+    provider: critic,
     registryDir: REGISTRY,
     identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
     appVersion: "0.1.0-test",
     sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
     ...(over.sandbox ? { sandbox: over.sandbox(w) } : {}),
     ...(over.processForEveryTier ? { sandboxProcessForEveryTier: true } : {}),
+    ...(over.webReadLoopback ? { webReadLoopback: true } : {}),
     startServices: false,
     ...(over.offered === false ? {} : { helpers: { offered: true } }),
     ...(over.sdk ? { sdkQuery: over.sdk.q, sdkToolServer: over.sdk.toolServer } : {}),
@@ -197,7 +203,7 @@ export async function world(
   const workspace = projectWorkspaceDir(rt.data.assets.projectsRoot, project.id);
   mkdirSync(join(workspace, "src"), { recursive: true });
   writeFileSync(join(workspace, "src", "sum.ts"), SUM_TS);
-  Object.assign(w, { rt, clock, provider, call, projectId: project.id, workspace });
+  Object.assign(w, { rt, clock, provider, critic, call, projectId: project.id, workspace });
   return w;
 }
 

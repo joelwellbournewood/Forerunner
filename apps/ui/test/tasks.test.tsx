@@ -1572,6 +1572,32 @@ describe("the task drawer's runs lead somewhere (phase E screens, later #46, C-4
     expect(web).toHaveTextContent(
       "Not read: https://blocked.example/b (the network rules do not allow it)",
     );
+    expect(web).not.toHaveTextContent("helper");
+  });
+
+  it("a page the run's helper read says so (helpers-visible, HL-16)", async () => {
+    const harness = createHarness();
+    const work = harness.daemon.state.runs.find((r) => r.taskId === "task_2");
+    if (work)
+      work.webSources = [
+        { url: "https://example.org/a", title: "Page A", refused: null },
+        { url: "https://example.org/c", title: "Page C", refused: null, byHelper: true },
+        {
+          url: "https://blocked.example/d",
+          title: null,
+          refused: "the network rules do not allow it",
+          byHelper: true,
+        },
+      ];
+    renderApp("/projects/proj_atlas/tasks?task=task_2", harness);
+    const drawer = await screen.findByTestId("task-drawer");
+    const web = await within(await workRun(drawer)).findByTestId("drawer-web");
+    const items = within(web).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      "Read: Page A (https://example.org/a)",
+      "Read: Page C (https://example.org/c) (read by its helper)",
+      "Not read: https://blocked.example/d (the network rules do not allow it) (by its helper)",
+    ]);
   });
 });
 

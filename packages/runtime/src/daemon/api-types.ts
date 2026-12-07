@@ -722,6 +722,8 @@ export const TaskDetailView = z.object({
             url: z.string(),
             title: z.string().nullable(),
             refused: z.string().nullable(),
+            /** helpers-visible (HL-16): read by the run's helper, shown "(read by its helper)". */
+            byHelper: z.literal(true).optional(),
           }),
         )
         .optional(),

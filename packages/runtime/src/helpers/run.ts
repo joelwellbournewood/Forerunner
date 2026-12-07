@@ -296,6 +296,13 @@ export type HelperRefusalCode =
   | "helper_limit"
   | "helper_no_room";
 
+/**
+ * The line between a helper's answer and its draft's patch in its result (the parent reads it;
+ * the critic's Helpers block finds the draft's lines after it, HL-16).
+ */
+export const HELPER_PATCH_MARK =
+  "--- patch (a draft from the helper's copy; apply what you keep) ---";
+
 function refused(code: HelperRefusalCode, message: string): ToolResult {
   return { content: `${code}: ${message}`, isError: true };
 }
@@ -877,12 +884,7 @@ export class HelperRuns {
       // then the credential patterns, as the hooks scrub tool output (review of helpers-core).
       const scrub = (t: string) => redact(ports.redact ? ports.redact(t) : t);
       const summary = scrub(r.finalText).trim();
-      const result = [
-        summary,
-        patch.trim()
-          ? `\n--- patch (a draft from the helper's copy; apply what you keep) ---\n${scrub(patch)}`
-          : "",
-      ]
+      const result = [summary, patch.trim() ? `\n${HELPER_PATCH_MARK}\n${scrub(patch)}` : ""]
         .join("")
         .slice(0, HELPER_RESULT_MAX_CHARS);
       const stoppedBy = stopOf(r.error);

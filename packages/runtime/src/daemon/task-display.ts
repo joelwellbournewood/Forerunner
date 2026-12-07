@@ -666,8 +666,8 @@ export function reviewStopWords(
  */
 export function runWebSources(
   artifacts: readonly JsonValue[] | null | undefined,
-): { url: string; title: string | null; refused: string | null }[] {
-  const out: { url: string; title: string | null; refused: string | null }[] = [];
+): { url: string; title: string | null; refused: string | null; byHelper?: true }[] {
+  const out: { url: string; title: string | null; refused: string | null; byHelper?: true }[] = [];
   for (const a of artifacts ?? []) {
     if (!a || typeof a !== "object" || Array.isArray(a)) continue;
     const list = (a as { webSources?: unknown }).webSources;
@@ -684,6 +684,8 @@ export function runWebSources(
           typeof o.error === "string" && o.error
             ? plainReason(o.error, 160).replace(/[.\s]+$/, "")
             : null,
+        // helpers-visible (HL-16): a page its helper read, said "(read by its helper)".
+        ...(o.via === "helper" ? { byHelper: true as const } : {}),
       });
     }
   }

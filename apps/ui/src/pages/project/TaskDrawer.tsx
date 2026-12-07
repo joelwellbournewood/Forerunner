@@ -545,7 +545,7 @@ function WebSources({ sources }: { sources: NonNullable<DrawerRun["webSources"]>
         <li key={s.url}>
           {s.refused ? (
             <>
-              Not read: {s.url} ({s.refused})
+              Not read: {s.url} ({s.refused}){s.byHelper ? " (by its helper)" : ""}
             </>
           ) : (
             <>
@@ -555,6 +555,8 @@ function WebSources({ sources }: { sources: NonNullable<DrawerRun["webSources"]>
                 {s.url}
               </ExternalLink>
               {s.title ? ")" : ""}
+              {/* helpers-visible (HL-16): a page its helper read, not the specialist. */}
+              {s.byHelper ? " (read by its helper)" : ""}
             </>
           )}
         </li>
