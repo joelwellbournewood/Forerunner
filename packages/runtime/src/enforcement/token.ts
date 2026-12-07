@@ -1,7 +1,16 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { ForerunnerError, isInside, newId } from "@forerunner/platform";
 import { isReservedSecretName } from "@forerunner/vault";
+import { HELPER_TOOLS, heldThrough, neverForHelper } from "../helpers/tools.ts";
 import { parseSkillClaim, skillNameOfClaim } from "../skills/name.ts";
+
+/**
+ * helpers-core (HL-1, ADR 0125): what a run is. A task's run (and every token issued before
+ * helpers) is "task"; a helper started by `ask_helper` is "helper", whose tools `derive` cuts to
+ * the closed list (`HELPER_TOOLS`) and whose calls the hooks check against it again, and which
+ * never files an approval request.
+ */
+export type TokenRole = "task" | "helper";
 
 /**
  * Capability token: the authority a run has. Issued by the runtime, verified by the hooks
@@ -36,6 +45,8 @@ export interface CapabilityClaims {
   budgetUsdMicro: number;
   /** Spawn depth of this run (principal = 0). */
   depth: number;
+  /** helpers-core (HL-1): "task" unless the run is a helper; signed like every claim. */
+  role: TokenRole;
   maxDepth: number;
   /** Autonomy level in force for the project (0-4). */
   autonomy: 0 | 1 | 2 | 3 | 4;
@@ -62,10 +73,11 @@ export class TokenIssuer {
   }
 
   issue(
-    claims: Omit<CapabilityClaims, "id" | "issuedAt" | "allowedSkills"> & {
+    claims: Omit<CapabilityClaims, "id" | "issuedAt" | "allowedSkills" | "role"> & {
       id?: string;
       issuedAt?: string;
       allowedSkills?: string[];
+      role?: TokenRole;
     },
   ): SignedToken {
     if (claims.allowedTools.includes("*")) {
@@ -109,8 +121,15 @@ export class TokenIssuer {
         details: { expiresAt: String(claims.expiresAt) },
       });
     }
+    const role: TokenRole = claims.role ?? "task";
+    if (role !== "task" && role !== "helper")
+      throw new ForerunnerError(
+        "validation",
+        `a capability token cannot have the role "${String(role)}"`,
+      );
     const full: CapabilityClaims = {
       ...claims,
+      role,
       id: claims.id ?? newId(this.now()),
       issuedAt: claims.issuedAt ?? new Date(this.now()).toISOString(),
       allowedTools: [...new Set(claims.allowedTools)].sort(),
@@ -144,14 +163,45 @@ export class TokenIssuer {
         | "taskId"
         | "expiresAt"
       >
-    > & { runId: string },
+    > & {
+      runId: string;
+      /**
+       * helpers-core (HL-1): "helper" for a run `ask_helper` starts. Its tools must be named (a
+       * helper never inherits its parent's set) and are cut to the closed list by identity
+       * (`HELPER_TOOLS`), plus a name of `readTools` (a bridged or capability tool whose decided
+       * class is read; the hooks check its class again at each call); each kept name must be held
+       * by the parent, directly or through the Claude Code equivalents. A helper's child is a
+       * helper too.
+       */
+      role?: TokenRole;
+      readTools?: readonly string[];
+    },
   ): SignedToken {
     const p = this.verify(parent);
+    const role: TokenRole = overrides.role === "helper" || p.role === "helper" ? "helper" : "task";
+    if (role === "helper" && overrides.allowedTools === undefined)
+      throw new ForerunnerError(
+        "validation",
+        "a helper's token names its tools: it never inherits its parent's",
+      );
     const subset = (requested: string[] | undefined, parentSet: string[]): string[] =>
       requested === undefined ? [...parentSet] : requested.filter((x) => parentSet.includes(x));
+    const reads = new Set(overrides.readTools ?? []);
+    const helperTools = (requested: string[]): string[] =>
+      requested.filter(
+        (t) =>
+          !neverForHelper(t) &&
+          (HELPER_TOOLS.has(t)
+            ? heldThrough(t, p.allowedTools).includes(t)
+            : reads.has(t) && p.allowedTools.includes(t)),
+      );
+    // A helper inherits no folder and no secret: it gets the copy and the secrets its parent's
+    // runtime names for it, each one held by the parent (HL-1).
     const paths =
       overrides.allowedPaths === undefined
-        ? [...p.allowedPaths]
+        ? role === "helper"
+          ? []
+          : [...p.allowedPaths]
         : overrides.allowedPaths.filter((child) =>
             p.allowedPaths.some((root) => isInside(root, child)),
           );
@@ -177,13 +227,20 @@ export class TokenIssuer {
       ownerHumanId: p.ownerHumanId,
       projectId: p.projectId,
       taskId: overrides.taskId ?? p.taskId,
-      allowedTools: subset(overrides.allowedTools, p.allowedTools),
+      allowedTools:
+        role === "helper"
+          ? helperTools(overrides.allowedTools ?? [])
+          : subset(overrides.allowedTools, p.allowedTools),
       allowedPaths: paths,
       allowedDomains: domains,
-      grantedSecrets: subset(overrides.grantedSecrets, p.grantedSecrets),
+      grantedSecrets: subset(
+        role === "helper" ? (overrides.grantedSecrets ?? []) : overrides.grantedSecrets,
+        p.grantedSecrets,
+      ),
       allowedSkills: skills,
       budgetUsdMicro: budget,
       depth: p.depth + 1,
+      role,
       maxDepth: p.maxDepth,
       autonomy: p.autonomy,
       planApproved: p.planApproved,

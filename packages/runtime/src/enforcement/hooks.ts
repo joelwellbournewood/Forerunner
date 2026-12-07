@@ -13,6 +13,7 @@ import {
 } from "@forerunner/platform";
 import type { ToolSpec } from "../agent/tools.ts";
 import { getPath } from "../agent/tools.ts";
+import { helperMayCall } from "../helpers/tools.ts";
 import { type InjectionReport, wrapUntrusted } from "../injection/scan.ts";
 import type { Usage } from "../provider/types.ts";
 import { inOtherRunsCopy } from "../skills/copy-path.ts";
@@ -362,6 +363,15 @@ export class EnforcementHooks {
     if (!claims.allowedTools.includes(tool.name)) {
       throw await deny("tool_not_allowed", `tool "${tool.name}" is not in this run's allowlist`);
     }
+    // helpers-core (HL-1, ADR 0125): a helper's token holds only the closed list (derive cut it
+    // there); this is the second check, by the tool's identity and its class at the call, so a
+    // token that holds more (a tampered grant, a later change of derive) still calls nothing else.
+    if (claims.role === "helper" && !helperMayCall(tool)) {
+      throw await deny(
+        "helper_not_allowed",
+        `a helper may not use ${tool.name}: it reads, researches, checks and drafts in its own copy only`,
+      );
+    }
 
     const parsed = tool.schema.safeParse(rawInput);
     if (!parsed.success) {
@@ -440,6 +450,16 @@ export class EnforcementHooks {
       throw await deny(
         "autonomy_insufficient",
         `action class ${tool.actionClass} is never allowed`,
+      );
+    }
+    // helpers-core (HL-1): no person waits on a helper, so a call that would need an approval is
+    // refused, never filed (at Advisor, and at Assisted before the plan is approved, a helper
+    // only reads).
+    if (decision === "approval_required" && claims.role === "helper") {
+      throw await deny(
+        "helper_cannot_ask",
+        `a helper cannot ask for approval of ${tool.actionClass}; autonomy level ${claims.autonomy} needs one for ${tool.name}`,
+        { actionClass: tool.actionClass, autonomy: claims.autonomy },
       );
     }
     if (decision === "approval_required" && ctx.unattended) {

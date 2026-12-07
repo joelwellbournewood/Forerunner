@@ -162,6 +162,8 @@ export class SessionBudget {
   private readonly wrapNow = new Set<string>();
   /** Why each run's wrap-up came (l4-chat-depth, L4-chat-206): its line, or Answer now. */
   private readonly wrapReasons = new Map<string, "line" | "now">();
+  /** helpers-core (HL-4): each helper's parent run, whose spend includes the helper's. */
+  private readonly helperParents = new Map<string, string>();
 
   constructor(readonly limits: SessionLimits) {
     // Negated comparisons so NaN fails each check instead of slipping through every one.
@@ -396,10 +398,33 @@ export class SessionBudget {
     return { decision: "allow" };
   }
 
+  /**
+   * helpers-core (HL-4, ADR 0125): a helper's booked spend counts as its parent run's too, so
+   * the parent's run cap, its wrap-up line and its quiet room see the parent plus its helpers.
+   * The session's spend counts each call once. A helper's own cap and line stay its own.
+   */
+  linkHelper(helperRunId: string, parentRunId: string): void {
+    if (helperRunId === parentRunId)
+      throw new ForerunnerError("validation", "a run cannot be its own helper");
+    this.helperParents.set(helperRunId, parentRunId);
+  }
+
+  /** The parent run a helper's spend also counts for (`linkHelper`), else undefined. */
+  helperParentOf(runId: string): string | undefined {
+    return this.helperParents.get(runId);
+  }
+
+  /** Whether the run has heard its wrap-up (ADR 0112); a helper is refused after it (HL-4). */
+  wrappedUp(runId: string): boolean {
+    return this.runLines.get(runId)?.wrapped === true;
+  }
+
   record(runId: string, usdMicro: number): void {
     checkAmount(usdMicro, "budget spend");
     this.spentBySession += usdMicro;
     this.spentByRun.set(runId, this.spentByRunId(runId) + usdMicro);
+    const parent = this.helperParents.get(runId);
+    if (parent !== undefined) this.spentByRun.set(parent, this.spentByRunId(parent) + usdMicro);
     if (this.spentBySession >= this.limits.budgetUsdMicro * 0.8) {
       this._noNewWork = true;
       this._warned80 = true;

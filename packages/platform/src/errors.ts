@@ -16,6 +16,24 @@ export type ErrorCode =
    * or one switched off while the run went on.
    */
   | "skill_not_allowed"
+  /**
+   * helpers-core (HL-1, ADR 0125): a helper's call to a tool outside its closed list
+   * (`HELPER_TOOLS`), refused by the hooks whatever its token holds.
+   */
+  | "helper_not_allowed"
+  /**
+   * helpers-core (HL-1): a helper's call that would need the person's approval; no person waits
+   * on a helper, so it is refused instead of filing a card.
+   */
+  | "helper_cannot_ask"
+  /** helpers-core (HL-2): `ask_helper` while one of the same run's helpers still runs. */
+  | "helper_busy"
+  /** helpers-core (HL-2): `ask_helper` after the run's last helper of its limit. */
+  | "helper_limit"
+  /** helpers-core (HL-2): helpers are switched off for the specialist, or not offered here. */
+  | "helpers_off"
+  /** helpers-core (HL-4): no room in the run's, the task's or the session's money for a helper. */
+  | "helper_no_room"
   /** A reserved secret name (`forerunner.*`, the install wrapping key) in a grant or a reference. */
   | "secret_reserved"
   | "autonomy_insufficient"
