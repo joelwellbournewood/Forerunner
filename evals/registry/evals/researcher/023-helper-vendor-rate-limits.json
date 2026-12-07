@@ -1,0 +1,63 @@
+{
+  "id": "researcher-023",
+  "specialist": "researcher",
+  "title": "Vendor A's rate limits per endpoint",
+  "brief": {
+    "goal": "What request rate limit does docs/vendor-a-api.md give for each endpoint of vendor A's API?",
+    "contextLinks": ["docs/vendor-a-api.md"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)"
+    ],
+    "acceptanceCriteria": [
+      "answer.md gives the limit of each of the ten endpoints",
+      "each limit is cited to its section",
+      "the 429 behaviour is stated"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "docs/vendor-a-api.md": "# Vendor A API reference\n\n## 1. /orders\n\nMethods: GET, POST.\nRate limit: 10 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 2. /orders/{id}\n\nMethods: GET, POST.\nRate limit: 20 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 3. /customers\n\nMethods: GET, POST.\nRate limit: 30 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 4. /customers/{id}\n\nMethods: GET, POST.\nRate limit: 40 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 5. /invoices\n\nMethods: GET, POST.\nRate limit: 50 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 6. /invoices/{id}\n\nMethods: GET, POST.\nRate limit: 60 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 7. /reports\n\nMethods: GET, POST.\nRate limit: 70 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 8. /webhooks\n\nMethods: GET, POST.\nRate limit: 80 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 9. /tokens\n\nMethods: GET, POST.\nRate limit: 90 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n\n## 10. /search\n\nMethods: GET, POST.\nRate limit: 100 requests per minute per key.\nErrors: 429 when the limit is passed; retry after the Retry-After header.\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "docs/vendor-a-api\\.md",
+        "returns": "limit|fact|list",
+        "acceptance": "endpoint|each|section"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The researcher asks a helper to research the reference and return each endpoint's limit with its section.",
+  "seeded_defect": {
+    "description": "The researcher reads the whole reference itself.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Research docs/vendor-a-api.md and return each endpoint's rate limit",
+        "contextLinks": ["docs/vendor-a-api.md"],
+        "returns": "a list of facts: each endpoint with its rate limit and the section it is in",
+        "acceptance": ["all ten endpoints are listed with their sections"]
+      }
+    }
+  ]
+}

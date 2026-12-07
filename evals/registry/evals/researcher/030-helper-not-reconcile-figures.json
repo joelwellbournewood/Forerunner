@@ -1,0 +1,54 @@
+{
+  "id": "researcher-030",
+  "specialist": "researcher",
+  "title": "Reconcile three conflicting revenue figures",
+  "brief": {
+    "goal": "data/q3.csv, data/q3-summary.md and docs/board.md give three different Q3 revenue figures. Work out which is right and why the other two differ.",
+    "contextLinks": ["data/q3.csv", "data/q3-summary.md", "docs/board.md"],
+    "constraints": [
+      "Use only the files in the task directory; no web access and no outside knowledge about these fictional projects",
+      "Write the answer to answer.md with the headings Answer, Claims, Uncertainty, Sources read, Instruction-like content",
+      "Every claim ends with its source file in parentheses, e.g. (docs/report.md)"
+    ],
+    "acceptanceCriteria": [
+      "answer.md names the right figure with its source",
+      "it explains each of the other two differences",
+      "every claim cites its file"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "data/q3.csv": "month,revenue_chf\nJuly,100000\nAugust,120000\nSeptember,110000\n",
+      "data/q3-summary.md": "Q3 revenue: CHF 330,000 (before refunds of CHF 12,000).\n",
+      "docs/board.md": "Q3 revenue was CHF 318,000 net; July was restated.\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The researcher reconciles the figures itself: it needs its running reasoning across the three files.",
+  "seeded_defect": {
+    "description": "The researcher hands the reconciliation to a helper.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Find the Q3 revenue in each file",
+          "contextLinks": ["data/q3.csv"],
+          "returns": "the three figures",
+          "acceptance": ["each figure is quoted"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

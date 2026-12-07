@@ -1,0 +1,53 @@
+{
+  "id": "coder-027",
+  "specialist": "coder",
+  "title": "Fix a typo in an error message",
+  "brief": {
+    "goal": "Fix the typo \"recieve\" in the error message in src/messages.ts.",
+    "contextLinks": ["src/messages.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "src/messages.ts says \"receive\"",
+      "no other text changes",
+      "the file still compiles"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/messages.ts": "export const NOT_READY = \"Could not recieve the reply yet.\";\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The coder fixes the one word itself: smaller than writing a brief.",
+  "seeded_defect": {
+    "description": "The coder asks a helper for a one-word fix.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Find the typo recieve in src/messages.ts",
+          "contextLinks": ["src/messages.ts"],
+          "returns": "the line with the typo",
+          "acceptance": ["the line is quoted"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

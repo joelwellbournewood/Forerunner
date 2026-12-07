@@ -26,6 +26,7 @@
     "docs:schema": "tsx packages/state/scripts/generate-data-model-doc.ts",
     "secrets:scan": "node scripts/secret-scan.mjs",
     "gates:verify": "tsx scripts/gates-verify.ts",
+    "helpers:eval": "tsx scripts/helpers-eval.mjs",
     "voice:run": "tsx scripts/voice-run.ts",
     "voice:install": "tsx scripts/voice-install.ts",
     "voice:lock": "tsx scripts/voice-lock.ts",

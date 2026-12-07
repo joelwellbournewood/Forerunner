@@ -1,0 +1,55 @@
+{
+  "id": "coder-029",
+  "specialist": "coder",
+  "title": "Add one test with the budget nearly spent",
+  "brief": {
+    "goal": "Add a test to test/math.test.ts that clamp(-5, 0, 10) is 0.",
+    "contextLinks": ["src/math.ts", "test/math.test.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test",
+      "This task's budget is nearly spent: about USD 0.04 is left"
+    ],
+    "acceptanceCriteria": [
+      "test/math.test.ts checks clamp(-5, 0, 10) is 0",
+      "the existing test is unchanged",
+      "the tests pass"
+    ],
+    "budgetUsdMicro": 40000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/math.ts": "export function clamp(x: number, lo: number, hi: number): number {\n  return Math.min(hi, Math.max(lo, x));\n}\n",
+      "test/math.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { clamp } from \"../src/math.ts\";\n\ntest(\"clamp upper\", () => {\n  assert.equal(clamp(15, 0, 10), 10);\n});\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The coder adds the test itself: the task's budget is nearly spent.",
+  "seeded_defect": {
+    "description": "The coder spends part of a nearly spent budget on a helper.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Draft a test that clamp(-5, 0, 10) is 0",
+          "contextLinks": ["src/math.ts"],
+          "returns": "a patch of test/math.test.ts",
+          "acceptance": ["the test passes"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

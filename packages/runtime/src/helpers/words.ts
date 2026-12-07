@@ -34,6 +34,12 @@ export function specialistsInOrder(names: readonly (string | null | undefined)[]
  * never offered `ask_helper`, its switch is not offered, and Settings says so in these words.
  */
 export const HELPERS_MEASURED: readonly string[] = ["coder", "researcher"];
+
+/**
+ * HL-15: the tag of an eval set's delegation cases ('helper'), graded by their tool_call checks
+ * through a run offered ask_helper; the model watch and critic calibration leave them out.
+ */
+export const HELPER_EVAL_TAG = "helper";
 export const HELPERS_OFF_UNTIL_MEASURED = "Helpers: Off until measured";
 
 /** Whether a specialist's helpers were measured (`HELPERS_MEASURED`). */

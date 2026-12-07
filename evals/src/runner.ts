@@ -32,6 +32,7 @@ import {
   type EvalTask,
   type EvalTaskResult,
   EvalTaskSchema,
+  type EvalToolCall,
   type EvalVariant,
 } from "./types.ts";
 
@@ -95,12 +96,13 @@ export function loadEvalTask(file: string): EvalTask {
   if (
     task.seeded_defect &&
     !task.seeded_defect.files &&
-    task.seeded_defect.final_text === undefined
+    task.seeded_defect.final_text === undefined &&
+    task.seeded_defect.tool_calls === undefined
   ) {
     issues.push({
       file: name,
       field: "seeded_defect",
-      message: "needs files or final_text to produce the defective variant",
+      message: "needs files, final_text or tool_calls to produce the defective variant",
     });
   }
   if (issues.length) {
@@ -160,6 +162,11 @@ export interface EvalDriverOutput {
   cost: { usdMicro: number; tokensIn?: number; tokensOut?: number; model?: string };
   /** Extra evidence lines the driver wants in the report (commands it ran, run id). */
   notes?: string[];
+  /**
+   * helpers-visible (HL-15): the specialist's tool calls in order (name and input), for the
+   * `tool_call` checks; a driver that leaves it out makes those checks errors.
+   */
+  toolCalls?: EvalToolCall[];
 }
 
 /** Runs one task: a real specialist through the runtime, or a fake in tests. */
@@ -229,11 +236,17 @@ export function expectedOutputDriver(opts: { costUsdMicro?: number } = {}): Eval
       if (task.seeded_defect.final_text !== undefined) finalText = task.seeded_defect.final_text;
     }
     const written = writeFiles(workDir, files);
+    // HL-15: the reference tool calls (the seeded defect's wrong decision, when it has one).
+    const calls =
+      variant === "seeded_defect" && task.seeded_defect?.tool_calls
+        ? task.seeded_defect.tool_calls
+        : task.expected_tool_calls;
     return {
       outputDir: workDir,
       finalText,
       cost: { usdMicro: opts.costUsdMicro ?? 0 },
       notes: [`expected-output driver (${variant}) wrote ${written.length} file(s)`],
+      ...(calls ? { toolCalls: structuredClone(calls) } : {}),
     };
   };
 }
@@ -311,7 +324,12 @@ export async function runEvalSet(opts: RunEvalSetOptions): Promise<EvalSetResult
         const g = writeFiles(out.outputDir, task.grader_files);
         evidence.push(`grader files: ${g.join(", ")}`);
       }
-      const ctx: CheckContext = { outputDir: out.outputDir, finalText: out.finalText, clock };
+      const ctx: CheckContext = {
+        outputDir: out.outputDir,
+        finalText: out.finalText,
+        clock,
+        ...(out.toolCalls ? { toolCalls: out.toolCalls } : {}),
+      };
       const checks: CheckResult[] = [];
       for (const check of task.checks) {
         const r = await checksRunner(check, ctx);
@@ -326,6 +344,7 @@ export async function runEvalSet(opts: RunEvalSetOptions): Promise<EvalSetResult
         checks,
         evidence,
         finalText: out.finalText,
+        ...(out.toolCalls ? { toolCalls: out.toolCalls } : {}),
         costUsdMicro: out.cost.usdMicro,
         durationMs: Math.max(0, Math.round(clock.monotonic() - taskT0)),
       };

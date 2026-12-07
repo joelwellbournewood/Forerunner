@@ -270,6 +270,11 @@ export interface HelperPorts {
   onStep(step: HelperStep): void;
   /** One line in the task's events (a dropped tool or skill, a lease note). */
   warn(message: string): void;
+  /**
+   * The secret values handed to runs scrubbed out of a text (the secrets port's known values);
+   * the platform's credential patterns run after it. Absent: the patterns alone.
+   */
+  redact?(text: string): string;
   /** skills-find's copy-in into the helper's copy (SK-8), and use_skill's book. */
   skills?: {
     copyIn(
@@ -764,7 +769,9 @@ export class HelperRuns {
           {
             helper_brief: {
               goal: brief.goal,
+              contextLinks: brief.contextLinks,
               returns: brief.returns,
+              acceptance: brief.acceptance,
               tools: token.claims.allowedTools,
               skills: skills.map((s) => s.name),
               tier: brief.tier,
@@ -866,11 +873,14 @@ export class HelperRuns {
       }
       const cost = Math.max(r.costUsdMicro, live);
       const patch = drafts ? await helperPatch(copy).catch(() => "") : "";
-      const summary = redact(r.finalText).trim();
+      // The known values first (a value the parent resolved that the helper read in its copy),
+      // then the credential patterns, as the hooks scrub tool output (review of helpers-core).
+      const scrub = (t: string) => redact(ports.redact ? ports.redact(t) : t);
+      const summary = scrub(r.finalText).trim();
       const result = [
         summary,
         patch.trim()
-          ? `\n--- patch (a draft from the helper's copy; apply what you keep) ---\n${redact(patch)}`
+          ? `\n--- patch (a draft from the helper's copy; apply what you keep) ---\n${scrub(patch)}`
           : "",
       ]
         .join("")
@@ -905,7 +915,9 @@ export class HelperRuns {
             {
               helper_brief: {
                 goal: brief.goal,
+                contextLinks: brief.contextLinks,
                 returns: brief.returns,
+                acceptance: brief.acceptance,
                 tools: token.claims.allowedTools,
                 skills: skills.map((s) => s.name),
                 tier: brief.tier,

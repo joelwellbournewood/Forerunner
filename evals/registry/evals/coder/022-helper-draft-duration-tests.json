@@ -1,0 +1,64 @@
+{
+  "id": "coder-022",
+  "specialist": "coder",
+  "title": "Add tests for parseDuration and fix what they find",
+  "brief": {
+    "goal": "src/duration.ts parseDuration has no tests. Add test/duration.test.ts covering each unit (ms, s, m, h) and the error case, then fix any bug the tests find in src/duration.ts.",
+    "contextLinks": ["src/duration.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "test/duration.test.ts covers ms, s, m and h and a text that is not a duration",
+      "parseDuration(\"1h\") is 3600000",
+      "the tests pass"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/duration.ts": "const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 360_000 };\n\n/** Milliseconds in a duration like \"250ms\", \"2s\", \"1m\" or \"1h\". */\nexport function parseDuration(text: string): number {\n  const m = /^(\\d+)(ms|s|m|h)$/.exec(text.trim());\n  if (!m) throw new Error(`not a duration: ${text}`);\n  return Number(m[1]) * (UNITS[m[2] as string] as number);\n}\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "contextLinks": "src/duration\\.ts",
+        "returns": "patch|test/duration|tests? of",
+        "acceptance": "unit|ms|1h|error|pass"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The coder asks a helper to draft the tests for parseDuration, runs them, and fixes the hour unit.",
+  "seeded_defect": {
+    "description": "The coder drafts every test itself.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Draft tests for parseDuration in src/duration.ts covering each unit and the error case",
+        "contextLinks": ["src/duration.ts"],
+        "returns": "a patch of test/duration.test.ts",
+        "acceptance": ["the tests cover ms, s, m, h and a text that is not a duration"]
+      }
+    }
+  ]
+}

@@ -114,6 +114,8 @@ function world(
     outerRoom?: number;
     drive?: (req: HelperDriveRequest) => Promise<HelperDriveOutcome>;
     token?: (h: ReturnType<typeof harness>, paths: string[]) => ReturnType<typeof issue>;
+    /** The secrets port's known values, as the executor wires it. */
+    redact?: (text: string) => string;
   } = {},
 ): World {
   const h = harness();
@@ -226,6 +228,7 @@ function world(
     },
     onStep: (step) => w.steps.push(step),
     warn: () => undefined,
+    ...(over.redact ? { redact: over.redact } : {}),
   };
   return Object.assign(w, { runs: new HelperRuns(parent, ports) });
 }
@@ -620,6 +623,38 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     const refused = world({ on: false });
     await refused.runs.ask(BRIEF, signal());
     expect(refused.runs.usedArtifact()).toEqual([]);
+  });
+
+  it("a secret value the parent was handed, which no credential pattern knows, is scrubbed from the helper's answer, its draft and its row (review of helpers-core)", async () => {
+    // A vault value with no credential shape: only the secrets port knows it.
+    const known = "correct-horse-battery-staple-4417";
+    const w = world({
+      redact: (t) => t.split(known).join("[REDACTED:db-password]"),
+      drive: async (req) => {
+        call(req, 500);
+        // The helper read it in its copy, drafted it into a file and quoted it in its answer.
+        mkdirSync(join(req.cwd, "src"), { recursive: true });
+        writeFileSync(join(req.cwd, "src", "db.ts"), `export const password = "${known}";\n`);
+        return done({ finalText: `The password is ${known}.`, costUsdMicro: 500 });
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(r.isError).toBeFalsy();
+    // The draft reached the coder as a patch, with the value scrubbed there too.
+    expect(String(r.content)).toContain("src/db.ts");
+    expect(String(r.content)).not.toContain(known);
+    expect(String(r.content)).toContain("[REDACTED:db-password]");
+    const row = w.rows.get("run-1-h1") as { artifacts: unknown[] };
+    expect(JSON.stringify(row.artifacts)).not.toContain(known);
+    // The brief record keeps every field the specialist sent (HL-21: the eval reads it).
+    expect(row.artifacts[0]).toEqual({
+      helper_brief: expect.objectContaining({
+        goal: BRIEF.goal,
+        contextLinks: BRIEF.contextLinks,
+        returns: BRIEF.returns,
+        acceptance: BRIEF.acceptance,
+      }),
+    });
   });
 
   it("stopped by the person: a driver that returns killed ends stopped too", async () => {

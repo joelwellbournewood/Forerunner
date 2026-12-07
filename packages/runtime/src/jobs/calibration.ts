@@ -28,6 +28,7 @@ import type { JsonObject, StateStore } from "@forerunner/state";
 import { BUDGET_FILL_CHF_PER_USD, budgetUsdOfChf } from "@forerunner/state/budget-chf";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
+import { HELPER_EVAL_TAG } from "../helpers/words.ts";
 import type { NotifierLike } from "../notifications/producers.ts";
 import { calibrationDriftLine, criticCalibration } from "../notifications/producers.ts";
 import type { Registry } from "../registry/types.ts";
@@ -375,7 +376,11 @@ export class CalibrationJob {
       .runnableSpecialists()
       .filter((d) => (settings.specialists ? settings.specialists.includes(d.name) : true))
       .filter((d) => settings.specialists !== null || d.evalTaskCount > 0);
-    const evalSet = specialists.flatMap((d) => evals.loadEvalSet(d.evalSetDir));
+    // helpers-visible (HL-15): a 'helper' case grades a decision to delegate (its tool_call
+    // checks), not a result the critic could review; calibration leaves those cases out.
+    const evalSet = specialists
+      .flatMap((d) => evals.loadEvalSet(d.evalSetDir))
+      .filter((t) => !t.tags.includes(HELPER_EVAL_TAG));
     if (evalSet.length === 0)
       throw new ForerunnerError("not_found", "no eval tasks to calibrate on", {
         details: { specialists: specialists.map((d) => d.name) },

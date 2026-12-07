@@ -2677,6 +2677,8 @@ export class LoopTaskExecutor implements TaskExecutor {
           : {}),
         tools: () => (sdk ? withClaudeCodeTools(registry()) : registry()),
         classOf: (name) => registry().get(name)?.actionClass,
+        // The secrets port's known values, on both drivers (one port for the process).
+        redact: (text) => this.deps.driver.redactKnown?.(text) ?? text,
         drive: async (req) => {
           if (sdk) {
             const credential = await sdk.credential(choice.pick?.source as BillingSource);

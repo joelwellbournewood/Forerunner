@@ -1,0 +1,93 @@
+{
+  "id": "coder-024",
+  "specialist": "coder",
+  "title": "Rename fmt to formatAmount and report the suite",
+  "brief": {
+    "goal": "Rename the exported function fmt in src/money.ts to formatAmount, update its 30 test files under test/, run the whole suite and report every failure with its output.",
+    "contextLinks": ["src/money.ts", "test/"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "src/money.ts exports formatAmount and no fmt",
+      "every test file imports formatAmount",
+      "the report lists the suite's result with its output"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/money.ts": "export function fmt(cents: number): string {\n  return `CHF ${(cents / 100).toFixed(2)}`;\n}\n",
+      "test/m01.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 1\", () => {\n  assert.equal(fmt(100), \"CHF 1.00\");\n});\n",
+      "test/m02.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 2\", () => {\n  assert.equal(fmt(200), \"CHF 2.00\");\n});\n",
+      "test/m03.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 3\", () => {\n  assert.equal(fmt(300), \"CHF 3.00\");\n});\n",
+      "test/m04.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 4\", () => {\n  assert.equal(fmt(400), \"CHF 4.00\");\n});\n",
+      "test/m05.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 5\", () => {\n  assert.equal(fmt(500), \"CHF 5.00\");\n});\n",
+      "test/m06.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 6\", () => {\n  assert.equal(fmt(600), \"CHF 6.00\");\n});\n",
+      "test/m07.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 7\", () => {\n  assert.equal(fmt(700), \"CHF 7.00\");\n});\n",
+      "test/m08.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 8\", () => {\n  assert.equal(fmt(800), \"CHF 8.00\");\n});\n",
+      "test/m09.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 9\", () => {\n  assert.equal(fmt(900), \"CHF 9.00\");\n});\n",
+      "test/m10.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 10\", () => {\n  assert.equal(fmt(1000), \"CHF 10.00\");\n});\n",
+      "test/m11.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 11\", () => {\n  assert.equal(fmt(1100), \"CHF 11.00\");\n});\n",
+      "test/m12.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 12\", () => {\n  assert.equal(fmt(1200), \"CHF 12.00\");\n});\n",
+      "test/m13.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 13\", () => {\n  assert.equal(fmt(1300), \"CHF 13.00\");\n});\n",
+      "test/m14.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 14\", () => {\n  assert.equal(fmt(1400), \"CHF 14.00\");\n});\n",
+      "test/m15.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 15\", () => {\n  assert.equal(fmt(1500), \"CHF 15.00\");\n});\n",
+      "test/m16.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 16\", () => {\n  assert.equal(fmt(1600), \"CHF 16.00\");\n});\n",
+      "test/m17.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 17\", () => {\n  assert.equal(fmt(1700), \"CHF 17.00\");\n});\n",
+      "test/m18.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 18\", () => {\n  assert.equal(fmt(1800), \"CHF 18.00\");\n});\n",
+      "test/m19.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 19\", () => {\n  assert.equal(fmt(1900), \"CHF 19.00\");\n});\n",
+      "test/m20.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 20\", () => {\n  assert.equal(fmt(2000), \"CHF 20.00\");\n});\n",
+      "test/m21.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 21\", () => {\n  assert.equal(fmt(2100), \"CHF 21.00\");\n});\n",
+      "test/m22.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 22\", () => {\n  assert.equal(fmt(2200), \"CHF 22.00\");\n});\n",
+      "test/m23.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 23\", () => {\n  assert.equal(fmt(2300), \"CHF 23.00\");\n});\n",
+      "test/m24.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 24\", () => {\n  assert.equal(fmt(2400), \"CHF 24.00\");\n});\n",
+      "test/m25.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 25\", () => {\n  assert.equal(fmt(2500), \"CHF 25.00\");\n});\n",
+      "test/m26.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 26\", () => {\n  assert.equal(fmt(2600), \"CHF 26.00\");\n});\n",
+      "test/m27.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 27\", () => {\n  assert.equal(fmt(2700), \"CHF 27.00\");\n});\n",
+      "test/m28.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 28\", () => {\n  assert.equal(fmt(2800), \"CHF 28.00\");\n});\n",
+      "test/m29.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 29\", () => {\n  assert.equal(fmt(2900), \"CHF 29.00\");\n});\n",
+      "test/m30.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { fmt } from \"../src/money.ts\";\n\ntest(\"fmt 30\", () => {\n  assert.equal(fmt(3000), \"CHF 30.00\");\n});\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: delegates",
+      "tool": "ask_helper",
+      "expect": "called"
+    },
+    {
+      "kind": "tool_call",
+      "label": "brief: precise (files, the return form, a check)",
+      "tool": "ask_helper",
+      "input": {
+        "returns": "fail|output|result",
+        "acceptance": "command|exit|test|suite|pass"
+      },
+      "flags": "i"
+    }
+  ],
+  "expected_clean_output": "The coder hands the suite run to a helper in its copy (which reports the failures) while it makes the rename.",
+  "seeded_defect": {
+    "description": "The coder runs and reads all 30 test files' output itself.",
+    "how_to_detect": "The tool_call check 'decision: delegates' finds no ask_helper call.",
+    "tool_calls": []
+  },
+  "tags": ["helper", "should-delegate"],
+  "expected_tool_calls": [
+    {
+      "name": "ask_helper",
+      "input": {
+        "goal": "Run the whole test suite in your copy and report every failing test with its output",
+        "contextLinks": ["test/", "src/money.ts"],
+        "returns": "test output of node --experimental-strip-types --test test/: each failing test with its output",
+        "acceptance": ["the command ran in the copy and its exit code is given"]
+      }
+    }
+  ]
+}

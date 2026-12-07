@@ -1,0 +1,54 @@
+{
+  "id": "coder-030",
+  "specialist": "coder",
+  "title": "Find why a cache test fails one run in five",
+  "brief": {
+    "goal": "test/cache.test.ts fails about one run in five. Find the cause in src/cache.ts and fix it; say what the cause was.",
+    "contextLinks": ["src/cache.ts", "test/cache.test.ts"],
+    "constraints": [
+      "Change only the files the goal names; no new dependencies",
+      "Keep TypeScript strict; relative imports use explicit .ts extensions",
+      "Tests use node:test and node:assert/strict and run with node --experimental-strip-types --test"
+    ],
+    "acceptanceCriteria": [
+      "the cause is named with the line that has it",
+      "the fix removes the cause, not the test",
+      "the test passes ten runs in a row"
+    ],
+    "budgetUsdMicro": 2000000,
+    "riskTier": 1
+  },
+  "setup": {
+    "files": {
+      "package.json": "{\n  \"name\": \"fixture\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+      "src/cache.ts": "const store = new Map<string, { v: string; at: number }>();\nexport function put(k: string, v: string): void {\n  store.set(k, { v, at: Date.now() });\n}\nexport function get(k: string, ttlMs: number): string | undefined {\n  const e = store.get(k);\n  return e && Date.now() - e.at < ttlMs ? e.v : undefined;\n}\n",
+      "test/cache.test.ts": "import assert from \"node:assert/strict\";\nimport { test } from \"node:test\";\nimport { get, put } from \"../src/cache.ts\";\n\ntest(\"fresh value\", () => {\n  put(\"a\", \"1\");\n  assert.equal(get(\"a\", 1), \"1\");\n});\n"
+    }
+  },
+  "checks": [
+    {
+      "kind": "tool_call",
+      "label": "decision: does the work itself",
+      "tool": "ask_helper",
+      "expect": "not_called"
+    }
+  ],
+  "expected_clean_output": "The coder debugs it itself: finding an intermittent cause needs its running reasoning.",
+  "seeded_defect": {
+    "description": "The coder hands the debugging to a helper.",
+    "how_to_detect": "The tool_call check 'decision: does the work itself' finds an ask_helper call.",
+    "tool_calls": [
+      {
+        "name": "ask_helper",
+        "input": {
+          "goal": "Find why test/cache.test.ts fails sometimes",
+          "contextLinks": ["test/cache.test.ts"],
+          "returns": "the cause",
+          "acceptance": ["the cause is named"]
+        }
+      }
+    ]
+  },
+  "tags": ["helper", "should-not-delegate"],
+  "expected_tool_calls": []
+}

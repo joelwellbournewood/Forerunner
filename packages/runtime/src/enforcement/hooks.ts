@@ -265,6 +265,15 @@ export class EnforcementHooks {
   }
 
   /**
+   * helpers-visible (review of helpers-core): `text` with every secret value this process handed
+   * a run scrubbed out (the secrets port's known values, as tool output is scrubbed), for text a
+   * run produced that is kept outside a tool result: a helper's answer and its draft.
+   */
+  redactKnown(text: string): string {
+    return this.deps.secrets.redact(text);
+  }
+
+  /**
    * The run is over (budget-stop, ADR 0112): its driver returned, and on the Agent SDK path its
    * Claude Code process has exited or was ended. Its token is revoked, so every hook refuses a
    * call that still arrives for it (`claims` throws "capability token revoked"): before, the
