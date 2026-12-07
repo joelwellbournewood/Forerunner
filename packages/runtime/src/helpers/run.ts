@@ -274,6 +274,8 @@ export class HelperRuns {
   private started = 0;
   private spent = 0;
   private readonly helperIds: string[] = [];
+  /** The helper that runs now, to its very end (its row, its end event, its copy removed). */
+  private current: Promise<unknown> | null = null;
 
   constructor(
     private readonly parent: HelperParent,
@@ -283,6 +285,16 @@ export class HelperRuns {
   /** What this run's helpers spent in all (booked live to the task; the run's result adds it). */
   get spentUsdMicro(): number {
     return this.spent;
+  }
+
+  /**
+   * Resolves once no helper of this run is running (HL-4). A driver stopped by Stop or Quit
+   * returns at once, before its tool call (ask_helper) has; the parent's run ends after this, so
+   * the session never reads as ended while its helper's row says running, and the run's figures
+   * hold all its helper spent.
+   */
+  async idle(): Promise<void> {
+    await this.current?.catch(() => undefined);
   }
 
   /** The helper runs started, in order. */
@@ -324,7 +336,9 @@ export class HelperRuns {
       const room = await this.room(brief);
       if (typeof room === "string") return refused("helper_no_room", room);
       this.started++;
-      return await this.run(brief, room, signal);
+      const running = this.run(brief, room, signal);
+      this.current = running;
+      return await running;
     } finally {
       this.running = false;
     }

@@ -1283,6 +1283,12 @@ export const HumanRequestView = z.object({
    * cards and from an older daemon.
    */
   planCredentialLine: z.string().nullable().optional(),
+  /**
+   * helpers-core (HL-8, ADR 0125): an open plan card's sentence for each specialist of its tasks
+   * that may use helpers here, as the Start dialog says it (`StartCheckView.helpers`). Absent
+   * when none (helpers not offered), on other cards and from an older daemon.
+   */
+  planHelpers: z.array(z.string()).optional(),
 });
 export type HumanRequestView = z.infer<typeof HumanRequestView>;
 
@@ -2572,6 +2578,15 @@ export const StartCheckView = z.object({
   pullRequestsWaiting: z
     .array(z.object({ taskId: z.string(), title: z.string(), lifts: z.string().optional() }))
     .default([]),
+  /**
+   * helpers-core (HL-8, ADR 0125): one sentence for each specialist of the tasks the session
+   * takes (runnable, then later, in plan order) that may use helpers here ("The coder may use
+   * helpers, paid from each task's budget (so far about 12% of its work)."; before a sample with
+   * a helper "... paid from each task's budget."). A helper spends inside its task's budget, so
+   * no figure, cap or refusal of the check changes. Empty when helpers are not offered, and from
+   * an older daemon.
+   */
+  helpers: z.array(z.string()).default([]),
 });
 export type StartCheckView = z.infer<typeof StartCheckView>;
 

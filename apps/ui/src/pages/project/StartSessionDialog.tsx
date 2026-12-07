@@ -553,6 +553,17 @@ export function StartSessionDialog({
                 {credential.line}
               </p>
             ) : null}
+            {/* helpers-core (HL-8, ADR 0125): which specialists of the plan may use helpers,
+                paid from each task's budget, with their share of the work so far. */}
+            {plan && (data?.helpers?.length ?? 0) > 0 ? (
+              <div data-testid="start-session-helpers">
+                {(data?.helpers ?? []).map((line) => (
+                  <p key={line} className="text-sm">
+                    {line}
+                  </p>
+                ))}
+              </div>
+            ) : null}
             {cancelled ? (
               <p className="text-sm" data-testid="start-session-wait-cancelled">
                 {cancelled}

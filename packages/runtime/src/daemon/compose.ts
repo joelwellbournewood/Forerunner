@@ -133,6 +133,7 @@ import { ExtensionRegistry } from "../extensions/registry.ts";
 import { githubLimitOf } from "../github-limit-words.ts";
 import { helpersRootOf, sweepHelperCopies } from "../helpers/copy.ts";
 import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
+import { helpersPlanLine, helpersSwitchedOn } from "../helpers/words.ts";
 import {
   CALIBRATION_AGENT_ID,
   CalibrationJob,
@@ -1319,6 +1320,16 @@ export interface RuntimeApp {
     library: SkillLibrary;
     /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
     timeZone(): Promise<string | undefined>;
+  };
+  /**
+   * helpers-core (HL-8, ADR 0125): the Start dialog's and the plan card's sentence for a
+   * specialist of the plan that may use helpers (`helpersPlanLine`, with its helper share from the
+   * learned estimates), or null: the composition does not offer helpers
+   * (`ComposeOptions.helpers.offered`), the registry ships no helper prompt, the specialist's
+   * switch is off for the agent, or this install has no such specialist.
+   */
+  helpers: {
+    lineFor(specialist: string): Promise<string | null>;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -8112,6 +8123,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       readForPrice: (projectId) => skillsReadForPrice(projectId),
       library: skillLibrary,
       timeZone: zoneNow,
+    },
+    helpers: {
+      lineFor: async (specialist) => {
+        if (opts.helpers?.offered !== true || !registry.helper) return null;
+        if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
+        const row = await store.agent.get(agent.id).catch(() => undefined);
+        if (!helpersSwitchedOn(row?.model_config, specialist)) return null;
+        return helpersPlanLine(specialist, estimates.helperShare(specialist));
+      },
     },
     commands,
     voice,

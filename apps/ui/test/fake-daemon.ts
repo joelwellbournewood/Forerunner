@@ -125,6 +125,7 @@ import {
   pullRequestClosedSentence,
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
+import { helpersPlanLine, specialistsInOrder } from "@forerunner/runtime/helpers/words";
 import {
   createRefusedSentence,
   firstPushFailedSentence,
@@ -229,7 +230,7 @@ import {
   oversizedSentence,
   reviewMayWaitLine,
 } from "@forerunner/runtime/daemon/oversize-words";
-import { planTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
+import { planHelperLines, planTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import type { StartsWait } from "@forerunner/runtime/daemon/project-status";
 import {
   blockedTaskIds,
@@ -1017,6 +1018,12 @@ export interface FakeDaemonState {
   startCredential: Record<string, StartCheckView["credential"]>;
   /** CS-4: the plan card's foot line (`HumanRequestView.planCredentialLine`); a test sets it. */
   planCredentialLine: string | null;
+  /**
+   * helpers-core (HL-8): whether the composition offers helpers (`ComposeOptions.helpers`) and
+   * each specialist's helper share (`EstimateModel.helperShare`); a test sets it. The Start
+   * dialog and the plan card then say `helpersPlanLine` for each specialist of the plan.
+   */
+  helpers: { offered: boolean; share: Record<string, number | null>; off?: string[] };
   credentialGrants: string[];
   /**
    * w8i-fake-drift (W8f-left-36): the person's quiet hours hold a start now, as the daemon's
@@ -1768,6 +1775,11 @@ function fakeStartCheck(
      * and work budgets are Money at it, as the daemon's. Absent: the fake's rate of 0.8.
      */
     chfPerUsd?: number;
+    /**
+     * helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`: the sentence for a
+     * specialist that may use helpers here, or null. Absent: none (helpers not offered).
+     */
+    helpersLine?: (specialist: string) => string | null;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -2027,6 +2039,16 @@ function fakeStartCheck(
     // w8f-start-money (W8e-left-8): set by the route, which knows whether a budget was asked.
     monthPause: null,
     pullRequestsWaiting,
+    // helpers-core (HL-8), as the daemon: each specialist of the tasks the session takes once,
+    // in plan order, that may use helpers here.
+    helpers: specialistsInOrder(
+      [...runnable, ...(oversized ? [oversized] : []), ...later].map(
+        (r) => byId.get(r.taskId)?.specialist ?? "coder",
+      ),
+    ).flatMap((sp) => {
+      const line = opts.helpersLine?.(sp) ?? null;
+      return line ? [line] : [];
+    }),
     busy: opts.busy ?? false,
     planning: false,
     waitingForSandbox:
@@ -2329,6 +2351,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     credentialWaitNow: {},
     startCredential: {},
     planCredentialLine: null,
+    helpers: { offered: false, share: {} },
     credentialGrants: [],
     folders: clone(PROJECT_FOLDERS),
     files: clone(PROJECT_FILES),
@@ -4891,6 +4914,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
         ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: sessionBudgetUsdNow(id) } : {}),
         ...(state.chfPerUsd !== undefined ? { chfPerUsd: state.chfPerUsd } : {}),
+        helpersLine: helpersLineNow,
       },
     );
     // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
@@ -5827,6 +5851,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // d1109-cred-screens (CS-4), as the daemon: the plan card's foot line, read when shown
       // (`state.planCredentialLine`, as `planCredentialLine` words it).
       if (planTasks) r.planCredentialLine = state.planCredentialLine;
+      // helpers-core (HL-8), as the daemon: the plan's specialists that may use helpers.
+      if (planTasks) {
+        const planHelpers = await planHelperLines(
+          { change_card: r.changeCard as never, status: r.status as never },
+          {
+            has: (name) => name in FAKE_REGISTRY_TOOLS,
+            helpersLine: async (specialist) => helpersLineNow(specialist),
+          },
+        );
+        if (planHelpers.length > 0) r.planHelpers = planHelpers;
+      }
     }
     return c.json({
       requests,
@@ -7911,6 +7946,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const skillOf = (key: string) => skillEntries().find((e) => e.key === key) ?? null;
   // skills-agents (SK-26, SK-32), as the daemon's `skillsOnFor`: the names of the skills on now
   // for a specialist in a project (usable, switched on, Use in covering both), sorted.
+  /** helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`. */
+  function helpersLineNow(specialist: string): string | null {
+    if (!state.helpers.offered || !(specialist in FAKE_REGISTRY_TOOLS)) return null;
+    if (state.helpers.off?.includes(specialist)) return null;
+    return helpersPlanLine(specialist, state.helpers.share[specialist] ?? null);
+  }
+
   function skillsOnNow(projectId: string, specialist: string): string[] {
     const names = skillEntries()
       .filter((e) => e.enabled && e.problem === null && usesCover(e.uses, projectId, specialist))

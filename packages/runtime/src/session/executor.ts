@@ -47,6 +47,7 @@ import { parentHelpersFolder } from "../helpers/copy.ts";
 import { HelperRuns } from "../helpers/run.ts";
 import { withHelperTool } from "../helpers/tool.ts";
 import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
+import { helpersSwitchedOn } from "../helpers/words.ts";
 import {
   DEFAULT_TASK_MEMORY_TOKEN_BUDGET,
   ESCALATE_AFTER_ATTEMPTS,
@@ -2075,6 +2076,9 @@ export class LoopTaskExecutor implements TaskExecutor {
       await this.endRunWithError(runIds, e, startedMono);
       throw e;
     } finally {
+      // helpers-core (HL-4): a driver stopped by Stop or Quit returns before its ask_helper call
+      // has; the run ends once its helper has (its row, its end, what it spent), never before.
+      await helpers?.idle();
       this.deps.skills?.book.clear(run.id);
       // skills-find (SK-8): the copy goes when the run ends, before anything is committed.
       skillCopy.remove();
@@ -2545,12 +2549,7 @@ export class LoopTaskExecutor implements TaskExecutor {
    */
   private async helpersOn(agentId: string, specialist: string): Promise<boolean> {
     const row = await this.deps.store.agent.get(agentId).catch(() => undefined);
-    const cfg = (row?.model_config ?? {}) as Record<string, unknown>;
-    const h = cfg.helpers;
-    if (h === false) return false;
-    if (h && typeof h === "object" && (h as Record<string, unknown>)[specialist] === false)
-      return false;
-    return true;
+    return helpersSwitchedOn(row?.model_config, specialist);
   }
 
   /** helpers-core: the helpers of one parent run, wired to its driver and source. */

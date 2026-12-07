@@ -197,6 +197,12 @@ export interface EstimateSample {
    */
   reviewEstimateUsdMicro?: number;
   reviewActualUsdMicro?: number;
+  /**
+   * helpers-core (HL-8, ADR 0125): what the task's helpers cost, inside `actualUsdMicro` (they
+   * were spent on the task, so the learned figure holds them). Absent (or 0): no helper ran. The
+   * specialist's helper share (`helperShare`) is read from it.
+   */
+  helperUsdMicro?: number;
 }
 
 export interface EstimateKeyStats {
@@ -475,6 +481,9 @@ export const SAMPLE_RATIO_MAX = 10;
 export const RATIO_MIN = 0.1;
 export const RATIO_MAX = 10;
 
+/** helpers-core (HL-8): the newest samples of a specialist its helper share is read over. */
+export const HELPER_SHARE_SAMPLES = 20;
+
 export function kindOfTask(task: Pick<EstimateInput, "risk_tier" | "kind">): string {
   if (task.kind) return task.kind;
   const tier = Number.isInteger(task.risk_tier) ? Math.min(3, Math.max(0, task.risk_tier)) : 0;
@@ -514,6 +523,8 @@ export interface TaskActuals {
   at: string;
   /** d1116-budget-all: what its reviews cost, when they are a sample (`reviewSampleOf`). */
   reviewUsdMicro?: number;
+  /** helpers-core (HL-8): what its helpers cost, inside `usdMicro` (`RunTally.helpers`). */
+  helperUsdMicro?: number;
 }
 
 /** The task columns a sample needs; a TaskRow satisfies it (outcome and criteria: its size). */
@@ -538,15 +549,22 @@ export type SampleRunInput = Pick<
   RunRow,
   "specialist" | "model" | "outcome" | "cost_usd_micro" | "duration_ms" | "updated_at"
 > &
-  Partial<Pick<RunRow, "artifacts">>;
+  Partial<Pick<RunRow, "artifacts" | "parent_run_id">>;
 
 /**
  * What a task's Run rows say about it as a sample. Both feeds build it with `tallyRun` and ask
  * `isNoSample`, so the live learner and the fold after a restart leave out the same tasks.
  */
 export interface RunTally {
-  /** The work runs' cost (the critic's reviews left out). */
+  /** The work runs' cost (the critic's reviews left out), their helpers' included. */
   cost: number;
+  /**
+   * helpers-core (HL-8, ADR 0125): what the work runs' helpers cost (Run rows with a parent run).
+   * Also in `cost`: it was spent on the task, inside its budget. A helper's wall time overlaps its
+   * parent's and its own cap stop is how it normally ends, so it counts no wall time, no finished
+   * or completed run, and its budget stop or kill never makes the task no sample.
+   */
+  helpers: number;
   /**
    * w8-start-money (W8c-left-1): the price of the GitHub sections the work runs' briefs carried
    * (`GITHUB_BRIEF_ARTIFACT_KEY`), taken out of the work's cost as a sample.
@@ -593,6 +611,7 @@ export interface RunTally {
 export function emptyRunTally(): RunTally {
   return {
     cost: 0,
+    helpers: 0,
     github: 0,
     skills: 0,
     reviews: 0,
@@ -628,6 +647,15 @@ export function tallyRun(acc: RunTally, r: SampleRunInput): RunTally {
   // A fast-mode run (its Run row names the `<id>-fast` variant, spec D.20, ADR 0057) costs the
   // fast-mode surcharge: the task is no sample of what the work costs.
   if (isFastModeVariant(r.model)) acc.fast = true;
+  // helpers-core (HL-8): a helper's run is part of the work's cost and nothing else (see
+  // `RunTally.helpers`); its own GitHub sections and skill listing are its own spend, so none is
+  // taken out of the work's cost.
+  if (r.parent_run_id) {
+    acc.helpers += r.cost_usd_micro;
+    acc.cost += r.cost_usd_micro;
+    if (r.updated_at > acc.endedAt) acc.endedAt = r.updated_at;
+    return acc;
+  }
   if (BUDGET_STOP_RUN_OUTCOMES.includes(r.outcome)) acc.budgetStop = true;
   if (r.outcome === KILLED_RUN_OUTCOME) acc.killed = true;
   if (r.outcome === "completed") acc.completed += 1;
@@ -1050,6 +1078,30 @@ export class EstimateModel implements EstimatePort {
     return this.recentCache.map((s) => ({ ...s }));
   }
 
+  /**
+   * helpers-core (HL-8, ADR 0125): the share of a specialist's work its helpers cost, over its
+   * newest samples (at most `HELPER_SHARE_SAMPLES`, every kind): their helpers' cost over their
+   * work's cost, 0 to 1. Kept beside the learned ratio, which already holds what helpers cost (a
+   * helper is paid from its task's budget). Null before the specialist has a sample.
+   */
+  helperShare(specialist: string): number | null {
+    let work = 0;
+    let helpers = 0;
+    let n = 0;
+    const all = [...this.samples.values()].sort((a, b) =>
+      a.order < b.order ? 1 : a.order > b.order ? -1 : 0,
+    );
+    for (const { sample } of all) {
+      if (sample.specialist !== specialist) continue;
+      work += sample.actualUsdMicro;
+      helpers += sample.helperUsdMicro ?? 0;
+      n += 1;
+      if (n >= HELPER_SHARE_SAMPLES) break;
+    }
+    if (n === 0 || !(work > 0)) return null;
+    return clamp(helpers / work, 0, 1);
+  }
+
   /** Newest finish time seen (task `updated_at` from the store, or `at` of a live observation). */
   get storeCursor(): string | null {
     return this.cursor;
@@ -1190,11 +1242,14 @@ export class EstimateModel implements EstimatePort {
     // Nothing spent: no model call ran, so it says nothing of what the work costs.
     if (!(usdMicro > 0)) return null;
     const reviews = reviewSampleOf(runs);
+    // HL-8: the helpers' part of the work's cost (never more than it: the ledger is the truth).
+    const helpers = Math.min(runs.helpers ?? 0, usdMicro);
     return this.sampleForTask(task, {
       usdMicro,
       wallMs: runs.wall,
       at: runs.endedAt || task.updated_at,
       ...(reviews !== undefined ? { reviewUsdMicro: reviews } : {}),
+      ...(helpers > 0 ? { helperUsdMicro: helpers } : {}),
     });
   }
 
@@ -1241,6 +1296,7 @@ export class EstimateModel implements EstimatePort {
       ...(reviewEstimate > 0 && reviewActual > 0
         ? { reviewEstimateUsdMicro: reviewEstimate, reviewActualUsdMicro: reviewActual }
         : {}),
+      ...((actual.helperUsdMicro ?? 0) > 0 ? { helperUsdMicro: actual.helperUsdMicro } : {}),
     };
   }
 
@@ -1354,18 +1410,32 @@ export interface KeptWork {
 /** Run outcomes of a run that paused at a budget with its work kept (ADR 0112). */
 export const KEPT_WORK_OUTCOMES: readonly string[] = ["paused", "budget_exceeded"];
 
-/** The kept-work fact over a task's Run rows (any order; the critic's runs are not work). */
+/**
+ * The kept-work fact over a task's Run rows (any order; the critic's runs are not work).
+ * helpers-core (HL-8, HL-9): a helper's Run row (one with a parent run) is no work run of its
+ * own: it never decides whether the latest work run paused (a helper stopped at its cap is how
+ * helpers end, and one created after its parent sorted first), and what the helpers of a paused
+ * run cost is work that run kept (spent on the task, in what it goes on from).
+ */
 export function keptWorkOf(
-  runs: readonly Pick<RunRow, "id" | "specialist" | "outcome" | "cost_usd_micro" | "created_at">[],
+  runs: readonly (Pick<RunRow, "id" | "specialist" | "outcome" | "cost_usd_micro" | "created_at"> &
+    Partial<Pick<RunRow, "parent_run_id">>)[],
 ): KeptWork | null {
   const work = runs
-    .filter((r) => r.specialist !== "critic")
+    .filter((r) => r.specialist !== "critic" && !r.parent_run_id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+  const helpersOf = new Map<string, number>();
+  for (const r of runs)
+    if (r.parent_run_id)
+      helpersOf.set(
+        r.parent_run_id,
+        (helpersOf.get(r.parent_run_id) ?? 0) + Math.max(0, Math.round(r.cost_usd_micro || 0)),
+      );
   let usdMicro = 0;
   let paused = 0;
   for (const r of work) {
     if (!KEPT_WORK_OUTCOMES.includes(r.outcome)) break;
-    usdMicro += Math.max(0, Math.round(r.cost_usd_micro || 0));
+    usdMicro += Math.max(0, Math.round(r.cost_usd_micro || 0)) + (helpersOf.get(r.id) ?? 0);
     paused += 1;
   }
   return paused > 0 ? { usdMicro } : null;

@@ -1,0 +1,160 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { createHarness, renderApp } from "./helpers.tsx";
+
+/**
+ * helpers-core (HL-8, ADR 0125): the Start dialog and the plan card say, for each specialist of
+ * the plan that may use helpers, that its helpers are paid from each task's budget and, once its
+ * samples show helpers, about how much of its work they were. The words are the daemon's
+ * (`StartCheckView.helpers`, `HumanRequestView.planHelpers`); the fake builds them with the
+ * daemon's `helpersPlanLine` from its state, as `RuntimeApp.helpers.lineFor` does. With helpers
+ * not offered (the composition's default until helpers-visible), neither says anything.
+ */
+
+async function openDialog(harness: ReturnType<typeof createHarness>) {
+  const user = userEvent.setup();
+  renderApp("/projects/proj_atlas", harness);
+  await screen.findByTestId("summary");
+  await user.click(screen.getByTestId("start-session"));
+  const dialog = await screen.findByTestId("start-session-dialog");
+  await within(dialog).findByTestId("start-session-plan");
+  return dialog;
+}
+
+function planCard(harness: ReturnType<typeof createHarness>) {
+  harness.daemon.state.requests.unshift({
+    id: "req_intake",
+    projectId: "proj_atlas",
+    projectName: "Atlas",
+    taskId: null,
+    sessionId: "sess_9",
+    kind: "approval",
+    why: 'Plan for "Atlas"',
+    steps: [],
+    options: ["approve", "reject"],
+    blocking: true,
+    risk: "medium",
+    changeCard: {
+      key: "intake:proj_atlas",
+      project_id: "proj_atlas",
+      docs_target: "repository",
+      cost_usd_micro: 12_000,
+      applied_at: null,
+      proposal: {
+        plan: {
+          reason: "planned from the brief",
+          milestones: [],
+          tasks: [
+            {
+              key: "page",
+              title: "Build the page",
+              outcome: "a page",
+              acceptanceCriteria: [],
+              priority: 8,
+              dependsOn: [],
+              specialist: "coder",
+            },
+            {
+              key: "tests",
+              title: "Draft the tests for the page",
+              outcome: "tests",
+              acceptanceCriteria: [],
+              priority: 7,
+              dependsOn: [],
+              specialist: "coder",
+            },
+            {
+              key: "facts",
+              title: "Check the facts",
+              outcome: "facts",
+              acceptanceCriteria: [],
+              priority: 6,
+              dependsOn: [],
+              specialist: "researcher",
+            },
+          ],
+        },
+        docs: { "README.md": "# Atlas\n" },
+        firstSession: {
+          summary: "Build it.",
+          items: [
+            { key: "page", estimateUsdMicro: 400_000 },
+            { key: "tests", estimateUsdMicro: 200_000 },
+            { key: "facts", estimateUsdMicro: 100_000 },
+          ],
+        },
+      },
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-10-19T22:00:00.000Z",
+    version: 1,
+  });
+}
+
+describe("helpers-core (HL-8): the Start dialog says which specialists may use helpers", () => {
+  it("with helpers offered: one sentence for the specialist of the ready task, with its share", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { researcher: 0.2 } };
+    const dialog = await openDialog(harness);
+    const block = await within(dialog).findByTestId("start-session-helpers");
+    expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
+      "The researcher may use helpers, paid from each task's budget (so far about 20% of its work).",
+    ]);
+  });
+
+  it("before samples: the short sentence", async () => {
+    const before = createHarness();
+    before.daemon.state.helpers = { offered: true, share: {} };
+    const dialog = await openDialog(before);
+    expect(await within(dialog).findByTestId("start-session-helpers")).toHaveTextContent(
+      /^The researcher may use helpers, paid from each task's budget\.$/,
+    );
+  });
+
+  it("with helpers not offered the dialog says nothing of helpers", async () => {
+    const harness = createHarness();
+    const dialog = await openDialog(harness);
+    expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
+    expect(dialog).not.toHaveTextContent(/helpers/);
+  });
+
+  it("with the researcher's switch off the dialog says nothing of helpers", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = {
+      offered: true,
+      share: { researcher: 0.2 },
+      off: ["researcher"],
+    };
+    const dialog = await openDialog(harness);
+    expect(within(dialog).queryByTestId("start-session-helpers")).toBeNull();
+  });
+});
+
+describe("helpers-core (HL-8): the plan card says which specialists of the plan may use helpers", () => {
+  it("with helpers offered: each specialist once, in plan order, at the card's foot", async () => {
+    const harness = createHarness();
+    harness.daemon.state.helpers = { offered: true, share: { coder: 0.12 } };
+    planCard(harness);
+    renderApp("/inbox", harness);
+    const card = await screen.findByTestId("intake-card");
+    const block = await within(card).findByTestId("intake-helpers");
+    expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
+      "The coder may use helpers, paid from each task's budget (so far about 12% of its work).",
+      "The researcher may use helpers, paid from each task's budget.",
+    ]);
+    const total = within(card).getByTestId("intake-total");
+    expect(total.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("with helpers not offered the card says nothing of helpers", async () => {
+    const harness = createHarness();
+    planCard(harness);
+    renderApp("/inbox", harness);
+    const card = await screen.findByTestId("intake-card");
+    await within(card).findByTestId("intake-total");
+    expect(within(card).queryByTestId("intake-helpers")).toBeNull();
+    expect(card).not.toHaveTextContent(/helpers/);
+  });
+});

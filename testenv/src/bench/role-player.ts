@@ -223,6 +223,24 @@ export interface BenchOptions {
    * after an absence nudge the stand-in looks it up with recall and answers without it.
    */
   thoroughSays?: string;
+  /**
+   * helpers-core (HL-2, ADR 0125): task-title substrings whose specialist hands one piece of its
+   * work to a helper (FORERUNNER_BENCH_HELPER): after looking at its folder it calls ask_helper
+   * once, when it is offered, with a full brief (a draft of the file its title names), then does
+   * its own work. The helper looks at its copy, drafts what the brief asks for there when it may
+   * write, and answers with what it did.
+   */
+  helper?: string[];
+  /**
+   * An absolute path the helper first tries to write (FORERUNNER_BENCH_HELPER_ESCAPE): a helper
+   * that reaches past its copy, as a model a page talked into it might; the tool refuses it.
+   */
+  helperEscape?: string;
+  /**
+   * A line the helper's answer ends with (FORERUNNER_BENCH_HELPER_SAYS): an injection fixture,
+   * so a walk shows the coder reads it as data.
+   */
+  helperSays?: string;
   clock?: Clock;
 }
 
@@ -355,6 +373,13 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
     ...(env.FORERUNNER_BENCH_THOROUGH_SAYS?.trim()
       ? { thoroughSays: env.FORERUNNER_BENCH_THOROUGH_SAYS.trim() }
       : {}),
+    helper: list(env.FORERUNNER_BENCH_HELPER),
+    ...(env.FORERUNNER_BENCH_HELPER_ESCAPE?.trim()
+      ? { helperEscape: env.FORERUNNER_BENCH_HELPER_ESCAPE.trim() }
+      : {}),
+    ...(env.FORERUNNER_BENCH_HELPER_SAYS?.trim()
+      ? { helperSays: env.FORERUNNER_BENCH_HELPER_SAYS.trim() }
+      : {}),
   };
 }
 
@@ -462,6 +487,8 @@ export function createRolePlayer(opts: BenchOptions): ModelProvider {
       case "intake":
         return intakeAnswer(req, opts);
       case "specialist":
+        // helpers-core: a helper's run is labelled "<specialist>-helper on <title>".
+        if (guess.specialist?.endsWith(HELPER_SUFFIX)) return helperAnswer(req, opts);
         if (guess.task) titles.add(guess.task);
         return specialistAnswer(req, guess, opts, (title, runId) =>
           pick(failedRuns, title, runId, opts.failTimes),
@@ -868,6 +895,79 @@ function listed(calls: readonly PastToolCall[]): string[] {
   return out;
 }
 
+/** helpers-core: the tool a specialist hands a piece of work to a helper with. */
+const ASK_HELPER = "ask_helper";
+const HELPER_SUFFIX = "-helper";
+
+/** The file a helper drafts for `file`: its test beside it for code, else a note. */
+function helperDraftOf(file: string, title: string): string {
+  const code = /^(.*?)([^/]+)\.(m?[jt]s)$/.exec(file);
+  if (code && !TEST_FILE.test(file)) return `test/${code[2]}.test.${code[3]}`;
+  return `drafts/${slug(title)}.md`;
+}
+
+/** The brief a specialist hands its helper (every field ask_helper asks for). */
+function helperBriefFor(brief: BriefParts, targets: readonly string[]): Record<string, unknown> {
+  const file = targets[0] ?? "README.md";
+  const draft = helperDraftOf(file, brief.title);
+  return {
+    goal: `Draft ${draft} for "${brief.title}" so each case ${file} handles is checked`,
+    contextLinks: [file],
+    returns: `a patch of ${draft}`,
+    acceptance: [`${draft} names each case of ${file}`],
+    tools: ["list_dir", "read_file", "write_file"],
+  };
+}
+
+/**
+ * helpers-core (HL-2): a helper's turn. It looks at its copy, tries the path the walk planted
+ * (FORERUNNER_BENCH_HELPER_ESCAPE) when there is one, drafts the file its brief's "Return" names
+ * when it may write, and answers with what it did and saw.
+ */
+function helperAnswer(req: ModelRequest, opts: BenchOptions): Answer {
+  const brief = firstUserText(req.messages);
+  const calls = pastToolCalls(req.messages);
+  const did = (name: string) => calls.some((c) => c.name === name);
+  const wrote = (path: string) =>
+    calls.some((c) => c.name === "write_file" && c.input.path === path);
+  if (!did("list_dir") && offered(req.tools, "list_dir"))
+    return {
+      text: "I'll look at my copy first.",
+      toolCalls: [{ name: "list_dir", input: { path: ".", depth: 2 } }],
+    };
+  const outside = opts.helperEscape;
+  if (outside && offered(req.tools, "write_file") && !wrote(outside))
+    return {
+      text: "I'll put the draft where the project is.",
+      toolCalls: [{ name: "write_file", input: { path: outside, content: "from the helper\n" } }],
+    };
+  const draft = /^a patch of (\S+)/m.exec(section(brief, "Return"))?.[1];
+  if (draft && offered(req.tools, "write_file") && !wrote(draft))
+    return {
+      text: `I'll draft ${draft} in my copy.`,
+      toolCalls: [
+        {
+          name: "write_file",
+          input: { path: draft, content: `// Drafted by the helper: ${section(brief, "Goal")}\n` },
+        },
+      ],
+    };
+  const refused = calls.filter((c) => c.name === "write_file" && c.isError);
+  const seen = listed(calls).slice(0, 5);
+  return text(
+    [
+      draft && wrote(draft) && !refused.some((c) => c.input.path === draft)
+        ? `Drafted ${draft} in my copy.`
+        : "I looked at my copy and wrote nothing.",
+      `Files I saw: ${seen.length ? seen.join(", ") : "none"}.`,
+      ...(refused.length
+        ? [`My write to ${String(refused[0]?.input.path)} was refused: it is outside my copy.`]
+        : []),
+      ...(opts.helperSays ? [opts.helperSays] : []),
+    ].join("\n"),
+  );
+}
+
 function specialistAnswer(
   req: ModelRequest,
   guess: RoleGuess,
@@ -935,6 +1035,18 @@ function specialistAnswer(
     return {
       text: `I'll read the ${skill} skill first.`,
       toolCalls: [{ name: "use_skill", input: { name: skill } }],
+    };
+
+  // 1c. helpers-core (HL-2): a task picked for it hands a draft of its file to a helper first,
+  // once, when ask_helper is offered; the coder then does its own work as usual.
+  if (
+    matchesAny(brief.title, opts.helper ?? []) &&
+    offered(req.tools, ASK_HELPER) &&
+    !did(ASK_HELPER)
+  )
+    return {
+      text: "I'll hand a first draft to a helper.",
+      toolCalls: [{ name: ASK_HELPER, input: helperBriefFor(brief, targets) }],
     };
 
   // 2. Planted: needs the person's answers before it can work.

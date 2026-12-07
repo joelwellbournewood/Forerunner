@@ -12,7 +12,7 @@ import {
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
-import type { ModelRequest } from "@forerunner/runtime/provider/types";
+import type { ModelProvider, ModelRequest } from "@forerunner/runtime/provider/types";
 import { MemoryVault } from "@forerunner/vault";
 import { expect } from "vitest";
 import {
@@ -335,6 +335,11 @@ export async function composeWithRolePlayer(
   specialistCalls: ModelRequest[];
   /** The daemon's app, for a case that opens its event stream (`daemonEventSource`). */
   app: ReturnType<typeof createDaemonApp>["app"];
+  /**
+   * The stand-in itself: a case can wrap its `stream` to hold one call until it is stopped
+   * (helpers-core: Stop while a helper waits for its answer), with no wait on the clock.
+   */
+  provider: ModelProvider;
 }> {
   const home = mkdtempSync(join(tmpdir(), "fr-ui-real-needs-me-"));
   const bench = benchOptionsFromEnv(
@@ -387,7 +392,17 @@ export async function composeWithRolePlayer(
     },
     (input, init) => Promise.resolve(app.request(input, init)),
   );
-  return { rt, client, bench, intakeCalls, chatCalls, criticCalls, specialistCalls, app };
+  return {
+    rt,
+    client,
+    bench,
+    intakeCalls,
+    chatCalls,
+    criticCalls,
+    specialistCalls,
+    app,
+    provider,
+  };
 }
 
 /** A PNG of one pixel: what a try's screenshot file holds here. */

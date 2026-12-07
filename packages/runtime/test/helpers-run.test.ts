@@ -476,6 +476,38 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     expect(w.leftOnDisk()).toEqual([]);
   });
 
+  it("stopped by the person: idle() resolves only once the helper has ended, its row and its end written and its copy gone (the parent's run waits for it)", async () => {
+    const ac = new AbortController();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const w = world({
+      drive: async (req) => {
+        call(req, 250);
+        // The driver hears the abort only later (a call in flight), as a real one does.
+        await held;
+        throw req.signal.reason;
+      },
+    });
+    // The parent's driver returns at once on Stop, without awaiting its tool call.
+    void w.runs.ask(BRIEF, ac.signal);
+    while (w.drives.length === 0) await new Promise((r) => setImmediate(r));
+    ac.abort(new Error("stopped by the person"));
+    let idle = false;
+    const waited = w.runs.idle().then(() => {
+      idle = true;
+    });
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    expect(idle).toBe(false);
+    expect(finished(w)).toEqual([]);
+    release();
+    await waited;
+    expect(finished(w)).toEqual([expect.objectContaining({ ended: "stopped", costUsdMicro: 250 })]);
+    expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 250, outcome: "killed" });
+    expect(w.leftOnDisk()).toEqual([]);
+  });
+
   it("stopped by the person: a driver that throws once the parent's signal is aborted ends stopped, not failed", async () => {
     const ac = new AbortController();
     const w = world({

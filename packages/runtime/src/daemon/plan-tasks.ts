@@ -1,5 +1,6 @@
 import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import type { HumanRequestRow, ProjectRow, TaskRow } from "@forerunner/state";
+import { specialistsInOrder } from "../helpers/words.ts";
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { PERSON_SPECIALIST } from "../session/person-questions.ts";
 import { type ShapedPlan, shapeProjectPlan } from "../session/project-plan.ts";
@@ -278,6 +279,35 @@ export async function planTaskViews(
     });
   }
   return onceForThePlan(out);
+}
+
+/**
+ * helpers-core (HL-8, ADR 0125): an open plan card's sentence for each specialist its tasks run
+ * as (each once, in plan order; a task naming none is the coder's, as the executor runs it; the
+ * person's questions and specialists this install does not have say none) that may use helpers
+ * here (`helpersLine`: `RuntimeApp.helpers.lineFor`). Empty for any other card.
+ */
+export async function planHelperLines(
+  row: Pick<HumanRequestRow, "change_card" | "status">,
+  deps: Pick<PlanTasksDeps, "has"> & { helpersLine(specialist: string): Promise<string | null> },
+): Promise<string[]> {
+  if (row.status !== "open") return [];
+  const tasks = planTasksOfCard(row.change_card);
+  if (!tasks) return [];
+  const runsAs = tasks.map((t) => {
+    if (!str(t.title)) return null;
+    const named = str(t.specialist);
+    const canonical = named ? canonicalSpecialistName(named) : null;
+    if (canonical === PERSON_SPECIALIST) return null;
+    if (!named) return "coder";
+    return canonical && deps.has(canonical) ? canonical : null;
+  });
+  const out: string[] = [];
+  for (const specialist of specialistsInOrder(runsAs)) {
+    const line = await deps.helpersLine(specialist).catch(() => null);
+    if (line) out.push(line);
+  }
+  return out;
 }
 
 /**
