@@ -1742,3 +1742,10 @@ Plan backup pushed 9bf3344f (check-in 141).
 - helpers-core: fixnotes got a live-early paragraph (command-cache helpers; person-line costs equal session spend incl. helpers; provider_rate_limit) (backups *.bak-liveearly; helpers-visible too). Built forerunner-sk-helpers-core.js (base 8c61e015, wave 47, ports 49780/3380, 12 items). Launched 13:00: task w3zkalpxj, run wf_ae64943e-52d.
 - Dashboard v323 (13:00): step 2 done, step 3 now; Running-now box updated; defaults line updated.
 - Still running (read-only): step5-bundle-plan (wf_bf82cd60-cc2), scale-out-verify wvdxdhymn (wf_4046a0d8-41a).
+
+## 13:16 UTC, 7 Dec: check-in 185
+- Push CI for 8c61e015: CI run 47825253007 all green so far (check linux/windows, unit 1/2 windows, gitleaks, audit, sandbox, full-review, app tests); unit 2/2 windows in progress. Desktop 47825252872: tauri build both green, UI unit linux green; UI unit windows and window check in progress.
+- helpers-core (wf_ae64943e-52d) fixer running (tasks: token role/HELPER_TOOLS/derive/hooks first).
+- scale-out-verify: 6/6 verdicts saved /tmp/frbench/scaleout-verify-verdicts.json, all partly refuted; synthesis running. Key: usage (not machines) has bound every recent week; CI-only validation would change the owner-approved round plan's quality rules (NEXT-SESSION.md:824-831) -> owner's call; the stricter variant (keep local + add CI per bundle head) needs no rule change; CI today skips ~46 local tests (29 voice/numpy, 22 browser integration/Chromium), Desktop paths filter misses testenv/lockfile changes, lint warnings not enforced in CI, gitleaks never scans merged fix commits (--no-merges --first-parent, payload commits only), Android per app change unmet; Free plan concurrency: docs say over-limit jobs may be cancelled, not queued. Step 5 usage estimate 35-70% of a week at 2 agents.
+- No usage reading available from tools (get_session shows only status allowed). Ask the owner.
+- backup-185 pushed a9d9b5f6.
