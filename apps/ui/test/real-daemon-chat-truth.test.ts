@@ -766,6 +766,64 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     }
   });
 
+  // live-early fixup 2 (W8j-lce-factdates, N4): a task cancelled with its Docker card's Cancel
+  // task had no day in the facts. The cancel leaves no row in Changes and no session, and the
+  // facts read the card answers that move a task (`cardMove`) for every card but the Docker one,
+  // so the task read "status: cancelled" with no day. The day is now when the person answered.
+  it("POST /chat: a task cancelled with its Docker card's Cancel task keeps the day it was cancelled in the facts", async () => {
+    const a = await open({});
+    try {
+      // 11 Nov: a task that needs a full review waits for Docker (this home has none); the
+      // session's gate files the project's Docker card for it, as a Start does.
+      const created = await a.client.createTask(a.seeded.quote, {
+        title: "Rework the payment flow",
+        outcome: "it is reworked",
+        acceptanceCriteria: [],
+        riskTier: 2,
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+      });
+      const gate = a.rt.sandbox.gate;
+      await gate.waiting?.({
+        sessionId: "start",
+        projectId: a.seeded.quote,
+        tasks: [{ id: created.id, title: created.title }],
+        answer: await gate.check(),
+      });
+      const card = (await a.client.inbox(a.me.id)).requests.find(
+        (r) => r.taskId === created.id && r.status === "open",
+      );
+      expect(card?.choices?.map((c) => c.label)).toEqual(["Cancel task"]);
+      // The person presses Cancel task in the Inbox.
+      await a.client.answerRequest(card?.id as string, {
+        version: card?.version as number,
+        answer: "Cancel task",
+      });
+      const cancelled = (await a.client.tasks(a.seeded.quote)).find((x) => x.id === created.id);
+      expect(cancelled?.status).toBe("cancelled");
+      // 13 Nov: the person sets what it waits for in the drawer (the row changes that day).
+      await a.clock.set("2026-11-13T09:00:00.000Z");
+      await a.client.setTaskDependencies(created.id, {
+        version: cancelled?.version as number,
+        dependsOn: [a.seeded.tasks["Create the page skeleton in index.html"] as string],
+      });
+      expect((await a.rt.store.task.mustGet(created.id)).updated_at.slice(0, 10)).toBe(
+        "2026-11-13",
+      );
+      const before = a.calls().length;
+      await a.chat("what was cancelled?");
+      const facts = sent(a.calls()[before] as ModelCallRecord);
+      const line = facts.split("\n").find((l) => l.startsWith('- "Rework the payment flow"'));
+      expect(line, facts).toMatch(/: status: cancelled; cancelled 11 Nov$/);
+      expect(facts).not.toMatch(/cancelled 13 Nov/);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
   // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
   // "This needs a stronger model: about CHF 0.06 (at most CHF 0.18) ... Go ahead?" asked again
   // with "at most CHF 0.19" and made no call (2 of 4 first presses). The Go ahead's own turn

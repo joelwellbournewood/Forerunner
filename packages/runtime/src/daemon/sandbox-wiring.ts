@@ -69,6 +69,44 @@ export const SANDBOX_NOTICE_KEY = "sandbox.not_ready";
 /** The one option of a project's Docker card that waits for one task (design §3.8). */
 export const SANDBOX_CANCEL_OPTION = "Cancel task";
 
+/** The Docker card's answer is its Cancel task (the one reader of it, `syncAnswers` and facts). */
+export function sandboxCancelAnswer(answer: unknown): boolean {
+  const word =
+    typeof answer === "string" ? answer : ((answer as { choice?: unknown } | null)?.choice ?? "");
+  return typeof word === "string" && /^cancel( the)? task$/i.test(word.trim());
+}
+
+/**
+ * The one task a card names: its `task_id` (every Docker card that offers Cancel task has one),
+ * else, for a Docker card, its own list when it holds exactly one id. Undefined for a Docker card
+ * of several tasks, and for any other card without a `task_id`.
+ */
+export function sandboxCardTaskId(
+  r: Pick<HumanRequestRow, "task_id" | "change_card">,
+): string | undefined {
+  if (r.task_id) return r.task_id;
+  const card = r.change_card as { key?: unknown; task_ids?: unknown } | null;
+  if (card?.key !== SANDBOX_NOTICE_KEY) return undefined;
+  const ids = card.task_ids;
+  const named = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/**
+ * live-early fixup 2 (W8j-lce-factdates, N4): where an answered Docker card moved its task, for
+ * the chat's facts (`cardMove` in `conversation/project-facts.ts`). Once `syncAnswers` applied it,
+ * its recorded outcome says (`cancel`: it cancelled the task; anything else: it moved nothing);
+ * before that, its answer (Cancel task). Null for any other card.
+ */
+export function sandboxCardMove(
+  r: Pick<HumanRequestRow, "answer" | "change_card">,
+): "cancelled" | null {
+  const card = r.change_card as { key?: unknown; outcome?: unknown } | null;
+  if (card?.key !== SANDBOX_NOTICE_KEY) return null;
+  if (typeof card.outcome === "string") return card.outcome === "cancel" ? "cancelled" : null;
+  return sandboxCancelAnswer(r.answer) ? "cancelled" : null;
+}
+
 /**
  * Failure reasons an older version wrote for a full-review task with no usable sandbox (the
  * process-sandbox refusal, the missing local image, Docker on Windows containers). Such a task
@@ -200,13 +238,11 @@ export async function composeSandbox(deps: SandboxWiringDeps): Promise<ComposedS
     for (const row of await notices()) {
       const card = (row.change_card ?? {}) as Record<string, unknown>;
       if (row.status !== "answered" || card.applied_at) continue;
-      const word =
-        typeof row.answer === "string"
-          ? row.answer
-          : ((row.answer as { choice?: unknown } | null)?.choice ?? "");
-      const cancel = typeof word === "string" && /^cancel( the)? task$/i.test(word.trim());
+      const cancel = sandboxCancelAnswer(row.answer);
       let outcome = "unrecognized_answer";
-      const taskId = idsOf(row)[0];
+      // The card's one task (its `task_id`; an older card's own list): a card of several tasks
+      // offers no Cancel task.
+      const taskId = sandboxCardTaskId(row);
       const task = cancel && taskId ? await store.task.get(taskId) : undefined;
       if (cancel && task && task.status !== "done" && task.status !== "cancelled") {
         try {

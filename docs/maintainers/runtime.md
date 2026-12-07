@@ -5276,7 +5276,13 @@ in one project cancelled a task in another. Now:
   result names it in its `done`, `failed` or `cancelled` list (an older row's `handoff.done`
   ids), and each answered Inbox card on the task whose answer, read by that card's own reader
   (`cardMove`: Cancel task cancels, Mark done anyway finishes; a card answer writes neither a
-  change nor a session result, so before, a task cancelled from its card had no day), moved it
+  change nor a session result, so before, a task cancelled from its card had no day; live-early
+  fixup 2, N4: the Docker card's Cancel task too, by `sandboxCardMove` in `sandbox-wiring.ts`,
+  its applied outcome or, before `syncAnswers` ran, its answer, and its task by
+  `sandboxCardTaskId`, the card's `task_id` or the one id of its own list, the reader
+  `syncAnswers` cancels with; before, the Docker card was not read and such a task had no day;
+  test: the real daemon's "a task cancelled with its Docker card's Cancel task keeps the day" in
+  `real-daemon-chat-truth.test.ts`), moved it
   there, unless a later change or card answer moved it out of that status (a Try again, a Redo);
   a task written in its status and never changed since reached it when it was written; with no
   record, no day.

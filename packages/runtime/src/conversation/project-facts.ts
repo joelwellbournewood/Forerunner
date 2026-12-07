@@ -12,6 +12,7 @@ import type {
 import { TASK_DISPLAY_FILTERS } from "../daemon/api-types.ts";
 import { requestWords } from "../daemon/request-words.ts";
 import { resultAfterWait } from "../daemon/run-indicator.ts";
+import { sandboxCardMove, sandboxCardTaskId } from "../daemon/sandbox-wiring.ts";
 import { outcomeOfHandoff } from "../daemon/session-list.ts";
 import {
   findingAsk,
@@ -283,6 +284,9 @@ const DAY_CARDS_MAX = 1000;
  * done, and Try again, Send it back, Continue or the person's answers put it back to work (`out`).
  * Null for a card that moves no task this way. fixup-live-early (the bench walk of B3): these
  * answers leave no row in Changes and no session, so a task cancelled from its card had no day.
+ * live-early fixup 2 (W8j-lce-factdates, N4): the Docker card's Cancel task too
+ * (`sandboxCardMove`, the reader `syncAnswers` applies it with); before, it was not read, and a
+ * task cancelled from it had no day.
  */
 function cardMove(r: HumanRequestRow): DayStatus | "out" | null {
   const card = r.change_card;
@@ -291,6 +295,8 @@ function cardMove(r: HumanRequestRow): DayStatus | "out" | null {
       ? (card as { key?: unknown }).key
       : undefined;
   if (typeof key !== "string") return null;
+  const sandbox = sandboxCardMove(r);
+  if (sandbox) return sandbox;
   const k = ANSWER_CARD_KEYS;
   if (key === k.signoff) {
     const a = signoffAnswer(r.answer);
@@ -373,11 +379,14 @@ async function reachedStatusAt(
     { orderBy: "answered_at desc", limit: DAY_CARDS_MAX },
   );
   for (const r of cards) {
-    const now = r.task_id ? status.get(r.task_id) : undefined;
-    if (!r.task_id || !now || !r.answered_at) continue;
+    // A card's task: its `task_id`; a Docker card of one task written without it names it in
+    // its own list (N4: the reader `syncAnswers` cancels with).
+    const taskId = sandboxCardTaskId(r);
+    const now = taskId ? status.get(taskId) : undefined;
+    if (!taskId || !now || !r.answered_at) continue;
     const move = cardMove(r);
-    if (move === now) newest(reached, r.task_id, r.answered_at);
-    else if (move === "out") newest(left, r.task_id, r.answered_at);
+    if (move === now) newest(reached, taskId, r.answered_at);
+    else if (move === "out") newest(left, taskId, r.answered_at);
   }
   for (const t of rows) {
     if (!status.has(t.id)) continue;
