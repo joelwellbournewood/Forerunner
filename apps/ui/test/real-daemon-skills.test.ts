@@ -315,6 +315,96 @@ describe("the UI client against the real daemon: a project's repository skills (
   }, 120_000);
 
   /**
+   * live-early (W8j-stf-sourcewords, never cut: a false sentence the person reads). A project's
+   * first read refused by GitHub's API for a reason that is not about the repository or the
+   * sign-in says what happened. Before, a refusal that matched none of the reader's words (GitHub's
+   * rate limit, a 5xx) read "git could not read its repository" though git was never asked, and a
+   * 403 for GitHub's secondary rate limit read as a sign-in this computer does not have. Each
+   * refusal is the error the GitHub host throws for it (github.ts: the rate limit with when it
+   * lifts, a 5xx after its retries, a 403 with GitHub's own words and its Retry-After); the
+   * person is in Europe/Zurich.
+   */
+  it("a project whose first read meets GitHub's rate limit, a 5xx or its secondary limit says so, with when the limit lifts, never that git could not read it or that it needs a sign-in (W8j-stf-sourcewords)", async () => {
+    const flaky = new MemoryGitHost("alice");
+    await flaky.createRepo({
+      owner: "o",
+      name: "skilled-unread",
+      private: true,
+      cloneUrl: bares["skilled-unread"] ?? "",
+    });
+    let refuse: Error | null = null;
+    const getRepo = flaky.getRepo.bind(flaky);
+    flaky.getRepo = async (ref) => {
+      if (refuse) throw refuse;
+      return getRepo(ref);
+    };
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: flaky });
+    try {
+      await client.createProject({
+        name: "Limited skills",
+        goal: "Release notes",
+        repos: ["o/skilled-unread"],
+      });
+      const lineNow = async () => (await client.skills()).unreadable.map((u) => u.line);
+      // GitHub's rate limit for the token is used up; it lifts at 13:05 UTC (14:05 in Zurich).
+      refuse = new ForerunnerError("provider_rate_limit", "GitHub API rate limit exceeded", {
+        retryable: true,
+        details: { resetAt: "2026-03-05T13:05:00.000Z" },
+      });
+      expect(await lineNow()).toEqual([
+        "This project's skills cannot be read now: GitHub's limit on reads is reached until 5 March 14:05.",
+      ]);
+      // GitHub answers with a server error after the host's retries.
+      refuse = new ForerunnerError(
+        "provider_error",
+        "GET /repos/o/skilled-unread -> 502: Bad Gateway",
+        { details: { status: 502, path: "/repos/o/skilled-unread" } },
+      );
+      expect(await lineNow()).toEqual([
+        "This project's skills cannot be read now: GitHub could not answer the read.",
+      ]);
+      // GitHub's secondary rate limit: a 403 with its own words and a Retry-After.
+      refuse = new ForerunnerError(
+        "tool_not_allowed",
+        "GET /repos/o/skilled-unread -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+        {
+          details: {
+            status: 403,
+            path: "/repos/o/skilled-unread",
+            retryAt: "2026-03-05T13:07:00.000Z",
+          },
+        },
+      );
+      expect(await lineNow()).toEqual([
+        "This project's skills cannot be read now: GitHub's limit on reads is reached until 5 March 14:07.",
+      ]);
+      // The same without a Retry-After: GitHub's own "a few minutes".
+      refuse = new ForerunnerError(
+        "tool_not_allowed",
+        "GET /repos/o/skilled-unread -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+        { details: { status: 403, path: "/repos/o/skilled-unread" } },
+      );
+      expect(await lineNow()).toEqual([
+        "This project's skills cannot be read now: GitHub's limit on reads is reached for a few minutes.",
+      ]);
+      // A refused sign-in still says so.
+      refuse = new ForerunnerError(
+        "provider_auth",
+        "GET /repos/o/skilled-unread -> 401: Bad credentials",
+      );
+      expect(await lineNow()).toEqual([
+        "This project's skills cannot be read now: its repository needs a sign-in this computer does not have.",
+      ]);
+      refuse = null;
+      expect(await lineNow()).toEqual([]);
+    } finally {
+      refuse = null;
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  /**
    * W8j-wf-firstfail: the "still being read" line of a project whose first read outlasts the
    * list's wait promises only what follows. Before, the line said "the next look at this list
    * shows them", and when that read then failed the next look said nothing of the project (the

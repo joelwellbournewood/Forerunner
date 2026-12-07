@@ -2121,9 +2121,14 @@ then the instructions) and any files beside it.
   with why, in the words Find skills uses for a source: "This project's skills cannot be read
   now: its repository could not be reached." (or "...needs a sign-in this computer does not
   have.", "...was not found at that address.", "...did not answer in time.", or "...: this
-  computer could not make a copy of its repository."). Skills never says "No skills yet" for it.
-  Once a read works, its skills are listed and the line goes. A project whose repository was
-  read and holds no skill still says "No skills yet".
+  computer could not make a copy of its repository."). When GitHub itself turned the read
+  away, the line says what GitHub did: "...: GitHub's limit on reads is reached until 5 March
+  14:05." (its rate limit, with when it lifts in your time zone; "for a few minutes" when GitHub
+  gave no time, "for now" when it gave none at all), "...: GitHub could not answer the read."
+  (GitHub had a fault on its side, or did not answer after three tries), or "...: GitHub refused
+  the read." (another refusal). Wait until the time it names, or open Skills again later. Skills
+  never says "No skills yet" for it. Once a read works, its skills are listed and the line goes.
+  A project whose repository was read and holds no skill still says "No skills yet".
 - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
   use the skills as they were read then. A skill whose files this computer does not keep says

@@ -89,8 +89,35 @@ export function nameTakenLine(name: string, from: string): string {
  * and, sk-carried-rest W8j-wf-firstfail, a project's repository whose skills cannot be read):
  * from git's own words, or the GitHub API's ("GitHub API unreachable at ...", "... did not
  * answer in time", "GET /repos/o/r -> 401: Bad credentials").
+ *
+ * live-early (W8j-stf-sourcewords): GitHub's own refusals say what happened. Its rate limit (the
+ * host's "GitHub API rate limit exceeded", or a 403/429 with GitHub's "secondary rate limit") is
+ * "GitHub's limit on reads is reached until 5 March 14:05" when `liftsAt` says when it lifts
+ * (the host's `resetAt` or the answer's Retry-After), "for a few minutes" for the secondary limit
+ * without it (GitHub's own words), else "for now"; a 5xx GitHub answered after the host's retries
+ * is "GitHub could not answer the read"; another API refusal is "GitHub refused the read". Before,
+ * each of these read "git could not read it" though git was never asked, and the secondary
+ * limit's 403 read as a sign-in this computer does not have. git's own HTTP answers (a source's
+ * clone) say the same of "it": 429 "it allows no more reads for now", 5xx "it could not answer
+ * the read".
  */
-export function sourceProblemOf(message: string): string {
+export function sourceProblemOf(
+  message: string,
+  opts: { liftsAt?: string | null; timeZone?: string } = {},
+): string {
+  const api = GITHUB_API_RE.test(message);
+  if (/rate limit/i.test(message) && (api || /GitHub/.test(message))) {
+    const lifts = opts.liftsAt && Date.parse(opts.liftsAt) > 0 ? opts.liftsAt : null;
+    if (lifts)
+      return `GitHub's limit on reads is reached until ${readAtWords(lifts, opts.timeZone)}`;
+    return /secondary rate limit/i.test(message)
+      ? "GitHub's limit on reads is reached for a few minutes"
+      : "GitHub's limit on reads is reached for now";
+  }
+  if ((api && /-> 5\d\d\b/.test(message)) || /^GitHub request failed after retries/.test(message))
+    return "GitHub could not answer the read";
+  if (/returned error: 5\d\d\b/.test(message)) return "it could not answer the read";
+  if (/returned error: 429\b/.test(message)) return "it allows no more reads for now";
   if (/timed? ?out|timeout|did not answer in time/i.test(message))
     return "it did not answer in time";
   if (
@@ -107,7 +134,23 @@ export function sourceProblemOf(message: string): string {
     )
   )
     return "it could not be reached";
+  if (api) return "GitHub refused the read";
   return "git could not read it";
+}
+
+/** A GitHub API answer as the GitHub host words it: "GET /repos/o/r -> 502: Bad Gateway". */
+const GITHUB_API_RE = /^(?:GET|POST|PUT|PATCH|DELETE) \/\S* -> \d{3}\b|^GitHub (?:API|GraphQL)\b/;
+
+/**
+ * live-early (W8j-stf-sourcewords): `sourceProblemOf` for a thrown error, with when a rate limit
+ * lifts from the error's details (the GitHub host's `resetAt`, or `retryAt` from a refusal's
+ * Retry-After), said in the person's time zone.
+ */
+export function sourceProblemOfError(e: unknown, timeZone?: string): string {
+  const message = e instanceof Error ? e.message : String(e);
+  const details = (e as { details?: Record<string, unknown> } | null | undefined)?.details;
+  const at = [details?.resetAt, details?.retryAt].find((v): v is string => typeof v === "string");
+  return sourceProblemOf(message, { liftsAt: at ?? null, ...(timeZone ? { timeZone } : {}) });
 }
 
 /** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */

@@ -335,7 +335,16 @@ export class GitHubHost implements GitHost {
                   : res.status === 405 || res.status === 409 || res.status === 422
                     ? "validation"
                     : "provider_error";
-        throw new ForerunnerError(code, message, { details: { status: res.status, path } });
+        // live-early (W8j-stf-sourcewords): a refusal that says when to ask again (GitHub's
+        // secondary rate limit: a 403 or 429 with Retry-After) carries when, so the words that
+        // name it can say when the limit lifts.
+        const retryAfter = res.headers.get("retry-after")?.trim() ?? "";
+        const retryAt = /^\d+$/.test(retryAfter)
+          ? new Date(this.clock.now() + Number(retryAfter) * 1000).toISOString()
+          : null;
+        throw new ForerunnerError(code, message, {
+          details: { status: res.status, path, ...(retryAt ? { retryAt } : {}) },
+        });
       }
       opts.onResponse?.(res);
       if (res.status === 204) return undefined as T;

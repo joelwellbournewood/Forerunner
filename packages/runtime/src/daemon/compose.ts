@@ -3494,6 +3494,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const repoSkills = new RepoSkills({
     cacheRoot: join(dirs.cache, "skills", "repository"),
     now: () => clock.nowIso(),
+    timeZone: zoneNow,
     ports: {
       copy: async (p, remembered) => {
         const project = await store.project.get(p.id);

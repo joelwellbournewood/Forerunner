@@ -1043,6 +1043,14 @@ reads. Every body is read through `json()`, which maps an abort to the same retr
 task folder's lock) tells whether a commit is on the default branch; `takeOut` with `through`
 reverts only the task's own commits that another pull request's merge brought in (`throughPlan`).
 
+A refusal the REST transport throws carries `details: { status, path }`, plus `retryAt` (an ISO
+time on the injected Clock) when GitHub sent a `Retry-After` in seconds, as it does for its
+secondary rate limit (a 403 whose message says "secondary rate limit"). The 403 keeps its code
+(`tool_not_allowed`) and GitHub's words; the skills reader turns it into "GitHub's limit on
+reads is reached until <time>" (live-early, W8j-stf-sourcewords; `github.test.ts` "a 403 for
+GitHub's secondary rate limit keeps GitHub's words and carries its Retry-After as retryAt"). The
+primary limit's `provider_rate_limit` carries `resetAt` as before.
+
 ## l4-github-carried (run L4, 2026-11-24): branch segments and the merge that brought a change
 
 - `branchSegment(text, fallback, max)` (`githost/pr-executor.ts`) is the one slug of a task's,

@@ -132,6 +132,21 @@ function stub(): Promise<{
         if (u === "/user/repos?per_page=100&affiliation=owner,collaborator,organization_member")
           return json(200, [repoJson("alice", "mine"), repoJson("acme", "alpha")]);
         if (u === "/flaky") return json(500, { message: "boom" });
+        // GitHub's secondary rate limit: a 403 with its own words, with or without Retry-After.
+        if (u === "/repos/o/secondary")
+          return json(
+            403,
+            {
+              message:
+                "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+            },
+            { "retry-after": "120" },
+          );
+        if (u === "/repos/o/secondary-bare")
+          return json(403, {
+            message:
+              "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+          });
         json(404, { message: `unhandled ${u}` });
       });
     });
@@ -281,6 +296,26 @@ describe("GitHubHost", () => {
       }),
     ).rejects.toMatchObject({ code: "not_found" });
     expect(() => new GitHubHost({ token: "" })).toThrow(/needs a token/);
+  });
+
+  // live-early (W8j-stf-sourcewords): a refusal that says when to ask again carries when, so the
+  // skills panel can say when GitHub's limit lifts; one without Retry-After carries no time.
+  it("a 403 for GitHub's secondary rate limit keeps GitHub's words and carries its Retry-After as retryAt", async () => {
+    const clock = new SimulatedClock("2026-03-05T13:05:00.000Z");
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock });
+    const refused = await gh.getRepo({ owner: "o", name: "secondary" }).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(ForerunnerError);
+    expect(refused).toMatchObject({
+      code: "tool_not_allowed",
+      message:
+        "GET /repos/o/secondary -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      details: { status: 403, path: "/repos/o/secondary", retryAt: "2026-03-05T13:07:00.000Z" },
+    });
+    const bare = await gh.getRepo({ owner: "o", name: "secondary-bare" }).catch((e: unknown) => e);
+    expect((bare as ForerunnerError).details).toEqual({
+      status: 403,
+      path: "/repos/o/secondary-bare",
+    });
   });
 });
 
