@@ -1677,3 +1677,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 08:20 UTC, 7 Dec: check-in 178
 - fixup3:live-early (agent ab65d8b95d81054d3): R1 committed 366fccef (kept work's PR under the limit says the limit), R3 committed eb6128c6 (paused run's line and Tasks in this session say the figure beside the line); both signed. Left: R2 decision day from name/Date line; validation; then recheck.
 - No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
+
+## 09:06 UTC, 7 Dec: check-in 179
+- fixup3: R2 committed 1d38e50f (decision record dated by the day it names); R3 commit was amended locally by the agent (eb6128c6 -> ba28fa41, unpushed, its own); fix/live-early = 1d38e50f (366fccef, ba28fa41, 1d38e50f; all signed). Playwright running under heavy.lock (last of the full validation). Recheck follows.
+- No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
