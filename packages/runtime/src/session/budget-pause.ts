@@ -506,9 +506,19 @@ export function pauseSentence(
   chfOf: (usdMicro: number) => string,
   totalUsdMicro: number = spentUsdMicro,
   roomUsdMicro = 0,
+  /**
+   * helpers-visible (HL-11): what the run's helpers spent, and how many ran: `spentUsdMicro` is
+   * the run's own (as its Run row and its line say), and the sentence names the helpers' part
+   * beside it ("this run spent CHF 0.01 and its helper CHF 0.01, CHF 0.06 in all").
+   */
+  helpers: { usdMicro: number; count: number } = { usdMicro: 0, count: 0 },
 ): string {
   // W14-6: a spend under a centime reads "less than CHF 0.01".
   const chf = (usd: number) => moneyWords(chfOf(usd), usd);
+  const theirs =
+    helpers.count > 0
+      ? ` and its ${helpers.count === 1 ? "helper" : "helpers"} ${chf(helpers.usdMicro)}`
+      : "";
   // d1116-budget-all (BA-4): what the run kept of its task's budget for the review that follows
   // it, said only when it kept some.
   const room = roomUsdMicro > 0 ? roomUsdMicro : 0;
@@ -516,8 +526,8 @@ export function pauseSentence(
     const n = handoff.leftToDo.length;
     const spent =
       chf(totalUsdMicro) !== chf(spentUsdMicro) && totalUsdMicro > spentUsdMicro
-        ? `this run spent ${chf(spentUsdMicro)}, ${chf(totalUsdMicro)} in all,`
-        : `it spent ${chf(spentUsdMicro)}`;
+        ? `this run spent ${chf(spentUsdMicro)}${theirs}, ${chf(totalUsdMicro)} in all,`
+        : `it spent ${chf(spentUsdMicro)}${theirs}`;
     return `The run paused before ${what} ran out: ${spent} and listed ${
       n === 1 ? "one thing" : `${n} things`
     } left to do${room ? `; ${chf(room)} is kept for its review` : ""}.`;
@@ -526,8 +536,8 @@ export function pauseSentence(
   // The hooks stop a run before a call that would go over its cap: "after spending CHF 0.00"
   // read as a contradiction on the bench (the stop came before anything was spent).
   return spentUsdMicro < capUsdMicro
-    ? `The run stopped at ${at}: it spent ${chf(spentUsdMicro)}, and its next step would have gone over.`
-    : `The run stopped at ${at}, after spending ${chf(spentUsdMicro)}.`;
+    ? `The run stopped at ${at}: it spent ${chf(spentUsdMicro)}${theirs}, and its next step would have gone over.`
+    : `The run stopped at ${at}, after spending ${chf(spentUsdMicro)}${theirs}.`;
 }
 
 /**

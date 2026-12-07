@@ -118,11 +118,12 @@ describe("helpers-core: a coder's helper through the composed daemon, on an API 
       parent.cost_usd_micro + helper.cost_usd_micro,
     );
 
-    // The helper's end is logged once, with its cost on its payload and none on the line.
+    // The helper's end is logged once, its own spend on its line (helpers-visible, review item 2:
+    // each line shows its own run, and the lines add up to the session's spend).
     const events = await w.rt.store.event.list(sessionId, 0, 1000);
     const ended = events.filter((e: EventRow) => e.type === HELPER_FINISHED_EVENT);
     expect(ended).toHaveLength(1);
-    expect(ended[0]?.cost_usd_micro).toBe(0);
+    expect(ended[0]?.cost_usd_micro).toBe(helper.cost_usd_micro);
     expect(ended[0]?.payload).toMatchObject({
       taskId: task.id,
       helperRunId: helper.id,
@@ -135,7 +136,8 @@ describe("helpers-core: a coder's helper through the composed daemon, on an API 
       (e) => e.type === "task.finished" && (e.payload as { taskId?: string }).taskId === task.id,
     );
     expect(finished).toHaveLength(1);
-    expect(finished[0]?.cost_usd_micro).toBe(parent.cost_usd_micro + helper.cost_usd_micro);
+    // The coder's end says what the coder's own run spent; its helper's is on the helper's line.
+    expect(finished[0]?.cost_usd_micro).toBe(parent.cost_usd_micro);
 
     // The coder's folder, its .git (config, hooks, refs, index) included, was byte for byte the
     // same before it asked and after the helper's result came back.
@@ -224,7 +226,7 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
     const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
     expect(ended).toHaveLength(1);
     expect(ended[0]?.payload).toMatchObject({ ended: "stopped", costUsdMicro: oneHelperCall(w) });
-    expect(ended[0]?.cost_usd_micro).toBe(0);
+    expect(ended[0]?.cost_usd_micro).toBe(oneHelperCall(w));
     const m = await moneyHolds(w, sessionId, task.id);
     expect(m.task.actual_cost_usd_micro).toBe((parent?.cost_usd_micro ?? 0) + oneHelperCall(w));
     expect(m.task.status).toBe("ready");
@@ -291,7 +293,7 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
     const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
     expect(ended).toHaveLength(1);
     expect(ended[0]?.payload).toMatchObject({ ended: "stopped", costUsdMicro: oneHelperCall(w) });
-    expect(ended[0]?.cost_usd_micro).toBe(0);
+    expect(ended[0]?.cost_usd_micro).toBe(oneHelperCall(w));
     expect(events.find((e) => e.type === "session.stopped")?.payload).toMatchObject({
       by: "quit",
     });
@@ -331,7 +333,7 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
           ended: "finished",
           costUsdMicro: h.cost_usd_micro,
         }),
-        0,
+        h.cost_usd_micro,
       ]),
     );
     for (const h of helpers) {
@@ -441,7 +443,7 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
           stoppedBy: "helper_share",
           costUsdMicro: oneHelperCall(w),
         }),
-        0,
+        oneHelperCall(w),
       ],
     ]);
     const asked = await w.rt.store.auditLog.list({ tool: "ask_helper" });
@@ -723,7 +725,10 @@ describe("helpers-core: a coder's helper on the subscription, through Claude Cod
       (e) => e.type === HELPER_FINISHED_EVENT,
     );
     expect(ended.map((e) => [e.payload, e.cost_usd_micro])).toEqual([
-      [expect.objectContaining({ ended: "finished", costUsdMicro: 2 * helperCall }), 0],
+      [
+        expect.objectContaining({ ended: "finished", costUsdMicro: 2 * helperCall }),
+        2 * helperCall,
+      ],
     ]);
     await moneyHolds(w, sessionId, task.id);
   });
@@ -767,7 +772,7 @@ describe("helpers-core: a coder's helper on the subscription, through Claude Cod
       (e) => e.type === HELPER_FINISHED_EVENT,
     );
     expect(ended.map((e) => [e.payload, e.cost_usd_micro])).toEqual([
-      [expect.objectContaining({ ended: "stopped", costUsdMicro: helperCall }), 0],
+      [expect.objectContaining({ ended: "stopped", costUsdMicro: helperCall }), helperCall],
     ]);
     const m = await moneyHolds(w, sessionId, task.id);
     expect(m.task.status).toBe("ready");

@@ -85,6 +85,28 @@ export const SKILL_NOTE_EVENT = "task.skill_note";
  */
 export const LATE_COST_EVENT = "task.late_cost";
 
+/**
+ * helpers-visible (HL-11, ADR 0125): a helper's events (the names `helpers/tools.ts` exports; this
+ * file imports nothing). Its start, its end with what it cost, and what its asker kept of it are
+ * the person's lines; a refused ask is, only when the person can act on it (`HELPER_PERSON_REFUSALS`).
+ */
+export const HELPER_EVENT_TYPES = [
+  "helper.started",
+  "helper.finished",
+  "helper.used",
+  "helper.refused",
+] as const;
+
+/**
+ * The refusals the person's log tells: their switch, turned off while the run ran, and a budget
+ * with no room for a helper. The rest (a busy helper, the limit per run, an incomplete brief, a
+ * helper asking for one) are the run's own matters, under Details.
+ */
+export const HELPER_PERSON_REFUSALS: ReadonlySet<string> = new Set([
+  "helpers_off",
+  "helper_no_room",
+]);
+
 /** The types a person reads by default; every other type is a detail. */
 export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "session.started",
@@ -106,6 +128,7 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   SKILL_READ_EVENT,
   SKILL_NOTE_EVENT,
   LATE_COST_EVENT,
+  ...HELPER_EVENT_TYPES,
   "task.files",
   "task.finished",
   "task.retrying",
@@ -176,6 +199,8 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
   if (type === "billing.fallback" && p.repeat === true) return "detail";
   // C5-left-1 (CE-11): a stop's switch is told once per session; a later task's is a detail.
   if (type === "billing.switch" && p.repeat === true) return "detail";
+  if (type === "helper.refused")
+    return HELPER_PERSON_REFUSALS.has(String(p.code ?? "")) ? "person" : "detail";
   // l4-selftasks-108: a task check that made no call (nothing to pay, nothing changed).
   if (type === TASK_CHECKED_EVENT && p.called === false) return "detail";
   // A retry in the same session is told by what came of it (design §3.7: about eight lines per
@@ -210,7 +235,7 @@ export function lineCostUsdMicro(
   const run = p.runCostUsdMicro;
   const told =
     // helpers-core (HL-4): a person's stop tells the runs it ended ("Stopped by you during …";
-    // their own lines are details), so its line shows what they spent, a helper's calls included.
+    // their own lines are details), so its line shows what they spent (a helper's on its own line).
     type === "session.stopped" ||
     ((type === "critic.verdict" ||
       type === "critic.review_failed" ||
@@ -296,6 +321,13 @@ export function costQuoteOf(
     return text.endsWith(` (${words}).`)
       ? { costQuote: words, costQuoteAt: text.length - words.length - 2 }
       : undefined;
+  }
+  // helpers-visible (HL-11): a helper's end says its cost inside its sentence ("The coder's
+  // helper finished in 2 min for CHF 0.07: ..."), once, after " for ".
+  if (type === "helper.finished") {
+    const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
+    const at = text.indexOf(` for ${words}`);
+    return at >= 0 ? { costQuote: words, costQuoteAt: at + 5 } : undefined;
   }
   if (type === "critic.review")
     return text.endsWith(`, ${figure}.`)

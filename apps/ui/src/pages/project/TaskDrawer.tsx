@@ -178,6 +178,8 @@ function DrawerBody({
           Skills: {detail.skills.join(", ")}
         </p>
       ) : null}
+      {/* helpers-visible (HL-11, ADR 0125): the helpers its runs asked, below "Skills:". */}
+      {detail.helpers && detail.helpers.length > 0 ? <Helpers helpers={detail.helpers} /> : null}
       {d.detail ? <p className="text-neutral-700 dark:text-neutral-300">{d.detail}</p> : null}
       {/* d1109-selftasks-chat (SC-8): what the agent did to the task, in the daemon's words. */}
       {task.agentChange ? (
@@ -352,6 +354,64 @@ function DrawerBody({
 }
 
 type DrawerRun = TaskDetailView["runs"][number];
+
+type DrawerHelper = NonNullable<TaskDetailView["helpers"]>[number];
+
+/** "2 min", "less than a minute"; nothing while it works. */
+function helperMinutes(ms: number | null): string | null {
+  if (ms === null) return null;
+  return ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : "less than a minute";
+}
+
+/**
+ * helpers-visible (HL-11, HL-12): the helpers the task's runs asked, as the daemon words them:
+ * who asked and for what, on which model, what it cost and how long, how it ended, whether it
+ * could run checks, what its asker kept of it, and what it returned one click away.
+ */
+export function Helpers({ helpers }: { helpers: readonly DrawerHelper[] }) {
+  return (
+    <section data-testid="drawer-helpers">
+      <h3 className="font-medium">Helpers</h3>
+      <ul className="mt-1 space-y-2">
+        {helpers.map((h) => {
+          const took = helperMinutes(h.durationMs);
+          return (
+            <li
+              key={h.runId}
+              className="rounded border border-neutral-200 p-2 dark:border-neutral-800"
+              data-testid="drawer-helper"
+            >
+              <p data-testid="drawer-helper-ask">
+                The {h.asker} asked{h.model ? ` a helper (${h.model})` : " a helper"}: {h.ask}
+              </p>
+              <p className="text-xs text-neutral-600 dark:text-neutral-400">
+                {h.ended} · <Money value={h.cost} />
+                {took ? ` · ${took}` : null}
+              </p>
+              <p
+                className="text-xs text-neutral-600 dark:text-neutral-400"
+                data-testid="drawer-helper-checks"
+              >
+                {h.checks}
+              </p>
+              <p className="text-xs" data-testid="drawer-helper-used">
+                {h.used}
+              </p>
+              {h.returned ? (
+                <details className="mt-1 text-xs" data-testid="drawer-helper-returned">
+                  <summary className="cursor-pointer text-neutral-500">What it returned</summary>
+                  <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-neutral-50 p-2 dark:bg-neutral-900">
+                    {h.returned}
+                  </pre>
+                </details>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /**
  * Who ran a work run or a helper's run, in words: "coder", or "coder's helper" for the helper

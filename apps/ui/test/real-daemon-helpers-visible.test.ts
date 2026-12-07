@@ -1,0 +1,378 @@
+// @vitest-environment node
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { appDirs } from "@forerunner/platform";
+import { dirname, join } from "@forerunner/platform/paths";
+import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { projectWorkspaceDir } from "@forerunner/runtime/loop/docs";
+import type { StreamEvent } from "@forerunner/runtime/provider/types";
+import { afterEach, describe, expect, it } from "vitest";
+import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
+import type { DaemonClient, EventView } from "../src/api/client.ts";
+import { formatChf } from "../src/lib/money.ts";
+import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
+import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
+
+/**
+ * helpers-visible (HL-11, HL-12, ADR 0125): what a helper did, as the person reads it through the
+ * real daemon and the UI's own client: the session log's lines (when the coder asked a helper,
+ * how the helper ended and for what, what the coder kept of its draft), the drawer's Helpers
+ * section, and money that agrees everywhere (each run's row, the person's lines with Details off
+ * and on, the run's own sentence). The model is the bench's role player: the coder of a task that
+ * says "draft tests for" hands the test to a helper and takes its draft (HL-17).
+ *
+ * Nothing here checks words the stand-in wrote: each figure is the store's (run rows, the
+ * helper's patch, the project's folder at the end), each sentence the app's.
+ */
+const TITLE = "Draft tests for src/sum.js";
+const OUTCOME = "src/sum.js has tests for each case";
+const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
+
+const HELPER_LINES = ["helper.started", "helper.finished", "helper.used", "helper.refused"];
+
+/** The lines a helper's patch added, by file (blank lines left out), as the test reads them. */
+function patchAdded(text: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const at = text.indexOf("--- patch");
+  if (at < 0) return out;
+  let file: string | null = null;
+  for (const line of text.slice(at).split("\n")) {
+    if (line.startsWith("+++ ")) {
+      const name = line.slice(4).trim();
+      file = name.startsWith("b/") ? name.slice(2) : null;
+      if (file) out.set(file, []);
+    } else if (file && line.startsWith("+") && line.slice(1).trim())
+      out.get(file)?.push(line.slice(1).trim());
+  }
+  return out;
+}
+
+describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
+  let rt: RuntimeApp | undefined;
+  const homes: string[] = [];
+  afterEach(async () => {
+    if (rt) {
+      await settleSessions(rt);
+      await rt.close();
+    }
+    rt = undefined;
+    removeHomes(homes.splice(0));
+  });
+
+  async function world(env: Record<string, string> = {}, home?: string) {
+    // A restart opens the same home (its state, its identity) again.
+    const own = home ? { env: { FORERUNNER_HOME: home } } : null;
+    const w = await composeWithRolePlayer(
+      { FORERUNNER_BENCH_HELPER: TITLE, ...env },
+      {
+        helpers: { offered: true },
+        ...(own
+          ? { ...own, dirs: appDirs(own), stateUrl: `sqlite:${join(home ?? "", "state.sqlite")}` }
+          : {}),
+      },
+    );
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    const agentId = (await w.client.agents())[0]?.id ?? "";
+    return { ...w, agentId };
+  }
+
+  async function project(w: Awaited<ReturnType<typeof world>>) {
+    const p = await w.client.createProject({ name: "Sums", goal: "A sum module with tests" });
+    const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, p.id);
+    mkdirSync(join(workspace, "src"), { recursive: true });
+    writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
+    return { projectId: p.id, workspace };
+  }
+
+  async function runToEnd(client: DaemonClient, agentId: string, projectId: string) {
+    const started = await client.startSession({ agentId, projectId });
+    const id = started.session?.id ?? "";
+    expect(id).toBeTruthy();
+    await eventually(
+      async () => !["running", "paused"].includes((await client.session(id)).status),
+      "the session to end",
+      async () => "",
+      60_000,
+    );
+    return id;
+  }
+
+  /**
+   * The money every way a helper ends keeps: the task's figure is its runs' rows (the helper's
+   * included) and its ledger; each line's CHF, Details off and on, adds up to the session's spend;
+   * the task's line is its own run's row, the helper's line the helper's row (each CHF once).
+   */
+  async function moneyAgrees(
+    w: { rt: RuntimeApp; client: DaemonClient },
+    sessionId: string,
+    taskId: string,
+  ) {
+    const { task, runs: shown } = await w.client.task(taskId);
+    const runs = await w.rt.store.run.forTask(taskId);
+    const ledger = await w.rt.store.costLedger.list({ task_id: taskId });
+    const runsSum = runs.reduce((s, r) => s + r.cost_usd_micro, 0);
+    expect(task.actual.usdMicro).toBe(runsSum);
+    expect(ledger.reduce((s, r) => s + r.usd_micro, 0)).toBe(runsSum);
+    const session = await w.client.session(sessionId);
+    const events = await w.client.sessionEvents(sessionId);
+    const told = (details: boolean) =>
+      events
+        .filter((e) => details || e.audience === "person")
+        .map((e) => `${e.type} ${shownCost(e, details).usdMicro}: ${e.text}`)
+        .join("\n");
+    for (const details of [false, true])
+      expect(
+        events
+          .filter((e) => details || e.audience === "person")
+          .reduce((s, e: EventView) => s + shownCost(e, details).usdMicro, 0),
+        told(details),
+      ).toBe(session.spent.usdMicro);
+    // The drawer's rows are the runs' own rows: the coder's never holds its helper's spend.
+    for (const r of runs)
+      expect(shown.find((s) => s.id === r.id)?.cost.usdMicro, r.id).toBe(r.cost_usd_micro);
+    // Each helper's line shows that helper's row, and the task's line its own run's row.
+    for (const h of runs.filter((r) => r.parent_run_id)) {
+      const line = events.find(
+        (e) =>
+          e.type === "helper.finished" &&
+          (e.payload as { helperRunId?: string }).helperRunId === h.id,
+      );
+      expect(line?.audience, `the line of ${h.id}`).toBe("person");
+      expect(line?.cost.usdMicro).toBe(h.cost_usd_micro);
+    }
+    const work = runs.filter((r) => !r.parent_run_id && r.specialist !== "critic");
+    const finished = events.filter((e) => e.type === "task.finished");
+    expect(finished.map((e) => e.cost.usdMicro)).toEqual(work.map((r) => r.cost_usd_micro));
+    // Nothing in the log is a raw state, an id or a tool's name.
+    for (const e of events.filter((x) => HELPER_LINES.includes(x.type) || x.type === "task.step")) {
+      expect(e.text).not.toMatch(
+        /Helper finished\.|ask helper|ask_helper|coder-helper|-h\d\b|\(failed\)/,
+      );
+      expect(e.text).not.toMatch(/\n/);
+    }
+    return { task, runs, events, session, shown };
+  }
+
+  it("the log says when the coder asked a helper, how it ended and what the coder kept; the drawer's Helpers section says the same; each CHF once", async () => {
+    const w = await world();
+    const { projectId, workspace } = await project(w);
+    const created = await w.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const sessionId = await runToEnd(w.client, w.agentId, projectId);
+    const { runs, events, session } = await moneyAgrees(w, sessionId, created.id);
+    const helper = runs.find((r) => r.parent_run_id);
+    const parent = runs.find((r) => r.id === helper?.parent_run_id);
+    if (!helper || !parent) throw new Error("no helper ran");
+    const art = (helper.artifacts as Record<string, Record<string, unknown>>[]) ?? [];
+    const brief = art.find((a) => a && "helper_brief" in a)?.helper_brief as {
+      capUsdMicro: number;
+    };
+    const result = art.find((a) => a && "helper_result" in a)?.helper_result as { text: string };
+    const added = patchAdded(result.text);
+    const addedCount = [...added.values()].reduce((s, l) => s + l.length, 0);
+    expect(addedCount).toBeGreaterThan(0);
+    // What the coder kept: the helper's added lines in the project's folder at the end.
+    let kept = 0;
+    for (const [file, lines] of added) {
+      const final = readFileSync(join(workspace, file), "utf8")
+        .split("\n")
+        .map((l) => l.trim());
+      for (const l of lines) {
+        const i = final.indexOf(l);
+        if (i >= 0) {
+          kept++;
+          final.splice(i, 1);
+        }
+      }
+    }
+    expect(kept).toBe(addedCount);
+
+    // The person's lines, in order, between the task's start and its end.
+    const person = events.filter((e) => e.audience === "person");
+    const order = person
+      .map((e) => e.type)
+      .filter((t) => t.startsWith("helper.") || t.startsWith("task."));
+    expect(order.filter((t) => t !== "task.files")).toEqual([
+      "task.started",
+      "helper.started",
+      "helper.finished",
+      "helper.used",
+      "task.finished",
+    ]);
+    const rate = session.spent.chfMicro / session.spent.usdMicro;
+    const started = person.find((e) => e.type === "helper.started")?.text ?? "";
+    const cap = /; it may spend up to (CHF \d+\.\d\d) of this task's budget\.$/.exec(started)?.[1];
+    expect(started).toMatch(/^The coder asked a helper (\((Haiku|Sonnet|Opus)\) )?to \S/);
+    expect(cap).toBe(formatChf(Math.round(brief.capUsdMicro * rate)));
+    const end = person.find((e) => e.type === "helper.finished");
+    // Its CHF as the person reads it: never "CHF 0.00" for a cost above nothing.
+    const endChf = formatChf(end?.cost.chfMicro ?? 0);
+    const endWords = (
+      (end?.cost.usdMicro ?? 0) > 0 && endChf === "CHF 0.00" ? "less than CHF 0.01" : endChf
+    ).replace(".", "\\.");
+    expect(end?.cost.usdMicro).toBeGreaterThan(0);
+    expect(end?.text).toMatch(
+      new RegExp(
+        `^The coder's helper finished in (less than a minute|\\d+ min) for ${endWords}: a draft of ${addedCount} lines?(; it could not run checks here: no container sandbox)?\\.$`,
+      ),
+    );
+    expect(person.find((e) => e.type === "helper.used")?.text).toBe(
+      `The coder used the helper's draft (${kept} of ${addedCount} ${addedCount === 1 ? "line" : "lines"} kept).`,
+    );
+    // The figures the page shows add up, the helper's CHF on its own line, once.
+    const figures = shownFigures(person, false, session.spent);
+    expect(figures.get(end?.id ?? "")?.text).toContain(" for ");
+
+    // The drawer: the Helpers section says the same as the log.
+    const drawer = await w.client.task(created.id);
+    expect(drawer.helpers).toEqual([
+      expect.objectContaining({
+        runId: helper.id,
+        asker: "coder",
+        cost: expect.objectContaining({ usdMicro: helper.cost_usd_micro }),
+        ended: "Finished",
+        used: `Used: ${kept} of ${addedCount} ${addedCount === 1 ? "line" : "lines"} kept`,
+        returned: result.text,
+      }),
+    ]);
+    expect(drawer.helpers?.[0]?.checks).toMatch(
+      /^(Could not run checks here: no container sandbox|Ran no checks)$/,
+    );
+    // The helper's row keeps the measure (HL-12).
+    const used = art.length; // its artifacts before the read below
+    const row = await w.rt.store.run.get(helper.id);
+    const measure = ((row?.artifacts ?? []) as Record<string, unknown>[]).find(
+      (a) => a && "helper_used" in a,
+    )?.helper_used;
+    expect(used).toBeGreaterThan(0);
+    expect(measure).toEqual({
+      share: 1,
+      addedLines: addedCount,
+      keptLines: kept,
+      said: "used",
+      reason: expect.stringContaining("kept its draft"),
+    });
+
+    // The costs page names the helper's spend as the coder's helpers, in words, and never counts
+    // its run as a try the critic accepts (review of helpers-core, item 5: "coder-helper").
+    const costs = await w.client.costs({ projectId });
+    const helpersRow = costs.bySpecialist.find((b) => b.key === "coder-helper");
+    expect(helpersRow).toMatchObject({
+      label: "the coder's helpers",
+      accepted: null,
+      cost: expect.objectContaining({ usdMicro: helper.cost_usd_micro }),
+    });
+    for (const b of costs.bySpecialist) expect(b.label).not.toMatch(/-helper\b|coder helper/);
+  }, 120_000);
+
+  it("after a restart the log and the drawer say the same", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-helpers-restart-"));
+    homes.push(home);
+    const w = await world({}, home);
+    const { projectId } = await project(w);
+    const created = await w.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const sessionId = await runToEnd(w.client, w.agentId, projectId);
+    const before = (await w.client.sessionEvents(sessionId))
+      .filter((e) => HELPER_LINES.includes(e.type))
+      .map((e) => [e.type, e.audience, e.text, e.cost.usdMicro]);
+    const drawerBefore = (await w.client.task(created.id)).helpers;
+    expect(before.length).toBeGreaterThanOrEqual(3);
+    expect(drawerBefore?.length).toBe(1);
+    await settleSessions(w.rt);
+    await w.rt.close();
+    rt = undefined;
+    const again = await world({}, home);
+    const after = (await again.client.sessionEvents(sessionId))
+      .filter((e) => HELPER_LINES.includes(e.type))
+      .map((e) => [e.type, e.audience, e.text, e.cost.usdMicro]);
+    expect(after).toEqual(before);
+    expect((await again.client.task(created.id)).helpers).toEqual(drawerBefore);
+  }, 120_000);
+
+  it("Stop while the helper works: its line says it was stopped with the coder's run, the drawer says Stopped, each CHF once", async () => {
+    const w = await world();
+    const { projectId } = await project(w);
+    let reached: () => void = () => {};
+    const atHelper = new Promise<void>((r) => {
+      reached = r;
+    });
+    const inner = w.provider.stream.bind(w.provider);
+    w.provider.stream = (req) => {
+      const helperCall = (req.origin?.label ?? "").startsWith("coder-helper ");
+      if (!helperCall || !pastToolCalls(req.messages).some((c) => c.name === "list_dir"))
+        return inner(req);
+      return (async function* (): AsyncIterable<StreamEvent> {
+        yield { type: "message_start", model: req.model };
+        reached();
+        await new Promise<void>((res) => {
+          if (req.signal?.aborted) res();
+          req.signal?.addEventListener("abort", () => res(), { once: true });
+        });
+        yield { type: "error", code: "aborted", message: "aborted", retryable: false };
+      })();
+    };
+    const created = await w.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const started = await w.client.startSession({ agentId: w.agentId, projectId });
+    const sessionId = started.session?.id ?? "";
+    await atHelper;
+    await w.client.stopSession(sessionId);
+    await eventually(
+      async () => !["running", "paused"].includes((await w.client.session(sessionId)).status),
+      "the session to end",
+      async () => "",
+      60_000,
+    );
+    await settleSessions(w.rt);
+    const { events, runs } = await moneyAgrees(w, sessionId, created.id);
+    const helper = runs.find((r) => r.parent_run_id);
+    const end = events.find((e) => e.type === "helper.finished");
+    expect(end?.audience).toBe("person");
+    expect(end?.text).toMatch(
+      /^The coder's helper was stopped with the coder's run after (less than a minute|\d+ min)( for (CHF \d+\.\d\d|less than CHF 0\.01))?\.$/,
+    );
+    expect(end?.cost.usdMicro).toBe(helper?.cost_usd_micro);
+    const drawer = await w.client.task(created.id);
+    expect(drawer.helpers?.map((h) => h.ended)).toEqual(["Stopped"]);
+  }, 120_000);
+
+  for (const chf of [0.06, 0.02, 0.012])
+    it(`a task budget of CHF ${chf}: the coder's row, its line and its own sentence say the same CHF, the helper's CHF is on its own line, all add up`, async () => {
+      const w = await world();
+      const { projectId } = await project(w);
+      const created = await w.client.createTask(projectId, {
+        title: TITLE,
+        outcome: OUTCOME,
+        riskTier: 1,
+        specialist: "coder",
+        budgetChfMicro: Math.round(chf * 1_000_000),
+      });
+      const sessionId = await runToEnd(w.client, w.agentId, projectId);
+      const { events, runs } = await moneyAgrees(w, sessionId, created.id);
+      const work = runs.filter((r) => !r.parent_run_id && r.specialist !== "critic");
+      // A paused run's own sentence ("this run spent CHF x") is its own row's CHF.
+      for (const e of events.filter((x) => x.type === "task.finished")) {
+        const said = /this run spent ((?:less than )?CHF [\d.]+)/.exec(e.text)?.[1];
+        if (said) expect(said).toBe(e.costQuote);
+      }
+      expect(work.length).toBeGreaterThan(0);
+      // A refused ask is said in plain words, never "used ask helper (failed)".
+      for (const e of events.filter((x) => x.type === "helper.refused"))
+        expect(e.text).toMatch(/^The coder asked for (a|another) helper/);
+    }, 120_000);
+});

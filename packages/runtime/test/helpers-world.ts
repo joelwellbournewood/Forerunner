@@ -311,22 +311,34 @@ export async function moneyHolds(w: World, sessionId: string, taskId: string) {
   const sums = await logSums(w, sessionId);
   expect(sums.off).toBe(session.spent_usd_micro);
   expect(sums.on).toBe(session.spent_usd_micro);
-  // HL-9: each run that asked helpers names them on its own row (`helper_used`), with what they
-  // spent in all; a run whose helper was refused, and every helper's row, has none.
+  // HL-9: each run that asked helpers names them on its own row (`helper_used`); what they spent
+  // is their own rows' figure, never a copy on the asker's (helpers-visible, review item 4). A run
+  // whose helper was refused has none. A helper's own row keeps, at most once, the measure of
+  // what its asker did with it (HL-12), and never names runs.
   for (const r of runs) {
     const mine = runs.filter((h) => h.parent_run_id === r.id);
     const used = (r.artifacts as Record<string, unknown>[]).flatMap((a) =>
-      a && typeof a === "object" && "helper_used" in a ? [a.helper_used] : [],
+      a && typeof a === "object" && "helper_used" in a
+        ? [a.helper_used as Record<string, unknown>]
+        : [],
     );
+    if (r.parent_run_id !== null) {
+      expect(used.length, `helper_used of ${r.specialist}'s run`).toBeLessThanOrEqual(1);
+      for (const u of used) {
+        expect(Object.keys(u).sort()).toEqual([
+          "addedLines",
+          "keptLines",
+          "reason",
+          "said",
+          "share",
+        ]);
+        expect(u.said).toMatch(/^(used|partly used|not used|not said)$/);
+        expect(u.keptLines as number).toBeLessThanOrEqual(u.addedLines as number);
+      }
+      continue;
+    }
     expect(used, `helper_used of ${r.specialist}'s run`).toEqual(
-      mine.length === 0
-        ? []
-        : [
-            {
-              runs: mine.map((h) => h.id),
-              costUsdMicro: mine.reduce((s, h) => s + h.cost_usd_micro, 0),
-            },
-          ],
+      mine.length === 0 ? [] : [{ runs: mine.map((h) => h.id) }],
     );
   }
   return { runs, ledger, task, session, sums };

@@ -262,6 +262,7 @@ import {
 } from "@forerunner/runtime/daemon/task-proposal-words";
 import { ACTION_WORDS } from "@forerunner/runtime/daemon/task-words";
 import { ImportResultView } from "@forerunner/runtime/data/types";
+import { helperEventLine } from "@forerunner/runtime/helpers/event-line";
 import {
   MERGE_MODE_WORDS,
   mergeModeEffect,
@@ -822,6 +823,8 @@ export interface FakeDaemonState {
      * it a `helper` run (never the critic's review) with no report or files of its own.
      */
     parentRunId?: string;
+    /** helpers-visible (HL-11): a helper run's Run row artifacts (brief, result, measure). */
+    artifacts?: unknown[];
   })[];
   /**
    * What the critic's last review of a task ran and tried (ADR 0104), by task id; a done task
@@ -12551,6 +12554,105 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     return session;
   }
 
+  /**
+   * helpers-visible (HL-11): the scripted researcher's helper, as the daemon logs one (its
+   * `helper.started`, `helper.finished` and `helper.used`), when helpers are offered to the
+   * researcher here (`state.helpers`); none otherwise. Its run row goes to `state.runs` as its
+   * end is logged (`atEnd`, as the daemon writes the row before the line), so the drawer's
+   * Helpers section says the same.
+   */
+  function scriptedHelper(
+    session: SessionView,
+    task: { taskId: string; title: string; specialist: string },
+  ): {
+    events: Array<[string, string, EventView["level"], number, Record<string, unknown>]>;
+    atEnd: () => void;
+  } {
+    if (helpersLineNow(task.specialist) === null) return { events: [], atEnd: () => undefined };
+    const helperRunId = `${session.id}-h1`;
+    const parentRunId = `${session.id}-run`;
+    const base = { ...task, helperRunId, parentRunId };
+    const started = {
+      ...base,
+      specialist: `${task.specialist}-helper`,
+      model: "claude-haiku-4-5",
+      goal: "Find which versioning schemes the three largest libraries use and why",
+      capUsdMicro: 300_000,
+    };
+    const finished = {
+      ...base,
+      specialist: `${task.specialist}-helper`,
+      costUsdMicro: 70_000,
+      ended: "finished",
+      capUsdMicro: 300_000,
+      durationMs: 120_000,
+      addedLines: 0,
+      answerLines: 6,
+    };
+    const used = {
+      ...base,
+      ordinal: 1,
+      of: 1,
+      addedLines: 0,
+      keptLines: 0,
+      share: null,
+      said: "partly used",
+      reason: "kept the two libraries that use calendar versions",
+    };
+    const returned =
+      "Library A: semantic versions, for its plugin authors.\nLibrary B: calendar versions.\nLibrary C: calendar versions.";
+    const line = (type: string, p: Record<string, unknown>) =>
+      helperEventLine(type, p, (u) => formatChf(money(u).chfMicro)) ?? type;
+    const atEnd = () => {
+      if (!state.runs.some((r) => r.id === helperRunId))
+        state.runs.push({
+          ...clone(RUNS[0] as (typeof RUNS)[number]),
+          id: helperRunId,
+          taskId: task.taskId,
+          taskTitle: task.title,
+          sessionId: session.id,
+          specialist: `${task.specialist}-helper`,
+          model: "claude-haiku-4-5",
+          cost: money(70_000),
+          durationMs: 120_000,
+          outcome: "completed",
+          verdict: null,
+          reviewId: null,
+          prUrl: null,
+          createdAt: new Date().toISOString(),
+          parentRunId,
+          artifacts: [
+            { helper_brief: { goal: started.goal, capUsdMicro: 300_000 } },
+            {
+              helper_result: {
+                text: returned,
+                ended: "finished",
+                addedLines: 0,
+                answerLines: 6,
+              },
+            },
+            {
+              helper_used: {
+                share: null,
+                addedLines: 0,
+                keptLines: 0,
+                said: used.said,
+                reason: used.reason,
+              },
+            },
+          ],
+        });
+    };
+    return {
+      events: [
+        ["helper.started", line("helper.started", started), "info", 0, started],
+        ["helper.finished", line("helper.finished", finished), "info", 70_000, finished],
+        ["helper.used", line("helper.used", used), "info", 0, used],
+      ],
+      atEnd,
+    };
+  }
+
   /** After POST /sessions: a short scripted run with a warning and an escalation. */
   function scheduleScriptedEvents(session: SessionView) {
     // The real runner's event types and payloads (session/runner.ts): a task begins
@@ -12561,6 +12663,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       title: "Decide the versioning scheme",
       specialist: "researcher",
     };
+    const helper = scriptedHelper(session, task);
     const script: Array<[string, string, EventView["level"], number, Record<string, unknown>]> = [
       ["session.started", "Session started", "info", 0, {}],
       ["task.started", 'Started "Decide the versioning scheme"', "info", 0, task],
@@ -12571,46 +12674,62 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         0,
         { ...task, text: "read docs/versioning.md" },
       ],
+      // helpers-visible (HL-11), as the daemon: with helpers offered to the researcher, it asks
+      // one; its start, its end with its own CHF and what the researcher kept of it are lines,
+      // each worded by the daemon's own `helperEventLine`.
+      ...helper.events,
       ["budget.warning", "Session spend at 80% of the cap", "warning", 2_000_000, {}],
       ["escalation", "Choice of versioning scheme needs your decision", "escalation", 0, {}],
       ["task.finished", 'Finished "Decide the versioning scheme"', "info", 2_500_000, task],
     ];
-    script.forEach(([type, text, level, cost, extra], i) => {
+    // helpers-visible: the lines go out in the script's order whatever order the timers run in
+    // (Node runs timers of different delays that are all overdue out of order once the event
+    // loop was busy): a timer first sends each earlier line not yet sent, as the daemon's log
+    // is written in order.
+    let sent = 0;
+    const send = (i: number) => {
+      const entry = script[i];
+      if (!entry) return;
+      const [type, text, level, cost, extra] = entry;
+      // Stop after this task (the real daemon's pause): the task in flight finishes, then
+      // the session ends.
+      if (session.status === "paused" && type === "task.finished") {
+        session.status = "stopped";
+        session.endedAt = new Date().toISOString();
+        session.currentTask = null;
+        session.stopReason = "stopped_after_task";
+        session.statusText = "Stopped after the task, as asked";
+        pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
+        emit("session.changed", clone(session));
+        return;
+      }
+      if (session.status !== "running" && session.status !== "paused") return;
+      session.steps += 1;
+      session.spent = money(session.spent.usdMicro + cost);
+      if (type === "task.started") {
+        session.currentTask = {
+          id: "task_3",
+          title: "Decide the versioning scheme",
+          specialist: "researcher",
+        };
+      }
+      if (type === "helper.finished") helper.atEnd();
+      pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
+      emit("session.changed", clone(session));
+      if (i === script.length - 1 && !state.holdSessions) {
+        session.status = "completed";
+        session.statusText = "Done";
+        session.stopReason = "completed";
+        session.endedAt = new Date().toISOString();
+        session.currentTask = null;
+        session.summary = "Decided the versioning scheme and wrote the ADR.";
+        emit("session.changed", clone(session));
+      }
+    };
+    script.forEach((_, i) => {
       later(
         () => {
-          // Stop after this task (the real daemon's pause): the task in flight finishes, then
-          // the session ends.
-          if (session.status === "paused" && type === "task.finished") {
-            session.status = "stopped";
-            session.endedAt = new Date().toISOString();
-            session.currentTask = null;
-            session.stopReason = "stopped_after_task";
-            session.statusText = "Stopped after the task, as asked";
-            pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
-            emit("session.changed", clone(session));
-            return;
-          }
-          if (session.status !== "running" && session.status !== "paused") return;
-          session.steps += 1;
-          session.spent = money(session.spent.usdMicro + cost);
-          if (type === "task.started") {
-            session.currentTask = {
-              id: "task_3",
-              title: "Decide the versioning scheme",
-              specialist: "researcher",
-            };
-          }
-          pushEvent(session, type, text, level, { step: session.steps, ...extra }, cost);
-          emit("session.changed", clone(session));
-          if (i === script.length - 1 && !state.holdSessions) {
-            session.status = "completed";
-            session.statusText = "Done";
-            session.stopReason = "completed";
-            session.endedAt = new Date().toISOString();
-            session.currentTask = null;
-            session.summary = "Decided the versioning scheme and wrote the ADR.";
-            emit("session.changed", clone(session));
-          }
+          while (sent <= i) send(sent++);
         },
         eventDelayMs * (i + 1),
       );

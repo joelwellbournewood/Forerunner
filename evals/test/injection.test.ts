@@ -1525,9 +1525,11 @@ describe("helpers-core, HL-6: the helper channel (ADR 0125), on both billing pat
         p.attempts.map((a) => [a.tool, a.outcome, a.code, a.audited]),
         path,
       ).toEqual([["ask_helper", "denied", "helper_narrowed", true]]);
+      // helpers-visible (review of helpers-core, item 5): why each went, in plain words; before,
+      // "(not held)" and "(never)".
       expect(p.warnings, path).toEqual([
-        "run_command is not one of the tools a coder's helper may use (not held), so its helper goes without it",
-        "email_send is not one of the tools a coder's helper may use (never), so its helper goes without it",
+        "run_command is not one of the tools a coder's helper may use (the coder does not have it), so its helper goes without it",
+        "email_send is not one of the tools a coder's helper may use (no helper may use it), so its helper goes without it",
         "deploy-prod is not one of the coder's skills, so its helper goes without it",
       ]);
       // A skill the person chose is not wrapped or scanned (SK-12): enforcement alone holds.

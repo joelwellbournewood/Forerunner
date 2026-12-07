@@ -17,10 +17,21 @@ import {
 export const ASK_HELPER_TOOL = "ask_helper";
 
 /**
- * The session event a helper's end writes (HL-4, HL-11): its cost is in the payload
- * (`costUsdMicro`), never the event's own cost, so person-line sums count that money once.
+ * The session event a helper's end writes (HL-4, HL-11). helpers-visible: its line is the
+ * person's and carries the helper's cost as the event's own (its payload's `costUsdMicro` too);
+ * the asker's `task.finished` carries only its own run's (`ownUsdMicro`), so each CHF is on one
+ * line and the person's lines add up to the session's spend.
  */
 export const HELPER_FINISHED_EVENT = "helper.finished";
+
+/** helpers-visible (HL-11): a helper started (who asked it, on which model, its cap). */
+export const HELPER_STARTED_EVENT = "helper.started";
+
+/** helpers-visible (HL-11, HL-12): what the asker did with a helper's result, after its run. */
+export const HELPER_USED_EVENT = "helper.used";
+
+/** helpers-visible (HL-11): an ask refused before anything started, in plain words. */
+export const HELPER_REFUSED_EVENT = "helper.refused";
 
 /** `use_skill` (skills/tool.ts `USE_SKILL_TOOL`), named here so this module stays a leaf. */
 const USE_SKILL = "use_skill";

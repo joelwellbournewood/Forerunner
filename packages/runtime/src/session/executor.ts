@@ -2099,6 +2099,13 @@ export class LoopTaskExecutor implements TaskExecutor {
     // redaction layer, so both are redacted here before they become the task's summary, the
     // report the critic reads and the lesson candidates (ADR 0044 item 9).
     const finalText = redact(result.finalText);
+    // helpers-visible (HL-11, HL-12): what the run kept of each helper's result, measured from its
+    // folder now and its report's "Helper result:" line; a line each, before the run's own end.
+    await helpers
+      ?.measureUse(finalText)
+      .catch((e: unknown) =>
+        this.logger.warn("a helper's use was not measured", { error: errorMessage(e) }),
+      );
     // ADR 0112 (the owner's decision of 2026-11-02): a run that stopped at a budget of any level,
     // or that heard the wrap-up in this run and listed work left, is paused: no critic, no failed
     // try, its report kept beside the stop's words and its two headings parsed as data. A run
@@ -2312,12 +2319,15 @@ export class LoopTaskExecutor implements TaskExecutor {
           : outerLimit && source === runCapSource
             ? outerLimit.roomUsdMicro
             : 0;
+      // helpers-visible (HL-11): the run's own spend (its Run row's, its line's), its helpers' named
+      // beside it; before, "this run spent" held its helpers' and the drawer's row did not.
+      const helpersUsd = helpers?.spentUsdMicro ?? 0;
       return {
         outcome: "paused",
         summary: pauseSentence(
           handoff,
           what,
-          result.costUsdMicro,
+          Math.max(0, result.costUsdMicro - helpersUsd),
           source === "specialist_limit"
             ? cap.usdMicro
             : source === "task_budget"
@@ -2327,6 +2337,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           // L3-left-1 (d1109-oversize-pause): the task's spend in all, as its card names it.
           task.actual_cost_usd_micro + result.costUsdMicro,
           roomKept,
+          { usdMicro: helpersUsd, count: helpers?.runIds.length ?? 0 },
         ),
         costUsdMicro: result.costUsdMicro,
         budgetStop: {

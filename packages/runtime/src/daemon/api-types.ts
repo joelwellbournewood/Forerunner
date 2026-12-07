@@ -760,6 +760,35 @@ export const TaskDetailView = z.object({
    * Absent from an older daemon.
    */
   skills: z.array(z.string()).nullable().optional(),
+  /**
+   * helpers-visible (HL-11, ADR 0125): the helpers the task's runs asked, oldest first, in words:
+   * who asked, for what, on which model, what it cost and how long it took, how it ended, whether
+   * it could run checks, what the asker kept of it (HL-12) and the text it returned. The drawer's
+   * "Helpers" section, below "Skills:". Absent when none, and from an older daemon.
+   */
+  helpers: z
+    .array(
+      z.object({
+        runId: z.string(),
+        /** The asker in words: "coder". */
+        asker: z.string(),
+        /** What it was asked, one line ("Draft unit tests for parseDate in src/date.ts"). */
+        ask: z.string(),
+        /** "Haiku", "Sonnet", "Opus"; null for a model of another name. */
+        model: z.string().nullable(),
+        cost: Money,
+        durationMs: z.number().int().nullable(),
+        /** "Working", "Finished", "Stopped at its cap of CHF 0.30", "Stopped", "Ran out of time", "Failed". */
+        ended: z.string(),
+        /** "Could not run checks here: no container sandbox", "Ran 3 commands without error", "Ran no checks". */
+        checks: z.string(),
+        /** "Used: 34 of 41 lines kept", "Not used: <its reason>", "Not said", "Not known yet". */
+        used: z.string(),
+        /** The text it returned (its answer and its draft's patch), as its asker read it; null when none. */
+        returned: z.string().nullable(),
+      }),
+    )
+    .optional(),
 });
 export type TaskDetailView = z.infer<typeof TaskDetailView>;
 

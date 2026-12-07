@@ -1302,6 +1302,12 @@ function specialistAnswer(
           input: { path: ".pytest_cache/v/cache/nodeids", content: "[]\n" },
         },
       );
+    // helpers-visible (HL-17): a task that says "draft tests for" takes its helper's draft: the
+    // coder writes each file the helper's patch added, its added lines as they are, and says so
+    // in its report ("Helper result: used: ..."); any other task does its own work.
+    for (const d of helperDraftsTaken(brief.title, calls))
+      if (!writes.some((w) => w.input.path === d.path))
+        writes.push({ name: "write_file", input: { path: d.path, content: d.content } });
     if (!checker && literal.scratchNotes && writes.some((w) => w.input.path.endsWith(".md")))
       writes.push({
         name: "write_file",
@@ -1340,7 +1346,56 @@ function specialistAnswer(
       ),
       `task-list=${listHit}`,
     );
-  return text(report(brief, who, calls, req.tools));
+  return text(withHelperResult(report(brief, who, calls, req.tools), brief.title, calls));
+}
+
+/**
+ * helpers-visible (HL-17): the files a helper's draft added, from its answer's patch, when the
+ * task says "draft tests for" (the coder takes the draft); none otherwise.
+ */
+function helperDraftsTaken(
+  title: string,
+  calls: ReturnType<typeof pastToolCalls>,
+): { path: string; content: string }[] {
+  if (!/\bdraft tests for\b/i.test(title)) return [];
+  const answer = calls.find((c) => c.name === ASK_HELPER && !c.isError)?.result ?? "";
+  const at = answer.indexOf("--- patch");
+  if (at < 0) return [];
+  const out: { path: string; content: string }[] = [];
+  let file: { path: string; lines: string[] } | null = null;
+  for (const line of answer.slice(at).split("\n")) {
+    if (line.startsWith("+++ ")) {
+      const name = line.slice(4).trim();
+      file = name.startsWith("b/") ? { path: name.slice(2), lines: [] } : null;
+      if (file) out.push({ path: file.path, content: "" });
+      continue;
+    }
+    if (file && line.startsWith("+")) {
+      file.lines.push(line.slice(1));
+      const last = out[out.length - 1];
+      if (last) last.content = `${file.lines.join("\n")}\n`;
+    }
+  }
+  return out.filter((d) => d.content.trim());
+}
+
+/**
+ * helpers-visible (HL-14, HL-17): a report of a run that asked a helper ends with what it did
+ * with the helper's result, as the specialist's Helpers section asks ("Helper result: used:
+ * ..." or "Helper result: not used: ...").
+ */
+function withHelperResult(
+  body: string,
+  title: string,
+  calls: ReturnType<typeof pastToolCalls>,
+): string {
+  if (!calls.some((c) => c.name === ASK_HELPER && !c.isError)) return body;
+  const taken = helperDraftsTaken(title, calls);
+  return `${body}\n\n${
+    taken.length
+      ? `Helper result: used: kept its draft of ${taken.map((d) => d.path).join(", ")}`
+      : "Helper result: not used: I did the work myself"
+  }`;
 }
 
 /**

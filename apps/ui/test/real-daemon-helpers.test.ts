@@ -198,10 +198,11 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
       outcome: "completed",
     });
     expect(helper.cost_usd_micro).toBeGreaterThan(0);
-    // One helper, ended once: its cost on its payload, none on its line (the task's line has it).
+    // One helper, ended once: its own spend on its line, and the coder's end has only the
+    // coder's (helpers-visible, review item 2: each line shows its own run).
     const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
     expect(ended).toHaveLength(1);
-    expect(ended[0]?.cost.usdMicro).toBe(0);
+    expect(ended[0]?.cost.usdMicro).toBe(helper.cost_usd_micro);
     expect(runs.filter((r) => r.parent_run_id !== null)).toHaveLength(1);
     // HL-9: the drawer names the helper's run as the coder's helper, finished, with what it
     // spent, and pairs the coder's report with the coder's run, never with the helper's.
@@ -248,7 +249,10 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     ))
       expect(after[p], p).toBe(before[p]);
     expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
-    expect(existsSync(join(w.workspace, "test", "sum.test.js"))).toBe(false);
+    // The helper's draft reached the folder only as the coder's own write (helpers-visible,
+    // HL-17: the role player's coder takes the draft of a "draft tests for" task).
+    expect(wrote.has("test/sum.test.js")).toBe(true);
+    expect(existsSync(join(w.workspace, "test", "sum.test.js"))).toBe(true);
     expect(Object.keys(after).filter((k) => /refs\/.*helper/.test(k))).toEqual([]);
     // Its copy and git data are gone.
     for (const root of ["helpers", "helpers-git"]) {
@@ -325,7 +329,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     expect(helper?.cost_usd_micro ?? 0).toBeGreaterThan(0);
     const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
     expect(ended).toHaveLength(1);
-    expect(ended[0]?.cost.usdMicro).toBe(0);
+    expect(ended[0]?.cost.usdMicro).toBe(helper?.cost_usd_micro);
     // The task is back to ready, its figure holds both runs.
     const { task, runs: shownRuns } = await client.task(created.id);
     // HL-9: the drawer says the coder's run and its helper's were stopped; before, the helper's
