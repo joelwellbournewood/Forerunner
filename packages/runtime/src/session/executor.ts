@@ -1631,7 +1631,10 @@ export class LoopTaskExecutor implements TaskExecutor {
     for (const line of runSkills.dropped) ctx.onStep?.({ kind: "skill_note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once
     // the row's own figures are written (held until then, so they never overwrite it).
-    const lateCost = lateRunCost(store, runId, this.logger);
+    // helpers-core (HL-4): once added, the session's log says it on its own line with its cost.
+    const lateCost = lateRunCost(store, runId, this.logger, (usdMicro) =>
+      ctx.onStep?.({ kind: "late", runId, specialist: spec.name, costUsdMicro: usdMicro }),
+    );
     const run = await store.run.insert({
       id: runId,
       task_id: task.id,
@@ -2192,7 +2195,7 @@ export class LoopTaskExecutor implements TaskExecutor {
       // The result is never lost because bookkeeping failed, and the failure is on record.
       await this.runPersistFailed(runIds, "end", e);
     } finally {
-      lateCost.written();
+      await lateCost.written();
     }
     // helpers-core (HL-4): the run's Run row keeps its own cost; what the task's run spent in
     // all is its own plus its helpers' (each helper call was booked live through `onStep`, so the
@@ -2680,6 +2683,8 @@ export class LoopTaskExecutor implements TaskExecutor {
               label: req.label,
               onEvent: req.onEvent,
               signal: req.signal,
+              // R-lateusage: a stopped helper's wind-down reaches its Run row, task and log.
+              ...(req.onLateUsage ? { onLateUsage: req.onLateUsage } : {}),
             });
             return {
               outcome: r.outcome,
@@ -3277,11 +3282,12 @@ function lateRunCost(
   },
   runId: string,
   logger: { warn(msg: string, data?: Record<string, unknown>): void },
-): { add(usage: Usage, usdMicro: number): void; written(): void } {
+  told?: (usdMicro: number) => void,
+): { add(usage: Usage, usdMicro: number): Promise<void>; written(): Promise<void> } {
   let ready = false;
   let held: { usage: Usage; usdMicro: number }[] = [];
   let chain = Promise.resolve();
-  const apply = (usage: Usage, usdMicro: number) => {
+  const apply = (usage: Usage, usdMicro: number): Promise<void> => {
     chain = chain
       .then(async () => {
         const row = await store.run.get(runId);
@@ -3294,6 +3300,7 @@ function lateRunCost(
           cost_usd_micro: row.cost_usd_micro + usdMicro,
         });
         if (row.task_id && usdMicro > 0) await store.task.addCost(row.task_id, usdMicro);
+        if (usdMicro > 0) told?.(usdMicro);
       })
       .catch((e: unknown) =>
         logger.warn("a stopped run's late usage was not added to its run", {
@@ -3301,16 +3308,18 @@ function lateRunCost(
           error: errorMessage(e),
         }),
       );
+    return chain;
   };
   return {
-    add(usage, usdMicro) {
-      if (ready) apply(usage, usdMicro);
+    async add(usage, usdMicro) {
+      if (ready) await apply(usage, usdMicro);
       else held.push({ usage, usdMicro });
     },
-    written() {
+    async written() {
       ready = true;
-      for (const h of held) apply(h.usage, h.usdMicro);
+      for (const h of held) void apply(h.usage, h.usdMicro);
       held = [];
+      await chain;
     },
   };
 }

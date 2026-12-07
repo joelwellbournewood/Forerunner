@@ -66,6 +66,17 @@ export interface HelperFinished {
   noChecks: string | null;
 }
 
+/**
+ * What a stopped run reported after it returned (R-lateusage), once its Run row and its task
+ * have it: the runner's own line for it (`task.late_cost`) and the session row's spend.
+ */
+export interface HelperLate {
+  kind: "late";
+  runId: string;
+  specialist: string;
+  costUsdMicro: number;
+}
+
 /** The finished event's words for "could not run checks here" (HL-5, HL-7). */
 export const NO_CHECKS_NO_CONTAINER = "could not run checks here: no container sandbox";
 export const NO_CHECKS_NO_HOST_COMMANDS =
@@ -85,6 +96,12 @@ export interface HelperDriveRequest {
   signal: AbortSignal;
   label: string;
   onEvent: (ev: RunEvent) => void;
+  /**
+   * What the helper's driver reports after its run returned (a stopped Claude Code winding down,
+   * R-lateusage): already in the ledger and the session's budget; the helper's Run row, its task
+   * and the session's log get it here, once its row's own figures are written.
+   */
+  onLateUsage?: (usage: Usage, usdMicro: number) => Promise<void>;
 }
 
 export interface HelperDriveOutcome {
@@ -94,6 +111,15 @@ export interface HelperDriveOutcome {
   costUsdMicro: number;
   durationMs: number | null;
   error?: { code: string; message: string; level?: string };
+}
+
+/** The figures of a helper's Run row that a late report adds to (R-lateusage). */
+export interface HelperRunFigures {
+  tokens_in: number;
+  tokens_out: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd_micro: number;
 }
 
 /** A container lease on the helper's copy (HL-5). */
@@ -134,7 +160,10 @@ export interface HelperPorts {
     run: {
       insert(row: Record<string, unknown>): Promise<{ id: string }>;
       patch(id: string, patch: Record<string, unknown>): Promise<unknown>;
+      get(id: string): Promise<HelperRunFigures | undefined>;
     };
+    /** The task's spent figure (TR-13), for what a stopped helper reported late (R-lateusage). */
+    task: { addCost(id: string, usdMicro: number): Promise<unknown> };
   };
   tokens: TokenIssuer;
   clock: Clock;
@@ -171,7 +200,7 @@ export interface HelperPorts {
   classOf(name: string): string | undefined;
   drive(req: HelperDriveRequest): Promise<HelperDriveOutcome>;
   /** The parent's step channel: each call's cost is booked as the parent's are (HL-4). */
-  onStep(step: { kind: "model"; costUsdMicro: number } | HelperFinished): void;
+  onStep(step: { kind: "model"; costUsdMicro: number } | HelperFinished | HelperLate): void;
   /** One line in the task's events (a dropped tool or skill, a lease note). */
   warn(message: string): void;
   /** skills-find's copy-in into the helper's copy (SK-8), and use_skill's book. */
@@ -393,6 +422,34 @@ export class HelperRuns {
     let finished = false;
     // What the helper's calls cost so far, booked live (HL-4).
     let live = 0;
+    // R-lateusage: what a stopped helper's driver reports after it returned (Claude Code winding
+    // down) is in the ledger and the session's budget already; its Run row, its task and the
+    // session's log get it once the row's own figures are written (held until then, so the end's
+    // write never overwrites it), each share once.
+    let rowWritten = false;
+    let heldLate: { usage: Usage; usdMicro: number }[] = [];
+    let lateChain: Promise<void> = Promise.resolve();
+    let onLateUsage: ((usage: Usage, usdMicro: number) => Promise<void>) | undefined;
+    const applyLate = (usage: Usage, usdMicro: number): Promise<void> => {
+      lateChain = lateChain
+        .then(async () => {
+          const row = await ports.store.run.get(helperRunId);
+          if (row)
+            await ports.store.run.patch(helperRunId, {
+              tokens_in: row.tokens_in + usage.input_tokens,
+              tokens_out: row.tokens_out + usage.output_tokens,
+              cache_read_tokens: row.cache_read_tokens + usage.cache_read_input_tokens,
+              cache_write_tokens: row.cache_write_tokens + usage.cache_creation_input_tokens,
+              cost_usd_micro: row.cost_usd_micro + usdMicro,
+            });
+          if (usdMicro > 0) await ports.store.task.addCost(p.taskId, usdMicro);
+          ports.onStep({ kind: "late", runId: helperRunId, specialist, costUsdMicro: usdMicro });
+        })
+        .catch((e: unknown) =>
+          ports.warn(`a stopped helper's late usage was not added: ${errorMessage(e)}`),
+        );
+      return lateChain;
+    };
     const finish = async (
       ended: HelperEnded,
       costUsdMicro: number,
@@ -553,6 +610,10 @@ export class HelperRuns {
       };
       let base = ports.tools();
       if (lease) base = lease.tools(base);
+      onLateUsage = async (usage, usdMicro) => {
+        if (rowWritten) await applyLate(usage, usdMicro);
+        else heldLate.push({ usage, usdMicro });
+      };
       let r: HelperDriveOutcome;
       try {
         r = await ports.drive({
@@ -568,6 +629,7 @@ export class HelperRuns {
           signal,
           label: `${specialist} on ${p.title}`,
           onEvent,
+          onLateUsage,
         });
       } catch (e) {
         // A driver that throws once the parent's signal was aborted (Stop, Quit) was stopped,
@@ -676,6 +738,12 @@ export class HelperRuns {
         await finish(signal.aborted ? "stopped" : "failed", live, null).catch(() => undefined);
       throw e;
     } finally {
+      if (runRow) {
+        rowWritten = true;
+        const held = heldLate;
+        heldLate = [];
+        for (const h of held) await applyLate(h.usage, h.usdMicro);
+      }
       this.helperIds.push(helperRunId);
       skillCopy?.remove();
       ports.skills?.book.clear(helperRunId);

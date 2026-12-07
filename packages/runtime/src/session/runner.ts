@@ -24,6 +24,7 @@ import {
 import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
+  LATE_COST_EVENT,
   REVIEW_RESUMED_EVENT,
   RUN_SKILLS_EVENT,
   SKILL_NOTE_EVENT,
@@ -63,7 +64,7 @@ import {
   limitClause,
   limitLiftsWords,
 } from "../github-limit-words.ts";
-import type { HelperFinished } from "../helpers/run.ts";
+import type { HelperFinished, HelperLate } from "../helpers/run.ts";
 import { HELPER_FINISHED_EVENT } from "../helpers/tools.ts";
 import {
   type CriticPort,
@@ -893,7 +894,14 @@ export type TaskStep =
    * the runner writes `helper.finished` with the helper's cost in its payload and no event cost,
    * so a person-line sum counts that money once (in the run's own lines).
    */
-  | HelperFinished;
+  | HelperFinished
+  /**
+   * helpers-core (HL-4, R-lateusage): what a stopped run (the task's or its helper's) reported
+   * after it returned, already booked to the ledger, its Run row and its task. The runner says it
+   * on its own line with that cost and sets the session row's spend from the ledger, so both add
+   * up when it lands after the session's end.
+   */
+  | HelperLate;
 
 export interface SessionStartOptions {
   agentId: string;
@@ -3824,6 +3832,25 @@ export class SessionRunner {
               });
               return;
             }
+            // helpers-core (HL-4, R-lateusage): a stopped run's late report, its own line with its
+            // cost; the session row's spend follows the ledger (one statement, so a report that
+            // lands after the session's end reaches it whatever order the writes run in).
+            if (step.kind === "late") {
+              if (step.costUsdMicro > 0)
+                await emit(
+                  LATE_COST_EVENT,
+                  {
+                    taskId: t.id,
+                    title: t.title,
+                    runId: step.runId,
+                    specialist: step.specialist,
+                    costUsdMicro: step.costUsdMicro,
+                  },
+                  step.costUsdMicro,
+                );
+              await store.session.syncSpent(session.id);
+              return;
+            }
             // skills-run fixup (SK-3): a skill the run left out is the person's line; no step.
             if (step.kind === "skill_note") {
               await emit(SKILL_NOTE_EVENT, { taskId: t.id, title: t.title, text: step.text });
@@ -5919,6 +5946,14 @@ export class SessionRunner {
     } catch {
       // already terminal (e.g. killed by the kill switch callback)
     }
+    // helpers-core (HL-4, R-lateusage): what was booked since the sum above (a stopped run's late
+    // report) is in the row's spend too; a report after this sets it again (`late` steps).
+    await store.session.syncSpent(session.id).catch((e: unknown) =>
+      this.logger.warn("the session's spend was not read from the ledger", {
+        sessionId: session.id,
+        error: errorMessage(e),
+      }),
+    );
     void current;
     // Session review (H.6): the critic checks the plan, the spend and the honesty of the
     // summary the human just received; a false count ends with the human. Runs after the

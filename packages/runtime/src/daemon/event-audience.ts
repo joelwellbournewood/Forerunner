@@ -77,6 +77,13 @@ export const SKILL_READ_EVENT = "task.skill_read";
  * refused read said "was not allowed to use use skill".
  */
 export const SKILL_NOTE_EVENT = "task.skill_note";
+/**
+ * helpers-core (HL-4, R-lateusage): what a stopped run (a task's run or its helper) reported
+ * after it returned, booked to the ledger, its Run row and its task, said on its own line with
+ * that cost, so the person's lines and Details add up to the session's spend. Before, that late
+ * cost reached the ledger but no line, and the session row only when it landed before the end.
+ */
+export const LATE_COST_EVENT = "task.late_cost";
 
 /** The types a person reads by default; every other type is a detail. */
 export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -98,6 +105,7 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   RUN_SKILLS_EVENT,
   SKILL_READ_EVENT,
   SKILL_NOTE_EVENT,
+  LATE_COST_EVENT,
   "task.files",
   "task.finished",
   "task.retrying",

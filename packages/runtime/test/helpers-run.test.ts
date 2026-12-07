@@ -11,6 +11,7 @@ import {
   type HelperDriveOutcome,
   type HelperDriveRequest,
   type HelperFinished,
+  type HelperLate,
   type HelperParent,
   type HelperPorts,
   HelperRuns,
@@ -45,6 +46,13 @@ const pricing: RunPricing = {
   estimate: (i, o) => i + 5 * o,
   cost: (u) => u.input_tokens + 5 * u.output_tokens,
 };
+
+const usage = (input: number, output: number) => ({
+  input_tokens: input,
+  output_tokens: output,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+});
 
 const done = (over: Partial<HelperDriveOutcome> = {}): HelperDriveOutcome => ({
   outcome: "completed",
@@ -84,7 +92,9 @@ interface World {
   budget: SessionBudget;
   rows: Map<string, Record<string, unknown>>;
   inserts: string[];
-  steps: ({ kind: "model"; costUsdMicro: number } | HelperFinished)[];
+  steps: ({ kind: "model"; costUsdMicro: number } | HelperFinished | HelperLate)[];
+  /** What each task's spent figure was given directly (a stopped helper's late report). */
+  taskCosts: Map<string, number>;
   drives: HelperDriveRequest[];
   firstCalls: { model: string; system: string; prompt: string; tools: readonly string[] }[];
   copies: string;
@@ -125,6 +135,7 @@ function world(
   const w: Omit<World, "runs"> = {
     budget: b,
     rows: new Map(),
+    taskCosts: new Map(),
     inserts: [],
     steps: [],
     drives: [],
@@ -164,6 +175,24 @@ function world(
         },
         patch: async (id, patch) => {
           w.rows.set(id, { ...w.rows.get(id), ...patch });
+          return undefined;
+        },
+        get: async (id) => {
+          const r = w.rows.get(id);
+          if (!r) return undefined;
+          const n = (k: string) => (typeof r[k] === "number" ? (r[k] as number) : 0);
+          return {
+            tokens_in: n("tokens_in"),
+            tokens_out: n("tokens_out"),
+            cache_read_tokens: n("cache_read_tokens"),
+            cache_write_tokens: n("cache_write_tokens"),
+            cost_usd_micro: n("cost_usd_micro"),
+          };
+        },
+      },
+      task: {
+        addCost: async (id, usdMicro) => {
+          w.taskCosts.set(id, (w.taskCosts.get(id) ?? 0) + usdMicro);
           return undefined;
         },
       },
@@ -461,6 +490,58 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     expect(booked(w)).toBe(250);
     expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 250, outcome: "killed" });
     expect(w.leftOnDisk()).toEqual([]);
+  });
+
+  it("stopped by the person: what the helper's driver reports after it returned joins its Run row, its task and the log once, after its end (R-lateusage)", async () => {
+    const ac = new AbortController();
+    let late: Promise<void> | undefined;
+    const w = world({
+      drive: async (req) => {
+        call(req, 250);
+        ac.abort(new Error("stopped by the person"));
+        // Claude Code winding down: its last message's usage is read after run() returned.
+        const report = req.onLateUsage;
+        late = new Promise<void>((resolve) =>
+          setTimeout(() => {
+            void report?.(usage(900, 100), 180).then(resolve);
+          }, 0),
+        );
+        return done({ outcome: "killed", costUsdMicro: 250 });
+      },
+    });
+    await w.runs.ask(BRIEF, ac.signal);
+    await late;
+    expect(w.rows.get("run-1-h1")).toMatchObject({
+      cost_usd_micro: 430,
+      tokens_in: 900,
+      tokens_out: 100,
+      outcome: "killed",
+    });
+    expect(w.taskCosts.get("task-1")).toBe(180);
+    // The live call and the end, then the late report, each once; never a second model step.
+    expect(w.steps.map((s) => s.kind)).toEqual(["model", "helper", "late"]);
+    expect(w.steps.at(-1)).toEqual({
+      kind: "late",
+      runId: "run-1-h1",
+      specialist: "coder-helper",
+      costUsdMicro: 180,
+    });
+    expect(finished(w)).toEqual([expect.objectContaining({ ended: "stopped", costUsdMicro: 250 })]);
+    expect(booked(w)).toBe(250);
+  });
+
+  it("a late report that comes before the helper's row is written waits for it, so the end's write never drops it", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 120);
+        await req.onLateUsage?.(usage(10, 20), 70);
+        return done({ outcome: "killed", costUsdMicro: 120 });
+      },
+    });
+    await w.runs.ask(BRIEF, signal());
+    expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 190 });
+    expect(w.taskCosts.get("task-1")).toBe(70);
+    expect(w.steps.map((s) => s.kind)).toEqual(["model", "helper", "late"]);
   });
 
   it("stopped by the person: a driver that returns killed ends stopped too", async () => {

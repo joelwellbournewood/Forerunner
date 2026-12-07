@@ -63,9 +63,11 @@ export interface SdkRunRequest {
   pricingOf?: (modelId: string) => RunPricing;
   /**
    * What Claude Code reported after `run()` returned (a killed run winding down, R-lateusage):
-   * already booked in the ledger and the session's spend; the caller adds it to its Run row.
+   * already booked in the ledger and the session's spend; the caller adds it to its Run row (and
+   * its task and the session's log, helpers-core HL-4). Awaited, so the wind-down that reads it
+   * ends only once the caller has it.
    */
-  onLateUsage?: (usage: Usage, costUsdMicro: number) => void;
+  onLateUsage?: (usage: Usage, costUsdMicro: number) => void | Promise<void>;
   timeoutMs: number;
   maxTurns?: number;
   phase?: "work" | "review";
@@ -444,7 +446,7 @@ export class SdkAgentDriver {
       countedBy.set(key, addUsage(countedBy.get(key) ?? ZERO_USAGE, turnUsage));
       if (returned) {
         await this.deps.hooks.afterModelCall(ctx, turnUsage, turnCost, { afterStop: true, model });
-        req.onLateUsage?.(turnUsage, turnCost);
+        await req.onLateUsage?.(turnUsage, turnCost);
         return turnUsage;
       }
       usage = addUsage(usage, turnUsage);
