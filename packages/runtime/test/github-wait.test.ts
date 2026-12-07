@@ -6,9 +6,20 @@ import {
   GITHUB_WAIT_LABEL,
   githubWaitLine,
   githubWaitNext,
+  keptPullRequestsWaiting,
+  lastResultBesideNext,
+  limitResultNow,
   opensWaitingSentence,
+  PR_KEPT_GONE_REASON,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
+  PR_WAITS_REASON,
+  prKeptGoneLine,
+  prLimitLine,
+  prLimitNext,
+  prLimitReason,
+  prLimitResultLines,
+  prLimitThereNext,
   prNumberOfUrl,
   prOpenedLine,
   prStillWaitsLine,
@@ -261,6 +272,265 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
     ]) {
       expect(line.replace(/^Did 2 tasks: "[^"]*" and "[^"]*"\. /, "")).toContain(`"${short}"`);
       expect(line.replace(/^Did 2 tasks: "[^"]*" and "[^"]*"\. /, "")).not.toContain(long);
+    }
+  });
+
+  // live-early fixup 4 (W8j-stf-sourcewords): a done task whose pull request GitHub's limit
+  // refused at its accept is in `prWaits` (it waits to open) and in `pullRequestsWaiting` with the
+  // limit: the result says the limit's line once, never also "once GitHub answers", and never
+  // "Nothing left." while it waits. A task kept for GitHub to answer keeps its own line.
+  it("a done task held by GitHub's limit: its limit line once, no 'once GitHub answers' line for it, no 'Nothing left.'", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const [a, b] = named(2);
+    if (!a || !b) throw new Error("two tasks");
+    const one = resultOf({
+      done: [a],
+      prWaits: [a],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+      spentChfMicro: 10_000,
+    }).join("\n");
+    expect(one).toBe(
+      `Did 1 task: "Write a.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts.\nCHF 0.01.`,
+    );
+    const both = resultOf({
+      done: [a, b],
+      prWaits: [a, b],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+    }).join("\n");
+    expect(both).toBe(
+      `Did 2 tasks: "Write a.md" and "Write b.md". ${clause}, so the pull request of "Write a.md" did not open: it opens at your next Start once the limit lifts. ${prWaitsNext("Write b.md")}`,
+    );
+  });
+
+  // live-early fixup 4, the sweep (W8j-stf-sourcewords): "Nothing left." counts every done task
+  // whose pull request waits to open, an earlier session's too (`prsWaitingToOpen`, read by
+  // `keptPullRequestsWaiting`): for GitHub to answer and for its limit to lift, never another
+  // reason. Before, only this session's own (`prWaits`).
+  it("'Nothing left.' is not said while an earlier session's done task waits to open its pull request, for GitHub or for its limit", () => {
+    const lifts = "GitHub's limit on changes lifts at 7 December 11:24";
+    const tasks = [
+      { id: "a", status: "done", reason: PR_WAITS_REASON },
+      { id: "b", status: "done", reason: prLimitReason(lifts) },
+      { id: "c", status: "done", reason: PR_KEPT_GONE_REASON },
+      { id: "d", status: "done", reason: "" },
+      { id: "e", status: "ready", reason: PR_WAITS_REASON },
+    ];
+    expect(keptPullRequestsWaiting(tasks).map((t) => t.id)).toEqual(["a", "b"]);
+    const [a] = named(1);
+    if (!a) throw new Error("a task");
+    const lines = (prsWaitingToOpen: number) =>
+      sessionResultLines({
+        outcome: {
+          done: [a],
+          failed: [],
+          needsYou: [],
+          leftOver: [],
+          waiting: [],
+          waitingForDocker: [],
+          stopReason: "completed",
+          spentChfMicro: 10_000,
+        },
+        inReview: [],
+        leftOutForBudget: [],
+        sessionCapChfMicro: 5_000_000,
+        openTasks: 0,
+        prsWaitingToOpen,
+      }).join("\n");
+    expect(lines(1)).toBe('Did 1 task: "Write a.md".\nCHF 0.01.');
+    expect(lines(0)).toBe('Did 1 task: "Write a.md".\nNothing left. CHF 0.01.');
+  });
+
+  // live-early fixup 4, the sweep (W8j-stf-sourcewords): a stored limit sentence read when shown
+  // (`keptWorkGoneNow`), as the "once GitHub answers" one is: gone work never promised, work kept
+  // on the other computer opens at a Start there, a name it does not know left as written.
+  it("a stored limit sentence read now: gone, there, here, grouped, after a Did line", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const at = { "Write a.md": "gone", "Write b.md": "there", "Write c.md": "here" } as const;
+    const whereOf = (name: string) => {
+      const title = name.replace(/^"|"$/g, "") as keyof typeof at;
+      return at[title] ? { title, at: at[title] } : null;
+    };
+    const line = (t: string) => prLimitLine(t, clause);
+    expect(limitResultNow(`Did 1 task: "Write a.md". ${line("Write a.md")}`, whereOf)).toBe(
+      'Did 1 task: "Write a.md". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.',
+    );
+    expect(
+      limitResultNow(`Did 2 tasks: "Write a.md" and "Write d.md". ${line("Write a.md")}`, whereOf),
+    ).toBe(`Did 2 tasks: "Write a.md" and "Write d.md". ${prKeptGoneLine("Write a.md")}`);
+    expect(limitResultNow(line("Write b.md"), whereOf)).toBe(
+      `${clause}, so the pull request of "Write b.md" did not open: it opens at a Start on your other computer once the limit lifts.`,
+    );
+    expect(limitResultNow(line("Write c.md"), whereOf)).toBe(line("Write c.md"));
+    expect(limitResultNow(line("Write d.md"), whereOf)).toBe(line("Write d.md"));
+    const [grouped] = prLimitResultLines(
+      ["Write a.md", "Write b.md", "Write c.md"].map((title) => ({ title, limit: clause })),
+    );
+    if (!grouped) throw new Error("a grouped line");
+    expect(limitResultNow(grouped, whereOf)).toBe(
+      `${line("Write c.md")} ${clause}, so the pull request of "Write b.md" did not open: it opens at a Start on your other computer once the limit lifts. ${prKeptGoneLine("Write a.md")}`,
+    );
+    // Beside Next, a sentence read there is said short too (`lastResultBesideNext`).
+    expect(
+      lastResultBesideNext(limitResultNow(line("Write b.md"), whereOf), [
+        prLimitThereNext("Write b.md", "GitHub's limit on changes lifts at 7 December 11:24"),
+      ]),
+    ).toBe(`"Write b.md": its pull request waits for GitHub's limit to lift.`);
+  });
+
+  // live-early fixup 4 (W8j-stf-sourcewords, design section 5 rule 9): beside Next, which says
+  // when a limit-held pull request opens, the Overview's Last result says the wait once and short,
+  // as it does for a pull request that waits for GitHub to answer.
+  it("the Last result beside Next: a limit line Next says is short, after a Did line and alone, one and grouped, here and there", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const lifts = "GitHub's limit on changes lifts at 7 December 11:24";
+    const [a, b] = named(2);
+    if (!a || !b) throw new Error("two tasks");
+    const one = resultOf({
+      done: [a],
+      prWaits: [a],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+      spentChfMicro: 10_000,
+    }).join("\n");
+    expect(lastResultBesideNext(one, [prLimitNext(a.title, lifts)])).toBe(
+      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\nCHF 0.01.`,
+    );
+    // On the computer that did not keep the work, Next says so; the short form is true there too.
+    expect(lastResultBesideNext(one, [prLimitThereNext(a.title, lifts)])).toBe(
+      `Did 1 task: "Write a.md". Its pull request waits for GitHub's limit to lift.\nCHF 0.01.`,
+    );
+    // Next does not say this task's wait for the limit: the result keeps its whole sentence.
+    expect(lastResultBesideNext(one, [prWaitsNext(a.title)])).toBe(one);
+    expect(lastResultBesideNext(one, [prLimitNext("Write c.md", lifts)])).toBe(one);
+    expect(lastResultBesideNext(one, [])).toBe(one);
+    // One limited and one waiting for GitHub to answer: each said short, by its own Next line.
+    const both = resultOf({
+      done: [a, b],
+      prWaits: [a, b],
+      pullRequestsWaiting: [{ ...a, limit: clause }],
+    }).join("\n");
+    expect(lastResultBesideNext(both, [prLimitNext(a.title, lifts), prWaitsNext(b.title)])).toBe(
+      `Did 2 tasks: "Write a.md" and "Write b.md". "Write a.md": its pull request waits for GitHub's limit to lift. "Write b.md": its pull request waits for GitHub.`,
+    );
+    // A Start's result with no Did line (the kept pull request alone), on reads, a few minutes.
+    const alone = prLimitLine(a.title, "GitHub's limit on reads is reached for a few minutes");
+    expect(
+      lastResultBesideNext(alone, [prLimitNext(a.title, "GitHub's limit on reads lifts")]),
+    ).toBe(`"Write a.md": its pull request waits for GitHub's limit to lift.`);
+    // Two held by the same limit: one grouped sentence, short beside Next when Next says both.
+    const [grouped] = prLimitResultLines([
+      { title: a.title, limit: clause },
+      { title: b.title, limit: clause },
+    ]);
+    if (!grouped) throw new Error("a grouped line");
+    const next = [prLimitNext(a.title, lifts), prLimitNext(b.title, lifts)];
+    expect(
+      lastResultBesideNext(`Did 2 tasks: "Write a.md" and "Write b.md". ${grouped}`, next),
+    ).toBe(
+      `Did 2 tasks: "Write a.md" and "Write b.md". Their pull requests wait for GitHub's limit to lift.`,
+    );
+    expect(lastResultBesideNext(grouped, next)).toBe(
+      `"Write a.md" and "Write b.md": their pull requests wait for GitHub's limit to lift.`,
+    );
+    // Next says only one of the two: the grouped sentence stays whole.
+    expect(lastResultBesideNext(grouped, [prLimitNext(a.title, lifts)])).toBe(grouped);
+  });
+
+  // live-early fixup 5 (W8j-stf-sourcewords): four or more tasks held by one limit make the
+  // grouped sentence that names three, then "and N more" (`prLimitResultLines`). Its readers
+  // never matched it (the names had to end on a quote right before " did not open"), so beside
+  // Next it was said whole a second time. Now it is said short, as the "once GitHub answers" one.
+  it("the Last result beside Next: a limit sentence of three names and 'N more' is short, after a Did line that lists the same tasks and alone", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const lifts = "GitHub's limit on changes lifts at 7 December 11:24";
+    const five = named(5);
+    const [grouped] = prLimitResultLines(five.map((t) => ({ title: t.title, limit: clause })));
+    expect(grouped).toBe(
+      `${clause}, so the pull requests of "Write a.md", "Write b.md", "Write c.md" and 2 more did not open: they open at your next Start once the limit lifts.`,
+    );
+    if (!grouped) throw new Error("a grouped line");
+    // Next names three, then "and 2 more" (its own cap of three).
+    const next = [...five.slice(0, 3).map((t) => prLimitNext(t.title, lifts)), "and 2 more"];
+    expect(lastResultBesideNext(grouped, next)).toBe(
+      `"Write a.md", "Write b.md", "Write c.md" and 2 more: their pull requests wait for GitHub's limit to lift.`,
+    );
+    const did = 'Did 5 tasks: "Write a.md", "Write b.md", "Write c.md" and 2 more. ';
+    expect(lastResultBesideNext(`${did}${grouped}\nCHF 0.05.`, next)).toBe(
+      `${did}Their pull requests wait for GitHub's limit to lift.\nCHF 0.05.`,
+    );
+    // The result's own builder says it so: the same text as `prLimitResultLines`, read the same.
+    const result = resultOf({
+      done: five,
+      prWaits: five,
+      pullRequestsWaiting: five.map((t) => ({ ...t, limit: clause })),
+      spentChfMicro: 50_000,
+    }).join("\n");
+    expect(result).toBe(`${did}${grouped}\nCHF 0.05.`);
+    // On the computer that did not keep the work, Next says so; the short form is true there too.
+    const there = [...five.slice(0, 3).map((t) => prLimitThereNext(t.title, lifts)), "and 2 more"];
+    expect(lastResultBesideNext(grouped, there)).toBe(lastResultBesideNext(grouped, next));
+    // Next does not say each named task's wait for the limit: the sentence stays whole.
+    expect(lastResultBesideNext(grouped, next.slice(0, 2))).toBe(grouped);
+    expect(
+      lastResultBesideNext(
+        grouped,
+        five.slice(0, 3).map((t) => prWaitsNext(t.title)),
+      ),
+    ).toBe(grouped);
+  });
+
+  // live-early fixup 5 (W8j-stf-sourcewords): the same sentence read now (`keptWorkGoneNow`). The
+  // tasks it does not name were kept by the same session, so they are on the same computer as the
+  // named ones and in the same state: gone when every named one is gone, else they still wait with
+  // the named ones that wait. Before, it was never read (the names did not match), and once it
+  // matched, every named one gone made 'so the pull requests of  and 1 more did not open'.
+  it("a stored limit sentence of three names and 'N more' read now: all gone, some gone, there, after a Did line", () => {
+    const clause = "GitHub's limit on changes is reached until 7 December 11:24";
+    const four = named(4);
+    const [grouped] = prLimitResultLines(four.map((t) => ({ title: t.title, limit: clause })));
+    if (!grouped) throw new Error("a grouped line");
+    const whereOf =
+      (at: Record<string, "here" | "there" | "gone">) =>
+      (name: string): { title: string; at: "here" | "there" | "gone" } | null => {
+        const title = name.replace(/^"|"$/g, "");
+        const where = at[title];
+        return where ? { title, at: where } : null;
+      };
+    const allGone = whereOf({ "Write a.md": "gone", "Write b.md": "gone", "Write c.md": "gone" });
+    expect(limitResultNow(grouped, allGone)).toBe(
+      '"Write a.md", "Write b.md", "Write c.md" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.',
+    );
+    // Right after a Did line that lists the same tasks: named once, there.
+    const did = 'Did 4 tasks: "Write a.md", "Write b.md", "Write c.md" and 1 more. ';
+    expect(limitResultNow(`${did}${grouped}`, allGone)).toBe(
+      `${did}Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // One gone: the other two named and the one not named still wait (three in all).
+    const oneGone = whereOf({ "Write a.md": "gone", "Write b.md": "here", "Write c.md": "here" });
+    expect(limitResultNow(grouped, oneGone)).toBe(
+      `${clause}, so the pull requests of "Write b.md", "Write c.md" and 1 more did not open: they open at your next Start once the limit lifts. ${prKeptGoneLine("Write a.md")}`,
+    );
+    // Two gone: one named and the one not named still wait.
+    const twoGone = whereOf({ "Write a.md": "gone", "Write b.md": "gone", "Write c.md": "here" });
+    expect(limitResultNow(grouped, twoGone)).toBe(
+      `${clause}, so the pull requests of "Write c.md" and 1 more did not open: they open at your next Start once the limit lifts. "Write a.md" and "Write b.md": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // Kept on the other computer: all of them open at a Start there.
+    const allThere = whereOf({
+      "Write a.md": "there",
+      "Write b.md": "there",
+      "Write c.md": "there",
+    });
+    expect(limitResultNow(grouped, allThere)).toBe(
+      `${clause}, so the pull requests of "Write a.md", "Write b.md", "Write c.md" and 1 more did not open: they open at a Start on your other computer once the limit lifts.`,
+    );
+    // All waiting here: left as written.
+    const allHere = whereOf({ "Write a.md": "here", "Write b.md": "here", "Write c.md": "here" });
+    expect(limitResultNow(grouped, allHere)).toBe(grouped);
+    // A name it does not know: left as written.
+    expect(limitResultNow(grouped, whereOf({ "Write a.md": "gone" }))).toBe(grouped);
+    // Never an empty list of names, whatever is gone.
+    for (const at of [allGone, oneGone, twoGone, allThere]) {
+      expect(limitResultNow(`${did}${grouped}`, at)).not.toMatch(/of {2}and|of and|"" and/);
     }
   });
 });

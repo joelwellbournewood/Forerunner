@@ -1720,7 +1720,9 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
         source: "text",
       });
       const told = JSON.stringify(chatCalls.at(-1) ?? {});
-      expect(told).toContain(`- \\"${A}\\": Accepted · its kept work is gone`);
+      // live-early (W8j-lce-quotedstatus): "status:" and the badge in lower case after the title,
+      // its " · " read as ", ".
+      expect(told).toContain(`- \\"${A}\\": status: accepted, its kept work is gone`);
       expect(told).toContain(
         `\\"${B}\\": its pull request opens at your next Start once GitHub answers. \\"${A}\\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
@@ -1736,6 +1738,128 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
         `"${B}": its pull request waits for GitHub. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
       );
       expect(last).not.toContain(grouped);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * live-early fixup 5, the sweep (W8j-stf-sourcewords). A session that kept four tasks' work for
+ * GitHub names three in its grouped sentence, then "and 1 more" ('"A", "B", "C" and 1 more: their
+ * pull requests open at your next Start once GitHub answers.'). The task not named was kept by
+ * the same session, so it is in the same state as the named ones. Before, once every task's kept
+ * work was gone, the session page and the Overview's Last result still promised its pull request
+ * ("One other task: its pull request opens at your next Start once GitHub answers.") beside the
+ * gone sentence for the three named ones.
+ */
+describe("live-early fixup 5: a grouped pull-request promise of four kept tasks after all their kept work is gone (W8j-stf-sourcewords)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("four tasks kept while GitHub was away, all four hold files removed, GitHub back: the session page and the Overview's Last result say the kept work of all four is gone and promise no pull request", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-fixup5-four-"));
+    homes.push(home);
+    const bare = join(home, "four.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# four\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "four", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const startAndSettle = async (projectId: string): Promise<string> => {
+        const started = await client.startSession({ agentId: rt.agent.id, projectId });
+        expect(started.result).toBe("started");
+        await settleSessions(rt);
+        return started.session?.id ?? "";
+      };
+      const site = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["o/four"],
+      });
+      // A first task runs with GitHub answering, so this computer has the project's copy.
+      await client.createTask(site.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndSettle(site.id);
+      const TITLES = ["one", "two", "three", "four"].map((n) => `Write kite/${n}.txt`);
+      const kept: string[] = [];
+      for (const title of TITLES)
+        kept.push(
+          (
+            await client.createTask(site.id, {
+              title,
+              outcome: `${title.slice(6)} holds one line`,
+              riskTier: 1,
+              specialist: "coder",
+            })
+          ).id,
+        );
+      // GitHub does not answer: the four tasks' work is kept on this computer and accepted.
+      github.off = true;
+      const id = await startAndSettle(site.id);
+      const q = TITLES.map((t) => `"${t}"`);
+      const promise = `${q[0]}, ${q[1]}, ${q[2]} and 1 more: their pull requests open at your next Start once GitHub answers.`;
+      expect((await client.session(id)).summary ?? "").toContain(promise);
+      expect(
+        ((await client.startCheck(site.id)).pullRequestsWaiting ?? []).map((p) => p.title),
+      ).toEqual(TITLES);
+
+      // All four tasks' kept work goes from this computer (the hold files removed by hand), and
+      // GitHub answers again.
+      for (const taskId of kept) rmSync(join(rt.dirs.worktrees, taskId, ".git", PUSH_HELD_FILE));
+      github.off = false;
+      expect((await client.startCheck(site.id)).pullRequestsWaiting ?? []).toEqual([]);
+      for (const t of await client.tasks(site.id))
+        if (TITLES.includes(t.title))
+          expect(t.display?.label, t.title).toBe("Accepted · its kept work is gone");
+      const overview = await client.projectSummary(site.id);
+      expect((overview.next ?? []).join("\n")).not.toMatch(/pull request/);
+      const page = (await client.session(id)).summary ?? "";
+      const last = overview.lastSession?.summary ?? "";
+      for (const text of [page, last]) {
+        expect(text, text).toContain(
+          `Did 4 tasks: ${q[0]}, ${q[1]}, ${q[2]} and 1 more. Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+        );
+        expect(text).not.toMatch(/opens? at your next Start|wait for GitHub|One other task/);
+      }
     } finally {
       await settleSessions(rt);
       await rt.close();

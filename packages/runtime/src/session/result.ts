@@ -11,6 +11,7 @@ import {
 import { forerunnerOf } from "../loop/status-read.ts";
 import {
   githubWaitResultLine,
+  prLimitResultLines,
   prOpenedResultLine,
   prStillWaitsResultLine,
   prWaitsResultLine,
@@ -96,9 +97,12 @@ export interface LastSessionOutcome {
   pullRequestsOpened?: (NamedTask & { number: number | null })[];
   /**
    * W8g-ghw-B3: such work the start found GitHub still not answering for (`prStillWaitsLine`;
-   * several in one sentence, `prStillWaitsResultLine`).
+   * several in one sentence, `prStillWaitsResultLine`). live-early fixup 3 (W8j-stf-sourcewords):
+   * with `limit` (GitHub's limit as `limitClause` said it, in the owner's zone) when GitHub's rate
+   * limit refused it, at the start or at its accept in this session: said as the log says it
+   * (`prLimitLine`; several, `prLimitResultLines`), never "GitHub still did not answer".
    */
-  pullRequestsWaiting?: NamedTask[];
+  pullRequestsWaiting?: (NamedTask & { limit?: string })[];
   /**
    * w8j-plain-words (W8j-rvst-nothingran): a Start that ran nothing because every task of its
    * project was done (`nothing_runnable` with no open task): its badge and end line say "Ended:
@@ -109,6 +113,9 @@ export interface LastSessionOutcome {
    * w8h-github-words (W8g-ghw2-lastresult): done tasks of this session whose work is kept on this
    * computer until GitHub takes its pull request (`PR_WAITS_REASON`), said in Next's words
    * (`prWaitsNext`; several in one sentence, `prWaitsResultLine`); absent when none.
+   * live-early fixup 4 (W8j-stf-sourcewords): also those whose pull request waits for GitHub's
+   * limit to lift (`keptForPullRequest`): each counts as waiting ("Nothing left." is not said),
+   * and is said by its limit line (`pullRequestsWaiting` with `limit`), never again here.
    */
   prWaits?: NamedTask[];
   /**
@@ -208,6 +215,13 @@ export interface ResultFacts {
   workLeftChfMicro?: number;
   /** Open tasks of the project after the session (not done, not cancelled). */
   openTasks: number;
+  /**
+   * live-early fixup 4 (W8j-stf-sourcewords): done tasks of the project whose pull request still
+   * waits to open after the session (`keptPullRequestsWaiting`: for GitHub to answer or for its
+   * limit to lift), this session's or an earlier one's, here or on the other computer. "Nothing
+   * left." is not said while one waits. Absent: none counted (only `prWaits` then).
+   */
+  prsWaitingToOpen?: number;
   /** Reviewed pull requests the session merged, and those it left open for the person. */
   mergedPrs?: number;
   openPrs?: number;
@@ -218,6 +232,11 @@ export interface ResultFacts {
    */
   checksPendingPrs?: number;
   unansweredPrs?: number;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): those GitHub's rate limit held (`rate_limited`,
+   * tried again), said as GitHub's limit, never as GitHub not answering.
+   */
+  limitedPrs?: number;
 }
 
 /** One change the agent made to its own task list in a session (ADR 0119). */
@@ -317,7 +336,12 @@ export function taskCheckLeftOutLine(
 }
 
 /** Merge outcomes that merge by themselves later (merge-in-app): not left for the person. */
-export const MERGE_WAITS: ReadonlySet<string> = new Set(["checks_pending", "unreachable"]);
+export const MERGE_WAITS: ReadonlySet<string> = new Set([
+  "checks_pending",
+  "unreachable",
+  // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held it; tried again too.
+  "rate_limited",
+]);
 
 /** The status words a waiting task's dependency is named with. */
 function stateWords(status: string | null): string {
@@ -642,10 +666,21 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // three tasks, then "and N more" (design section 5 rule 5); one task keeps the log's line.
     build: (_f, o) => {
       const opened = o.pullRequestsOpened ?? [];
-      const still = o.pullRequestsWaiting ?? [];
-      const waits = o.prWaits ?? [];
+      // live-early fixup 3: GitHub's limit is said as its limit and when it lifts.
+      const limited = (o.pullRequestsWaiting ?? []).flatMap((t) =>
+        typeof t.limit === "string" && t.limit
+          ? [{ id: t.id, title: t.title, limit: t.limit }]
+          : [],
+      );
+      const still = (o.pullRequestsWaiting ?? []).filter((t) => !t.limit);
+      // live-early fixup 4 (W8j-stf-sourcewords, design section 5 rule 9): a done task whose
+      // pull request waits for GitHub's limit is in `prWaits` too (it waits to open), and its
+      // limit line above already says it: never also "once GitHub answers".
+      const saidByLimit = new Set(limited.map((t) => t.id));
+      const waits = (o.prWaits ?? []).filter((t) => !saidByLimit.has(t.id));
       return [
         ...(opened.length ? [prOpenedResultLine(opened)] : []),
+        ...(limited.length ? prLimitResultLines(limited) : []),
         ...(still.length ? [prStillWaitsResultLine(titlesOf(still))] : []),
         // w8h-github-words (W8g-ghw2-lastresult): the tasks this session did whose pull requests
         // wait for GitHub, in Next's words (before: 'Did 1 task: "X". Nothing left.' with no wait).
@@ -822,6 +857,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
               : `${f.unansweredPrs} reviewed pull requests merge once GitHub answers; Forerunner tries again.`,
           ]
         : []),
+      ...(f.limitedPrs
+        ? [
+            f.limitedPrs === 1
+              ? "1 reviewed pull request merges once GitHub's limit lifts; Forerunner tries again."
+              : `${f.limitedPrs} reviewed pull requests merge once GitHub's limit lifts; Forerunner tries again.`,
+          ]
+        : []),
     ],
   },
   {
@@ -840,9 +882,13 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
   {
     name: "nothing left",
     line: 3,
-    // W8g-ghw2-lastresult: not while a done task's pull request still waits to open.
+    // W8g-ghw2-lastresult: not while a done task's pull request still waits to open. live-early
+    // fixup 4 (W8j-stf-sourcewords): any done task's, an earlier session's too (a Start whose
+    // kept pull request GitHub's limit refused said "Nothing left." beside that limit's line).
     build: (f, o) =>
-      f.openTasks === 0 && o.done.length && !o.prWaits?.length ? ["Nothing left."] : [],
+      f.openTasks === 0 && o.done.length && !o.prWaits?.length && !f.prsWaitingToOpen
+        ? ["Nothing left."]
+        : [],
   },
   {
     name: "cost",

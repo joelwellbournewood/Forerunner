@@ -4,6 +4,7 @@ import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
 import { dirname, join } from "@forerunner/platform/paths";
 import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
+import { githubLimitSentence, githubLimitWords } from "../github-limit-words.ts";
 import {
   docsPrListing,
   isDocsBranch,
@@ -34,6 +35,7 @@ import type {
 } from "./api-types.ts";
 import {
   closeFailedSentence,
+  closeLimitedSentence,
   closeNotCancelledSentence,
   closeNotOpenSentence,
   pullRequestClosedSentence,
@@ -174,6 +176,11 @@ export interface ProjectPullRequestsDeps {
    * watcher's next poll.
    */
   closedAtPress?: (task: TaskRow, info: PullRequestInfo) => Promise<void>;
+  /**
+   * live-early fixup (W8j-stf-sourcewords): the person's time zone, for when GitHub's rate limit
+   * lifts in the list's sentence ("... until 5 March 14:05, so the pull requests are not listed.").
+   */
+  timeZone?: () => Promise<string | undefined>;
 }
 
 /** "Open this version" of a waiting pull request (merged-actions), as `ProjectDocs` has it. */
@@ -517,6 +524,20 @@ export class ProjectPullRequests {
           errorKind: "refused",
           mode: modeView,
         };
+      // live-early fixup (W8j-stf-sourcewords): GitHub's rate limit (the primary one, or the
+      // secondary one GitHub answers with a 403 or 429) says so and when it lifts: it lifts by
+      // itself, so no Connect GitHub. Before, the secondary limit read as a token that cannot read
+      // the repository, and the primary one as GitHub not answering.
+      const zone = await this.deps.timeZone?.().catch(() => undefined);
+      const limit = githubLimitWords(e, zone);
+      if (limit)
+        return {
+          repository,
+          waiting: [],
+          error: `${limit}, so the pull requests are not listed.`,
+          errorKind: "unreachable",
+          mode: modeView,
+        };
       return {
         repository,
         waiting: [],
@@ -856,7 +877,14 @@ export class ProjectPullRequests {
         projectId: project.id,
         error: redact(errorMessage(e)).slice(0, 300),
       });
-      return refused("GitHub did not answer, so its version was not opened. Try again later.");
+      // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit says so and when it lifts.
+      const limited = githubLimitSentence(e, "its version was not opened", {
+        ...(await this.zone()),
+        use: "reads",
+      });
+      return refused(
+        limited ?? "GitHub did not answer, so its version was not opened. Try again later.",
+      );
     }
     try {
       const out = await previews.previewPullRequest(project, {
@@ -1104,6 +1132,12 @@ export class ProjectPullRequests {
     }
   }
 
+  /** The person's time zone now, for a sentence that names when a GitHub limit lifts. */
+  private async zone(): Promise<{ timeZone?: string }> {
+    const zone = await this.deps.timeZone?.().catch(() => undefined);
+    return zone ? { timeZone: zone } : {};
+  }
+
   /** L4-github-130: the pull requests a Close runs for now, by `<project>#<number>`. */
   private readonly closing = new Set<string>();
 
@@ -1149,6 +1183,14 @@ export class ProjectPullRequests {
           pr: number,
           error: redact(errorMessage(e)).slice(0, 300),
         });
+        // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is its limit on
+        // changes and when it lifts, never "GitHub did not answer".
+        const limited = closeLimitedSentence(
+          number,
+          e,
+          await this.deps.timeZone?.().catch(() => undefined),
+        );
+        if (limited) return refused(limited);
         const code = e instanceof ForerunnerError ? e.code : "";
         return refused(
           closeFailedSentence(

@@ -119,6 +119,7 @@ import {
 } from "@forerunner/runtime/daemon/join-words";
 import {
   closeFailedSentence,
+  closeLimitedSentence,
   closeNotCancelledSentence,
   closeNotOpenSentence,
   pullRequestClosedSentence,
@@ -205,7 +206,13 @@ import {
   credentialPolicySection,
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
-import { eventAudience } from "@forerunner/runtime/daemon/event-audience";
+import {
+  costQuoteOf,
+  detailCostUsdMicro,
+  eventAudience,
+  lineCostUsdMicro,
+  reviewIdOf,
+} from "@forerunner/runtime/daemon/event-audience";
 import { heldDisplay, keptWaitOf } from "@forerunner/runtime/daemon/held-display";
 import {
   type HeldTask,
@@ -277,9 +284,9 @@ import {
 } from "@forerunner/runtime/session/credential-choice";
 import { clockTime, nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
 import {
+  keptForPullRequest,
   lastResultBesideNext,
   PR_KEPT_GONE_REASON,
-  PR_WAITS_REASON,
 } from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import {
@@ -315,6 +322,11 @@ import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
+import {
+  DEFAULT_SESSION_CAP_CHF,
+  defaultSessionCapUsdMicro,
+} from "../../../packages/billing/src/defaults.ts";
+import { chfMicro } from "../../../packages/billing/src/money.ts";
 import {
   SETTING_SPECS,
   startByItselfDescription,
@@ -1168,8 +1180,13 @@ export interface FakeDaemonState {
   /**
    * l4-github-carried: set by a test, the next Close of `<project id>#<number>` fails as GitHub
    * refuses or does not answer; the row stays, as the daemon's `ProjectPullRequests.close`.
+   * live-early fixup 2 (W8j-stf-sourcewords): `{ limitedUntil }` is GitHub's rate limit on
+   * changes until that time, said as the daemon says it (`closeLimitedSentence`).
    */
-  pullRequestCloseFails: Record<string, "refused_token" | "no_access" | "unreachable">;
+  pullRequestCloseFails: Record<
+    string,
+    "refused_token" | "no_access" | "unreachable" | { limitedUntil: string }
+  >;
   /** How many times `GET /projects` was read (leftovers7-merge: the list follows other changes). */
   projectListReads: number;
   /**
@@ -1579,11 +1596,12 @@ function checkFakeDependencies(
 /**
  * The daemon's session cap for a start without a budget: CHF 5.00, its USD at the rate (compose's
  * `sessionCapNow` with billing's `defaultSessionCapUsdMicro`; w8i-redo-words,
- * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate).
+ * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate). fixup2 live-early (N6): billing's
+ * own constant and helper, so the fake's default cannot drift from the daemon's either (before, a
+ * copy: 5_000_000).
  */
-const FAKE_SESSION_CAP_CHF_MICRO = 5_000_000;
-const fakeSessionCapUsd = (chfPerUsd = 0.8): number =>
-  Math.round(FAKE_SESSION_CAP_CHF_MICRO / chfPerUsd);
+const FAKE_SESSION_CAP_CHF_MICRO = chfMicro(DEFAULT_SESSION_CAP_CHF);
+const fakeSessionCapUsd = (chfPerUsd = 0.8): number => defaultSessionCapUsdMicro(chfPerUsd);
 
 /**
  * The daemon's start check (U-040) over the fake's tasks: ready tasks by priority, those whose
@@ -1902,9 +1920,16 @@ function fakeStartCheck(
     .find(({ d }) => ["failed", "cancelled", "needs_human", null].includes(d.status));
   // w8g-start-money (W8g-ghw-B3), as the daemon's start check: accepted work kept for GitHub
   // whose pull request a Start opens at no cost, so such a Start is not refused.
+  // live-early fixup 3 (W8j-stf-sourcewords): or for GitHub's limit to lift, with when it lifts.
   const pullRequestsWaiting = tasks
-    .filter((t) => t.projectId === projectId && t.status === "done" && t.reason === PR_WAITS_REASON)
-    .map((t) => ({ taskId: t.id, title: t.title }));
+    .filter(
+      (t) =>
+        t.projectId === projectId && t.status === "done" && keptForPullRequest(t.reason) !== null,
+    )
+    .map((t) => {
+      const lifts = keptForPullRequest(t.reason)?.lifts;
+      return { taskId: t.id, title: t.title, ...(lifts ? { lifts } : {}) };
+    });
   // w8i-redo-words (W8h-st2-polish), as the daemon's start gate: accepted tasks whose kept work
   // is gone (the blocker says Redo them).
   const keptGone = tasks
@@ -2935,6 +2960,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       ...me,
       // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
       monthlyCap: monthlyCapNow(),
+      // fixup2 live-early (N6), as the daemon: the budget a new project's session starts with
+      // (billing's DEFAULT_SESSION_CAP_CHF at the rate), unless `options.me` names one.
+      sessionCapDefault: me.sessionCapDefault ?? {
+        usdMicro: fakeSessionCapUsd(rateNow()),
+        chfMicro: FAKE_SESSION_CAP_CHF_MICRO,
+      },
       activeProjectId: state.projects.find((p) => p.active)?.id ?? null,
     }),
   );
@@ -4131,6 +4162,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         sandboxReady(),
         state.taskMeta,
         goneTasks(),
+        state.runs,
       ),
     ).map((t) => {
       const why = heldOf(projectId, t.id);
@@ -12165,6 +12197,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const fails = state.pullRequestCloseFails[`${id}#${number}`];
     if (fails) {
       delete state.pullRequestCloseFails[`${id}#${number}`];
+      if (typeof fails === "object") {
+        const limit = {
+          code: "provider_rate_limit",
+          message: "PATCH /repos/o/r/pulls/1 -> 403: You have exceeded a secondary rate limit.",
+          details: { github: true, use: "changes", resetAt: fails.limitedUntil },
+        };
+        return refused(
+          closeLimitedSentence(number, limit) ?? closeFailedSentence(number, "unreachable"),
+        );
+      }
       return refused(closeFailedSentence(number, fails));
     }
     prs.waiting = prs.waiting.filter((r) => r.number !== number);
@@ -12366,6 +12408,30 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     costUsdMicro = 0,
   ) {
     const seq = state.events.filter((e) => e.sessionId === session.id).length + 1;
+    const fields =
+      payload && typeof payload === "object" && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>)
+        : {};
+    const lineUsdMicro = lineCostUsdMicro(type, fields, costUsdMicro);
+    // fixup live-early (B2), as the daemon's `eventView`: a line that names a review whose own
+    // "Critic review" line is in the log shows under Details only what is beyond that review's CHF.
+    const reviewed = new Map<string, number>();
+    for (const e of state.events) {
+      const id =
+        e.sessionId === session.id && e.type === "critic.review" ? reviewIdOf(e.payload) : null;
+      if (id) reviewed.set(id, e.cost.usdMicro);
+    }
+    const detailUsdMicro = detailCostUsdMicro(type, fields, costUsdMicro, reviewed);
+    // fixup2 live-early (N5), as the daemon's `eventView`: the words the text says its own cost
+    // in, and where they start (fixup3, R3: a paused run's "it spent"), which the session page
+    // says the line's part of the spend in.
+    const quote = costQuoteOf(
+      type,
+      fields,
+      costUsdMicro,
+      formatChf(money(costUsdMicro).chfMicro),
+      text,
+    );
     const event: EventView = {
       id: nextId("ev"),
       sessionId: session.id,
@@ -12374,6 +12440,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       text,
       payload,
       cost: money(costUsdMicro),
+      // live-early (W8j-lce-retrylogcost), as the daemon's `eventView`: a critic's line that
+      // tells a run that could not do the work also shows that run's CHF.
+      ...(lineUsdMicro !== costUsdMicro ? { lineCost: money(lineUsdMicro) } : {}),
+      ...(detailUsdMicro !== costUsdMicro ? { detailCost: money(detailUsdMicro) } : {}),
+      ...(quote ?? {}),
       at: new Date().toISOString(),
       level,
       // The daemon's split (design §3.7), with the line's payload (`fakeEventAudience`).

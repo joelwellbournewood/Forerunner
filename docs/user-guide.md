@@ -361,7 +361,9 @@ them as you left them; an open file or task stays on its own tab.
   critic", "Accepted by you at sign-off", "Marked done without the critic's review", and
   Forerunner's own docs pull requests (the project's docs and its status), which you merge when
   you like. The Last result says how many reviewed pull requests that session left for you;
-  this list is every one that waits now);
+  this list is every one that waits now. When GitHub's limit on reads is reached, the list says
+  so and until when, "GitHub's limit on reads is reached until 5 March 14:05, so the pull
+  requests are not listed."; the limit lifts by itself, and your GitHub token needs no change);
   **Decisions** (each question you answered with your answer, your name and the day: "Where
   should the page be published? Only as a local file for now. (Robin, 1 Nov)", the plan you
   approved, and the decision records in the project's folder, which open in Docs); and **Note
@@ -540,13 +542,15 @@ them as you left them; an open file or task stays on its own tab.
   or review going on stops and what it changed is removed, or its pull request stays open on
   GitHub, named with what to do: "#43 stays open on GitHub: close it there if you do not want it.";
   the read-back says which; the Overview then lists that pull request under "Cancelled, still open
-  on GitHub" with **Open** and no Merge until you close it on GitHub, and Chat names it too), "skip … for now" or "pause …" (a pause), "resume …", "try … again",
-  "start working now" (the reply links the session it started), "stop" (stops the running
+  on GitHub" with **Open** and no Merge until you close it on GitHub, and Chat names it too), "skip … for now", "let's not do … for now", "don't do … yet" or "pause …" (a pause, never a cancel), "resume …", "try … again",
+  "start working now" or "get the agents working on this" (the reply links the session it started), "stop" (stops the running
   session now; its task is ready again), "stop after this task",
   "stop everything" (Stop all) and "resume" (allows sessions again), "note: …" for the next
   session, "summary". "open Site" opens Site's Chat from any project's Chat; "switch to Site"
   makes Site the active project and, said in Notes' Chat, keeps you in Notes' Chat with one line,
-  "Switched the active project to Site. This chat stays about Notes." and **Undo**. Chat changes a project's settings too: "only read developer.mozilla.org
+  "Switched the active project to Site. This chat stays about Notes." and **Undo**. When Chat could
+  not create a project because another project already uses its repository, it names that project;
+  "open it" right after opens that project. Chat changes a project's settings too: "only read developer.mozilla.org
   for research" changes **Web pages research may read** at once (the Overview's line reads
   "Research reads: only developer.mozilla.org"), and "research may read any public website
   again" asks your **Yes** first, as the setting's dialog does ("Set web pages research may read
@@ -609,7 +613,11 @@ them as you left them; an open file or task stays on its own tab.
   assistant), so "yesterday" and "on Monday" are yours. On a project with a
   repository it answers at once from Forerunner's own record of each merge ("waiting for your
   Merge", "merged"), without waiting for GitHub; ask it to list your files to have it check
-  GitHub now. It reads only your own projects and those shared with you.
+  GitHub now. It reads only your own projects and those shared with you. Its counts are the
+  Tasks tab's ("8 ready to run, 1 waiting for you to merge"), it names the day a task failed,
+  finished or was merged (the day it happened, which renaming or editing the task later does not
+  change) and the day you said something earlier ("on 4 Nov"), a task whose wait
+  is over is not said to wait, and when no session runs it says so and when the last one ended.
   **Ask about anything recorded.** Chat looks up what Forerunner recorded when the answer is not
   in front of it: earlier sessions, every task with its runs, earlier titles and merges ("what
   happened to the README task?" finds it under its new name and says it was called "Write the
@@ -633,8 +641,8 @@ them as you left them; an open file or task stays on its own tab.
   a stronger model, or an answer that may cost more than your amount, it asks in one line with the
   cost and the time ("This needs a stronger model: about CHF 0.15 (at most CHF 0.30) and 30
   seconds. Go ahead?") and goes on only when you press **Go ahead** or say "yes". That line is
-  always the app's own, with its figures, even when the quick answer only said it in words; Go
-  ahead runs that answer once, within its "at most", and asks again only when the price or the
+  then the whole reply, with no quick guess above it, and always the app's own, with its figures,
+  even when the quick answer only said it in words; Go ahead runs that answer once, within its "at most", and asks again only when the price or the
   model changed. Once you write something else, the line stays as what was offered ("Offered: a
   stronger model, about CHF 0.15 (at most CHF 0.30). Not taken.", or "You went ahead.") with no
   button. Say "think it through", "take your time" or "use a stronger model" yourself, or press
@@ -669,7 +677,10 @@ them as you left them; an open file or task stays on its own tab.
 
 **A project linked to a GitHub repository**: each task works on a branch of its own and opens a
 pull request when it is done; Forerunner makes the commits, pushes and opens the pull request
-(the agents are told so), and the session page lists each pull request with its branch. A
+(the agents are told so), and the session page lists each pull request with its branch. Files a
+command leaves behind, such as Python's `__pycache__` and `.pytest_cache` or `.DS_Store`, are
+never committed: Forerunner keeps them out of each task's git (not in your `.gitignore`), and the
+critic sends back a change that holds one. A
 repository just created on GitHub, with nothing in it, gets a first commit from Forerunner on its
 default branch (the project's docs, or a README), so its tasks have something to start from; if
 that cannot be done, the task says so ("… is empty and Forerunner could not make its first commit
@@ -948,7 +959,12 @@ When a report or a review showed that the task list needs a fix, the log says th
 each with its Undo on the Changes page, or "suggested 2 changes in the Inbox"; see Autonomy and
 budgets). **Details**
 adds the internal steps in words (the brief, memory, each tool call, each start and finish of a
-retry, the notifications sent) and the level filters; escalations are highlighted. Under it,
+retry, the notifications sent) and the level filters; escalations are highlighted. Each cost
+shows on one line in either view, so the figures add up to what the session spent: under
+Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
+critic's line after it shows no figure. They add up as you read them, to the centime: each line
+shows what it adds to the session's spend, rounded, so a line can read a centime more or less
+than it would alone, and one that adds less than a centime reads "less than CHF 0.01". Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at
@@ -1104,8 +1120,9 @@ it said then.
 A session's page lists **Tasks in this session**: each task it worked on, what happened to it
 there ("Done", "Failed", "Paused at its budget of CHF 0.40", or "Paused before its budget of CHF
 0.40 ran out" when it stopped to wrap up first), what it is now when that changed
-("now: Done") and what this session spent on it; while a task runs, its amount follows the
-session's spend within a second. A title opens the task with its runs. A session
+("now: Done") and what this session spent on it, which is the figures beside its lines in the
+log added up (each line's figure is its part of the session's spend, so the figures add up to it);
+while a task runs, its amount follows the session's spend within a second. A title opens the task with its runs. A session
 that ended to wait for a Claude credential reads "Stopped to wait for a Claude credential", and
 one that ended with a plan for you to approve "Ended with a plan for you to approve", which stay
 true once the credential is back or the plan approved. Drafting the plan has a page of its own,
@@ -1116,7 +1133,8 @@ failed".
 one) lets the task in flight finish, starts no other, and ends the session ("Stopped after the
 task, as asked"). Pressed before the first task starts (while the session reads the project's
 skills or plans), it starts no task: the log counts the tasks it did not start ("Stopped after
-the task, as asked: 1 not started."). **Stop now** asks once, then stops the task at once: it goes
+the task, as asked: 1 not started."). At the Advisor and Assisted levels it also files no plan
+for you to approve: you asked it to stop. **Stop now** asks once, then stops the task at once: it goes
 back to Ready with "Stopped by you", and what it wrote so far stays in the project's folder. A
 step Stop now cuts off is still billed for what Claude had read by then; that amount is counted
 once and the same everywhere: on the task, the session, Costs and what is left this month. A task
@@ -2114,9 +2132,14 @@ then the instructions) and any files beside it.
   with why, in the words Find skills uses for a source: "This project's skills cannot be read
   now: its repository could not be reached." (or "...needs a sign-in this computer does not
   have.", "...was not found at that address.", "...did not answer in time.", or "...: this
-  computer could not make a copy of its repository."). Skills never says "No skills yet" for it.
-  Once a read works, its skills are listed and the line goes. A project whose repository was
-  read and holds no skill still says "No skills yet".
+  computer could not make a copy of its repository."). When GitHub itself turned the read
+  away, the line says what GitHub did: "...: GitHub's limit on reads is reached until 5 March
+  14:05." (its rate limit, with when it lifts in your time zone; "for a few minutes" when GitHub
+  gave no time, "for now" when it gave none at all), "...: GitHub could not answer the read."
+  (GitHub had a fault on its side, or did not answer after three tries), or "...: GitHub refused
+  the read." (another refusal). Wait until the time it names, or open Skills again later. Skills
+  never says "No skills yet" for it. Once a read works, its skills are listed and the line goes.
+  A project whose repository was read and holds no skill still says "No skills yet".
 - **When GitHub cannot be reached.** The list stays, even after Forerunner starts again: the row
   says "From this project's repository, read 5 December 14:02; it cannot be read now", and tasks
   use the skills as they were read then. A skill whose files this computer does not keep says
@@ -2917,3 +2940,30 @@ is ready)."
   being pushed or reviewed), the Inbox's Update says so: 'Your last session was interrupted when
   Forerunner closed. "Style the page" keeps its work on this computer; your next Start reviews it
   without running it again.' Before, it said "Nothing was left half done."
+
+### When GitHub's limit is reached (2026-12-07)
+
+GitHub limits how many requests one account may send in a while. When it turns Forerunner away
+for that, every place that tells you says it is GitHub's limit, whether it held a read or a change,
+and when it lifts in your time zone; never that your token has no access and never that GitHub did
+not answer:
+
+- **Close** on a pull request: "GitHub's limit on changes is reached until 5 December 15:02, so #3
+  was not closed. Try again then." **Open this version**, **Take this work out**, a new repository
+  and **Try again** on a take-over say the same about what did not happen.
+- A reviewed pull request whose merge GitHub's limit held waits: its task reads "Accepted · merges
+  once GitHub's limit lifts", the session log says "GitHub's limit on changes held up pull request
+  #4: Forerunner tries the merge again.", and the Last result counts it ("1 reviewed pull request
+  merges once GitHub's limit lifts; Forerunner tries again."). If the limit still holds it after a
+  day, Forerunner asks you: "GitHub's limit has held #4 for a day: look at it on GitHub, then merge
+  it."
+- The status row says "Status on GitHub: last updated 14:05; GitHub's limit on changes is reached
+  until 5 December 15:02, then it updates.", and what waited goes out once the limit lifts.
+- Work kept on this computer while GitHub did not answer, whose pull request GitHub's limit then
+  turns away at a Start: the session log says "GitHub's limit on changes is reached until
+  5 December 15:02, so the pull request of "Style the page" did not open: it opens at your next
+  Start once the limit lifts.", its task reads "Accepted · pull request opens once GitHub's limit
+  lifts", Next says it opens at your next Start after the limit lifts at that time, and the Start
+  dialog says it opens "if GitHub takes it" with the same time.
+- When GitHub gave no time, the sentence says "for a few minutes" (its secondary limit) or "for
+  now".

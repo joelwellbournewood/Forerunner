@@ -585,7 +585,8 @@ export interface ProjectDocsPort {
  * still run, the merge record waits and the git host watcher retries it; `blocked_by_rules`:
  * the branch's rules need what Forerunner cannot give (an approving review, a code owner,
  * signed commits, ...); `merge_commits_off`: the repository or its rules allow no merge commit,
- * the only way Forerunner merges; `unreachable`: the host did not answer, the record waits.
+ * the only way Forerunner merges; `unreachable`: the host did not answer, the record waits;
+ * `rate_limited` (live-early fixup 2): GitHub's rate limit refused it, the record waits.
  * Every outcome but merged carries the record's sentence for the person.
  */
 export type MergeStatus =
@@ -600,6 +601,7 @@ export type MergeStatus =
   | "blocked_by_rules"
   | "merge_commits_off"
   | "unreachable"
+  | "rate_limited"
   | "failed";
 
 export interface MergeRequest {

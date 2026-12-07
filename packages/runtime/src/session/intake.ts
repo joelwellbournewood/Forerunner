@@ -1305,7 +1305,7 @@ export class IntakeService {
    */
   async retryDocsPullRequest(
     projectId: string,
-  ): Promise<IntakeDocsOutcome | { error: string } | null> {
+  ): Promise<IntakeDocsOutcome | { error: string; cause?: unknown } | null> {
     const row = await this.latestFor(projectId);
     const card = (row?.change_card ?? {}) as JsonObject;
     if (!row || card.outcome !== "approved" || typeof card.applied_at !== "string") return null;
@@ -1318,9 +1318,13 @@ export class IntakeService {
     const parsed = IntakeProposalBody.safeParse(card.proposal);
     if (!repo || !parsed.success) return null;
     let docs: IntakeDocsOutcome | { error: string };
+    // live-early fixup 2 (W8j-stf-sourcewords): the thrown error goes back to the Try again
+    // (never into the card), so GitHub's rate limit is said as its limit and when it lifts.
+    let cause: unknown = null;
     try {
       docs = await this.writeDocsAsPullRequest(project, repo, parsed.data.docs, row.id);
     } catch (e) {
+      cause = e;
       docs = { error: redact(cut(errorMessage(e))) };
       this.logger.warn("intake docs pull request not opened on Try again", {
         projectId,
@@ -1334,7 +1338,7 @@ export class IntakeService {
     await this.deps.store.humanRequest.patch(row.id, {
       change_card: { ...(after.change_card ?? {}), docs: docs as unknown as JsonValue },
     });
-    return docs;
+    return cause && "error" in docs ? { ...docs, cause } : docs;
   }
 
   /** The latest intake of a project: the request, its outcome, where the docs went. */

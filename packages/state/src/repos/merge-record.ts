@@ -19,6 +19,21 @@ export class MergeRecordRepo extends Repository<MergeRecordRow> {
     super(db, ENTITIES.merge_record as EntityDef, clock);
   }
 
+  /**
+   * live-early fixup 2 (W8j-lce-factdates, N3): a record written merged says when
+   * (`merged_at`): the caller's (GitHub's `merged_at` where it read one; an explicit null when it
+   * is not known), else now.
+   */
+  override async insert(input: Record<string, unknown>): Promise<MergeRecordRow> {
+    const mergedAt =
+      input.merged_at !== undefined
+        ? input.merged_at
+        : input.state === "merged"
+          ? this.clock.nowIso()
+          : null;
+    return super.insert({ ...input, merged_at: mergedAt });
+  }
+
   async forTask(taskId: string): Promise<MergeRecordRow | undefined> {
     const [row] = await this.list({ task_id: taskId }, { limit: 1 });
     return row;
@@ -62,6 +77,7 @@ export class MergeRecordRepo extends Repository<MergeRecordRow> {
         ? {
             merge_sha: null,
             method: null,
+            merged_at: null,
             attempts: 0,
             ...(takeOutOpen
               ? {}
@@ -72,7 +88,12 @@ export class MergeRecordRepo extends Repository<MergeRecordRow> {
     });
   }
 
-  /** Move the record (the graph decides which moves are legal) and write what goes with it. */
+  /**
+   * Move the record (the graph decides which moves are legal) and write what goes with it. A
+   * move to merged says when (`merged_at`, live-early fixup 2, W8j-lce-factdates N3): the
+   * caller's (GitHub's `merged_at` where it read the pull request), else now; a record already
+   * merged keeps its own; a move out of merged clears it.
+   */
   async move(
     id: string,
     to: MergeRecordState,
@@ -81,7 +102,16 @@ export class MergeRecordRepo extends Repository<MergeRecordRow> {
     const current = await this.mustGet(id);
     if (current.state !== to)
       assertTransition(MERGE_RECORD_TRANSITIONS, "merge_record", current.state, to);
-    return this.patch(id, { ...patch, state: to });
+    const when =
+      to === "merged"
+        ? current.state === "merged"
+          ? // A record merged before migration 15 (no day) takes the caller's when given.
+            { merged_at: current.merged_at ?? patch.merged_at ?? null }
+          : { merged_at: patch.merged_at ?? this.clock.nowIso() }
+        : current.state === "merged"
+          ? { merged_at: null }
+          : {};
+    return this.patch(id, { ...patch, ...when, state: to });
   }
 
   /**

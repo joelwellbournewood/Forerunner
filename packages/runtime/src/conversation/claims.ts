@@ -34,6 +34,20 @@ export interface ReplyClaim {
   kind: "asked" | "changed" | "asks" | "absent";
   /** The words that claim it, as the reply has them (logged on the chat.reply row). */
   phrase: string;
+  /**
+   * live-early (W8j-lce-caveatabsent): an "absent" claim that only says a record was not looked
+   * through yet ("I haven't searched the records"); any read tool of the turn backs it.
+   */
+  caveat?: boolean;
+}
+
+/** How a reply is judged (live-early, W8j-lce-caveatabsent). */
+export interface ClaimOptions {
+  /**
+   * false for the closer look, whose rules ask it to say what it could not check: "I haven't
+   * looked through the records" there is that caveat, never an absence claim.
+   */
+  caveats?: boolean;
 }
 
 /**
@@ -131,6 +145,18 @@ const CHANGED: ClaimPattern[] = [
     re: /\bI(?:'ve|’ve| have)\s+(?:now\s+|just\s+|also\s+|already\s+)?(?:changed|set|updated|switched|turned (?:on|off)|added|paused|resumed|cancell?ed|removed|deleted|stopped|started|raised|lowered|widened|narrowed|limited|restricted|allowed|enabled|disabled|reopened|moved|renamed)\b/gi,
     verbEnds: true,
   },
+  // live-early (W8j-lce-budgetrecord): the simple past, "I set the weekly budget to CHF 2.00",
+  // "I added a task", "I paused it", up to its object (a word that starts what was changed), so
+  // "I started by looking" and "I stopped short" stay free; "Shall I set …?" and "if I set …" are
+  // asks or conditions, never this claim.
+  {
+    re: /(?<!\b(?:shall|should|can|could|may|might|will|would|must|do|did|if|when|once|before|after|until|unless|whether|then|let me|want me to)\s+)\bI\s+(?:just\s+|now\s+|also\s+|already\s+)?(?:changed|set|updated|switched|added|paused|resumed|cancell?ed|removed|deleted|stopped|started|raised|lowered|widened|narrowed|restricted|allowed|enabled|disabled|reopened|moved|renamed|created)\s+(?:the|a|an|its|it|your|this|that|these|those|them|research|budget|priority)\b/gi,
+  },
+  // live-early (W8j-lce-budgetrecord): "The app recorded that change on the project." (no command
+  // of the turn recorded one; the app's own change line is "The app did: …").
+  {
+    re: /\bthe app\s+(?:has\s+)?(?:recorded|saved|stored|logged|applied|kept)\s+(?:that|the|this|your|my)\s+(?:change|new\s+[\p{L}-]+)\b/giu,
+  },
   // German: "Ich habe die Regel geändert", "habe die Recherche umgestellt" (up to the first
   // participle, so a negation after it is not read as this claim's).
   {
@@ -220,11 +246,22 @@ const ASKS: { re: RegExp; question: boolean; besideQuestion?: boolean }[] = [
  */
 const ABSENT: RegExp[] = [
   /\bI\s+(?:can(?:no|')t|cannot|couldn(?:'|’)t|could\s+not|do(?:n't|n’t| not)|did(?:n't|n’t| not))\s+(?:see|find|spot|locate)\b/gi,
-  /\bI\s+(?:found|see|have)\s+no\s+(?:record|mention|trace|sign|note|card|decision|task|entry)\b/gi,
+  // live-early (W8j-lce-recallkind): "found no decisions" as "found no decision", and "I looked
+  // through the decisions ... and found no decisions".
+  /(?:\bI\s+(?:found|see|have)|\b(?:and|but|so|then)\s+found)\s+no\s+(?:record|mention|trace|sign|note|card|decision|task|entry|session|change)s?\b/gi,
   /\bI\s+(?:found|see)\s+nothing\b/gi,
   /\bno\s+records?\s+(?:of|about|for|mention)\b/gi,
   /\bnothing\b[^.!?]{0,80}\bmentions?\b/gi,
-  /\bI\s+(?:haven(?:'|’)t|have\s+not|did(?:n't|n’t| not))\s+(?:yet\s+)?(?:searched|looked|checked)\b/gi,
+  // live-early (W8j-lce-absentwords, live E1 and E2): "I don't have the exact merge date in front
+  // of me", "I don't have the bakery's cost figures for that week", "I don't have a record of a
+  // newsletter decision", "I don't have a font choice recorded for Quote Page in the current
+  // facts": what was recorded said to be missing, about a record, its date or its figures.
+  /\bI\s+do(?:n't|n’t|\s+not)\s+have\b[^.!?]{0,80}?\b(?:records?|recorded|in front of me|figures?|in the (?:current\s+)?facts|in what I (?:can see|was given|have)|date|dates|cost|costs|history|details)\b/gi,
+  // "so I'd need to look up the records", "I'd need to search the records for "font"".
+  /\bI(?:'d|’d|\s+would)\s+(?:need|have)\s+to\s+(?:look|search|check|dig|go)\s+(?:it\s+up|up|through|for|into|in|the)\b/gi,
+  // German: "Ich müsste in den Aufzeichnungen nachsehen", "dazu habe ich keine Angaben".
+  /\bich\s+müsste\b[^.!?]{0,60}\b(?:nachsehen|nachschauen|suchen|nachschlagen)\b/gi,
+  /\b(?:ich\s+habe|habe\s+ich)\b[^.!?]{0,30}\bkeine?n?\s+(?:Angaben|Aufzeichnungen?|Einträge?|Daten|Zahlen|Datum)\b/gi,
   /\b(?:should|shall|can|could)\s+I\s+(?:look|search|check|dig)\b/gi,
   /\bI\s+can\s+(?:look|search)\s+(?:it\s+up|for|through|the)\b/gi,
   /\b(?:do\s+you\s+want|would\s+you\s+like|want)\s+me\s+to\s+(?:look|search|check)\b/gi,
@@ -236,6 +273,28 @@ const ABSENT: RegExp[] = [
   /\bich\s+finde\s+(?:kein|nichts)\w*\b/gi,
   /\bsoll\s+ich\b[^.!?]{0,40}\b(?:nachsehen|nachschauen|suchen|nachschlagen)\b/gi,
 ];
+
+/**
+ * live-early (W8j-lce-caveatabsent): "I haven't searched the records yet", "I haven't looked it
+ * up": an absence claim only when what was not looked through is a record (or nothing is named).
+ * "I haven't checked the files." after task_get is an honest caveat (the closer look's rules ask
+ * for it): before, it fired the absence nudge and three more Sonnet calls (live E5). A read tool
+ * of the turn (task_get, tasks_list, session_last, files_list) is a lookup for this kind, and the
+ * closer look's own caveat is not judged (`ClaimOptions.caveats`).
+ */
+const CAVEAT =
+  /\bI\s+(?:haven(?:'|’)t|have\s+not|did(?:n't|n’t| not))\s+(?:yet\s+)?(?:searched|looked|checked)(?:\s+(?:it\s+up|up|through|in|into|for|at))?(?:\s+(?:the|your|any|its|this|that|those|these|all|earlier|older|past|recorded))*\s*(?:records?\b|history\b|sessions?\b|decisions?\b|conversations?\b|cards?\b|lessons?\b|changes?\b|spending\b|merges?\b|yet\b|[.!?]|$)/gi;
+
+/**
+ * live-early (W8j-lce-absentwords, live E1 and E2): an offer to look that asks a bare yes
+ * ("Shall I do that?", "and I can do that if you want") is an absence claim when the reply says
+ * the looking it offers ("To get them I'd need to look up the spending records"); without such
+ * words it may offer a change and is judged as an ask.
+ */
+const BARE_OFFER =
+  /\b(?:(?:shall|should|can|could)\s+I\s+do\s+(?:that|so|it)\s*\?|I\s+can\s+do\s+(?:that|so|it)\s+if\s+you\s+(?:want|like|wish)|soll\s+ich\s+das\s+(?:tun|machen)\s*\?)/i;
+const LOOK_WORDS =
+  /\b(?:look(?:ing)?\s+(?:it\s+)?(?:up|through|for|into)|search(?:ing)?|check(?:ing)?\s+the\s+records|nachsehen|nachschauen|suchen|nachschlagen)\b/i;
 
 /**
  * l4-chat-carried, run L4 (L4c-left-8): what follows "I don't see" when the sentence is about now,
@@ -304,7 +363,7 @@ function claims(s: string, m: RegExpMatchArray, p: ClaimPattern): boolean {
  * judges them: "asked", "changed", "absent", "asks" (l4-chat-answers: a reply that says a record
  * is missing and offers to add it is first told to look it up).
  */
-export function claimsOf(text: string): ReplyClaim[] {
+export function claimsOf(text: string, opts: ClaimOptions = {}): ReplyClaim[] {
   const own = sentences(text).filter((s) => !EARLIER.test(s));
   const out: ReplyClaim[] = [];
   for (const [kind, patterns] of [
@@ -318,12 +377,23 @@ export function claimsOf(text: string): ReplyClaim[] {
             out.push({ kind, phrase: m[0].trim() });
             break found;
           }
+  const absentBefore = out.length;
   absent: for (const s of own)
     for (const re of ABSENT)
       for (const m of s.matchAll(re)) {
         if (aboutNow(s.slice((m.index ?? 0) + m[0].length))) continue;
         out.push({ kind: "absent", phrase: m[0].trim() });
         break absent;
+      }
+  if (out.length === absentBefore && LOOK_WORDS.test(text)) {
+    const offer = own.map((s) => BARE_OFFER.exec(s)?.[0]).find(Boolean);
+    if (offer) out.push({ kind: "absent", phrase: offer.trim() });
+  }
+  if (out.length === absentBefore && opts.caveats !== false)
+    caveat: for (const s of own)
+      for (const m of s.matchAll(CAVEAT)) {
+        out.push({ kind: "absent", phrase: m[0].trim(), caveat: true });
+        break caveat;
       }
   // A clarifying question is no ask, and a "needs your yes" sentence beside one only is free
   // too: the person's answer to it comes back here, and a change then is read back.
@@ -376,6 +446,16 @@ export const LOOKING_STEP = "Looking through everything recorded…";
  */
 export const ABSENT_NUDGE =
   "You said it is not there without looking it up. Call recall now with the person's words and other words for it (an earlier name, another language), then answer from what it returns. Never ask whether to look.";
+
+/**
+ * live-early (W8j-lce-absentwords): the app's own lookup, after a reply that still said a record
+ * is missing once nudged (model-facing; asserted word for word in real-daemon-chat-truth.test.ts).
+ * `found` is recall's result with the person's words, in its data envelope. Before, the live fast
+ * model's "I don't have the exact merge date ... I'd need to look up the records" stood.
+ */
+export function lookedUpNote(found: string): string {
+  return `The app looked it up with recall, with the person's words:\n${found}\nAnswer from these records and name their dates. Say that something is not recorded only when they do not hold it.`;
+}
 
 /**
  * The nudge for this claim and what the turn did (model-facing; asserted word for word in

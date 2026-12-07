@@ -1409,6 +1409,29 @@ describe("l4-github-carried, run L4", () => {
     expect(harness.daemon.state.pullRequestCloses).toEqual([]);
   });
 
+  it("live-early fixup 2 (W8j-stf-sourcewords): a Close GitHub's rate limit turned away says it is GitHub's limit on changes and when it lifts, and the row keeps its Close", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [cancelledRow(43, "Write the About page in about.html")],
+      error: null,
+    };
+    harness.daemon.state.pullRequestCloseFails["proj_atlas#43"] = {
+      limitedUntil: "2026-12-05T14:02:00.000Z",
+    };
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    const item = await within(files).findByTestId("pr-cancelled");
+    await user.click(within(item).getByTestId("pr-cancelled-close"));
+    const error = await within(files).findByTestId("pr-close-error", {}, ANSWER);
+    expect(error.textContent).toMatch(
+      /^GitHub's limit on changes is reached until 5 December \d\d:\d\d, so #43 was not closed\. Try again then\.$/,
+    );
+    expect(error.textContent).not.toMatch(/did not answer|token|reads/);
+    expect(within(files).getByTestId("pr-cancelled-close")).toBeEnabled();
+    expect(harness.daemon.state.pullRequestCloses).toEqual([]);
+  });
+
   it("L4-github-124 (c): a pull request rebuilt without a closed one it built on is listed apart from 'Reviewed by the critic', with its Merge and line", async () => {
     const harness = createHarness();
     const sentence =

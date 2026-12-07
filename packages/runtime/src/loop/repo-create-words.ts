@@ -1,4 +1,5 @@
 import { errorMessage } from "@forerunner/platform";
+import { githubLimitSentence } from "../github-limit-words.ts";
 
 /**
  * Repository create's sentences (U-037, ADR 0097), kept apart from the creator so the UI's fake
@@ -27,7 +28,17 @@ const TOKEN_CREATE_FIX =
 export function createRefusedSentence(
   preview: { fullName: string; owner: string; accountKind: string },
   error: unknown,
+  /** live-early fixup 2: the person's time zone, for when GitHub's rate limit lifts. */
+  timeZone?: string,
 ): string {
+  // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit (its 403 or 429) is said as
+  // its limit on changes and when it lifts, never as a token or membership that may not create
+  // (before: in an organization, "Your GitHub account cannot create repositories in ...").
+  const limited = githubLimitSentence(error, `${preview.fullName} was not created`, {
+    ...(timeZone ? { timeZone } : {}),
+    use: "changes",
+  });
+  if (limited) return limited;
   const status = Number(
     (error as { details?: { status?: unknown } } | null)?.details?.status ?? Number.NaN,
   );

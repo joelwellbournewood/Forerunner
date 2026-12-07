@@ -348,3 +348,38 @@ Stop would show that sentence. This is the same as a Stop during the first call,
 runs; the composed tests assert the common case exactly (the held nudge call streamed nothing: an
 empty reply with the stopped line). Checking the stopped text with the guard is left for a later
 round.
+
+## Amendment 2026-12-07 (live-early, W8j-lce-quickask): under the app's ask, the ask is the reply
+
+The real-model check on 7fd4024d (finding 20) read a guess above the stronger-model ask as fact:
+"compare the last two sessions" got "The two most recent sessions are from Tuesday 27 October and
+Friday 6 November" (3 November was the second-last), a review of the decisions said none were
+recorded (four were), and a plan got "The stronger model is not running yet, so the app will offer
+it below." The tool's answer told the fast model to answer in one or two sentences from what it
+had, and the backstop kept the quick answer with only its ask in words taken out.
+
+- **The ask ends the quick pass.** When the gate asks the person first, `answer_thoroughly`
+  answers `ASK_RESULT` and ends the run (`endRun`): no second call is made or paid for.
+- **The reply is the ask line alone,** on both ways to it (the tool and the backstop). The app
+  cannot tell a right guess from a wrong one; the closer look the person says Go ahead to is the
+  answer. A claim the hidden quick text made is not judged, so no nudge is paid for it.
+- The amendment of 2026-11-22 ("the model's ask in words is taken out", the answer staying above
+  the ask) is replaced by this. conversation-agent 1.5.4 says "When it asks the person first, its
+  ask is the whole reply."
+
+## Amendment 2026-12-07 (live-early, W8j-lce-goaheadfloor): a yes is judged on the turn it answers
+
+The real-model check on 7fd4024d found the L4-chat-201 rule broken again: Go ahead under "about
+CHF 0.06 (at most CHF 0.18) ... Go ahead?" showed the same ask with "at most CHF 0.19" and made no
+call, on 2 of 4 first presses. The Go ahead's turn measured the floor on a history that now held
+the offered turn (the long question and the ask), and with a long history the floor crossed a
+centime.
+
+- **An accepted offer is measured and run without its own offered turn.** The history is the one
+  the offer was made from, so the floor is the same figure, and the closer look does not read the
+  ask line as part of the conversation.
+- **A yes asks again only when the model or its price changed.** The offer and the closer keep
+  the rung's price; with the same model at the same price the yes covers the pass. When the price
+  changed, the yes asks again only if the floor, in whole centimes, is above the line. An offer
+  stored before the price was kept is judged on the floor (without its own turn), as before.
+

@@ -13,7 +13,7 @@ import {
 import { promisify } from "node:util";
 import { safeSegment, systemClock } from "@forerunner/platform";
 import { dirname, isAbsolute, join } from "@forerunner/platform/paths";
-import { sourceProblemOf } from "./find-words.ts";
+import { sourceProblemOf, sourceProblemOfError } from "./find-words.ts";
 import { isSkillName } from "./name.ts";
 import {
   type LeftOutWhy,
@@ -140,6 +140,11 @@ export class RepoSkills {
       warn?: (message: string, context: Record<string, unknown>) => void;
       /** Now, ISO-8601 UTC (the composition's clock); the system clock when absent. */
       now?: () => string;
+      /**
+       * live-early (W8j-stf-sourcewords): the person's time zone, for when GitHub's rate limit
+       * lifts in the words of a repository that cannot be read ("... until 5 March 14:05").
+       */
+      timeZone?: () => Promise<string | undefined>;
     },
   ) {}
 
@@ -163,10 +168,11 @@ export class RepoSkills {
     if (linked && isAbsolute(linked)) {
       view = existsSync(linked) ? readFolderSkills(linked) : EMPTY;
     } else {
-      view = await this.readRepository(project).catch((e: unknown) => {
+      view = await this.readRepository(project).catch(async (e: unknown) => {
         const error = e instanceof Error ? e.message : String(e);
         this.deps.warn?.("repository skills not read", { projectId: project.id, error });
-        return this.lastKept(project.id, sourceProblemOf(error));
+        const zone = await this.deps.timeZone?.().catch(() => undefined);
+        return this.lastKept(project.id, sourceProblemOfError(e, zone));
       });
     }
     this.lastRead.set(project.id, view);

@@ -15,7 +15,9 @@
 // ended. `token` and `login` are the first user's (the single-user shape, kept).
 //   node --import tsx scripts/bench/githost-server.ts --root <dir> --port <p> --out <file>
 //        [--users ada,bob] [--org team] [--members ada,bob] [--collaborators carol=read]
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+// <dir of --out>/githost-limit.json, while it exists, puts the stand-in at GitHub's secondary
+// rate limit (see watchLimit below).
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "@forerunner/platform";
 import { FakeGitHost } from "../../testenv/src/githost/index.ts";
 
@@ -134,7 +136,51 @@ const flush = () => {
     );
   logged = all.length;
 };
-const flusher = setInterval(flush, 100);
+// GitHub's secondary rate limit on demand (W8j-stf-sourcewords walk): while githost-limit.json
+// exists beside --out, the stand-in answers as `host.secondaryLimit` says ({ status: 403|429,
+// retryAfterSec?, method?, path?: a regular expression's source, times? }); removing the file
+// clears it. A file that cannot be read as that shape is ignored with a line on stderr.
+const limitFile = join(dirname(out), "githost-limit.json");
+let limitSeen = "";
+const watchLimit = () => {
+  let text = "";
+  try {
+    if (existsSync(limitFile)) text = readFileSync(limitFile, "utf8");
+  } catch {
+    return;
+  }
+  if (text === limitSeen) return;
+  limitSeen = text;
+  if (!text) {
+    host.secondaryLimit = null;
+    console.log("secondary rate limit off");
+    return;
+  }
+  try {
+    const raw = JSON.parse(text) as {
+      status?: number;
+      retryAfterSec?: number;
+      method?: string;
+      path?: string;
+      times?: number;
+    };
+    if (raw.status !== 403 && raw.status !== 429) throw new Error("status is 403 or 429");
+    host.secondaryLimit = {
+      status: raw.status,
+      ...(raw.retryAfterSec !== undefined ? { retryAfterSec: raw.retryAfterSec } : {}),
+      ...(raw.method ? { method: raw.method } : {}),
+      ...(raw.path ? { path: new RegExp(raw.path) } : {}),
+      ...(raw.times !== undefined ? { times: raw.times } : {}),
+    };
+    console.log(`secondary rate limit on: ${text.trim()}`);
+  } catch (e) {
+    console.error(`githost-limit.json ignored: ${(e as Error).message}`);
+  }
+};
+const flusher = setInterval(() => {
+  flush();
+  watchLimit();
+}, 100);
 const stop = async () => {
   clearInterval(flusher);
   flush();

@@ -22,6 +22,7 @@ import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { renderSkillsSection } from "../brief.ts";
 import { layoutSystem, volatilePreamble } from "../context/cache-layout.ts";
 import { GITHUB_FEED_LINE_RE } from "../daemon/github-feed.ts";
+import { projectBudgetWords } from "../daemon/join-preview.ts";
 import { LOCAL_BUDGET_SOURCE, SessionBudget } from "../enforcement/budget.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
@@ -75,6 +76,7 @@ import {
   claimNudge,
   claimsOf,
   LOOKING_STEP,
+  lookedUpNote,
   NOTHING_CHANGED_ASKS_REPLY,
   NOTHING_CHANGED_CARD_WAITS_REPLY,
   NOTHING_CHANGED_REPLY,
@@ -121,13 +123,13 @@ import {
   WHY_VALUES,
   type Why,
   WRAP_UP_STEP,
-  withoutWordsOffer,
   yesCovers,
 } from "./depth.ts";
 import {
   cardLine,
   cardNames,
   emptyTasksLine,
+  factDay,
   filesBlock,
   lastSessionNow,
   type PlanState,
@@ -137,12 +139,14 @@ import {
   repositoryFacts,
   tasksBlock,
   todayLine,
+  withoutQuotedStatus,
   workingNowBlock,
 } from "./project-facts.ts";
-import { readTools } from "./read-tools.ts";
+import { READ_TOOL_NAMES, readTools } from "./read-tools.ts";
 import {
   localDate,
   namedSources,
+  RECALL_ORIGIN,
   RecallScope,
   type RecordSource,
   STATUS_DOC_RE,
@@ -1010,7 +1014,19 @@ interface ChatRoute {
 }
 
 /** A pass's figures on this turn's context, with its floor and model. */
-type ChatPassFigures = PassFigures & { floorUsdMicro: number; model: string };
+type ChatPassFigures = PassFigures & {
+  floorUsdMicro: number;
+  model: string;
+  /** The rung's price (`PRICE_PROBE`), kept on an offer: a Go ahead asks again when it moved. */
+  priceUsdMicro: number;
+};
+
+/**
+ * live-early (W8j-lce-goaheadfloor): the call a rung's price is read on, a million tokens in and
+ * out at the price table's rates. An offer keeps it; a yes asks again only when the model or this
+ * figure changed, never because the Go ahead's own turn measured another floor.
+ */
+const PRICE_PROBE = { inputTokens: 1_000_000, outputTokens: 1_000_000 } as const;
 
 /** An offer kept on the chat.reply row: its line, what it runs and what the yes covers. */
 export interface StoredOffer {
@@ -1022,6 +1038,8 @@ export interface StoredOffer {
   estimateUsdMicro: number;
   atMostUsdMicro: number;
   model: string;
+  /** The rung's price when offered (`PRICE_PROBE`); absent on an offer stored before it. */
+  priceUsdMicro?: number;
 }
 
 /** The newest turn of the conversation when it offers Go ahead. */
@@ -1037,6 +1055,10 @@ interface AcceptedOffer {
   atMostUsdMicro: number;
   /** The model the yes was for; another one now asks again. */
   model?: string;
+  /** The offered turn: the pass is measured and run on the history before it. */
+  transcriptId: string;
+  /** The rung's price the yes was for (`PRICE_PROBE`); another one is judged again. */
+  priceUsdMicro?: number;
 }
 
 /**
@@ -1058,25 +1080,59 @@ function acceptedOffer(
         rung: "longer",
         question: newest.human.text,
         atMostUsdMicro: r.closer.atMostUsdMicro,
+        transcriptId: newest.transcriptId,
+        ...(r.closer.model ? { model: r.closer.model } : {}),
+        ...(r.closer.priceUsdMicro !== undefined ? { priceUsdMicro: r.closer.priceUsdMicro } : {}),
       };
     }
     if (r.offer?.action !== "go_ahead") return "gone";
-    return {
-      rung: r.offer.rung,
-      question: r.offer.question,
-      atMostUsdMicro: r.offer.atMostUsdMicro,
-      model: r.offer.model,
-    };
+    return goAheadOf(newest.transcriptId, r.offer);
   }
   if (req.depth) return null;
-  if (r?.offer?.action === "go_ahead" && (isYes(req.text) || GO_AHEAD_RE.test(req.text)))
-    return {
-      rung: r.offer.rung,
-      question: r.offer.question,
-      atMostUsdMicro: r.offer.atMostUsdMicro,
-      model: r.offer.model,
-    };
+  if (newest && r?.offer?.action === "go_ahead" && (isYes(req.text) || GO_AHEAD_RE.test(req.text)))
+    return goAheadOf(newest.transcriptId, r.offer);
   return null;
+}
+
+/**
+ * live-early (W8j-lce-openoffered): the one project the turn's refusals offered: a create or a
+ * link refused because another project here uses the repository (`repository_in_use`, its
+ * `projectId`). Null when none did, or when they offered more than one.
+ */
+function offeredProjectOf(results: readonly unknown[]): string | null {
+  const ids = new Set<string>();
+  for (const r of results) {
+    const v = r as { status?: unknown; details?: { cause?: unknown; projectId?: unknown } };
+    if (
+      v?.status === "refused" &&
+      v.details?.cause === "repository_in_use" &&
+      typeof v.details.projectId === "string"
+    )
+      ids.add(v.details.projectId);
+  }
+  return ids.size === 1 ? ([...ids][0] as string) : null;
+}
+
+/** The project the newest reply offered, unless that reply also switched (the switch wins). */
+function offeredBy(earlier: readonly TranscriptTurn[]): string | null {
+  const r = earlier.at(-1)?.reply;
+  if (!r?.offeredProjectId) return null;
+  return r.actions.some((a) => a.kind === "project.switch") ? null : r.offeredProjectId;
+}
+
+/** What a Go ahead (pressed or typed) accepts: the offered turn's ask, as it was stored. */
+function goAheadOf(
+  transcriptId: string,
+  o: NonNullable<TranscriptTurn["reply"]>["offer"] & {},
+): AcceptedOffer {
+  return {
+    rung: o.rung,
+    question: o.question,
+    atMostUsdMicro: o.atMostUsdMicro,
+    model: o.model,
+    transcriptId,
+    ...(o.priceUsdMicro !== undefined ? { priceUsdMicro: o.priceUsdMicro } : {}),
+  };
 }
 
 /**
@@ -1273,7 +1329,10 @@ export class ConversationAgent {
       req.onStep?.(line, opts);
     };
     let quickBudget = 0;
-    const switchedHere = await this.switchedHere(earlier, recorded);
+    // live-early (W8j-lce-openoffered, a regression of L4-chat-104): the project the newest
+    // reply's refusal offered ("... is already the project "Site". Open it, ...") is what "it"
+    // and "there" mean now; a switch made since (a newer turn) wins, as before.
+    const switchedHere = offeredBy(earlier) ?? (await this.switchedHere(earlier, recorded));
     const turn: CommandTurn = {
       humanId: req.humanId,
       agentId: agent.id,
@@ -1297,6 +1356,8 @@ export class ConversationAgent {
     let cancelledForStop = false;
     /** The card this turn answered here (a yes, a no, a stop), kept on the reply. */
     let answeredHere: string | null = null;
+    /** W8j-lce-openoffered: the one project this turn's refusals offered, kept on the reply. */
+    let offeredHere: string | null = null;
     const finish = async (
       text: string,
       actions: ChatAction[],
@@ -1317,6 +1378,7 @@ export class ConversationAgent {
         ...(meta.notice ? { notice: true } : {}),
         ...(meta.hold ? { hold: true } : {}),
         ...(answeredHere ? { answeredId: answeredHere } : {}),
+        ...(offeredHere ? { offeredProjectId: offeredHere } : {}),
         actions: actions.map((a) => a.kind),
         actionDetails: actions,
         ...(extra.question ? { question: extra.question } : {}),
@@ -1519,6 +1581,7 @@ export class ConversationAgent {
       }
       if (parsed.commands.length) {
         const r = await this.deps.commands.compose(parsed.commands, lineTurn);
+        offeredHere = offeredProjectOf([r]);
         // Spec O.9: a stop in a line whose rest the parser did not understand ran alone; the
         // reply names what was left so the human can say it again (never asked as a question
         // in the stop's way, never handed to the session as data).
@@ -1856,8 +1919,23 @@ export class ConversationAgent {
     // wave 7: with the facts in front of the line every turn wrote its whole history again at
     // the cache-write price and read only the system prompt and the tools).
     const historyBudget = this.deps.historyMaxTokens ?? DEFAULT_CHAT_HISTORY_TOKENS;
+    // live-early (W8j-lce-factdates): a line said before today starts with its day.
+    const todayDay = factDay(new Date(clock.now()).toISOString(), zone);
+    const dayOf = (at: string) => {
+      const d = factDay(at, zone);
+      return d && d !== todayDay ? d : null;
+    };
+    // live-early (W8j-lce-goaheadfloor, a regression of L4-chat-201): an accepted offer is
+    // measured, and runs, on the conversation as it was when offered: without the offered turn
+    // (its line, which the pass answers as its own message, and the ask). Before, the Go ahead's
+    // own turn measured a floor on a history that now held that turn, and at a centime's edge it
+    // crossed the "at most" the person accepted and asked again (live: "at most CHF 0.18", then
+    // the same ask with "at most CHF 0.19" and no call, 2 of 4 first presses).
+    const pastTurns = accepted
+      ? earlier.filter((t) => t.transcriptId !== accepted.transcriptId)
+      : earlier;
     const historyOf = (budget: number) =>
-      budget > 0 ? historyMessages(earlier, (t) => provider.countTokens(t), budget) : [];
+      budget > 0 ? historyMessages(pastTurns, (t) => provider.countTokens(t), budget, dayOf) : [];
     const history = historyOf(historyBudget);
     // l3-chat-claims: the history's replies now carry what each turn changed ("The app did: …",
     // whose sentences quote task titles and values agents may have written), and a reply may
@@ -1931,6 +2009,7 @@ export class ConversationAgent {
         credential,
         floorUsdMicro,
         model: route.model,
+        priceUsdMicro: route.pricing.estimate(PRICE_PROBE.inputTokens, PRICE_PROBE.outputTokens),
       };
     };
     /** The ask rule: a switch of model, an estimate above the person's amount, another credential. */
@@ -1956,6 +2035,7 @@ export class ConversationAgent {
       estimateUsdMicro: f.estimateUsdMicro,
       atMostUsdMicro: f.atMostUsdMicro,
       model: f.model,
+      priceUsdMicro: f.priceUsdMicro,
     });
     // The facts' thinking_longer line (volatile, so the cached prefix holds). Facts that carry a
     // record's words (a card in full, fixup-d1109-chat-depth) never let a pass go ahead on the
@@ -2147,26 +2227,24 @@ export class ConversationAgent {
     let offer: StoredOffer | null = null;
     let capLevel: CapLevel | null = null;
     let refusedFor: string | null = null;
-    /** L4-chat-202: the offer is the app's own ask, attached by the backstop after a quick answer. */
-    let askedByApp = false;
     let fast: { run: ReturnType<typeof runOf>; result: RunResult } | null = null;
     let thorough: Awaited<ReturnType<typeof thoroughPass>> | null = null;
     /** Decide a pass the person asked for (their words, Think it through, an accepted offer). */
     const personsPass = async (
       route: ChatRoute,
-      yes: { atMostUsdMicro: number; model?: string } | null,
+      yes: { atMostUsdMicro: number; model?: string; priceUsdMicro?: number } | null,
     ): Promise<ReturnType<typeof thoroughPass> | null> => {
       const f = await figuresOf(route);
-      // A yes covers its own "at most" on its own model: a Go ahead after a restart, or after the
-      // price or the model changed so that it no longer covers the pass, asks again with the new
-      // figures (nothing spends past a figure the person was not shown). l4-chat-depth
-      // (L4-chat-201): judged as the person was shown it, in whole centimes (`yesCovers`): the Go
-      // ahead's own turn measures a floor a few tokens larger, which is the same figure.
-      if (
-        yes &&
-        ((yes.model && yes.model !== f.model) ||
-          !yesCovers(yes.atMostUsdMicro, f.floorUsdMicro, chf))
-      ) {
+      // A yes covers its own "at most" on its own model at its own price. live-early
+      // (W8j-lce-goaheadfloor, a regression of L4-chat-201): it asks again only when the model or
+      // the rung's price changed since the offer, and then only when the yes no longer covers the
+      // pass's floor, judged in whole centimes (`yesCovers`); the run stays within the "at most"
+      // the person accepted either way. Before, every Go ahead judged a floor measured on its own
+      // turn, which at a centime's edge was a centime above the line. An offer stored before the
+      // price was kept is judged on the floor as before (measured without the offered turn).
+      const samePrice = yes?.priceUsdMicro !== undefined && yes.priceUsdMicro === f.priceUsdMicro;
+      const covers = !!yes && (samePrice || yesCovers(yes.atMostUsdMicro, f.floorUsdMicro, chf));
+      if (yes && ((yes.model && yes.model !== f.model) || !covers)) {
         offer = offerOf(f, question);
         return null;
       }
@@ -2183,7 +2261,7 @@ export class ConversationAgent {
         offer = offerOf(f, question);
         return null;
       }
-      if (!yesCovers(budgetUsdMicro, f.floorUsdMicro, chf)) {
+      if (!yes && !yesCovers(budgetUsdMicro, f.floorUsdMicro, chf)) {
         offer = offerOf(f, question);
         return null;
       }
@@ -2198,6 +2276,7 @@ export class ConversationAgent {
       thorough = await personsPass(routeOf(accepted.rung), {
         atMostUsdMicro: accepted.atMostUsdMicro,
         ...(accepted.model ? { model: accepted.model } : {}),
+        ...(accepted.priceUsdMicro !== undefined ? { priceUsdMicro: accepted.priceUsdMicro } : {}),
       });
     } else if (asked.ask && asked.ask !== "quick") {
       why = "asked";
@@ -2247,7 +2326,9 @@ export class ConversationAgent {
           if (asks) {
             offer = offerOf(f, question);
             decided = ASK_RESULT;
-            return { content: decided };
+            // live-early (W8j-lce-quickask): the ask is the whole reply, so the quick pass ends
+            // here: no second call is paid for a guess that would read as fact above the ask.
+            return { content: decided, endRun: true };
           }
           handOver = { route, figures: f };
           decided = HANDED_OVER_RESULT;
@@ -2338,7 +2419,6 @@ export class ConversationAgent {
             else if (asks) {
               why = need;
               offer = offerOf(f, question);
-              askedByApp = true;
             }
           }
         }
@@ -2390,6 +2470,11 @@ export class ConversationAgent {
       events.some(
         (ev) => ev.type === "tool_call" && (ev.name === "recall" || ev.name === "recall_open"),
       );
+    // live-early (W8j-lce-caveatabsent): any read tool is a lookup for "I haven't checked …".
+    const readItUp = () =>
+      events.some(
+        (ev) => ev.type === "tool_call" && (READ_TOOL_NAMES as readonly string[]).includes(ev.name),
+      );
     // Each kind is judged by what the turn did. l4-chat-answers (L4-chat-102): "asks" (a yes asked
     // in words) stands when this turn's command read a change back, or an earlier turn's card still
     // waits (a typed yes answers that one); "absent" stands only after a lookup, or when recall was
@@ -2401,16 +2486,51 @@ export class ConversationAgent {
           ? did.changed
           : claim.kind === "asks"
             ? did.asked || did.waiting
-            : !offeredRecall || lookedItUp();
+            : !offeredRecall || lookedItUp() || (!!claim.caveat && readItUp());
+    // The closer look's caveat ("I haven't checked the files") is its rules' own (depth.ts).
     const falseClaim = (text: string): ReplyClaim | null => {
       const did = didNow();
-      return claimsOf(text).find((c) => !backed(c, did)) ?? null;
+      return claimsOf(text, { caveats: !deep }).find((c) => !backed(c, did)) ?? null;
+    };
+    // live-early (W8j-lce-footernudge): the time the guard's own steps took, for the footer, the
+    // pass row and the turn (their cost is merged into `result`).
+    let guardMs = 0;
+    // live-early (W8j-lce-absentwords): a reply that still says a record is missing after the
+    // nudge gets the app's own lookup with the person's words (the recall tool of the pass, its
+    // result in the data envelope), and one more step to answer from it.
+    const lookUpInCode = async (): Promise<string | null> => {
+      const tool = last?.run.tools.get("recall");
+      if (!tool) return null;
+      const found = await tool
+        .execute(
+          { words: question },
+          {
+            runId: `${transcriptId}:lookup`,
+            sessionId,
+            agentId: agent.id,
+            humanId: human.id,
+            ...(projectId ? { projectId } : {}),
+            allowedPaths: [],
+            signal,
+          },
+        )
+        .catch(() => null);
+      if (!found || found.isError || !/, strong\] /.test(found.content)) return null;
+      return wrapUntrusted(
+        found.content,
+        found.untrusted?.source ?? "agent_output",
+        found.untrusted?.origin ?? RECALL_ORIGIN,
+      ).content;
     };
     let claimGuard: (ReplyClaim & { nudged: boolean; replaced: boolean }) | null = null;
+    // live-early (W8j-lce-quickask): under the app's ask the quick words are not shown (the ask
+    // line is the reply), so they are not judged either: no nudge is paid for text no one reads.
+    const askOnly = (offer as StoredOffer | null)?.action === "go_ahead" && !!fast && !thorough;
     let claimed =
       last &&
       result &&
       !stopped &&
+      !askOnly &&
       result.outcome === "completed" &&
       result.stopReason !== "max_tokens"
         ? falseClaim(result.finalText)
@@ -2431,6 +2551,7 @@ export class ConversationAgent {
       streamed = "";
       step(claimed.kind === "absent" ? LOOKING_STEP : CHECKING_STEP, { reset: true });
       let next: ReplyClaim | null = null;
+      const guardStarted = clock.now();
       if (nudged) {
         const before = result;
         const again = await this.deps.hooksDriver.run({
@@ -2455,13 +2576,40 @@ export class ConversationAgent {
         } else {
           const still = falseClaim(again.finalText);
           if (!still) replaced = false;
-          else if (nudgedKinds.has(still.kind)) replaced = still.kind !== "absent";
-          else {
+          else if (nudgedKinds.has(still.kind)) {
+            replaced = still.kind !== "absent";
+            // live-early (W8j-lce-absentwords): still "not there" after the nudge: the app looks
+            // it up itself with the person's words and the model answers from what it found.
+            const callsLeft = last.maxTurns - result.modelCalls;
+            if (still.kind === "absent" && callsLeft > 0 && !signal.aborted) {
+              const looked = await lookUpInCode();
+              if (looked) {
+                const fromRecords = await this.deps.hooksDriver.run({
+                  ...last.run,
+                  messages: [
+                    ...result.messages,
+                    { role: "user", content: [{ type: "text", text: lookedUpNote(looked) }] },
+                  ],
+                  maxTurns: callsLeft,
+                  onEvent: (ev) => onEvent(ev, false),
+                });
+                const kept = result;
+                result = mergedRuns(result, fromRecords);
+                if (
+                  fromRecords.outcome !== "completed" ||
+                  fromRecords.stopReason === "max_tokens" ||
+                  !fromRecords.finalText.trim()
+                )
+                  result = { ...result, finalText: kept.finalText, stopReason: kept.stopReason };
+              }
+            }
+          } else {
             replaced = false;
             next = still;
           }
         }
       }
+      guardMs += clock.now() - guardStarted;
       claimGuard = { ...claimed, nudged, replaced };
       this.logger.warn("chat reply claimed what no command did", {
         transcriptId,
@@ -2488,28 +2636,32 @@ export class ConversationAgent {
       durationMs: number;
       costUsdMicro: number;
     }[] = [];
+    // live-early (W8j-lce-footernudge): the pass that answered carries the guard's steps, in
+    // seconds and in CHF (`result` is that pass merged with them).
     if (quick)
       passes.push({
         depth: "quick",
         model,
         effort,
-        durationMs: wholeMs(quick.result.durationMs) ?? 0,
-        costUsdMicro: quick.result.costUsdMicro,
+        durationMs: wholeMs(quick.result.durationMs + (deep ? 0 : guardMs)) ?? 0,
+        costUsdMicro: (!deep && result ? result : quick.result).costUsdMicro,
       });
+    const deepMs = deep ? deep.durationMs + guardMs : 0;
+    const deepCost = deep ? (result ?? deep.result).costUsdMicro : 0;
     if (deep)
       passes.push({
         depth: deep.route.rung,
         model: deep.route.model,
         effort: deep.route.effort,
-        durationMs: wholeMs(deep.durationMs) ?? 0,
-        costUsdMicro: (result ?? deep.result).costUsdMicro,
+        durationMs: wholeMs(deepMs) ?? 0,
+        costUsdMicro: deepCost,
       });
     const costUsdMicro =
       (quick && !deep ? (result?.costUsdMicro ?? 0) : (quick?.result.costUsdMicro ?? 0)) +
-      (deep ? (result?.costUsdMicro ?? deep.result.costUsdMicro) : 0) +
+      deepCost +
       // d1109-selftasks-chat: the task check fix_tasks made in this turn.
       fixCost;
-    const durationMs = (quick ? quick.result.durationMs : 0) + (deep ? deep.durationMs : 0);
+    const durationMs = (quick ? quick.result.durationMs : 0) + (deep ? deepMs : guardMs);
     // A reply cut off at max_tokens ends at its last complete sentence, spoken or typed, and
     // the turn is recorded as truncated (never as a completed answer).
     const truncated =
@@ -2537,6 +2689,14 @@ export class ConversationAgent {
           ),
           turnToolNames,
         );
+    // live-early (W8j-lce-quotedstatus): a status word in quotes that is no task's title is said
+    // plainly ('The "Accepted" FAQ task' reads 'The accepted FAQ task').
+    if (projectId && /"[A-Z][a-z]+"/.test(reply)) {
+      const titles = (await store.task.forProject(projectId, {}, { limit: 10_000 })).map((t) =>
+        t.title.trim().toLowerCase(),
+      );
+      reply = withoutQuotedStatus(reply, titles);
+    }
     // An ask the person's own words made (no model call): the reply is the ask line alone.
     const ownAsk = !result && offer !== null;
     if (ownAsk && offer) reply = (offer as StoredOffer).line;
@@ -2544,14 +2704,22 @@ export class ConversationAgent {
     // l4-chat-depth (L4-chat-202): under the app's own ask the model's ask in words is not said
     // again (one question, the app's, with the cost and Go ahead); a reply that was nothing else
     // is the ask line itself, as when the person's words asked for the stronger model.
+    // live-early (W8j-lce-quickask): and under the app's ask, the tool's or the backstop's, the
+    // reply is the ask line alone. The fast model's words before a closer look are a guess from
+    // the facts ("The two most recent sessions are from 27 October and 6 November", when 3
+    // November was the second-last; "There are no recorded decisions" with four recorded; "The
+    // stronger model is not running yet, so the app will offer it below"), which read as fact
+    // above the ask; the closer look, once the person says Go ahead, is the answer.
     let askInPlace = false;
-    if (askedByApp && offer && result && !claimGuard?.replaced && !stopped) {
-      const kept = withoutWordsOffer(reply);
-      if (kept) reply = kept;
-      else {
-        reply = (offer as StoredOffer).line;
-        askInPlace = true;
-      }
+    if (
+      offer &&
+      (offer as StoredOffer).action === "go_ahead" &&
+      result &&
+      !claimGuard?.replaced &&
+      !stopped
+    ) {
+      reply = (offer as StoredOffer).line;
+      askInPlace = true;
     }
     // A card counts as mentioned only when the reply names it (its task, or the start of its
     // question): an answer about something else leaves it "not yet mentioned" for the next
@@ -2603,6 +2771,7 @@ export class ConversationAgent {
     }
     const actions: ChatAction[] = [];
     let pendingCard: PendingConfirmation | null = null;
+    offeredHere = offeredProjectOf(results);
     for (const r of results) {
       actions.push(...this.actionsOf(r, r.commands));
       if (r.status === "pending" && r.pendingId && !pendingCard)
@@ -2721,6 +2890,7 @@ export class ConversationAgent {
             atMostUsdMicro: longerFigures.atMostUsdMicro,
             seconds: longerFigures.seconds,
             model: longerRoute.model,
+            priceUsdMicro: longerFigures.priceUsdMicro,
           }
         : null;
     const footer =
@@ -2730,8 +2900,8 @@ export class ConversationAgent {
           ? footerWords({
               tier: deep.route.tier,
               sameModel: deep.route.sameModel,
-              durationMs: deep.durationMs,
-              costUsdMicro: deep.result.costUsdMicro,
+              durationMs: deepMs,
+              costUsdMicro: deepCost,
               chfPerUsd: chf,
               subscription: credential?.kind === "subscription",
             })
@@ -2777,6 +2947,7 @@ export class ConversationAgent {
         // the Performance view reads text-chat measurements from these rows.
         ttftMs: deep ? null : ttft,
         durationMs: wholeMs(durationMs),
+        ...(offeredHere ? { offeredProjectId: offeredHere } : {}),
         model: deep ? deep.route.model : model,
         effort: deep ? deep.route.effort : effort,
         source: req.source ?? "text",
@@ -2831,8 +3002,8 @@ export class ConversationAgent {
               footerFacts: {
                 tier: deep.route.tier,
                 sameModel: deep.route.sameModel,
-                durationMs: wholeMs(deep.durationMs),
-                costUsdMicro: deep.result.costUsdMicro,
+                durationMs: wholeMs(deepMs),
+                costUsdMicro: deepCost,
                 subscription: credential?.kind === "subscription",
               },
             }
@@ -3397,6 +3568,9 @@ export class ConversationAgent {
               /^Research reads:\s*/,
               "",
             ),
+            // live-early (W8j-lce-budgetrecord): the project's budget as stored, so "what did you
+            // set the budget to?" is answered from what is set, never from an earlier reply.
+            "Project budget": projectBudgetWords(project, chf),
           }
         : {}),
     });
@@ -3424,9 +3598,10 @@ export class ConversationAgent {
           heading: `# Tasks of ${project.name}`,
           empty: emptyTasksLine(plan),
           here,
+          timezone: zone,
         });
         blocks.push(tasks);
-        const last = await lastSessionNow(store, project, chf, here);
+        const last = await lastSessionNow(store, project, chf, here && { ...here, timezone: zone });
         if (last) blocks.push(last);
         // d1109-chat-guard: a task's reason and the last session's result quote what agents
         // reported; when the scan finds instructions there, the turn reads every change back.

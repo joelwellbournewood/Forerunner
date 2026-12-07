@@ -1,5 +1,5 @@
 import { saidByName } from "@forerunner/critic";
-import type { SessionRow, StateStore } from "@forerunner/state";
+import type { SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { askAnswerOf, CREDENTIAL_ASK_KEY } from "../session/credential-ask.ts";
 import {
   type CredentialWait,
@@ -7,6 +7,7 @@ import {
   waitSentence,
 } from "../session/credential-wait.ts";
 import {
+  limitResultNow,
   PR_KEPT_GONE_DETAIL,
   PR_KEPT_GONE_GROUPED_DETAIL,
   PR_KEPT_GONE_REASON,
@@ -116,6 +117,8 @@ export async function resultAfterWait(
  * tasks (`prWaitsResultLine`) is read the same way, by its names: the tasks still waiting keep
  * the promise, the gone ones and the ones kept on the other computer get their own sentence
  * (before, it was left as written, so it promised a pull request for work that was gone).
+ * live-early fixup 4 (W8j-stf-sourcewords): GitHub's limit sentences the same way
+ * (`limitResultNow`); before, they kept promising a pull request for work that was gone.
  */
 async function keptWorkGoneNow(
   store: StateStore,
@@ -125,12 +128,34 @@ async function keptWorkGoneNow(
 ): Promise<string> {
   const one = text.includes("opens at your next Start once GitHub answers");
   const grouped = text.includes(PR_WAITS_GROUPED_TAIL);
-  if (!one && !grouped) return text;
+  // live-early fixup 4, the sweep (W8j-stf-sourcewords): the limit's sentences too.
+  const limited = text.includes("at your next Start once the limit lifts.");
+  if (!one && !grouped && !limited) return text;
   const done = await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 });
   const gone = new Set(done.filter((t) => t.reason === PR_KEPT_GONE_REASON).map((t) => t.id));
   // fixup-w8g-start-tail (review blocking 1): on the computer that did not keep the work, the
   // promise names the computer whose Start opens it, as the row and Next do there.
   const there = here ? await keptThereOf(store, done, here.deviceId) : new Set<string>();
+  const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
+  const out = waitsNow(text, done, gone, there, byName, grouped);
+  return limited
+    ? limitResultNow(out, (name) => {
+        const t = byName.get(name);
+        if (!t) return null;
+        return { title: t.title, at: gone.has(t.id) ? "gone" : there.has(t.id) ? "there" : "here" };
+      })
+    : out;
+}
+
+/** `keptWorkGoneNow` for the "once GitHub answers" sentences. */
+function waitsNow(
+  text: string,
+  done: readonly TaskRow[],
+  gone: ReadonlySet<string>,
+  there: ReadonlySet<string>,
+  byName: ReadonlyMap<string, TaskRow>,
+  grouped: boolean,
+): string {
   let out = text;
   for (const t of done) {
     if (gone.has(t.id)) {
@@ -146,7 +171,6 @@ async function keptWorkGoneNow(
       out = out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title));
   }
   if (!grouped) return out;
-  const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
   const name = quotedNamePattern([...byName.keys()].filter((n) => out.includes(n)));
   return out.replace(groupedPrWaits(name), (sentence, list: string, at: number) => {
     const names = list.match(new RegExp(name, "g")) ?? [];
@@ -162,45 +186,55 @@ async function keptWorkGoneNow(
     }
     if (!goneTitles.length && !thereNames.length) return sentence;
     // The tasks not named ("and N more") were kept by the same session, so on the same computer
-    // as the named ones: on the other computer when any named one is.
-    const moreThere = thereNames.length ? more : 0;
-    const moreHere = thereNames.length ? 0 : more;
+    // as the named ones and in the same state: gone when every named one is gone; else they wait
+    // with the named ones that wait, on the other computer when any named one waits there.
+    // live-early fixup 5, the sweep (W8j-stf-sourcewords): before, with every named one gone,
+    // they still read "One other task: its pull request opens at your next Start once GitHub
+    // answers." beside the gone sentence. So every part names at least one task.
+    const moreGone = goneTitles.length === names.length ? more : 0;
+    const moreThere = !moreGone && thereNames.length ? more : 0;
+    const moreHere = more - moreGone - moreThere;
     const group = (list: string[], extra: number, one: (title: string) => string, tail: string) => {
       const only = list.length === 1 && !extra ? byName.get(list[0] ?? "") : undefined;
-      if (only) return one(only.title);
-      // One task not named: its own sentence's form ("One other task: its pull request ...").
-      if (!list.length && extra === 1) return one("").replace(/^""/, "One other task");
-      return `${namesList(list, extra)}${tail}`;
+      return only ? one(only.title) : `${namesList(list, extra)}${tail}`;
     };
     const parts: string[] = [];
-    if (waits.length || moreHere)
-      parts.push(group(waits, moreHere, prWaitsNext, PR_WAITS_GROUPED_TAIL));
+    if (waits.length) parts.push(group(waits, moreHere, prWaitsNext, PR_WAITS_GROUPED_TAIL));
     if (thereNames.length)
       parts.push(group(thereNames, moreThere, prWaitsThereNext, PR_WAITS_THERE_GROUPED_TAIL));
     // w8i-redo-minor-a (W8i-rw-gonenames): all gone and exactly the tasks the "Did N tasks" line
     // right before lists: named once, there.
     const didAll =
-      !parts.length && goneTitles.length > 1 && !more
+      !parts.length && goneTitles.length + moreGone > 1
         ? didListOf(out.slice(0, at), name)
         : undefined;
     const sameTasks =
-      didAll?.length === goneTitles.length &&
-      goneTitles.every((t) => didAll.includes(quotedWaitTitle(t)) || didAll.includes(`"${t}"`));
+      didAll?.names.length === goneTitles.length &&
+      didAll.more === moreGone &&
+      goneTitles.every(
+        (t) => didAll.names.includes(quotedWaitTitle(t)) || didAll.names.includes(`"${t}"`),
+      );
     if (goneTitles.length)
-      parts.push(sameTasks ? PR_KEPT_GONE_GROUPED_DETAIL : prKeptGoneResultLine(goneTitles));
+      parts.push(
+        sameTasks ? PR_KEPT_GONE_GROUPED_DETAIL : prKeptGoneResultLine(goneTitles, moreGone),
+      );
     return parts.join(" ");
   });
 }
 
 /**
  * The quoted names of the "Did N tasks: ..." line that `before` ends with (the result's done
- * line, then one space), or undefined when it ends otherwise or that line names fewer than N.
+ * line, then one space), with the count of the ones it does not name ("and 1 more", live-early
+ * fixup 5), or undefined when it ends otherwise or that line counts other than N.
  */
-function didListOf(before: string, name: string): string[] | undefined {
-  const m = new RegExp(`Did (\\d+) tasks: ((?:${name})(?:(?:, | and )${name})*)\\. $`).exec(before);
+function didListOf(before: string, name: string): { names: string[]; more: number } | undefined {
+  const m = new RegExp(
+    `Did (\\d+) tasks: ((?:${name})(?:(?:, | and )${name})*)(?: and (\\d+) more)?\\. $`,
+  ).exec(before);
   if (!m) return undefined;
   const names = m[2]?.match(new RegExp(name, "g")) ?? [];
-  return names.length === Number(m[1]) ? names : undefined;
+  const more = Number(m[3] ?? 0);
+  return names.length + more === Number(m[1]) ? { names, more } : undefined;
 }
 
 /**
@@ -232,7 +266,6 @@ function escapeRegExp(s: string): string {
 
 /** Quoted names as `quotedList` joins them, with "and N more" for the ones not named. */
 function namesList(names: readonly string[], more: number): string {
-  if (more > 0 && !names.length) return `${more} other tasks`;
   if (more > 0) return `${names.join(", ")} and ${more} more`;
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;

@@ -138,12 +138,13 @@ type Opened = Awaited<ReturnType<typeof open>>;
 /** A project with one ready task; `compression: "headroom"` makes its sessions probe Headroom. */
 async function projectWithTask(
   a: Opened,
-  opts: { name: string; repos?: string[]; headroom?: boolean },
+  opts: { name: string; repos?: string[]; headroom?: boolean; level?: number },
 ) {
   const project = await a.client.createProject({
     name: opts.name,
     goal: "A page that greets the visitor",
     ...(opts.repos ? { repos: opts.repos } : {}),
+    ...(opts.level !== undefined ? { autonomyLevel: opts.level } : {}),
   });
   if (opts.headroom) {
     const row = await a.rt.store.project.mustGet(project.id);
@@ -426,6 +427,14 @@ describe("sk-stopfix: Stop after this task while a session prepares (the real da
       expect(end.lines).toContain("Stopped after the task, as asked: 1 not started.");
       expect(end.types).not.toContain("task.started");
       expect(a.calls()).toBe(callsAtPause);
+      // live-early (W8j-stf-pauselevels): the update the Advisor and Assisted levels now send too.
+      const me = await a.client.me();
+      const updates = (await a.client.inbox(me.id)).messages
+        .filter((m) => m.projectId === project.id)
+        .map((m) => m.body);
+      expect(updates).toContain(
+        'Greeting: Stopped after the task, as asked. "Create index.html" is ready to continue.',
+      );
     } finally {
       headroom.held.open();
       await settleSessions(a.rt);
@@ -441,6 +450,70 @@ describe("sk-stopfix: Stop after this task while a session prepares (the real da
  * is on." (the empty answer was taken for a read that worked). Now it logs that the skills could
  * not be read now and the session goes on without them. GitHub is out of reach from the press on.
  */
+/**
+ * live-early (W8j-stf-pauselevels): at the Advisor and Assisted levels (0 and 1) a session files
+ * its plan as one card for the person to approve and ends there. Stop after this task pressed
+ * while it prepares (the context step) starts no task and spends nothing at every level; at these
+ * two levels it also files no plan card: the person asked it to stop, and it ends and tells them so
+as a level-2 session does. Before,
+ * the session filed the plan card anyway, ended "Ended with a plan for you to approve: nothing
+ * done." and told the person '"Create index.html" is ready to continue.'; the guide's "Stopped
+ * after the task, as asked: N not started." held only from level 2 up.
+ */
+describe("live-early: Stop after this task while a session prepares, at the Advisor and Assisted levels (W8j-stf-pauselevels)", () => {
+  for (const level of [0, 1]) {
+    it(`(level ${level}) no plan card is filed and it ends 'Stopped after the task, as asked: 1 not started.' with no model call`, async () => {
+      const headroom = new HeldHeadroom();
+      const a = await open(`fr-ui-real-stopwin-l${level}-`, { headroom });
+      try {
+        const { project, task } = await projectWithTask(a, {
+          name: "Greeting",
+          headroom: true,
+          level,
+        });
+        const me = await a.client.me();
+        const cardsBefore = (await a.client.inbox(me.id)).requests.map((r) => r.id);
+        const updatesBefore = (await a.client.inbox(me.id)).messages.map((m) => m.id);
+        const started = await a.client.startSession({ agentId: a.agentId, projectId: project.id });
+        expect(started.result).toBe("started");
+        const sessionId = started.session?.id ?? "";
+        expect(sessionId).not.toBe("");
+        await headroom.held.asked;
+        const callsAtPause = a.calls();
+        const answer = await a.client.pauseSession(sessionId);
+        expect(answer).toMatchObject({ status: "paused", statusText: "Stopping after this task" });
+        headroom.held.open();
+        await settleSessions(a.rt);
+        const end = await ended(a, sessionId, task.id);
+        expect(end, end.lines.join(" | ")).toMatchObject({
+          status: "stopped",
+          statusText: "Stopped after the task, as asked",
+          task: "ready",
+        });
+        expect(end.lines).toContain("Stopped after the task, as asked: 1 not started.");
+        expect(end.lines.join(" | ")).not.toContain("plan for you to approve");
+        expect(end.types).not.toContain("session.plan_filed");
+        expect(end.types).not.toContain("task.started");
+        expect(a.calls()).toBe(callsAtPause);
+        // The Inbox holds no plan card of this session; its one update says it stopped as asked.
+        const inbox = await a.client.inbox(me.id);
+        const newCards = inbox.requests.filter((r) => !cardsBefore.includes(r.id));
+        expect(newCards.map((r) => [r.kind, r.why])).toEqual([]);
+        const newUpdates = inbox.messages
+          .filter((m) => !updatesBefore.includes(m.id))
+          .map((m) => m.body);
+        expect(newUpdates).toEqual([
+          'Greeting: Stopped after the task, as asked. "Create index.html" is ready to continue.',
+        ]);
+      } finally {
+        headroom.held.open();
+        await settleSessions(a.rt);
+        await a.rt.close();
+      }
+    });
+  }
+});
+
 describe("sk-carried-rest: a session whose first read of the project's skills fails", () => {
   it("its log says it could not read the project's skills now and goes on without them, never that none is on (W8j-wf-firstfail)", async () => {
     const host = new MemoryGitHost("alice");

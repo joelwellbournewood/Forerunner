@@ -322,7 +322,14 @@ Before the rules run, `critic.ts#buildVerdict` adds findings the model cannot ta
 high finding per failed required check from `checkResults` (B.4), a high finding per
 acceptance criterion the model marked unmet, a medium finding per module changed without its
 maintainer doc at tier 2+ (`docs-drift.ts`, same table and waiver as `scripts/docs-check.mjs`;
-`test/docs-drift.test.ts` fails when the two tables differ), and the session checks' findings
+`test/docs-drift.test.ts` fails when the two tables differ), a medium finding when the change
+holds files a command left behind (`command-caches.ts`, live-early W8j-lce-pycache-repo, every
+tier: `cachesInChange` keeps the changed files `isCommandCache` from `@forerunner/platform` names,
+`__pycache__/`, `*.pyc`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.DS_Store`,
+`Thumbs.db`, less those the diff deletes, so a change that takes a cache out of the repository is
+accepted; `cachesFinding`: "The change holds files a command left behind (caches): <first> and N
+more", required action "Take these files out of the change: a test or another command made them,
+they are not part of the work"; `test/command-caches.test.ts`), and the session checks' findings
 for a session subject, whose grade also bounds the model's. The rules only tighten: a `revise`
 or `escalate` is never turned into `accept`. Grades are clamped to 0 to 100, confidence to 0 to 1.
 

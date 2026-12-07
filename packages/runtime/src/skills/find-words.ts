@@ -4,6 +4,8 @@
  * can import it.
  */
 
+import { limitClause } from "../github-limit-words.ts";
+
 /** `owner/name` on GitHub. */
 export const OWNER_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
@@ -89,8 +91,30 @@ export function nameTakenLine(name: string, from: string): string {
  * and, sk-carried-rest W8j-wf-firstfail, a project's repository whose skills cannot be read):
  * from git's own words, or the GitHub API's ("GitHub API unreachable at ...", "... did not
  * answer in time", "GET /repos/o/r -> 401: Bad credentials").
+ *
+ * live-early (W8j-stf-sourcewords): GitHub's own refusals say what happened. Its rate limit (the
+ * host's "GitHub API rate limit exceeded", or a 403/429 with GitHub's "secondary rate limit") is
+ * "GitHub's limit on reads is reached until 5 March 14:05" when `liftsAt` says when it lifts
+ * (the host's `resetAt`: the primary limit's reset or the secondary limit's Retry-After), "for a
+ * few minutes" for the secondary limit without it (GitHub's own words), else "for now"; a 5xx
+ * GitHub answered after the host's retries
+ * is "GitHub could not answer the read"; another API refusal is "GitHub refused the read". Before,
+ * each of these read "git could not read it" though git was never asked, and the secondary
+ * limit's 403 read as a sign-in this computer does not have. git's own HTTP answers (a source's
+ * clone) say the same of "it": 429 "it allows no more reads for now", 5xx "it could not answer
+ * the read".
  */
-export function sourceProblemOf(message: string): string {
+export function sourceProblemOf(
+  message: string,
+  opts: { liftsAt?: string | null; timeZone?: string } = {},
+): string {
+  const api = GITHUB_API_RE.test(message);
+  if (/rate limit/i.test(message) && (api || /GitHub/.test(message)))
+    return limitWords(message, opts.liftsAt ?? null, opts.timeZone);
+  if ((api && /-> 5\d\d\b/.test(message)) || /^GitHub request failed after retries/.test(message))
+    return "GitHub could not answer the read";
+  if (/returned error: 5\d\d\b/.test(message)) return "it could not answer the read";
+  if (/returned error: 429\b/.test(message)) return "it allows no more reads for now";
   if (/timed? ?out|timeout|did not answer in time/i.test(message))
     return "it did not answer in time";
   if (
@@ -107,7 +131,40 @@ export function sourceProblemOf(message: string): string {
     )
   )
     return "it could not be reached";
+  if (api) return "GitHub refused the read";
   return "git could not read it";
+}
+
+/** A GitHub API answer as the GitHub host words it: "GET /repos/o/r -> 502: Bad Gateway". */
+const GITHUB_API_RE = /^(?:GET|POST|PUT|PATCH|DELETE) \/\S* -> \d{3}\b|^GitHub (?:API|GraphQL)\b/;
+
+/**
+ * live-early (W8j-stf-sourcewords): `sourceProblemOf` for a thrown error, with when a rate limit
+ * lifts from the error's details (the GitHub host's `resetAt`: the primary limit's reset, or the
+ * secondary limit's Retry-After), said in the person's time zone.
+ */
+export function sourceProblemOfError(e: unknown, timeZone?: string): string {
+  const message = e instanceof Error ? e.message : String(e);
+  const details = (e as { details?: Record<string, unknown> } | null | undefined)?.details;
+  const at = typeof details?.resetAt === "string" ? details.resetAt : null;
+  return sourceProblemOf(message, { liftsAt: at, ...(timeZone ? { timeZone } : {}) });
+}
+
+/**
+ * live-early fixup (W8j-stf-sourcewords): GitHub's rate limit in the words every reader shares,
+ * "GitHub's limit on reads is reached until 5 March 14:05". Fixup 2: the helper lives in
+ * `github-limit-words.ts`, which every reader of a GitHub failure uses (a change is never called
+ * a read there); re-exported here for the skills panel's readers.
+ */
+export { githubLimitWords } from "../github-limit-words.ts";
+
+function limitWords(message: string, liftsAt: string | null, timeZone?: string): string {
+  const lifts = liftsAt && Date.parse(liftsAt) > 0 ? liftsAt : null;
+  return limitClause(
+    { liftsAt: lifts, secondary: /secondary rate limit/i.test(message), use: "reads" },
+    "reads",
+    timeZone,
+  );
 }
 
 /** "Read 5 December 14:02." or "<source> cannot be read now: <why>; the list is from ...". */

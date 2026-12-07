@@ -50,10 +50,12 @@ describe.skipIf(!PG)(
         // 0004 (shared secrets), 0005 (change reasons), 0006 (merge records), 0007 (take out),
         // 0008 (rebuild owed), 0009 (the change log's 'session' source), 0010 (each task's figure
         // counts its reviews, data only).
-        expect(forward.applied).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
-        expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+        expect(forward.applied).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+        expect(await appliedVersions(db)).toEqual([
+          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+        ]);
         // Idempotent: ADD COLUMN IF NOT EXISTS makes a re-run of the statements harmless too.
-        expect(await migrate(db, { clock })).toEqual({ applied: [], version: 14 });
+        expect(await migrate(db, { clock })).toEqual({ applied: [], version: 15 });
 
         const repos = createRepos(db, clock);
         const run = await repos.run.mustGet("r1");
@@ -111,8 +113,8 @@ describe.skipIf(!PG)(
             ],
           );
         expect(await migrate(db, { clock })).toEqual({
-          applied: [9, 10, 11, 12, 13, 14],
-          version: 14,
+          applied: [9, 10, 11, 12, 13, 14, 15],
+          version: 15,
         });
         const repos = createRepos(db, clock);
         for (const [i, source] of sources.entries())
@@ -178,7 +180,10 @@ describe.skipIf(!PG)(
           `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "status", "claimed_by", "claim_expires") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
         );
-        expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13, 14], version: 14 });
+        expect(await migrate(db, { clock })).toEqual({
+          applied: [11, 12, 13, 14, 15],
+          version: 15,
+        });
         const repos = createRepos(db, clock);
         expect(await repos.task.mustGet("t1")).toMatchObject({
           status: "in_progress",
@@ -230,8 +235,8 @@ describe.skipIf(!PG)(
         await ledger("l3", "tB", 120_000);
         await task("tC", 70_000, 3);
         expect(await migrate(db, { clock })).toEqual({
-          applied: [10, 11, 12, 13, 14],
-          version: 14,
+          applied: [10, 11, 12, 13, 14, 15],
+          version: 15,
         });
         const repos = createRepos(db, clock);
         const read = async () =>
@@ -299,7 +304,7 @@ describe.skipIf(!PG)(
         await task("t2", 0);
         await task("t3", 1_875_001);
 
-        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13, 14], version: 14 });
+        expect(await migrate(db, { clock })).toEqual({ applied: [12, 13, 14, 15], version: 15 });
         const read = async () => ({
           projects: (
             await db.query(
@@ -363,7 +368,7 @@ describe.skipIf(!PG)(
           `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "specialist") VALUES (?, ?, ?, ?, ?, ?, ?)`,
           ["t1", at, at, 4, "p1", "Write the release notes", "writer-marketing"],
         );
-        expect(await migrate(db, { clock })).toEqual({ applied: [14], version: 14 });
+        expect(await migrate(db, { clock })).toEqual({ applied: [14, 15], version: 15 });
         // Idempotent: ADD COLUMN IF NOT EXISTS run again changes nothing.
         for (const sql of MIGRATIONS[13]?.up.postgres ?? []) await db.exec(sql);
         const repos = createRepos(db, clock);

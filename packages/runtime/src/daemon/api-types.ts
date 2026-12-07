@@ -1038,6 +1038,33 @@ export const EventView = z.object({
   text: z.string(),
   payload: z.unknown(),
   cost: Money,
+  /**
+   * live-early (W8j-lce-retrylogcost): the figure the person's line shows when it differs from
+   * the event's own `cost`: a critic's line that tells a run that could not do the work also
+   * shows that run's spend (its own line is a detail). Details shows `detailCost`, else `cost`.
+   */
+  lineCost: Money.optional(),
+  /**
+   * fixup live-early (B2): the figure the line shows under Details when it differs from `cost`: a
+   * line that names a review whose own line ("Critic review of the work … CHF x.") is in the log
+   * (the critic's verdict, the session review's line) shows only what is beyond that review's
+   * CHF, so each figure is on one line and Details adds up to the session's spend too.
+   */
+  detailCost: Money.optional(),
+  /**
+   * fixup2 live-early (N5): the words the line's `text` says its own cost in ("CHF 0.02" in
+   * 'Finished "X" (CHF 0.02).', at its end; fixup3 live-early, R3: "CHF 0.03" in a paused run's
+   * '... ran out: it spent CHF 0.03 and listed 2 things left to do.'). The session page shows
+   * each line's part of the session's spend (the rounded running total), so the figures add up
+   * as read, and says that part in these words' place where it reads otherwise. Absent: the text
+   * says no figure of its own.
+   */
+  costQuote: z.string().optional(),
+  /**
+   * fixup3 live-early (R3): where `costQuote` starts in `text` (a paused run's sentence names its
+   * budget and the room kept for its review too, which can read the same figure).
+   */
+  costQuoteAt: z.number().int().nonnegative().optional(),
   at: z.string(),
   /** Escalations and warnings are highlighted. */
   level: z.enum(["info", "warning", "escalation", "error"]),
@@ -2537,9 +2564,14 @@ export const StartCheckView = z.object({
    * w8g-start-money (W8g-ghw-B3): the accepted tasks whose work is kept on this computer because
    * GitHub did not answer: a Start opens their pull requests first, with no model call and no
    * cost, so it is not refused when nothing else would run; the dialog then says so
-   * (`opensWaitingSentence` in session/github-wait.ts). Empty from an older daemon.
+   * (`opensWaitingSentence` in session/github-wait.ts). Empty from an older daemon. live-early
+   * fixup 3 (W8j-stf-sourcewords): `lifts` when GitHub's rate limit refused its pull request
+   * ("GitHub's limit on changes lifts at 7 December 09:30"), so the dialog says the limit and
+   * when it lifts, never "if GitHub answers".
    */
-  pullRequestsWaiting: z.array(z.object({ taskId: z.string(), title: z.string() })).default([]),
+  pullRequestsWaiting: z
+    .array(z.object({ taskId: z.string(), title: z.string(), lifts: z.string().optional() }))
+    .default([]),
 });
 export type StartCheckView = z.infer<typeof StartCheckView>;
 
@@ -2813,6 +2845,13 @@ export const HumanView = z.object({
   defaultAutonomy: z.number().int(),
   monthlyCap: Money,
   /**
+   * fixup2 live-early (N6): the budget one session of a new project may spend, billing's
+   * `DEFAULT_SESSION_CAP_CHF` (CHF 5.00), its USD at the day's rate: the figure the setup
+   * assistant's Done step names, so the page keeps no copy of its own. Absent from an older
+   * daemon (the Done step then names no figure).
+   */
+  sessionCapDefault: Money.optional(),
+  /**
    * The daemon's own `desktop` device row: the paired device this PC is (ADR 0030), which the
    * settings screen names when it confirms a high-risk change (`POST /commands/:id/confirm`
    * with `answer: "device"`). Null only when the daemon registered none.
@@ -2990,6 +3029,11 @@ export const DecisionView = z.object({
   supersedes: z.string().nullable(),
   /** A record's file, relative to the project's folder; null otherwise. */
   path: z.string().nullable(),
+  /**
+   * When it was decided (ISO-8601 UTC). A record's is the day it names (YYYY-MM-DD: the day its
+   * file name starts with, else its "Date:" line), "" when it names none; never the file's time
+   * (live-early fixup 3, R2). The list is newest first, a record without a day last.
+   */
   createdAt: z.string(),
 });
 export type DecisionView = z.infer<typeof DecisionView>;

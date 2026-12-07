@@ -153,6 +153,18 @@ export function projectTaskViews(
    * daemon's words (`TaskDisplayContext.gone`, built from the fake's `goneElsewhere`).
    */
   gone?: ReadonlyMap<string, { label: string; detail: string }>,
+  /**
+   * fixup2 live-early (W8j-lce-factdates sweep): the fake's runs, as the daemon's
+   * `TaskDisplayContext.runs` reads them: each task's latest run, its start and whether it is in
+   * flight (a run the drawer lists as "Running"). A running task's minutes count from that run
+   * only; without one they say nothing, as the daemon's.
+   */
+  runs?: readonly {
+    taskId: string | null;
+    specialist: string;
+    createdAt: string;
+    outcome: string;
+  }[],
 ): TaskView[] {
   const mine = all.filter((t) => t.projectId === projectId);
   const rows = mine.map((t) => rowOf(t, meta));
@@ -165,7 +177,7 @@ export function projectTaskViews(
     tasks: new Map(all.map((t) => [t.id, rowOf(t, meta)])),
     cards,
     sandboxReady,
-    runs: new Map(),
+    runs: latestRuns(runs ?? []),
     agentNames: new Map([["agent_alice", "Alice"]]),
     live: (taskId: string) => !meta.notLive.has(taskId),
     credentialWait: meta.credentialWaits.get(projectId) ?? null,
@@ -297,6 +309,28 @@ export function actionSentence(
         ? " Your note goes into its brief if you reopen it."
         : " Your note goes into its next brief.";
   return s;
+}
+
+/** Each task's latest run as the daemon's display context holds it (`created_at` desc). */
+function latestRuns(
+  runs: readonly {
+    taskId: string | null;
+    specialist: string;
+    createdAt: string;
+    outcome: string;
+  }[],
+): Map<string, { created_at: string; specialist: string; outcome: string }> {
+  const out = new Map<string, { created_at: string; specialist: string; outcome: string }>();
+  for (const r of [...runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    if (!r.taskId || out.has(r.taskId)) continue;
+    out.set(r.taskId, {
+      created_at: r.createdAt,
+      specialist: r.specialist,
+      // The drawer's word for a run in flight is the store's "running".
+      outcome: r.outcome === "Running" ? "running" : r.outcome,
+    });
+  }
+  return out;
 }
 
 /** `GET /tasks/:id` from the fake's state: the drawer's view. */

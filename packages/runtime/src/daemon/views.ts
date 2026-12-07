@@ -105,7 +105,13 @@ import type {
 } from "./api-types.ts";
 import { PERFORMANCE_DEFAULT_DAYS, PERFORMANCE_MAX_DAYS } from "./api-types.ts";
 import { costByCredentialWords } from "./credential-policy-view.ts";
-import { LEFT_TO_OTHERS_REASONS } from "./event-audience.ts";
+import {
+  costQuoteOf,
+  detailCostUsdMicro,
+  LEFT_TO_OTHERS_REASONS,
+  lineCostUsdMicro,
+  reviewIdOf,
+} from "./event-audience.ts";
 import {
   autonomyWords,
   chfOf,
@@ -961,7 +967,11 @@ export function sessionView(
  * `critic.verdict` from before the core-experience round) take them from the task's
  * `task.started` line in the same log.
  */
-export function eventViews(rows: readonly EventRow[], chfPerUsd: number): EventView[] {
+export function eventViews(
+  rows: readonly EventRow[],
+  chfPerUsd: number,
+  reviewed: ReadonlyMap<string, number> = reviewCostsOf(rows),
+): EventView[] {
   const named = new Map<string, { title: string; specialist: string }>();
   return rows.map((e) => {
     const p = (e.payload ?? {}) as Record<string, unknown>;
@@ -973,7 +983,7 @@ export function eventViews(rows: readonly EventRow[], chfPerUsd: number): EventV
       });
     const known = taskId ? named.get(taskId) : undefined;
     if (!known || (typeof p.title === "string" && (p.specialist || e.type !== "task.finished")))
-      return eventView(e, chfPerUsd);
+      return eventView(e, chfPerUsd, reviewed);
     const filled = {
       ...p,
       title: typeof p.title === "string" ? p.title : known.title,
@@ -981,7 +991,16 @@ export function eventViews(rows: readonly EventRow[], chfPerUsd: number): EventV
         ? { specialist: known.specialist }
         : {}),
     };
-    return { ...eventView(e, chfPerUsd), text: describeEvent(e.type, filled, chfPerUsd) };
+    const text = describeEvent(e.type, filled, chfPerUsd);
+    const { costQuote: _own, costQuoteAt: _at, ...view } = eventView(e, chfPerUsd, reviewed);
+    const quote = costQuoteOf(
+      e.type,
+      filled,
+      e.cost_usd_micro,
+      chfOf(e.cost_usd_micro, chfPerUsd),
+      text,
+    );
+    return { ...view, text, ...(quote ?? {}) };
   });
 }
 
@@ -1006,8 +1025,58 @@ export function withStartedChf(
   });
 }
 
-export function eventView(e: EventRow, chfPerUsd: number): EventView {
+/**
+ * fixup live-early (B2): what each review of the session cost, by review id, from its own line
+ * (`critic.review`, "Critic review of the work … CHF x."). A line that names the same review
+ * shows under Details only what is beyond it (`detailCostUsdMicro`).
+ */
+export function reviewCostsOf(rows: readonly EventRow[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of rows) {
+    const id = e.type === "critic.review" ? reviewIdOf(e.payload) : null;
+    if (id) out.set(id, e.cost_usd_micro);
+  }
+  return out;
+}
+
+/**
+ * Whether a line of `rows` names a review whose own line is not in `known` (a page of the log
+ * read after that line, or a stream that began after it): the reader then reads the session's
+ * review lines (`critic.review`) before it builds the views.
+ */
+export function namesUnreadReview(
+  rows: readonly EventRow[],
+  known: ReadonlyMap<string, number>,
+): boolean {
+  return rows.some((e) => {
+    if (e.type === "critic.review" || !(e.cost_usd_micro > 0)) return false;
+    const id = reviewIdOf(e.payload);
+    return id !== null && !known.has(id);
+  });
+}
+
+/**
+ * One line of a session's log. `reviewed` (the session's review costs by review id,
+ * `reviewCostsOf`) gives a line that names a review its Details figure (`detailCost`).
+ */
+export function eventView(
+  e: EventRow,
+  chfPerUsd: number,
+  reviewed?: ReadonlyMap<string, number>,
+): EventView {
   const payload = (e.payload ?? {}) as Record<string, unknown>;
+  const lineUsdMicro = lineCostUsdMicro(e.type, payload, e.cost_usd_micro);
+  const detailUsdMicro = detailCostUsdMicro(e.type, payload, e.cost_usd_micro, reviewed);
+  const text = describeEvent(e.type, payload, chfPerUsd);
+  // fixup2 live-early (N5): the words the text says the line's own cost in, which the session
+  // page says its part of the spend in, and where it starts (`costQuoteOf`).
+  const quote = costQuoteOf(
+    e.type,
+    payload,
+    e.cost_usd_micro,
+    chfOf(e.cost_usd_micro, chfPerUsd),
+    text,
+  );
   const level: EventView["level"] = /error|failed/.test(e.type)
     ? "error"
     : /escalat/.test(e.type) || payload.escalation
@@ -1021,9 +1090,14 @@ export function eventView(e: EventRow, chfPerUsd: number): EventView {
     sessionId: e.session_id,
     seq: e.seq,
     type: e.type,
-    text: describeEvent(e.type, payload, chfPerUsd),
+    text,
     payload: e.payload,
     cost: money(e.cost_usd_micro, chfPerUsd),
+    ...(quote ?? {}),
+    ...(lineUsdMicro !== e.cost_usd_micro ? { lineCost: money(lineUsdMicro, chfPerUsd) } : {}),
+    ...(detailUsdMicro !== e.cost_usd_micro
+      ? { detailCost: money(detailUsdMicro, chfPerUsd) }
+      : {}),
     // w8f-own-devices (W8e-left-34): a session's end the restart wrote reads when it ended (the
     // last moment it worked), not when the restart wrote the line.
     at:

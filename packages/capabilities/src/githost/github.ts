@@ -119,6 +119,27 @@ export const MAX_LIST_PAGES = 100;
  */
 export const GITHUB_DID_NOT_ANSWER = "github_did_not_answer";
 
+/**
+ * live-early fixup (W8j-stf-sourcewords): GitHub's words for its secondary rate limit ("You have
+ * exceeded a secondary rate limit", and the older "You have triggered an abuse detection
+ * mechanism"), for a 403 that comes without a Retry-After.
+ */
+const SECONDARY_LIMIT_RE = /secondary rate limit|abuse detection|rate limit exceeded/i;
+
+/**
+ * live-early fixup 2: whether a request is a read or a change, for a rate limit's words (GET and
+ * HEAD read; every other method changes something on GitHub).
+ */
+function useOf(method: string): "reads" | "changes" {
+  return /^(?:GET|HEAD)$/i.test(method) ? "reads" : "changes";
+}
+
+/** A Retry-After in whole seconds as milliseconds, or null (absent, or a date GitHub never sends). */
+function retryAfterMsOf(headers: Headers): number | null {
+  const retryAfter = headers.get("retry-after")?.trim() ?? "";
+  return /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : null;
+}
+
 /** The `next` URL of a GitHub `Link` header, or null when this was the last page. */
 export function nextPageUrl(link: string | null | undefined): string | null {
   if (!link) return null;
@@ -291,7 +312,12 @@ export class GitHubHost implements GitHost {
         opts.onResponse?.(res);
         return undefined as T;
       }
-      if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
+      // live-early fixup 2: GitHub answers its primary limit with a 403 or a 429 (its docs), both
+      // with no requests left; before, a 429 read as the secondary limit with no time it lifts.
+      if (
+        (res.status === 403 || res.status === 429) &&
+        res.headers.get("x-ratelimit-remaining") === "0"
+      ) {
         const reset = Number(res.headers.get("x-ratelimit-reset") ?? 0) * 1000;
         const waitMs = Math.max(0, reset - this.clock.now());
         if (attempt < 2 && waitMs <= this.maxWait * 1000) {
@@ -300,8 +326,22 @@ export class GitHubHost implements GitHost {
         }
         throw new ForerunnerError("provider_rate_limit", "GitHub API rate limit exceeded", {
           retryable: true,
-          details: { resetAt: new Date(reset).toISOString() },
+          details: {
+            resetAt: new Date(reset).toISOString(),
+            status: res.status,
+            path,
+            github: true,
+            use: useOf(method),
+          },
         });
+      }
+      // live-early fixup (W8j-stf-sourcewords): GitHub's secondary rate limit (a 403 or 429 with
+      // Retry-After) is waited out as the primary limit's reset is, when the wait is short.
+      const retryAfterMs =
+        res.status === 403 || res.status === 429 ? retryAfterMsOf(res.headers) : null;
+      if (retryAfterMs !== null && attempt < 2 && retryAfterMs <= this.maxWait * 1000) {
+        await this.clock.sleep(retryAfterMs + 50);
+        continue;
       }
       if (res.status >= 500 && attempt < 2) {
         await this.clock.sleep(250 * 2 ** attempt);
@@ -319,8 +359,19 @@ export class GitHubHost implements GitHost {
         } catch {
           // no body
         }
-        const code =
-          res.status === 401
+        // live-early fixup (W8j-stf-sourcewords, the review's blocking finding 1): GitHub's
+        // secondary rate limit (a 429, or a 403 with a Retry-After or GitHub's words for the
+        // limit) is a rate limit, retryable, with when it lifts (`resetAt`, from the Retry-After)
+        // as the primary limit has, and GitHub's own words in the message. Before, every 403 was
+        // `tool_not_allowed`, so each reader said the token had no access: the pull request list
+        // "The saved GitHub token cannot read o/r" with Connect GitHub, the status issue writer
+        // stopped as "no_permission", a role read failed closed as "none".
+        const limited =
+          res.status === 429 ||
+          (res.status === 403 && (retryAfterMs !== null || SECONDARY_LIMIT_RE.test(said)));
+        const code = limited
+          ? "provider_rate_limit"
+          : res.status === 401
             ? "provider_auth"
             : res.status === 403
               ? "tool_not_allowed"
@@ -335,7 +386,21 @@ export class GitHubHost implements GitHost {
                   : res.status === 405 || res.status === 409 || res.status === 422
                     ? "validation"
                     : "provider_error";
-        throw new ForerunnerError(code, message, { details: { status: res.status, path } });
+        const resetAt =
+          limited && retryAfterMs !== null
+            ? new Date(this.clock.now() + retryAfterMs).toISOString()
+            : null;
+        // live-early fixup 2: a limit says whether the refused request was a read or a change
+        // (`use`), so no reader calls a refused close, merge or issue write a read.
+        throw new ForerunnerError(code, message, {
+          ...(limited ? { retryable: true } : {}),
+          details: {
+            status: res.status,
+            path,
+            ...(resetAt ? { resetAt } : {}),
+            ...(limited ? { github: true, use: useOf(method) } : {}),
+          },
+        });
       }
       opts.onResponse?.(res);
       if (res.status === 204) return undefined as T;
@@ -1151,9 +1216,8 @@ export class GitHubHost implements GitHost {
 
   /** How long a rate-limited response asks us to wait, or null when it is not a rate limit. */
   private rateLimitWaitMs(res: Response): number | null {
-    const retryAfter = res.headers.get("retry-after");
-    if (retryAfter !== null && /^\d+$/.test(retryAfter.trim()))
-      return Number(retryAfter.trim()) * 1000;
+    const retryAfterMs = retryAfterMsOf(res.headers);
+    if (retryAfterMs !== null) return retryAfterMs;
     if (res.headers.get("x-ratelimit-remaining") === "0") {
       const reset = Number(res.headers.get("x-ratelimit-reset") ?? 0) * 1000;
       return Math.max(0, reset - this.clock.now());
@@ -1184,7 +1248,13 @@ export class GitHubHost implements GitHost {
           }
           throw new ForerunnerError("provider_rate_limit", "GitHub GraphQL rate limit exceeded", {
             retryable: true,
-            details: { operation: opName, retryAfterMs: waitMs },
+            details: {
+              operation: opName,
+              retryAfterMs: waitMs,
+              resetAt: new Date(this.clock.now() + waitMs).toISOString(),
+              github: true,
+              use: /^\s*mutation\b/.test(query) ? "changes" : "reads",
+            },
           });
         }
       }
@@ -1224,7 +1294,13 @@ export class GitHubHost implements GitHost {
           }
           throw new ForerunnerError("provider_rate_limit", "GitHub GraphQL rate limit exceeded", {
             retryable: true,
-            details: { operation: opName, retryAfterMs: waitMs },
+            details: {
+              operation: opName,
+              retryAfterMs: waitMs,
+              resetAt: new Date(this.clock.now() + waitMs).toISOString(),
+              github: true,
+              use: /^\s*mutation\b/.test(query) ? "changes" : "reads",
+            },
           });
         }
         const message = `graphql ${opName}: ${errors.map((e) => e.message ?? e.type ?? "error").join("; ")}`;

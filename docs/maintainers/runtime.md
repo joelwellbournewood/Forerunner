@@ -1138,9 +1138,16 @@ re-check ends it `stopped` with "Stopped after the task, as asked". A session no
 process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`). Pressed while
 the session still prepares (its context step, its skills read, before its brief), the pause
 message is in the brief's unread inbox: the brief's take-in leaves this session's own pause
-message unread (`pausedSessionOf(body) === session.id`), so the re-check before the first task
-reads it and ends the session there, no task started ("Stopped after the task, as asked: 1 not
-started."); see "Stop while a session prepares".
+message unread (`pausedSessionOf(body) === session.id` and its stored `from_agent_id` is the
+session's agent, as `resumeSession` withdraws only those; live-early, W8j-stf-pausesender), so the
+re-check before the first task reads it and ends the session there, no task started ("Stopped
+after the task, as asked: 1 not started."); a peer's message shaped like it is taken in like any
+other message. At levels 0 and 1 that re-check runs before the plan card is filed (live-early,
+W8j-stf-pauselevels): a stop or a pause read there files no card and ends the session the same
+way, `stopped_by_message` with the plan's tasks counted as not started; before, the card was filed
+anyway and the session ended "Ended with a plan for you to approve: nothing done." with '"X" is
+ready to continue.' (real-daemon-stop-window.test.ts "W8j-stf-pauselevels", level 0 and level 1,
+failed on 9063fc0d). See "Stop while a session prepares".
 
 **Live steps (design §4.14, U-086).** The executor reports every `model_call_end` and every
 `tool_result`/`tool_denied` of the task's run through `ctx.onStep` (`TaskStep`); the runner
@@ -1591,8 +1598,11 @@ past a session that failed before its receipts; an empty inbox adds nothing.
 badge and filter, the drawer, the Start dialog and the chat read: Draft; Ready; `Waiting for
 "X"` (a dependency not done); `Stuck: "X" failed` / `was cancelled` (one that will not finish by
 itself); Waiting for Docker (tier 2+ while the sandbox is not ready, read from
-`sandbox.readiness.current()`); Running (with the agent's name and the run's start from its
-run row, never the claim's id); Being reviewed; Needs your answer (an open Inbox card about the
+`sandbox.readiness.current()`); Running (with the agent's name, never the claim's id, and
+`since`, the start of the run in flight: the task's latest run while its `outcome` is "running";
+no run in flight, no time, never the task row's `updated_at`, which a claim renewal or a cost
+booking moves, nor an ended earlier attempt's start; fixup2 live-early, W8j-lce-factdates;
+`test/real-daemon-task-times.test.ts`); Being reviewed; Needs your answer (an open Inbox card about the
 task, linked by `blocker.requestId`); Paused by you (`needs_human` the person set, no card:
 `isPausedByPerson` reads `author_human`); Paused (another `needs_human` without a card, with its
 reason); `Failed: <reason>` (`plainReason`: one line, no ids, no ladder words); Done ("Done:
@@ -3054,6 +3064,23 @@ answered intake cards), and the decision records in the project's folder (`kind:
 `path` the file). The Overview's Decisions show "Q? A. (Robin, 1 Nov)", five at most with
 "All N decisions", and the records as links to Docs.
 
+live-early fixup 3 (R2): a record's day is the day it names (`decisionRecordDay`): the day its
+file name starts with (`2026-10-21-hosting.md`, the app's and the plan's records), else its
+"Date:" line in the first 2000 characters (the template's `Date: 2026-10-21`, also as a list item
+or in bold); a day that does not exist is none. With neither it has no day: its `createdAt` is
+"" and it lists last. A record's `createdAt` is that day alone ("2026-10-21"), with no time. The
+file's time is never read: a clone, a pull or an edit sets it, so before, chat dated the hosting
+record of 21 Oct "Tue 10 Nov" (its open said "Decided on Tue 10 Nov 11:00") and the Overview and
+Docs listed the records by when their files were last written. The 20 records kept are the 20
+newest by that day (of the first 500 by name), not the last 20 by name. Chat's recall reads the
+same day for a record among the decisions (`decisionHits`: the label's day, "Decided on Wed 21
+Oct." with no time, "day not recorded" and "The day it was decided is not recorded: the record
+names none." without one, listed last and outside any dated window) and among the documents
+(`documentHits`: a chunk of `docs/decisions/<name>.md` is dated by `decisionRecordDayOf`; other
+documents keep their file's time). Tests: `real-daemon-chat-truth.test.ts` "a decision record is
+dated by the day it names" (recall, recall_open, documents and `GET /projects/:id/decisions`
+through the UI's client) and `decision-record-day.test.ts` (the ways a record names its day).
+
 ### Answers as the person gives them (`src/wiring/request-answers.ts`)
 
 The Inbox shows a request's options as buttons (`optionLabel`: a string as it is, an old
@@ -3233,8 +3260,9 @@ Proportional verification (ADR 0104, ADR 0110, `src/loop/verification.ts`, `proj
   (L3-research-4, live check 3: a tester's node:test file and the README's `node --test` were
   never run in a folder with no package.json): when the folder has `*.test.js` / `*.spec.js`
   files (`.mjs`, `.cjs`) or scripts in `test/`, `tests/` or `__tests__/` (`JS_TEST`, from
-  `projectFileList`, so never `node_modules`, a dot folder such as `.forerunner-try` or the Local
-  only folder) and no package.json, or one whose scripts name no real test and that has no
+  `projectFileList`, so never `node_modules`, a dot folder such as `.forerunner-try`, the Local
+  only folder or a command's cache: a `__pycache__` folder or a file `isCommandCache` names,
+  live-early W8j-lce-pycache-repo, so the critic's "Project files you can read" never lists one) and no package.json, or one whose scripts name no real test and that has no
   dependencies (`nodeTestApplies`), the check is `node --test <the files>` (at most 100, by
   name), probed with `node -e` for Node 18 or later (none, or an older one: "Node.js 18 or later
   is not installed where the checks run"); `runMarkerCheck(m, exec, root, { node })`
@@ -3821,9 +3849,13 @@ still run (a `waiting_checks` row among its `first`) is `waiting_checks` too, no
 without a saved GitHub token (the
 daemon's `hasToken`; a git host a test injects stands for one) it asks GitHub nothing and says "Add
 a GitHub token in Settings to see the pull requests." (`errorKind: "no_token"`); a 401 says the
-token was refused, a 403 or 404 that it cannot read the repository (`refused`); anything else
-"GitHub did not answer, so the pull requests are not listed. Try again later." (`unreachable`), the
-error in the log only. `merge` answers at once: `refused` with the row's sentence, or `queued` with
+token was refused, a 403 or 404 that it cannot read the repository (`refused`); GitHub's rate
+limit (the primary one, or the secondary one GitHub answers with a 403 or 429, live-early fixup)
+"GitHub's limit on reads is reached until <time>, so the pull requests are not listed." (`unreachable`,
+so no Connect GitHub; `githubLimitWords` in `skills/find-words.ts`, the time in the person's zone from
+the deps' `timeZone`, "for a few minutes" when GitHub said no time); anything else "GitHub did not
+answer, so the pull requests are not listed. Try again later." (`unreachable`), the error in the log
+only. `merge` answers at once: `refused` with the row's sentence, or `queued` with
 the order: `ReviewedPrMerge.approveInOrder(chain, humanId)` pins a record where there is none (no
 reviewed commit: the click merges the pull request as it is on GitHub now, and the answer says so)
 and moves every record of the chain to `queued` with `approval: "person"`, persisted before the
@@ -4769,7 +4801,15 @@ over the words and the other words (the memory's `rankChunks`, a title and earli
 heading) fused by reciprocal rank with the letter-pattern similarity of titles (the memory's
 `HashedNgramEmbedder`), an exact or quoted title (now or earlier) x3, this conversation's
 project x1.5, the newest first on ties; strong when the score is at least 0.6 of the best and the
-record holds half the terms (or the title is a near letter match), else weak. Each kind's
+record holds half the terms (or the title is a near letter match), else weak. A word that only
+names a kind the call asked for ("decision" among decisions, German too; `withoutKindNames`,
+live-early W8j-lce-recallkind) is no search word, so with no other words that kind is listed
+newest first; a quoted title keeps its words. A search of named kinds that matched nothing says,
+after what it looked through, how many records of those kinds are there ("4 decisions are
+recorded there: search again without words to list them, newest first.", `nothingMatchedCount`),
+and the tool description says both. Before (the real-model check on 7fd4024d), "review the
+decisions for conflicts" read "Nothing matched" for Quote Page's four decisions and the reply said
+none were recorded (`apps/ui/test/real-daemon-chat-truth.test.ts`). Each kind's
 candidates are read once a turn (`RecallScope.candidates`); the references r1 to r8 name the last
 search's hits of this turn only (`RecallScope.refs`). Bounds: 8 hits within 1,500 tokens a search
 and 2,000 an open (`RECALL_SEARCH_TOKENS`, `RECALL_OPEN_TOKENS`, `ConversationDeps.recallSizes`
@@ -4861,8 +4901,10 @@ if it will switch models and do an expensive task, it should warn/ask first."
 - *The ask rule* (`asksFirst`): a switch of model, an estimate (or the floor) above the person's
   amount (`chat_ask_above`, CHF 0.10 unset, 0 asks always; read from `notify_prefs`), or a chat
   credential that is not the person's first (`ConversationDeps.chatCredential`; the compose reads
-  the routed provider's `peek` against the person's order) asks first: the model hears
-  `ASK_RESULT` and answers briefly, and the reply keeps an offer (`StoredOffer` on the
+  the routed provider's `peek` against the person's order) asks first: the tool answers
+  `ASK_RESULT` and ends the quick pass (`endRun`; live-early W8j-lce-quickask: before, the model
+  was told to answer briefly from what it had, and that guess stood above the ask as fact), the
+  reply is the ask line alone, and the row keeps an offer (`StoredOffer` on the
   `chat.reply` row: the line, the rung, the question, the estimate, the "at most", the model). Go
   ahead (`POST /chat` with `offer`), or "yes" / "go ahead" typed as the next line, runs it once on
   that question; any other line drops it; a press on an older answer gets `OFFER_GONE_REPLY`. A Go
@@ -4935,6 +4977,22 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   longer) measured a floor a few hundred micro-USD above it: after one cheap stronger answer
   anywhere on the install (the estimate is the median across the one conversation session), every
   later Go ahead showed the same ask again and made no call (live check 4, LC-C14).
+  live-early (W8j-lce-goaheadfloor, 2026-12-07, a regression of the above): an accepted offer
+  (Go ahead, a typed yes, Think it through's press) is measured, and runs, on the conversation as
+  it was when offered: `historyOf` leaves out the offered turn (`AcceptedOffer.transcriptId`), so
+  its floor is the floor the line was made from and the closer look never reads its own ask. The
+  offer and the closer keep the rung's price (`priceUsdMicro`, the price of `PRICE_PROBE`, a
+  million tokens in and out); a yes asks again only when the model changed, or the price changed
+  and the floor in whole centimes is above the line. An offer stored before the price was kept is
+  judged on the floor as before. Before, the Go ahead's own turn measured the floor on a history
+  one long question and one ask longer: at a centime's edge of a long history it crossed the line
+  ("at most CHF 0.18", then the same ask with "at most CHF 0.19" and no call, 2 of 4 first presses
+  on the real model). Tests: `real-daemon-chat-truth.test.ts` "Go ahead under the app's
+  stronger-model ask ... at every centime edge of a long history at the table's prices" (the
+  stand-in as `anthropic` with the ladder's ids, so the price table prices it; ten histories
+  across a centime; one stronger call and no second ask each, cost within the line);
+  `chat-depth.test.ts` L4-chat-201 "the offer keeps the rung's price ...", "a price change that
+  the line's 'at most' still covers ..." and "an offer stored before the price was kept ...".
 - *Who writes the ask (L4-chat-202).* The facts' `thinking_longer` names who acts:
   "available: call answer_thoroughly; the app goes ahead up to CHF 0.10 on this model" or
   "available: call answer_thoroughly; the app asks the person with the cost (never ask in your own
@@ -4950,15 +5008,23 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   (`offersInWords`: a question naming a stronger model or a hand-over) runs the gate in code: no
   spoken turn, no quick line, nothing the scan flagged, no change this turn, the room, a rung
   above. When the rung asks first, the reply keeps the app's own `StoredOffer` (Go ahead or a
-  typed yes runs it once) and the model's ask in words is taken out (`withoutWordsOffer`; a reply
-  that was nothing else is the ask line itself, a notice); the row's `why` is the need. A rung
+  typed yes runs it once) and is the ask line alone (live-early W8j-lce-quickask: before, the
+  quick answer stayed above it with only the model's ask in words taken out, and live it read as
+  fact: "There are no recorded decisions to check" with four recorded; the app cannot tell a
+  right guess from a wrong one, so the closer look the person says yes to is the answer); the
+  row's `why` is the need. A claim the quick text made is not judged (`askOnly`): no nudge is
+  paid for words no one reads. A rung
   that would go ahead is never started by the words: Think it through stays under the answer as
   under every quick answer. A pattern never spends; only the person's yes does. l4-chat-answers
   (L4b-left-7, -8): a comparison needs what it compares ("compare the two ways", "compare X with
   Y"; "how does this compare?" is not one), a review is never "in review" ("how long has it been
-  in review for?"), and `withoutWordsOffer` takes out a sentence naming a stronger model only
-  when it is the offer's question or in that question's paragraph ("Sonnet is a stronger model
-  than Haiku." alone stays). Tests `chat-depth-words.test.ts`.
+  in review for?"), and `withoutWordsOffer` (no longer used by the reply since W8j-lce-quickask;
+  kept with its cases) takes out a sentence naming a stronger model only when it is the offer's
+  question or in that question's paragraph ("Sonnet is a stronger model than Haiku." alone
+  stays). Tests `chat-depth-words.test.ts`; the reply under either ask,
+  `real-daemon-chat-truth.test.ts` "under the app's stronger-model ask the reply is the ask
+  alone". conversation-agent 1.5.4 says "When it asks the person first, its ask is the whole
+  reply." in "Thinking longer".
 - *The closer look is told what it is (L4-chat-203).* The thorough request's `# Now` carries
   `this_answer` (`thoroughFact`: "the closer look on Sonnet that the person said yes to (at most
   CHF 0.57)", "the longer look on this model that the person asked for (...)" or "... that the
@@ -5214,6 +5280,66 @@ in one project cancelled a task in another. Now:
   plays the fast model that answers without looking. Tests: `chat-recall.test.ts`
   "l4-chat-answers, run L4", `real-daemon-tasks.test.ts` "l4-chat-answers, run L4" (the stand-in's
   mode).
+- **live-early, the facts say what was recorded and when** (W8j-lce-leftstale, -readycount,
+  -factdates, -quotedstatus; live check E2/E4 on 7fd4024d). The `# Tasks of <project>` head counts
+  each state as the Tasks tab groups it, in its Status filter's order (`stateCounts`, from the
+  same `taskDisplay` the rows use: "16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 1
+  waiting for you to merge, 1 merged, 2 done, 1 cancelled"; a done task's group is its badge after
+  "Accepted · "); before, "4 of 15 done, 11 open", and the live model counted lines itself ("Six
+  tasks are ready ... That is nine"). Each task line puts its status after "status:" in lower
+  case (`statusWords`: '"Write the FAQ": status: accepted, waiting for you to merge'; before, the
+  badge stood right after the quoted title and the reply wrote 'The "Accepted" FAQ task'), the day
+  it failed, was cancelled, finished or merged in the person's zone (`factDay`, "6 Nov"; a merged
+  task's day is its merge record's; fixup-live-early, review B3: any other's is when it reached
+  its status, `reachedStatusAt`, from the records of that move: the newest change in Changes that
+  moved it there, never one undone nor an Undo's own row, and the end of each session whose
+  result names it in its `done`, `failed` or `cancelled` list (an older row's `handoff.done`
+  ids), and each answered Inbox card on the task whose answer, read by that card's own reader
+  (`cardMove`: Cancel task cancels, Mark done anyway finishes; a card answer writes neither a
+  change nor a session result, so before, a task cancelled from its card had no day; live-early
+  fixup 2, N4: the Docker card's Cancel task too, by `sandboxCardMove` in `sandbox-wiring.ts`,
+  its applied outcome or, before `syncAnswers` ran, its answer, and its task by
+  `sandboxCardTaskId`, the card's `task_id` or the one id of its own list, the reader
+  `syncAnswers` cancels with; before, the Docker card was not read and such a task had no day;
+  test: the real daemon's "a task cancelled with its Docker card's Cancel task keeps the day" in
+  `real-daemon-chat-truth.test.ts`), moved it
+  there, unless a later change or card answer moved it out of that status (a Try again, a Redo);
+  a task written in its status and never changed since reached it when it was written; with no
+  record, no day.
+  Before, the row's `updated_at`, so a rename moved "failed 27 Oct" to the rename's day. The
+  change log is read once for the renames and the days; `taskDaysOf` is the one reader of a
+  task's day, and recall's task hits use it too: live-early fixup 2 (N2), a hit's head date is the
+  day the facts give (the merge, the failure's session, the cancel in Changes), an open task's
+  the day it was written, and a done, failed or cancelled task no record dates reads "day not
+  recorded" (`RecallRecord.undated`: no step or source date; when it was written still orders
+  and bounds the search). Before, a hit was dated by `updated_at`, so a failed task renamed on
+  11 Nov read "[task, Wed 11 Nov, ...]"; tests `chat-recall.test.ts` "day not recorded" and the
+  real daemon's "recall dates a failed task renamed days later" in
+  `real-daemon-chat-truth.test.ts`. A merged task's day (N3) is its merge record's `merged_at`
+  (migration 0015): GitHub's `merged_at` where the watcher (`DependentBranches` merged on the
+  host), a restart's settle (`ReviewedPrMerge` resume) or a take-out (`take-out.ts` `keep`: an
+  existing merged record without a day learns it, a new record takes GitHub's or none) read the
+  pull request, else now (Forerunner's own merge, merged through another); recall's "Its pull
+  request was merged on ..." reads it too. A record merged before 0015 gives no day. Before, both
+  read the record's `updated_at`, which a take-out asked or closed moves, so "merged 4 Nov" read
+  "merged 11 Nov"; test: the real daemon's "a merged task keeps the day it was merged in the
+  facts and in recall" in `real-daemon-chat-truth.test.ts`), the day a rename happened
+  ('(earlier "Write the README", renamed 20 Oct)'), and a wait that is met as met ('its wait for
+  "X" is met (it is done)'; before, every open task read 'waits for "X"' after X was done, and the
+  chat said a Ready task "waits for the README line to be merged"); an open wait the status
+  already names is said once. `# Working now`, when no session runs on the project, says so and
+  when and how the last one ended (from `summary_cache.last_session`; before, the block was left
+  out and the history's "the session stops after the task it is on" stayed the newest word).
+  `# Last session (ended 6 Nov)` names its day the same way (before, the UTC timestamp).
+  `historyMessages` (transcript.ts) starts a line said before today with its day, "(4 Nov) ...",
+  from the turn's `at` in the person's zone (`dayOf`), so "when did I ask?" has an answer. The
+  turn unquotes a status word the reply put in quotes when no task has it as its title
+  (`withoutQuotedStatus`, after the claim guard). `tasks_list` and `session_last` take the
+  person's zone from the recall deps, so the read tools name the same days. Prompt 1.5.5 tells the
+  model to take counts from the head, name the day, and quote only titles. Tests: `real-daemon-
+  chat-truth.test.ts` "the facts count as the Tasks tab does ..." (the stand-in's recorded
+  request, checked against the UI client's Tasks list), `chat-facts.test.ts` "live-early: the
+  facts' days, counts and status words".
 - **The context** (`src/conversation/project-facts.ts`, in the volatile part): `# Tasks of
   <project>` (every task in run order, at most `CONTEXT_TASKS_MAX` by name, each with its status
   in the person's words from `taskDisplay`, what it waits for, the reason it failed or stopped,
@@ -7789,8 +7915,42 @@ executor's "Waiting for your answers in the Inbox ...") reads '"X" waits for you
 summary decides (`ASKED_YOU`, `PERSON_TASK_WAITS`): `real-daemon-core.test.ts` 'w15-words, wave 15
 run B' runs a specialist that asks and reads its line, so a change to the executor's sentence
 fails there.
-A reviewed run's own line is a detail when it could not do the work or is a retry; the critic's
-line says it: `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+A reviewed run's own line is a detail when it could not do the work; the critic's line says it,
+with the run's CHF beside the review's (live-early, W8j-lce-retrylogcost: the runner writes the
+run's spend as `runCostUsdMicro` on `critic.verdict`, `critic.review_failed` and
+`critic.review_paused`, and `eventView` gives that line `lineCost`, the review's and the run's,
+from `lineCostUsdMicro` in `daemon/event-audience.ts`; the session page shows `lineCost` with
+Details off). Under Details each figure is on one line too: every review has its own line,
+"Critic review of the work … CHF x." (`critic.review`, a detail, which carries the review's
+cost), so a line that names the same review (`critic.verdict`, `critic.session_review`: both are
+written with the review's cost) gets `detailCost`, its cost less that review's, from
+`detailCostUsdMicro` (fixup live-early, B2; before, the review's CHF showed on both lines and
+Details added up to more than the session spent: 155722 spent, 256529 under Details on the
+reviewer's run). `eventViews` reads the review costs from the lines it has (`reviewCostsOf`);
+`GET /sessions/:id/events`, as a page after `afterSeq` and as the stream, reads the session's
+`critic.review` lines (`event.ofTypes`) when a line names a review whose own line it has not
+read (`namesUnreadReview`). A retry the critic sent back keeps its own line with its CHF: 'The
+coder tried "X" again (CHF 0.02).' (before, its line was a detail and the critic's line after it
+showed only the review's figure, so the live check's person lines said CHF 0.16 against the
+session's CHF 0.17; `apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines,
+and the Details lines, against the session's spend). The session page shows each line's CHF as
+its part of the session's spend, the rounded running total, so the figures add up at the
+centimes shown (fixup2 live-early, N5: each line rounded alone read CHF 0.02 three times against
+a spend of CHF 0.05); a run's line and a review's say their own figure at their end ('Finished "X"
+(CHF 0.02).', "…, CHF 0.03."), so `eventView` names those words as `costQuote`
+(`costQuoteOf` in `daemon/event-audience.ts`, set only when the text ends with the line's own
+figure: ` (<figure>).` on `task.finished`, `, <figure>.` on `critic.review`), and the page says
+the line's part in their place. A run paused or stopped at a limit says its spend inside its
+sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
+things left to do.', "... stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next step
+would have gone over.", "..., after spending CHF 0.04."), beside its budget, the room kept for its
+review and the task's spend in all; its `costQuote` is the last "it spent", "this run spent" or
+"after spending" figure, found by those words, since the sentence was written at the run's day's
+rate, and `costQuoteAt` says where it starts in `text` (the room kept for its review can read the
+same figure); every quote carries `costQuoteAt` (fixup3 live-early, R3: the paused line said "it
+spent CHF 0.03" beside its CHF 0.02 after a priced task; `test/pause-line-quote.test.ts` reads
+each form `pauseSentence` writes, `apps/ui/test/real-daemon-session-log-money.test.ts` 'a run
+paused at its budget after a priced task ...' a real run). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks
@@ -7988,6 +8148,11 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   then "and N more"; `blockedTaskIds` and `sinceLines` in `project-status.ts`; the summary stays
   the record of the session's end). The UI fake computes them with the same functions. Tests: `test/project-status.test.ts`, and the real-daemon case
   "project status sentence" in `apps/ui/test/real-daemon-core.test.ts`.
+- `/me` names the budget a new project's session starts with (`sessionCapDefault`: billing's
+  `DEFAULT_SESSION_CAP_CHF`, its USD at the day's rate by `defaultSessionCapUsdMicro`), the figure
+  the setup assistant's Done step names; fixup2 live-early N6: before, the page kept its own copy
+  of the constant (test: `apps/ui/test/real-daemon-setup-cap.test.ts`, against billing's constant,
+  the Start check and Settings of a new project).
 - `/me` names the provider in force (`provider`, null without a model): the shell's "Claude is
   not connected" bar reads it.
 - `SessionView.statusText` of a session that completed with tasks waiting for the person
@@ -9212,6 +9377,29 @@ line, the Run rows, the result, the page's line, Costs, the notification, and co
   bare name to the chat model, a paid call that added nothing. Tests: the real daemon's
   "l4-chat-answers, run L4" ("ordinary 'add a task to …' lines add at once; …"), `chat.test.tsx`
   "l4-chat-answers, run L4, fixup".
+- **"open it" after a refused create opens the project the refusal offered** (live-early,
+  W8j-lce-openoffered). When a reply's call was refused because another project uses the
+  repository (`project_create`'s `ForerunnerError("validation", …)` with `details.cause`
+  `repository_in_use` and one `projectId`, `repository-use.ts`), the agent keeps that project on
+  the reply row (`chat.reply` `offeredProjectId`, `offeredProjectOf`, on the command path and the
+  model path). On the next line, `offeredBy` makes it `CommandTurn.namedProjectId`, so the parser's
+  "open it", "open that" and "switch to it" open it with no model call; a `project.switch` in that
+  same reply wins (a later switch still decides), and only the newest reply counts. Before,
+  `namedProjectId` was only the project this conversation switched to (`switchedHere`), so in Notes
+  after "I couldn't create Shop: the repository bench/seeded is already used by the project
+  "Site". … You can open Site, or I can add the new work to it.", "open it" asked "Which project?
+  Options: Notes, Site.". Test: `real-daemon-chat-truth.test.ts` "POST /chat: after a create
+  refused because another project uses the repository, 'open it' opens that project, with no model
+  call" (the stand-in calls `project_create` on the other project's repository through the real
+  daemon; failed on base with the "Which project?" question).
+- **Pause and start wordings the parser reads** (live-early, W8j-lce-fornowpause,
+  W8j-lce-agentswork). "let's not do X for now", "don't do X yet" and the like are `task.pause`
+  (the model had read one back as Cancel), and "ok, get the agents working on this" is
+  `session.start` (it did not start); both are read back with no model call (`commands.md`, the
+  phrase table; `real-daemon-chat-truth.test.ts` "POST /chat: 'let's not do X for now' reads back
+  a pause, and 'ok, get the agents working on this' reads back a start, with no model call").
+  The role prompt and the tool definitions are unchanged for these two: the parser answers before
+  the model is asked.
 - **Chat reads a stored result as it holds now too** (l4-chat-answers, run L4, L4-chat-103,
   live check 4's L4-creds-8): after Cancel on a session waiting to go on, chat's "summary" and the
   facts the chat model reads (the first message's "Last session" and `session_last`) said "...;
@@ -10924,8 +11112,10 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   (`waitsForFirstLine`). The plan card's foot line (`planCredentialLine`) does the same from its
   tasks' runs-on lines and says "the work waits for it." when every task waits.
 - **A run that goes on after a pause** (L4i-left-58, L4-money-110): the runner marks its
-  `task.finished` `continued`, and `eventAudience` keeps that line for the person (a reviewed
-  retry the critic sent back stays a detail), so the person's lines carry its CHF.
+  `task.finished` `continued`, and `eventAudience` keeps that line for the person, so the
+  person's lines carry its CHF. live-early (W8j-lce-retrylogcost): a reviewed retry the critic
+  sent back keeps its line too ('The coder tried "X" again (CHF 0.02).'), and a run that could
+  not do the work has its CHF on the critic's line (`lineCost`); see "the session log" above.
 - **The session plan card** (L4i-left-27): `requestWords` shows the `plan:` card's options as
   "Approve" ("Starts the session with these tasks, in this order.") and "Reject" ("Nothing runs;
   the tasks stay ready and your next session asks again."); the stored options stay `approve`
@@ -14557,7 +14747,11 @@ every unread message read without acting on it. The re-check before the first ta
 so the session ran every task it planned (model calls, a push, a pull request left open) and ended
 "Done"; on the base, the same press answered "Stopped after the task, as asked" while the work
 went on. Now the take-in leaves this session's own pause message unread
-(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes); the re-check before
+(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes, and, since
+live-early W8j-stf-pausesender, sent by the session's own agent: the stored row's `from_agent_id`,
+since the brief names the sender; before, a peer's message "pause: … (session <id>)" stayed unread
+and stopped the session before its first task, as if the person had asked;
+closeout-sessions.test.ts "W8j-stf-pausesender" failed on 51a73689); the re-check before
 the first task reads it, acts on it and ends the session `stopped`, `stopped_by_message`, "Stopped
 after the task, as asked: 1 not started.", with no task started, no model call, no push and no
 docs status (no task changed state), the same as a pause pressed after the brief. Not chosen: a
@@ -14602,3 +14796,216 @@ answer is not "stopped", waits for the agent to be free and checks the session e
 it fails at once ("expected +0 to be 1"; without that check, "expected 'stopped' not to be
 'stopped'"), in 3.4 s.
 
+
+## GitHub's limit on every reader (live-early fixup 2, W8j-stf-sourcewords, 2026-12-07)
+
+`src/github-limit-words.ts` is the one place GitHub's rate limit becomes words:
+`githubLimitOf(e)` (null for any other error, and for a model provider's `provider_rate_limit`),
+`limitClause` / `githubLimitWords` ("GitHub's limit on changes is reached until 5 December 15:02",
+the time in the person's zone; "for a few minutes" for the secondary limit without a time, else
+"for now"), `githubLimitAgain` and `githubLimitSentence` ("<limit>, so #3 was not closed. Try
+again then."). The use comes from the error (`details.use`, capabilities.md) and else from the
+caller, so a write is never called a read. No file or network, so the fake daemon may import it.
+
+Readers that now say it (each had said "GitHub did not answer", "cannot create" or a token
+refusal): Close and Open this version (`daemon/pull-request-close-words.ts`,
+`daemon/pull-requests.ts`), take-over Try again (`daemon/take-over-retry.ts`, `timeZone` dep),
+the reviewed merge (`loop/merge.ts`: the record waits as `waiting_checks` with `last_outcome:
+"rate_limited"`, `MergeStatus` `rate_limited`, which is in `MERGE_WAITS`; after
+`MAX_MERGE_ATTEMPTS` "GitHub's limit has held #N for a day: look at it on GitHub, then merge it."),
+the session log line (`event-lines.ts` "GitHub's limit on changes held up pull request #N:
+Forerunner tries the merge again."), the task row ("Accepted · merges once GitHub's limit
+lifts"), the session result ("1 reviewed pull request merges once GitHub's limit lifts; Forerunner
+tries again."), a run the limit stopped ("<limit>, so this run stopped."), Take this work out and
+its pull request (`loop/take-out.ts`), the status issue write and read (`loop/status-board.ts`
+keeps the error's use and when it lifts on the waiting place), New repository and Work together
+(`loop/repo-create.ts`), the take-over facts and Undo (`sources/repository-use.ts`), the chat's
+`files_list` (`conversation/read-tools.ts`) and the skills reader (`skills/find-words.ts`
+re-exports `githubLimitWords`). `compose.ts` passes `zoneNow` as `timeZone` to the four services
+that word it.
+
+Readers left as they are: the session list, GitHub wait, start-blocked, project status and
+`GITHUB_WAIT_REASON` are set only when `githubDidNotAnswer` is true, which it never is for a
+limit; push words are git over HTTP, which GitHub does not rate limit; `refuseWithoutPush` and the
+access hold read a limit as "unknown" and claim nothing.
+
+Cases: `apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in GitHub answering a
+secondary-limit 403 with `Retry-After` and a 429, through the UI client; failed before with "GitHub
+did not answer, so #3 was not closed", "The docs pull request still could not be opened" and
+"Accepted · merges once GitHub answers") and `packages/runtime/test/github-limit-readers.test.ts`
+(13 readers table-driven, the merge path and a model provider's limit; 14 of 15 failed before).
+
+### Kept work's pull request under GitHub's limit (live-early fixup 3, 2026-12-07)
+
+The paragraph above was wrong for one path: work kept on this computer while GitHub did not
+answer (`PR_WAITS_REASON`) opens its pull request at a Start or at its accept
+(`openOrKeepWaiting`, `TaskExecutor.openWaitingPullRequest`), and GitHub's limit can refuse that
+open (or the read before it). The executor answered `waits` for both, so the log said "GitHub
+still did not answer: the pull request of "X" opens at your next Start once it does.", the row
+"Accepted · pull request opens once GitHub answers" and Next, the Last result and the Sessions row
+the same, while GitHub had answered with its limit.
+
+Now `WaitingPullRequest` `waits` carries `limit` (capabilities.md), and `openOrKeepWaiting` words
+it in the owner's zone at that moment, as the merge step does: the log's line `prLimitLine`
+("GitHub's limit on changes is reached until 7 December 09:30, so the pull request of "X" did not
+open: it opens at your next Start once the limit lifts."; reads when the read was refused), the
+result's (`keptPullRequests.waits` with `limit`, `prLimitResultLines` in result.ts; the accepted
+path adds the task there too), and the task's reason `prLimitReason(limitLiftsWords(...))` ("its
+pull request opens once GitHub's limit on changes lifts at 7 December 09:30"). Every reader of the
+reason reads it through `keptForPullRequest` (github-wait.ts; `lifts` null for `PR_WAITS_REASON`):
+the row (`PR_LIMIT_LABEL` "Accepted · pull request opens once GitHub's limit lifts",
+`prLimitDetail`; `prLimitThereDetail` on the other computer), Next (`prLimitNext`,
+`prLimitThereNext`), the header (`opensAfterLimit`, counted with the other unopened ones in the
+short form), the start check (`pullRequestsWaiting[].lifts`; the Start dialog's
+`opensWaitingSentence` / `opensAlsoSentence` say "if GitHub takes it (GitHub's limit on changes
+lifts at …)"), the Sessions row's gist ("its pull request waits for GitHub's limit to lift."), and
+the kept-work sweeps of review-pending.ts. A later Start that finds GitHub not answering puts the
+reason back to `PR_WAITS_REASON`; one that opens it says "opened once GitHub's limit lifted".
+
+Cases: 'live-early fixup 3: GitHub's rate limit on the Start that opens a waiting pull request' in
+`apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in's secondary limit on the open, then
+on every request, a restart between; failed before with "GitHub still did not answer: the pull
+request of ..."), and `apps/ui/test/kept-limit-w8j.test.tsx` (the Start dialog, Next and the
+header on the screens).
+
+### A limit-held pull request counts as waiting in the result (live-early fixup 4, 2026-12-07)
+
+Fixup 3 missed one reader of the reason: the runner built `LastSessionOutcome.prWaits` (the done
+tasks of the session whose pull request waits to open) from `reason === PR_WAITS_REASON` only. A
+task whose pull request GitHub's limit refused at the critic's accept got `prLimitReason`, so it was
+left out, and result.ts's "nothing left" builder (W8g-ghw2-lastresult: not while a done task's pull
+request waits to open) added "Nothing left." to the session's result and the Overview's Last result
+beside a Next and a row that said the pull request still opens.
+
+Now `prWaits` takes every done task whose reason `keptForPullRequest` reads (the wait for GitHub to
+answer and the wait for its limit), so "Nothing left." is not said while one waits. The "kept pull
+requests" builder says such a task once: a task with a limit line (`pullRequestsWaiting` with
+`limit`) gets no `prWaitsResultLine` ("once GitHub answers") beside it. `keptPullRequests.waits`
+keeps one entry per task: the accept's try replaces a Start's earlier entry for the same task, so
+the result says what held it at its last try (the reason says the same).
+
+Cases: 'live-early fixup 4: GitHub's rate limit at the critic's accept ...' in
+`apps/ui/test/real-daemon-github-limit.test.ts` (GitHub unreachable while the coder works, then the
+stand-in's secondary limit on the open at the critic's call; a restart between; failed before with
+'...it opens at your next Start once the limit lifts.\nNothing left. CHF 0.01.'), and the builder's
+case in `packages/runtime/test/github-wait.test.ts`.
+
+### The Last result says a limit-held pull request once beside Next (live-early fixup 4, 2026-12-07)
+
+Design section 5 rule 9 (one place per fact). `lastResultBesideNext` (github-wait.ts), applied to the
+Overview's Last result in views.ts and in the UI's fake daemon, shortened the sentence of a pull
+request that waits for GitHub to answer when Next says it, but not fixup 3's limit sentence
+(`prLimitResultLines`: "GitHub's limit on changes is reached until 7 December 11:50, so the pull
+request of "X" did not open: it opens at your next Start once the limit lifts."), so the Last result
+said the whole limit sentence beside Next's '"X": its pull request opens at your next Start after
+GitHub's limit on changes lifts at 7 December 11:50.'
+
+Now `limitOnceBesideNext` reads Next's limit lines (`prLimitNext`, `prLimitThereNext`) and shortens
+each limit sentence whose named tasks Next all names (compared with `sameTask`, as the other form):
+'Did 1 task: "X". Its pull request waits for GitHub's limit to lift.' right after a Did line that
+lists the same tasks, else '"X": its pull request waits for GitHub's limit to lift.' (the Sessions
+row's words); "Their pull requests wait for GitHub's limit to lift." for the grouped sentence. A
+limit sentence Next does not say (Next says "once GitHub answers", or names another task, or only
+one of a group) stays whole. The session page keeps the whole sentence: it has no Next beside it.
+
+Cases: both limit cases in `apps/ui/test/real-daemon-github-limit.test.ts` read the Overview's Last
+result through the UI's client (the Start-path case of fixup 3 and the accept-path case above;
+failed before with the whole limit sentence), and 'the Last result beside Next: a limit line ...'
+in `packages/runtime/test/github-wait.test.ts`.
+
+### Every reader of "waits to open" counts a limit-held pull request (live-early fixup 4, 2026-12-07)
+
+The sweep after the two fixes above: each place that decides from a task's reason whether its pull
+request still waits to open reads `keptForPullRequest` (the wait for GitHub to answer and the wait
+for its limit), now also through one helper for the counts, `keptPullRequestsWaiting(tasks)`
+(github-wait.ts: the done tasks `keptForPullRequest` reads). Two readers did not:
+
+- The result's "nothing left" (result.ts) counted only the session's own done tasks (`prWaits`).
+  A Start whose new task was done while GitHub's limit refused an earlier session's kept pull
+  request said 'Did 1 task: "New". GitHub's limit on changes is reached until ..., so the pull
+  request of "Kept" did not open: ... This session left 1 reviewed pull request for you to merge.
+  Nothing left. CHF 0.01.' The runner now gives the result `ResultFacts.prsWaitingToOpen`, the
+  project's done tasks whose pull request waits to open at the session's end (`endState.all`
+  through `keptPullRequestsWaiting`, here or on the other computer, this session's or an earlier
+  one's), and "Nothing left." is not said while one waits. `prWaits` goes through the same helper.
+- `keptWorkGoneNow` (daemon/run-indicator.ts), which reads a stored result when shown, rewrote the
+  "once GitHub answers" promise of a task whose kept work is gone (`PR_KEPT_GONE_REASON`) or kept on
+  the other computer, but left the limit sentence promising "it opens at your next Start once the
+  limit lifts" for work that was gone. `limitResultNow` (github-wait.ts) now reads each limit
+  sentence by its names: gone work gets the gone words (`prKeptGoneLine`, or the row's detail right
+  after a Did line that lists the same tasks), work kept on the other computer opens "at a Start on
+  your other computer once the limit lifts" (and `lastResultBesideNext` shortens that form beside
+  Next too), names it does not know stay as written.
+
+The other readers were already right: Next and the header (project-status.ts), the Tasks row
+(task-words.ts), the Start check (start-check.ts), the gone sweep and the other-computer set
+(review-pending.ts: `forgetGoneKeptWork`, `keptThereOf`), the runner's Start and accept tries and
+its gone check (`openOrKeepWaiting`), and the UI's fake daemon (its Next and `pullRequestsWaiting`).
+
+Cases: 'live-early fixup 4: a Start that does a new task while GitHub's limit holds an earlier kept
+pull request' in `apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in's secondary limit
+refuses only the first pull request the Start opens, `times: 1`; failed before with '... Nothing
+left. CHF 0.01.', then, with the hold file removed, with the whole limit sentence in the Last
+result), and the builder's, the helper's and `limitResultNow`'s cases in
+`packages/runtime/test/github-wait.test.ts`.
+
+### The limit sentence for four or more tasks is read too (live-early fixup 5, 2026-12-07)
+
+When one GitHub limit holds four or more kept pull requests, the result's limit sentence names three,
+then "and N more" (`prLimitResultLines` through `quotedList`): 'GitHub's limit on changes is
+reached until 7 December 12:51, so the pull requests of "A", "B", "C" and 1 more did not open: they
+open at your next Start once the limit lifts.' Both of fixup 4's readers of that sentence missed this
+form: their patterns (`RESULT_PR_LIMIT`, `RESULT_PR_LIMIT_ANY` in github-wait.ts) took the names as
+`"…"` followed directly by " did not open", so a list that ends "and 1 more" never matched. Beside
+Next, which names three and "and 1 more", the Overview's Last result said the whole sentence a second
+time (design section 5 rule 9), and once the kept work was gone the Last result and the session page
+still promised the pull requests (`keptWorkGoneNow` in run-indicator.ts applies `limitResultNow`).
+
+Now both patterns take an optional "and N more" after the last name. `limitOnceBesideNext` shortens
+the sentence beside Next as it does a shorter one ('"A", "B", "C" and 1 more: their pull requests
+wait for GitHub's limit to lift.', or "Their pull requests wait for GitHub's limit to lift." right
+after a Did line that lists the same tasks), as the "once GitHub answers" form already was
+(`sayOnceBesideNext`); a task not named is not checked against Next, whose own cap says "and N more"
+too. `limitResultNow` treats the tasks not named as on the same computer as the named ones and in
+the same state: when every named task's kept work is gone, the whole sentence becomes the gone
+line ('"A", "B", "C" and 1 more: the work kept here for GitHub is not on this computer any more, so
+no pull requests open; Redo does them again.', or the grouped detail after a Did line that lists the
+same tasks); else they still wait with the named ones that wait (on the other computer when a named
+one waits there), so the parts count every task the sentence counted. Widening the patterns alone
+would have made 'so the pull requests of  and 1 more did not open' when every named task is gone.
+
+The sweep found the same fault in the "once GitHub answers" form (`waitsNow` in run-indicator.ts):
+with every named task's kept work gone, the tasks not named still read as waiting here ('One other
+task: its pull request opens at your next Start once GitHub answers.' beside the gone sentence for
+the three named ones), on the session page, the Overview's Last result and every other reader of
+`resultAfterWait`. It now follows the same rule: when every named task is gone, the gone line counts
+them all (`prKeptGoneResultLine` takes the count not named, one helper for both forms), else they
+wait with the named ones that wait. The "One other task" form is gone, since no part is ever a list
+with no names. `didListOf` reads a Did line that ends "and N more", so right after 'Did 4 tasks: "A",
+"B", "C" and 1 more.' the gone line is the grouped detail ("Their work kept here for GitHub ...").
+
+The sweep also found the Sessions row (daemon/session-list.ts `sessionGist`, also the chat's recall
+of a session through `sessionRowView`): a Start that only met GitHub says from its stored record
+which pull requests it left waiting (`prsWaiting`), and it kept saying '"A" and 3 more: their pull
+requests wait for GitHub's limit to lift.' after their kept work was gone. `prsWaitingNow` now reads
+each of those tasks when the row is shown: one whose kept work is gone (its reason
+`PR_KEPT_GONE_REASON`, as the sweeps write it) moves to `prsGone`, the rest stay as the Start
+recorded them. The gist names only the ones that still wait, and when none does it says what their
+rows say: '"A": its kept work is gone.' or '"A" and "B": their kept work is gone.'
+
+Cases: 'live-early fixup 5: one GitHub limit holds four kept pull requests' in
+`apps/ui/test/real-daemon-github-limit.test.ts` (four tasks kept while GitHub did not answer, then
+the stand-in's secondary limit on every open; the Overview's Last result beside Next, then one hold
+file removed, then all four, with a restart; failed before with the whole limit sentence beside
+Next), and 'the Last result beside Next: a limit sentence of three names and 'N more' ...' and 'a
+stored limit sentence of three names and 'N more' read now ...' in
+`packages/runtime/test/github-wait.test.ts`. For the "once GitHub answers" form: 'live-early fixup
+5: a grouped pull-request promise of four kept tasks after all their kept work is gone' in
+`apps/ui/test/real-daemon-github-waits.test.ts` (four tasks kept while GitHub did not answer, all
+four hold files removed; the session page and the Overview's Last result; failed before with "One
+other task: its pull request opens at your next Start once GitHub answers.") and 'four named as
+three and 1 more: all three named gone, ...' in `packages/runtime/test/kept-there.test.ts`. For the
+Sessions row: the limit case above reads the row of the Start the limit held after one hold file
+and after all four are gone (failed before with the gone task still named as waiting), and 'live-early
+fixup 5: a Sessions row never says a gone task's pull request waits' in
+`packages/runtime/test/session-list.test.ts`.

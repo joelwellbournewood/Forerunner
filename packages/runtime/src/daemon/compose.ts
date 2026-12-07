@@ -130,6 +130,7 @@ import {
   type McpConnectorFactory,
 } from "../extensions/mcp.ts";
 import { ExtensionRegistry } from "../extensions/registry.ts";
+import { githubLimitOf } from "../github-limit-words.ts";
 import {
   CALIBRATION_AGENT_ID,
   CalibrationJob,
@@ -3368,6 +3369,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // merged-copy (W6-25): this computer's copy of the new repository, made at once.
       void refreshProjectCopy(projectId);
     },
+    // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts.
+    timeZone: zoneNow,
   });
   // Assigned once the command loop exists (the runner is built before it).
   let repoProposals: RepoProposals | null = null;
@@ -3437,6 +3440,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     writerId: () => remoteDevice?.id ?? null,
     agentName: async () => (await store.agent.get(principal.id))?.name ?? principal.name,
     projectsRoot: dataAssets.projectsRoot,
+    // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts.
+    timeZone: zoneNow,
     tell: async (projectId, body) => {
       await store.message.send({
         from_agent_id: principal.id,
@@ -3494,6 +3499,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const repoSkills = new RepoSkills({
     cacheRoot: join(dirs.cache, "skills", "repository"),
     now: () => clock.nowIso(),
+    timeZone: zoneNow,
     ports: {
       copy: async (p, remembered) => {
         const project = await store.project.get(p.id);
@@ -3659,6 +3665,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     allowedDomains: [hostOf(config?.githubApiBase ?? "https://api.github.com"), "github.com"],
     // Stop all holds the retries too.
     stopped: (agentId) => kill.isFrozen({ agentId }),
+    // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the
+    // person's zone, in a merge record's sentence.
+    timeZone: zoneNow,
     ...(env.FORERUNNER_MERGE_CHECKS_WAIT_MS?.trim() &&
     Number.isFinite(mergeWaitEnv) &&
     mergeWaitEnv >= 0
@@ -3717,6 +3726,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     copyMarker: (projectId) => docs.copyMarker(projectId),
     // w8f-feed-tail (W8e-left-60): the person's other computer's pull requests are said so.
     ownLogin: (projectId) => statusBoard.read(projectId).login,
+    // live-early fixup (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the person's zone.
+    timeZone: zoneNow,
     // fixup-w8-feed-tail (W8d-left-8): the header's docs count survives a restart.
     projectsRoot: dataAssets.projectsRoot,
     // L4-github-124 (a): a pull request the pressed chain builds on, read closed at the press,
@@ -3770,6 +3781,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     humanId: human.id,
     agentId: agent.id,
     changed: (projectId) => events.emit("project", { id: projectId }),
+    // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts.
+    timeZone: zoneNow,
   });
   // merged-copy: the copy follows every merge (a session's, a retry's, Merge in the app, one
   // the watcher saw on GitHub).
@@ -7237,7 +7250,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       if (!ref) return null;
       try {
         return (await gitHost.listPullRequests(ref, { state: "open" })).map((p) => p.htmlUrl);
-      } catch {
+      } catch (e) {
+        // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit goes on to files_list,
+        // which says it is GitHub's limit and when it lifts.
+        if (githubLimitOf(e)) throw e;
         return null;
       }
     },

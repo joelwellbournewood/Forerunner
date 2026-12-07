@@ -53,6 +53,65 @@ export const PR_WAITS_THERE_LABEL = "Accepted · pull request opens on your othe
 export const PR_WAITS_THERE_DETAIL =
   "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
 
+/*
+ * live-early fixup 3 (W8j-stf-sourcewords, the binding rule "fix the whole rule on every path"):
+ * kept work whose pull request GitHub's rate limit refused (at a Start that tried to open it, or
+ * at its accept) waits for that limit to lift, not for GitHub to answer. Its reason says when the
+ * limit lifts, in the person's zone, written when GitHub said it (`prLimitReason`; read back by
+ * `keptForPullRequest`), and every reader says so: the row, Next, the header, the session log,
+ * its result, the Sessions row. Before, all of them said "GitHub still did not answer" or "once
+ * GitHub answers" while GitHub answered with its limit.
+ */
+
+/** The Tasks row of an accepted task whose pull request waits for GitHub's limit to lift. */
+export const PR_LIMIT_LABEL = "Accepted · pull request opens once GitHub's limit lifts";
+
+const PR_LIMIT_REASON_HEAD = "its pull request opens once ";
+const PR_LIMIT_REASON_RE =
+  /^its pull request opens once (GitHub's limit on (?:reads|changes) lifts(?: at [^\n]+)?)$/;
+
+/**
+ * The reason of such a task: "its pull request opens once GitHub's limit on changes lifts at 7
+ * December 09:30" (`lifts`, `limitLiftsWords` of github-limit-words.ts).
+ */
+export function prLimitReason(lifts: string): string {
+  return `${PR_LIMIT_REASON_HEAD}${lifts}`;
+}
+
+/**
+ * Whether an accepted task's reason says its work is kept for its pull request: `lifts` null for
+ * the wait for GitHub to answer (`PR_WAITS_REASON`), else the phrase of the limit it waits for
+ * ("GitHub's limit on changes lifts at 7 December 09:30"); null for any other reason.
+ */
+export function keptForPullRequest(
+  reason: string | null | undefined,
+): { lifts: string | null } | null {
+  if (reason === PR_WAITS_REASON) return { lifts: null };
+  const m = PR_LIMIT_REASON_RE.exec(reason ?? "");
+  return m?.[1] ? { lifts: m[1] } : null;
+}
+
+/**
+ * live-early fixup 4 (W8j-stf-sourcewords): the done tasks whose pull request waits to open, for
+ * GitHub to answer or for its limit to lift (`keptForPullRequest`), as every count of them reads
+ * it (before, the session's result counted only `PR_WAITS_REASON`, and only its own tasks).
+ */
+export function keptPullRequestsWaiting<T extends { status: string; reason?: string | null }>(
+  tasks: readonly T[],
+): T[] {
+  return tasks.filter((t) => t.status === "done" && keptForPullRequest(t.reason) !== null);
+}
+
+/** The row's detail under the limit (`PR_LIMIT_LABEL`). */
+export function prLimitDetail(lifts: string): string {
+  return `Its work is kept on this computer, and your next Start after ${lifts} opens its pull request.`;
+}
+
+/** The detail on the computer that did not keep the work (`PR_WAITS_THERE_LABEL`). */
+export function prLimitThereDetail(lifts: string): string {
+  return `Its work is kept on your other computer; a Start there after ${lifts} opens its pull request.`;
+}
+
 /**
  * A task's title in a wait's line: one line, shortened as the other log lines quote it
  * (`oneLine(title, 60)` of loop/status-board-words.ts; the same rule here, so this module stays
@@ -112,6 +171,40 @@ export function prWaitsNext(title: string): string {
   return `${quoted(title)}: its pull request opens at your next Start once GitHub answers.`;
 }
 
+/** live-early fixup 3: Next's line when it waits for GitHub's limit to lift (`lifts`). */
+export function prLimitNext(title: string, lifts: string): string {
+  return `${quoted(title)}: its pull request opens at your next Start after ${lifts}.`;
+}
+
+/** `prLimitNext` on the computer that did not keep the work (`PR_WAITS_THERE_LABEL`). */
+export function prLimitThereNext(title: string, lifts: string): string {
+  return `${quoted(title)}: its pull request opens at a Start on your other computer after ${lifts}.`;
+}
+
+/**
+ * live-early fixup 3: the session log's line (and its result's) when GitHub's limit refused the
+ * pull request of kept work: `clause` is the limit as `limitClause` of github-limit-words.ts says
+ * it ("GitHub's limit on changes is reached until 7 December 09:30"). Before: "GitHub still did
+ * not answer: the pull request of "X" opens at your next Start once it does."
+ */
+export function prLimitLine(title: string, clause: string): string {
+  return `${clause}, so the pull request of ${quoted(title)} did not open: it opens at your next Start once the limit lifts.`;
+}
+
+/**
+ * The result's sentences for kept work GitHub's limit refused: one per limit (`limit`, the
+ * clause), naming up to three tasks, then "and N more"; one task keeps the log's line.
+ */
+export function prLimitResultLines(tasks: readonly { title: string; limit: string }[]): string[] {
+  const byLimit = new Map<string, string[]>();
+  for (const t of tasks) byLimit.set(t.limit, [...(byLimit.get(t.limit) ?? []), t.title]);
+  return [...byLimit].map(([clause, titles]) =>
+    titles.length === 1 && titles[0] !== undefined
+      ? prLimitLine(titles[0], clause)
+      : `${clause}, so the pull requests of ${quotedList(titles)} did not open: they open at your next Start once the limit lifts.`,
+  );
+}
+
 /**
  * w8i-redo-words (W8h-wr7-oneplace, design section 5 rule 9): the Overview's Last result beside
  * Next. A waiting pull request's sentence that Next says (`prWaitsNext`, `prWaitsThereNext`) is
@@ -156,8 +249,139 @@ export function lastResultBesideNext(text: string, next: readonly string[]): str
       },
     );
   }
-  return out;
+  return limitOnceBesideNext(out, next);
 }
+
+/**
+ * live-early fixup 4 (W8j-stf-sourcewords, design section 5 rule 9): the same for the result's
+ * sentence when GitHub's limit refused the pull request (`prLimitResultLines`): Next says when it
+ * opens (`prLimitNext`, `prLimitThereNext`), so beside it the Last result says 'Did 1 task: "X".
+ * Its pull request waits for GitHub's limit to lift.' after a Did line that lists the same tasks,
+ * else '"X": its pull request waits for GitHub's limit to lift.' (the Sessions row's words),
+ * "their pull requests wait" for two or more. Shortened only when Next says each named task's wait
+ * for the limit. Before, the Last result repeated the whole limit sentence beside Next.
+ */
+function limitOnceBesideNext(text: string, next: readonly string[]): string {
+  const named = next.flatMap((line) => {
+    const m = NEXT_PR_LIMIT.exec(line);
+    return m?.[1] ? [m[1]] : [];
+  });
+  if (!named.length) return text;
+  const inNext = (name: string) => named.some((n) => sameTask(n, name));
+  let out = text;
+  let from = 0;
+  for (;;) {
+    RESULT_PR_LIMIT.lastIndex = from;
+    const m = RESULT_PR_LIMIT.exec(out);
+    if (!m) return out;
+    const [whole, number, names] = m;
+    const grouped = number === "requests";
+    const list = names && sentenceStart(out, m.index) ? nameList(names, inNext) : null;
+    if (!list || list.names.length + (list.more ? 1 : 0) > 1 !== grouped) {
+      from = m.index + whole.length;
+      continue;
+    }
+    const did = didListBefore(out, m.index);
+    const short =
+      did && sameList(did, list)
+        ? grouped
+          ? "Their pull requests wait for GitHub's limit to lift."
+          : "Its pull request waits for GitHub's limit to lift."
+        : grouped
+          ? `${names}: their pull requests wait for GitHub's limit to lift.`
+          : `${names}: its pull request waits for GitHub's limit to lift.`;
+    out = `${out.slice(0, m.index)}${short}${out.slice(m.index + whole.length)}`;
+    from = m.index + short.length;
+  }
+}
+
+/**
+ * live-early fixup 4, the sweep (W8j-stf-sourcewords): a stored result's limit sentences
+ * (`prLimitResultLines`) read when shown, as `keptWorkGoneNow` reads the "once GitHub answers"
+ * ones: a task whose kept work is gone (`at` "gone") gets the gone words (`prKeptGoneLine`, or the
+ * row's detail right after a Did line that lists the same tasks), one kept on the other computer
+ * ("there") opens "at a Start on your other computer". `whereOf` reads a quoted name; a sentence
+ * that names one it does not know stays as written. Before, the limit sentence kept promising a
+ * pull request for work that was gone.
+ */
+export function limitResultNow(
+  text: string,
+  whereOf: (name: string) => { title: string; at: "here" | "there" | "gone" } | null,
+): string {
+  return text.replace(
+    RESULT_PR_LIMIT_ANY,
+    (sentence: string, clause: string, names: string, at: number, whole: string) => {
+      const list = sentenceStart(whole, at) ? nameList(names, (n) => whereOf(n) !== null) : null;
+      if (!list) return sentence;
+      const placed = list.names.map((name) => ({
+        name,
+        ...(whereOf(name) ?? { title: "", at: "here" }),
+      }));
+      const named = (where: "here" | "there" | "gone") => placed.filter((p) => p.at === where);
+      if (!named("gone").length && !named("there").length) return sentence;
+      // live-early fixup 5: the tasks not named ("and N more") were kept by the same session, so
+      // they are on the same computer as the named ones and in the same state: gone when every
+      // named one is gone; else they wait with the named ones that wait, there when any named one
+      // waits there, else here. So no part is ever an empty list of names ("of  and 1 more"),
+      // and the parts count every task the sentence counted.
+      const moreGone = named("gone").length === placed.length ? list.more : 0;
+      const moreThere = !moreGone && named("there").length ? list.more : 0;
+      const moreHere = list.more - moreGone - moreThere;
+      const limitLine = (names: readonly string[], more: number, start: string) =>
+        names.length === 1 && !more
+          ? `${clause}, so the pull request of ${names[0]} did not open: it opens at ${start} once the limit lifts.`
+          : `${clause}, so the pull requests of ${joinNames(names, more)} did not open: they open at ${start} once the limit lifts.`;
+      const parts: string[] = [];
+      const here = named("here").map((p) => p.name);
+      if (here.length) parts.push(limitLine(here, moreHere, NEXT_START_HERE));
+      const there = named("there").map((p) => p.name);
+      if (there.length) parts.push(limitLine(there, moreThere, NEXT_START_THERE));
+      const gone = named("gone");
+      if (gone.length) {
+        // Right after a Did line that lists the very same tasks, named once, there.
+        const did = parts.length ? null : didListBefore(whole, at);
+        parts.push(
+          did && sameList(did, list)
+            ? gone.length === 1 && !moreGone
+              ? PR_KEPT_GONE_DETAIL
+              : PR_KEPT_GONE_GROUPED_DETAIL
+            : prKeptGoneResultLine(
+                gone.map((p) => p.title),
+                moreGone,
+              ),
+        );
+      }
+      return parts.join(" ");
+    },
+  );
+}
+
+/** Quoted names as a list: '"A"', '"A" and "B"', '"A", "B" and 2 more'. */
+function joinNames(names: readonly string[], more: number): string {
+  if (more) return `${names.join(", ")} and ${more} more`;
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/*
+ * live-early fixup 5 (W8j-stf-sourcewords): the names of both patterns below are a list as
+ * `quotedList` writes it, and four or more tasks held by one limit end it with "and N more"
+ * ('"A", "B", "C" and 1 more did not open'). Before, the names had to end on a quote right before
+ * " did not open", so neither reader ever matched that form: beside Next it was said whole a
+ * second time, and once the kept work was gone it still promised the pull requests.
+ */
+
+/** The result's limit sentence (`prLimitResultLines`), here or (as read there) on the other computer. */
+const RESULT_PR_LIMIT_ANY =
+  /(GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now)), so the pull (?:request|requests) of ("[^\n]*?"(?: and \d+ more)?) did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
+
+/** Next's line for a pull request that waits for GitHub's limit to lift, here or there. */
+const NEXT_PR_LIMIT =
+  /^("[^\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) after GitHub's limit on (?:reads|changes) lifts(?: at [^\n]+)?\.$/;
+
+/** The result's sentence for kept work GitHub's limit refused (`prLimitResultLines`). */
+const RESULT_PR_LIMIT =
+  /GitHub's limit on (?:reads|changes) is reached (?:until [^,\n]+|for a few minutes|for now), so the pull (request|requests) of ("[^\n]*?"(?: and \d+ more)?) did not open: (?:it opens|they open) at (?:your next Start|a Start on your other computer) once the limit lifts\./g;
 
 const NEXT_START_HERE = "your next Start";
 const NEXT_START_THERE = "a Start on your other computer";
@@ -353,11 +577,17 @@ export function prWaitsResultLine(titles: readonly string[]): string {
  * is gone (`prKeptGoneLine` for one) or kept on the person's other computer (`prWaitsThereNext`
  * for one), as a stored result is read now (run-indicator.ts `keptWorkGoneNow`).
  */
-export function prKeptGoneResultLine(titles: readonly string[]): string {
-  return titles.length === 1 && titles[0] !== undefined
-    ? prKeptGoneLine(titles[0])
-    : `${quotedList(titles)}: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`;
+export function prKeptGoneResultLine(titles: readonly string[], more = 0): string {
+  if (titles.length === 1 && !more && titles[0] !== undefined) return prKeptGoneLine(titles[0]);
+  // live-early fixup 5 (W8j-stf-sourcewords): `more` counts the tasks the stored sentence did
+  // not name ("and N more"), gone with the named ones.
+  const names = more ? joinNames(titles.map(quoted), more) : quotedList(titles);
+  return `${names}${PR_KEPT_GONE_GROUPED_TAIL}`;
 }
+
+/** The tail of `prKeptGoneResultLine`'s sentence for two or more tasks. */
+const PR_KEPT_GONE_GROUPED_TAIL =
+  ": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.";
 
 /**
  * w8i-redo-minor-a (W8i-rw-gonenames): `prKeptGoneResultLine` for the very tasks the "Did N
@@ -397,11 +627,26 @@ export function prStillWaitsResultLine(titles: readonly string[]): string {
  * (`StartCheck.pullRequestsWaiting`): it opens them if GitHub answers, with no model call. At
  * most three named, then "and N more" (design section 5 rule 5).
  */
-export function opensWaitingSentence(titles: readonly string[]): string {
+export function opensWaitingSentence(
+  titles: readonly string[],
+  lifts: readonly (string | null | undefined)[] = [],
+): string {
   const list = quotedList(titles);
   return titles.length === 1
-    ? `This session opens the waiting pull request of ${list} if GitHub answers; it costs nothing.`
-    : `This session opens the waiting pull requests of ${list} if GitHub answers; it costs nothing.`;
+    ? `This session opens the waiting pull request of ${list} ${opensIf(lifts, 1)}; it costs nothing.`
+    : `This session opens the waiting pull requests of ${list} ${opensIf(lifts, titles.length)}; it costs nothing.`;
+}
+
+/**
+ * live-early fixup 3 (W8j-stf-sourcewords): the Start dialog's condition. A pull request GitHub's
+ * rate limit refused opens if GitHub takes it, and the sentence says when the limit lifts
+ * (`lifts`, each task's phrase from its reason): "if GitHub takes it (GitHub's limit on changes
+ * lifts at 7 December 09:30)". Before, "if GitHub answers" while GitHub answered with its limit.
+ */
+function opensIf(lifts: readonly (string | null | undefined)[], n: number): string {
+  const when = [...new Set(lifts.filter((l): l is string => !!l))];
+  if (!when.length) return "if GitHub answers";
+  return `if GitHub takes ${n === 1 ? "it" : "them"} (${when.join(" and ")})`;
 }
 
 /**
@@ -412,11 +657,14 @@ export function opensWaitingSentence(titles: readonly string[]): string {
  * 'This session runs "X" (about CHF 0.02).' stood alone while the Start also opened another
  * task's kept pull request, which the header and Next said. At most three named.
  */
-export function opensAlsoSentence(titles: readonly string[]): string {
+export function opensAlsoSentence(
+  titles: readonly string[],
+  lifts: readonly (string | null | undefined)[] = [],
+): string {
   const list = quotedList(titles);
   return titles.length === 1
-    ? `It also opens the waiting pull request of ${list} if GitHub answers; that costs nothing.`
-    : `It also opens the waiting pull requests of ${list} if GitHub answers; that costs nothing.`;
+    ? `It also opens the waiting pull request of ${list} ${opensIf(lifts, 1)}; that costs nothing.`
+    : `It also opens the waiting pull requests of ${list} ${opensIf(lifts, titles.length)}; that costs nothing.`;
 }
 
 /** The pull request number of a GitHub pull request URL, or null. */

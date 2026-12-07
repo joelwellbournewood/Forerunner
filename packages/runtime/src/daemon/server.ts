@@ -1,6 +1,13 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { credentialPolicyOf, formatChf, usdToChfMicro } from "@forerunner/billing";
+import {
+  chfMicro,
+  credentialPolicyOf,
+  DEFAULT_SESSION_CAP_CHF,
+  defaultSessionCapUsdMicro,
+  formatChf,
+  usdToChfMicro,
+} from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
 import { monthlyCapAt, removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
 import {
@@ -275,11 +282,13 @@ import {
   messageView,
   milestoneView,
   money,
+  namesUnreadReview,
   performanceView,
   projectCard,
   projectSummary,
   requestView,
   requestViews,
+  reviewCostsOf,
   reviewsView,
   runView,
   sessionLeftMoney,
@@ -1077,6 +1086,12 @@ export function createDaemonApp(
       defaultAutonomy: h.default_autonomy,
       // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
       monthlyCap: monthlyCapAt(h, chf()),
+      // fixup2 live-early (N6): the budget a new project's session starts with, billing's one
+      // constant (the setup assistant's Done step names it; the page keeps no copy).
+      sessionCapDefault: {
+        usdMicro: defaultSessionCapUsdMicro(chf()),
+        chfMicro: chfMicro(DEFAULT_SESSION_CAP_CHF),
+      },
       // This PC's own device row: what a high-risk confirmation from the desktop app names.
       desktopDeviceId: rt.remote.device?.id ?? null,
       agent: rt.agent,
@@ -1567,9 +1582,13 @@ export function createDaemonApp(
         retryIntake: async (p) => {
           const out = await rt.intake.retryDocsPullRequest(p.id);
           if (!out) return null;
-          if ("error" in out) return { error: out.error };
+          if ("error" in out)
+            return { error: out.error, ...("cause" in out ? { cause: out.cause } : {}) };
           return { prUrl: "prUrl" in out ? (out.prUrl ?? null) : null };
         },
+        // live-early fixup 2 (W8j-stf-sourcewords): when GitHub's rate limit lifts, in the
+        // person's zone.
+        timeZone: () => rt.skills.timeZone(),
       },
       project,
     );
@@ -2929,12 +2948,29 @@ export function createDaemonApp(
       rows.some((e) => e.type === "session.started")
         ? withStartedChf(rows, (await rt.store.session.get(id))?.budget_cap_chf_micro)
         : rows;
+    // fixup live-early (B2): the review costs the session's "Critic review" lines show, so a line
+    // that names the same review shows under Details only what is beyond it; read from the log
+    // only when a line names a review whose own line is not among the lines read.
+    const reviewCostsFor = async (rows: readonly EventRow[], known: Map<string, number>) => {
+      for (const [k, v] of reviewCostsOf(rows)) known.set(k, v);
+      if (namesUnreadReview(rows, known)) {
+        const all = await rt.store.event
+          .ofTypes(id, ["critic.review"], { limit: 2000 })
+          .catch(() => []);
+        for (const [k, v] of reviewCostsOf(all)) known.set(k, v);
+      }
+      return known;
+    };
     const afterSeq = intQuery(c, "afterSeq", 0, Number.MAX_SAFE_INTEGER);
     const accept = c.req.header("accept") ?? "";
     if (!accept.includes("text/event-stream")) {
       const rows = await startedChf(await rt.store.event.list(id, afterSeq, 2000));
       // Lines name their task (design §5): an older line takes it from its task's start line.
-      return c.json(await withUndo(eventViews(rows, await bookedRateOf(id))));
+      return c.json(
+        await withUndo(
+          eventViews(rows, await bookedRateOf(id), await reviewCostsFor(rows, new Map())),
+        ),
+      );
     }
     return streamSSE(c, async (stream) => {
       let seq = afterSeq;
@@ -2943,13 +2979,18 @@ export function createDaemonApp(
       let shown = "";
       /** Where the session runs as last read ("" here, "seen" or "gone" elsewhere). */
       let shownWhere: string | null = null;
+      /** The review costs this stream has read (fixup live-early, B2). */
+      const reviewed = new Map<string, number>();
       const flush = async () => {
         const rows = await startedChf(await rt.store.event.list(id, seq, 500));
+        if (rows.length) await reviewCostsFor(rows, reviewed);
         for (const e of rows) {
           seq = e.seq;
           await stream.writeSSE({
             event: "session.event",
-            data: JSON.stringify((await withUndo([eventView(e, await bookedRateOf(id))]))[0]),
+            data: JSON.stringify(
+              (await withUndo([eventView(e, await bookedRateOf(id), reviewed)]))[0],
+            ),
             id: String(e.seq),
           });
         }

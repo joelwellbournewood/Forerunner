@@ -580,7 +580,19 @@ with their milestone.
   were silently left out of the commit). The PR executor's `excludedFolders(git, target)` is
   `FORERUNNER_OWN_DIRS` when the base tracks Local only, else all three, for the exclude and for
   the files a run reports as changed; a project without a repository has its workspace exclude
-  `FORERUNNER_OWN_DIRS` (`inWorkspace`), so the skills' copy is never committed there either. A push that would carry a file
+  `FORERUNNER_OWN_DIRS` (`inWorkspace`), so the skills' copy is never committed there either.
+  `excludeCommandCaches(dir)` (live-early W8j-lce-pycache-repo) appends
+  `COMMAND_CACHE_PATTERNS` (`@forerunner/platform` `command-caches.ts`: `__pycache__/`,
+  `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `.DS_Store`, `Thumbs.db`) under
+  the line `COMMAND_CACHES_EXCLUDE_HEAD` to the same `.git/info/exclude` (idempotent, the
+  person's `.gitignore` untouched, false without a git folder). The PR executor calls it in every
+  task clone and in a workspace, the runtime in the docs clone, the project folder's session
+  commit and `pushWorkspace` (repo-create); never in this computer's copy, which is the
+  person's. A file of these names the repository already tracks stays tracked (git's excludes
+  never hide a tracked file). Installs (`node_modules/`, `.venv/`) are not in the list: some
+  repositories track them on purpose. Before (the real-model check on 7fd4024d) a Python task's
+  `tests/__pycache__/*.pyc` and `.pytest_cache/` reached its pull request, since only a folder
+  project had `WORKSPACE_GITIGNORE`. A push that would carry a file
   under `.forerunner-skills` is refused like Local only ("..., Forerunner's copy of a run's
   skills. Press Try again ..."; `packages/capabilities/test/git.test.ts` "skills-find, SK-8"). `GitOpsOptions.neverPush`: before every `push`,
   `neverPushedIn(branch, defaultBranch)` lists the paths under those folders the push would
@@ -1031,6 +1043,28 @@ reads. Every body is read through `json()`, which maps an abort to the same retr
 task folder's lock) tells whether a commit is on the default branch; `takeOut` with `through`
 reverts only the task's own commits that another pull request's merge brought in (`throughPlan`).
 
+A refusal the REST transport throws carries `details: { status, path }`. GitHub's secondary
+rate limit (a 429, or a 403 with a `Retry-After` or GitHub's words for the limit: "secondary rate
+limit", "abuse detection", "rate limit exceeded") is a rate limit, as the primary one is:
+`provider_rate_limit`, retryable, with GitHub's own words in the message and `resetAt` (an ISO
+time on the injected Clock) when GitHub sent a `Retry-After` in seconds. A `Retry-After` the host
+may wait (`maxRateLimitWaitSec`, 120 s by default) is waited out and the request sent again, at
+most twice, as the primary limit's reset is. Live-early's first fix kept the 403 as
+`tool_not_allowed` with a `retryAt`, so every reader of that code told the person the token had
+no access: the pull request list said "The saved GitHub token cannot read o/r" with Connect
+GitHub, the status issue writer stopped as `no_permission`, and a role read failed closed as
+"none" (the review of live-early, blocking finding 1). Now `issueRefusalOf` says `rate_limited`,
+the status issue writer waits and tries again, the pull request list says "GitHub's limit on reads
+is reached until <time>, so the pull requests are not listed." (`githubLimitWords`, the person's
+zone; "for a few minutes" without a time) with no Connect GitHub, and the skills reader says
+"GitHub's limit on reads is reached until <time>". A 403 without either ("Resource not accessible
+by integration") stays `tool_not_allowed`. Cases: `github.test.ts` "a 403 for GitHub's secondary
+rate limit is a rate limit ..." and "a short Retry-After on GitHub's secondary limit is waited out
+once ..." (failed before the fix: `tool_not_allowed`), and `real-daemon-repository.test.ts`
+"live-early, SK: GitHub's secondary rate limit on the pull request read ..." (the composed
+daemon's own GitHub host, built from the saved token, through the UI client; failed before with
+"The saved GitHub token cannot read alice/limits").
+
 ## l4-github-carried (run L4, 2026-11-24): branch segments and the merge that brought a change
 
 - `branchSegment(text, fallback, max)` (`githost/pr-executor.ts`) is the one slug of a task's,
@@ -1242,7 +1276,11 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
   another task's pull request on the branch never used) with `conflictCard: false` (a base that
   moved and conflicts pushes the commit as the run left it; the merge step says the conflict) and
   opens or updates its pull request saying the session that did the work. GitHub still not
-  answering: `waits`, the hold kept.
+  answering: `waits`, the hold kept. GitHub's rate limit (at the open read before the push, or at
+  the open itself; live-early fixup 3, W8j-stf-sourcewords): `waits` with `limit` (`githubLimitOf`
+  of `@forerunner/runtime/github-limit-words`: when it lifts and whether it held a read or a
+  change), logged at info, so the runner says it is GitHub's limit and never that GitHub did not
+  answer.
 - `pushHeldWork`: a `waitsForGitHub` hold taken up by a run (a send-back, a Redo) becomes the
   run's work in progress (`wipRef`); an access hold's push while GitHub does not answer waits
   (`githubWait`), the hold kept. Its access branch is unchanged.
@@ -1391,3 +1429,15 @@ the result dropped; a push that goes through: no hold, the last kept result name
 request; a push GitHub refuses after a stop: `failed`, no hold, the result dropped; `pushCutShort`
 on git's words); real-daemon-quit.test.ts "w8j-quit-wait, wave 8: a push Quit cuts short" (the cut
 there is the push's git ended by a signal; GitHub's refusal after Quit is its own case).
+
+## GitHub's limit says whether it held a read or a change (live-early fixup 2, 2026-12-07)
+
+Every `provider_rate_limit` the GitHub host throws carries `details.github: true` and
+`details.use`: `"reads"` for a GET or HEAD and for a GraphQL query, `"changes"` for any other
+method and for a GraphQL mutation (`requestUse`). A 429 or 403 with `x-ratelimit-remaining: 0` is
+the primary limit with `resetAt` from `x-ratelimit-reset`, whatever its status; GraphQL's
+`RATE_LIMITED` error carries the same details. Readers word it through
+`packages/runtime/src/github-limit-words.ts` (runtime.md), so a refused close, merge or status
+write is never called a read. Case: `github.test.ts` "a limit says whether GitHub refused a read
+or a change, and a 429 with no requests left or GraphQL's RATE_LIMITED says when it lifts" (failed
+before: no `use`, and the 429 and GraphQL limits had no `resetAt`).

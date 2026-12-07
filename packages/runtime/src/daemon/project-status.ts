@@ -15,9 +15,12 @@ import { waitHeadWords } from "../session/credential-wait.ts";
 import {
   GITHUB_WAIT_REASON,
   githubWaitNext,
+  keptForPullRequest,
+  PR_LIMIT_LABEL,
   PR_WAITS_LABEL,
-  PR_WAITS_REASON,
   PR_WAITS_THERE_LABEL,
+  prLimitNext,
+  prLimitThereNext,
   prWaitsNext,
   prWaitsThereNext,
 } from "../session/github-wait.ts";
@@ -734,6 +737,9 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // "Done: all 2 tasks. 1 pull request waits for you to merge." and nothing of the other.
     const opensHere = labels.filter((l) => l === PR_WAITS_LABEL).length;
     const opensThere = labels.filter((l) => l === PR_WAITS_THERE_LABEL).length;
+    // live-early fixup 3 (W8j-stf-sourcewords): those GitHub's rate limit refused open once it
+    // lifts (its row and Next say when), never "once GitHub answers".
+    const opensAfterLimit = labels.filter((l) => l === PR_LIMIT_LABEL).length;
     // w8i-redo-minor-a (W8h-wr7-doneline, design section 5 rule 3): every count with its noun.
     // Before, after a pull-request count: "..., and 1 opens ...", "..., and 2 need you ...".
     const opens = (n: number, where: string) =>
@@ -760,6 +766,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // "1 opens once GitHub answers" copied the row label and promised it would open by itself.
     const unopened = [
       opens(opensHere, "at your next Start once GitHub answers"),
+      opens(opensAfterLimit, "at your next Start once GitHub's limit lifts"),
       opens(opensThere, "on your other computer"),
     ].filter(Boolean);
     const parts = [waits, others, ...unopened].filter(Boolean);
@@ -787,7 +794,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // later.") while the full form beside a GitHub that had opened everything said "1 pull
     // request and the docs one wait for you to merge.": one fact, two forms.
     const waitPrs = taskPrs + docsPrs;
-    const unopenedAll = opensHere + opensThere;
+    const unopenedAll = opensHere + opensThere + opensAfterLimit;
     const counts = [
       taskPrs ? plural(taskPrs, "pull request") : "",
       docsPrs ? (taskPrs ? docsWith : docsAlone) : "",
@@ -898,6 +905,16 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
 };
 
 /**
+ * Next's line for accepted work whose pull request waits: for GitHub to answer, or (live-early
+ * fixup 3) for GitHub's limit to lift (`lifts`, the phrase of its reason); here, or on the
+ * person's other computer (`there`).
+ */
+function prWaitsNextLine(title: string, there: boolean, lifts: string | null): string {
+  if (lifts) return there ? prLimitThereNext(title, lifts) : prLimitNext(title, lifts);
+  return there ? prWaitsThereNext(title) : prWaitsNext(title);
+}
+
+/**
  * Design §3.4 "Next", computed when shown (§5 rule 4): the open tasks (given in run order) with
  * their status in words, what runs now first, then what can run, then what waits; at most three
  * lines, then "and N more".
@@ -917,8 +934,9 @@ export function overviewNext(
   }[],
 ): string[] {
   // W8f-left-1: an accepted task whose pull request waits for GitHub is still open work.
+  // live-early fixup 3: or for GitHub's limit to lift (`keptForPullRequest`).
   const prWaits = (task: (typeof items)[number]["task"]) =>
-    task.status === "done" && task.reason === PR_WAITS_REASON;
+    task.status === "done" && keptForPullRequest(task.reason) !== null;
   const open = items
     .filter(({ task }) => (task.status !== "done" || prWaits(task)) && task.status !== "cancelled")
     .sort((a, b) => NEXT_RANK[a.display.key] - NEXT_RANK[b.display.key]);
@@ -926,9 +944,11 @@ export function overviewNext(
     // W8f-left-1: a task that waits for GitHub, in the log's words. fixup-w8g-start-tail: one
     // the person's other computer kept opens at a Start there (its row says so).
     prWaits(task)
-      ? display.label === PR_WAITS_THERE_LABEL
-        ? prWaitsThereNext(shortTitle(task.title, 60))
-        : prWaitsNext(shortTitle(task.title, 60))
+      ? prWaitsNextLine(
+          shortTitle(task.title, 60),
+          display.label === PR_WAITS_THERE_LABEL,
+          keptForPullRequest(task.reason)?.lifts ?? null,
+        )
       : task.status === "ready" && task.reason === GITHUB_WAIT_REASON
         ? githubWaitNext(shortTitle(task.title, 60))
         : // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.

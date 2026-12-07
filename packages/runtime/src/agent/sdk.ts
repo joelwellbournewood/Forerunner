@@ -1,5 +1,12 @@
 import { canonicalModelId } from "@forerunner/billing";
-import { type Clock, errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
+import {
+  type Clock,
+  COMMAND_ENV,
+  errorMessage,
+  ForerunnerError,
+  log,
+  redact,
+} from "@forerunner/platform";
 import { z } from "zod";
 import { type SessionBudget, wrapUpLineIn } from "../enforcement/budget.ts";
 import type { EnforcementHooks, RunBilling, RunContext } from "../enforcement/hooks.ts";
@@ -1631,7 +1638,9 @@ export function claudeCodeEnv(
     )
       kept[k] = v;
   }
-  return scrubEnv(kept);
+  // live-early (W8j-lce-pycache-repo): commands the run starts with Claude Code's own Bash leave
+  // no Python bytecode cache in the task's folder, as the sandboxes' commands do.
+  return opts.commands ? { ...scrubEnv(kept), ...COMMAND_ENV } : scrubEnv(kept);
 }
 
 /** Extra subprocess variables (the session's proxy settings) with every way to authenticate taken out. */

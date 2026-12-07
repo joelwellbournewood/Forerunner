@@ -175,17 +175,129 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
   // another one taking over is not.
   if (type === "task.started" && p.again === true && typeof p.handedFrom !== "string")
     return "detail";
-  // The critic's line says how a reviewed run ended: for a run that could not do the work it is
-  // the design's one line ('The designer could not …: "…". Trying again.'), and for a retry it
-  // says what came of it. The run's own line is then a detail.
-  // w8-l4-leftovers (L4i-left-58, L4-money-110): a run that went on in the session after its
-  // pause (`continued`) is no retry the critic sent back: its own line carries its spend, which
-  // the critic's line does not (before, the person's lines showed no CHF for it).
-  if (
-    type === "task.finished" &&
-    p.review === true &&
-    (typeof p.couldNot === "string" || (p.again === true && p.continued !== true))
-  )
+  // The critic's line says how a reviewed run that could not do the work ended: the design's one
+  // line ('The designer could not …: "…". Trying again.'), which also shows the run's CHF
+  // (`lineCostUsdMicro`). The run's own line is then a detail.
+  // live-early (W8j-lce-retrylogcost; L4-money-110 back): every other run keeps its own line
+  // with its CHF, a retry the critic sent back included ('The coder tried "X" again (CHF 0.02).'),
+  // so the person's lines add up to the session's spend. Before, a retry's line was a detail and
+  // the critic's line after it showed only the review's figure.
+  if (type === "task.finished" && p.review === true && typeof p.couldNot === "string")
     return "detail";
   return "person";
 }
+
+/**
+ * live-early (W8j-lce-retrylogcost): the CHF a person line shows, in USD micro. A critic's line
+ * that tells a run that could not do the work (`couldNot`; that run's own line is a detail) also
+ * shows the run's spend, which the runner writes as `runCostUsdMicro`. Details shows that run's
+ * figure on the run's own line and the review's on its `critic.review` line, so it shows the
+ * critic's line without either (`detailCostUsdMicro`).
+ */
+export function lineCostUsdMicro(
+  type: string,
+  p: Record<string, unknown>,
+  ownUsdMicro: number,
+): number {
+  const run = p.runCostUsdMicro;
+  return (type === "critic.verdict" ||
+    type === "critic.review_failed" ||
+    type === "critic.review_paused") &&
+    typeof p.couldNot === "string" &&
+    typeof run === "number" &&
+    Number.isFinite(run) &&
+    run > 0
+    ? ownUsdMicro + Math.round(run)
+    : ownUsdMicro;
+}
+
+/** The review a log line names (`reviewId`), if any. */
+export function reviewIdOf(p: unknown): string | null {
+  const id =
+    p && typeof p === "object" && !Array.isArray(p)
+      ? (p as Record<string, unknown>).reviewId
+      : undefined;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * fixup live-early (B2): the CHF a line shows under Details, in USD micro. Every review has its
+ * own line, "Critic review of the work … CHF x." (`critic.review`, a detail), which carries what
+ * the review cost. A line that names the same review (the critic's verdict, the session review's
+ * line) carries that figure too, for the person's lines, where the review's own line is not
+ * shown; under Details it shows only what is beyond the review's own line (`reviewed`, the
+ * session's review costs by review id), so each figure is on one line in each view and both
+ * views add up to the session's spend. Before, the review's CHF showed twice under Details (spent
+ * 155722, Details 256529 on the reviewer's run).
+ */
+export function detailCostUsdMicro(
+  type: string,
+  p: Record<string, unknown>,
+  ownUsdMicro: number,
+  reviewed?: ReadonlyMap<string, number>,
+): number {
+  if (type === "critic.review" || !reviewed) return ownUsdMicro;
+  const id = reviewIdOf(p);
+  const told = id ? reviewed.get(id) : undefined;
+  return told === undefined ? ownUsdMicro : Math.max(0, ownUsdMicro - told);
+}
+
+/**
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the words a log line's text says its own cost in,
+ * when it says it at its end: a run's line ('Finished "X" (CHF 0.02).', 'The coder tried "X"
+ * again (CHF 0.02).') and a review's ("Critic review of the work …, CHF 0.03."). `figure` is the
+ * line's own cost (`costUsdMicro`, the event's cost) as its text words it ("CHF 0.02", from
+ * `chfOf`). The session page shows each line's CHF as its part of the session's spend, the
+ * rounded running total, so the figures add up to the spend at the centimes shown; where that
+ * part reads otherwise than the line's own figure, the page says it in these words' place, so a
+ * line never says two figures. None when the text does not end with the line's own figure.
+ *
+ * fixup3 live-early (R3): a run paused or stopped at a limit says what it spent inside its own
+ * sentence ('"X" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2
+ * things left to do.', '"X" stopped at its budget of CHF 0.04: it spent CHF 0.03, and its next
+ * step would have gone over.', '... after spending CHF 0.04.'), where the budget and the room
+ * kept for its review are figures too. Its quote is that "spent" figure, found by its words (the
+ * last "it spent", "this run spent" or "after spending"; the run's sentence comes after the
+ * task's title), since the sentence was written at the day's rate of the run and need not read
+ * as `figure` does today. Before, only lines that end with their figure had one, so the paused
+ * line said "it spent CHF 0.03" beside its CHF 0.02 in the column (review2 live-early, R3).
+ * `at` is where the quote starts in `text`: the room kept for its review can read the same.
+ */
+export function costQuoteOf(
+  type: string,
+  p: Record<string, unknown>,
+  ownUsdMicro: number,
+  figure: string,
+  text: string,
+): { costQuote: string; costQuoteAt: number } | undefined {
+  const cost = p.costUsdMicro;
+  if (typeof cost !== "number" || cost !== ownUsdMicro || !(cost > 0)) return undefined;
+  if (type === "task.finished" && p.outcome === "paused") {
+    let last: RegExpExecArray | undefined;
+    for (const m of text.matchAll(RUN_SPENT_WORDS)) last = m;
+    const quote = last?.[2];
+    return last && quote
+      ? { costQuote: quote, costQuoteAt: last.index + (last[1]?.length ?? 0) }
+      : undefined;
+  }
+  if (type === "task.finished") {
+    // As the line says it (`moneyWords`): never "CHF 0.00" for a cost above zero.
+    const words = figure === "CHF 0.00" ? "less than CHF 0.01" : figure;
+    return text.endsWith(` (${words}).`)
+      ? { costQuote: words, costQuoteAt: text.length - words.length - 2 }
+      : undefined;
+  }
+  if (type === "critic.review")
+    return text.endsWith(`, ${figure}.`)
+      ? { costQuote: figure, costQuoteAt: text.length - figure.length - 1 }
+      : undefined;
+  return undefined;
+}
+
+/**
+ * The words a paused or stopped run's sentence says its own spend in (`pauseSentence`): "it
+ * spent CHF 0.03", "this run spent CHF 0.03, CHF 0.05 in all," (the first figure is the run's),
+ * "after spending CHF 0.04"; group 2 is the figure, as `moneyWords` words it.
+ */
+const RUN_SPENT_WORDS =
+  /(: it spent |: this run spent |, after spending )((?:less than )?CHF [\d',]+\.\d\d)/g;

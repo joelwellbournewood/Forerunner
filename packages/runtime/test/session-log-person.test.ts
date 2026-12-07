@@ -69,16 +69,34 @@ describe("person-level session log (design §3.7)", () => {
     expect(eventAudience("memory.loaded", {})).toBe("detail");
     expect(eventAudience("task.finished", { outcome: "killed" })).toBe("detail");
     // A retry in the same session is told by what came of it: the same specialist starting
-    // again, and a reviewed run's own line when the critic's line says it, are details.
+    // again is a detail, and so is the line of a reviewed run that could not do the work, which
+    // the critic's line tells with the run's CHF.
     expect(eventAudience("task.started", { again: true })).toBe("detail");
     expect(eventAudience("task.started", { again: true, handedFrom: "designer" })).toBe("person");
     expect(eventAudience("task.finished", { outcome: "done", review: true })).toBe("person");
     expect(eventAudience("task.finished", { outcome: "done", review: true, couldNot: "" })).toBe(
       "detail",
     );
+    // live-early (W8j-lce-retrylogcost): a retry the critic sent back keeps its own line with
+    // its CHF, so the person's lines add up to the session's spend (before: a detail).
     expect(eventAudience("task.finished", { outcome: "done", review: true, again: true })).toBe(
-      "detail",
+      "person",
     );
+    expect(
+      describeEvent(
+        "task.finished",
+        {
+          title: "Build the random quote page",
+          specialist: "coder",
+          outcome: "done",
+          costUsdMicro: 20_000,
+          summary: "Wrote index.html.",
+          review: true,
+          again: true,
+        },
+        0.8,
+      ),
+    ).toBe('The coder tried "Build the random quote page" again (CHF 0.02).');
     // Without the critic after it, the run's line is the only one that says how it ended.
     expect(eventAudience("task.finished", { outcome: "done", couldNot: "x", again: true })).toBe(
       "person",
@@ -143,12 +161,26 @@ describe("person-level session log (design §3.7)", () => {
       expectPlain(lines);
       // The run that could not do the work and the critic sending it back are one line, the
       // design's own (§5 "Log line"); the second start is the same specialist again: a detail.
+      // live-early (W8j-lce-retrylogcost): the second run keeps its own line with its CHF.
       expect(ofTask).toEqual([
         expect.stringMatching(/^The coder started "Style the page in styles\.css"/),
         'The coder could not do "Style the page in styles.css": "The work needs something I do not have here, so I stopped without changing any file". Trying again.',
         "Changed src/x.ts.",
+        expect.stringMatching(
+          /^The coder tried "Style the page in styles\.css" again \(CHF \d+\.\d\d\)\.$/,
+        ),
         'The critic accepted "Style the page in styles.css".',
       ]);
+      // The critic's line that tells the run that could not do the work shows that run's CHF
+      // with the review's (the real-daemon case reads the sum against the session's spend).
+      const firstRun = rows.find((e) => e.type === "task.finished");
+      const told = person.find(
+        (v) => v.type === "critic.verdict" && /Trying again\.$/.test(v.text),
+      );
+      expect(told?.lineCost?.usdMicro).toBe(
+        (told?.cost.usdMicro ?? 0) + (firstRun?.cost_usd_micro ?? 0),
+      );
+      expect(firstRun?.cost_usd_micro ?? 0).toBeGreaterThan(0);
       expect(lines.at(-1)).toMatch(/^Session over: 1 done\. CHF \d+\.\d{2}\.$/);
     } finally {
       await w.close();

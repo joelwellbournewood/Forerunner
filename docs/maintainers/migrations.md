@@ -264,6 +264,22 @@ back after the store is opened again), the conformance suite's "skills-agents, w
 (SQLite and FORERUNNER_TEST_PG), schema.test.ts and migrations.integration.test.ts (the v13 to
 v14 step on Postgres, run against a PostgreSQL 16 cluster on 2026-12-06).
 
+## 0015 merge-merged-at (2026-12-07, live-early fixup 2, W8j-lce-factdates N3)
+
+Adds `merge_record.merged_at` (nullable TEXT on both dialects, as every timestamp) at the end of
+the table: when the task's pull request was merged. `MergeRecordRepo.move` writes it at the move
+to merged (the caller's time: GitHub's `merged_at` where the watcher, a restart's settle or a
+take-out read the pull request; else now, for Forerunner's own merge and a change that reached
+main through another), keeps it through every later write (a record already merged keeps its own;
+one without a day takes the caller's), and clears it when `pin` queues the record again for a
+redo's new pull request. `insert` with state merged takes the caller's value (null when GitHub's
+was not read) or now. The chat's facts and recall dated a merged task by the record's
+`updated_at`, which a take-out asked or closed or a rebuild owed moves. No fill: a record merged
+before 0015 reads NULL and no day is said for it, never a later write's. Neither `version` nor
+`updated_at` moves. Tests: packages/state/test/merge-merged-at.test.ts (the v14 to v15 step on
+SQLite, the repository's writes), schema.test.ts and migrations.integration.test.ts (the forward
+step on Postgres, run against a PostgreSQL 16 cluster on 2026-12-07).
+
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.

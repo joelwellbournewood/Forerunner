@@ -36,6 +36,7 @@ import {
   statusIssueMarker,
   TAKE_OVER_STATUS_SENTENCE,
 } from "../../../packages/runtime/src/loop/status-board-words.ts";
+import { readAtWords } from "../../../packages/runtime/src/skills/find-words.ts";
 import {
   removeHomes,
   ScriptedProvider,
@@ -5574,6 +5575,126 @@ describe("w8i-tests-carried, wave 8: Create a repository in an organization you 
       expect((await client.project(project.id)).repos).toEqual([]);
       expect(host.repo("team/team-board")).toBeNull();
     } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * live-early fixup (W8j-stf-sourcewords, the review's blocking finding 1): GitHub's secondary rate
+ * limit is a 403 (or a 429) with GitHub's own words, often with a Retry-After. The GitHub host
+ * mapped every 403 to `tool_not_allowed`, so the composed daemon's pull request read said "The
+ * saved GitHub token cannot read o/r: give it access to the repository, ..." with Connect GitHub,
+ * though the token could read it and the limit lifts by itself. Here the real GitHub host (built by
+ * the composition from the saved token and the configured API address) reads the stand-in GitHub
+ * through a fetch that answers GitHub's secondary limit for the pull request list while a case
+ * says so; the person reads that GitHub's limit is reached and until when, never that the token
+ * cannot read the repository, and no Connect GitHub.
+ */
+describe("live-early, SK: GitHub's secondary rate limit on the pull request read is a limit, never a refused token (W8j-stf-sourcewords)", () => {
+  let host: FakeGitHost;
+  let work = "";
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-le-secondary-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock: new SystemClock() });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    await host.createRepo({
+      owner: "alice",
+      name: "limits",
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": "# limits\n" },
+    });
+  }, 120_000);
+  afterAll(async () => {
+    await host?.stop();
+    removeHomes([work]);
+  });
+
+  it("a 403 or 429 with GitHub's 'secondary rate limit' says the limit and when it lifts; the same without Retry-After says 'for a few minutes'; a real refusal still names the token", async () => {
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    const SECONDARY =
+      "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.";
+    // What GitHub answers the open pull request list with now (null: the stand-in's own answer).
+    let answer: { status: number; message: string; headers: Record<string, string> } | null = null;
+    let served = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (answer && /\/repos\/alice\/limits\/pulls\?/.test(url)) {
+        served++;
+        return new Response(JSON.stringify({ message: answer.message }), {
+          status: answer.status,
+          headers: { "content-type": "application/json", ...answer.headers },
+        });
+      }
+      return fetch(input, init);
+    };
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        vault,
+        fetchImpl,
+        startServices: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "Europe/Zurich",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      },
+    );
+    try {
+      const project = await client.createProject({
+        name: "Limits",
+        goal: "A page",
+        repos: ["alice/limits"],
+      });
+      expect((await client.projectPullRequests(project.id)).error).toBeNull();
+      // The secondary limit with a Retry-After of an hour (longer than the host waits): the
+      // sentence names when it lifts in the person's zone, from the moment GitHub answered (on
+      // the composition's clock, which the host reads).
+      answer = { status: 403, message: SECONDARY, headers: { "retry-after": "3600" } };
+      const before = rt.clock.now();
+      const limited = await client.projectPullRequests(project.id);
+      const after = rt.clock.now();
+      expect(served).toBe(1);
+      const lines = [before, after].map(
+        (t) =>
+          `GitHub's limit on reads is reached until ${readAtWords(new Date(t + 3600_000).toISOString(), "Europe/Zurich")}, so the pull requests are not listed.`,
+      );
+      expect(lines).toContain(limited.error);
+      expect(limited.errorKind).toBe("unreachable");
+      expect(limited.error).not.toMatch(/token|access|Settings/);
+      // A 429 says the same.
+      answer = { status: 429, message: SECONDARY, headers: { "retry-after": "3600" } };
+      expect((await client.projectPullRequests(project.id)).error).toMatch(
+        /^GitHub's limit on reads is reached until \d+ \w+ \d\d:\d\d, so the pull requests are not listed\.$/,
+      );
+      // Without a Retry-After: GitHub's own "a few minutes".
+      answer = { status: 403, message: SECONDARY, headers: {} };
+      const bare = await client.projectPullRequests(project.id);
+      expect([bare.error, bare.errorKind]).toEqual([
+        "GitHub's limit on reads is reached for a few minutes, so the pull requests are not listed.",
+        "unreachable",
+      ]);
+      // A real refusal (no limit in GitHub's words, no Retry-After) still names the token.
+      answer = { status: 403, message: "Resource not accessible by integration", headers: {} };
+      const refused = await client.projectPullRequests(project.id);
+      expect([refused.error, refused.errorKind]).toEqual([
+        "The saved GitHub token cannot read alice/limits: give it access to the repository, or save another one in Settings.",
+        "refused",
+      ]);
+      answer = null;
+      expect((await client.projectPullRequests(project.id)).error).toBeNull();
+    } finally {
+      answer = null;
       await settleSessions(rt);
       await rt.close();
     }

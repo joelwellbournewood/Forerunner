@@ -2963,7 +2963,8 @@ done task and its PR into the store by hand; C-62).
 d1109-chat-depth: the stand-in hands over with `answer_thoroughly` first on a chat line that
 asks why something keeps failing (failure), to compare (comparison), a plan for (plan), a review
 (review) or what the last two or three sessions did (many_records), then answers "A short
-answer from what I have." after the app's "Not now"/"Not yet"; on the thorough pass (its system
+answer from what I have." after the app's "Not now" (an ask ends the quick pass, so nothing
+follows "Not yet"; live-early W8j-lce-quickask); on the thorough pass (its system
 part has "# Thinking it through") it looks up the last session and the tasks, one per call, and
 answers "Thought it through after N lookups…", or at once after the wrap-up.
 l4-chat-depth (L4-chat-202): `FORERUNNER_BENCH_CHAT_ALONE=1` (`chatAlone`) plays what live
@@ -2984,6 +2985,21 @@ hit that was not opened can be walked and tested (`real-daemon-tasks.test.ts` "l
 L4"). The role prompt is now conversation-agent 1.5.1 (the app's two lines, a bare yes, a lookup
 needs no yes, never name a tool, never ask for a yes in words; asserted word for word in
 `conversation-memory.test.ts`). The bench README lists the variable.
+live-early: `FORERUNNER_BENCH_CHAT_SAYS` (`chatSays`, `chatSaysOf`, `scriptedAnswer`) scripts
+the fast chat model's reply per line, worded as the real model worded it in the live check, so a
+test can assert what the app does with words it did not write. It is plain text (the reply to
+every line) or a JSON object from a piece of the person's line (any case; the first key the line
+holds wins) to a reply or to `{tools, say, again, after}`: `tools` are called first, one per
+model call (`[{name, input}]`, for example `project_create` on a repository another project
+uses); `say` is the text answer, and the answer after `answer_thoroughly`; after the app's absence
+nudge the stand-in looks it up with `recall` and answers from the strong hit with its date, or
+says `say` again when `again` is true; after any other nudge it says `after` (or `say` again).
+Every scripted reply starts "[stand-in model] ", so an assertion on the person's words can tell
+the app's line from the script's. `FORERUNNER_BENCH_THOROUGH_SAYS` (`thoroughSays`) is a sentence
+the thorough pass's answer ends with until the app nudges it (the live Sonnet ended "I haven't
+checked the files."); after the absence nudge the stand-in looks it up with `recall` and answers
+without it. Both are read only on `--provider bench`. Tests: `apps/ui/test/real-daemon-chat-truth.test.ts`
+(its `open(env, {tablePrices})` composes a real daemon over the seeded recall home with these set).
 `FORERUNNER_BENCH_CHAT_HOLD_MS` (`chatHoldMs`) holds every chat reply that long after its input
 was billed, abortable, so a chat answer can be stopped, reloaded and answered now.
 `FORERUNNER_BENCH_DELAY_MS` waits before each reply but the critic's; `criticDelayMs`
@@ -4265,3 +4281,25 @@ Siblings searched (AGENTS.md, "Fixes: failing test, fix, then the siblings"; val
 - The dead-daemon Stop case still depends on the ready tasks the earlier cases of its describe
   leave, which make its last Start's eight runs. A daemon per case, as W8h-flake-win gave U-043's
   describe, would end that.
+
+## A command's caches beside the work (live-early, 2026-12-06)
+
+`FORERUNNER_BENCH_CACHES=<titles>` (`testenv/src/bench/role-player.ts`, comma-separated title
+parts, like the other title knobs): the stand-in coder's matching task writes
+`tests/__pycache__/test_<slug>.cpython-313.pyc` and `.pytest_cache/v/cache/nodeids` beside its
+own files, as a live coder's pytest run did (W8j-lce-pycache-repo). With the fix the task's
+branch holds only its work and the critic's "Changed files" lists only it
+(`apps/ui/test/real-daemon-command-leftovers.test.ts`); before, both caches reached the branch.
+A checker task never writes them.
+
+## GitHub's secondary limit on one request (live-early fixup 2, 2026-12-07)
+
+`FakeGitHost.secondaryLimit = { status: 403 | 429, retryAfterSec?, method?, path?: RegExp,
+times? }` (`testenv/src/githost/fake-git-host.ts`) makes the stand-in GitHub answer the matching
+API requests (all, or `times` of them) with GitHub's secondary-limit body
+(`SECONDARY_LIMIT_MESSAGE`) and the `Retry-After` given, as GitHub does; `null` ends it. The
+fault is in the stand-in, so the daemon's own GitHub host maps it. Used by
+`apps/ui/test/real-daemon-github-limit.test.ts` (Close, take-over Try again, Merge, Open this
+version, Take this work out, through the UI client) and
+`packages/runtime/test/github-limit-readers.test.ts` (every other reader, table-driven, plus the
+merge record, session log line, task words and session result).

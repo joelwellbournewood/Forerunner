@@ -22,14 +22,17 @@ import {
   GITHUB_WAIT_DETAIL,
   GITHUB_WAIT_LABEL,
   GITHUB_WAIT_REASON,
+  keptForPullRequest,
   PR_KEPT_GONE_DETAIL,
   PR_KEPT_GONE_LABEL,
   PR_KEPT_GONE_REASON,
+  PR_LIMIT_LABEL,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
-  PR_WAITS_REASON,
   PR_WAITS_THERE_DETAIL,
   PR_WAITS_THERE_LABEL,
+  prLimitDetail,
+  prLimitThereDetail,
 } from "../session/github-wait.ts";
 import {
   outerLimitPausedWords,
@@ -120,8 +123,14 @@ export interface TaskDisplayContext {
   >;
   /** Whether the Docker sandbox is ready; null when it was not checked yet. */
   sandboxReady: boolean | null;
-  /** The latest run of each task: when it began and who runs it. */
-  runs: ReadonlyMap<string, Pick<RunRow, "created_at" | "specialist">>;
+  /**
+   * The latest run of each task: when it began, who runs it and whether it still runs (the
+   * executor writes its row with `outcome` "running"; a run that ended has its result).
+   */
+  runs: ReadonlyMap<
+    string,
+    Pick<RunRow, "created_at" | "specialist"> & Partial<Pick<RunRow, "outcome">>
+  >;
   /** Agents' names by id: a running task names its agent, never an id. */
   agentNames: ReadonlyMap<string, string>;
   /**
@@ -148,6 +157,8 @@ export interface TaskDisplayContext {
           // TM-4: a merge that waits for the task folder's changes (`owedMergeWait`).
           | "rebuild_owed_for"
           | "last_outcome"
+          // live-early fixup 2 (W8j-lce-factdates, N3): when it was merged (a merge's day).
+          | "merged_at"
         >
       >
   >;
@@ -724,7 +735,17 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // answers and takes its pull request (a rework's too: its open pull request lacks it).
       // fixup-w8g-start-tail (review blocking 1): kept by the person's other computer, whose
       // Start opens it; this one's cannot, so the row never says "kept on this computer".
-      if (task.reason === PR_WAITS_REASON)
+      // live-early fixup 3 (W8j-stf-sourcewords): GitHub's rate limit refused its pull request:
+      // the row says the limit and when it lifts (the reason's words), never "once GitHub
+      // answers".
+      const kept = keptForPullRequest(task.reason);
+      if (kept?.lifts)
+        return ctx.keptThere?.has(task.id)
+          ? display("done", PR_WAITS_THERE_LABEL, "good", {
+              detail: prLimitThereDetail(kept.lifts),
+            })
+          : display("done", PR_LIMIT_LABEL, "good", { detail: prLimitDetail(kept.lifts) });
+      if (kept)
         return ctx.keptThere?.has(task.id)
           ? display("done", PR_WAITS_THERE_LABEL, "good", { detail: PR_WAITS_THERE_DETAIL })
           : display("done", PR_WAITS_LABEL, "good", { detail: PR_WAITS_DETAIL });
@@ -746,9 +767,14 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
           return mergedDisplay(merge);
         case "waiting_checks":
           // W15-68: a merge that waits because GitHub did not answer says so, not checks.
-          return merge.last_outcome === HOST_UNREACHABLE
-            ? display("done", "Accepted · merges once GitHub answers", "good", { detail })
-            : display("done", "Accepted · merges when its checks pass", "good");
+          if (merge.last_outcome === HOST_UNREACHABLE)
+            return display("done", "Accepted · merges once GitHub answers", "good", { detail });
+          // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit held the merge.
+          if (merge.last_outcome === "rate_limited")
+            return display("done", "Accepted · merges once GitHub's limit lifts", "good", {
+              detail,
+            });
+          return display("done", "Accepted · merges when its checks pass", "good");
         case "merging":
           return display("done", "Accepted · merging", "good");
         case "queued": {
@@ -847,7 +873,13 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       const agentName = task.claimed_by ? (ctx.agentNames.get(task.claimed_by) ?? null) : null;
       return display("running", "Running", "info", {
         agentName,
-        since: run?.created_at ?? task.updated_at,
+        // fixup2 live-early (W8j-lce-factdates sweep): the minutes on the row ("Running · Alice,
+        // 12 min") count from the run in flight. Before, a task claimed before its run's row
+        // was written counted from the task row's `updated_at` (every claim renewal, cost
+        // booking or edit reset it to "just now"), and one whose latest run had ended (an
+        // earlier failed try, the critic's review before a send-back) from that old run.
+        // Without a run in flight it says no time, never a wrong one.
+        since: run?.outcome === "running" ? run.created_at : null,
         ...(run?.specialist ? { detail: `The ${run.specialist} is working on it.` } : {}),
         cancelWork: cancelWorkOf(task, ctx, { running: true }),
       });

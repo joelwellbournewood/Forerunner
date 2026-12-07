@@ -11,16 +11,8 @@ import { type StreamMode, subscribeSessionEvents } from "../api/sse.ts";
 import { ExternalLink } from "../components/ExternalLink.tsx";
 import { ReadAloud } from "../components/ReadAloud.tsx";
 import { EventText } from "../components/RichText.tsx";
-import {
-  Badge,
-  Button,
-  ErrorBanner,
-  Loading,
-  Money,
-  SpendBar,
-  statusTone,
-} from "../components/ui.tsx";
-import { formatMoney } from "../lib/money.ts";
+import { Badge, Button, ErrorBanner, Loading, SpendBar, statusTone } from "../components/ui.tsx";
+import { formatChf, formatMoney, type MoneyLike } from "../lib/money.ts";
 import { currentFromLog, ENDED_SESSION } from "../lib/session-steps.ts";
 import { formatTime } from "../lib/time.ts";
 import { useClient, useStreamOptions, useUiState } from "../store/context.tsx";
@@ -101,6 +93,121 @@ export interface SessionPullRequest {
   url: string;
   number: number | null;
   branch: string | null;
+}
+
+/**
+ * live-early (W8j-lce-retrylogcost): the CHF figure a log line shows. The person's lines show the
+ * daemon's `lineCost` where it has one (a critic's line that tells a run that could not do the
+ * work shows that run's spend too, its own line being a detail), so they add up to the session's
+ * spend. Details shows the daemon's `detailCost` where it has one: the review's CHF is on its own
+ * "Critic review" line there, so the critic's verdict line shows none of it (fixup live-early,
+ * B2), and Details adds up to the session's spend as well.
+ */
+export function shownCost(e: EventView, details: boolean): EventView["cost"] {
+  return details ? (e.detailCost ?? e.cost) : (e.lineCost ?? e.cost);
+}
+
+/** A line's CHF as the session page shows it, and its text saying the same figure. */
+export interface ShownFigure {
+  /** "CHF 0.02", or "less than CHF 0.01" for a line that moves the spend by less than a centime. */
+  words: string;
+  text: string;
+}
+
+/**
+ * fixup2 live-early (N5, W8j-lce-retrylogcost): the CHF figure each line of `lines` (the lines the
+ * page shows, in order, Details on or off) shows, and its text, so the figures the person reads
+ * add up, at the centimes shown, to the session's spend the page shows (`spent`). Each line's own
+ * figure rounded alone did not: three runs of CHF 0.015 each read CHF 0.02 three times, CHF 0.06,
+ * against the session's CHF 0.05 (spent 45000 µCHF). Each line shows instead how far it moves the
+ * running total, rounded to the centime: the total in USD (each line's figure, `shownCost`) at
+ * the session's own rate (its spend's CHF over its USD, the rate the daemon books its lines at),
+ * so the last line ends on the spend exactly. A line is within a centime of its own figure; one
+ * that moves the rounded total by nothing reads "less than CHF 0.01". A line whose text says its
+ * own figure (`costQuote`) says this one in its place. Lines without a cost show none.
+ */
+export function shownFigures(
+  lines: readonly EventView[],
+  details: boolean,
+  spent?: MoneyLike | null,
+): Map<string, ShownFigure> {
+  const out = new Map<string, ShownFigure>();
+  const rate = spent && spent.usdMicro > 0 && spent.chfMicro > 0 ? spent : null;
+  let usd = 0;
+  let chf = 0;
+  let centimes = 0;
+  for (const e of lines) {
+    const own = shownCost(e, details);
+    usd += own.usdMicro;
+    chf += own.chfMicro;
+    if (!(own.chfMicro > 0)) continue;
+    const total = rate
+      ? usd === rate.usdMicro
+        ? rate.chfMicro
+        : Math.round((usd * rate.chfMicro) / rate.usdMicro)
+      : chf;
+    const now = Math.max(centimes, Math.round(total / 10_000));
+    const words = now > centimes ? formatChf((now - centimes) * 10_000) : "less than CHF 0.01";
+    centimes = now;
+    const quote = e.costQuote;
+    // fixup3 live-early (R3): where the daemon says the quote starts (a paused run's "it spent"
+    // figure, before the room kept for its review, which can read the same).
+    const at =
+      quote && own.usdMicro === e.cost.usdMicro
+        ? typeof e.costQuoteAt === "number" && e.text.startsWith(quote, e.costQuoteAt)
+          ? e.costQuoteAt
+          : e.text.lastIndexOf(quote)
+        : -1;
+    out.set(e.id, {
+      words,
+      text:
+        at >= 0 && quote
+          ? `${e.text.slice(0, at)}${words}${e.text.slice(at + quote.length)}`
+          : e.text,
+    });
+  }
+  return out;
+}
+
+/**
+ * fixup3 live-early (R3): the CHF "Tasks in this session" shows for each task, so the page says
+ * one figure for what a task spent: the figures beside the task's lines in the log as the person
+ * reads it (`personFigures`, Details off), added up, where those lines hold all the task spent in
+ * the session (`spent`, the daemon's ledger figure for the task in this session). Each task's
+ * own spend rounded alone did not: a paused run of CHF 0.0252 read CHF 0.03 there beside its
+ * line's "it spent CHF 0.02" (its part of the session's CHF 0.07), and the tasks added up to
+ * CHF 0.08. Where the lines hold less (a run still in flight, a log read only in part), the
+ * daemon's figure (`spentWords`) stays.
+ */
+export function taskFigures(
+  lines: readonly EventView[],
+  personFigures: ReadonlyMap<string, ShownFigure>,
+  tasks: readonly { id: string; spent: MoneyLike; spentWords: string }[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const t of tasks) {
+    let usd = 0;
+    let centimes = 0;
+    let any = false;
+    for (const e of lines) {
+      const f = personFigures.get(e.id);
+      const p = (e.payload ?? {}) as Record<string, unknown>;
+      if (!f || p.taskId !== t.id) continue;
+      any = true;
+      usd += shownCost(e, false).usdMicro;
+      const m = /^CHF (\d+)\.(\d\d)$/.exec(f.words);
+      if (m) centimes += Number(m[1]) * 100 + Number(m[2]);
+    }
+    out.set(
+      t.id,
+      any && usd === t.spent.usdMicro && t.spent.usdMicro > 0
+        ? centimes > 0
+          ? formatChf(centimes * 10_000)
+          : "less than CHF 0.01"
+        : t.spentWords,
+    );
+  }
+  return out;
 }
 
 /**
@@ -348,6 +455,19 @@ export function SessionPage() {
     () => (details ? shown.filter((e) => filters.has(e.level)) : shown),
     [shown, filters, details],
   );
+  // fixup2 live-early (N5): each line's CHF as its part of the session's spend, over every line
+  // of this view (a level filter hides lines, never moves a figure), so the figures add up.
+  const shownSpent = session?.spent ?? null;
+  const figures = useMemo(
+    () => shownFigures(shown, details, shownSpent),
+    [shown, details, shownSpent],
+  );
+  // fixup3 live-early (R3): "Tasks in this session" says the figures of each task's lines as the
+  // person reads them (Details off), whichever view the log is in (`taskFigures`).
+  const taskWords = useMemo(() => {
+    const person = events.filter((e) => e.audience === "person");
+    return taskFigures(person, shownFigures(person, false, shownSpent), tasks?.tasks ?? []);
+  }, [events, shownSpent, tasks]);
   const counts = useMemo(() => {
     const c: Record<Level, number> = { info: 0, warning: 0, escalation: 0, error: 0 };
     for (const e of shown) c[e.level] += 1;
@@ -635,7 +755,7 @@ export function SessionPage() {
                   ) : null}
                   {t.spentWords ? (
                     <span className="ml-auto text-neutral-500" data-testid="session-task-spent">
-                      {t.spentWords}
+                      {taskWords.get(t.id) ?? t.spentWords}
                     </span>
                   ) : null}
                 </li>
@@ -770,9 +890,13 @@ export function SessionPage() {
                     }`}
                   />
                 ) : null}
-                <EventText type={e.type} text={e.text} className="font-sans text-sm" />
-                {e.cost.chfMicro > 0 ? (
-                  <Money value={e.cost} className="ml-auto text-neutral-500" />
+                <EventText
+                  type={e.type}
+                  text={figures.get(e.id)?.text ?? e.text}
+                  className="font-sans text-sm"
+                />
+                {figures.has(e.id) ? (
+                  <span className="ml-auto text-neutral-500">{figures.get(e.id)?.words}</span>
                 ) : null}
               </div>
               {e.changeId ? <ChangeUndo line={e} /> : null}

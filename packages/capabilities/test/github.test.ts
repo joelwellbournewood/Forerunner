@@ -1,8 +1,9 @@
 import { createServer, type Server } from "node:http";
-import { ForerunnerError, SimulatedClock } from "@forerunner/platform";
+import { ForerunnerError, SimulatedClock, SystemClock } from "@forerunner/platform";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GitHubHost } from "../src/githost/github.ts";
 import { MemoryGitHost } from "../src/githost/memory.ts";
+import { issueRefusalOf } from "../src/githost/types.ts";
 
 interface Seen {
   method: string;
@@ -21,6 +22,7 @@ function stub(): Promise<{
 }> {
   const seen: Seen[] = [];
   const rateLimitOnce = { on: false };
+  const secondaryOnce = { n: 0 };
   const other = { url: "" };
   return new Promise((resolve) => {
     const server = createServer((req, res) => {
@@ -132,6 +134,83 @@ function stub(): Promise<{
         if (u === "/user/repos?per_page=100&affiliation=owner,collaborator,organization_member")
           return json(200, [repoJson("alice", "mine"), repoJson("acme", "alpha")]);
         if (u === "/flaky") return json(500, { message: "boom" });
+        // GitHub's secondary rate limit: a 403 with its own words, with or without Retry-After.
+        if (u === "/repos/o/secondary")
+          return json(
+            403,
+            {
+              message:
+                "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+            },
+            { "retry-after": "120" },
+          );
+        if (u === "/repos/o/secondary-bare")
+          return json(403, {
+            message:
+              "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+          });
+        // live-early fixup: GitHub may send the secondary limit as a 429, and its older words.
+        if (u === "/repos/o/secondary-429")
+          return json(
+            429,
+            { message: "You have exceeded a secondary rate limit." },
+            { "retry-after": "600" },
+          );
+        if (u === "/repos/o/abuse")
+          return json(403, {
+            message:
+              "You have triggered an abuse detection mechanism. Please wait a few minutes before you try again.",
+          });
+        // A short Retry-After the first time, then the answer: the host waits it out, once.
+        if (u === "/repos/o/secondary-once") {
+          secondaryOnce.n++;
+          if (secondaryOnce.n === 1)
+            return json(
+              403,
+              { message: "You have exceeded a secondary rate limit." },
+              { "retry-after": "1" },
+            );
+          return json(200, {
+            name: "secondary-once",
+            full_name: "o/secondary-once",
+            owner: { login: "o" },
+            default_branch: "main",
+            private: true,
+            html_url: "http://x/o/secondary-once",
+            clone_url: "http://x/o/secondary-once.git",
+            permissions: { pull: true, push: true, admin: false },
+          });
+        }
+        // live-early fixup 2 (W8j-stf-sourcewords): the secondary limit on a change (an issue
+        // write), GitHub's primary limit as a 429 with no requests left (its docs: a 403 or a
+        // 429), and GraphQL's RATE_LIMITED in a 200 body.
+        if (u === "/repos/o/secondary/issues")
+          return json(
+            403,
+            {
+              message:
+                "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+            },
+            { "retry-after": "600" },
+          );
+        if (u === "/repos/o/primary-429")
+          return json(
+            429,
+            { message: "API rate limit exceeded for user ID 1." },
+            {
+              "x-ratelimit-remaining": "0",
+              "x-ratelimit-reset": String(Date.parse("2026-03-05T14:05:00.000Z") / 1000),
+            },
+          );
+        if (u === "/graphql")
+          return json(
+            200,
+            { errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] },
+            { "retry-after": "600" },
+          );
+        // A refusal that is no limit stays a refusal.
+        if (u === "/repos/o/forbidden")
+          return json(403, { message: "Resource not accessible by integration" });
         json(404, { message: `unhandled ${u}` });
       });
     });
@@ -282,6 +361,103 @@ describe("GitHubHost", () => {
     ).rejects.toMatchObject({ code: "not_found" });
     expect(() => new GitHubHost({ token: "" })).toThrow(/needs a token/);
   });
+
+  // live-early (W8j-stf-sourcewords): a refusal that says when to ask again carries when, so the
+  // skills panel can say when GitHub's limit lifts; one without Retry-After carries no time.
+  // live-early fixup (the review's blocking finding 1): GitHub's secondary rate limit is a rate
+  // limit (`provider_rate_limit`, retryable, `resetAt` from its Retry-After) as the primary limit
+  // is, never `tool_not_allowed`: every reader of that code told the person the token had no
+  // access (the pull request list: "The saved GitHub token cannot read o/r", with Connect
+  // GitHub), the status issue writer stopped trying ("no_permission"), and a role read failed
+  // closed as "none". Before the fix the code was `tool_not_allowed` here.
+  it("a 403 for GitHub's secondary rate limit is a rate limit that keeps GitHub's words and says when it lifts from its Retry-After", async () => {
+    const clock = new SimulatedClock("2026-03-05T13:05:00.000Z");
+    // A Retry-After longer than the host waits: it gives up at once and says when.
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock, maxRateLimitWaitSec: 60 });
+    const refused = await gh.getRepo({ owner: "o", name: "secondary" }).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(ForerunnerError);
+    expect(refused).toMatchObject({
+      code: "provider_rate_limit",
+      retryable: true,
+      message:
+        "GET /repos/o/secondary -> 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.",
+      details: { status: 403, path: "/repos/o/secondary", resetAt: "2026-03-05T13:07:00.000Z" },
+    });
+    expect(issueRefusalOf(refused)).toBe("rate_limited");
+    const bare = await gh.getRepo({ owner: "o", name: "secondary-bare" }).catch((e: unknown) => e);
+    expect(bare).toMatchObject({ code: "provider_rate_limit", retryable: true });
+    // live-early fixup 2: the limit says it is GitHub's and that the refused request was a read.
+    expect((bare as ForerunnerError).details).toEqual({
+      status: 403,
+      path: "/repos/o/secondary-bare",
+      github: true,
+      use: "reads",
+    });
+    // GitHub's 429 and its older words for the same limit.
+    const many = await gh.getRepo({ owner: "o", name: "secondary-429" }).catch((e: unknown) => e);
+    expect(many).toMatchObject({
+      code: "provider_rate_limit",
+      details: { status: 429, resetAt: "2026-03-05T13:15:00.000Z" },
+    });
+    const abuse = await gh.getRepo({ owner: "o", name: "abuse" }).catch((e: unknown) => e);
+    expect(abuse).toMatchObject({ code: "provider_rate_limit", details: { status: 403 } });
+    // A 403 that is no limit stays a refusal.
+    const forbidden = await gh.getRepo({ owner: "o", name: "forbidden" }).catch((e: unknown) => e);
+    expect(forbidden).toMatchObject({ code: "tool_not_allowed", details: { status: 403 } });
+    expect(issueRefusalOf(forbidden)).toBe("no_permission");
+  });
+
+  // live-early fixup 2 (W8j-stf-sourcewords): every reader says whether GitHub limited a read or
+  // a change, and when it lifts. Before: no limit said which it was (so a refused close, merge or
+  // status issue write read as "GitHub's limit on reads"), GitHub's primary limit as a 429 carried
+  // no time it lifts (it read as the secondary limit), and GraphQL's limit carried none either.
+  it("a limit says whether GitHub refused a read or a change, and a 429 with no requests left or GraphQL's RATE_LIMITED says when it lifts", async () => {
+    const clock = new SimulatedClock("2026-03-05T13:05:00.000Z");
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock, maxRateLimitWaitSec: 60 });
+    const read = await gh.getRepo({ owner: "o", name: "secondary" }).catch((e: unknown) => e);
+    expect(read).toMatchObject({
+      code: "provider_rate_limit",
+      details: { github: true, use: "reads", resetAt: "2026-03-05T13:07:00.000Z" },
+    });
+    const write = await gh
+      .createIssue({ owner: "o", name: "secondary" }, { title: "Status", body: "b" })
+      .catch((e: unknown) => e);
+    expect(write).toMatchObject({
+      code: "provider_rate_limit",
+      retryable: true,
+      details: {
+        status: 403,
+        github: true,
+        use: "changes",
+        resetAt: "2026-03-05T13:15:00.000Z",
+      },
+    });
+    const primary = await gh.getRepo({ owner: "o", name: "primary-429" }).catch((e: unknown) => e);
+    expect(primary).toMatchObject({
+      code: "provider_rate_limit",
+      message: "GitHub API rate limit exceeded",
+      details: {
+        status: 429,
+        github: true,
+        use: "reads",
+        resetAt: "2026-03-05T14:05:00.000Z",
+      },
+    });
+    const graphql = await gh
+      .graphql("mutation AddItem { addProjectV2ItemById { item { id } } }", {})
+      .catch((e: unknown) => e);
+    expect(graphql).toMatchObject({
+      code: "provider_rate_limit",
+      details: { github: true, use: "changes", resetAt: "2026-03-05T13:15:00.000Z" },
+    });
+  });
+
+  it("a short Retry-After on GitHub's secondary limit is waited out once, as the primary limit's reset is", async () => {
+    const gh = new GitHubHost({ token: "tok", baseUrl: s.url, clock: new SystemClock() });
+    const before = s.seen.filter((x) => x.url === "/repos/o/secondary-once").length;
+    expect((await gh.getRepo({ owner: "o", name: "secondary-once" })).name).toBe("secondary-once");
+    expect(s.seen.filter((x) => x.url === "/repos/o/secondary-once").length - before).toBe(2);
+  }, 15_000);
 });
 
 describe("MemoryGitHost merge", () => {

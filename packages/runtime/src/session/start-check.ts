@@ -10,7 +10,7 @@ import {
   withinTaskBudget,
 } from "../estimates/model.ts";
 import { continuableTasks } from "./budget-card.ts";
-import { PR_WAITS_REASON } from "./github-wait.ts";
+import { keptForPullRequest } from "./github-wait.ts";
 import { cutFollowers, followersOf } from "./promise.ts";
 import { reviewWaitsFor } from "./review-pending.ts";
 import {
@@ -154,7 +154,7 @@ export interface StartCheck {
    * opened by a Start there; before, this computer's dialog promised it too, its Start was not
    * refused, and every Start here ended "Nothing could run".
    */
-  pullRequestsWaiting?: { taskId: string; title: string }[];
+  pullRequestsWaiting?: { taskId: string; title: string; lifts?: string }[];
 }
 
 /** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
@@ -514,11 +514,17 @@ export async function startCheck(
   }
   // W8g-ghw-B3: accepted work whose pull request waits for GitHub; a Start opens it at no cost.
   // fixup-w8g-start-tail: only where its kept work is, so this computer's Start can open it.
-  const pullRequestsWaiting: { taskId: string; title: string }[] = [];
+  const pullRequestsWaiting: { taskId: string; title: string; lifts?: string }[] = [];
   for (const t of await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })) {
-    if (t.reason !== PR_WAITS_REASON) continue;
+    const kept = keptForPullRequest(t.reason);
+    if (!kept) continue;
     if (deps.opensHere && !(await deps.opensHere(t).catch(() => false))) continue;
-    pullRequestsWaiting.push({ taskId: t.id, title: t.title });
+    // live-early fixup 3: when GitHub's limit holds it, the phrase of when that lifts.
+    pullRequestsWaiting.push({
+      taskId: t.id,
+      title: t.title,
+      ...(kept.lifts ? { lifts: kept.lifts } : {}),
+    });
   }
   return {
     projectId,

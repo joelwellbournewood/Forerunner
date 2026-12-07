@@ -15,6 +15,7 @@ import {
   GIST_MAX,
   listEndWords,
   planningGist,
+  prsWaitingNow,
   recordOfOutcome,
   resultTextNow,
   type SessionRecord,
@@ -25,6 +26,7 @@ import {
 } from "../src/daemon/session-list.ts";
 import { withoutReadyClause } from "../src/daemon/views.ts";
 import type { ChatMessage, ModelRequest } from "../src/provider/types.ts";
+import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "../src/session/github-wait.ts";
 import {
   type LastSessionOutcome,
   RESULT_LINE_BUILDERS,
@@ -731,5 +733,55 @@ describe("w8-l4-leftovers, wave 8: a Sessions row says a review that waits as it
     ).toBe(
       '"Write the pond notes" and "Write the newt notes" are done; their reviews wait for room.',
     );
+  });
+});
+
+/**
+ * live-early fixup 5, the sweep (W8j-stf-sourcewords): a Start that only met GitHub left pull
+ * requests waiting (`prsWaiting`); once a task's kept work is gone from this computer (its row's
+ * reason `PR_KEPT_GONE_REASON`), the Sessions row no longer says its pull request waits. Before,
+ * the row kept saying "...: their pull requests wait for GitHub's limit to lift." for work that
+ * was gone. The real-daemon case is 'live-early fixup 5: one GitHub limit holds four kept pull
+ * requests' in apps/ui/test/real-daemon-github-limit.test.ts.
+ */
+describe("live-early fixup 5: a Sessions row never says a gone task's pull request waits (W8j-stf-sourcewords)", () => {
+  const limit = "GitHub's limit on changes lifts at 12:51";
+  const kept = (title: string) => ({ ...task(title), limit });
+  it("the gist names the ones that still wait; when none does, it says their kept work is gone", () => {
+    expect(plain(sessionGist(record({ prsGone: [task("Write the pond notes")] })))).toBe(
+      '"Write the pond notes": its kept work is gone.',
+    );
+    expect(
+      plain(
+        sessionGist(
+          record({ prsGone: [task("Write the pond notes"), task("Write the newt notes")] }),
+        ),
+      ),
+    ).toBe('"Write the pond notes" and "Write the newt notes": their kept work is gone.');
+    expect(
+      plain(
+        sessionGist(
+          record({
+            prsWaiting: [kept("Write the newt notes")],
+            prsGone: [task("Write the pond notes")],
+          }),
+        ),
+      ),
+    ).toBe(`"Write the newt notes": its pull request waits for GitHub's limit to lift.`);
+  });
+  it("prsWaitingNow reads each waiting task now: gone ones move to prsGone, the rest stay as recorded", async () => {
+    const reasons = new Map<string, string>([
+      ["write-the-pond-notes", PR_KEPT_GONE_REASON],
+      ["write-the-newt-notes", PR_WAITS_REASON],
+    ]);
+    const store = {
+      task: { get: async (id: string) => (reasons.has(id) ? { reason: reasons.get(id) } : null) },
+    } as never;
+    const waiting = [kept("Write the pond notes"), kept("Write the newt notes"), kept("No row")];
+    const now = await prsWaitingNow(store, record({ prsWaiting: waiting }));
+    expect(now.prsGone).toEqual([task("Write the pond notes")]);
+    expect(now.prsWaiting).toEqual([kept("Write the newt notes"), kept("No row")]);
+    const untouched = record({ prsWaiting: [kept("Write the newt notes")] });
+    expect(await prsWaitingNow(store, untouched)).toBe(untouched);
   });
 });

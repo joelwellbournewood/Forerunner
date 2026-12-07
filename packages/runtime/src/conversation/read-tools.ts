@@ -4,6 +4,7 @@ import { join, relative, toPosix } from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { z } from "zod";
 import type { ToolResult, ToolSpec } from "../agent/tools.ts";
+import { githubLimitWords } from "../github-limit-words.ts";
 import {
   cancelledPullRequests,
   donePullRequests,
@@ -75,9 +76,21 @@ async function hostPullRequestLines(deps: ReadToolDeps, project: ProjectRow): Pr
   // L3-github-10: a cancelled task's pull request, which a cancel leaves open on GitHub.
   const dropped = await cancelledPullRequests(deps.store, project.id);
   if (!prs.length && !dropped.length) return [];
-  const open = await deps.openPullRequests(project.id).catch(() => null);
-  if (open === null)
-    return ["Whether its pull requests are merged is not known: GitHub did not answer."];
+  let thrown: unknown = null;
+  const open = await deps.openPullRequests(project.id).catch((e: unknown) => {
+    thrown = e;
+    return null;
+  });
+  if (open === null) {
+    // live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit is said as its limit and
+    // when it lifts (the person's zone), never as GitHub not answering.
+    const limit = githubLimitWords(thrown, deps.recall?.timeZone, "reads");
+    return [
+      limit
+        ? `Whether its pull requests are merged is not known: ${limit}.`
+        : "Whether its pull requests are merged is not known: GitHub did not answer.",
+    ];
+  }
   const waiting = prs.filter((p) => open.includes(p.url));
   const gone = prs.filter((p) => !open.includes(p.url));
   const leftOpen = dropped.filter((p) => open.includes(p.url));
@@ -276,6 +289,8 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
           heading: `# Tasks of ${project.name}`,
           // fixup-w8g-start-tail: as this computer's Tasks list says it.
           here: hereOf(deps),
+          // live-early (W8j-lce-factdates): the days it names in the person's zone.
+          ...(rd ? { timezone: rd.timeZone } : {}),
         }),
         "tasks",
       );
@@ -328,7 +343,13 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       if (typeof project === "string") return err(project);
       await deps.keptWorkSweep?.(project.id).catch(() => undefined);
       // l4-chat-answers (L4-chat-103): the result as it holds now (after Cancel, no promise).
-      const last = await lastSessionNow(deps.store, project, undefined, hereOf(deps));
+      const here = hereOf(deps);
+      const last = await lastSessionNow(
+        deps.store,
+        project,
+        undefined,
+        here && rd ? { ...here, timezone: rd.timeZone } : here,
+      );
       return ok(last || `${project.name} has had no session yet.`, "session");
     },
   };

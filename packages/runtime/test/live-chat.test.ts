@@ -273,7 +273,7 @@ describe("what you say during a live session (design §3.9)", () => {
     const sent = String(w.provider.calls[0]?.request.messages.at(-1)?.content);
     expect(sent).toContain("# Working now");
     expect(sent).toContain('"First task"');
-    expect(sent).toContain('- "Second task": Ready');
+    expect(sent).toContain('- "Second task": status: ready');
     // The reply is the answer alone: before, it promised "Your agent sees this at its next step
     // boundary" while the line went to whatever task came next as data (ADR 0078).
     expect(r.reply).toBe("The coder is on the first task.");

@@ -1,5 +1,6 @@
 import { errorMessage, ForerunnerError, log, redact } from "@forerunner/platform";
 import type { ProjectRow } from "@forerunner/state";
+import { githubLimitSentence } from "../github-limit-words.ts";
 import { docsPullRequestNamesProject } from "../loop/docs.ts";
 import type { DocsScaffoldOutcome } from "../loop/ports.ts";
 import type { RepositoryOverview } from "../sources/repository-use.ts";
@@ -49,7 +50,14 @@ export interface TakeOverRetryDeps {
    * Request`: the drafted doc set and the dated decision record), never the template scaffold;
    * null when the project has no such plan. Absent: the scaffold, as before.
    */
-  retryIntake?(project: ProjectRow): Promise<{ prUrl?: string | null; error?: string } | null>;
+  retryIntake?(
+    project: ProjectRow,
+  ): Promise<{ prUrl?: string | null; error?: string; cause?: unknown } | null>;
+  /**
+   * live-early fixup 2 (W8j-stf-sourcewords): the person's time zone now, for the time GitHub's
+   * rate limit lifts.
+   */
+  timeZone?(): Promise<string | undefined>;
 }
 
 const running = new Set<string>();
@@ -71,6 +79,19 @@ export function retryFailureOf(e: unknown): TakeOverRetryFailure {
   return "refused";
 }
 
+/**
+ * live-early fixup 2 (W8j-stf-sourcewords): GitHub's rate limit refused the docs pull request:
+ * said as GitHub's limit and when it lifts, in the person's zone. Before, a limit (a retryable
+ * error) read "GitHub did not answer. Try again in a moment.". Null: no rate limit of GitHub's.
+ */
+export function retryLimitedSentence(e: unknown, timeZone?: string): string | null {
+  const words = githubLimitSentence(e, "the docs pull request still could not be opened", {
+    ...(timeZone ? { timeZone } : {}),
+    use: "changes",
+  });
+  return words;
+}
+
 /** L4i-left-6: why a scaffold run that opened nothing stopped, from its outcome. */
 function outcomeFailure(out: DocsScaffoldOutcome): TakeOverRetryFailure {
   if (out.stopped === "pull_request_open") return "blocked";
@@ -87,6 +108,7 @@ export async function retryTakeOverDocs(
     sentence,
     prUrl: null,
   });
+  const zone = async () => (await deps.timeZone?.().catch(() => undefined)) ?? undefined;
   if (running.has(project.id))
     return refused("It is being tried again now: the answer comes in a moment.");
   running.add(project.id);
@@ -114,6 +136,10 @@ export async function retryTakeOverDocs(
         });
         return { state: "opened", sentence: takeOverRetryOpenedSentence(n), prUrl: intake.prUrl };
       }
+      // live-early fixup 2 (W8j-stf-sourcewords): the thrown error itself, so GitHub's rate
+      // limit is said as its limit (the error's words alone lose its code and when it lifts).
+      const limited = intake.cause ? retryLimitedSentence(intake.cause, await zone()) : null;
+      if (limited) return refused(limited);
       return refused(
         takeOverRetryFailedSentence(shown, retryFailureOf(new Error(intake.error ?? ""))),
       );
@@ -126,6 +152,8 @@ export async function retryTakeOverDocs(
         projectId: project.id,
         error: redact(errorMessage(e)).slice(0, 300),
       });
+      const limited = retryLimitedSentence(e, await zone());
+      if (limited) return refused(limited);
       return refused(takeOverRetryFailedSentence(shown, retryFailureOf(e)));
     }
     if (!docsPullRequestNamesProject(out))

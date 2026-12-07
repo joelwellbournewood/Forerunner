@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isInside, join, normalize } from "@forerunner/platform";
 import type { JsonObject, JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
-import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "./github-wait.ts";
+import { keptForPullRequest, PR_KEPT_GONE_REASON } from "./github-wait.ts";
 import type { SearchSeen, TaskExecutionResult } from "./runner.ts";
 import { keptSourcesOf } from "./web-sources.ts";
 
@@ -165,7 +165,8 @@ export async function lastRunHere(
  * task folder keeps it no more (`here.keepsWorkFor`) get `PR_KEPT_GONE_REASON`, so nothing
  * promises their pull request again. Skipped while a session of the project runs (it opens kept
  * work itself, and says it when its hold is gone); work the person's other computer kept is
- * there, not gone (`lastRunHere`). Returns the tasks it marked.
+ * there, not gone (`lastRunHere`). Returns the tasks it marked. live-early fixup 3: a task whose
+ * pull request waits for GitHub's limit to lift (`keptForPullRequest`) is kept work too.
  */
 export async function forgetGoneKeptWork(
   store: StateStore,
@@ -174,7 +175,7 @@ export async function forgetGoneKeptWork(
 ): Promise<string[]> {
   const waiting = (
     await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
-  ).filter((t) => t.reason === PR_WAITS_REASON);
+  ).filter((t) => keptForPullRequest(t.reason) !== null);
   if (!waiting.length) return [];
   // A session of the project may be opening one now (its hold goes before its reason).
   const running = await store.session.list(
@@ -193,7 +194,7 @@ export async function forgetGoneKeptWork(
     const [row] = await store.task.updateWhere(
       { reason: PR_KEPT_GONE_REASON },
       `"id" = ? AND "status" = ? AND "reason" = ? AND "pr_url" IS NULL`,
-      [t.id, "done", PR_WAITS_REASON],
+      [t.id, "done", t.reason],
     );
     if (row) marked.push(t.id);
   }
@@ -215,7 +216,7 @@ export async function keptThereOf(
   for (const t of tasks)
     if (
       t.status === "done" &&
-      t.reason === PR_WAITS_REASON &&
+      keptForPullRequest(t.reason) !== null &&
       !(await lastRunHere(store, t.id, device))
     )
       there.add(t.id);

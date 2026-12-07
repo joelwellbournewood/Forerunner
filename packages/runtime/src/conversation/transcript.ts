@@ -59,13 +59,22 @@ export interface TranscriptReply {
     estimateUsdMicro: number;
     atMostUsdMicro: number;
     model: string;
+    /** The rung's price when offered (live-early, W8j-lce-goaheadfloor); absent on older rows. */
+    priceUsdMicro?: number;
   } | null;
+  /**
+   * live-early (W8j-lce-openoffered): the one project a refusal in this reply offered (a create
+   * refused because that project uses the repository); "open it" next means that project.
+   */
+  offeredProjectId?: string | null;
   /** Think it through's figures under a quick model answer of a typed turn; null otherwise. */
   closer?: {
     estimateUsdMicro: number;
     atMostUsdMicro: number;
     seconds: number;
     model: string;
+    /** The rung's price when offered (W8j-lce-goaheadfloor); absent on older rows. */
+    priceUsdMicro?: number;
   } | null;
   /** A cap line under the answer ("A closer look would pass this month's cap, …"). */
   capLine?: string | null;
@@ -157,6 +166,7 @@ function replyOf(p: Record<string, unknown>): TranscriptReply {
     footer: typeof p.footer === "string" && p.footer ? p.footer : null,
     offer: offerOf(p.offer),
     closer: closerOf(p.closer),
+    offeredProjectId: typeof p.offeredProjectId === "string" ? p.offeredProjectId : null,
     capLine: typeof p.capLine === "string" && p.capLine ? p.capLine : null,
     stopped: p.stopped === true,
     failed: p.failed === true,
@@ -247,7 +257,13 @@ function offerOf(v: unknown): NonNullable<TranscriptReply["offer"]> | null {
     estimateUsdMicro: num(o.estimateUsdMicro),
     atMostUsdMicro: num(o.atMostUsdMicro),
     model: str(o.model),
+    ...priceOf(o.priceUsdMicro),
   };
+}
+
+/** A stored offer's price (W8j-lce-goaheadfloor): kept only when it is a number. */
+function priceOf(v: unknown): { priceUsdMicro?: number } {
+  return typeof v === "number" && Number.isFinite(v) ? { priceUsdMicro: v } : {};
 }
 
 function closerOf(v: unknown): NonNullable<TranscriptReply["closer"]> | null {
@@ -258,6 +274,7 @@ function closerOf(v: unknown): NonNullable<TranscriptReply["closer"]> | null {
     atMostUsdMicro: num(o.atMostUsdMicro),
     seconds: num(o.seconds),
     model: str(o.model),
+    ...priceOf(o.priceUsdMicro),
   };
 }
 
@@ -641,6 +658,12 @@ export function historyMessages(
   turns: readonly TranscriptTurn[],
   countTokens: (text: string) => number,
   maxTokens: number = DEFAULT_CHAT_HISTORY_TOKENS,
+  /**
+   * live-early (W8j-lce-factdates): the day a line older than today was said ("26 Oct"), or
+   * null for today's; the line then starts "(26 Oct) ". Before, no turn had a day, and "you said
+   * the logo stays dark blue" was answered with no day though it was said on 26 October.
+   */
+  dayOf?: (at: string) => string | null,
 ): { role: "user" | "assistant"; content: string }[] {
   const numbers = turnNumbers(turns);
   const n = turns.length ? (numbers.at(-1) ?? turns.length - 1) + 1 : 0;
@@ -652,8 +675,10 @@ export function historyMessages(
   const build = (recent: readonly TranscriptTurn[]) => {
     const out: { role: "user" | "assistant"; content: string }[] = [];
     for (const t of recent) {
-      const said = cap(t.human.text.trim());
-      if (!said) continue;
+      const text = cap(t.human.text.trim());
+      if (!text) continue;
+      const day = dayOf?.(t.at) ?? null;
+      const said = day ? `(${day}) ${text}` : text;
       const last = out.at(-1);
       if (last?.role === "user") last.content = `${last.content}\n\n${said}`;
       else out.push({ role: "user", content: said });

@@ -94,6 +94,8 @@ export async function recordWorld(opts: {
   /** The project's merge mode (merge-in-app); unset: the default, "you". */
   mode?: MergeMode;
   checksWaitMs?: number;
+  /** live-early fixup 2: the person's time zone the merge step words a GitHub limit in. */
+  timeZone?: string;
 }): Promise<RecordWorld> {
   const w = await loopWorld({
     replies: [submitReply({ grade: 91 }, { times: Number.POSITIVE_INFINITY }), closingReply()],
@@ -187,6 +189,7 @@ export async function recordWorld(opts: {
     allowedDomains: ["127.0.0.1"],
     stopped: (agentId) => w.kill.isFrozen({ agentId }),
     checksWaitMs: opts.checksWaitMs ?? 0,
+    ...(opts.timeZone ? { timeZone: async () => opts.timeZone } : {}),
   });
   const m: RecordWorld = {
     w,
