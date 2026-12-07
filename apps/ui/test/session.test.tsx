@@ -552,7 +552,10 @@ describe("l4-selftasks-check, run L4: the task check's line is a person line (L4
  * lines and sums: real-daemon-session-log-money.test.ts.
  */
 describe("live-early: the CHF beside a critic's line that tells a run that could not do the work (W8j-lce-retrylogcost)", () => {
-  it("shows the run's and the review's CHF with Details off, and each line's own under Details", async () => {
+  // fixup live-early (B2): under Details the review's CHF is on its own "Critic review" line and
+  // the run's on the run's line, so the critic's line shows neither (the daemon's `detailCost`);
+  // before, it showed the review's CHF a second time and Details added up to more than was spent.
+  it("shows the run's and the review's CHF with Details off, and each figure once under Details", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     const base = harness.daemon.state.events[0];
@@ -572,13 +575,31 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
       },
       {
         ...base,
-        id: "ev_verdict",
+        id: "ev_review",
         seq: 302,
+        type: "critic.review",
+        text: "Critic review of the work (a light review): sent back for changes, grade 35, 2 findings, CHF 0.03.",
+        payload: { reviewId: "rev_1", costUsdMicro: 37_500 },
+        cost: { usdMicro: 37_500, chfMicro: 30_000 },
+        audience: "detail",
+        level: "info",
+      },
+      {
+        ...base,
+        id: "ev_verdict",
+        seq: 303,
         type: "critic.verdict",
         text: 'The coder could not do "Write the scope": "The work needs something I do not have here". Trying again.',
-        payload: { taskId: "t1", couldNot, decision: "retry", runCostUsdMicro: 20_000 },
+        payload: {
+          taskId: "t1",
+          reviewId: "rev_1",
+          couldNot,
+          decision: "retry",
+          runCostUsdMicro: 20_000,
+        },
         cost: { usdMicro: 37_500, chfMicro: 30_000 },
         lineCost: { usdMicro: 57_500, chfMicro: 46_000 },
+        detailCost: { usdMicro: 0, chfMicro: 0 },
         audience: "person",
         level: "info",
       },
@@ -599,12 +620,11 @@ describe("live-early: the CHF beside a critic's line that tells a run that could
         screen.getAllByTestId("event-row").some((r) => r.getAttribute("data-seq") === "301"),
       ).toBe(true),
     );
-    expect(told()?.textContent).toContain("CHF 0.03");
-    expect(told()?.textContent).not.toContain("CHF 0.05");
-    const run = screen
-      .getAllByTestId("event-row")
-      .find((r) => r.getAttribute("data-seq") === "301");
-    expect(run?.textContent).toContain("CHF 0.02");
+    expect(told()?.textContent).not.toContain("CHF");
+    const rowAt = (seq: string) =>
+      screen.getAllByTestId("event-row").find((r) => r.getAttribute("data-seq") === seq);
+    expect(rowAt("301")?.textContent).toContain("CHF 0.02");
+    expect(rowAt("302")?.textContent).toContain("CHF 0.03");
   });
 });
 

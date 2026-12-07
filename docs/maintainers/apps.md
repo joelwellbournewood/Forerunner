@@ -396,8 +396,11 @@ eight lines per task; the fake daemon splits its lines with the daemon's `eventA
 line's payload, `fakeEventAudience`, so the marks `again`, `handedFrom`, `review`, `couldNot` and
 a killed run split them on the screen tests as on the daemon, `fake-daemon-audience.test.ts`;
 the CHF beside a line is `shownCost`: the daemon's `lineCost` with Details off, so a critic's line
-that tells a run that could not do the work shows that run's CHF too, and each line's own `cost`
-under Details, live-early W8j-lce-retrylogcost, `session.test.tsx`);
+that tells a run that could not do the work shows that run's CHF too, and the daemon's
+`detailCost`, else the line's own `cost`, under Details, where the review's CHF is on its own
+"Critic review" line and the critic's verdict line shows none of it, so both views add up to the
+session's spend, live-early W8j-lce-retrylogcost and its fixup (B2), `session.test.tsx`,
+`real-daemon-session-log-money.test.ts`);
 **Details** (`details-toggle`, the page's one Details checkbox) adds the
 `detail` events with their seq and type (`event-type`), the level filters and the raw payloads
 (`event-raw`). Its badge shows

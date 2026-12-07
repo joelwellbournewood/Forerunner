@@ -958,7 +958,10 @@ When a report or a review showed that the task list needs a fix, the log says th
 each with its Undo on the Changes page, or "suggested 2 changes in the Inbox"; see Autonomy and
 budgets). **Details**
 adds the internal steps in words (the brief, memory, each tool call, each start and finish of a
-retry, the notifications sent) and the level filters; escalations are highlighted. Under it,
+retry, the notifications sent) and the level filters; escalations are highlighted. Each cost
+shows on one line in either view, so the figures add up to what the session spent: under
+Details a review's cost is on its own "Critic review of the work … CHF 0.08." line, and the
+critic's line after it shows no figure. Under it,
 **Show the raw events** adds each line's event type and the raw data the app records, for a bug
 report. A step that was refused says what and why: "was not allowed to write
 /tmp/players-readme.json (outside the project's folder)". The page's title says when the session began ("Quote page · session at

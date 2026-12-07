@@ -107,10 +107,12 @@ export interface SessionPullRequest {
  * live-early (W8j-lce-retrylogcost): the CHF figure a log line shows. The person's lines show the
  * daemon's `lineCost` where it has one (a critic's line that tells a run that could not do the
  * work shows that run's spend too, its own line being a detail), so they add up to the session's
- * spend; Details shows each line's own figure, so it adds up as well.
+ * spend. Details shows the daemon's `detailCost` where it has one: the review's CHF is on its own
+ * "Critic review" line there, so the critic's verdict line shows none of it (fixup live-early,
+ * B2), and Details adds up to the session's spend as well.
  */
 export function shownCost(e: EventView, details: boolean): EventView["cost"] {
-  return details ? e.cost : (e.lineCost ?? e.cost);
+  return details ? (e.detailCost ?? e.cost) : (e.lineCost ?? e.cost);
 }
 
 /**

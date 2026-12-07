@@ -205,7 +205,12 @@ import {
   credentialPolicySection,
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
-import { eventAudience, lineCostUsdMicro } from "@forerunner/runtime/daemon/event-audience";
+import {
+  detailCostUsdMicro,
+  eventAudience,
+  lineCostUsdMicro,
+  reviewIdOf,
+} from "@forerunner/runtime/daemon/event-audience";
 import { heldDisplay, keptWaitOf } from "@forerunner/runtime/daemon/held-display";
 import {
   type HeldTask,
@@ -12366,13 +12371,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     costUsdMicro = 0,
   ) {
     const seq = state.events.filter((e) => e.sessionId === session.id).length + 1;
-    const lineUsdMicro = lineCostUsdMicro(
-      type,
+    const fields =
       payload && typeof payload === "object" && !Array.isArray(payload)
         ? (payload as Record<string, unknown>)
-        : {},
-      costUsdMicro,
-    );
+        : {};
+    const lineUsdMicro = lineCostUsdMicro(type, fields, costUsdMicro);
+    // fixup live-early (B2), as the daemon's `eventView`: a line that names a review whose own
+    // "Critic review" line is in the log shows under Details only what is beyond that review's CHF.
+    const reviewed = new Map<string, number>();
+    for (const e of state.events) {
+      const id =
+        e.sessionId === session.id && e.type === "critic.review" ? reviewIdOf(e.payload) : null;
+      if (id) reviewed.set(id, e.cost.usdMicro);
+    }
+    const detailUsdMicro = detailCostUsdMicro(type, fields, costUsdMicro, reviewed);
     const event: EventView = {
       id: nextId("ev"),
       sessionId: session.id,
@@ -12384,6 +12396,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // live-early (W8j-lce-retrylogcost), as the daemon's `eventView`: a critic's line that
       // tells a run that could not do the work also shows that run's CHF.
       ...(lineUsdMicro !== costUsdMicro ? { lineCost: money(lineUsdMicro) } : {}),
+      ...(detailUsdMicro !== costUsdMicro ? { detailCost: money(detailUsdMicro) } : {}),
       at: new Date().toISOString(),
       level,
       // The daemon's split (design §3.7), with the line's payload (`fakeEventAudience`).

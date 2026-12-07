@@ -275,11 +275,13 @@ import {
   messageView,
   milestoneView,
   money,
+  namesUnreadReview,
   performanceView,
   projectCard,
   projectSummary,
   requestView,
   requestViews,
+  reviewCostsOf,
   reviewsView,
   runView,
   sessionLeftMoney,
@@ -2929,12 +2931,29 @@ export function createDaemonApp(
       rows.some((e) => e.type === "session.started")
         ? withStartedChf(rows, (await rt.store.session.get(id))?.budget_cap_chf_micro)
         : rows;
+    // fixup live-early (B2): the review costs the session's "Critic review" lines show, so a line
+    // that names the same review shows under Details only what is beyond it; read from the log
+    // only when a line names a review whose own line is not among the lines read.
+    const reviewCostsFor = async (rows: readonly EventRow[], known: Map<string, number>) => {
+      for (const [k, v] of reviewCostsOf(rows)) known.set(k, v);
+      if (namesUnreadReview(rows, known)) {
+        const all = await rt.store.event
+          .ofTypes(id, ["critic.review"], { limit: 2000 })
+          .catch(() => []);
+        for (const [k, v] of reviewCostsOf(all)) known.set(k, v);
+      }
+      return known;
+    };
     const afterSeq = intQuery(c, "afterSeq", 0, Number.MAX_SAFE_INTEGER);
     const accept = c.req.header("accept") ?? "";
     if (!accept.includes("text/event-stream")) {
       const rows = await startedChf(await rt.store.event.list(id, afterSeq, 2000));
       // Lines name their task (design §5): an older line takes it from its task's start line.
-      return c.json(await withUndo(eventViews(rows, await bookedRateOf(id))));
+      return c.json(
+        await withUndo(
+          eventViews(rows, await bookedRateOf(id), await reviewCostsFor(rows, new Map())),
+        ),
+      );
     }
     return streamSSE(c, async (stream) => {
       let seq = afterSeq;
@@ -2943,13 +2962,18 @@ export function createDaemonApp(
       let shown = "";
       /** Where the session runs as last read ("" here, "seen" or "gone" elsewhere). */
       let shownWhere: string | null = null;
+      /** The review costs this stream has read (fixup live-early, B2). */
+      const reviewed = new Map<string, number>();
       const flush = async () => {
         const rows = await startedChf(await rt.store.event.list(id, seq, 500));
+        if (rows.length) await reviewCostsFor(rows, reviewed);
         for (const e of rows) {
           seq = e.seq;
           await stream.writeSSE({
             event: "session.event",
-            data: JSON.stringify((await withUndo([eventView(e, await bookedRateOf(id))]))[0]),
+            data: JSON.stringify(
+              (await withUndo([eventView(e, await bookedRateOf(id), reviewed)]))[0],
+            ),
             id: String(e.seq),
           });
         }

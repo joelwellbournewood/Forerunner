@@ -7867,12 +7867,20 @@ with the run's CHF beside the review's (live-early, W8j-lce-retrylogcost: the ru
 run's spend as `runCostUsdMicro` on `critic.verdict`, `critic.review_failed` and
 `critic.review_paused`, and `eventView` gives that line `lineCost`, the review's and the run's,
 from `lineCostUsdMicro` in `daemon/event-audience.ts`; the session page shows `lineCost` with
-Details off and each line's own `cost` under Details, so neither view tells a figure twice). A
-retry the critic sent back keeps its own line with its CHF: 'The coder tried "X" again
-(CHF 0.02).' (before, its line was a detail and the critic's line after it showed only the
-review's figure, so the live check's person lines said CHF 0.16 against the session's CHF 0.17;
-`apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines against the session's
-spend). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
+Details off). Under Details each figure is on one line too: every review has its own line,
+"Critic review of the work … CHF x." (`critic.review`, a detail, which carries the review's
+cost), so a line that names the same review (`critic.verdict`, `critic.session_review`: both are
+written with the review's cost) gets `detailCost`, its cost less that review's, from
+`detailCostUsdMicro` (fixup live-early, B2; before, the review's CHF showed on both lines and
+Details added up to more than the session spent: 155722 spent, 256529 under Details on the
+reviewer's run). `eventViews` reads the review costs from the lines it has (`reviewCostsOf`);
+`GET /sessions/:id/events`, as a page after `afterSeq` and as the stream, reads the session's
+`critic.review` lines (`event.ofTypes`) when a line names a review whose own line it has not
+read (`namesUnreadReview`). A retry the critic sent back keeps its own line with its CHF: 'The
+coder tried "X" again (CHF 0.02).' (before, its line was a detail and the critic's line after it
+showed only the review's figure, so the live check's person lines said CHF 0.16 against the
+session's CHF 0.17; `apps/ui/test/real-daemon-session-log-money.test.ts` sums the person lines,
+and the Details lines, against the session's spend). `critic.verdict` and `critic.review_failed` carry `couldNot` and `specialist`, and
 read 'The designer could not do "Style the page": "The work needs …". Trying again.' (design §5,
 "Log line"), "… It needs your decision (Inbox)." (W15B-14: the verdict's `card`, `cardKindOf` of
 the card it filed, read by the runner's `verdictCardKind`: a questions card "… The specialist asks

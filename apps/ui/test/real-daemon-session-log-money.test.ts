@@ -4,6 +4,7 @@ import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
 import { afterEach, describe, expect, it } from "vitest";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
+import { readSseStream } from "../src/api/sse.ts";
 import { shownCost } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 
@@ -34,7 +35,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     env: Record<string, string>,
     title: string,
     outcome: string,
-  ): Promise<{ client: DaemonClient; events: EventView[]; spentUsdMicro: number }> {
+  ): Promise<{ client: DaemonClient; id: string; events: EventView[]; spentUsdMicro: number }> {
     const world = await composeWithRolePlayer({
       FORERUNNER_BENCH_USAGE: `${title}:16000`,
       FORERUNNER_BENCH_CRITIC_USAGE: `${title}:30000`,
@@ -57,6 +58,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     );
     return {
       client,
+      id,
       events: await client.sessionEvents(id),
       spentUsdMicro: (await client.session(id)).spent.usdMicro,
     };
@@ -68,9 +70,18 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       .filter((e) => e.audience === "person")
       .reduce((s, e) => s + shownCost(e, false).usdMicro, 0);
   }
-  /** Under Details every line shows its own figure, so no figure is told there twice. */
-  function expectOwnFiguresUnderDetails(events: readonly EventView[]): void {
-    for (const e of events) expect(shownCost(e, true)).toEqual(e.cost);
+  /**
+   * fixup live-early (B2): the CHF figures Details shows, every line of the log as the page shows
+   * it there. Each cost is on one line, so they add up to the session's spend as well; before,
+   * the review's CHF was on its "Critic review of the work" line and again on the critic's
+   * verdict line (155722 spent, 256529 under Details on the reviewer's run).
+   */
+  function expectDetailsAddUp(events: readonly EventView[], spentUsdMicro: number): void {
+    const sum = events.reduce((s, e) => s + shownCost(e, true).usdMicro, 0);
+    const told = events
+      .filter((e) => shownCost(e, true).usdMicro > 0)
+      .map((e) => `${e.type} ${shownCost(e, true).usdMicro}: ${e.text}`);
+    expect(sum, told.join("\n")).toBe(spentUsdMicro);
   }
   const lines = (events: readonly EventView[]) =>
     events.filter((e) => e.audience === "person").map((e) => e.text);
@@ -87,7 +98,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     expect(spentUsdMicro).toBeGreaterThan(0);
     // The invariant: what the person's lines say adds up to what the session spent.
     expect(personSum(events), lines(events).join("\n")).toBe(spentUsdMicro);
-    expectOwnFiguresUnderDetails(events);
+    expectDetailsAddUp(events, spentUsdMicro);
     const retry = runs[1];
     expect(retry?.audience).toBe("person");
     expect(retry?.text).toMatch(
@@ -106,7 +117,7 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
     const runs = events.filter((e) => e.type === "task.finished");
     expect(runs.length, lines(events).join("\n")).toBeGreaterThanOrEqual(2);
     expect(personSum(events), lines(events).join("\n")).toBe(spentUsdMicro);
-    expectOwnFiguresUnderDetails(events);
+    expectDetailsAddUp(events, spentUsdMicro);
     const told = events.find(
       (e) => e.type === "critic.verdict" && /could not do .*Trying again\.$/.test(e.text),
     );
@@ -118,5 +129,77 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
       (told?.cost.usdMicro ?? 0) + (ranFirst?.cost.usdMicro ?? 0),
     );
     expect(ranFirst?.cost.usdMicro ?? 0).toBeGreaterThan(10_000);
+    // Under Details the run's CHF is on its own line and the review's on its "Critic review"
+    // line: the critic's line shows neither again.
+    expect(shownCost(told as EventView, true).usdMicro).toBe(0);
+    expect(shownCost(ranFirst as EventView, true).usdMicro).toBe(ranFirst?.cost.usdMicro);
+  }, 90_000);
+
+  it("under Details the review's CHF is on its 'Critic review' line once, never again on the critic's verdict line", async () => {
+    const title = "Build the random quote page";
+    const { client, id, events, spentUsdMicro } = await runSession(
+      { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      title,
+      "index.html shows a random quote",
+    );
+    const reviews = events.filter((e) => e.type === "critic.review");
+    const verdicts = events.filter((e) => e.type === "critic.verdict");
+    expect(reviews.length, lines(events).join("\n")).toBe(2);
+    expect(verdicts).toHaveLength(2);
+    const reviewIdOf = (e: EventView) =>
+      String((e.payload as Record<string, unknown> | null)?.reviewId ?? "");
+    for (const verdict of verdicts) {
+      const review = reviews.find((r) => reviewIdOf(r) === reviewIdOf(verdict));
+      expect(review, verdict.text).toBeDefined();
+      // The review's own line carries what it cost, in the view where it shows.
+      expect(review?.audience).toBe("detail");
+      expect(shownCost(review as EventView, true).usdMicro).toBeGreaterThan(0);
+      expect(review?.text).toMatch(/^Critic review of the .*, CHF \d+\.\d\d\.$/);
+      // The person reads the review's CHF on the critic's line (the review's own line is a
+      // detail); under Details that figure is on the review's line, so the verdict shows none.
+      expect(shownCost(verdict, false).usdMicro).toBe(review?.cost.usdMicro);
+      expect(shownCost(verdict, true).usdMicro).toBe(0);
+    }
+    expect(personSum(events)).toBe(spentUsdMicro);
+    expectDetailsAddUp(events, spentUsdMicro);
+
+    // The same figures on a page of the log read after the review's own line (`afterSeq`), and
+    // on the live stream the open session page reads: the daemon reads the review's line itself.
+    const last = verdicts[verdicts.length - 1] as EventView;
+    const page = await client.sessionEvents(id, last.seq - 1);
+    expect(page[0]?.type).toBe("critic.verdict");
+    expect(shownCost(page[0] as EventView, true).usdMicro).toBe(0);
+    expect(shownCost(page[0] as EventView, false)).toEqual(shownCost(last, false));
+    const reading = new AbortController();
+    const streamed: EventView[] = [];
+    const res = await client.raw({
+      method: "GET",
+      path: `/sessions/${id}/events`,
+      query: { afterSeq: last.seq - 1 },
+      accept: "text/event-stream",
+      signal: reading.signal,
+    });
+    void (async () => {
+      try {
+        for await (const f of readSseStream(res)) {
+          if (f.event === "session.event") streamed.push(JSON.parse(f.data) as EventView);
+        }
+      } catch {
+        // closed below
+      }
+    })();
+    try {
+      await eventually(
+        async () => streamed.some((e) => e.seq === last.seq),
+        "the stream to send the critic's line",
+        async () => JSON.stringify(streamed.map((e) => e.type)),
+        10_000,
+      );
+    } finally {
+      reading.abort();
+    }
+    const live = streamed.find((e) => e.seq === last.seq) as EventView;
+    expect(shownCost(live, true).usdMicro).toBe(0);
+    expect(shownCost(live, false)).toEqual(shownCost(last, false));
   }, 90_000);
 });

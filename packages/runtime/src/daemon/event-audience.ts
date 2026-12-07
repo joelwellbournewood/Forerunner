@@ -190,8 +190,9 @@ export function eventAudience(type: string, p: Record<string, unknown> = {}): Ev
 /**
  * live-early (W8j-lce-retrylogcost): the CHF a person line shows, in USD micro. A critic's line
  * that tells a run that could not do the work (`couldNot`; that run's own line is a detail) also
- * shows the run's spend, which the runner writes as `runCostUsdMicro`; Details shows each line's
- * own figure, so neither view tells a figure twice.
+ * shows the run's spend, which the runner writes as `runCostUsdMicro`. Details shows that run's
+ * figure on the run's own line and the review's on its `critic.review` line, so it shows the
+ * critic's line without either (`detailCostUsdMicro`).
  */
 export function lineCostUsdMicro(
   type: string,
@@ -208,4 +209,35 @@ export function lineCostUsdMicro(
     run > 0
     ? ownUsdMicro + Math.round(run)
     : ownUsdMicro;
+}
+
+/** The review a log line names (`reviewId`), if any. */
+export function reviewIdOf(p: unknown): string | null {
+  const id =
+    p && typeof p === "object" && !Array.isArray(p)
+      ? (p as Record<string, unknown>).reviewId
+      : undefined;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * fixup live-early (B2): the CHF a line shows under Details, in USD micro. Every review has its
+ * own line, "Critic review of the work … CHF x." (`critic.review`, a detail), which carries what
+ * the review cost. A line that names the same review (the critic's verdict, the session review's
+ * line) carries that figure too, for the person's lines, where the review's own line is not
+ * shown; under Details it shows only what is beyond the review's own line (`reviewed`, the
+ * session's review costs by review id), so each figure is on one line in each view and both
+ * views add up to the session's spend. Before, the review's CHF showed twice under Details (spent
+ * 155722, Details 256529 on the reviewer's run).
+ */
+export function detailCostUsdMicro(
+  type: string,
+  p: Record<string, unknown>,
+  ownUsdMicro: number,
+  reviewed?: ReadonlyMap<string, number>,
+): number {
+  if (type === "critic.review" || !reviewed) return ownUsdMicro;
+  const id = reviewIdOf(p);
+  const told = id ? reviewed.get(id) : undefined;
+  return told === undefined ? ownUsdMicro : Math.max(0, ownUsdMicro - told);
 }

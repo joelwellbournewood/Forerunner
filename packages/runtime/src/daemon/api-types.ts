@@ -1041,9 +1041,16 @@ export const EventView = z.object({
   /**
    * live-early (W8j-lce-retrylogcost): the figure the person's line shows when it differs from
    * the event's own `cost`: a critic's line that tells a run that could not do the work also
-   * shows that run's spend (its own line is a detail). Details shows `cost`.
+   * shows that run's spend (its own line is a detail). Details shows `detailCost`, else `cost`.
    */
   lineCost: Money.optional(),
+  /**
+   * fixup live-early (B2): the figure the line shows under Details when it differs from `cost`: a
+   * line that names a review whose own line ("Critic review of the work … CHF x.") is in the log
+   * (the critic's verdict, the session review's line) shows only what is beyond that review's
+   * CHF, so each figure is on one line and Details adds up to the session's spend too.
+   */
+  detailCost: Money.optional(),
   at: z.string(),
   /** Escalations and warnings are highlighted. */
   level: z.enum(["info", "warning", "escalation", "error"]),
