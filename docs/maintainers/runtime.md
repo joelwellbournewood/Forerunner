@@ -5274,8 +5274,12 @@ in one project cancelled a task in another. Now:
   its status, `reachedStatusAt`, from the records of that move: the newest change in Changes that
   moved it there, never one undone nor an Undo's own row, and the end of each session whose
   result names it in its `done`, `failed` or `cancelled` list (an older row's `handoff.done`
-  ids), unless a later change moved it out of that status (a Try again, a Redo); a task written
-  in its status and never changed since reached it when it was written; with no record, no day.
+  ids), and each answered Inbox card on the task whose answer, read by that card's own reader
+  (`cardMove`: Cancel task cancels, Mark done anyway finishes; a card answer writes neither a
+  change nor a session result, so before, a task cancelled from its card had no day), moved it
+  there, unless a later change or card answer moved it out of that status (a Try again, a Redo);
+  a task written in its status and never changed since reached it when it was written; with no
+  record, no day.
   Before, the row's `updated_at`, so a rename moved "failed 27 Oct" to the rename's day. The
   change log is read once for the renames and the days), the day a rename happened
   ('(earlier "Write the README", renamed 20 Oct)'), and a wait that is met as met ('its wait for

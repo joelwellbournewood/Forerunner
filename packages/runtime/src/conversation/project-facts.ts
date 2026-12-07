@@ -32,6 +32,14 @@ import {
 import type { IntakeState } from "../session/intake.ts";
 import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
 import { type LastSessionOutcome, stopWords } from "../session/result.ts";
+import {
+  ANSWER_CARD_KEYS,
+  blockedFindingsAnswer,
+  budgetStopAnswer,
+  cannotRunAnswer,
+  personQuestionsAnswer,
+  signoffAnswer,
+} from "../wiring/request-answers.ts";
 
 /**
  * What the chat knows about a project on every turn (design §3.9, core-experience.md): the
@@ -266,20 +274,62 @@ function statusMoves(r: ChangeLogRow): { taskId: string; from: string; to: strin
 const isUndoRow = (r: ChangeLogRow): boolean =>
   r.commands.some((c) => !!c && typeof c === "object" && (c as { name?: unknown }).name === "undo");
 
+/** Answered cards read for the days at most, newest first. */
+const DAY_CARDS_MAX = 1000;
+
+/**
+ * Where an answered Inbox card moved its task, read with the card's own reader (the one its
+ * producer acts on): Cancel task cancels it, Mark done anyway (a retry card's accept) marks it
+ * done, and Try again, Send it back, Continue or the person's answers put it back to work (`out`).
+ * Null for a card that moves no task this way. fixup-live-early (the bench walk of B3): these
+ * answers leave no row in Changes and no session, so a task cancelled from its card had no day.
+ */
+function cardMove(r: HumanRequestRow): DayStatus | "out" | null {
+  const card = r.change_card;
+  const key =
+    card && typeof card === "object" && !Array.isArray(card)
+      ? (card as { key?: unknown }).key
+      : undefined;
+  if (typeof key !== "string") return null;
+  const k = ANSWER_CARD_KEYS;
+  if (key === k.signoff) {
+    const a = signoffAnswer(r.answer);
+    return a === "accept" ? "done" : a === "cancel" ? "cancelled" : a === "revise" ? "out" : null;
+  }
+  if (key === k.blockedFindings || key === k.reviewFailed) {
+    const a = blockedFindingsAnswer(r.answer);
+    return a === "accept" ? "done" : a === "cancel" ? "cancelled" : a === "rework" ? "out" : null;
+  }
+  if (key === k.budgetStop) {
+    const a = budgetStopAnswer(r.answer);
+    return a === "cancel" ? "cancelled" : a === "continue" ? "out" : null;
+  }
+  if (key === k.cannotRun) {
+    const a = cannotRunAnswer(r.answer);
+    return a === "cancel" ? "cancelled" : a === "retry" ? "out" : null;
+  }
+  if (key.startsWith(k.personQuestionsPrefix)) {
+    const a = personQuestionsAnswer(r.answer);
+    return a?.kind === "cancel" ? "cancelled" : a ? "out" : null;
+  }
+  return null;
+}
+
 /**
  * fixup-live-early (review B3): when each done, failed or cancelled task reached the status it
  * has now, by task id, from the records of that move: a change in Changes that moved it there (a
  * cancel, a Mark done, an agent's move through a command; never one undone, never an Undo's own
- * row) and the result of a session that names it done, failed or cancelled (the session's end).
- * The newest such record is the day, unless a later change moved it out of that status (a Try
- * again, a Redo): its record is then of an earlier time it had that status, and no day is said. A
- * task written in its status and never changed since reached it when it was written. Before, the
- * day was the row's last change (`updated_at`), which a rename, a wait set in the drawer or a
- * claim released moves: the CSS task that failed on 27 Oct read "failed 11 Nov" once renamed on
- * 11 Nov. With no record there is no day, never a wrong one.
+ * row), the result of a session that names it done, failed or cancelled (the session's end) and
+ * an Inbox card whose answer moved it there (Cancel task, Mark done anyway: when it was answered;
+ * `cardMove`). The newest such record is the day, unless a later change or card answer moved it
+ * out of that status (a Try again, a Redo): its record is then of an earlier time it had that
+ * status, and no day is said. A task written in its status and never changed since reached it
+ * when it was written. Before, the day was the row's last change (`updated_at`), which a rename,
+ * a wait set in the drawer or a claim released moves: the CSS task that failed on 27 Oct read
+ * "failed 11 Nov" once renamed on 11 Nov. With no record there is no day, never a wrong one.
  */
 async function reachedStatusAt(
-  store: Pick<StateStore, "session">,
+  store: Pick<StateStore, "session" | "humanRequest">,
   projectId: string,
   rows: readonly TaskRow[],
   changes: readonly ChangeLogRow[],
@@ -317,6 +367,17 @@ async function reachedStatusAt(
         if (typeof id === "string" && status.get(id) === st) newest(reached, id, s.ended_at);
       }
     }
+  }
+  const cards = await store.humanRequest.list(
+    { project_id: projectId, status: "answered" },
+    { orderBy: "answered_at desc", limit: DAY_CARDS_MAX },
+  );
+  for (const r of cards) {
+    const now = r.task_id ? status.get(r.task_id) : undefined;
+    if (!r.task_id || !now || !r.answered_at) continue;
+    const move = cardMove(r);
+    if (move === now) newest(reached, r.task_id, r.answered_at);
+    else if (move === "out") newest(left, r.task_id, r.answered_at);
   }
   for (const t of rows) {
     if (!status.has(t.id)) continue;
