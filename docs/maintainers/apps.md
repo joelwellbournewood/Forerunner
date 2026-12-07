@@ -3592,7 +3592,10 @@ names, the setup email), appended.
 The Docs tab (W8c-left-14) opens the doc named by `?doc=<path>` and lists the decision records
 the app keeps under the doc set (`doc-records`, each a `doc-record-open` button with its path),
 read from `GET /projects/:id/decisions` (`kind: "record"`, as decision-views.ts decisionRecords
-lists them, the first docs root winning on a name). The Overview's "Decision record: ..." link
+lists them, the first docs root winning on a name, newest first by the day each names, one that
+names none last; never by its file's time: live-early fixup 3, R2). A record's `createdAt` is
+that day alone ("2026-10-17") or "", so neither list shows a date for it; the fixture record
+carries "2026-10-17". The Overview's "Decision record: ..." link
 (`decision-record`) goes to `/projects/<id>/docs?doc=<record path>`, so it opens the record, not
 only the tab; Close drops `?doc=`. The fake daemon serves the fixture record
 (`docs/decisions/0001-static-search.md`) through `GET /projects/:id/docs/:path`.

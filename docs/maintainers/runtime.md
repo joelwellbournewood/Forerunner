@@ -3064,6 +3064,23 @@ answered intake cards), and the decision records in the project's folder (`kind:
 `path` the file). The Overview's Decisions show "Q? A. (Robin, 1 Nov)", five at most with
 "All N decisions", and the records as links to Docs.
 
+live-early fixup 3 (R2): a record's day is the day it names (`decisionRecordDay`): the day its
+file name starts with (`2026-10-21-hosting.md`, the app's and the plan's records), else its
+"Date:" line in the first 2000 characters (the template's `Date: 2026-10-21`, also as a list item
+or in bold); a day that does not exist is none. With neither it has no day: its `createdAt` is
+"" and it lists last. A record's `createdAt` is that day alone ("2026-10-21"), with no time. The
+file's time is never read: a clone, a pull or an edit sets it, so before, chat dated the hosting
+record of 21 Oct "Tue 10 Nov" (its open said "Decided on Tue 10 Nov 11:00") and the Overview and
+Docs listed the records by when their files were last written. The 20 records kept are the 20
+newest by that day (of the first 500 by name), not the last 20 by name. Chat's recall reads the
+same day for a record among the decisions (`decisionHits`: the label's day, "Decided on Wed 21
+Oct." with no time, "day not recorded" and "The day it was decided is not recorded: the record
+names none." without one, listed last and outside any dated window) and among the documents
+(`documentHits`: a chunk of `docs/decisions/<name>.md` is dated by `decisionRecordDayOf`; other
+documents keep their file's time). Tests: `real-daemon-chat-truth.test.ts` "a decision record is
+dated by the day it names" (recall, recall_open, documents and `GET /projects/:id/decisions`
+through the UI's client) and `decision-record-day.test.ts` (the ways a record names its day).
+
 ### Answers as the person gives them (`src/wiring/request-answers.ts`)
 
 The Inbox shows a request's options as buttons (`optionLabel`: a string as it is, an old

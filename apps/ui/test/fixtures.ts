@@ -874,7 +874,9 @@ export const DECISIONS: DecisionView[] = [
     rationale: "",
     supersedes: null,
     path: "docs/decisions/0001-static-search.md",
-    createdAt: "2026-10-17T08:00:00.000Z",
+    // A record's day is the one it names (its "Date:" line here), with no time: live-early
+    // fixup 3 (R2), never its file's time.
+    createdAt: "2026-10-17",
   },
 ];
 

@@ -3029,6 +3029,11 @@ export const DecisionView = z.object({
   supersedes: z.string().nullable(),
   /** A record's file, relative to the project's folder; null otherwise. */
   path: z.string().nullable(),
+  /**
+   * When it was decided (ISO-8601 UTC). A record's is the day it names (YYYY-MM-DD: the day its
+   * file name starts with, else its "Date:" line), "" when it names none; never the file's time
+   * (live-early fixup 3, R2). The list is newest first, a record without a day last.
+   */
   createdAt: z.string(),
 });
 export type DecisionView = z.infer<typeof DecisionView>;

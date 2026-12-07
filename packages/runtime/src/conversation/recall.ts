@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { formatChf } from "@forerunner/billing";
 import { matchProjects } from "@forerunner/commands";
 import {
@@ -24,7 +24,7 @@ import type {
 import { z } from "zod";
 import type { ToolResult, ToolSpec } from "../agent/tools.ts";
 import { changeRowViews } from "../daemon/change-rows.ts";
-import { decisionViews } from "../daemon/decision-views.ts";
+import { decisionRecordDayOf, decisionViews } from "../daemon/decision-views.ts";
 import { outcomeOfHandoff, sessionRowView, sessionSpends } from "../daemon/session-list.ts";
 import {
   loadTaskDisplayContext,
@@ -335,6 +335,20 @@ function timeWords(iso: string, timeZone: string, today: string): string {
   if (!Number.isFinite(ms)) return "";
   const p = partsIn(ms, timeZone);
   return `${dateWords(iso, timeZone, today)} ${p.hour}:${p.minute}`;
+}
+
+/**
+ * live-early fixup 3 (R2): a decision record's day (YYYY-MM-DD from `decisionRecordDay`, or ""
+ * when it names none) as a hit's `at`: noon of that day in the person's zone, so the day words
+ * and a window read that day; with none, undated at the epoch, which only orders it last and
+ * keeps it out of a search for dates (its file's time is never its day).
+ */
+function recordDay(day: string, timeZone: string): { at: string; undated: boolean } {
+  if (dayNumber(day) === null) return { at: new Date(0).toISOString(), undated: true };
+  return {
+    at: new Date(startOfLocalDay(day, timeZone) + 12 * 3_600_000).toISOString(),
+    undated: false,
+  };
 }
 
 // --- Words ------------------------------------------------------------------------------------
@@ -979,10 +993,19 @@ async function decisionHits(
     const views = await decisionViews(c.deps.store, p, dirs, { limit: RECALL_BOUNDS.decisions });
     for (const d of views) {
       const who = d.decidedBy === c.deps.humanId ? "you" : (d.decidedByName ?? null);
+      // live-early fixup 3 (R2): a record is dated by the day it names, with no time of day;
+      // one that names none says "day not recorded" (before, the file's time dated both).
+      const day = d.kind === "record" ? recordDay(d.createdAt, c.deps.timeZone) : null;
+      const decided = day
+        ? day.undated
+          ? "The day it was decided is not recorded: the record names none."
+          : `Decided on ${dateWords(day.at, c.deps.timeZone, c.today)}.`
+        : `Decided${who ? ` by ${who}` : ""} on ${timeWords(d.createdAt, c.deps.timeZone, c.today)}.`;
       out.push({
         kind: "decisions",
         key: `decision:${d.id}`,
-        at: d.createdAt,
+        at: day ? day.at : d.createdAt,
+        ...(day?.undated ? { undated: true as const } : {}),
         projectId: p.id,
         projectName: p.name,
         title: d.question,
@@ -997,7 +1020,7 @@ async function decisionHits(
               ? `A decision record in the project's documents: ${d.path}.`
               : `Answer: ${d.chosen}`,
             d.rationale ? `Why: ${d.rationale}` : "",
-            `Decided${who ? ` by ${who}` : ""} on ${timeWords(d.createdAt, c.deps.timeZone, c.today)}.`,
+            decided,
           ]
             .filter(Boolean)
             .join("\n"),
@@ -1161,6 +1184,9 @@ async function lessonHits(
  */
 export const STATUS_DOC_RE = /^docs\/status\.md$/i;
 
+/** A decision record among the documents (docs/decisions/<name>.md, its README not one). */
+const DECISION_RECORD_DOC = /^docs\/decisions\/(?!readme\.md$)[^/]+\.md$/i;
+
 async function documentHits(
   c: KindContext,
 ): Promise<{ records: RecallRecord[]; bound: string | null }> {
@@ -1186,12 +1212,26 @@ async function documentHits(
       }
       return mtimes.get(path) as string;
     };
+    // live-early fixup 3 (R2): a decision record (docs/decisions/<name>.md) is dated by the day
+    // it names, as the decisions kind dates it, never by when its file was last written; the
+    // first root that has it, as the chunks were read.
+    const recordDays = new Map<string, { at: string; undated: boolean }>();
+    const recordDayOf = (path: string) => {
+      if (!recordDays.has(path)) {
+        const root = dirs.find((r) => existsSync(join(r, path)));
+        const day = root ? decisionRecordDayOf(join(root, path)) : null;
+        recordDays.set(path, recordDay(day ?? "", c.deps.timeZone));
+      }
+      return recordDays.get(path) as { at: string; undated: boolean };
+    };
     for (const [i, ch] of loaded.chunks.entries()) {
       if (STATUS_DOC_RE.test(ch.path)) continue;
+      const record = DECISION_RECORD_DOC.test(ch.path) ? recordDayOf(ch.path) : null;
       out.push({
         kind: "documents",
         key: `doc:${p.id}:${i}`,
-        at: mtimeOf(ch.path),
+        at: record ? record.at : mtimeOf(ch.path),
+        ...(record?.undated ? { undated: true as const } : {}),
         projectId: p.id,
         projectName: p.name,
         title: ch.heading ? `${ch.path} > ${ch.heading}` : ch.path,
