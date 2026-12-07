@@ -16,6 +16,12 @@ import {
 /** The tool a specialist's run calls to hand one piece of work to a helper. */
 export const ASK_HELPER_TOOL = "ask_helper";
 
+/**
+ * The session event a helper's end writes (HL-4, HL-11): its cost is in the payload
+ * (`costUsdMicro`), never the event's own cost, so person-line sums count that money once.
+ */
+export const HELPER_FINISHED_EVENT = "helper.finished";
+
 /** `use_skill` (skills/tool.ts `USE_SKILL_TOOL`), named here so this module stays a leaf. */
 const USE_SKILL = "use_skill";
 const CC = "cc:";

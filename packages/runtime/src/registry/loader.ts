@@ -43,6 +43,15 @@ export const PROPOSED_DIR = "proposed";
 export const PRINCIPALS_DIR = "principals";
 export const CRITIC_FILE = "critic.md";
 export const CRITIC_DIR = "critic";
+export const HELPER_FILE = "helper.md";
+export const HELPER_DIR = "helper";
+/**
+ * helpers-core (HL-2, ADR 0125): why a registry file may not name Claude Code's sub-agent tool.
+ * A specialist hands work to a helper through Forerunner's `ask_helper`, which keeps the helper
+ * in its own copy, on the task's budget and under its closed tool list.
+ */
+export const CC_TASK_REFUSAL =
+  "Claude Code's sub-agents are not used: a specialist's helpers are Forerunner's ask_helper, which keeps each helper in its own copy and inside the task's budget";
 export const EVALS_DIR = "evals";
 export const DEFAULT_MAX_PROMPT_LINES = 120;
 
@@ -140,7 +149,9 @@ function checkTools(
   tools.forEach((t, i) => {
     if (t.startsWith(CLAUDE_CODE_PREFIX)) {
       const bare = t.slice(CLAUDE_CODE_PREFIX.length);
-      if (!cc.includes(bare)) {
+      if (bare === "Task" || bare === "Agent") {
+        issues.push({ file, field: `allowed_tools.${i}`, message: CC_TASK_REFUSAL });
+      } else if (!cc.includes(bare)) {
         issues.push({
           file,
           field: `allowed_tools.${i}`,
@@ -265,7 +276,7 @@ function checkSpecialist(
 export function readPromptDefFile(
   file: string,
   registryDir: string,
-  kind: "principal" | "critic",
+  kind: "principal" | "critic" | "helper",
   opts: LoadRegistryOptions = {},
 ): ReadResult<PromptDef> {
   const r = readPromptFile(file, registryDir);
@@ -396,6 +407,18 @@ export function loadRegistry(dir: string, opts: LoadRegistryOptions = {}): Regis
     }
   }
 
+  // helpers-core (HL-10): the helper role prompt, strict when the registry ships one.
+  let helper: PromptDef | undefined;
+  const helperFile = join(root, HELPER_DIR, HELPER_FILE);
+  if (existsSync(helperFile)) {
+    const r = readPromptDefFile(helperFile, root, "helper", opts);
+    issues.push(...r.issues);
+    if (r.def) {
+      helper = r.def;
+      files.set(r.def.relPath, r.def.sha256);
+    }
+  }
+
   if (issues.length > 0 || !critic) {
     const summary = issues
       .slice(0, 12)
@@ -421,6 +444,7 @@ export function loadRegistry(dir: string, opts: LoadRegistryOptions = {}): Regis
     specialists,
     principals,
     critic: criticDef,
+    ...(helper ? { helper } : {}),
     invalidProposals,
     files: sortedFiles,
     hash,
@@ -428,7 +452,8 @@ export function loadRegistry(dir: string, opts: LoadRegistryOptions = {}): Regis
       const def =
         specialists.get(name) ??
         principals.get(name) ??
-        (criticDef.name === name ? criticDef : undefined);
+        (criticDef.name === name ? criticDef : undefined) ??
+        (helper?.name === name ? helper : undefined);
       if (!def)
         throw new ForerunnerError("not_found", `no registry entry named "${name}"`, {
           details: { name },

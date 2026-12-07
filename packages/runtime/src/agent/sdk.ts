@@ -12,6 +12,7 @@ import { type SessionBudget, wrapUpLineIn } from "../enforcement/budget.ts";
 import type { EnforcementHooks, RunBilling, RunContext } from "../enforcement/hooks.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { SignedToken } from "../enforcement/token.ts";
+import type { ContentSource } from "../injection/scan.ts";
 import type { EffortLevel, Usage } from "../provider/types.ts";
 import {
   CLAUDE_CODE_SYNTHETIC_MODEL,
@@ -166,8 +167,16 @@ export interface SdkServerTool {
   ) => Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
 }
 
-/** Builds the in-process tool server Claude Code is given (`options.mcpServers`). */
-export type SdkToolServerFactory = (name: string, tools: SdkServerTool[]) => Promise<unknown>;
+/**
+ * Builds the in-process tool server Claude Code is given (`options.mcpServers`). helpers-core
+ * (HL-2): `timeoutMs` is the server's per-call limit (`McpSdkServerConfig.timeout`), the longest
+ * of its tools' own (`ask_helper` waits for a whole helper run).
+ */
+export type SdkToolServerFactory = (
+  name: string,
+  tools: SdkServerTool[],
+  opts?: { timeoutMs?: number },
+) => Promise<unknown>;
 
 /** The tool server's name: Claude Code calls its tools `mcp__forerunner__<name>`. */
 export const SDK_TOOL_SERVER = "forerunner";
@@ -179,7 +188,28 @@ export const SDK_TOOL_SERVER = "forerunner";
  * skills-run (SK-1, ADR 0124): `use_skill`, offered only to a run whose token holds it (the
  * executor names it only for a run with a skill); Claude Code's own skill loading is off.
  */
-export const SDK_SERVER_TOOLS: ReadonlySet<string> = new Set(["web_fetch", "use_skill"]);
+export const SDK_SERVER_TOOLS: ReadonlySet<string> = new Set([
+  "web_fetch",
+  "use_skill",
+  // helpers-core (HL-2, HL-5): a parent's ask_helper, and a helper's run_command served on its
+  // own container lease (never Claude Code's Bash).
+  "ask_helper",
+  "run_command",
+]);
+
+/**
+ * helpers-core (HL-6, ADR 0125): what each tool served through the tool server returns, as data
+ * the post hook wraps and scans: a page (`web_page`), a helper's result (`agent_output`, origin
+ * `helper:<runId>`), a served command's output (`tool_output`); null for a skill the person chose
+ * (SK-12: not wrapped, the secret guard still runs). Every `SDK_SERVER_TOOLS` entry has one (a
+ * test holds it), so a later server tool cannot reach Claude Code unclassified.
+ */
+export const SDK_SERVER_TOOL_SOURCE: Readonly<Record<string, ContentSource | null>> = {
+  web_fetch: "web_page",
+  use_skill: null,
+  ask_helper: "agent_output",
+  run_command: "tool_output",
+};
 
 /**
  * skills-run (SK-7, ADR 0124): Claude Code's own skills, its sub-agents and its page reader stay
@@ -306,6 +336,9 @@ export class SdkAgentDriver {
     const mcpTools = claims.allowedTools.filter((t) => !t.startsWith(CC_TOOL_PREFIX));
     // The Forerunner tools Claude Code is offered through the in-process tool server.
     const serverTools = mcpTools.filter((t) => SDK_SERVER_TOOLS.has(t) && !!req.tools.get(t));
+    // HL-6: where each served tool's last result came from (a helper's run id), for the post
+    // hook's data envelope; Claude Code runs at most one helper at a time per run (helper_busy).
+    const servedOrigins = new Map<string, string>();
     const toolCtx: ToolExecutionContext = {
       runId: claims.runId,
       sessionId: claims.sessionId,
@@ -579,11 +612,27 @@ export class SdkAgentDriver {
         ...(baseURL ? { ANTHROPIC_BASE_URL: baseURL } : {}),
         ...withoutClaudeCodeAuth(req.env ?? {}),
       };
-      const hooks = this.sdkHooks(ctx, req.tools, emit, wrap, req.webAccess, withhold);
+      const hooks = this.sdkHooks(
+        ctx,
+        req.tools,
+        emit,
+        wrap,
+        req.webAccess,
+        withhold,
+        servedOrigins,
+      );
       const server = serverTools.length
         ? await (this.deps.toolServer ?? sdkToolServer)(
             SDK_TOOL_SERVER,
-            serverTools.map((name) => serverToolOf(req.tools.get(name) as ToolSpec, toolCtx)),
+            serverTools.map((name) =>
+              serverToolOf(req.tools.get(name) as ToolSpec, toolCtx, servedOrigins),
+            ),
+            {
+              timeoutMs: Math.max(
+                0,
+                ...serverTools.map((name) => req.tools.get(name)?.timeoutMs ?? 0),
+              ),
+            },
           )
         : undefined;
       // The run says plainly when Claude Code was not given the reader or the search it needs.
@@ -918,6 +967,7 @@ export class SdkAgentDriver {
     wrap: WrapUpState = { due: false, sent: false },
     webAccess?: WebAccess,
     withhold: (reason: string) => void = () => undefined,
+    servedOrigins: ReadonlyMap<string, string> = new Map(),
   ) {
     // PostToolUse reports the input the tool ran with, which is the `updatedInput` PreToolUse
     // returned: the resolved secret values. The audit row must carry the model's input (the
@@ -1019,6 +1069,10 @@ export class SdkAgentDriver {
       // skills-run (SK-12, ADR 0124): a skill read through use_skill is the person's chosen
       // text, not data from outside: neither wrapped nor scanned (the secret guard still runs in
       // afterToolCall). The same file read with Read stays repo_file data below.
+      // helpers-core (HL-6): a helper's result (agent_output, origin helper:<runId>) and a served
+      // command's output (tool_output) are data too, by the served tool's classification.
+      const served = servedToolOf(toolName);
+      const servedSource = served === null ? undefined : SDK_SERVER_TOOL_SOURCE[served];
       const untrusted = isServerSkillTool(toolName)
         ? undefined
         : isExternalCcTool(toolName) || isServerWebTool(toolName)
@@ -1028,7 +1082,12 @@ export class SdkAgentDriver {
                 source: "repo_file",
                 origin: String(toolInput?.file_path ?? toolInput?.path ?? toolName),
               } as const)
-            : undefined;
+            : served !== null && servedSource
+              ? {
+                  source: servedSource,
+                  origin: servedOrigins.get(served) ?? toolName,
+                }
+              : undefined;
       let r: Awaited<ReturnType<EnforcementHooks["afterToolCall"]>>;
       try {
         r = await this.deps.hooks.afterToolCall(ctx, spec, modelInput, {
@@ -1191,6 +1250,14 @@ function isServerSkillTool(name: string): boolean {
   return name === `mcp__${SDK_TOOL_SERVER}__use_skill`;
 }
 
+/** helpers-core (HL-6): the served tool's own name (`ask_helper`), or null for any other. */
+export function servedToolOf(name: string): string | null {
+  const prefix = `mcp__${SDK_TOOL_SERVER}__`;
+  if (!name.startsWith(prefix)) return null;
+  const bare = name.slice(prefix.length);
+  return SDK_SERVER_TOOLS.has(bare) ? bare : null;
+}
+
 /**
  * A built-in web tool's output with the wrapped text in place of what it returned, in the
  * output's own shape (Claude Code ignores a replacement that does not match it): WebSearch's
@@ -1286,7 +1353,11 @@ export function webSearchInputFor(
 }
 
 /** A tool spec as the SDK's tool server offers it: the handler runs it with the run's context. */
-function serverToolOf(spec: ToolSpec, ctx: ToolExecutionContext): SdkServerTool {
+function serverToolOf(
+  spec: ToolSpec,
+  ctx: ToolExecutionContext,
+  origins?: Map<string, string>,
+): SdkServerTool {
   const schema = spec.schema as unknown;
   const shape = schema instanceof z.ZodObject ? (schema.shape as Record<string, z.ZodType>) : {};
   return {
@@ -1296,6 +1367,9 @@ function serverToolOf(spec: ToolSpec, ctx: ToolExecutionContext): SdkServerTool 
     async handler(args) {
       try {
         const r = await spec.execute(args as never, ctx);
+        // HL-6: the result's origin (a helper's run id) for the post hook's envelope.
+        if (r.untrusted?.origin) origins?.set(spec.name, r.untrusted.origin);
+        else origins?.delete(spec.name);
         return {
           content: [{ type: "text", text: r.content }],
           ...(r.isError ? { isError: true } : {}),
@@ -1312,7 +1386,11 @@ function serverToolOf(spec: ToolSpec, ctx: ToolExecutionContext): SdkServerTool 
  * the first prompt: without it the SDK defers them behind its tool search, whose own step the
  * hooks refuse (`provider/claude-code.ts` does the same).
  */
-async function sdkToolServer(name: string, tools: SdkServerTool[]): Promise<unknown> {
+async function sdkToolServer(
+  name: string,
+  tools: SdkServerTool[],
+  opts?: { timeoutMs?: number },
+): Promise<unknown> {
   const sdk = (await import("@anthropic-ai/claude-agent-sdk")) as unknown as {
     createSdkMcpServer(o: { name: string; tools: unknown[]; alwaysLoad?: boolean }): unknown;
     tool(
@@ -1322,11 +1400,14 @@ async function sdkToolServer(name: string, tools: SdkServerTool[]): Promise<unkn
       h: (args: Record<string, unknown>) => Promise<unknown>,
     ): unknown;
   };
-  return sdk.createSdkMcpServer({
+  const server = sdk.createSdkMcpServer({
     name,
     alwaysLoad: true,
     tools: tools.map((t) => sdk.tool(t.name, t.description, t.shape, t.handler)),
-  });
+  }) as Record<string, unknown>;
+  // HL-2: the per-call limit is the longest tool's own (a helper's run), never the default.
+  const timeout = opts?.timeoutMs ?? 0;
+  return timeout >= 1000 ? { ...server, timeout } : server;
 }
 
 function isRepoReadCcTool(name: string): boolean {

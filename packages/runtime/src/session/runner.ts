@@ -63,6 +63,8 @@ import {
   limitClause,
   limitLiftsWords,
 } from "../github-limit-words.ts";
+import type { HelperFinished } from "../helpers/run.ts";
+import { HELPER_FINISHED_EVENT } from "../helpers/tools.ts";
 import {
   type CriticPort,
   DEFAULT_MEMORY_TOKEN_BUDGET,
@@ -884,7 +886,14 @@ export type TaskStep =
    * skills-run (SK-9, ADR 0124): the skills a run has, when it starts (one person line, written
    * from the list: `runSkillsLine`).
    */
-  | { kind: "skills"; skills: RunSkillRecord[] };
+  | { kind: "skills"; skills: RunSkillRecord[] }
+  /**
+   * helpers-core (HL-4, HL-11, ADR 0125): a helper of the run ended. Its calls were booked as
+   * `model` steps while it ran; this step books nothing and adds no step to the session's count:
+   * the runner writes `helper.finished` with the helper's cost in its payload and no event cost,
+   * so a person-line sum counts that money once (in the run's own lines).
+   */
+  | HelperFinished;
 
 export interface SessionStartOptions {
   agentId: string;
@@ -3790,6 +3799,22 @@ export class SessionRunner {
                 title: t.title,
                 skills: step.skills,
                 text: runSkillsLine(step.skills),
+              });
+              return;
+            }
+            // helpers-core (HL-4): a helper ended. Its money is already on the session and the
+            // task (its calls' `model` steps); the event carries it for its line, at cost 0.
+            if (step.kind === "helper") {
+              await emit(HELPER_FINISHED_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                helperRunId: step.helperRunId,
+                parentRunId: step.parentRunId,
+                specialist: step.specialist,
+                costUsdMicro: step.costUsdMicro,
+                ended: step.ended,
+                ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
+                ...(step.noChecks ? { noChecks: step.noChecks } : {}),
               });
               return;
             }

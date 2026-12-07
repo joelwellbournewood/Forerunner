@@ -131,6 +131,8 @@ import {
 } from "../extensions/mcp.ts";
 import { ExtensionRegistry } from "../extensions/registry.ts";
 import { githubLimitOf } from "../github-limit-words.ts";
+import { helpersRootOf, sweepHelperCopies } from "../helpers/copy.ts";
+import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
 import {
   CALIBRATION_AGENT_ID,
   CalibrationJob,
@@ -795,6 +797,12 @@ export interface ComposeOptions {
    * subscription run is offered Forerunner's page reader, so a test can call its tools.
    */
   sdkToolServer?: SdkToolServerFactory;
+  /**
+   * helpers-core (HL-2, ADR 0125): whether a specialist's task run is offered `ask_helper`.
+   * Off by default: no person's run is offered a helper until helpers-visible has the log
+   * lines, the switch and the prompts (HL-22). Tests of helpers compose with it on.
+   */
+  helpers?: { offered?: boolean };
   /**
    * The sandboxed browser (ADR 0047): `mode` ahead of `FORERUNNER_BROWSER_MODE` and the
    * Chromium probe (`static` never launches Chromium: the page reader over HTTP; tests pass
@@ -2674,6 +2682,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   } catch (e) {
     logger.warn("skills copies not swept", { error: errorMessage(e) });
   }
+  // helpers-core (HL-3, HL-9): every helper's copy and git data a crash left behind go at this
+  // start, before any run (a helper's copy lives only while its helper runs).
+  const helpersRoot = helpersRootOf(dirs.worktrees);
+  const helpersSwept = await sweepHelperCopies(helpersRoot).catch((e: unknown) => {
+    logger.warn("helper copies not swept", { error: errorMessage(e) });
+    return 0;
+  });
+  if (helpersSwept > 0)
+    logger.info("helper copies left by a crash were removed", { count: helpersSwept });
   tools.register(
     useSkillTool({
       book: skillBook,
@@ -3129,6 +3146,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         }
       : {}),
   });
+  // helpers-core (HL-10): the shipped helper role prompt (evals/registry/helper/helper.md).
+  const helperDef = registry.helper;
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
   const makeLoop = (worktree?: string, withMemory = true) =>
@@ -3241,6 +3260,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       specialists,
       specialistNames: () => registry.runnableSpecialists().map((d) => d.name),
+      // helpers-core (HL-2, HL-10): helpers when the composition offers them and the registry
+      // ships the helper prompt; their copies go under the worktrees root (the grant's paths).
+      ...(helperDef
+        ? {
+            helpers: {
+              offered: opts.helpers?.offered === true,
+              root: helpersRoot,
+              prompt: () => ({ text: helperDef.prompt, version: helperDef.promptVersion }),
+            },
+          }
+        : {}),
       ...(withMemory ? { memory } : {}),
       modelConfig: () => modelConfig.get(),
       // The project's escalation ceiling (`critic_ceiling`, spec D.3): a retry climbs the
@@ -4739,6 +4769,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       ...(webSearchOn ? [WEB_SEARCH_TOOL] : []),
       // The runtime's merge step (J.9, ADR 0062); no model is offered it (no registry has it).
       MERGE_PR_TOOL,
+      // helpers-core (HL-2): a task run's token holds it only when the executor offers helpers.
+      ASK_HELPER_TOOL,
     ],
     // The project's workspace folder joins the paths (U-037): a project without a repository
     // runs its tasks there, and a run token derived from this grant keeps only paths inside it.

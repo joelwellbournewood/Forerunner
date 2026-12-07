@@ -286,7 +286,30 @@ describe("registry loader on the repository registry", () => {
     expect(reg.critic.name).toBe("critic");
     expect(reg.critic.kind).toBe("critic");
     expect(reg.critic.max_effort).toBe("max");
-    expect(reg.files.size).toBe(13);
+    // helpers-core (HL-10, ADR 0125): the shipped helper role prompt is the 14th file.
+    expect(reg.helper).toMatchObject({
+      name: "helper",
+      kind: "helper",
+      default_tier: "haiku",
+      default_effort: "low",
+      allowed_tools: [],
+      relPath: "helper/helper.md",
+    });
+    expect(reg.version("helper")).toBe(reg.helper?.promptVersion);
+    expect(reg.files.size).toBe(14);
+  });
+
+  it("refuses a registry file that names Claude Code's sub-agent tool, with the helpers sentence (HL-2)", () => {
+    const copy = tempRegistryCopy();
+    for (const tool of ["cc:Task", "cc:Agent"]) {
+      writeSpecialist(copy, "widget", GOOD_FM.replace("  - cc:Edit\n", `  - ${tool}\n`));
+      expect(issuesOf(() => loadRegistry(copy))).toContainEqual({
+        file: "specialists/widget/specialist.md",
+        field: "allowed_tools.1",
+        message:
+          "Claude Code's sub-agents are not used: a specialist's helpers are Forerunner's ask_helper, which keeps each helper in its own copy and inside the task's budget",
+      });
+    }
   });
 
   it("matches the spec effort table for coder and researcher (spec D)", () => {
