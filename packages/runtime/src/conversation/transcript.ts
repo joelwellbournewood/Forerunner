@@ -59,6 +59,8 @@ export interface TranscriptReply {
     estimateUsdMicro: number;
     atMostUsdMicro: number;
     model: string;
+    /** The rung's price when offered (live-early, W8j-lce-goaheadfloor); absent on older rows. */
+    priceUsdMicro?: number;
   } | null;
   /** Think it through's figures under a quick model answer of a typed turn; null otherwise. */
   closer?: {
@@ -66,6 +68,8 @@ export interface TranscriptReply {
     atMostUsdMicro: number;
     seconds: number;
     model: string;
+    /** The rung's price when offered (W8j-lce-goaheadfloor); absent on older rows. */
+    priceUsdMicro?: number;
   } | null;
   /** A cap line under the answer ("A closer look would pass this month's cap, …"). */
   capLine?: string | null;
@@ -247,7 +251,13 @@ function offerOf(v: unknown): NonNullable<TranscriptReply["offer"]> | null {
     estimateUsdMicro: num(o.estimateUsdMicro),
     atMostUsdMicro: num(o.atMostUsdMicro),
     model: str(o.model),
+    ...priceOf(o.priceUsdMicro),
   };
+}
+
+/** A stored offer's price (W8j-lce-goaheadfloor): kept only when it is a number. */
+function priceOf(v: unknown): { priceUsdMicro?: number } {
+  return typeof v === "number" && Number.isFinite(v) ? { priceUsdMicro: v } : {};
 }
 
 function closerOf(v: unknown): NonNullable<TranscriptReply["closer"]> | null {
@@ -258,6 +268,7 @@ function closerOf(v: unknown): NonNullable<TranscriptReply["closer"]> | null {
     atMostUsdMicro: num(o.atMostUsdMicro),
     seconds: num(o.seconds),
     model: str(o.model),
+    ...priceOf(o.priceUsdMicro),
   };
 }
 

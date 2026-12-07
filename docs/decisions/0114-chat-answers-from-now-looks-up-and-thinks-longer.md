@@ -366,3 +366,20 @@ had, and the backstop kept the quick answer with only its ask in words taken out
 - The amendment of 2026-11-22 ("the model's ask in words is taken out", the answer staying above
   the ask) is replaced by this. conversation-agent 1.5.4 says "When it asks the person first, its
   ask is the whole reply."
+
+## Amendment 2026-12-07 (live-early, W8j-lce-goaheadfloor): a yes is judged on the turn it answers
+
+The real-model check on 7fd4024d found the L4-chat-201 rule broken again: Go ahead under "about
+CHF 0.06 (at most CHF 0.18) ... Go ahead?" showed the same ask with "at most CHF 0.19" and made no
+call, on 2 of 4 first presses. The Go ahead's turn measured the floor on a history that now held
+the offered turn (the long question and the ask), and with a long history the floor crossed a
+centime.
+
+- **An accepted offer is measured and run without its own offered turn.** The history is the one
+  the offer was made from, so the floor is the same figure, and the closer look does not read the
+  ask line as part of the conversation.
+- **A yes asks again only when the model or its price changed.** The offer and the closer keep
+  the rung's price; with the same model at the same price the yes covers the pass. When the price
+  changed, the yes asks again only if the floor, in whole centimes, is above the line. An offer
+  stored before the price was kept is judged on the floor (without its own turn), as before.
+

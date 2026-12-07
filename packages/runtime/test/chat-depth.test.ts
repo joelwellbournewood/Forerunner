@@ -1340,6 +1340,76 @@ describe("l4-chat-depth, run L4: a Go ahead runs the answer it offered (L4-chat-
     expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
     expect(w.requests().filter((q) => q.model === "fake-sonnet")).toHaveLength(1);
   });
+
+  // live-early (W8j-lce-goaheadfloor, a regression of L4-chat-201): the Go ahead's own turn
+  // measured the floor on a history that held the offered turn; at a centime's edge it crossed the
+  // line's "at most" and asked again with no call. The real-daemon sweep at the table's prices is
+  // in apps/ui/test/real-daemon-chat-truth.test.ts; these pin the rule's parts here.
+  it("the offer keeps the rung's price, and the Go ahead's pass is measured and run on the history before the offered turn (no ask line in what the model reads)", async () => {
+    const w = await world({ replies: [textReply("A stronger answer.")] });
+    await seedTurns(w, 2);
+    const r = await w.chat(`use a stronger model: ${QUESTION}`);
+    const go = await w.chat("Go ahead.", { offer: r.transcriptId });
+    expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
+    const sonnet = w.requests().filter((q) => q.model === "fake-sonnet");
+    expect(sonnet).toHaveLength(1);
+    const read = JSON.stringify(sonnet[0]?.messages);
+    expect(read).toContain("Answer 1.");
+    expect(read).not.toContain("This needs a stronger model");
+    expect(read).not.toContain("Go ahead?");
+    expect(await offerRows(w)).toHaveLength(1);
+    const stored = (await offerRows(w)).at(-1) as { priceUsdMicro?: number };
+    expect(stored.priceUsdMicro).toBe(flatPricing.estimate(1_000_000, 1_000_000));
+  });
+
+  it("a price change that the line's 'at most' still covers runs once with no second ask", async () => {
+    let factor = 1;
+    const pricing = {
+      estimate: (i: number, o: number) => factor * flatPricing.estimate(i, o),
+      cost: flatPricing.cost,
+    };
+    const w = await world({
+      replies: [textReply("A stronger answer.")],
+      deps: { pricingFor: () => pricing },
+    });
+    const r = await w.chat(`use a stronger model: ${QUESTION}`);
+    // Twice the price: the floor (three first calls) stays under the "at most" shown (twice five
+    // first calls), so the yes still covers the pass.
+    factor = 2;
+    const go = await w.chat("Go ahead.", { offer: r.transcriptId });
+    expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
+    expect(w.requests().filter((q) => q.model === "fake-sonnet")).toHaveLength(1);
+    expect(await offerRows(w)).toHaveLength(1);
+  });
+
+  it("an offer stored before the price was kept is judged on the floor without its own turn, and runs once", async () => {
+    const a = await world();
+    const asked = await a.chat(`use a stronger model: ${QUESTION}`);
+    const { priceUsdMicro: _price, ...old } = (await offerRows(a)).at(-1) as Record<
+      string,
+      unknown
+    >;
+    expect(_price).toBeTypeOf("number");
+    const w = await world({ replies: [textReply("A stronger answer.")] });
+    const sessionId = await w.agent.conversationSessionId(w.alice, w.project);
+    await w.store.event.append(sessionId, "chat.human", {
+      transcriptId: "old-offer",
+      text: `use a stronger model: ${QUESTION}`,
+      source: "text",
+      conversationProjectId: w.project,
+    } as never);
+    await w.store.event.append(sessionId, "chat.reply", {
+      transcriptId: "old-offer",
+      text: asked.reply,
+      actions: [],
+      offer: old,
+      conversationProjectId: w.project,
+    } as never);
+    const go = await w.chat("Go ahead.", { offer: "old-offer" });
+    expect(go.footer, go.reply).toMatch(/^Thought it through with Sonnet · /);
+    expect(w.requests().filter((q) => q.model === "fake-sonnet")).toHaveLength(1);
+    expect(await offerRows(w)).toHaveLength(1);
+  });
 });
 
 /** The live fast model's reply to 'make a plan for the next two sessions' (live check 4, c13b). */

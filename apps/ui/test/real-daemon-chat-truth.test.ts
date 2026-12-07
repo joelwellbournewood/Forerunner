@@ -12,6 +12,7 @@ import {
   CLAIM_NUDGE,
   lookedUpNote,
 } from "../../../packages/runtime/src/conversation/claims.ts";
+import { modelIdFor } from "../../../packages/runtime/src/models/ladder.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { ModelCallLog, type ModelCallRecord } from "../../../testenv/src/bench/call-log.ts";
 import {
@@ -51,8 +52,13 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  /** The daemon over the seeded recall home, the stand-in scripted with `env`. */
-  async function open(env: Record<string, string>) {
+  /**
+   * The daemon over the seeded recall home, the stand-in scripted with `env`. `tablePrices`: the
+   * stand-in answers as the Anthropic provider, so its rungs are the ladder's Claude models and
+   * every call and estimate is priced by the app's own price table (the stand-in's own models
+   * cost one micro-dollar a token).
+   */
+  async function open(env: Record<string, string>, o: { tablePrices?: boolean } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-chat-truth-"));
     homes.push(dir);
     const clock = new SteppingClock("2026-10-19T06:00:00.000Z");
@@ -62,10 +68,22 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       clock,
       priceOf: await benchPriceOf({ FORERUNNER_HOME: dir }),
     });
-    const provider = createRolePlayer({
+    const player = createRolePlayer({
       ...benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: String(CALL_MS), ...env }, log),
       clock,
     });
+    const provider: typeof player = o.tablePrices
+      ? {
+          ...player,
+          name: "anthropic",
+          listModels: async () =>
+            (["haiku", "sonnet", "opus"] as const).map((tier) => ({
+              provider: "anthropic",
+              id: modelIdFor(tier, "anthropic"),
+              tier,
+            })),
+        }
+      : player;
     const rt = await composeRuntime({
       env: { FORERUNNER_HOME: dir },
       dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
@@ -128,7 +146,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         .split("\n")
         .filter(Boolean)
         .map((l) => JSON.parse(l) as ModelCallRecord);
-    return { rt, client, me, agentId, seeded, chat, calls, clock };
+    return { rt, client, me, agentId, seeded, chat, calls, clock, home: dir };
   }
 
   /** Every text the app sent the model in a call (system, turn line, tool results, nudges). */
@@ -163,10 +181,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
         for (const b of m.content) {
           if (b.type === "tool_use") ids.set(b.id, b.name);
           if (b.type === "tool_result" && ids.get(b.tool_use_id) === name) {
-            const text =
-              typeof b.content === "string"
-                ? b.content
-                : JSON.stringify(b.content);
+            const text = typeof b.content === "string" ? b.content : JSON.stringify(b.content);
             if (!out.includes(text)) out.push(text);
           }
         }
@@ -616,4 +631,152 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       await a.rt.close();
     }
   });
+
+  // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
+  // "This needs a stronger model: about CHF 0.06 (at most CHF 0.18) ... Go ahead?" asked again
+  // with "at most CHF 0.19" and made no call (2 of 4 first presses). The Go ahead's own turn
+  // measured the floor on a history that now held the offered turn (its line and the ask), so at
+  // a centime's edge the floor crossed the "at most" the person accepted. Earlier cases missed it:
+  // chat-depth's L4-chat-201 cases price with flatPricing on a two-line history, and the
+  // real-daemon L4-chat-201 case asks twice on a short history, so no floor sat at an edge.
+  //
+  // Here: the price table's own prices, a long history in each project, the fast model's answer
+  // alone (it asks in words; the app attaches its ask), and ten projects whose histories grow by
+  // 1,000 characters each. The offered turn adds about 545 tokens (the line, capped at 2,000
+  // characters in the history, and the ask), more than the 250-token step, and the ten floors
+  // with it span more than a centime: on base at least one Go ahead met a floor past its line.
+  it("POST /chat: Go ahead under the app's stronger-model ask runs the stronger model once and never asks again, at every centime edge of a long history at the table's prices", async () => {
+    const plan =
+      `make a plan for the next two sessions: ${"keep the garden page plain, short and easy to read on a phone. ".repeat(40)}`.slice(
+        0,
+        2_400,
+      );
+    const a = await open(
+      {
+        FORERUNNER_BENCH_CHAT_ALONE: "1",
+        // The fast model answers alone at length and asks in words (as live check 4's did).
+        FORERUNNER_BENCH_CHAT_SAYS: `${"Here is a first plan from what I have: the README first, then the FAQ, then the styles. ".repeat(12)}Should I use the stronger model for this?`,
+      },
+      { tablePrices: true },
+    );
+    try {
+      const ASK =
+        /^This needs a stronger model: about CHF \d+\.\d\d \(at most CHF (\d+\.\d\d)\) and [^.]+\. Go ahead\?$/;
+      const chatIn = (projectId: string, text: string, extra: { offer?: string } = {}) =>
+        a.client.chat({
+          humanId: a.me.id,
+          agentId: a.agentId,
+          projectId,
+          projectTab: true,
+          text,
+          ...extra,
+        });
+      const sessionOf = async (projectId: string) =>
+        (await a.rt.conversation?.conversationSessionId(a.agentId, projectId)) ?? "";
+      // The stronger model's id, from an ask's stored offer (no model call: the person asked).
+      const warm = await a.client.createProject({ name: "Edge warm", goal: "A page" });
+      const w = await chatIn(warm.id, "use a stronger model: what is left?");
+      expect(w.reply).toMatch(ASK);
+      const offered = (
+        await a.rt.store.event.ofTypes(await sessionOf(warm.id), ["chat.reply"], { limit: 5 })
+      ).map((r) => (r.payload as { offer?: { model?: string } }).offer?.model)[0];
+      const stronger = offered ?? "";
+      expect(stronger).toBeTruthy();
+      // The edge holds at these prices: the floors plus the offered turn span over a centime.
+      const priceOf = await benchPriceOf({ FORERUNNER_HOME: a.home });
+      const perToken =
+        priceOf(
+          { model: stronger },
+          {
+            input_tokens: 1_000_000,
+            output_tokens: 0,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+          },
+        ).usd ?? 0;
+      expect(
+        perToken,
+        `${stronger}: ${JSON.stringify(priceOf({ model: stronger }, { input_tokens: 1_000_000, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }))}`,
+      ).toBeGreaterThan(0);
+      const centimeTokens = 10_000 / 0.8 / (3 * perToken);
+      expect(9 * 250 + 545, `one centime is ${centimeTokens} tokens of the floor`).toBeGreaterThan(
+        centimeTokens,
+      );
+      for (let i = 0; i < 10; i++) {
+        const project = await a.client.createProject({ name: `Edge ${i}`, goal: "A page" });
+        const sid = await sessionOf(project.id);
+        // Earlier stronger answers on this model were cheap (as the live ones were): twice
+        // their cost is below the pass's floor, so the floor sets the "at most" on the line.
+        for (let n = 0; n < 3; n++)
+          await a.rt.store.event.append(sid, "chat.reply", {
+            transcriptId: `cheap-${i}-${n}`,
+            text: "seed",
+            conversationProjectId: "elsewhere",
+            passes: [
+              {
+                depth: "stronger",
+                model: stronger,
+                effort: "medium",
+                durationMs: 5_000,
+                costUsdMicro: 1_000,
+              },
+            ],
+          } as never);
+        // Ten earlier turns; each reply 100 characters longer per project.
+        for (let t = 0; t < 10; t++) {
+          const transcriptId = `long-${i}-${t}`;
+          await a.rt.store.event.append(sid, "chat.human", {
+            transcriptId,
+            text: `What should the garden page say about part ${t}?`,
+            source: "text",
+            conversationProjectId: project.id,
+          } as never);
+          await a.rt.store.event.append(sid, "chat.reply", {
+            transcriptId,
+            text: `Part ${t} lists the club's meeting days, the plots that are free and who to ask about them. ${"x".repeat(100 * i)}`,
+            actions: [],
+            conversationProjectId: project.id,
+          } as never);
+        }
+        const before = a.calls().length;
+        const asked = await chatIn(project.id, plan);
+        const askTurn = a.calls().slice(before);
+        expect(asked.reply, `Edge ${i}`).toMatch(ASK);
+        expect(asked.offer?.action).toBe("go_ahead");
+        expect(
+          askTurn.filter((c) => c.model === stronger),
+          `Edge ${i}`,
+        ).toHaveLength(0);
+        const atMostChf = Number(ASK.exec(asked.reply)?.[1]);
+        const mid = a.calls().length;
+        const go = await chatIn(project.id, "Go ahead.", { offer: asked.transcriptId });
+        const goTurn = a.calls().slice(mid);
+        // The Go ahead runs the stronger model: never the same ask again, never a turn with no call.
+        expect(go.offer?.line ?? "", `Edge ${i}: ${go.reply}`).not.toMatch(
+          /^This needs a stronger model/,
+        );
+        expect(go.footer, `Edge ${i}: ${go.reply}`).toMatch(
+          /^Thought it through with \S+ · \d+ s · /,
+        );
+        expect(goTurn.length, `Edge ${i}`).toBeGreaterThan(0);
+        expect(
+          goTurn.every((c) => c.model === stronger),
+          `Edge ${i}`,
+        ).toBe(true);
+        // One ask in the conversation: the Go ahead wrote no second one.
+        const view = await a.client.conversation(project.id);
+        expect(
+          view.turns.filter((t) => /Go ahead\?$/.test(t.reply?.text ?? "")),
+          `Edge ${i}`,
+        ).toHaveLength(1);
+        // Money: the turn's cost is the log's calls, within the "at most" the person accepted.
+        const logged = goTurn.reduce((s, c) => s + Math.round((c.usd ?? 0) * 1_000_000), 0);
+        expect(Math.abs(go.cost.usdMicro - logged), `Edge ${i}`).toBeLessThanOrEqual(goTurn.length);
+        expect(go.cost.usdMicro * 0.8, `Edge ${i}`).toBeLessThanOrEqual(atMostChf * 1_000_000);
+      }
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
 });

@@ -4953,6 +4953,22 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   longer) measured a floor a few hundred micro-USD above it: after one cheap stronger answer
   anywhere on the install (the estimate is the median across the one conversation session), every
   later Go ahead showed the same ask again and made no call (live check 4, LC-C14).
+  live-early (W8j-lce-goaheadfloor, 2026-12-07, a regression of the above): an accepted offer
+  (Go ahead, a typed yes, Think it through's press) is measured, and runs, on the conversation as
+  it was when offered: `historyOf` leaves out the offered turn (`AcceptedOffer.transcriptId`), so
+  its floor is the floor the line was made from and the closer look never reads its own ask. The
+  offer and the closer keep the rung's price (`priceUsdMicro`, the price of `PRICE_PROBE`, a
+  million tokens in and out); a yes asks again only when the model changed, or the price changed
+  and the floor in whole centimes is above the line. An offer stored before the price was kept is
+  judged on the floor as before. Before, the Go ahead's own turn measured the floor on a history
+  one long question and one ask longer: at a centime's edge of a long history it crossed the line
+  ("at most CHF 0.18", then the same ask with "at most CHF 0.19" and no call, 2 of 4 first presses
+  on the real model). Tests: `real-daemon-chat-truth.test.ts` "Go ahead under the app's
+  stronger-model ask ... at every centime edge of a long history at the table's prices" (the
+  stand-in as `anthropic` with the ladder's ids, so the price table prices it; ten histories
+  across a centime; one stronger call and no second ask each, cost within the line);
+  `chat-depth.test.ts` L4-chat-201 "the offer keeps the rung's price ...", "a price change that
+  the line's 'at most' still covers ..." and "an offer stored before the price was kept ...".
 - *Who writes the ask (L4-chat-202).* The facts' `thinking_longer` names who acts:
   "available: call answer_thoroughly; the app goes ahead up to CHF 0.10 on this model" or
   "available: call answer_thoroughly; the app asks the person with the cost (never ask in your own

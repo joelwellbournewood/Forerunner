@@ -1014,7 +1014,19 @@ interface ChatRoute {
 }
 
 /** A pass's figures on this turn's context, with its floor and model. */
-type ChatPassFigures = PassFigures & { floorUsdMicro: number; model: string };
+type ChatPassFigures = PassFigures & {
+  floorUsdMicro: number;
+  model: string;
+  /** The rung's price (`PRICE_PROBE`), kept on an offer: a Go ahead asks again when it moved. */
+  priceUsdMicro: number;
+};
+
+/**
+ * live-early (W8j-lce-goaheadfloor): the call a rung's price is read on, a million tokens in and
+ * out at the price table's rates. An offer keeps it; a yes asks again only when the model or this
+ * figure changed, never because the Go ahead's own turn measured another floor.
+ */
+const PRICE_PROBE = { inputTokens: 1_000_000, outputTokens: 1_000_000 } as const;
 
 /** An offer kept on the chat.reply row: its line, what it runs and what the yes covers. */
 export interface StoredOffer {
@@ -1026,6 +1038,8 @@ export interface StoredOffer {
   estimateUsdMicro: number;
   atMostUsdMicro: number;
   model: string;
+  /** The rung's price when offered (`PRICE_PROBE`); absent on an offer stored before it. */
+  priceUsdMicro?: number;
 }
 
 /** The newest turn of the conversation when it offers Go ahead. */
@@ -1041,6 +1055,10 @@ interface AcceptedOffer {
   atMostUsdMicro: number;
   /** The model the yes was for; another one now asks again. */
   model?: string;
+  /** The offered turn: the pass is measured and run on the history before it. */
+  transcriptId: string;
+  /** The rung's price the yes was for (`PRICE_PROBE`); another one is judged again. */
+  priceUsdMicro?: number;
 }
 
 /**
@@ -1062,25 +1080,33 @@ function acceptedOffer(
         rung: "longer",
         question: newest.human.text,
         atMostUsdMicro: r.closer.atMostUsdMicro,
+        transcriptId: newest.transcriptId,
+        ...(r.closer.model ? { model: r.closer.model } : {}),
+        ...(r.closer.priceUsdMicro !== undefined ? { priceUsdMicro: r.closer.priceUsdMicro } : {}),
       };
     }
     if (r.offer?.action !== "go_ahead") return "gone";
-    return {
-      rung: r.offer.rung,
-      question: r.offer.question,
-      atMostUsdMicro: r.offer.atMostUsdMicro,
-      model: r.offer.model,
-    };
+    return goAheadOf(newest.transcriptId, r.offer);
   }
   if (req.depth) return null;
-  if (r?.offer?.action === "go_ahead" && (isYes(req.text) || GO_AHEAD_RE.test(req.text)))
-    return {
-      rung: r.offer.rung,
-      question: r.offer.question,
-      atMostUsdMicro: r.offer.atMostUsdMicro,
-      model: r.offer.model,
-    };
+  if (newest && r?.offer?.action === "go_ahead" && (isYes(req.text) || GO_AHEAD_RE.test(req.text)))
+    return goAheadOf(newest.transcriptId, r.offer);
   return null;
+}
+
+/** What a Go ahead (pressed or typed) accepts: the offered turn's ask, as it was stored. */
+function goAheadOf(
+  transcriptId: string,
+  o: NonNullable<TranscriptTurn["reply"]>["offer"] & {},
+): AcceptedOffer {
+  return {
+    rung: o.rung,
+    question: o.question,
+    atMostUsdMicro: o.atMostUsdMicro,
+    model: o.model,
+    transcriptId,
+    ...(o.priceUsdMicro !== undefined ? { priceUsdMicro: o.priceUsdMicro } : {}),
+  };
 }
 
 /**
@@ -1866,8 +1892,17 @@ export class ConversationAgent {
       const d = factDay(at, zone);
       return d && d !== todayDay ? d : null;
     };
+    // live-early (W8j-lce-goaheadfloor, a regression of L4-chat-201): an accepted offer is
+    // measured, and runs, on the conversation as it was when offered: without the offered turn
+    // (its line, which the pass answers as its own message, and the ask). Before, the Go ahead's
+    // own turn measured a floor on a history that now held that turn, and at a centime's edge it
+    // crossed the "at most" the person accepted and asked again (live: "at most CHF 0.18", then
+    // the same ask with "at most CHF 0.19" and no call, 2 of 4 first presses).
+    const pastTurns = accepted
+      ? earlier.filter((t) => t.transcriptId !== accepted.transcriptId)
+      : earlier;
     const historyOf = (budget: number) =>
-      budget > 0 ? historyMessages(earlier, (t) => provider.countTokens(t), budget, dayOf) : [];
+      budget > 0 ? historyMessages(pastTurns, (t) => provider.countTokens(t), budget, dayOf) : [];
     const history = historyOf(historyBudget);
     // l3-chat-claims: the history's replies now carry what each turn changed ("The app did: …",
     // whose sentences quote task titles and values agents may have written), and a reply may
@@ -1941,6 +1976,7 @@ export class ConversationAgent {
         credential,
         floorUsdMicro,
         model: route.model,
+        priceUsdMicro: route.pricing.estimate(PRICE_PROBE.inputTokens, PRICE_PROBE.outputTokens),
       };
     };
     /** The ask rule: a switch of model, an estimate above the person's amount, another credential. */
@@ -1966,6 +2002,7 @@ export class ConversationAgent {
       estimateUsdMicro: f.estimateUsdMicro,
       atMostUsdMicro: f.atMostUsdMicro,
       model: f.model,
+      priceUsdMicro: f.priceUsdMicro,
     });
     // The facts' thinking_longer line (volatile, so the cached prefix holds). Facts that carry a
     // record's words (a card in full, fixup-d1109-chat-depth) never let a pass go ahead on the
@@ -2162,19 +2199,19 @@ export class ConversationAgent {
     /** Decide a pass the person asked for (their words, Think it through, an accepted offer). */
     const personsPass = async (
       route: ChatRoute,
-      yes: { atMostUsdMicro: number; model?: string } | null,
+      yes: { atMostUsdMicro: number; model?: string; priceUsdMicro?: number } | null,
     ): Promise<ReturnType<typeof thoroughPass> | null> => {
       const f = await figuresOf(route);
-      // A yes covers its own "at most" on its own model: a Go ahead after a restart, or after the
-      // price or the model changed so that it no longer covers the pass, asks again with the new
-      // figures (nothing spends past a figure the person was not shown). l4-chat-depth
-      // (L4-chat-201): judged as the person was shown it, in whole centimes (`yesCovers`): the Go
-      // ahead's own turn measures a floor a few tokens larger, which is the same figure.
-      if (
-        yes &&
-        ((yes.model && yes.model !== f.model) ||
-          !yesCovers(yes.atMostUsdMicro, f.floorUsdMicro, chf))
-      ) {
+      // A yes covers its own "at most" on its own model at its own price. live-early
+      // (W8j-lce-goaheadfloor, a regression of L4-chat-201): it asks again only when the model or
+      // the rung's price changed since the offer, and then only when the yes no longer covers the
+      // pass's floor, judged in whole centimes (`yesCovers`); the run stays within the "at most"
+      // the person accepted either way. Before, every Go ahead judged a floor measured on its own
+      // turn, which at a centime's edge was a centime above the line. An offer stored before the
+      // price was kept is judged on the floor as before (measured without the offered turn).
+      const samePrice = yes?.priceUsdMicro !== undefined && yes.priceUsdMicro === f.priceUsdMicro;
+      const covers = !!yes && (samePrice || yesCovers(yes.atMostUsdMicro, f.floorUsdMicro, chf));
+      if (yes && ((yes.model && yes.model !== f.model) || !covers)) {
         offer = offerOf(f, question);
         return null;
       }
@@ -2191,7 +2228,7 @@ export class ConversationAgent {
         offer = offerOf(f, question);
         return null;
       }
-      if (!yesCovers(budgetUsdMicro, f.floorUsdMicro, chf)) {
+      if (!yes && !yesCovers(budgetUsdMicro, f.floorUsdMicro, chf)) {
         offer = offerOf(f, question);
         return null;
       }
@@ -2206,6 +2243,7 @@ export class ConversationAgent {
       thorough = await personsPass(routeOf(accepted.rung), {
         atMostUsdMicro: accepted.atMostUsdMicro,
         ...(accepted.model ? { model: accepted.model } : {}),
+        ...(accepted.priceUsdMicro !== undefined ? { priceUsdMicro: accepted.priceUsdMicro } : {}),
       });
     } else if (asked.ask && asked.ask !== "quick") {
       why = "asked";
@@ -2818,6 +2856,7 @@ export class ConversationAgent {
             atMostUsdMicro: longerFigures.atMostUsdMicro,
             seconds: longerFigures.seconds,
             model: longerRoute.model,
+            priceUsdMicro: longerFigures.priceUsdMicro,
           }
         : null;
     const footer =
