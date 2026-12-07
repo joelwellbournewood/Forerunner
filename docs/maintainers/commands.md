@@ -522,23 +522,27 @@ Test `test/oversize-start.test.ts`.
 first: `ctx.source === "content"` or the runtime's `DATA_ENVELOPE_OPEN`/`CLOSE` markers in the
 text throw `ForerunnerError("injection_suspected")`. Lessons, notes, "add a task: ..." and "make this a task" are matched on
 the whole text (they may contain "and"); everything else is split on `, ; and und then dann`
-and each clause goes through the patterns, in English and German:
+and each clause goes through the patterns, in English and German. A clause that is only a filler
+word ("ok", "okay", "alright", "right", "so", "good", "great", "fine", "sure") is dropped when the
+line has other clauses (`FILLER_RE`), so "ok, get the agents working on this" is the start alone;
+before, the "ok" clause matched nothing and the line went to the model (live-early,
+W8j-lce-agentswork). A line that is only "ok" is one clause and is never dropped:
 
 | Phrase | Command |
 | --- | --- |
-| switch to X, go to X, work on X now, open X, wechsle zu X, arbeite jetzt an X | `project.switch`; "open it", "switch to that project" (a pronoun) switch to `IntentContext.namedProjectId`, to the only project when there is one, or ask "Which project?" (l4-chat-answers, L4-chat-104); `matchProjects` never matches a pointer word ("it", "that", "there", "dort") and its contains step reads from the start of a word ("pharma" finds PharmaWatch, "it" never finds Site) |
+| switch to X, go to X, work on X now, open X, wechsle zu X, arbeite jetzt an X | `project.switch`; "open it", "switch to that project" (a pronoun) switch to `IntentContext.namedProjectId`, to the only project when there is one, or ask "Which project?" (l4-chat-answers, L4-chat-104); right after a reply whose call was refused because another project uses the repository (`details.cause` `repository_in_use`, one `projectId`), "open it", "open that" and "switch to it" mean that project: the chat keeps it on the reply row (`offeredProjectId`) and passes it as `namedProjectId`, and a switch in that same reply wins (live-early, W8j-lce-openoffered: "open it" asked "Which project? Options: Notes, Site."); `matchProjects` never matches a pointer word ("it", "that", "there", "dort") and its contains step reads from the start of a word ("pharma" finds PharmaWatch, "it" never finds Site) |
 | go back, zurück | `project.switch {back}` |
 | give it 20 francs tonight / until tomorrow / until 06:00, gib ihm 20 Franken heute Nacht / bis morgen / bis 6 Uhr, give the game 10 francs | `budget.set` session (temporary when a time is given) |
 | set the session/project budget for X to 50 francs | `budget.set` session/project |
 | raise the monthly cap to 200, erhöhe das Monatslimit auf 200 | `budget.set` month |
 | set autonomy to 3, set the autonomy of X to 4, Autonomie auf 3 | `autonomy.set` |
-| start a session [on X] [on my PC / in the cloud] [with 10 francs] [now], start working [now], get started, start the work, starte eine Session auf meinem PC | `session.start` (a trailing "now", "right away", "again" changes nothing) |
+| start a session [on X] [on my PC / in the cloud] [with 10 francs] [now], start working [now], get started, start the work, get/put/set the agents (them, the team) working or to work [on this / it / here], starte eine Session auf meinem PC | `session.start` (a trailing "now", "right away", "again" changes nothing; "get the agents working on this" is live-early, W8j-lce-agentswork: it was left to the model, which did not start) |
 | stop everything / stop all, stopp alles; stop, stop now, stop the session, stop working; pause | `session.stop {all}`; `session.stop {agent}`; `session.pause` (`stopScopeOf` is the exported pattern; `isStopLine` says whether any clause of a line is one, outside the data envelope) |
 | stop after this task, stop when the current task is done, finish this task and then stop | `session.pause` (matched on the whole line, before "and" splits it) |
 | resume, continue, allow sessions again, resume work | `session.resume` |
 | make the FAQ task depend on the README task, make X wait for Y, X should wait for Y, run X after Y | `task.dependencies {task: X, add: [Y]}` (whole line; never a question) |
 | let X run on its own (by itself, without waiting), make X wait for nothing, X should not wait for anything | `task.dependencies {task: X, depends_on: []}` (l4-chat-depth, L4-chat-207) |
-| skip X for now, postpone X, pause the X task, stop the X task; skip X, cancel X, drop X (L-10: "skip X" is the row's Cancel, its read-back says a run or review going on stops and its changes are removed); resume X; reopen X, redo X; try X again, retry X; make X ready | `task.pause`; `task.transition {cancelled}`; `task.resume`; `task.reopen`; `task.transition {ready}` (X by title within the project; "the" and "task" dropped, before or after the name: 'skip the task "Write the FAQ"' finds "Write the FAQ", phase C leftover C-38; the session or work itself is never a task's name) |
+| skip X for now, postpone X, pause the X task, stop the X task, let's not do X for now (don't do X yet, we won't do X right now, …: "do", "work on" or "start" X, then "for now", "yet", "right now", "for later", "until later" or "for the moment"; live-early, W8j-lce-fornowpause: the model read it as Cancel); skip X, cancel X, drop X (L-10: "skip X" is the row's Cancel, its read-back says a run or review going on stops and its changes are removed); resume X; reopen X, redo X; try X again, retry X; make X ready | `task.pause`; `task.transition {cancelled}`; `task.resume`; `task.reopen`; `task.transition {ready}` (X by title within the project; "the" and "task" dropped, before or after the name: 'skip the task "Write the FAQ"' finds "Write the FAQ", phase C leftover C-38; the session or work itself is never a task's name) |
 | summarise the last session, summarize it, recap | `summary.speak` |
 | remember that ..., lesson: ..., lesson learned: ..., merk dir, dass ..., Lektion: ..., Lehre: ... | `memory.record` |
 | note: ..., idea: ..., correction: ..., Notiz:, Idee:, Korrektur:, remember ..., merk dir ... | `note.add` |

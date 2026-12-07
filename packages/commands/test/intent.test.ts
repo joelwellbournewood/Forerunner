@@ -580,6 +580,11 @@ describe("IntentParser: steering phrases (design §3.9)", () => {
       "start a session now",
       "get started",
       "start the work",
+      // live-early (W8j-lce-agentswork): the live wording did not start.
+      "get the agents working on this",
+      "ok, get the agents working on this",
+      "put them to work on it",
+      "set the agents to work",
     ])
       expect(await one(text), text).toMatchObject({ name: "session.start" });
   });
@@ -624,6 +629,15 @@ describe("IntentParser: steering phrases (design §3.9)", () => {
     });
     for (const text of ["skip the LICENSE task for now", "skip the LICENSE task until later"])
       expect(await one(text), text).toEqual({ name: "task.pause", params: { task: "LICENSE" } });
+    // live-early (W8j-lce-fornowpause): the live wording was read as Cancel by the chat model.
+    for (const text of [
+      "let's not do the LICENSE task for now",
+      "don't do the LICENSE task yet",
+      "we won't do the LICENSE task right now",
+    ])
+      expect(await one(text), text).toEqual({ name: "task.pause", params: { task: "LICENSE" } });
+    // Without "for now" or "yet" it is no pause and no cancel here.
+    expect((await parser.parse("let's not do the LICENSE task", ctx())).commands).toEqual([]);
   });
 
   it("one task by name: postpone / pause / stop / skip for now -> pause; cancel; resume; reopen; try again", async () => {

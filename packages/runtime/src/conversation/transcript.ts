@@ -63,6 +63,11 @@ export interface TranscriptReply {
     priceUsdMicro?: number;
   } | null;
   /** Think it through's figures under a quick model answer of a typed turn; null otherwise. */
+  /**
+   * live-early (W8j-lce-openoffered): the one project a refusal in this reply offered (a create
+   * refused because that project uses the repository); "open it" next means that project.
+   */
+  offeredProjectId?: string | null;
   closer?: {
     estimateUsdMicro: number;
     atMostUsdMicro: number;
@@ -161,6 +166,7 @@ function replyOf(p: Record<string, unknown>): TranscriptReply {
     footer: typeof p.footer === "string" && p.footer ? p.footer : null,
     offer: offerOf(p.offer),
     closer: closerOf(p.closer),
+    offeredProjectId: typeof p.offeredProjectId === "string" ? p.offeredProjectId : null,
     capLine: typeof p.capLine === "string" && p.capLine ? p.capLine : null,
     stopped: p.stopped === true,
     failed: p.failed === true,

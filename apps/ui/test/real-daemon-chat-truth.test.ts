@@ -779,4 +779,68 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       await a.rt.close();
     }
   }, 60_000);
+
+  // live-early (W8j-lce-fornowpause, W8j-lce-agentswork; real-model check on 7fd4024d): "let's
+  // not do the gitignore for now" was read back as 'Cancel "..."? Drops it.' (the chat model chose
+  // Cancel), and "ok, get the agents working on this" got "Say run it now or press Start" with
+  // nothing started. Both are the person's own words for a move the app reads back with no model
+  // call: a pause, and a start of this project's session.
+  it("POST /chat: 'let's not do X for now' reads back a pause, and 'ok, get the agents working on this' reads back a start, with no model call", async () => {
+    const t = await open({ FORERUNNER_BENCH_CHAT_SAYS: "I would cancel it." });
+    try {
+      const pause = await t.chat("let's not do the deploy notes for now");
+      expect(pause.reply).toBe(
+        'Pause "Write the deploy notes"? No session runs it until you press Resume.',
+      );
+      const dont = await t.chat("no");
+      expect(dont.reply).toBe("Cancelled; nothing was changed.");
+      const yet = await t.chat("don't do the deploy notes yet");
+      expect(yet.reply).toBe(
+        'Pause "Write the deploy notes"? No session runs it until you press Resume.',
+      );
+      await t.chat("no");
+      const start = await t.chat("ok, get the agents working on this");
+      expect(start.reply).toMatch(/^Start a session on Quote Page \(up to CHF \d+\.\d{2}\)\?/);
+      expect(start.pendingConfirmation?.readback ?? "").toMatch(/^Start a session on Quote Page/);
+      expect(t.calls()).toHaveLength(0);
+      await t.chat("no");
+    } finally {
+      await settleSessions(t.rt);
+      await t.rt.close();
+    }
+  }, 60_000);
+
+  // live-early (W8j-lce-openoffered, a regression of L4-chat-104): after "I couldn't create Shop:
+  // the repository ... is already used by the project ... You can open Site, or I can add the new
+  // work to it.", "open it" asked "Which project? Options: ...": "it" meant only the project this
+  // conversation switched to. The refused create offers one project; "open it" opens that one.
+  it("POST /chat: after a create refused because another project uses the repository, 'open it' opens that project, with no model call", async () => {
+    const t = await open({
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "new project": {
+          tools: [
+            {
+              name: "project_create",
+              input: { name: "Shop", goal: "A shop page", repos: ["bench/seeded"] },
+            },
+          ],
+          say: "I couldn't create Shop: that repository is already a project here. You can open it, or I can add the new work to it.",
+        },
+      }),
+    });
+    try {
+      await t.rt.store.project.patch(t.seeded.bakery, { repos: ["bench/seeded"] } as never);
+      const made = await t.chat("make a new project for bench/seeded called Shop");
+      expect(made.reply).toMatch(/already/);
+      const before = t.calls().length;
+      const opened = await t.chat("open it");
+      expect(opened.question ?? null, opened.reply).toBeNull();
+      expect(opened.activeProjectId).toBe(t.seeded.bakery);
+      expect(opened.reply).toMatch(/Bakery/);
+      expect(t.calls()).toHaveLength(before);
+    } finally {
+      await settleSessions(t.rt);
+      await t.rt.close();
+    }
+  }, 60_000);
 });

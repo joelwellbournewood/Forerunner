@@ -113,6 +113,9 @@ const RUNNER_TAIL =
   /\s+(?:on|in|auf)\s+(?:my|the|meinem|dem|der)?\s*(pc|computer|desktop|laptop|rechner|cloud(?:\s+runner)?|cloud-runner)\s*$/i;
 const QUESTION_RE =
   /\?\s*$|^\s*(?:what|why|how|when|where|who|which|wie|was|warum|wann|wo|wer|welche[rs]?)\b/i;
+/** Words that open a line and ask nothing ("ok, ...", "alright, ..."). */
+const FILLER_RE = /^(?:ok|okay|alright|all\s+right|right|so|good|great|fine|sure)$/i;
+
 const SPLIT_RE = /\s*(?:[,;]|\b(?:and\s+then|and|und|then|dann)\b)\s*/i;
 
 interface Match {
@@ -473,7 +476,13 @@ export class IntentParser {
       this.matchDependency(clean(trimmed));
     if (whole) return this.finish([whole], ctx, []);
 
-    const clauses = trimmed.split(SPLIT_RE).map(clean).filter(Boolean);
+    // A lone "ok," or "alright," before the line is no clause of its own (W8j-lce-agentswork:
+    // "ok, get the agents working on this").
+    const clauses = trimmed
+      .split(SPLIT_RE)
+      .map(clean)
+      .filter(Boolean)
+      .filter((c, _i, all) => !(all.length > 1 && FILLER_RE.test(c)));
     const matches: Match[] = [];
     const unmatched: string[] = [];
     /** Every clause with what it matched, in order, for the stop rule below. */
@@ -1054,6 +1063,16 @@ export class IntentParser {
   private matchTaskMove(c: string): Match | null {
     if (QUESTION_RE.test(c)) return null;
     const ref = (raw: string | undefined) => taskName(raw);
+    // live-early (W8j-lce-fornowpause): "let's not do X for now", "don't do X yet" put it off,
+    // as "skip X for now": a pause (live: read back as Cancel, and a yes dropped the task).
+    const notNow =
+      /^(?:let['’]?s\s+not|(?:we\s+)?(?:do\s+not|don['’]?t)|we\s+(?:won['’]?t|will\s+not))\s+(?:do|work\s+on|start)\s+(.+?)\s+(?:for\s+now|yet|just\s+yet|right\s+now|for\s+later|until\s+later|for\s+the\s+moment)$/i.exec(
+        c,
+      );
+    if (notNow) {
+      const task = ref(notNow[1]);
+      return task ? { command: { name: "task.pause", params: { task } } } : null;
+    }
     // "Skip X for now" puts it off: a pause, as "postpone X".
     const pause =
       /^(?:postpone|pause|defer|park|hold\s+off\s+on|put\s+off|stop|pausiere)\s+(.+?)(?:\s+(?:for\s+now|for\s+later|until\s+later|for\s+the\s+moment|vorerst|erst\s+mal))?$/i.exec(
@@ -1148,6 +1167,12 @@ export class IntentParser {
         rest,
       ) ??
       /^(?:start|begin|get|keep)\s+(?:working|going|started|to\s+work)(?:\s+on\s+(?:the\s+)?(.+?))?$/i.exec(
+        rest,
+      ) ??
+      // live-early (W8j-lce-agentswork): "get the agents working on this", "put them to work":
+      // a start the person asks for, read back like "start work" (live: the chat model only
+      // said "Say run it now or press Start").
+      /^(?:get|put|set)\s+(?:the\s+agents?|the\s+team|them|you(?:r\s+agents?)?)\s+(?:working|to\s+work|going|started)(?:\s+on\s+(?:this|it|here|that|this\s+project)|\s+on\s+(?:the\s+)?(.+?))?$/i.exec(
         rest,
       ) ??
       /^(?:start|begin)\s+(?:the\s+)?work(?:\s+on\s+(?:the\s+)?(.+?))?$/i.exec(rest) ??

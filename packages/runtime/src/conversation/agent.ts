@@ -1094,6 +1094,32 @@ function acceptedOffer(
   return null;
 }
 
+/**
+ * live-early (W8j-lce-openoffered): the one project the turn's refusals offered: a create or a
+ * link refused because another project here uses the repository (`repository_in_use`, its
+ * `projectId`). Null when none did, or when they offered more than one.
+ */
+function offeredProjectOf(results: readonly unknown[]): string | null {
+  const ids = new Set<string>();
+  for (const r of results) {
+    const v = r as { status?: unknown; details?: { cause?: unknown; projectId?: unknown } };
+    if (
+      v?.status === "refused" &&
+      v.details?.cause === "repository_in_use" &&
+      typeof v.details.projectId === "string"
+    )
+      ids.add(v.details.projectId);
+  }
+  return ids.size === 1 ? ([...ids][0] as string) : null;
+}
+
+/** The project the newest reply offered, unless that reply also switched (the switch wins). */
+function offeredBy(earlier: readonly TranscriptTurn[]): string | null {
+  const r = earlier.at(-1)?.reply;
+  if (!r?.offeredProjectId) return null;
+  return r.actions.some((a) => a.kind === "project.switch") ? null : r.offeredProjectId;
+}
+
 /** What a Go ahead (pressed or typed) accepts: the offered turn's ask, as it was stored. */
 function goAheadOf(
   transcriptId: string,
@@ -1303,7 +1329,10 @@ export class ConversationAgent {
       req.onStep?.(line, opts);
     };
     let quickBudget = 0;
-    const switchedHere = await this.switchedHere(earlier, recorded);
+    // live-early (W8j-lce-openoffered, a regression of L4-chat-104): the project the newest
+    // reply's refusal offered ("... is already the project "Site". Open it, ...") is what "it"
+    // and "there" mean now; a switch made since (a newer turn) wins, as before.
+    const switchedHere = offeredBy(earlier) ?? (await this.switchedHere(earlier, recorded));
     const turn: CommandTurn = {
       humanId: req.humanId,
       agentId: agent.id,
@@ -1327,6 +1356,8 @@ export class ConversationAgent {
     let cancelledForStop = false;
     /** The card this turn answered here (a yes, a no, a stop), kept on the reply. */
     let answeredHere: string | null = null;
+    /** W8j-lce-openoffered: the one project this turn's refusals offered, kept on the reply. */
+    let offeredHere: string | null = null;
     const finish = async (
       text: string,
       actions: ChatAction[],
@@ -1347,6 +1378,7 @@ export class ConversationAgent {
         ...(meta.notice ? { notice: true } : {}),
         ...(meta.hold ? { hold: true } : {}),
         ...(answeredHere ? { answeredId: answeredHere } : {}),
+        ...(offeredHere ? { offeredProjectId: offeredHere } : {}),
         actions: actions.map((a) => a.kind),
         actionDetails: actions,
         ...(extra.question ? { question: extra.question } : {}),
@@ -1549,6 +1581,7 @@ export class ConversationAgent {
       }
       if (parsed.commands.length) {
         const r = await this.deps.commands.compose(parsed.commands, lineTurn);
+        offeredHere = offeredProjectOf([r]);
         // Spec O.9: a stop in a line whose rest the parser did not understand ran alone; the
         // reply names what was left so the human can say it again (never asked as a question
         // in the stop's way, never handed to the session as data).
@@ -2738,6 +2771,7 @@ export class ConversationAgent {
     }
     const actions: ChatAction[] = [];
     let pendingCard: PendingConfirmation | null = null;
+    offeredHere = offeredProjectOf(results);
     for (const r of results) {
       actions.push(...this.actionsOf(r, r.commands));
       if (r.status === "pending" && r.pendingId && !pendingCard)
@@ -2913,6 +2947,7 @@ export class ConversationAgent {
         // the Performance view reads text-chat measurements from these rows.
         ttftMs: deep ? null : ttft,
         durationMs: wholeMs(durationMs),
+        ...(offeredHere ? { offeredProjectId: offeredHere } : {}),
         model: deep ? deep.route.model : model,
         effort: deep ? deep.route.effort : effort,
         source: req.source ?? "text",

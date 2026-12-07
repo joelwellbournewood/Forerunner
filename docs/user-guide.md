@@ -540,13 +540,15 @@ them as you left them; an open file or task stays on its own tab.
   or review going on stops and what it changed is removed, or its pull request stays open on
   GitHub, named with what to do: "#43 stays open on GitHub: close it there if you do not want it.";
   the read-back says which; the Overview then lists that pull request under "Cancelled, still open
-  on GitHub" with **Open** and no Merge until you close it on GitHub, and Chat names it too), "skip … for now" or "pause …" (a pause), "resume …", "try … again",
-  "start working now" (the reply links the session it started), "stop" (stops the running
+  on GitHub" with **Open** and no Merge until you close it on GitHub, and Chat names it too), "skip … for now", "let's not do … for now", "don't do … yet" or "pause …" (a pause, never a cancel), "resume …", "try … again",
+  "start working now" or "get the agents working on this" (the reply links the session it started), "stop" (stops the running
   session now; its task is ready again), "stop after this task",
   "stop everything" (Stop all) and "resume" (allows sessions again), "note: …" for the next
   session, "summary". "open Site" opens Site's Chat from any project's Chat; "switch to Site"
   makes Site the active project and, said in Notes' Chat, keeps you in Notes' Chat with one line,
-  "Switched the active project to Site. This chat stays about Notes." and **Undo**. Chat changes a project's settings too: "only read developer.mozilla.org
+  "Switched the active project to Site. This chat stays about Notes." and **Undo**. When Chat could
+  not create a project because another project already uses its repository, it names that project;
+  "open it" right after opens that project. Chat changes a project's settings too: "only read developer.mozilla.org
   for research" changes **Web pages research may read** at once (the Overview's line reads
   "Research reads: only developer.mozilla.org"), and "research may read any public website
   again" asks your **Yes** first, as the setting's dialog does ("Set web pages research may read

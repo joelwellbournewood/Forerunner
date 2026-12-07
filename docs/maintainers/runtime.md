@@ -9290,6 +9290,29 @@ line, the Run rows, the result, the page's line, Costs, the notification, and co
   bare name to the chat model, a paid call that added nothing. Tests: the real daemon's
   "l4-chat-answers, run L4" ("ordinary 'add a task to …' lines add at once; …"), `chat.test.tsx`
   "l4-chat-answers, run L4, fixup".
+- **"open it" after a refused create opens the project the refusal offered** (live-early,
+  W8j-lce-openoffered). When a reply's call was refused because another project uses the
+  repository (`project_create`'s `ForerunnerError("validation", …)` with `details.cause`
+  `repository_in_use` and one `projectId`, `repository-use.ts`), the agent keeps that project on
+  the reply row (`chat.reply` `offeredProjectId`, `offeredProjectOf`, on the command path and the
+  model path). On the next line, `offeredBy` makes it `CommandTurn.namedProjectId`, so the parser's
+  "open it", "open that" and "switch to it" open it with no model call; a `project.switch` in that
+  same reply wins (a later switch still decides), and only the newest reply counts. Before,
+  `namedProjectId` was only the project this conversation switched to (`switchedHere`), so in Notes
+  after "I couldn't create Shop: the repository bench/seeded is already used by the project
+  "Site". … You can open Site, or I can add the new work to it.", "open it" asked "Which project?
+  Options: Notes, Site.". Test: `real-daemon-chat-truth.test.ts` "POST /chat: after a create
+  refused because another project uses the repository, 'open it' opens that project, with no model
+  call" (the stand-in calls `project_create` on the other project's repository through the real
+  daemon; failed on base with the "Which project?" question).
+- **Pause and start wordings the parser reads** (live-early, W8j-lce-fornowpause,
+  W8j-lce-agentswork). "let's not do X for now", "don't do X yet" and the like are `task.pause`
+  (the model had read one back as Cancel), and "ok, get the agents working on this" is
+  `session.start` (it did not start); both are read back with no model call (`commands.md`, the
+  phrase table; `real-daemon-chat-truth.test.ts` "POST /chat: 'let's not do X for now' reads back
+  a pause, and 'ok, get the agents working on this' reads back a start, with no model call").
+  The role prompt and the tool definitions are unchanged for these two: the parser answers before
+  the model is asked.
 - **Chat reads a stored result as it holds now too** (l4-chat-answers, run L4, L4-chat-103,
   live check 4's L4-creds-8): after Cancel on a session waiting to go on, chat's "summary" and the
   facts the chat model reads (the first message's "Last session" and `session_last`) said "...;
