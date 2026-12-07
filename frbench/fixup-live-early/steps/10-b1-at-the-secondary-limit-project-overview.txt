@@ -1,0 +1,43 @@
+Forerunner
+Limit walk
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Limit walk
+No tasks yet
+Open Tasks
+Start session
+
+A page on the seeded repository
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+GitHub's limit on reads is reached until 6 December 23:53, so the pull requests are not listed.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -1,0 +1,127 @@
+Forerunner
+Shortcut page
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Shortcut page · session at 23:33
+Done
+Agent
+Open the project
+All sessions
+Steps
+34
+Spent of this session's budget
+CHF 0.04 of CHF 5.00 (1%)
+Tasks in this session
+"Build the page in index.html, styles.css and script.js"
+Done
+CHF 0.02
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.02
+
+Did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together". Nothing left. CHF 0.04.
+
+Read aloud
+Show:
+Updates (44)
+Details
+Show the raw events
+Follow
+23:33
+You started the session with a budget of CHF 5.00.
+23:33
+Reading the project's skills.
+23:33
+Read the project's skills: none is on.
+23:33
+Memory: 0 lessons, 0 of 1500 tokens.
+23:33
+State brief ready: 0 unread, 1 ready task.
+23:33
+No other agent works on this project right now.
+23:33
+Plan: the first session you approved with the project plan, in its order.
+23:33
+It promised 2 tasks, about CHF 0.26.
+23:33
+Gave 1 note to "Build the page in index.html, styles.css and script.js".
+23:33
+Notified you: "Create a repository for "Shortcut page"?".
+23:33
+The coder started "Build the page in index.html, styles.css and script.js" (about CHF 0.13).
+23:33
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+23:33
+looked at the folder
+23:34
+wrote index.html
+23:34
+wrote styles.css
+23:34
+wrote script.js
+23:34
+ran node --check script.js: ok
+23:34
+Changed index.html, script.js and styles.css.
+23:34
+The coder finished "Build the page in index.html, styles.css and script.js" (CHF 0.01).
+CHF 0.01
+23:34
+The critic started a light review (attempt 1).
+23:34
+Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.
+CHF 0.01
+23:34
+The critic accepted "Build the page in index.html, styles.css and script.js".
+23:34
+Continuing with "Check that index.html, styles.css and script.js work together".
+23:34
+Gave 1 note to "Check that index.html, styles.css and script.js work together".
+23:34
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+23:34
+This run may spend CHF 1.60: before a step that could take it past CHF 1.28 it is told to wrap up, keeping a reserve of CHF 0.32 to finish.
+23:34
+looked at the folder
+23:34
+read index.html
+23:34
+read styles.css
+23:34
+read script.js
+23:34
+ran node --check script.js: ok
+23:34
+wrote checks/check-that-index-html-styles-css-and-scr.md
+23:34
+Changed checks/check-that-index-html-styles-css-and-scr.md.
+23:34
+The tester finished "Check that index.html, styles.css and script.js work…" (CHF 0.01).
+CHF 0.01
+23:34
+The critic started a light review (attempt 1).
+23:34
+Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.
+CHF 0.01
+23:34
+The critic accepted "Check that index.html, styles.css and script.js work…".
+23:34
+Took 2 items from the next-session queue into this session.
+23:34
+Created the project status in docs/status.md.
+23:34
+Memory: recorded 2 lessons (1 merged, 0 rejected).
+23:34
+Session review measured: 2 of 2 planned tasks done; the planned tasks cost CHF 0.04 against an estimate of CHF 0.26.
+23:34
+Session review: accepted (grade 100, 0 findings).
+23:34
+Session over: 2 done. CHF 0.04.
+23:34
+Notified you: "Shortcut page: did 2 tasks: "Build the…" and "Check that…"".

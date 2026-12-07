@@ -1640,3 +1640,9 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Non-blocking to route into sk-carried-rest: SetupPage.tsx own copy of SESSION_DEFAULT_CHF_MICRO; status-board issue write treats secondary-limit 403 as no_permission (check the fixup's B1 covers it first).
 - fixup:live-early (agent ac25574ef75f360d1) started; B1-B3 done per its task list, pnpm check running under heavy.lock since ~03:21.
 - No owner-facing change. Usage: no new reading since 17% at 16:20.
+
+## 04:11 UTC, 7 Dec: check-in 173
+- fixup:live-early still validating (second pnpm check under heavy.lock since ~04:01). Worktree wf_9bd40464-0ea-3 has 4 commits on 2582df61: 2eadc8a8 (secondary limit = provider_rate_limit), 223fa1dd (Details cost on one line), 5ffc1e19 + 6b0ed08d (facts day from when the task reached its status). fix/live-early not yet moved.
+- Checked: the secondary-limit fix is at the source (GitHubHost.request), so status-board's issueRefusalOf now reads it as rate_limited and the writer waits and retries (else branch), not no_permission. That review note is covered; do not route it.
+- Accidentally cd'd into the fixup worktree for one command; back in /home/user/Forerunner (read-only there, nothing changed).
+- No owner-facing change. Usage: no new reading since 17% at 16:20.

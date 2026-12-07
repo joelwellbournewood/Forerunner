@@ -1,0 +1,56 @@
+Forerunner
+Shortcut page
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Shortcut page · session at 23:33
+Done
+Agent
+Open the project
+All sessions
+Steps
+34
+Spent of this session's budget
+CHF 0.04 of CHF 5.00 (1%)
+Tasks in this session
+"Build the page in index.html, styles.css and script.js"
+Done
+CHF 0.02
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.02
+
+Did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together". Nothing left. CHF 0.04.
+
+Read aloud
+Details
+Follow
+23:33
+You started the session with a budget of CHF 5.00.
+23:33
+The coder started "Build the page in index.html, styles.css and script.js" (about CHF 0.13).
+23:34
+Changed index.html, script.js and styles.css.
+23:34
+The coder finished "Build the page in index.html, styles.css and script.js" (CHF 0.01).
+CHF 0.01
+23:34
+The critic accepted "Build the page in index.html, styles.css and script.js".
+CHF 0.01
+23:34
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+23:34
+Changed checks/check-that-index-html-styles-css-and-scr.md.
+23:34
+The tester finished "Check that index.html, styles.css and script.js work…" (CHF 0.01).
+CHF 0.01
+23:34
+The critic accepted "Check that index.html, styles.css and script.js work…".
+CHF 0.01
+23:34
+Session over: 2 done. CHF 0.04.

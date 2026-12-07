@@ -1,0 +1,100 @@
+Forerunner
+Shortcut page
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Shortcut page
+Waiting for you: "Style the page with a print stylesheet…"
+Answer
+Create a repository
+Start session
+
+A small web page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+Search
+Refresh
+New task
+Changed "Style the page with a print stylesheet": the title to "Style the page with a print stylesheet for A4 paper".
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Build the page in index.html, styles.css and script.js
+Light review · High priority
+	Done	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority
+	Done	tester	CHF 0.02	Reviewed	
+Redo
+
+Style the page in styles.css
+Light review · Medium priority · attempt 4
+	Cancelled	coder	CHF 0.05	—	
+Reopen
+
+Style the page with a print stylesheet for A4 paper
+Light review · Medium priority
+	Failed: Claude did not answer (model call failed).	coder	less than CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Try again
+Cancel
+Style the page with a print stylesheet for A4 paper
+×
+Failed: Claude did not answer (model call failed).
+Light review · Medium priority · coder · spent less than CHF 0.01
+
+Its card is in the Inbox.
+
+What done looks like
+
+print.css makes the page print cleanly
+
+print.css is linked from index.html
+What you can do
+Try again
+Back to ready; your note goes into the next attempt; it runs at your next Start.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it.
+In your Inbox
+"Style the page with a print stylesheet" failed: Claude did not answer (model call failed). Open
+Runs
+coder · 6 Dec 2026, 23:40 · Failed · less than CHF 0.01 · Open the session
+Claude did not answer (model call failed).
+coder · 6 Dec 2026, 23:40 · Failed · less than CHF 0.01 · Open the session
+Claude did not answer (model call failed).

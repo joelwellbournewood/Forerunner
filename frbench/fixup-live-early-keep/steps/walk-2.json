@@ -1,0 +1,94 @@
+{
+  "confirmPressed": "Cancel task",
+  "tasks": [
+    {
+      "title": "Build the page in index.html, styles.css and script.js",
+      "status": "done",
+      "updated_at": "2026-12-07T03:34:03.283Z"
+    },
+    {
+      "title": "Check that index.html, styles.css and script.js work together",
+      "status": "done",
+      "updated_at": "2026-12-07T03:34:04.865Z"
+    },
+    {
+      "title": "Style the page in styles.css",
+      "status": "needs_human",
+      "updated_at": "2026-12-07T03:39:33.285Z"
+    },
+    {
+      "title": "Style the page with a print stylesheet",
+      "status": "failed",
+      "updated_at": "2026-12-07T03:40:33.630Z"
+    }
+  ],
+  "cancelledAt": "2026-12-07T03:41:38.882Z",
+  "spent": {
+    "usdMicro": 52227,
+    "chfMicro": 41781
+  },
+  "detailSum": 41780,
+  "lineSum": 62686,
+  "costLines": [
+    {
+      "kind": "task.finished",
+      "text": "The coder finished \"Build the page in index.html, styles.css and script.js\" (CHF 0.01).",
+      "cost": 8936
+    },
+    {
+      "kind": "critic.review",
+      "text": "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.",
+      "cost": 11077
+    },
+    {
+      "kind": "critic.verdict",
+      "text": "The critic accepted \"Build the page in index.html, styles.css and script.js\".",
+      "cost": 11077,
+      "detailCost": 0
+    },
+    {
+      "kind": "task.finished",
+      "text": "The tester finished \"Check that index.html, styles.css and script.js work…\" (CHF 0.01).",
+      "cost": 11938
+    },
+    {
+      "kind": "critic.review",
+      "text": "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.",
+      "cost": 9829
+    },
+    {
+      "kind": "critic.verdict",
+      "text": "The critic accepted \"Check that index.html, styles.css and script.js work…\".",
+      "cost": 9829,
+      "detailCost": 0
+    }
+  ],
+  "detailsText": [
+    "CHF 0.04 of CHF 5.00 (1%)",
+    "CHF 0.02",
+    "CHF 0.02",
+    "Did 2 tasks: \"Build the page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\". Nothing left. CHF 0.04.",
+    "You started the session with a budget of CHF 5.00.",
+    "Plan: the first session you approved with the project plan, in its order.",
+    "It promised 2 tasks, about CHF 0.26.",
+    "The coder started \"Build the page in index.html, styles.css and script.js\" (about CHF 0.13).",
+    "This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.",
+    "The coder finished \"Build the page in index.html, styles.css and script.js\" (CHF 0.01).",
+    "CHF 0.01",
+    "The critic started a light review (attempt 1).",
+    "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.",
+    "CHF 0.01",
+    "The critic accepted \"Build the page in index.html, styles.css and script.js\".",
+    "The tester started \"Check that index.html, styles.css and script.js work…\" (about CHF 0.13).",
+    "This run may spend CHF 1.60: before a step that could take it past CHF 1.28 it is told to wrap up, keeping a reserve of CHF 0.32 to finish.",
+    "The tester finished \"Check that index.html, styles.css and script.js work…\" (CHF 0.01).",
+    "CHF 0.01",
+    "The critic started a light review (attempt 1).",
+    "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.",
+    "CHF 0.01",
+    "The critic accepted \"Check that index.html, styles.css and script.js work…\".",
+    "Session review measured: 2 of 2 planned tasks done; the planned tasks cost CHF 0.04 against an estimate of CHF 0.26.",
+    "Session review: accepted (grade 100, 0 findings).",
+    "Session over: 2 done. CHF 0.04."
+  ]
+}

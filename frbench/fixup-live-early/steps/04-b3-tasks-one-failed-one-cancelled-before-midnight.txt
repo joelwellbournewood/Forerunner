@@ -1,0 +1,75 @@
+Forerunner
+Shortcut page
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Shortcut page
+Waiting for you: 2 decisions
+Answer
+Create a repository
+Start session
+
+A small web page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Build the page in index.html, styles.css and script.js
+Light review · High priority
+	Done	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority
+	Done	tester	CHF 0.02	Reviewed	
+Redo
+
+Style the page in styles.css
+Light review · Medium priority · attempt 4
+	Needs your decision: tried 4 times	coder	CHF 0.05
+each run stops at CHF 2.40 (the coder's limit)
+	sent back	
+Answer
+Try again
+Cancel
+
+Style the page with a print stylesheet
+Light review · Medium priority
+	Failed: Claude did not answer (model call failed).	coder	less than CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Try again
+Cancel
