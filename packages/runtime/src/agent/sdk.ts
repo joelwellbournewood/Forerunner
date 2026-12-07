@@ -1399,15 +1399,23 @@ function serverToolOf(
 /**
  * The SDK's in-process tool server (`createSdkMcpServer`), with `alwaysLoad` so its tools are in
  * the first prompt: without it the SDK defers them behind its tool search, whose own step the
- * hooks refuse (`provider/claude-code.ts` does the same).
+ * hooks refuse (`provider/claude-code.ts` does the same). HL-2: its per-call limit is the
+ * longest of its tools' own (`ask_helper`: a helper's whole run with the copy and the patch),
+ * given to the SDK as the server's `timeout` (below 1000 ms the SDK ignores it, so none is given).
+ * Exported so the composed tests read the very config Claude Code is handed.
  */
-async function sdkToolServer(
+export async function sdkToolServer(
   name: string,
   tools: SdkServerTool[],
   opts?: { timeoutMs?: number },
 ): Promise<unknown> {
   const sdk = (await import("@anthropic-ai/claude-agent-sdk")) as unknown as {
-    createSdkMcpServer(o: { name: string; tools: unknown[]; alwaysLoad?: boolean }): unknown;
+    createSdkMcpServer(o: {
+      name: string;
+      tools: unknown[];
+      alwaysLoad?: boolean;
+      timeout?: number;
+    }): unknown;
     tool(
       n: string,
       d: string,
@@ -1415,14 +1423,13 @@ async function sdkToolServer(
       h: (args: Record<string, unknown>) => Promise<unknown>,
     ): unknown;
   };
-  const server = sdk.createSdkMcpServer({
+  const timeout = Math.round(opts?.timeoutMs ?? 0);
+  return sdk.createSdkMcpServer({
     name,
     alwaysLoad: true,
+    ...(timeout >= 1000 ? { timeout } : {}),
     tools: tools.map((t) => sdk.tool(t.name, t.description, t.shape, t.handler)),
-  }) as Record<string, unknown>;
-  // HL-2: the per-call limit is the longest tool's own (a helper's run), never the default.
-  const timeout = opts?.timeoutMs ?? 0;
-  return timeout >= 1000 ? { ...server, timeout } : server;
+  });
 }
 
 function isRepoReadCcTool(name: string): boolean {
