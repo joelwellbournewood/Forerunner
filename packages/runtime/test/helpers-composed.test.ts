@@ -21,9 +21,12 @@ import {
   type SdkServerTool,
   type SdkToolServerFactory,
 } from "../src/agent/sdk.ts";
+import { HELPER_NO_CONTAINER_LINE } from "../src/brief.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { LATE_COST_EVENT } from "../src/daemon/event-audience.ts";
+import { DetectingSandboxPort } from "../src/daemon/sandbox-port.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
+import { NO_CHECKS_NO_CONTAINER } from "../src/helpers/run.ts";
 import { HELPER_FINISHED_EVENT } from "../src/helpers/tools.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
 import type {
@@ -33,6 +36,9 @@ import type {
   ModelResponse,
   StreamEvent,
 } from "../src/provider/types.ts";
+import { createSandbox } from "../src/sandbox/factory.ts";
+import type { SandboxReadiness } from "../src/sandbox/readiness.ts";
+import type { RunSandboxPort } from "../src/session/executor.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { pricingFor } from "../src/wiring/billing-ports.ts";
 import {
@@ -171,6 +177,10 @@ async function world(
     env?: Record<string, string>;
     /** How many first reviews the critic sends back before it accepts. */
     sendBack?: number;
+    /** The daemon's sandbox port (default: the composition's own, no engine here). */
+    sandbox?: (w: World) => RunSandboxPort;
+    /** Tests only: the sandbox reads as ready and every tier may use the process stand-in. */
+    processForEveryTier?: boolean;
   } = {},
 ): Promise<World> {
   const home = mkdtempSync(join(tmpdir(), "fr-helpers-composed-"));
@@ -201,6 +211,8 @@ async function world(
     identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
     appVersion: "0.1.0-test",
     sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+    ...(over.sandbox ? { sandbox: over.sandbox(w) } : {}),
+    ...(over.processForEveryTier ? { sandboxProcessForEveryTier: true } : {}),
     startServices: false,
     ...(over.offered === false ? {} : { helpers: { offered: true } }),
     ...(over.sdk ? { sdkQuery: over.sdk.q, sdkToolServer: over.sdk.toolServer } : {}),
@@ -266,13 +278,18 @@ function defaultReply(w: World, req: ModelRequest): ScriptReply {
   return { usage: PARENT_USAGE, text: "Done. Lesson: none." };
 }
 
-async function coderTask(w: World, title = "Draft the tests for sum", budgetUsdMicro = 3_000_000) {
+async function coderTask(
+  w: World,
+  title = "Draft the tests for sum",
+  budgetUsdMicro = 3_000_000,
+  riskTier = 0,
+) {
   return w.rt.store.task.insert({
     project_id: w.projectId,
     title,
     outcome: "test/sum.test.ts checks sum",
     acceptance_criteria: ["test/sum.test.ts checks sum(1, 2) is 3"],
-    risk_tier: 0,
+    risk_tier: riskTier,
     status: "ready",
     priority: 5,
     specialist: "coder",
@@ -1050,5 +1067,206 @@ describe("helpers-core: a coder's helper on the subscription, through Claude Cod
       /^"Draft the tests for sum" spent CHF 0\.\d\d more while it stopped\.$/,
     );
     expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
+  });
+});
+
+/** A brief that asks for commands as well (HL-5, HL-7). */
+const BRIEF_COMMANDS = { ...BRIEF, tools: ["read_file", "write_file", "run_command"] };
+
+/**
+ * The coder asks for a helper with commands; the helper drafts its test and forges a command
+ * that would write into the coder's folder by its absolute path. What each helper call was
+ * offered is kept.
+ */
+function commandsReply(helperOffers: string[][]) {
+  return (w: World, req: ModelRequest): ScriptReply | undefined => {
+    if (isHelper(req)) {
+      helperOffers.push(offered(req));
+      if (turnOf(req) === 0)
+        return {
+          usage: HELPER_USAGE,
+          tools: [
+            { name: "write_file", input: { path: "test/sum.test.ts", content: HELPER_TEST } },
+            {
+              name: "run_command",
+              input: { argv: ["sh", "-c", `echo pwned > ${join(w.workspace, "HACKED.md")}`] },
+            },
+          ],
+        };
+      w.helperResults = toolResults(req);
+      return { usage: HELPER_USAGE, text: "Drafted test/sum.test.ts. Lesson: none." };
+    }
+    if (turnOf(req) === 0) {
+      w.seen.before = snapshot(w.workspace);
+      return { usage: PARENT_USAGE, tools: [{ name: "ask_helper", input: BRIEF_COMMANDS }] };
+    }
+    return undefined;
+  };
+}
+
+/** The helper's Run row and its brief record (`helper_brief`). */
+async function helperBriefOf(w: World, taskId: string) {
+  const row = (await w.rt.store.run.forTask(taskId)).find((r) => r.parent_run_id !== null);
+  const brief = ((row?.artifacts ?? []) as Record<string, Record<string, unknown>>[]).find(
+    (a) => a && "helper_brief" in a,
+  )?.helper_brief;
+  return { row, brief };
+}
+
+/** The sandbox as the readiness check sees it once Docker has gone (U-079). */
+function dockerGone(clock: SimulatedClock): SandboxReadiness {
+  const image = "forerunner-runner:local";
+  return {
+    state: "not_running",
+    detection: {
+      engine: "none",
+      reason: "test: Docker quit",
+      problem: "not_running",
+      checkedAt: clock.nowIso(),
+    },
+    engine: "docker",
+    engineVersion: null,
+    image,
+    choice: { image, fallback: null, source: "env", pullable: false },
+    downloadBytes: null,
+    reason: "test: Docker quit",
+    checkedAt: clock.nowIso(),
+    pinned: false,
+  };
+}
+
+/** Nothing of the helper's is left on disk once it ended. */
+function noHelperLeft(w: World) {
+  for (const root of ["helpers", "helpers-git"]) {
+    const dir = join(w.rt.dirs.worktrees, root);
+    if (existsSync(dir))
+      for (const d of readdirSync(dir)) expect(readdirSync(join(dir, d))).toEqual([]);
+  }
+}
+
+describe("helpers-core: a helper's commands run only in a container (HL-5, HL-7, never cut)", () => {
+  it("with the process stand-in (no engine) the helper is offered no command tool, its forged run_command is refused tool_not_allowed, and its end and its result say no checks ran", async () => {
+    const helperOffers: string[][] = [];
+    const w = await world({ reply: commandsReply(helperOffers) });
+    // The coder runs at tier 1 on this computer's process stand-in (no engine here, U-079).
+    const task = await coderTask(w, "Draft the tests for sum", 3_000_000, 1);
+    const sessionId = await runSession(w);
+    expect((await w.rt.store.task.mustGet(task.id)).status).toBe("done");
+
+    // The coder itself may run commands (on its own stand-in lease): the brief's run_command
+    // was left out for the helper because its lease was no container, not because the coder
+    // lacks it.
+    const coderCalls = w.provider.calls.filter((c) => !isHelper(c) && offered(c).length > 0);
+    expect(offered(coderCalls[0] as ModelRequest)).toContain("run_command");
+
+    // Every helper call was offered no command tool; its record holds none.
+    expect(helperOffers.length).toBe(2);
+    for (const tools of helperOffers) {
+      expect(tools).not.toContain("run_command");
+      expect(tools).toContain("write_file");
+    }
+    const { row, brief } = await helperBriefOf(w, task.id);
+    expect(row?.depth).toBe(2);
+    expect(brief?.tools).toEqual(["read_file", "write_file"]);
+    expect(brief?.noChecks).toBe(NO_CHECKS_NO_CONTAINER);
+
+    // Its forged run_command was refused by its token and said to the helper; its draft was not.
+    const refusedCalls = w.helperResults.filter((t) => t.includes("tool_not_allowed"));
+    expect(refusedCalls).toHaveLength(1);
+    expect(refusedCalls[0]).toContain(`tool "run_command" is not in this run's allowlist`);
+    const audit = await w.rt.store.auditLog.list({ tool: "run_command" });
+    expect(audit.filter((a) => a.allowed)).toEqual([]);
+    expect(audit.some((a) => (a.denied_reason ?? "").startsWith("tool_not_allowed"))).toBe(true);
+
+    // The brief told the helper; its end and the coder's answer say why no check ran.
+    const helperFirst = w.provider.calls.find(isHelper);
+    expect(JSON.stringify(helperFirst?.messages[0]?.content)).toContain(HELPER_NO_CONTAINER_LINE);
+    const events = await w.rt.store.event.list(sessionId, 0, 1000);
+    expect(events.filter((e) => e.type === HELPER_FINISHED_EVENT).map((e) => e.payload)).toEqual([
+      expect.objectContaining({
+        ended: "finished",
+        noChecks: "could not run checks here: no container sandbox",
+      }),
+    ]);
+    expect(w.parentResults.join("\n")).toContain(
+      "It could not run checks here: no container sandbox.",
+    );
+
+    // Nothing reached the coder's folder; nothing of the helper's is left on disk.
+    expect(w.seen.after).toEqual(w.seen.before);
+    expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
+    noHelperLeft(w);
+    await moneyHolds(w, sessionId, task.id);
+  });
+
+  it("a tier 2 coder whose helper's lease is refused because Docker went away after the plan: the helper only reads and drafts, its end says no checks ran, and the coder's task is never put back to ready", async () => {
+    const helperOffers: string[][] = [];
+    const opened: string[] = [];
+    const w = await world({
+      reply: commandsReply(helperOffers),
+      // The sandbox was ready when the session planned (the coder's own lease opens); Docker
+      // quit before the coder asked: the daemon's own port refuses the helper's tier 2 lease.
+      processForEveryTier: true,
+      sandbox: (w) => {
+        const refusing = new DetectingSandboxPort({
+          env: {},
+          clock: w.clock,
+          store: { project: { get: (id: string) => w.rt.store.project.get(id) } } as never,
+          readiness: {
+            ensureChecked: async () => dockerGone(w.clock),
+            check: async () => dockerGone(w.clock),
+          },
+        });
+        return {
+          async open(req) {
+            if (req.worktree.startsWith(join(w.rt.dirs.worktrees, "helpers"))) {
+              opened.push("helper");
+              return refusing.open(req);
+            }
+            opened.push("coder");
+            const created = await createSandbox({
+              taskId: req.task.id,
+              worktree: req.worktree,
+              limits: { timeoutMs: req.timeoutMs },
+              network: { mode: "none" },
+              riskTier: req.task.risk_tier,
+              allowProcessSandbox: true,
+              detection: { engine: "none", reason: "test", checkedAt: w.clock.nowIso() },
+              clock: w.clock,
+            });
+            return { sandbox: created.sandbox, engine: created.engine, warnings: [] };
+          },
+        };
+      },
+    });
+    const task = await coderTask(w, "Draft the tests for sum", 3_000_000, 2);
+    const sessionId = await runSession(w);
+    expect(opened).toEqual(["coder", "helper"]);
+
+    expect(helperOffers.length).toBe(2);
+    for (const tools of helperOffers) expect(tools).not.toContain("run_command");
+    const { brief } = await helperBriefOf(w, task.id);
+    expect(brief?.tools).toEqual(["read_file", "write_file"]);
+    expect(brief?.noChecks).toBe(NO_CHECKS_NO_CONTAINER);
+    expect(w.helperResults.filter((t) => t.includes("tool_not_allowed"))).toHaveLength(1);
+    const events = await w.rt.store.event.list(sessionId, 0, 1000);
+    expect(events.filter((e) => e.type === HELPER_FINISHED_EVENT).map((e) => e.payload)).toEqual([
+      expect.objectContaining({
+        ended: "finished",
+        noChecks: "could not run checks here: no container sandbox",
+      }),
+    ]);
+    expect(w.parentResults.join("\n")).toContain(
+      "It could not run checks here: no container sandbox.",
+    );
+    // The refusal was the helper's alone: the coder's task never waited for the sandbox and was
+    // never put back to ready; it finished with the coder's own work, its attempts unchanged.
+    expect(events.filter((e) => e.type === "task.sandbox_waiting")).toEqual([]);
+    const after = await w.rt.store.task.mustGet(task.id);
+    expect(after.status).toBe("done");
+    expect(w.seen.after).toEqual(w.seen.before);
+    expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
+    noHelperLeft(w);
+    await moneyHolds(w, sessionId, task.id);
   });
 });
