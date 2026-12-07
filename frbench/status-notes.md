@@ -1619,3 +1619,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 01:25 UTC, 7 Dec: check-in 169
 - live-early (wi0rgeyte): 15 signed commits since 5aa4d5fe; since 00:44: abd94661 sourcewords (00:46), 8d4382b1 goaheadfloor (01:05), 3fa41219 fornowpause/agentswork/openoffered (01:16), a2b55eb0 docs (01:17), 55296f3c lint:paths (01:19). All 14 never-cut and the major item done. Running pnpm check under heavy.lock since 01:20 (validation stage). Words items (docdrift, captask, folder-id, plan-answer) not seen in commits yet.
 - No owner-facing change. Usage: no new reading since 17% at 16:20.
+
+## 02:06 UTC, 7 Dec: check-in 170
+- live-early (wi0rgeyte) still in fix stage, validating: 17 signed commits; 898719d1 (01:34, openoffered lint), 2582df61 (02:04, two real-daemon cases updated to the quotedstatus line). fix/live-early = 2582df61. UI suite running under heavy.lock since 02:05. Words items (docdrift, captask, folder-id, plan-answer) still not seen in commits.
+- No owner-facing change. Usage: no new reading since 17% at 16:20.

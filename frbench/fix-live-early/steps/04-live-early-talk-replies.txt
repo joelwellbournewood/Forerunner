@@ -1,0 +1,74 @@
+Forerunner
+Notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+Notes for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Write the deploy notes": Ready
+Your files
+/tmp/frbench/fix-live-early/home/data/projects/01a24e2f-0ab2-70be-901f-b29f45fd87cb/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Talk to your agent
+×
+Press Talk to speak
+Talk
+Reply:
+Voice
+Text
+
+About Notes: the same conversation as its Chat tab.
+
+let's not do the deploy notes for now
+
+Pause "Write the deploy notes"? No session runs it until you press Resume. (you said no)
+
+no
+Cancelled; nothing was changed.
+ok, get the agents working on this
+
+Start a session on Notes (up to CHF 5.00)? (you said no)
+
+no
+Cancelled; nothing was changed.
+make a new project for ada/shared called Shop
+[stand-in model] I could not create Shop: that repository is already a project here. You can open it, or I can add the new work to it.
+open it
+Switched the active project to Site.
+Undo
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

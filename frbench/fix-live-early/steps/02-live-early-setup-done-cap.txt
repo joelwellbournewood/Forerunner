@@ -1,0 +1,30 @@
+Forerunner
+Site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Set up Forerunner
+✓ Welcome
+Claude
+GitHub
+Done
+
+Your agent thinks with Claude. Use an Anthropic API key (pay per use; the simplest) or the token of your Claude subscription (Pro or Max). You can add both; Forerunner uses the subscription first.
+
+API key
+Claude subscription
+Open the Claude Console and sign in. Get an API key
+↗
+Click "Create Key", name it "Forerunner", and copy it.
+Paste it here. It starts with sk-ant-api.
+API key
+Show
+Paste
+Check and save
+Back
+Skip for now
