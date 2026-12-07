@@ -1623,3 +1623,10 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 02:06 UTC, 7 Dec: check-in 170
 - live-early (wi0rgeyte) still in fix stage, validating: 17 signed commits; 898719d1 (01:34, openoffered lint), 2582df61 (02:04, two real-daemon cases updated to the quotedstatus line). fix/live-early = 2582df61. UI suite running under heavy.lock since 02:05. Words items (docdrift, captask, folder-id, plan-answer) still not seen in commits.
 - No owner-facing change. Usage: no new reading since 17% at 16:20.
+
+## 02:20 UTC, 7 Dec: live-early fix done; review relaunched
+- wi0rgeyte completed 02:15: fix:live-early done (report saved /tmp/frbench/runW8-SK-fix-live-early.json, head 2582df61, 17 signed commits, check/integration/e2e/UI 2278/Playwright 48/injection 136 green). review:live-early FAILED TO START: "Cannot create agent worktree: not in a git repository" because the session's primary working directory had been reset to /home/user (my Bash calls that cd /tmp/frbench reset it).
+- LESSON: while a workflow with isolation:'worktree' runs, keep the session cwd in /home/user/Forerunner: wrap /tmp/frbench work in a subshell "( cd /tmp/frbench && ... )" so the main shell never ends outside the repo.
+- Review prompt edited: by fix rule 1, the fixer's new_problems 1-4 (recheckInbox pause/stop from any sender; github.ts 403 secondary limit -> tool_not_allowed for other readers; Details double-counts the review cost; project-facts day from updated_at) are blocking if reproduced.
+- Resumed with resumeFromRunId wf_9bd40464-0ea at 02:17: new task w58mtavk5. Fix came from cache; review:live-early started (agent a3a3f11ade6599763, worktree wf_9bd40464-0ea-2).
+- To route after the run: not_done words W8j-lce-docdrift-words, -captask-answer, -folder-id, -plan-answer, and the model-path backstop for fornowpause/agentswork (minor) -> sk-carried-rest. Real-model re-runs stay with F.

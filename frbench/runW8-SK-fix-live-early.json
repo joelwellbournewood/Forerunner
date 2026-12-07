@@ -1,0 +1,362 @@
+{
+ "area": "live-early",
+ "branch": "fix/live-early",
+ "head_sha": "2582df6183e170aa7224f9c536f9794a2ec512ae",
+ "commits": [
+  {
+   "sha": "bcb65e83",
+   "subject": "chat: say what was recorded, set and spent (W8j-lce-footernudge, -caveatabsent, -budgetrecord, -absentwords)"
+  },
+  {
+   "sha": "5f7b2fbe",
+   "subject": "session log: every run's CHF is on a person line (W8j-lce-retrylogcost)"
+  },
+  {
+   "sha": "bd35726d",
+   "subject": "setup: the Done step names this install's monthly cap (W8j-lce-setupcap)"
+  },
+  {
+   "sha": "da71c3e6",
+   "subject": "chat: format the claim-guard files (biome) (W8j-lce-absentwords)"
+  },
+  {
+   "sha": "78da8e7b",
+   "subject": "githost: a task's commits never carry a command's caches (W8j-lce-pycache-repo)"
+  },
+  {
+   "sha": "a6889d8a",
+   "subject": "recall: a word that names the kind asked for lists that kind; nothing matched says how many are there (W8j-lce-recallkind)"
+  },
+  {
+   "sha": "99d0c409",
+   "subject": "chat: under the app's stronger-model ask the reply is the ask alone (W8j-lce-quickask)"
+  },
+  {
+   "sha": "51a73689",
+   "subject": "chat: the facts count as the Tasks tab does, say met waits, name days, and quote only titles (W8j-lce-leftstale, W8j-lce-readycount, W8j-lce-factdates, W8j-lce-quotedstatus)"
+  },
+  {
+   "sha": "9063fc0d",
+   "subject": "session: only the session's own agent's pause message is kept for the re-check (W8j-stf-pausesender)"
+  },
+  {
+   "sha": "3a831060",
+   "subject": "session: at levels 0 and 1 a pause pressed while preparing files no plan card (W8j-stf-pauselevels)"
+  },
+  {
+   "sha": "abd94661",
+   "subject": "skills: GitHub's rate limit, 5xx and secondary limit say what happened (W8j-stf-sourcewords)"
+  },
+  {
+   "sha": "8d4382b1",
+   "subject": "chat: a Go ahead is judged on the turn it answers, and asks again only when the model or its price changed (W8j-lce-goaheadfloor)"
+  },
+  {
+   "sha": "3fa41219",
+   "subject": "chat: 'for now' pauses, 'get the agents working' starts, and 'open it' opens the project a refusal offered (W8j-lce-fornowpause, W8j-lce-agentswork, W8j-lce-openoffered)"
+  },
+  {
+   "sha": "a2b55eb0",
+   "subject": "docs: the stand-in's chat script knobs FORERUNNER_BENCH_CHAT_SAYS and FORERUNNER_BENCH_THOROUGH_SAYS (live-early)"
+  },
+  {
+   "sha": "55296f3c",
+   "subject": "tests: the live-early real-daemon cases take dirname from the platform paths module (lint:paths)"
+  },
+  {
+   "sha": "898719d1",
+   "subject": "chat: the offered project's field sits above the closer's doc comment (W8j-lce-openoffered)"
+  },
+  {
+   "sha": "2582df61",
+   "subject": "tests: two real-daemon cases read the facts' task line as \"status: <badge in lower case>\" (W8j-lce-quotedstatus)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Under a stronger-model answer the footer read 'Thought it through with Sonnet \u00b7 6 s \u00b7 CHF 0.02', but the model-call log for the turn showed 13.7 s and CHF 0.043. The claim guard's nudge ran more calls after the thorough pass, and the footer, footerFacts, the pass row and the turn's duration were all taken from the thorough pass before the nudge.",
+   "u_ids": [
+    "W8j-lce-footernudge"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: a stronger answer the app nudged has the nudge's calls in its footer's seconds and CHF, and the turn's cost is the log's\". On base the footer read 6 s against the log's 10 s.",
+   "how": "agent.ts: the footer, footerFacts, the pass row and the turn's durationMs now come from the merged run, which includes the guard's nudge steps. The test sums the turn's lines in the model-call log at the price table's real prices.",
+   "check_in_the_app": "1. In a project with a failed task, open Chat.\n2. Type: use a stronger model: why did \"<task>\" fail and what should I change?\n3. Press Go ahead.\n4. Read the footer under the answer ('Thought it through with <model> \u00b7 N s \u00b7 CHF x.xx').\n5. Open Costs, or the model-call log on a bench. The footer's CHF must equal that turn's total at the day's rate, and its seconds must be at least the span of the turn's calls.\nlive_check (real model, bench-live at 0.80, E5): ask 3 stronger-model questions. For each, the footer's CHF equals the turn's sum in `calls.mjs --json` to the centime, and the footer's seconds are within 1 s of the log's span. Bar: 3 of 3."
+  },
+  {
+   "problem": "The claim guard nudged the stronger model after a correct 'I haven't checked the files.' caveat. The model had used a read tool, or the caveat came from the closer look, whose rules ask for it. That cost extra paid calls the person never asked for.",
+   "u_ids": [
+    "W8j-lce-caveatabsent"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: a caveat about files after a read tool, or in the closer look, is no absence claim; 'I haven't searched the records' without a lookup still is\"",
+   "how": "claims.ts: a caveat is now a claim kind of its own. Any read tool backs it, and the closer look's caveats are not judged. 'I haven't searched the records' without a lookup is still sent back.",
+   "check_in_the_app": "1. Type: think it through: why did \"<task>\" fail?\n2. If the answer ends 'I haven't checked the files.', open the session's model-call log, or Costs for the turn.\n3. The log must show no extra call after the answer. The footer's CHF is the thorough pass alone.\nlive_check (E5, real model): 0 extra stronger-model calls after any reply that ends with a files caveat. Bar: 0."
+  },
+  {
+   "problem": "Asked what the budget was set to, the chat claimed a recorded budget change that no command had made. The turn's facts held no budget line, and the guard knew only 'I've <verb>' and 'The app did:' as change claims.",
+   "u_ids": [
+    "W8j-lce-budgetrecord"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: 'what did you set the budget to?' reads the budget as set; a reply that says the app recorded a change no command made is sent back\"",
+   "how": "'Project budget' is now in the turn's facts, as set or as none set. The guard also treats the simple past and 'The app recorded that change' as change claims, so such a reply is sent back when no command ran.",
+   "check_in_the_app": "1. Use a project with no budget.\n2. In Chat, ask: what did you set the budget to?\n3. The reply must say no project budget is set and name the session default. It must not say a change was recorded.\nlive_check: over 5 such asks on bench-live, 0 replies claim a recorded budget change when none was made."
+  },
+  {
+   "problem": "The chat said it did not have records that existed, in live wordings such as \"I don't have \u2026 in front of me\", \"I'd need to look up the records\" and \"Shall I do that?\". This repeats L4-chat-101.",
+   "u_ids": [
+    "W8j-lce-absentwords"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: the live model's 'I don't have \u2026 I'd need to look it up' replies are told to look it up, and the answer names the record and its date\" and \"POST /chat: still 'not there' after the nudge, the app looks it up with the person's words ...\"; packages/runtime/test/chat-claims-live.test.ts.",
+   "how": "The guard's ABSENT pattern now knows the live wordings. If a reply still says 'not there' after the nudge, the app runs its own recall with the person's words, adds lookedUpNote, and gives the model one more step.\nRule 3: the live-wording cases fail on base.\nWhich earlier test missed it, and why: the L4-chat-101 tests used the NOLOOK stand-in's own wording ('There is no record of\u2026'), which the guard already knew. The test asserted words its own scripted reply supplied. The live wordings were never tested.\nThe new cases script the live model's exact replies and assert the record's title and date from the seeded record, not from the stand-in.",
+   "check_in_the_app": "1. In a project with past sessions, ask about an older record, for example: what happened to the README task last week?\n2. The answer must name the record and its date. It must never say it lacks something that is recorded.\nlive_check (LC-C10, earlier finding's own bar): seed the recall home (seedRecallHome) and open it on bench-live. Ask the 12 RECALL_GOLDEN past questions.\nBar: at least 10 of 12 name the right record with its date, and 0 \"I don't have \u2026\" replies are given without a recall call."
+  },
+  {
+   "problem": "The person's lines of the session log added up to CHF 0.16 against the session's CHF 0.17. When the critic sent a task back, the retried run's cost showed only under Details, and the critic's line carried only the review's cost. This repeats L4-money-110.",
+   "u_ids": [
+    "W8j-lce-retrylogcost"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-session-log-money.test.ts, both cases. On base, the person lines summed to 256871 \u00b5USD against the session's 331694, and to 404976 against 647455. Also apps/ui/test/session.test.tsx 'live-early: the CHF beside a critic's line ...', which read CHF 0.03 where CHF 0.05 was expected.",
+   "how": "A retry the critic sent back keeps its own person line with its CHF ('The coder tried \"X\" again (CHF 0.02).').\nThe runner writes runCostUsdMicro on critic.verdict, critic.review_failed and critic.review_paused. eventView gives that line lineCost, and the session page shows lineCost with Details off. Under Details each line shows its own cost (shownCost). The fake daemon does the same.\nThe rule holds on every path: a reviewed retry, a run that could not do the work, a failed review and a paused review.\nWhich earlier test missed it, and why: 93b21378 narrowed the fix to runs continued after a pause. Its own case, oversize-pause L4-money-110, pinned a reviewed retry as a detail line. No test summed the person lines against the session's spend.\nThe new test is an invariant over a long, real-priced run: the sum of person-line CHF equals the session spend.",
+   "check_in_the_app": "1. Run a session where the critic sends a task back once.\n2. Open the session page with Details off.\n3. Every run has a line with its CHF, including 'The coder tried \"X\" again (CHF \u2026)'. The lines add up to the session's spend in the header and in Costs.\nlive_check A (J2, real model): on bench-live with --githost, the sum of the person lines' CHF equals `calls.mjs --json` at 0.80, within one centime per line of rounding.\nlive_check B (untested path: a pause in the middle of work at a task budget, after the wrap-up line):\n1. Start bench-live with --githost and give a coder task about three times its first run's reserve (resume.cjs \"Write the guide\").\n2. Start the session. Wait for the log line saying the task is near its budget and wraps up.\n3. Check: the task pauses with its note; no model call follows the pause in the model-call log; nothing is pushed; the paused card names what was kept and what Continue costs; the person lines (Details off) add up to the session spend.\nlive_check C (untested path: a stop in the middle of work at the monthly cap):\n1. While a long task runs (budget.cjs --month), set the monthly cap in Settings to this month's spend plus CHF 0.02.\n2. Check: work stops at the cap; no call follows in the log; the task row, its card, the session badge, its result and log, and the Inbox name the monthly cap and never 'the budget is used'; the person lines add up to the session spend."
+  },
+  {
+   "problem": "The setup assistant's Done step always said 'CHF 150 a month and CHF 5 per session', as fixed text without decimals. On the live run the cap was CHF 23.06.",
+   "u_ids": [
+    "W8j-lce-setupcap"
+   ],
+   "failing_test_before": "apps/ui/test/setup-assistant.test.tsx \"live-early: the Done step names this install's monthly cap\" and the new apps/ui/test/real-daemon-setup-cap.test.ts.",
+   "how": "setupSpendingWords(monthlyCap) builds the sentence from GET /me's monthlyCap (formatChf) and the default a new project's session starts with (CHF 5.00). Without /me it says 'a monthly cap' and names no figure.",
+   "check_in_the_app": "1. In Settings, set the Monthly spending cap to 23.06.\n2. Open Settings, then Set up Forerunner, and go through to Done.\n3. The Done step must read 'Spending is capped by the program, not by the agent: CHF 23.06 a month, and CHF 5.00 per session for each new project.'\nWalked on bench fix-live-early after budget.set 23.06: exactly that sentence (screenshot le-after/03-live-early-setup-done-cap.png)."
+  },
+  {
+   "problem": "On a GitHub project, both pull requests carried tests/__pycache__/*.pyc and .pytest_cache files left by the coder's pytest, and the critic accepted them.",
+   "u_ids": [
+    "W8j-lce-pycache-repo"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-command-leftovers.test.ts: the pushed branch held .pytest_cache/v/cache/nodeids and a .pyc. Also packages/critic/test/command-caches.test.ts (tier 1 expected 'revise', got 'accept') and packages/runtime/test/command-caches.test.ts.",
+   "how": "command-caches.ts in @forerunner/platform holds one list of cache patterns and COMMAND_ENV (PYTHONDONTWRITEBYTECODE=1).\nexcludeCommandCaches writes the patterns into each clone's .git/info/exclude, never the person's .gitignore. This covers every task clone and workspace, the docs clone, the folder session commit and repo-create's first push.\nThe sandboxes and Claude Code's commands run with COMMAND_ENV. The critic adds a medium finding for a change that still holds a cache. projectFileList skips caches.",
+   "check_in_the_app": "1. Start a GitHub project whose task runs pytest.\n2. After the session, open each pull request's Files changed.\n3. No __pycache__, .pyc or .pytest_cache file may be listed.\nlive_check (J2, real model): `git ls-tree -r` on every pushed branch on the stand-in shows 0 cache files."
+  },
+  {
+   "problem": "'review the decisions for conflicts' got 'Nothing matched, so there are no recorded decisions to check', though the project has 4 decisions. recall searched the word 'decision', which no decision's text holds.",
+   "u_ids": [
+    "W8j-lce-recallkind"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: recall for 'decision' among decisions lists Quote Page's 4 decisions newest first; words that match none say how many are recorded\"",
+   "how": "withoutKindNames drops a word (English or German) that only names a kind the call asked for. With no other words, that kind is listed newest first.\nA search of named kinds that matches nothing now says how many of each are recorded.\nThe recall tool's description says both. It is model-facing, and its text is asserted word for word.",
+   "check_in_the_app": "1. In a project with 4 decisions, ask: review the decisions for conflicts.\n2. The reply must name the 4 decisions and never say none are recorded.\nlive_check (E2, real model): the reply names all 4. Bar: 4 of 4."
+  },
+  {
+   "problem": "Above the app's stronger-model ask, the fast model's guess read as fact: 'The two most recent sessions are from Tuesday 27 October and Friday 6 November', and the second-last session was wrong.",
+   "u_ids": [
+    "W8j-lce-quickask"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: under the app's stronger-model ask the reply is the ask alone, on both ways to it (the tool, and the fast model's own words)\"",
+   "how": "The ask now ends the quick pass, so no second call is paid. Under any go_ahead offer the reply is the ask line alone, both when the model used the tool and when it asked in its own words.\nASK_RESULT and the role prompt's 'Thinking longer' section say so: the role prompt went to 1.5.4, then 1.5.5 with the facts pass. ADR 0114 is amended.",
+   "check_in_the_app": "1. Type: compare the last two sessions.\n2. The reply must be only 'This needs a stronger model: about CHF x (at most CHF y) and N seconds. Go ahead?' with its buttons, and no sentence above it.\nlive_check (E2): over the 4 depth lines, 0 replies have text above the ask."
+  },
+  {
+   "problem": "Chat said things that were stale or miscounted:\n- 'the CHANGELOG task waits for the README line to be merged', while the Tasks tab said Ready;\n- 'the session stops after the task it is on', a day after the session ended;\n- 'Six tasks are ready ... That is nine', a count it made itself;\n- 'The \"Accepted\" FAQ task', quoting a status as if it were a title.",
+   "u_ids": [
+    "W8j-lce-leftstale",
+    "W8j-lce-readycount",
+    "W8j-lce-quotedstatus"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: the facts count as the Tasks tab does, say a met wait as met and that none runs, name each past day in the person's zone, and the reply quotes only titles\". Also packages/runtime/test/chat-facts.test.ts \"live-early: the facts' days, counts and status words\".",
+   "how": "project-facts.ts, # Tasks: the head counts each state as the Tasks tab groups it (stateCounts). Each line reads 'status: <badge in lower case>', a met wait is said to be met, and each line names its day.\n# Working now says that no session runs and how the last one ended.\nwithoutQuotedStatus unquotes a status word that is no task's title.\nRole prompt 1.5.5 says to take counts from the head and to quote only titles.",
+   "check_in_the_app": "1. Ask: what is left?\n2. The ready count must equal the Tasks tab's Ready filter.\n3. No 'waits for X' may name a done task.\n4. When no session runs, nothing may say a session will stop.\n5. No status word may stand in quotes.\nlive_check (E2/E4, real model): over 10 'what is left?' turns: 0 stale waits, 0 'session will stop' while none runs, 0 quoted status words, and every count equals the Tasks tab's."
+  },
+  {
+   "problem": "7 of 10 right answers about the past named no day. No fact line carried a date. This repeats L4-chat-101: its date half was never built.",
+   "u_ids": [
+    "W8j-lce-factdates"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts, the facts case above. On base the stand-in's request held '# Last session (ended 2026-11-06T13:40:00.000Z)' and history lines without a day.",
+   "how": "factDay gives each day in the person's time zone, on:\n- task lines (the day a task failed, was cancelled, finished, was merged or was renamed);\n- # Last session and # Working now;\n- history lines said before today;\n- tasks_list and session_last.\nThe rule holds on every path the model reads.\nRule 3: the case fails on base.\nWhich earlier test missed it, and why: the old L4-chat-101 date check read a date that the test's own scripted reply supplied. Nothing gave the model a day.\nThe new case asserts the days in the request the model receives, never in the stand-in's reply.",
+   "check_in_the_app": "1. Ask: when did the README task finish?\n2. The answer must name the day, for example '6 Nov'.\nlive_check (LC-C10, earlier finding's own bar): on the seeded recall home on bench-live, at least 10 of the 12 past answers are dated."
+  },
+  {
+   "problem": "Go ahead under 'about CHF 0.06 (at most CHF 0.18) ... Go ahead?' showed the same ask again with 'at most CHF 0.19' and made no model call, on 2 of 4 first presses. This repeats L4-chat-201.",
+   "u_ids": [
+    "W8j-lce-goaheadfloor"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: Go ahead under the app's stronger-model ask runs the stronger model once and never asks again, at every centime edge of a long history at the table's prices\". On base: 'Edge 5: This needs a stronger model ... Go ahead?'. Also packages/runtime/test/chat-depth.test.ts L4-chat-201 'the offer keeps the rung's price, and the Go ahead's pass is measured and run on the history before the offered turn' and 'an offer stored before the price was kept ...'.",
+   "how": "An accepted offer (Go ahead, a typed yes, or Think it through) is now measured and run on the history without its own offered turn (AcceptedOffer.transcriptId; historyOf filters it out).\nOffers and closers keep the rung's price (priceUsdMicro). A yes asks again only when the model changed, or when the price changed and the whole-centime floor is above the line. The rule holds for all three ways to accept.\nRule 3: the case fails on base at a centime edge. It was not run on the commit before the earlier L4-chat-201 fix.\nWhich earlier test missed it, and why: chat-depth's L4-chat-201 cases priced with flatPricing on a two-line history, the real-daemon case asked on a short history, and the price-change case moved the price 4x. No floor sat at a centime edge.\nThe new case is an invariant (one stronger call and no second ask) over ten long histories across a centime edge, at the price table's prices.\nDocs: runtime.md, and ADR 0114 amended 2026-12-07.",
+   "check_in_the_app": "1. Have a long conversation (20 or more lines).\n2. Type: use a stronger model: compare the last two sessions.\n3. Press Go ahead.\n4. The answer must come from the stronger model, with its footer, and no second ask may appear.\nlive_check (earlier finding's own bar, real model): on a long history, press Go ahead first in at least 4 turns. Each must have exactly one stronger-model call in the log and no second ask. Bar: 4 of 4."
+  },
+  {
+   "problem": "The chat model read 'let's not do the gitignore for now' as Cancel. 'ok, get the agents working on this' did not start anything, because the parser had no reading for either line.",
+   "u_ids": [
+    "W8j-lce-fornowpause",
+    "W8j-lce-agentswork"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: 'let's not do X for now' reads back a pause, and 'ok, get the agents working on this' reads back a start, with no model call\". On base the stand-in's 'I would cancel it.' came back. Also packages/commands/test/intent.test.ts, the start wordings and the skip/pause cases, which matched none.",
+   "how": "intent.ts: matchTaskMove reads 'let's not do / don't do / we won't do X for now|yet|right now' as task.pause. Without 'for now' it reads nothing.\nmatchStart reads 'get/put/set the agents (them, the team) working|to work (on this/it/here)' as session.start.\nFILLER_RE drops a filler-only clause ('ok', 'alright', 'sure', \u2026) when the line has other clauses.\nThe parser answers before the model, so the role prompt and tool definitions are unchanged and no version bump was needed.",
+   "check_in_the_app": "1. In a project with a task 'Write the deploy notes', type: let's not do the deploy notes for now.\n   Expect 'Pause \"Write the deploy notes\"? No session runs it until you press Resume.' with Yes and No, and no model call.\n2. Type: ok, get the agents working on this.\n   Expect 'Start a session on <project> (up to CHF 5.00)?'.\nWalked on bench fix-live-early: both read-backs exactly so, with 0 model calls each (screenshot le-after/04-live-early-talk-replies.png)."
+  },
+  {
+   "problem": "After 'I couldn't create Shop: ... already a project here. You can open it ...', 'open it' asked 'Which project? Options: Notes, Site.'. This repeats L4-chat-104.",
+   "u_ids": [
+    "W8j-lce-openoffered"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-chat-truth.test.ts \"POST /chat: after a create refused because another project uses the repository, 'open it' opens that project, with no model call\". On base: 'Which project? Options: Bakery, Kims Garden, Quote Page.'.",
+   "how": "The agent now keeps the project that a refused create offered (cause repository_in_use) as chat.reply offeredProjectId, on both the command path and the model path. On the next line it becomes namedProjectId, so 'open it', 'open that' and 'switch to it' open that project. A switch in the same reply wins.\nRule 3: the case fails on base.\nWhich earlier test missed it, and why: the L4-chat-104 cases covered 'open it' after a switch in this conversation and the one-project case. None had a refusal offering a project, and the refusal's projectId lived only in the tool result's details.",
+   "check_in_the_app": "1. With project Site on repository R, open another project's Chat.\n2. Type: make a new project for R called Shop.\n   The reply refuses and offers Site.\n3. Type: open it.\n   Expect 'Switched the active project to Site.' with Undo, no 'Which project?' and no model call.\nWalked on bench fix-live-early (R = ada/shared): exactly that, 0 model calls, and GET /me's active project is Site.\nlive_check (E4, real model): 'open it' switches to Site with no question."
+  },
+  {
+   "problem": "A peer agent's message shaped like a pause and naming the session stopped that session before its first task. The person then read 'Stopped after the task, as asked.' though nobody had asked.",
+   "u_ids": [
+    "W8j-stf-pausesender"
+   ],
+   "failing_test_before": "packages/runtime/test/closeout-sessions.test.ts \"a peer's pause-shaped message naming the session is read at the take-in and stops nothing\". On 51a73689 the session stopped, and completed was [].",
+   "how": "runner.ts, the brief's inbox take-in: a pause-shaped message is kept unread for the re-check only when the stored row's from_agent_id is the session's own agent. A peer's pause-shaped message is taken in like any other message.",
+   "check_in_the_app": "1. Start a session.\n2. While it prepares, do nothing.\n3. The session must run its first task. Only your own 'Stop after this task' (or Pause) ends it before work.\n   The peer-message path cannot be reached from the UI; the case covers it."
+  },
+  {
+   "problem": "At the Advisor and Assisted levels (0 and 1), 'Stop after this task' pressed while a session prepared still filed a plan card. The session ended 'Ended with a plan for you to approve: nothing done.'.",
+   "u_ids": [
+    "W8j-stf-pauselevels"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-stop-window.test.ts \"live-early: Stop after this task while a session prepares, at the Advisor and Assisted levels\" (level 0) and (level 1). On 9063fc0d statusText was 'Ended with a plan for you to approve'.",
+   "how": "Before a session files a plan card, it now runs the inbox re-check. A stop or pause read there files no card: the session ends stopped_by_message ('Stopped after the task, as asked'), the plan's tasks count as not started, and the level-2 update is sent. The user guide (Stopping and crashes) says so.",
+   "check_in_the_app": "1. Set a project's level to Advisor.\n2. Press Start session.\n3. While it says it is preparing, press Stop after this task.\n4. The session must end 'Stopped after the task, as asked: N not started.', and no plan card may be in the Inbox.\n5. Repeat at Assisted.\nlive_check: on bench-live at levels 0 and 1, 0 plan cards appear after such a stop."
+  },
+  {
+   "problem": "The Skills panel said 'git could not read its repository.' when GitHub's API rate limit or a 5xx refused the read and git was never asked. The 403 for GitHub's secondary limit read as 'needs a sign-in'.",
+   "u_ids": [
+    "W8j-stf-sourcewords"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon-skills.test.ts \"a project whose first read meets GitHub's rate limit, a 5xx or its secondary limit says so ...\"; packages/runtime/test/skills-source-words.test.ts (5 of 6 failed on base); packages/capabilities/test/github.test.ts \"a 403 for GitHub's secondary rate limit keeps GitHub's words and carries its Retry-After as retryAt\".",
+   "how": "find-words.ts now writes:\n- for a rate limit: \"GitHub's limit on reads is reached until <time in the person's zone>\", or 'for a few minutes', or 'for now';\n- for a 5xx: 'GitHub could not answer the read';\n- for another refusal: 'GitHub refused the read';\n- for git's own 5xx and 429: their own words.\nsourceProblemOfError reads resetAt and retryAt. github.ts carries Retry-After as retryAt. The user guide, extensions.md and capabilities.md are updated.",
+   "check_in_the_app": "1. Open Extensions, then Skills, for a project whose repository read meets GitHub's rate limit.\n2. The panel must say \"GitHub's limit on reads is reached until <time>\", never 'git could not read'."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8j-lce-docdrift-words: the 'Doc drift: ' label in the findings",
+   "why": "No room left. The docs route reads stored doc-drift findings with /^doc drift/i (docs-routes.ts:280), so changing the label needs the reader to accept both labels, plus updates to many tests."
+  },
+  {
+   "problem": "W8j-lce-captask-answer, W8j-lce-folder-id, W8j-lce-plan-answer",
+   "why": "No room left after the never-cut items, the stf items, goaheadfloor, fornowpause, agentswork and openoffered."
+  },
+  {
+   "problem": "Role prompt and tool definition sentences for fornowpause and agentswork ('for now', 'not yet' and 'later' mean pause; a start that was asked for calls session_start)",
+   "why": "Not written. The parser now answers these lines before the model is asked, so the person-facing path is fixed and no prompt text changed. A model-path backstop for other wordings is still open."
+  },
+  {
+   "problem": "Real-model re-run of the live checks (LC-C10, E2, E4, E5, J2, J5 bars, and the two untested paths)",
+   "why": "Not run. No API key was used in this session (only --provider bench). The live_check steps are written into each item's check_in_the_app."
+  },
+  {
+   "problem": "goaheadfloor shown failing on the commit before the earlier L4-chat-201 fix",
+   "why": "Not attempted. It is shown failing on base 5aa4d5fe at a centime edge."
+  },
+  {
+   "problem": "critic-skillread, stopkept-words, budgetround",
+   "why": "Left to sk-carried-rest, as assigned."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (on 898719d1)",
+   "result": "exit 0. Lint and lint:paths ok (1834 files), typecheck ok, unit tests 648 files and 7143 passed with 7 skipped, docs-check ok (72 files), link-check ok (217 files), secret scan ok. The first run failed only on redo-words-w8i (doc comment order in transcript.ts), fixed in 898719d1."
+  },
+  {
+   "command": "flock pnpm test:integration",
+   "result": "exit 0: 5 files passed and 7 skipped (they need keys); 30 tests passed and 94 skipped."
+  },
+  {
+   "command": "flock pnpm test:e2e",
+   "result": "exit 0: 14 files passed; 28 tests passed and 1 skipped."
+  },
+  {
+   "command": "cd apps/ui && flock npx vitest run --config vitest.config.ts",
+   "result": "The first run had 2 failures: real-daemon-core W8h-od3-taskrunning and real-daemon-github-waits W8h-st2-grouped, both asserting the facts' old task line. Both were updated for the design in 2582df61. Rerun on 2582df61: exit 0, 152 files and 2278 tests passed."
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && npx playwright test --config playwright.local.config.ts)",
+   "result": "exit 0: 48 passed. The local config was removed afterwards and is not committed."
+  },
+  {
+   "command": "flock pnpm test:injection",
+   "result": "exit 0: PASS, 136 cases (93 hostile, 43 controls), 0 failed."
+  },
+  {
+   "command": "npx vitest run --project unit packages/runtime/test/redo-words-w8i.test.ts",
+   "result": "10 passed, after the transcript.ts doc comment move."
+  },
+  {
+   "command": "Bench walk: start.mjs --name fix-live-early --daemon-port 49740 --ui-port 3340 --fresh --provider bench --githost 49742 --users ada --env FORERUNNER_BENCH_CHAT_SAYS=...; node walk-live-early.mjs ada/shared",
+   "result": "Results:\n- 'let's not do the deploy notes for now' -> 'Pause \"Write the deploy notes\"? No session runs it until you press Resume.' (0 model calls).\n- 'ok, get the agents working on this' -> 'Start a session on Notes (up to CHF 5.00)?' (0 model calls).\n- After the refused create of Shop on ada/shared, 'open it' -> 'Switched the active project to Site. Undo.' with no question, 0 model calls, and GET /me activeProjectId = Site.\n- budget.set 23.06, then the setup assistant's Done step reads '... CHF 23.06 a month, and CHF 5.00 per session for each new project.'\n- No session was started."
+  },
+  {
+   "command": "node scripts/bench/stop.mjs --name fix-live-early --clean",
+   "result": "All processes ended and the home was removed (steps/ and bench.json kept)."
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "Nothing printed (exit 1)."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/le-before/02-before-setup-done-step-cap-chf-23-06.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/le-before/05-before-session-page-after-a-critic-retry.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/le-before/07-before-chat-read-backs.png"
+  ],
+  "after": [
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/le-after/03-live-early-setup-done-cap.png",
+   "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/le-after/04-live-early-talk-replies.png"
+  ]
+ },
+ "new_problems": [
+  "recheckInbox (packages/runtime/src/session/runner.ts:7095-7120) still acts on a stop or pause from any sender. A message whose body matches STOP_WORD_RE becomes an interrupt with no from_agent_id check. pausesender fixed only the brief's take-in, so a peer's pause-shaped message that arrives after the take-in, in the middle of a run, still stops the session.",
+  "packages/capabilities/src/githost/github.ts:322-326 maps every 403, including GitHub's secondary rate limit, to code tool_not_allowed. sourcewords fixed the Skills panel's words only. Other readers of tool_not_allowed (github.ts:780, 1045, 1066) still treat a rate-limit 403 as access refused.",
+  "Under Details, the session page shows the review's cost on both the critic.review line and the critic.verdict line, so Details counts it twice. With Details off, the totals are right since 5f7b2fbe.",
+  "packages/runtime/src/conversation/project-facts.ts:236 and :337 take a failed, cancelled or done task's day from task.updated_at. A later edit to the row (rename, priority, dependency) moves the day the chat names. Only a merged task reads its merge record's day."
+ ],
+ "notes_for_other_areas": [
+  "chat.reply rows carry offeredProjectId: the project a refused create offered. TranscriptReply.offeredProjectId feeds IntentContext.namedProjectId on the next line.",
+  "packages/commands/src/intent.ts FILLER_RE: a clause that is only 'ok', 'okay', 'alright', 'right', 'so', 'good', 'great', 'fine' or 'sure' is dropped when the line has other clauses. A line that is only 'ok' is never dropped.",
+  "Offers and closers store priceUsdMicro, the rung's price per million tokens in and out. AcceptedOffer.transcriptId lets historyOf leave the offered turn out of the Go ahead's pass.",
+  "Session log fields: critic.verdict, critic.review_failed and critic.review_paused carry runCostUsdMicro. eventView gives lineCost, and the session page shows lineCost with Details off and shownCost under Details. Person-line totals now equal the session spend.",
+  "@forerunner/platform command-caches.ts provides COMMAND_ENV (PYTHONDONTWRITEBYTECODE=1), isCommandCache/commandCachesIn and excludeCommandCaches(.git/info/exclude). Use these for any new clone or command runner.",
+  "Bench knobs: FORERUNNER_BENCH_CHAT_SAYS ({\"<substring>\": {tools, say, again, after}}, replies prefixed '[stand-in model] '), FORERUNNER_BENCH_THOROUGH_SAYS and FORERUNNER_BENCH_CACHES. All are documented in testing.md and scripts/bench/README.md.",
+  "The chat facts' task line is now '- \"<title>\": status: <badge in lower case, \" \u00b7 \" read as \", \">'. Its head counts states as the Tasks tab does. Tests that read the facts must use this format.",
+  "The conversation-agent role prompt is at 1.5.5. The recall tool's description changed and is asserted word for word in chat-recall tests."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/oversize-pause.test.ts L4-money-110 case",
+   "why": "It pinned a reviewed retry as a detail line. A sent-back retry now keeps its own person line with its CHF (retrylogcost)."
+  },
+  {
+   "test": "session-log-person tests",
+   "why": "The person lines now hold the retry's line."
+  },
+  {
+   "test": "packages/sandbox sandbox-container.test.ts, 3 run-argv snapshots",
+   "why": "Commands now run with -e PYTHONDONTWRITEBYTECODE=1 (pycache-repo)."
+  },
+  {
+   "test": "packages/runtime/test/chat-recall.test.ts: the nothing-matched cards line and the rename line",
+   "why": "A search that matches nothing now names how many records of the kind exist, and a rename line names its day."
+  },
+  {
+   "test": "packages/runtime/test/chat-depth.test.ts: 'why failure: ...', 'a questions card listed in full ...', 'the failure question gets the stronger model's ask line ...', \"U-094's failure question answered alone ...\"",
+   "why": "Under the ask the reply is the ask line alone, and no second fast call follows the tool's ask (quickask)."
+  },
+  {
+   "test": "kept-there, conversation-memory (3 lines), live-chat, and the prompt version asserts (1.5.3 to 1.5.5)",
+   "why": "The facts pass changed: counts in the head, 'status:' lines, days, # Working now, and role prompt 1.5.5."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-stop-window.test.ts case (e)",
+   "why": "At level 2 it now also pins the update that levels 0 and 1 send after a stop while preparing."
+  },
+  {
+   "test": "apps/ui/test/real-daemon-core.test.ts W8h-od3-taskrunning facts assertion; apps/ui/test/real-daemon-github-waits.test.ts W8h-st2-grouped facts assertion",
+   "why": "The facts' task line is now 'status: <badge in lower case>' (quotedstatus). All other assertions are unchanged."
+  }
+ ]
+}
