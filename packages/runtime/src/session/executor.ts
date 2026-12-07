@@ -22,6 +22,7 @@ import { z } from "zod";
 import { withClaudeCodeTools } from "../agent/cc-tools.ts";
 import {
   type LoopAgentDriver,
+  loopCallTokens,
   type RunContextStats,
   type RunEvent,
   type RunOutcome,
@@ -29,7 +30,7 @@ import {
   wholeMs,
   wrapUpText,
 } from "../agent/loop.ts";
-import type { SdkAgentDriver, SdkRunRequest } from "../agent/sdk.ts";
+import { type SdkAgentDriver, type SdkRunRequest, sdkFirstCallUsdMicro } from "../agent/sdk.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { type DelegationBrief, renderBrief, validateBrief } from "../brief.ts";
 import { headroomHeaders, isProxyable } from "../context/headroom.ts";
@@ -2605,7 +2606,22 @@ export class LoopTaskExecutor implements TaskExecutor {
             : modelIdFor(tier, this.deps.provider.name, at.modelLadder),
         pricingFor: (model) =>
           sdk ? sdk.pricing(model) : this.loopPricing(model, { kind: "off" } as FastModeDecision),
-        maxOutputTokens: at.maxTokens,
+        firstCallUsdMicro: ({ model, system, prompt, tools }) => {
+          if (sdk) return sdkFirstCallUsdMicro(sdk.pricing(model), system, prompt);
+          const defs = registry().definitions(
+            tools,
+            (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
+          );
+          return this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
+            loopCallTokens(
+              (t) => at.provider.countTokens(t),
+              system,
+              [{ role: "user", content: prompt }],
+              defs,
+            ),
+            at.maxTokens,
+          );
+        },
         provider: sdk ? SDK_RUN_PROVIDER : this.deps.provider.name,
         billingSourceId: choice.sourceId,
         helpersOn: () => this.helpersOn(child.claims.agentId, spec.name),

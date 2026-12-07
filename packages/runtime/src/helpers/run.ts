@@ -145,8 +145,17 @@ export interface HelperPorts {
   /** The model id of a rung on the parent's provider (the ladder in force). */
   modelFor(tier: ModelTier): string;
   pricingFor(model: string): RunPricing;
-  /** The worst case of one call on the helper's model: its brief in, its output cap out. */
-  maxOutputTokens: number;
+  /**
+   * The worst case of the helper's first call as its driver prices it before sending (the
+   * loop's count of system, brief and tool definitions at its output cap; the subscription's
+   * pre-flight): `ask_helper` starts a helper only when its cap covers this (HL-4).
+   */
+  firstCallUsdMicro(call: {
+    model: string;
+    system: string;
+    prompt: string;
+    tools: readonly string[];
+  }): number;
   /** The provider column of the helper's Run row. */
   provider: string;
   billingSourceId: string;
@@ -231,11 +240,6 @@ function endedOf(outcome: RunOutcome): HelperEnded {
   }
 }
 
-/** A rough token count of a text (four characters a token), for one call's worst case. */
-function tokensOf(text: string): number {
-  return Math.ceil(text.length / 4);
-}
-
 export class HelperRuns {
   private running = false;
   private started = 0;
@@ -308,11 +312,7 @@ export class HelperRuns {
     if (b.noNewWork) return "the session's budget takes no new work now";
     const tier = helperTierOf(p.tier, brief.tier);
     const model = this.ports.modelFor(tier);
-    const pricing = this.ports.pricingFor(model);
-    const worst = pricing.estimate(
-      tokensOf(this.ports.prompt.text) + tokensOf(JSON.stringify(brief)) + 2_000,
-      this.ports.maxOutputTokens,
-    );
+    const worst = this.firstCallWorst(brief, model);
     const parentRoom = Math.max(0, p.runCapUsdMicro - b.spentByRunId(p.runId));
     const share = Math.min(HELPER_SHARE, brief.budgetShare ?? HELPER_SHARE);
     const capUsdMicro = Math.min(Math.floor(share * parentRoom), b.workRemainingUsdMicro());
@@ -324,6 +324,43 @@ export class HelperRuns {
     if (outer !== undefined && outer < worst)
       return "the project's budget or this month's cap has no room for a helper";
     return { capUsdMicro, tier, model };
+  }
+
+  /**
+   * HL-4: the worst case of the helper's first call, priced as its driver prices it, from the
+   * most its brief can be given: every tool it may get (commands when it asks for them) and the
+   * longest frame its brief can be rendered with. A helper that starts can make that call; one
+   * whose share is below it is refused before its copy is taken.
+   */
+  private firstCallWorst(brief: HelperBrief, model: string): number {
+    const p = this.parent;
+    const parentTools = this.ports.tokens.verify(p.token).allowedTools;
+    const tools = helperToolsFor({
+      requested: brief.tools,
+      parentTools,
+      drafts: p.drafts,
+      commands: asksCommands(brief),
+      classOf: this.ports.classOf,
+    }).tools;
+    const named = new Set(brief.skills ?? []);
+    const skills = p.skills.filter((s) => named.has(s.name));
+    if (skills.length > 0 && parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
+    const snapshotAt = new Date(this.ports.clock.now()).toISOString();
+    let worst = 0;
+    for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
+      for (const drafts of [true, false]) {
+        const prompt = renderHelperBrief(brief, {
+          snapshotAt,
+          noCommands,
+          skills: skills.map((s) => ({ name: s.name, description: s.description })),
+          drafts,
+        });
+        worst = Math.max(
+          worst,
+          this.ports.firstCallUsdMicro({ model, system: this.ports.prompt.text, prompt, tools }),
+        );
+      }
+    return worst;
   }
 
   private async run(
@@ -533,8 +570,10 @@ export class HelperRuns {
           onEvent,
         });
       } catch (e) {
+        // A driver that throws once the parent's signal was aborted (Stop, Quit) was stopped,
+        // not failed: the helper ends as its parent did, with what it spent (HL-4).
         r = {
-          outcome: "error",
+          outcome: signal.aborted ? "killed" : "error",
           finalText: "",
           usage: {
             input_tokens: 0,
@@ -544,7 +583,7 @@ export class HelperRuns {
           },
           costUsdMicro: live,
           durationMs: null,
-          error: { code: "provider_error", message: errorMessage(e) },
+          error: { code: signal.aborted ? "killed" : "provider_error", message: errorMessage(e) },
         };
       }
       await liveWrites;

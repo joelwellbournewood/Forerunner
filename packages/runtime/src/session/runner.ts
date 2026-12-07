@@ -1689,8 +1689,14 @@ export class SessionRunner {
       label: `session ${sessionId}`,
     });
     let session: SessionRow;
+    // helpers-core (HL-4): what the runs a stop ended spent. Their own lines are details (the
+    // stop's line tells them, `eventAudience`), so the stop's person line shows their CHF
+    // (`runCostUsdMicro`, `lineCostUsdMicro`) and the person's lines add up to the session's
+    // spend, a helper's calls included. Before, a stopped session's person lines showed none of it.
+    let killedRunsUsdMicro = 0;
     const emit = async (type: string, payload: Record<string, unknown> = {}, cost = 0) => {
       await store.event.append(session.id, type, payload as never, cost);
+      if (type === "task.finished" && payload.outcome === "killed") killedRunsUsdMicro += cost;
       opts.onEvent?.(type, payload);
     };
     try {
@@ -5018,6 +5024,7 @@ export class SessionRunner {
         await emit("session.stopped", {
           by: personStop,
           ...(runningTask ? { taskId: runningTask.id, title: runningTask.title } : {}),
+          ...(killedRunsUsdMicro > 0 ? { runCostUsdMicro: killedRunsUsdMicro } : {}),
           text: `${taskReasonForStop(personStop)}${
             runningTask ? ` during "${runningTask.title}". It is ready again.` : "."
           }`,

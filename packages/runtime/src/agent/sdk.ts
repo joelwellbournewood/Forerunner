@@ -281,6 +281,22 @@ export const CLAUDE_CODE_PROMPT_TOKENS = 20_000;
 /** The output ceiling the SDK path prices a call at (Claude Code chooses its own). */
 const SDK_CALL_OUTPUT_TOKENS = 4096;
 
+/**
+ * The worst case of a subscription run's first call, as its pre-flight prices it: Claude Code's
+ * own prompt, the system prompt and the brief in, the SDK's output ceiling out. A helper's room
+ * is checked with the same figure (helpers-core, HL-4), so a helper that starts can make it.
+ */
+export function sdkFirstCallUsdMicro(
+  pricing: Pick<RunPricing, "estimate">,
+  systemPrompt: string,
+  prompt: string,
+): number {
+  return pricing.estimate(
+    CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((systemPrompt.length + prompt.length) / 4),
+    SDK_CALL_OUTPUT_TOKENS,
+  );
+}
+
 export class SdkAgentDriver {
   private readonly logger = log("agent-sdk");
 
@@ -586,10 +602,7 @@ export class SdkAgentDriver {
       // per assistant message, which we account turn by turn.
       const preflight = await this.deps.hooks.beforeModelCall(
         ctx,
-        req.pricing.estimate(
-          CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((req.systemPrompt.length + req.prompt.length) / 4),
-          SDK_CALL_OUTPUT_TOKENS,
-        ),
+        sdkFirstCallUsdMicro(req.pricing, req.systemPrompt, req.prompt),
       );
       emit({ type: "run_start", runId: claims.runId, model: req.model });
       decided(preflight);

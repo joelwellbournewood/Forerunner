@@ -1,0 +1,477 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "@forerunner/platform";
+import { afterEach, describe, expect, it } from "vitest";
+import type { RunEvent, RunPricing } from "../src/agent/loop.ts";
+import { ToolRegistry } from "../src/agent/tools.ts";
+import type { SessionBudget } from "../src/enforcement/budget.ts";
+import { HELPERS_PER_RUN } from "../src/helpers/limits.ts";
+import {
+  type HelperDriveOutcome,
+  type HelperDriveRequest,
+  type HelperFinished,
+  type HelperParent,
+  type HelperPorts,
+  HelperRuns,
+  helpersFolderOf,
+} from "../src/helpers/run.ts";
+import { budget, harness, issue, readFileTool, writeTool } from "./helpers.ts";
+
+/**
+ * helpers-core (HL-2, HL-4; ADR 0125): `ask_helper`'s refusals before anything starts and every
+ * way a started helper ends, on a real token issuer, a real session budget and a real copy of a
+ * parent's folder, with the driver and the store as fakes that record what they were handed.
+ */
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+});
+
+const BRIEF = {
+  goal: "Draft the tests for app.py so each case of add is covered",
+  contextLinks: ["app.py"],
+  returns: "a patch of test_app.py",
+  acceptance: ["test_app.py checks add(1, 2) is 3"],
+  tools: ["read_file", "write_file"],
+};
+
+/** One first call's worst case on the helper's model, as the fake driver would price it. */
+const FIRST_CALL = 4_000;
+
+/** Pennies per token, so a figure reads as tokens: one in, five out. */
+const pricing: RunPricing = {
+  estimate: (i, o) => i + 5 * o,
+  cost: (u) => u.input_tokens + 5 * u.output_tokens,
+};
+
+const done = (over: Partial<HelperDriveOutcome> = {}): HelperDriveOutcome => ({
+  outcome: "completed",
+  finalText: "Drafted test_app.py.",
+  usage: {
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+  },
+  costUsdMicro: 0,
+  durationMs: 10,
+  ...over,
+});
+
+function parentFolder(): { home: string; workDir: string } {
+  const home = mkdtempSync(join(tmpdir(), "fr-helper-run-"));
+  roots.push(home);
+  const workDir = join(home, "worktrees", "task-1");
+  mkdirSync(workDir, { recursive: true });
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: workDir,
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+    });
+  git("init", "--quiet", "-b", "main");
+  git("config", "user.email", "t@example.invalid");
+  git("config", "user.name", "t");
+  writeFileSync(join(workDir, "app.py"), "def add(a, b):\n    return a + b\n");
+  git("add", "-A");
+  git("commit", "--quiet", "-m", "base");
+  return { home, workDir };
+}
+
+interface World {
+  runs: HelperRuns;
+  budget: SessionBudget;
+  rows: Map<string, Record<string, unknown>>;
+  inserts: string[];
+  steps: ({ kind: "model"; costUsdMicro: number } | HelperFinished)[];
+  drives: HelperDriveRequest[];
+  firstCalls: { model: string; system: string; prompt: string; tools: readonly string[] }[];
+  copies: string;
+  /** Every helper copy and git data folder still on disk. */
+  leftOnDisk(): string[];
+}
+
+function world(
+  over: {
+    runCapUsdMicro?: number;
+    sessionCapUsdMicro?: number;
+    spentByParent?: number;
+    workDir?: string | null;
+    on?: boolean;
+    outerRoom?: number;
+    drive?: (req: HelperDriveRequest) => Promise<HelperDriveOutcome>;
+    token?: (h: ReturnType<typeof harness>, paths: string[]) => ReturnType<typeof issue>;
+  } = {},
+): World {
+  const h = harness();
+  const { home, workDir } = parentFolder();
+  const root = { copies: join(home, "worktrees", "helpers"), gitData: join(home, "helpers-git") };
+  const b = budget("sess-1", over.sessionCapUsdMicro ?? 5_000_000, h.clock);
+  if (over.spentByParent) b.record("run-1", over.spentByParent);
+  const paths = [workDir, helpersFolderOf(root, "run-1")];
+  const token =
+    over.token?.(h, paths) ??
+    issue(h, {
+      runId: "run-1",
+      taskId: "task-1",
+      depth: 1,
+      allowedTools: ["read_file", "write_file", "ask_helper"],
+      allowedPaths: paths,
+    });
+  const tools = new ToolRegistry();
+  tools.register(readFileTool);
+  tools.register(writeTool);
+  const w: Omit<World, "runs"> = {
+    budget: b,
+    rows: new Map(),
+    inserts: [],
+    steps: [],
+    drives: [],
+    firstCalls: [],
+    copies: root.copies,
+    leftOnDisk: () =>
+      [root.copies, root.gitData].flatMap((r) =>
+        existsSync(r)
+          ? readdirSync(r).flatMap((d) =>
+              existsSync(join(r, d)) && readdirSync(join(r, d)).length ? [join(r, d)] : [],
+            )
+          : [],
+      ),
+  };
+  const parent: HelperParent = {
+    token,
+    runId: "run-1",
+    taskId: "task-1",
+    title: "Tests for add",
+    specialist: "coder",
+    driver: "loop",
+    tier: "sonnet",
+    budget: b,
+    runCapUsdMicro: over.runCapUsdMicro ?? 1_000_000,
+    workDir: over.workDir === null ? undefined : (over.workDir ?? workDir),
+    drafts: true,
+    commandsHeld: false,
+    skills: [],
+  };
+  const ports: HelperPorts = {
+    store: {
+      run: {
+        insert: async (row) => {
+          w.inserts.push(row.id as string);
+          w.rows.set(row.id as string, { ...row });
+          return { id: row.id as string };
+        },
+        patch: async (id, patch) => {
+          w.rows.set(id, { ...w.rows.get(id), ...patch });
+          return undefined;
+        },
+      },
+    },
+    tokens: h.tokens,
+    clock: h.clock,
+    root,
+    prompt: {
+      text: "# Helper\nYou help a specialist with one piece of work.",
+      version: "helper@1.0.0",
+    },
+    modelFor: (tier) => `model-${tier}`,
+    pricingFor: () => pricing,
+    firstCallUsdMicro: (call) => {
+      w.firstCalls.push(call);
+      return FIRST_CALL;
+    },
+    provider: "fake",
+    billingSourceId: "bs-1",
+    helpersOn: async () => over.on ?? true,
+    ...(over.outerRoom !== undefined ? { outerRoom: async () => over.outerRoom } : {}),
+    tools: () => tools,
+    classOf: (name) => tools.get(name)?.actionClass,
+    drive: async (req) => {
+      w.drives.push(req);
+      return (over.drive ?? (async () => done()))(req);
+    },
+    onStep: (step) => w.steps.push(step),
+    warn: () => undefined,
+  };
+  return Object.assign(w, { runs: new HelperRuns(parent, ports) });
+}
+
+/** A helper's live call, booked through its driver's events as the loop and the SDK book them. */
+function call(req: HelperDriveRequest, costUsdMicro: number): void {
+  req.onEvent({ type: "model_call_end", costUsdMicro } as unknown as RunEvent);
+}
+
+/** Nothing started: no Run row, no step, no spend, no copy (HL-2, HL-4). */
+function nothingStarted(w: World): void {
+  expect(w.inserts).toEqual([]);
+  expect(w.steps).toEqual([]);
+  expect(w.drives).toEqual([]);
+  expect(w.runs.runIds).toEqual([]);
+  expect(w.runs.spentUsdMicro).toBe(0);
+  expect(w.leftOnDisk()).toEqual([]);
+}
+
+const signal = () => new AbortController().signal;
+
+describe("helpers-core: ask_helper refuses before anything starts (HL-2, HL-3, HL-4)", () => {
+  it("the centime edge: a share of exactly one first call starts a helper, one micro-dollar less refuses it before its copy", async () => {
+    // A quarter of 16,000 is 4,000: exactly one first call at its worst.
+    const at = world({ runCapUsdMicro: 16_000 });
+    const ok = await at.runs.ask(BRIEF, signal());
+    expect(ok.isError).toBeFalsy();
+    expect(at.inserts).toEqual(["run-1-h1"]);
+    expect(at.drives[0]?.token.claims.budgetUsdMicro).toBe(4_000);
+    // The worst case was asked of the helper's own model, prompt and tools: one rung below.
+    expect(at.firstCalls.length).toBeGreaterThan(0);
+    for (const c of at.firstCalls) {
+      expect(c.model).toBe("model-haiku");
+      expect(c.system).toBe("# Helper\nYou help a specialist with one piece of work.");
+      expect(c.tools).toEqual(["read_file", "write_file"]);
+      expect(c.prompt).toContain("## Goal\nDraft the tests for app.py");
+    }
+    // floor(15,999 / 4) = 3,999: a micro-dollar short.
+    const below = world({ runCapUsdMicro: 15_999 });
+    const no = await below.runs.ask(BRIEF, signal());
+    expect(no).toEqual({
+      content:
+        "helper_no_room: your run's budget has no room for a helper: its share is below one call",
+      isError: true,
+    });
+    nothingStarted(below);
+  });
+
+  it("the parent's own spend and its helpers' come off its room first", async () => {
+    const w = world({ runCapUsdMicro: 20_000, spentByParent: 4_001 });
+    expect((await w.runs.ask(BRIEF, signal())).content).toBe(
+      "helper_no_room: your run's budget has no room for a helper: its share is below one call",
+    );
+    nothingStarted(w);
+  });
+
+  it("the session's work budget below one call refuses, whatever the run's share", async () => {
+    // 5,000 of work room less the reserve (a fifth) is 4,000; 1 spent leaves 3,999.
+    const w = world({ sessionCapUsdMicro: 5_000, spentByParent: 1 });
+    expect((await w.runs.ask(BRIEF, signal())).content).toBe(
+      "helper_no_room: the session's budget has no room for a helper's call",
+    );
+    nothingStarted(w);
+  });
+
+  it("the project's budget or the month's cap below one call refuses", async () => {
+    const w = world({ outerRoom: FIRST_CALL - 1 });
+    expect((await w.runs.ask(BRIEF, signal())).content).toBe(
+      "helper_no_room: the project's budget or this month's cap has no room for a helper",
+    );
+    nothingStarted(w);
+  });
+
+  it("a parent told to wrap up gets no helper", async () => {
+    const w = world();
+    w.budget.precheck("run-1", 1_000_000, 1_000, "work");
+    w.budget.wrapUpNow("run-1");
+    w.budget.precheck("run-1", 1_000_000, 1_000, "work");
+    expect(w.budget.wrappedUp("run-1")).toBe(true);
+    expect((await w.runs.ask(BRIEF, signal())).content).toBe(
+      "helper_no_room: your run has been asked to wrap up; finish your own work instead",
+    );
+    nothingStarted(w);
+  });
+
+  it("helpers switched off for the specialist refuse, and a run with no folder has nothing to copy", async () => {
+    const off = world({ on: false });
+    expect((await off.runs.ask(BRIEF, signal())).content).toBe(
+      "helpers_off: helpers are switched off for the coder; do the work yourself",
+    );
+    nothingStarted(off);
+    const none = world({ workDir: null });
+    expect((await none.runs.ask(BRIEF, signal())).content).toBe(
+      "helper_no_room: this run has no working folder to copy for a helper",
+    );
+    nothingStarted(none);
+  });
+
+  it("an incomplete brief is refused naming what is missing", async () => {
+    const w = world();
+    const r = await w.runs.ask({ goal: BRIEF.goal }, signal());
+    expect(r.isError).toBe(true);
+    expect(r.content).toMatch(/^brief_incomplete: /);
+    nothingStarted(w);
+  });
+
+  it("a helper cannot ask for a helper, and a parent at the depth limit cannot either", async () => {
+    const asHelper = world({
+      token: (h, paths) =>
+        h.tokens.derive(
+          issue(h, {
+            runId: "run-0",
+            taskId: "task-1",
+            depth: 0,
+            allowedTools: ["read_file", "ask_helper"],
+            allowedPaths: paths,
+          }),
+          { runId: "run-1", role: "helper", allowedTools: ["read_file"] },
+        ),
+    });
+    expect((await asHelper.runs.ask(BRIEF, signal())).content).toBe(
+      "depth_exceeded: a helper cannot start a helper",
+    );
+    nothingStarted(asHelper);
+    const atMax = world({
+      token: (h, paths) =>
+        issue(h, {
+          runId: "run-1",
+          taskId: "task-1",
+          depth: 2,
+          maxDepth: 2,
+          allowedTools: ["read_file", "ask_helper"],
+          allowedPaths: paths,
+        }),
+    });
+    expect((await atMax.runs.ask(BRIEF, signal())).content).toBe(
+      "depth_exceeded: a helper cannot start a helper",
+    );
+    nothingStarted(atMax);
+  });
+
+  it("one helper at a time: a second ask while one runs is refused, and the first still finishes", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const w = world({
+      drive: async (req) => {
+        call(req, 700);
+        await held;
+        return done({ costUsdMicro: 700 });
+      },
+    });
+    const first = w.runs.ask(BRIEF, signal());
+    // Wait for the first helper to be driving.
+    while (w.drives.length === 0) await new Promise((r) => setImmediate(r));
+    const second = await w.runs.ask(BRIEF, signal());
+    expect(second).toEqual({
+      content:
+        "helper_busy: one helper already works for you; wait for its result before asking for another",
+      isError: true,
+    });
+    expect(w.inserts).toEqual(["run-1-h1"]);
+    release();
+    expect((await first).isError).toBeFalsy();
+    expect(w.steps.filter((s) => s.kind === "helper")).toHaveLength(1);
+    // The next ask, after the first ended, starts the second.
+    expect((await w.runs.ask(BRIEF, signal())).isError).toBeFalsy();
+    expect(w.inserts).toEqual(["run-1-h1", "run-1-h2"]);
+  });
+
+  it(`${HELPERS_PER_RUN} helpers a run: the next is refused, and refusals before a start are not counted`, async () => {
+    const w = world();
+    expect((await w.runs.ask({ goal: "x" }, signal())).isError).toBe(true);
+    for (let i = 0; i < HELPERS_PER_RUN; i++)
+      expect((await w.runs.ask(BRIEF, signal())).isError).toBeFalsy();
+    expect(w.inserts).toEqual(["run-1-h1", "run-1-h2", "run-1-h3", "run-1-h4"]);
+    expect((await w.runs.ask(BRIEF, signal())).content).toBe(
+      `helper_limit: this run has had its ${HELPERS_PER_RUN} helpers; do the rest yourself`,
+    );
+    expect(w.inserts).toHaveLength(HELPERS_PER_RUN);
+    expect(w.leftOnDisk()).toEqual([]);
+  });
+});
+
+describe("helpers-core: every way a started helper ends writes its end once, with what it spent (HL-4)", () => {
+  const finished = (w: World) => w.steps.filter((s): s is HelperFinished => s.kind === "helper");
+  const booked = (w: World) =>
+    w.steps.filter((s) => s.kind === "model").reduce((s, x) => s + x.costUsdMicro, 0);
+
+  it("finished: each call booked live once, and a late-priced call once more, never twice", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 300);
+        call(req, 200);
+        // The driver priced a last call only in its result (a late usage report).
+        return done({ costUsdMicro: 650 });
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(r.isError).toBeFalsy();
+    expect(r.untrusted).toEqual({ source: "agent_output", origin: "helper:run-1-h1" });
+    expect(w.steps.filter((s) => s.kind === "model").map((s) => s.costUsdMicro)).toEqual([
+      300, 200, 150,
+    ]);
+    expect(booked(w)).toBe(650);
+    expect(finished(w)).toEqual([
+      expect.objectContaining({ ended: "finished", costUsdMicro: 650, stoppedBy: null }),
+    ]);
+    expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 650, outcome: "completed" });
+    expect(w.runs.spentUsdMicro).toBe(650);
+    expect(w.leftOnDisk()).toEqual([]);
+  });
+
+  it("out of budget: the helper's cap stops it, said as its own share, its calls booked", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 900);
+        return done({
+          outcome: "budget_exceeded",
+          costUsdMicro: 900,
+          error: { code: "budget_exceeded", message: "run budget would be exceeded", level: "run" },
+        });
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(String(r.content)).toMatch(
+      /^The helper stopped at its own share of your budget; this is its partial draft/,
+    );
+    expect(finished(w)).toEqual([
+      expect.objectContaining({
+        ended: "stopped_at_cap",
+        stoppedBy: "helper_share",
+        costUsdMicro: 900,
+      }),
+    ]);
+    expect(booked(w)).toBe(900);
+  });
+
+  it("a driver that fails ends the helper failed, with its calls before the failure booked once", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 400);
+        throw new Error("the provider broke");
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(r.isError).toBe(true);
+    expect(finished(w)).toEqual([expect.objectContaining({ ended: "failed", costUsdMicro: 400 })]);
+    expect(booked(w)).toBe(400);
+    expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 400, outcome: "error" });
+    expect(w.leftOnDisk()).toEqual([]);
+  });
+
+  it("stopped by the person: a driver that throws once the parent's signal is aborted ends stopped, not failed", async () => {
+    const ac = new AbortController();
+    const w = world({
+      drive: async (req) => {
+        call(req, 250);
+        ac.abort(new Error("stopped by the person"));
+        throw req.signal.reason;
+      },
+    });
+    await w.runs.ask(BRIEF, ac.signal);
+    expect(finished(w)).toEqual([expect.objectContaining({ ended: "stopped", costUsdMicro: 250 })]);
+    expect(booked(w)).toBe(250);
+    expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 250, outcome: "killed" });
+    expect(w.leftOnDisk()).toEqual([]);
+  });
+
+  it("stopped by the person: a driver that returns killed ends stopped too", async () => {
+    const w = world({
+      drive: async (req) => {
+        call(req, 120);
+        return done({ outcome: "killed", costUsdMicro: 120 });
+      },
+    });
+    await w.runs.ask(BRIEF, signal());
+    expect(finished(w)).toEqual([expect.objectContaining({ ended: "stopped", costUsdMicro: 120 })]);
+    expect(booked(w)).toBe(120);
+  });
+});

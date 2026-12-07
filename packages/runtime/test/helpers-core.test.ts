@@ -429,7 +429,7 @@ describe("helpers-core: the helper brief (HL-3)", () => {
       goal: "What done looks like, in at least 20 characters.",
       contextLinks: "At least one file path, symbol or URL the helper starts from.",
       returns:
-        "What to hand back: 'a patch', 'a list of facts with sources', 'test output' or 'a section of text'.",
+        "What to hand back, in at least 10 characters: 'a patch of <files>', 'a list of facts with sources', 'test output of <command>' or 'a section of text'.",
       acceptance: "At least one check the result must pass.",
       tools: "Tools the helper needs (default: read tools only); only some of yours are allowed.",
       skills: "Skills the helper may use (default: none); only some of yours are allowed.",

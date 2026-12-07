@@ -200,13 +200,15 @@ export function lineCostUsdMicro(
   ownUsdMicro: number,
 ): number {
   const run = p.runCostUsdMicro;
-  return (type === "critic.verdict" ||
-    type === "critic.review_failed" ||
-    type === "critic.review_paused") &&
-    typeof p.couldNot === "string" &&
-    typeof run === "number" &&
-    Number.isFinite(run) &&
-    run > 0
+  const told =
+    // helpers-core (HL-4): a person's stop tells the runs it ended ("Stopped by you during …";
+    // their own lines are details), so its line shows what they spent, a helper's calls included.
+    type === "session.stopped" ||
+    ((type === "critic.verdict" ||
+      type === "critic.review_failed" ||
+      type === "critic.review_paused") &&
+      typeof p.couldNot === "string");
+  return told && typeof run === "number" && Number.isFinite(run) && run > 0
     ? ownUsdMicro + Math.round(run)
     : ownUsdMicro;
 }

@@ -124,7 +124,7 @@ export const HelperBriefSchema = z
       .trim()
       .min(
         10,
-        "returns must say what to hand back ('a patch', 'a list of facts with sources', 'test output', 'a section of text'; at least 10 characters)",
+        "returns must say what to hand back in at least 10 characters ('a patch of <files>', 'a list of facts with sources', 'test output of <command>', 'a section of text')",
       ),
     acceptance: z.array(z.string().trim().min(5)).min(1, "at least one acceptance check"),
     tools: z.array(z.string().trim().min(1)).optional(),
@@ -163,7 +163,7 @@ export const HelperBriefInputSchema = z.object({
     .string()
     .optional()
     .describe(
-      "What to hand back: 'a patch', 'a list of facts with sources', 'test output' or 'a section of text'.",
+      "What to hand back, in at least 10 characters: 'a patch of <files>', 'a list of facts with sources', 'test output of <command>' or 'a section of text'.",
     ),
   acceptance: z.array(z.string()).optional().describe("At least one check the result must pass."),
   tools: z

@@ -39,6 +39,20 @@ import type { ToolRegistry, ToolSpec } from "./tools.ts";
 
 /** `max_tokens` per call when the run names none (the effort table's coding row, ADR 0072). */
 export const DEFAULT_MAX_TOKENS_PER_CALL = 4096;
+
+/**
+ * A loop call's input tokens before any cache: its system prompt, its messages and its tool
+ * definitions, as the loop counts every call's worst case. A helper's room is checked with the
+ * same count for its first call (helpers-core, HL-4), so a helper that starts can make it.
+ */
+export function loopCallTokens(
+  countTokens: (text: string) => number,
+  system: string,
+  messages: readonly ChatMessage[],
+  toolDefs: readonly unknown[],
+): number {
+  return countTokens(system + JSON.stringify(messages) + JSON.stringify(toolDefs));
+}
 /**
  * A reply cut off at `max_tokens` inside a tool call, or before it said anything, is asked
  * again with up to four times the limit, that call only and as far as the money below the run's
@@ -605,8 +619,11 @@ export class LoopAgentDriver {
           cacheFrom !== undefined && clock.now() - cacheFrom < CACHE_TTL_MS - CACHE_TTL_MARGIN_MS
             ? cachedPrefix
             : 0;
-        const counted = req.provider.countTokens(
-          req.system + JSON.stringify(messages) + JSON.stringify(toolDefs),
+        const counted = loopCallTokens(
+          (t) => req.provider.countTokens(t),
+          req.system,
+          messages,
+          toolDefs,
         );
         const added =
           cached > 0 ? req.provider.countTokens(JSON.stringify(messages.slice(sentMessages))) : 0;
