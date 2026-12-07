@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "@forerunner/platform/paths";
 import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
 import { HELPER_FINISHED_EVENT } from "@forerunner/runtime/helpers/tools";
+import { HELPERS_MEASURED } from "@forerunner/runtime/helpers/words";
 import { projectWorkspaceDir } from "@forerunner/runtime/loop/docs";
 import type { ModelRequest, StreamEvent } from "@forerunner/runtime/provider/types";
 import { afterEach, describe, expect, it } from "vitest";
@@ -102,7 +103,8 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
         FORERUNNER_BENCH_USAGE: `${TITLE}:40000`,
         ...env,
       },
-      offered ? { helpers: { offered: true } } : {},
+      // The composition's choice, said either way: since HL-22 no choice means offered.
+      { helpers: { offered } },
     );
     rt = w.rt;
     homes.push(dirname(w.rt.dirs.data));
@@ -374,7 +376,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     ).toBe(true);
   }, 120_000);
 
-  it("helpers not offered: no line in the Start dialog or on the plan card, no helper runs", async () => {
+  it("helpers not offered (the daemon composed with helpers off): no line in the Start dialog or on the plan card, no helper runs", async () => {
     const w = await world(false);
     const { client } = w;
     const created = await client.createTask(w.projectId, {
@@ -399,7 +401,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     for (const offered of [true, false]) {
       const w = await composeWithRolePlayer(
         { FORERUNNER_BENCH_PLAN: "research" },
-        offered ? { helpers: { offered: true } } : {},
+        { helpers: { offered } },
       );
       rt = w.rt;
       homes.push(dirname(w.rt.dirs.data));
@@ -420,9 +422,14 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
       if (!card?.planTasks) throw new Error(`no plan card: ${JSON.stringify(card)}`);
       const specialists = [...new Set(card.planTasks.map((t) => t.specialist))];
       expect(specialists).toEqual(expect.arrayContaining(["researcher", "coder"]));
+      // helpers-visible (HL-13): only a specialist whose helpers were measured may use one; the
+      // plan's tester reads "Helpers: Off until measured" in Settings and gets no line here.
+      expect(specialists).toContain("tester");
       if (offered)
         expect(card.planHelpers).toEqual(
-          specialists.map((s) => `The ${s} may use helpers, paid from each task's budget.`),
+          specialists
+            .filter((s) => s !== null && HELPERS_MEASURED.includes(s))
+            .map((s) => `The ${s} may use helpers, paid from each task's budget.`),
         );
       else expect(card.planHelpers ?? []).toEqual([]);
       await settleSessions(w.rt);

@@ -1188,7 +1188,9 @@ describe("l4-money-pause, run L4", () => {
       const review = lines.find((l) => l.startsWith("Session review:")) ?? "";
       expect(review, lines.join(" | ")).toBe(
         // W8-guide-3: the brief's added decision line costs a few input tokens (1426% before).
-        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1427%, with one task tried twice (grade 85, 1 finding).",
+        // helpers-visible (HL-14, HL-22): the coder is offered ask_helper by default and reads its
+        // file's Helpers section, a few more input tokens a call (1427% before).
+        "Session review: planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1448%, with one task tried twice (grade 85, 1 finding).",
       );
       // The project's reviews: the session check is a review with no task, and its verdict is
       // the UI's to word ("noted"); the daemon's own summary never says "sent back".
@@ -1202,7 +1204,7 @@ describe("l4-money-pause, run L4", () => {
       // the fake: the action is the agent's, and the tab shows no "To fix" line for it.
       expect(check?.findings.map((f) => [f.description, f.requiredAction])).toEqual([
         [
-          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1427%, with one task tried twice",
+          "Planned tasks cost CHF 0.37, over their estimate of CHF 0.02 by 1448%, with one task tried twice",
           "Record the overrun against the estimate so the next plan is calibrated; split the work that overran",
         ],
       ]);

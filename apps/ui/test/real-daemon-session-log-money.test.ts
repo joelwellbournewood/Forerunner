@@ -267,11 +267,19 @@ describe("the session page's person lines add up to the session's spend (W8j-lce
    * its place, and "Tasks in this session" says the figures of each task's lines (`taskFigures`).
    */
   it("a run paused at its budget after a priced task says the figure beside its line, and 'Tasks in this session' says the same", async () => {
-    const world = await composeWithRolePlayer({
-      FORERUNNER_BENCH_LONG: "Write the guide",
-      FORERUNNER_BENCH_USAGE: "Alpha:9760",
-      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:4375",
-    });
+    // The usages put the guide's spend on a rounding edge, sized for a coder without helpers:
+    // since HL-22 helpers are offered by default and the coder's Helpers section and ask_helper
+    // add input tokens to each call, which moves the edge; this case is about the figures, not
+    // helpers (their figures: real-daemon-helpers.test.ts), so the daemon starts with them off.
+    const world = await composeWithRolePlayer(
+      {
+        FORERUNNER_BENCH_LONG: "Write the guide",
+        FORERUNNER_BENCH_USAGE: "Alpha:9760",
+        FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:4375",
+      },
+      {},
+      { FORERUNNER_HELPERS: "0" },
+    );
     rt = world.rt;
     homes.push(dirname(world.rt.dirs.data));
     const { client } = world;

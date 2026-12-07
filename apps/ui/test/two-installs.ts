@@ -283,6 +283,12 @@ export interface ComposeTwoOptions {
    * `await home.gitOn()` opens again. Without it nothing changes.
    */
   gitCut?: Partial<Record<PersonKey, true>>;
+  /**
+   * helpers-visible (appended, HL-22): a home's daemon environment beside its home, as
+   * `fr daemon` reads it at its start (`{ bob: { FORERUNNER_HELPERS: "0" } }`: his daemon offers
+   * no helpers). Default: none, as before.
+   */
+  daemonEnv?: Partial<Record<PersonKey, Record<string, string>>>;
 }
 
 /**
@@ -731,7 +737,7 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
       // W8f-1: the watcher's clock poll a day apart (the test drives it), only with `watcher`.
       const homeEnv = services ? { ...env, FORERUNNER_GITHOST_POLL_MS: "86400000" } : env;
       const rt = await composeRuntime({
-        env: homeEnv,
+        env: { ...homeEnv, ...opts.daemonEnv?.[key] },
         dirs: appDirs({ env }),
         config,
         clock,
