@@ -234,6 +234,8 @@ export class DependentBranches {
         method,
         sentence: "",
         last_outcome: "merged_on_host",
+        // W8j-lce-factdates (N3): when GitHub merged it, not when the watcher read it.
+        merged_at: info.mergedAt ?? null,
       });
       this.logger.info("pull request merged on the host", {
         taskId: task.id,

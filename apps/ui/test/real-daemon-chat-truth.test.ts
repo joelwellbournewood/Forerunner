@@ -716,6 +716,56 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     }
   });
 
+  // live-early fixup 2 (W8j-lce-factdates, N3): a merged task's day came from its merge
+  // record's last write (`updated_at`), and the record is written again after the merge: a
+  // take-out asked for and then closed on GitHub writes it, days later. The guide merged on
+  // 4 Nov; after a take-out asked on 11 Nov and closed, the facts said "merged 11 Nov" and recall
+  // said no day at all. The record now keeps when it was merged (`merged_at`).
+  it("POST /chat: a merged task keeps the day it was merged in the facts and in recall after its record is written again days later", async () => {
+    const a = await open({});
+    try {
+      const t = a.seeded.tasks;
+      const guideId = t["Write the guide"] as string;
+      const guide = (await a.client.tasks(a.seeded.quote)).find((x) => x.id === guideId);
+      // The Tasks tab reads it as merged.
+      expect(guide?.display?.label).toBe("Merged");
+      // 11 Nov: the person asks for a take-out of the guide (take-out.ts keeps its pull request
+      // on the record), then closes that pull request on GitHub (the watcher's read writes it;
+      // the take-out's own git work needs a repository this home does not have).
+      const record = await a.rt.store.mergeRecord.forTask(guideId);
+      expect(record?.state).toBe("merged");
+      await a.rt.store.mergeRecord.patch(record?.id as string, {
+        take_out_pr_number: 9,
+        take_out_pr_url: "https://github.test/o/quote-page/pull/9",
+        take_out_state: "open",
+      });
+      await a.rt.store.mergeRecord.patch(record?.id as string, { take_out_state: "closed" });
+      // The record changed today (11 Nov): the merge's day must not come from that.
+      expect((await a.rt.store.mergeRecord.forTask(guideId))?.updated_at.slice(0, 10)).toBe(
+        RECALL_HOME_NOW.slice(0, 10),
+      );
+      const before = a.calls().length;
+      const r = await a.chat("what happened to the guide task?");
+      const turn = a.calls().slice(before);
+      // The facts the model reads first.
+      const facts = sent(turn[0] as ModelCallRecord);
+      const line = facts.split("\n").find((l) => l.startsWith('- "Write the guide"'));
+      expect(line, facts).toMatch(/: status: merged; merged 4 Nov$/);
+      expect(facts).not.toMatch(/merged 11 Nov/);
+      // What recall gave the model: dated by the merge, with the merge's day.
+      const found = toolResults(turn, "recall").join("\n");
+      const hit = found.split("\n").find((l) => /^r\d+ \[task, [^\]]*\] Write the guide: /.test(l));
+      expect(hit, found).toMatch(
+        /^r\d+ \[task, Wed 4 Nov, Quote Page, (strong|weak)\] Write the guide: Merged\..* Its pull request was merged on 4 Nov\./,
+      );
+      expect(found).not.toMatch(/\[task, Wed 11 Nov, Quote Page, \w+\] Write the guide/);
+      expect(r.reply).not.toMatch(/11 Nov/);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
   // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
   // "This needs a stronger model: about CHF 0.06 (at most CHF 0.18) ... Go ahead?" asked again
   // with "at most CHF 0.19" and made no call (2 of 4 first presses). The Go ahead's own turn

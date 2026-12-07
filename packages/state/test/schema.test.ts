@@ -27,6 +27,7 @@ import { MIGRATION_0011 } from "../src/migrations/0011-task-claim-device.ts";
 import { MIGRATION_0012 } from "../src/migrations/0012-budget-chf.ts";
 import { MIGRATION_0013 } from "../src/migrations/0013-session-cap-chf.ts";
 import { MIGRATION_0014 } from "../src/migrations/0014-task-skills.ts";
+import { MIGRATION_0015 } from "../src/migrations/0015-merge-merged-at.ts";
 import {
   createTableSql,
   generateInitialMigration,
@@ -225,6 +226,7 @@ describe("migrations", () => {
     expect(MIGRATIONS[11]).toBe(MIGRATION_0012);
     expect(MIGRATIONS[12]).toBe(MIGRATION_0013);
     expect(MIGRATIONS[13]).toBe(MIGRATION_0014);
+    expect(MIGRATIONS[14]).toBe(MIGRATION_0015);
     expect(MIGRATIONS.map((m) => m.version)).toEqual(MIGRATIONS.map((_, i) => i + 1));
     // v1 is the generator's output for the v1 subset: the v2 columns, the v3 table
     // (source_candidate with its indexes) and the v3 enum value, the v4 column
@@ -297,7 +299,7 @@ describe("migrations", () => {
         `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "status", "claimed_by", "claim_expires") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
       );
-      expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13, 14], version: 14 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [11, 12, 13, 14, 15], version: 15 });
       const repos = createRepos(db, clock);
       const kept = await repos.task.mustGet("t1");
       expect(kept).toMatchObject({
@@ -359,10 +361,12 @@ describe("migrations", () => {
       expect(v1Columns).not.toContain("context_transforms");
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-        version: 14,
+        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        version: 15,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+      expect(await appliedVersions(db)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      ]);
 
       const repos = createRepos(db, clock);
       const run = await repos.run.mustGet("r1");
@@ -412,8 +416,8 @@ describe("migrations", () => {
         ),
       ).rejects.toThrow();
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-        version: 14,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        version: 15,
       });
 
       const repos = createRepos(db, clock);
@@ -492,10 +496,12 @@ describe("migrations", () => {
       ).toBe(0);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-        version: 14,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        version: 15,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+      expect(await appliedVersions(db)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      ]);
 
       const repos = createRepos(db, clock);
       const device = await repos.device.mustGet("d1");
@@ -559,10 +565,12 @@ describe("migrations", () => {
       }
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-        version: 14,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        version: 15,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+      expect(await appliedVersions(db)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      ]);
 
       const repos = createRepos(db, clock);
       const milestone = await repos.milestone.mustGet("m1");
@@ -639,10 +647,12 @@ describe("migrations", () => {
       ).toBe(0);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [6, 7, 8, 9, 10, 11, 12, 13, 14],
-        version: 14,
+        applied: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        version: 15,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+      expect(await appliedVersions(db)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      ]);
 
       const repos = createRepos(db, clock);
       expect((await repos.task.mustGet("t1")).pr_url).toBe("https://github.com/o/r/pull/4");
@@ -1052,10 +1062,12 @@ describe("d1109-selftasks-run, run C: the change log's 'session' source (ST-5)",
         );
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [9, 10, 11, 12, 13, 14],
-        version: 14,
+        applied: [9, 10, 11, 12, 13, 14, 15],
+        version: 15,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+      expect(await appliedVersions(db)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      ]);
 
       const repos = createRepos(db, clock);
       for (const [i, source] of SOURCES_BEFORE.entries()) {
@@ -1160,7 +1172,10 @@ describe("d1116-budget-all, run C: each task's figure counts its reviews (BA-2)"
       await ledgerRow(db, "l3", "tB", 120_000, at);
       await task("tC", 70_000, 3);
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [10, 11, 12, 13, 14], version: 14 });
+      expect(await migrate(db, { clock })).toEqual({
+        applied: [10, 11, 12, 13, 14, 15],
+        version: 15,
+      });
       const repos = createRepos(db, clock);
       const read = async () =>
         Promise.all(

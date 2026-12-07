@@ -5289,7 +5289,15 @@ in one project cancelled a task in another. Now:
   and bounds the search). Before, a hit was dated by `updated_at`, so a failed task renamed on
   11 Nov read "[task, Wed 11 Nov, ...]"; tests `chat-recall.test.ts` "day not recorded" and the
   real daemon's "recall dates a failed task renamed days later" in
-  `real-daemon-chat-truth.test.ts`), the day a rename happened
+  `real-daemon-chat-truth.test.ts`. A merged task's day (N3) is its merge record's `merged_at`
+  (migration 0015): GitHub's `merged_at` where the watcher (`DependentBranches` merged on the
+  host), a restart's settle (`ReviewedPrMerge` resume) or a take-out (`take-out.ts` `keep`: an
+  existing merged record without a day learns it, a new record takes GitHub's or none) read the
+  pull request, else now (Forerunner's own merge, merged through another); recall's "Its pull
+  request was merged on ..." reads it too. A record merged before 0015 gives no day. Before, both
+  read the record's `updated_at`, which a take-out asked or closed moves, so "merged 4 Nov" read
+  "merged 11 Nov"; test: the real daemon's "a merged task keeps the day it was merged in the
+  facts and in recall" in `real-daemon-chat-truth.test.ts`), the day a rename happened
   ('(earlier "Write the README", renamed 20 Oct)'), and a wait that is met as met ('its wait for
   "X" is met (it is done)'; before, every open task read 'waits for "X"' after X was done, and the
   chat said a Ready task "waits for the README line to be merged"); an open wait the status

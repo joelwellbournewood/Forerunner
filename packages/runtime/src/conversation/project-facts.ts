@@ -391,9 +391,11 @@ async function reachedStatusAt(
 /**
  * live-early fixup 2 (W8j-lce-factdates, N2): the day each task's present state happened, by task
  * id, for every reader that dates a task to the person or the model (the facts' task lines,
- * recall's task hits): a merged task's merge (its merge record), any other done, failed or
- * cancelled task's move there (`reachedStatusAt`). A task absent from the map has no record of
- * that day, and no day is said for it; never the row's last change (`updated_at`).
+ * recall's task hits): a merged task's merge (its merge record's `merged_at`, N3: GitHub's
+ * `merged_at` where it was read, else when Forerunner recorded the merge), any other done, failed
+ * or cancelled task's move there (`reachedStatusAt`). A task absent from the map has no record of
+ * that day (a record merged before migration 15), and no day is said for it; never a row's last
+ * change (`updated_at`: a take-out asked or closed, a rebuild owed, a rename moved it).
  */
 export async function taskDaysOf(
   store: Pick<StateStore, "session" | "humanRequest">,
@@ -403,7 +405,7 @@ export async function taskDaysOf(
   merges:
     | ReadonlyMap<
         string,
-        Pick<MergeRecordRow, "state"> & Partial<Pick<MergeRecordRow, "updated_at">>
+        Pick<MergeRecordRow, "state"> & Partial<Pick<MergeRecordRow, "merged_at">>
       >
     | undefined,
 ): Promise<Map<string, string>> {
@@ -411,8 +413,9 @@ export async function taskDaysOf(
   const out = new Map<string, string>();
   for (const t of rows) {
     const m = merges?.get(t.id);
-    // A merged task's day is its merge's (the task row changed when it was accepted).
-    const day = (m?.state === "merged" && m.updated_at) || reached.get(t.id);
+    // A merged task's day is its merge's (the task row changed when it was accepted), or none
+    // when the record does not say when: never the accept's day nor a later write's.
+    const day = m?.state === "merged" ? (m.merged_at ?? undefined) : reached.get(t.id);
     if (day) out.set(t.id, day);
   }
   return out;

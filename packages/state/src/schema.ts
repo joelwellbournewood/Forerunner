@@ -889,6 +889,11 @@ export const ENTITIES: Record<string, EntityDef> = {
         "The task this one builds on whose merge, close, redo or cancel its branch has not followed yet: a rebuild that could not run (the task's folder was busy or held uncommitted changes, or a step failed), tried again at every poll; nothing merges the pull request while it is set.",
         { nullable: true },
       ),
+      ts(
+        "merged_at",
+        "When the pull request was merged: GitHub's merged_at where it was read, else when Forerunner recorded the merge. Null while not merged, and for a record merged before migration 15 (its day is not known).",
+        { nullable: true },
+      ),
     ],
     indexes: [{ columns: ["task_id"], unique: true }, { columns: ["agent_id", "state"] }],
   },

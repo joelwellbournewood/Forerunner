@@ -606,11 +606,12 @@ async function mergeWords(c: KindContext, p: ProjectRow, task: TaskRow): Promise
   }
   switch (stand.kind) {
     case "merged":
-      // The record's last change is the merge until a take-out pull request is asked for
-      // (take-out.ts patches the record then): that date is no merge date, so none is given.
-      return m.take_out_pr_number
-        ? "Its pull request was merged."
-        : `Its pull request was merged on ${dayWords(localDate(Date.parse(m.updated_at), c.deps.timeZone), c.today)}.`;
+      // live-early fixup 2 (W8j-lce-factdates, N3): the day it was merged (`merged_at`), never
+      // the record's last write (a take-out asked or closed, a rebuild owed moved it); a record
+      // that does not say when (merged before migration 15) gives no day.
+      return m.merged_at
+        ? `Its pull request was merged on ${dayWords(localDate(Date.parse(m.merged_at), c.deps.timeZone), c.today)}.`
+        : "Its pull request was merged.";
     case "closed":
       return "Its pull request was closed without merging.";
     case "waiting":

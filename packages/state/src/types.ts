@@ -649,6 +649,13 @@ export interface MergeRecordRow extends BaseRow {
    * while it is set.
    */
   rebuild_owed_for: string | null;
+  /**
+   * live-early fixup 2 (W8j-lce-factdates, N3): when the pull request was merged (GitHub's
+   * `merged_at` where it was read, else when Forerunner recorded the merge); null while it is
+   * not merged, and for a record merged before migration 15. The day a merged task is said by;
+   * never `updated_at`, which every later write moves.
+   */
+  merged_at: string | null;
 }
 export type NewMergeRecord = New<
   MergeRecordRow,

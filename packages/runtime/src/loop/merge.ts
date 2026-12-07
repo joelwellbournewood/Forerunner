@@ -1192,6 +1192,8 @@ export class ReviewedPrMerge implements MergePort {
               method: "merge",
               sentence: "",
               last_outcome: "merged",
+              // W8j-lce-factdates (N3): when GitHub merged it, not when this start read it.
+              merged_at: pr.mergedAt ?? null,
             });
             this.logger.info("merge record resumed", { taskId: record.task_id, state: "merged" });
             const task = await this.deps.store.task.get(record.task_id);
