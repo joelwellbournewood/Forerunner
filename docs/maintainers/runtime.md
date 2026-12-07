@@ -4870,8 +4870,10 @@ if it will switch models and do an expensive task, it should warn/ask first."
 - *The ask rule* (`asksFirst`): a switch of model, an estimate (or the floor) above the person's
   amount (`chat_ask_above`, CHF 0.10 unset, 0 asks always; read from `notify_prefs`), or a chat
   credential that is not the person's first (`ConversationDeps.chatCredential`; the compose reads
-  the routed provider's `peek` against the person's order) asks first: the model hears
-  `ASK_RESULT` and answers briefly, and the reply keeps an offer (`StoredOffer` on the
+  the routed provider's `peek` against the person's order) asks first: the tool answers
+  `ASK_RESULT` and ends the quick pass (`endRun`; live-early W8j-lce-quickask: before, the model
+  was told to answer briefly from what it had, and that guess stood above the ask as fact), the
+  reply is the ask line alone, and the row keeps an offer (`StoredOffer` on the
   `chat.reply` row: the line, the rung, the question, the estimate, the "at most", the model). Go
   ahead (`POST /chat` with `offer`), or "yes" / "go ahead" typed as the next line, runs it once on
   that question; any other line drops it; a press on an older answer gets `OFFER_GONE_REPLY`. A Go
@@ -4959,15 +4961,23 @@ now; `budget.test.ts` `SessionBudget.wrapUpNow`.
   (`offersInWords`: a question naming a stronger model or a hand-over) runs the gate in code: no
   spoken turn, no quick line, nothing the scan flagged, no change this turn, the room, a rung
   above. When the rung asks first, the reply keeps the app's own `StoredOffer` (Go ahead or a
-  typed yes runs it once) and the model's ask in words is taken out (`withoutWordsOffer`; a reply
-  that was nothing else is the ask line itself, a notice); the row's `why` is the need. A rung
+  typed yes runs it once) and is the ask line alone (live-early W8j-lce-quickask: before, the
+  quick answer stayed above it with only the model's ask in words taken out, and live it read as
+  fact: "There are no recorded decisions to check" with four recorded; the app cannot tell a
+  right guess from a wrong one, so the closer look the person says yes to is the answer); the
+  row's `why` is the need. A claim the quick text made is not judged (`askOnly`): no nudge is
+  paid for words no one reads. A rung
   that would go ahead is never started by the words: Think it through stays under the answer as
   under every quick answer. A pattern never spends; only the person's yes does. l4-chat-answers
   (L4b-left-7, -8): a comparison needs what it compares ("compare the two ways", "compare X with
   Y"; "how does this compare?" is not one), a review is never "in review" ("how long has it been
-  in review for?"), and `withoutWordsOffer` takes out a sentence naming a stronger model only
-  when it is the offer's question or in that question's paragraph ("Sonnet is a stronger model
-  than Haiku." alone stays). Tests `chat-depth-words.test.ts`.
+  in review for?"), and `withoutWordsOffer` (no longer used by the reply since W8j-lce-quickask;
+  kept with its cases) takes out a sentence naming a stronger model only when it is the offer's
+  question or in that question's paragraph ("Sonnet is a stronger model than Haiku." alone
+  stays). Tests `chat-depth-words.test.ts`; the reply under either ask,
+  `real-daemon-chat-truth.test.ts` "under the app's stronger-model ask the reply is the ask
+  alone". conversation-agent 1.5.4 says "When it asks the person first, its ask is the whole
+  reply." in "Thinking longer".
 - *The closer look is told what it is (L4-chat-203).* The thorough request's `# Now` carries
   `this_answer` (`thoroughFact`: "the closer look on Sonnet that the person said yes to (at most
   CHF 0.57)", "the longer look on this model that the person asked for (...)" or "... that the

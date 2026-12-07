@@ -2963,7 +2963,8 @@ done task and its PR into the store by hand; C-62).
 d1109-chat-depth: the stand-in hands over with `answer_thoroughly` first on a chat line that
 asks why something keeps failing (failure), to compare (comparison), a plan for (plan), a review
 (review) or what the last two or three sessions did (many_records), then answers "A short
-answer from what I have." after the app's "Not now"/"Not yet"; on the thorough pass (its system
+answer from what I have." after the app's "Not now" (an ask ends the quick pass, so nothing
+follows "Not yet"; live-early W8j-lce-quickask); on the thorough pass (its system
 part has "# Thinking it through") it looks up the last session and the tasks, one per call, and
 answers "Thought it through after N lookups…", or at once after the wrap-up.
 l4-chat-depth (L4-chat-202): `FORERUNNER_BENCH_CHAT_ALONE=1` (`chatAlone`) plays what live

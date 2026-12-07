@@ -429,7 +429,10 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     expect((await w.lastRow()).why).toBe("many_records");
   });
 
-  it("why failure: no stronger call; the model hears exactly the ask result, the answer ends with the ask line and Go ahead; nothing more is booked; a typed 'yes' runs it once", async () => {
+  // live-early (W8j-lce-quickask, changed for design): the ask ends the quick pass. Before, the
+  // model heard "Answer in one or two sentences from what you have" and its guess stood above the
+  // ask as fact; now no second call is made and the person reads the ask line alone.
+  it("why failure: no stronger call; the ask ends the quick pass (no second call), the reply is the ask line with Go ahead; nothing more is booked; a typed 'yes' runs it once", async () => {
     const w = await world({
       replies: [
         toolReply("answer_thoroughly", { why: "failure" }, undefined, {
@@ -440,18 +443,19 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
       ],
     });
     const r = await w.chat(QUESTION);
-    expect(w.requests()).toHaveLength(2);
-    const back = JSON.stringify(w.requests()[1]?.messages.at(-1)?.content);
-    expect(back).toContain(JSON.stringify(ASK_RESULT).slice(1, -1));
-    expect(r.reply).toBe("The stylesheet link looks wrong.");
+    expect(w.requests()).toHaveLength(1);
+    expect(ASK_RESULT).toBe(
+      "Not yet: the person is asked first, with the cost and Go ahead. The app's question is the whole reply.",
+    );
     expect(r.offer?.action).toBe("go_ahead");
     expect(r.offer?.line).toMatch(
       /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
+    expect(r.reply).toBe(r.offer?.line);
     expect(w.runs).toHaveLength(1);
     const yes = await w.chat("yes");
-    expect(w.requests()).toHaveLength(3);
-    expect(w.requests()[2]?.model).toBe("fake-sonnet");
+    expect(w.requests()).toHaveLength(2);
+    expect(w.requests()[1]?.model).toBe("fake-sonnet");
     expect(yes.reply).toBe("It fails because styles.css is never linked; link it.");
     expect(yes.footer).toMatch(/^Thought it through with Sonnet · /);
   });
@@ -586,13 +590,13 @@ describe("d1109-chat-depth, run C: answer_thoroughly, the gate and the ask", () 
     // fixup-d1109-chat-depth: the stronger rung asks first anyway, so the card's words cannot
     // start it: the person reads the ask line (a stronger model, not the best the card names) and
     // nothing is spent past the quick pass until their yes.
+    // live-early (W8j-lce-quickask, changed for design): the ask ends the quick pass, so the
+    // reply is the ask line alone and no second call follows it.
     const again = await w.chat("review the whole page for me");
-    expect(JSON.stringify(w.requests()[3]?.messages.at(-1)?.content)).toContain(
-      JSON.stringify(ASK_RESULT).slice(1, -1),
-    );
     expect(again.offer?.action).toBe("go_ahead");
     expect(again.offer?.line).toMatch(/^This needs a stronger model: /);
-    expect(w.requests()).toHaveLength(4);
+    expect(again.reply).toBe(again.offer?.line);
+    expect(w.requests()).toHaveLength(3);
     expect(w.requests().some((q) => isThorough(q as ModelRequest))).toBe(false);
   });
 
@@ -938,7 +942,7 @@ describe("d1109-chat-depth, run C: the exact text", () => {
     ).principals.get("conversation-agent");
     // l4-chat-depth (L4-chat-202, L4-chat-203) made 1.5.0: who writes the ask, and whose section.
     // l4-chat-answers (L4c) made 1.5.1 (what it is given, what it looks up, how it answers).
-    expect(role?.version).toBe("1.5.3");
+    expect(role?.version).toBe("1.5.4");
     expect(role?.prompt).toContain("## Thinking longer");
     expect(role?.prompt).toContain(
       "- `answer_thoroughly` hands a question to a stronger model that thinks it through. Call it\n  first, before any lookup, and write nothing before it",
@@ -1177,13 +1181,14 @@ describe("d1109-chat-depth fixup: a failed task's card listed in full", () => {
     expect(fastFacts).toContain(
       "- thinking_longer: available: call answer_thoroughly; the app asks the person with the cost (never ask in your own words)",
     );
-    const back = JSON.stringify(w.requests()[1]?.messages.at(-1)?.content);
-    expect(back).toContain(JSON.stringify(ASK_RESULT).slice(1, -1));
-    expect(r.reply).toBe("The coder says the stylesheet is never linked.");
+    // live-early (W8j-lce-quickask, changed for design): the ask ends the quick pass; the
+    // person reads the ask line alone (no guess above it, no second call for one).
+    expect(w.requests()).toHaveLength(1);
     expect(r.offer?.action).toBe("go_ahead");
     expect(r.offer?.line).toMatch(
       /^This needs a stronger model: about CHF \d+\.\d{2} \(at most CHF \d+\.\d{2}\) and 30 seconds\. Go ahead\?$/,
     );
+    expect(r.reply).toBe(r.offer?.line);
     // Nothing past the quick pass before the yes.
     expect(w.requests().some((q) => isThorough(q as ModelRequest))).toBe(false);
     expect(w.runs).toHaveLength(1);
@@ -1421,7 +1426,11 @@ describe("l4-chat-depth, run L4: the fast model's hand-over is never left to wor
     expect(yes.footer).toMatch(/^Thought it through with Sonnet · /);
   });
 
-  it("U-094's failure question answered alone with a failed task's card in full: the answer stays, the ask line and Go ahead go under it; Go ahead runs one stronger pass", async () => {
+  // live-early (W8j-lce-quickask, changed for design): the quick answer no longer stays above the
+  // app's ask. Live, the same path kept "There are no recorded decisions to check" with four
+  // recorded, and the app cannot tell a right guess from a wrong one: the person reads the ask
+  // line alone, and Go ahead answers.
+  it("U-094's failure question answered alone with a failed task's card in full: the reply is the ask line with Go ahead alone; Go ahead runs one stronger pass", async () => {
     const w = await world({
       replies: [
         textReply(LIVE_FAILURE_REPLY, { when: (r) => !isThorough(r) }),
@@ -1433,9 +1442,10 @@ describe("l4-chat-depth, run L4: the fast model's hand-over is never left to wor
       'why does "Write the welcome page" keep failing and what should I change?',
     );
     expect(String(w.requests()[0]?.messages.at(-1)?.content)).toContain("The coder said:");
-    expect(r.reply).toBe(LIVE_FAILURE_REPLY);
     expect(r.offer?.action).toBe("go_ahead");
     expect(r.offer?.line).toMatch(ASK_LINE_RE);
+    expect(r.reply).toBe(r.offer?.line);
+    expect(r.reply).not.toContain("data/members.csv");
     expect(w.requests().some((q) => isThorough(q as ModelRequest))).toBe(false);
     const go = await w.chat("Go ahead.", { offer: r.transcriptId });
     const thorough = w.requests().filter((q) => isThorough(q as ModelRequest));

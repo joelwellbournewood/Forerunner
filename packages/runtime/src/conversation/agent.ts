@@ -123,7 +123,6 @@ import {
   WHY_VALUES,
   type Why,
   WRAP_UP_STEP,
-  withoutWordsOffer,
   yesCovers,
 } from "./depth.ts";
 import {
@@ -2150,8 +2149,6 @@ export class ConversationAgent {
     let offer: StoredOffer | null = null;
     let capLevel: CapLevel | null = null;
     let refusedFor: string | null = null;
-    /** L4-chat-202: the offer is the app's own ask, attached by the backstop after a quick answer. */
-    let askedByApp = false;
     let fast: { run: ReturnType<typeof runOf>; result: RunResult } | null = null;
     let thorough: Awaited<ReturnType<typeof thoroughPass>> | null = null;
     /** Decide a pass the person asked for (their words, Think it through, an accepted offer). */
@@ -2250,7 +2247,9 @@ export class ConversationAgent {
           if (asks) {
             offer = offerOf(f, question);
             decided = ASK_RESULT;
-            return { content: decided };
+            // live-early (W8j-lce-quickask): the ask is the whole reply, so the quick pass ends
+            // here: no second call is paid for a guess that would read as fact above the ask.
+            return { content: decided, endRun: true };
           }
           handOver = { route, figures: f };
           decided = HANDED_OVER_RESULT;
@@ -2341,7 +2340,6 @@ export class ConversationAgent {
             else if (asks) {
               why = need;
               offer = offerOf(f, question);
-              askedByApp = true;
             }
           }
         }
@@ -2446,10 +2444,14 @@ export class ConversationAgent {
       ).content;
     };
     let claimGuard: (ReplyClaim & { nudged: boolean; replaced: boolean }) | null = null;
+    // live-early (W8j-lce-quickask): under the app's ask the quick words are not shown (the ask
+    // line is the reply), so they are not judged either: no nudge is paid for text no one reads.
+    const askOnly = (offer as StoredOffer | null)?.action === "go_ahead" && !!fast && !thorough;
     let claimed =
       last &&
       result &&
       !stopped &&
+      !askOnly &&
       result.outcome === "completed" &&
       result.stopReason !== "max_tokens"
         ? falseClaim(result.finalText)
@@ -2615,14 +2617,22 @@ export class ConversationAgent {
     // l4-chat-depth (L4-chat-202): under the app's own ask the model's ask in words is not said
     // again (one question, the app's, with the cost and Go ahead); a reply that was nothing else
     // is the ask line itself, as when the person's words asked for the stronger model.
+    // live-early (W8j-lce-quickask): and under the app's ask, the tool's or the backstop's, the
+    // reply is the ask line alone. The fast model's words before a closer look are a guess from
+    // the facts ("The two most recent sessions are from 27 October and 6 November", when 3
+    // November was the second-last; "There are no recorded decisions" with four recorded; "The
+    // stronger model is not running yet, so the app will offer it below"), which read as fact
+    // above the ask; the closer look, once the person says Go ahead, is the answer.
     let askInPlace = false;
-    if (askedByApp && offer && result && !claimGuard?.replaced && !stopped) {
-      const kept = withoutWordsOffer(reply);
-      if (kept) reply = kept;
-      else {
-        reply = (offer as StoredOffer).line;
-        askInPlace = true;
-      }
+    if (
+      offer &&
+      (offer as StoredOffer).action === "go_ahead" &&
+      result &&
+      !claimGuard?.replaced &&
+      !stopped
+    ) {
+      reply = (offer as StoredOffer).line;
+      askInPlace = true;
     }
     // A card counts as mentioned only when the reply names it (its task, or the start of its
     // question): an answer about something else leaves it "not yet mentioned" for the next

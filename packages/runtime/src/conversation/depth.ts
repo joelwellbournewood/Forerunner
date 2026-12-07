@@ -534,9 +534,14 @@ export const ANSWER_THOROUGHLY_DESCRIPTION =
 /** The tool's name (in the fast pass's list after the recall tools; never in the thorough pass's). */
 export const ANSWER_THOROUGHLY_TOOL = "answer_thoroughly";
 
-/** What the fast model hears when the person is asked first. */
+/**
+ * The tool's answer when the person is asked first. The quick pass ends with it (`endRun`): the
+ * app's ask, with the cost and Go ahead, is the whole reply. live-early (W8j-lce-quickask):
+ * before, it said "Answer in one or two sentences from what you have", and that guess read as
+ * fact above the ask (a wrong "two most recent sessions", "no recorded decisions" with four).
+ */
 export const ASK_RESULT =
-  "Not yet: the person is asked first. Answer in one or two sentences from what you have; the app adds the question under your answer.";
+  "Not yet: the person is asked first, with the cost and Go ahead. The app's question is the whole reply.";
 
 /** What the fast model hears when the gate refuses (the reason in words). */
 export function notNowResult(reason: string): string {

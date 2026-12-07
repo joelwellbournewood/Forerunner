@@ -2088,7 +2088,8 @@ function chatAnswer(
     return thoroughAnswer(req, calls, scripted.thoroughSays);
   const script = scriptFor(scripted.says, turnLine(req));
   // d1109-chat-depth: a question that needs a closer look is handed over first, before any
-  // lookup; after the app's answer ("Not now: ...", "Not yet: ...") a short answer from the facts.
+  // lookup; after the app's "Not now: ..." a short answer from the facts ("Not yet: ..." ends the
+  // quick pass, live-early W8j-lce-quickask).
   const why = thoroughWhy(turnLine(req));
   // l4-chat-depth (L4-chat-202, FORERUNNER_BENCH_CHAT_ALONE): the live fast model's way instead:
   // no tool call and an answer of its own that asks in words (live check 4, c13b, word for word).

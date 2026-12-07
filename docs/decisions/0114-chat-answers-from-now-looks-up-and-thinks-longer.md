@@ -348,3 +348,21 @@ Stop would show that sentence. This is the same as a Stop during the first call,
 runs; the composed tests assert the common case exactly (the held nudge call streamed nothing: an
 empty reply with the stopped line). Checking the stopped text with the guard is left for a later
 round.
+
+## Amendment 2026-12-07 (live-early, W8j-lce-quickask): under the app's ask, the ask is the reply
+
+The real-model check on 7fd4024d (finding 20) read a guess above the stronger-model ask as fact:
+"compare the last two sessions" got "The two most recent sessions are from Tuesday 27 October and
+Friday 6 November" (3 November was the second-last), a review of the decisions said none were
+recorded (four were), and a plan got "The stronger model is not running yet, so the app will offer
+it below." The tool's answer told the fast model to answer in one or two sentences from what it
+had, and the backstop kept the quick answer with only its ask in words taken out.
+
+- **The ask ends the quick pass.** When the gate asks the person first, `answer_thoroughly`
+  answers `ASK_RESULT` and ends the run (`endRun`): no second call is made or paid for.
+- **The reply is the ask line alone,** on both ways to it (the tool and the backstop). The app
+  cannot tell a right guess from a wrong one; the closer look the person says Go ahead to is the
+  answer. A claim the hidden quick text made is not judged, so no nudge is paid for it.
+- The amendment of 2026-11-22 ("the model's ask in words is taken out", the answer staying above
+  the ask) is replaced by this. conversation-agent 1.5.4 says "When it asks the person first, its
+  ask is the whole reply."

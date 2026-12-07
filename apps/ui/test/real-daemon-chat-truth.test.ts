@@ -475,4 +475,59 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       await a.rt.close();
     }
   });
+  // W8j-lce-quickask (live E1/E3, never cut; findings 20): above the stronger-model ask the fast
+  // model's guess read as fact: "The two most recent sessions ... are from Tuesday 27 October and
+  // Friday 6 November" (3 Nov is the second-last), "There are no recorded decisions to check" (4
+  // are), and words about the app ("The stronger model is not running yet, so the app will offer
+  // it below."). ASK_RESULT told it to answer from what it had and the reply kept that text.
+  // Earlier cases (L4-chat-201/202) checked the ask line and the button, never the words above it.
+  it("POST /chat: under the app's stronger-model ask the reply is the ask alone, on both ways to it (the tool, and the fast model's own words)", async () => {
+    const guesses = {
+      "compare the last two sessions":
+        "The two most recent sessions are from Tuesday 27 October and Friday 6 November.",
+      "plan for the next week":
+        "The stronger model is not running yet, so the app will offer it below.",
+    };
+    const ASK =
+      /^This needs (?:a stronger model|the strongest model|a closer look): about CHF \d+\.\d\d \(at most CHF \d+\.\d\d\) and [^.]+\. Go ahead\?$/;
+    // The tool's way: the stand-in calls answer_thoroughly and, told to answer from what it has,
+    // says its guess (on base: the reply held it above the ask). Now the ask ends the quick pass:
+    // one call, no guess written or paid for, and the person reads the app's ask alone.
+    const a = await open({ FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify(guesses) });
+    try {
+      for (const [line, guess] of Object.entries(guesses)) {
+        const before = a.calls().length;
+        const r = await a.chat(line);
+        const turn = a.calls().slice(before);
+        expect(
+          turn.map((c) => c.reply.toolCalls.map((t) => t.name)),
+          line,
+        ).toEqual([["answer_thoroughly"]]);
+        expect(r.offer?.line, line).toMatch(ASK);
+        expect(r.reply, line).toBe(r.offer?.line);
+        expect(r.reply, line).not.toContain(guess.slice(0, 30));
+      }
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+    // The fast model's own way (live check 4): no tool call, its guess and an ask in words; the
+    // app adds its own ask, and the person reads that alone.
+    const b = await open({
+      FORERUNNER_BENCH_CHAT_ALONE: "1",
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "review the decisions":
+          "There are no recorded decisions to check, so nothing conflicts. Should I use the stronger model?",
+      }),
+    });
+    try {
+      const r = await b.chat("review the decisions for conflicts");
+      expect(r.offer?.line).toMatch(ASK);
+      expect(r.reply).toBe(r.offer?.line);
+      expect(r.reply).not.toMatch(/no recorded decisions/);
+      await settleSessions(b.rt);
+    } finally {
+      await b.rt.close();
+    }
+  });
 });

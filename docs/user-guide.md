@@ -633,8 +633,8 @@ them as you left them; an open file or task stays on its own tab.
   a stronger model, or an answer that may cost more than your amount, it asks in one line with the
   cost and the time ("This needs a stronger model: about CHF 0.15 (at most CHF 0.30) and 30
   seconds. Go ahead?") and goes on only when you press **Go ahead** or say "yes". That line is
-  always the app's own, with its figures, even when the quick answer only said it in words; Go
-  ahead runs that answer once, within its "at most", and asks again only when the price or the
+  then the whole reply, with no quick guess above it, and always the app's own, with its figures,
+  even when the quick answer only said it in words; Go ahead runs that answer once, within its "at most", and asks again only when the price or the
   model changed. Once you write something else, the line stays as what was offered ("Offered: a
   stronger model, about CHF 0.15 (at most CHF 0.30). Not taken.", or "You went ahead.") with no
   button. Say "think it through", "take your time" or "use a stronger model" yourself, or press
