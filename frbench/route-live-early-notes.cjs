@@ -12,7 +12,7 @@ const NEW = [
   { id: "W8j-lce-promptbackstop", severity: "minor", place: "tail",
     text: "live-early's fixer (not_done): the chat now reads 'for now', 'not yet' and 'later' as a pause and 'get the agents working' as a start in its parser, before the model is asked (W8j-lce-fornowpause, W8j-lce-agentswork), but the conversation role prompt and the session_start / task tool definitions say nothing about these wordings, so another wording the parser does not know reaches the model with no rule. Fix: one sentence each in the role prompt or the tool definitions ('for now', 'not yet', 'later' mean pause, never cancel; a start the person asked for calls session_start), asserting the exact text the model receives; bump the role prompt version." },
 ];
-const FIXUP2 = []; // filled from the second fix-up's not_done and new_problems once it returns
+const FIXUP2 = require("/tmp/frbench/fixup2-items.cjs"); // second fix-up leftovers (fix2 not_done/new_problems, lenses non_blocking, fix3 new_problems), minus what fixup3 fixed; recheck leftovers appended after it returns
 const isNc = (p) => /never cut\]/.test(String(p));
 const sev = (i) => `[${i.severity}${i.never_cut ? ", never cut" : ""}]`;
 const line = (i) => `${sev(i)} ${i.id}: ${i.text} ${TAG} ${SRC}`;

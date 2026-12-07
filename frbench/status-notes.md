@@ -1681,3 +1681,8 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 09:06 UTC, 7 Dec: check-in 179
 - fixup3: R2 committed 1d38e50f (decision record dated by the day it names); R3 commit was amended locally by the agent (eb6128c6 -> ba28fa41, unpushed, its own); fix/live-early = 1d38e50f (366fccef, ba28fa41, 1d38e50f; all signed). Playwright running under heavy.lock (last of the full validation). Recheck follows.
 - No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
+
+## 2026-12-07 09:13 UTC: container restart, recovery
+- About 09:10 UTC the container restarted and stopped workflow w8qqhv331 (run wf_9d68c1b5-109) during the recheck.
+- Survived: /tmp/frbench, all worktrees, fix/live-early = 1d38e50f (fixup3's 366fccef, ba28fa41, 1d38e50f, signed). Journal holds fixup2, both lenses and fixup3 results; the recheck had no result.
+- Removed the recheck's leftover worktrees /tmp/frbench/wt-rv3le-base and wt-rv3le-head, then resumed the run (task wgtd4f7d9): cached stages replay, the recheck runs again.
