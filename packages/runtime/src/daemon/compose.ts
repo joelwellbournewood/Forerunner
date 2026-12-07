@@ -801,7 +801,8 @@ export interface ComposeOptions {
   /**
    * helpers-core (HL-2, ADR 0125): whether a specialist's task run is offered `ask_helper`.
    * Off by default: no person's run is offered a helper until helpers-visible has the log
-   * lines, the switch and the prompts (HL-22). Tests of helpers compose with it on.
+   * lines, the switch and the prompts (HL-22). Tests of helpers compose with it on; unset, the
+   * daemon reads `FORERUNNER_HELPERS=1` (the bench and the live checks), off otherwise.
    */
   helpers?: { offered?: boolean };
   /**
@@ -1926,6 +1927,9 @@ export async function monthlyCapAtStart(
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
+  // helpers-core (HL-2, ADR 0125): the composition's choice, else `FORERUNNER_HELPERS=1` when the
+  // daemon starts (the bench's and the session lead's live checks); off otherwise.
+  const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() === "1";
   const dirs = opts.dirs ?? appDirs({ env });
   const config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;
@@ -3276,7 +3280,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       ...(helperDef
         ? {
             helpers: {
-              offered: opts.helpers?.offered === true,
+              offered: helpersOffered,
               root: helpersRoot,
               prompt: () => ({ text: helperDef.prompt, version: helperDef.promptVersion }),
             },
@@ -8126,7 +8130,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     helpers: {
       lineFor: async (specialist) => {
-        if (opts.helpers?.offered !== true || !registry.helper) return null;
+        if (!helpersOffered || !registry.helper) return null;
         if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
         const row = await store.agent.get(agent.id).catch(() => undefined);
         if (!helpersSwitchedOn(row?.model_config, specialist)) return null;

@@ -167,6 +167,8 @@ async function world(
     offered?: boolean;
     /** Claude Code on the person's subscription: the SDK's `query` and tool server as fakes. */
     sdk?: { q: QueryLike; toolServer: SdkToolServerFactory };
+    /** More of the daemon's environment at its start. */
+    env?: Record<string, string>;
   } = {},
 ): Promise<World> {
   const home = mkdtempSync(join(tmpdir(), "fr-helpers-composed-"));
@@ -182,7 +184,11 @@ async function world(
   }, clock);
   const provider = new AnthropicStub(scripted);
   const rt = await composeRuntime({
-    env: { FORERUNNER_HOME: home, ...(over.sdk ? { FORERUNNER_PLAN_USD_MONTHLY: "100" } : {}) },
+    env: {
+      FORERUNNER_HOME: home,
+      ...(over.sdk ? { FORERUNNER_PLAN_USD_MONTHLY: "100" } : {}),
+      ...over.env,
+    },
     dirs,
     config: null,
     clock,
@@ -618,6 +624,21 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
     for (const c of coderCalls) expect(offered(c)).not.toContain("ask_helper");
     await nothingStarted(w, sessionId, task.id);
     await moneyHolds(w, sessionId, task.id);
+  });
+
+  it("FORERUNNER_HELPERS=1 when the daemon starts offers helpers as the composition's choice does; any other value leaves them off", async () => {
+    const on = await world({ offered: false, env: { FORERUNNER_HELPERS: "1" } });
+    const task = await coderTask(on);
+    const sessionId = await runSession(on);
+    const runs = await on.rt.store.run.forTask(task.id);
+    expect(runs.filter((r) => r.parent_run_id !== null).map((r) => r.specialist)).toEqual([
+      "coder-helper",
+    ]);
+    await moneyHolds(on, sessionId, task.id);
+    const off = await world({ offered: false, env: { FORERUNNER_HELPERS: "true" } });
+    const offTask = await coderTask(off);
+    const offSession = await runSession(off);
+    await nothingStarted(off, offSession, offTask.id);
   });
 });
 
