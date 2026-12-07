@@ -329,12 +329,18 @@ export function removeHomes(homes: string[]): void {
  * A provider that accepts every critic review and hands every other call to `inner` (ADR 0104:
  * the critic reviews every task, tier 0 included). For composed-runtime tests whose subject is
  * not the review: their tasks are done after an accept, as a person's would be, and `inner`
- * sees only the calls it was written for.
+ * sees only the calls it was written for. `sendBack`: how many first verdicts send the work
+ * back (`revise`, one major finding) before the critic accepts (helpers-core: a helper's parent
+ * the critic sends back).
  */
 export class AcceptingCriticProvider implements ModelProvider {
   readonly name: string;
   readonly reviews: ModelRequest[] = [];
-  constructor(private readonly inner: ModelProvider) {
+  private verdicts = 0;
+  constructor(
+    private readonly inner: ModelProvider,
+    private readonly sendBack = 0,
+  ) {
     this.name = inner.name;
   }
   listModels(): Promise<ModelRef[]> {
@@ -356,15 +362,32 @@ export class AcceptingCriticProvider implements ModelProvider {
     if (answered) {
       yield { type: "text_delta", text: "Recorded." };
     } else {
-      const input = {
-        grade: 90,
-        confidence: "high",
-        verdict: "accept",
-        summary: "The work matches the brief.",
-        findings: [],
-        criteria: [],
-        checks_run: [],
-      };
+      const input =
+        this.verdicts++ < this.sendBack
+          ? {
+              grade: 40,
+              confidence: "high",
+              verdict: "revise",
+              summary: "The work misses part of the brief.",
+              findings: [
+                {
+                  severity: "major",
+                  what: "The work misses part of the brief.",
+                  required_action: "Do the rest of the brief.",
+                },
+              ],
+              criteria: [],
+              checks_run: [],
+            }
+          : {
+              grade: 90,
+              confidence: "high",
+              verdict: "accept",
+              summary: "The work matches the brief.",
+              findings: [],
+              criteria: [],
+              checks_run: [],
+            };
       yield { type: "tool_use_start", id: `tu_review_${this.reviews.length}`, name: SUBMIT_REVIEW };
       yield {
         type: "tool_use_delta",

@@ -15093,5 +15093,8 @@ Tests: `helpers-core.test.ts` (token, closed list, hooks backstop, brief), `help
 (every refusal at the centime edge and every way a helper ends, with real tokens, budget and
 copy), `helpers-composed.test.ts` (the composed daemon on an API key and on Claude Code: money
 invariants task = runs = ledger, session = ledger, person lines with Details off and on, and
-`helper_used`), `estimates-helpers.test.ts`, `apps/ui/test/real-daemon-helpers.test.ts` (through
+`helper_used`, for every way a helper ends: finished, refused near the cap, its share spent,
+Stop, Quit through `POST /shutdown`, the critic sending the parent back (each attempt its own
+helper), the parent's next call failing, and the parent saying it could not do the work;
+`AcceptingCriticProvider`'s `sendBack` sends the first reviews back), `estimates-helpers.test.ts`, `apps/ui/test/real-daemon-helpers.test.ts` (through
 the UI client) and the injection suite's `helper` channel (testing.md).

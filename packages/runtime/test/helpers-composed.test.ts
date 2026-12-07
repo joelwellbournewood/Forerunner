@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import type { EventRow } from "@forerunner/state";
 import { MemoryVault } from "@forerunner/vault";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   claudeCodeBudgetUsd,
   type QueryLike,
@@ -169,6 +169,8 @@ async function world(
     sdk?: { q: QueryLike; toolServer: SdkToolServerFactory };
     /** More of the daemon's environment at its start. */
     env?: Record<string, string>;
+    /** How many first reviews the critic sends back before it accepts. */
+    sendBack?: number;
   } = {},
 ): Promise<World> {
   const home = mkdtempSync(join(tmpdir(), "fr-helpers-composed-"));
@@ -194,7 +196,7 @@ async function world(
     clock,
     stateUrl: `sqlite:${join(home, "state.sqlite")}`,
     vault: new MemoryVault(over.sdk ? { [SECRET_NAMES.anthropicOauth]: OAUTH } : {}),
-    provider: new AcceptingCriticProvider(provider),
+    provider: new AcceptingCriticProvider(provider, over.sendBack ?? 0),
     registryDir: REGISTRY,
     identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
     appVersion: "0.1.0-test",
@@ -530,6 +532,173 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
       if (existsSync(dir))
         for (const d of readdirSync(dir)) expect(readdirSync(join(dir, d))).toEqual([]);
     }
+  });
+
+  it("Quit while the helper runs ends both runs; what the helper spent is in the task's and the session's spend, once, and the session ended as Quit before the process is asked to end", async () => {
+    let quit: Promise<void> | null = null;
+    let taskId = "";
+    let asked: { helper?: string; coder?: string; session?: string } | null = null;
+    const w = await world({
+      reply: (w, req) => {
+        if (!isHelper(req) || turnOf(req) !== 1) return undefined;
+        // The helper's second call: the person quits Forerunner (the desktop shell's POST
+        // /shutdown) while it waits for its answer.
+        quit = (async () => {
+          const [s] = await w.rt.store.session.list({ status: "running" });
+          const { app, token } = createDaemonApp(w.rt, {
+            // What the rows said once the process was asked to end.
+            onShutdown: () => {
+              void (async () => {
+                const runs = await w.rt.store.run.forTask(taskId);
+                asked = {
+                  helper: runs.find((r) => r.parent_run_id !== null)?.outcome ?? undefined,
+                  coder: runs.find((r) => r.specialist === "coder")?.outcome ?? undefined,
+                  session: (await w.rt.store.session.mustGet(s?.id ?? "")).status,
+                };
+              })();
+            },
+          });
+          const r = await app.request("/shutdown", {
+            method: "POST",
+            body: "{}",
+            headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          });
+          expect(r.status).toBe(202);
+        })();
+        return { usage: HELPER_USAGE, ttftMs: 3_600_000, text: "never sent" };
+      },
+    });
+    const task = await coderTask(w);
+    taskId = task.id;
+    const sessionId = await runSession(w);
+    expect(quit).not.toBeNull();
+    await quit;
+    // The process is asked to end only once both runs and the session have ended.
+    await vi.waitFor(() => expect(asked).not.toBeNull(), { timeout: 20_000, interval: 25 });
+    expect(asked).toEqual({ helper: "killed", coder: "killed", session: "killed" });
+    await settleSessions(w.rt);
+    const runs = await w.rt.store.run.forTask(task.id);
+    const parent = runs.find((r) => r.specialist === "coder");
+    const helper = runs.find((r) => r.specialist === "coder-helper");
+    expect(runs.filter((r) => r.parent_run_id !== null)).toHaveLength(1);
+    expect(parent?.outcome).toBe("killed");
+    expect(helper?.outcome).toBe("killed");
+    // Its first call was answered and booked; its second never was.
+    expect(helper?.cost_usd_micro).toBe(oneHelperCall(w));
+    const events = await w.rt.store.event.list(sessionId, 0, 1000);
+    const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]?.payload).toMatchObject({ ended: "stopped", costUsdMicro: oneHelperCall(w) });
+    expect(ended[0]?.cost_usd_micro).toBe(0);
+    expect(events.find((e) => e.type === "session.stopped")?.payload).toMatchObject({
+      by: "quit",
+    });
+    const view = await w.call<Record<string, unknown>>(`/sessions/${sessionId}`);
+    expect(view.json).toMatchObject({ stopReason: "quit" });
+    const m = await moneyHolds(w, sessionId, task.id);
+    expect(m.task.actual_cost_usd_micro).toBe((parent?.cost_usd_micro ?? 0) + oneHelperCall(w));
+    expect(m.task.status).toBe("ready");
+    for (const root of ["helpers", "helpers-git"]) {
+      const dir = join(w.rt.dirs.worktrees, root);
+      if (existsSync(dir))
+        for (const d of readdirSync(dir)) expect(readdirSync(join(dir, d))).toEqual([]);
+    }
+  });
+
+  it("the critic sends the coder back once: each attempt asks its own helper, each booked once on its own run, and the task's spend is both attempts, both helpers and both reviews", async () => {
+    const w = await world({ sendBack: 1 });
+    const task = await coderTask(w);
+    const sessionId = await runSession(w);
+    expect((await w.rt.store.task.mustGet(task.id)).status).toBe("done");
+    const runs = await w.rt.store.run.forTask(task.id);
+    const coders = runs.filter((r) => r.specialist === "coder");
+    const helpers = runs.filter((r) => r.parent_run_id !== null);
+    expect(coders).toHaveLength(2);
+    expect(runs.filter((r) => r.specialist === "critic")).toHaveLength(2);
+    // One helper per attempt, the child of that attempt's run, one level deeper; never more.
+    expect(helpers.map((h) => [h.id, h.parent_run_id, h.specialist, h.depth])).toEqual(
+      coders.map((c) => [`${c.id}-h1`, c.id, "coder-helper", c.depth + 1]),
+    );
+    const events = await w.rt.store.event.list(sessionId, 0, 1000);
+    const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
+    expect(ended.map((e) => [e.payload, e.cost_usd_micro])).toEqual(
+      helpers.map((h) => [
+        expect.objectContaining({
+          helperRunId: h.id,
+          parentRunId: h.parent_run_id,
+          ended: "finished",
+          costUsdMicro: h.cost_usd_micro,
+        }),
+        0,
+      ]),
+    );
+    for (const h of helpers) {
+      expect(h.outcome).toBe("completed");
+      const ledger = await w.rt.store.costLedger.list({ run_id: h.id });
+      expect(ledger.reduce((s, r) => s + r.usd_micro, 0)).toBe(h.cost_usd_micro);
+      expect(h.cost_usd_micro).toBeGreaterThan(0);
+    }
+    const m = await moneyHolds(w, sessionId, task.id);
+    expect(m.task.actual_cost_usd_micro).toBe(runs.reduce((s, r) => s + r.cost_usd_micro, 0));
+  });
+
+  it("the coder's call after its helper ended fails: the failed run keeps its helper and what it spent, booked once, and the next attempt asks its own", async () => {
+    let failed = false;
+    const w = await world({
+      reply: (_w, req) => {
+        if (isHelper(req) || turnOf(req) !== 1 || failed) return undefined;
+        // The coder's first call after its helper answered: the model call fails.
+        failed = true;
+        return { usage: PARENT_USAGE, error: "api_error" };
+      },
+    });
+    const task = await coderTask(w);
+    const sessionId = await runSession(w);
+    expect(failed).toBe(true);
+    const runs = await w.rt.store.run.forTask(task.id);
+    const coders = runs.filter((r) => r.specialist === "coder");
+    const helpers = runs.filter((r) => r.parent_run_id !== null);
+    expect(coders.map((c) => c.outcome)).toEqual(["error", "completed"]);
+    expect(helpers.map((h) => [h.id, h.parent_run_id, h.outcome])).toEqual(
+      coders.map((c) => [`${c.id}-h1`, c.id, "completed"]),
+    );
+    const events = await w.rt.store.event.list(sessionId, 0, 1000);
+    const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
+    expect(ended.map((e) => (e.payload as { helperRunId?: string }).helperRunId)).toEqual(
+      helpers.map((h) => h.id),
+    );
+    await moneyHolds(w, sessionId, task.id);
+  });
+
+  it("the coder says it could not do the work after its helper ended: the helper's spend is in the task's and the session's, once", async () => {
+    const w = await world({
+      reply: (_w, req) =>
+        isHelper(req) || turnOf(req) !== 1
+          ? undefined
+          : {
+              usage: PARENT_USAGE,
+              text: "I could not complete this task. The tests need a runner this project does not have.",
+            },
+    });
+    const task = await coderTask(w);
+    const sessionId = await runSession(w);
+    const events = await w.rt.store.event.list(sessionId, 0, 1000);
+    // The runtime read the coder's answer as work it could not do.
+    const finished = events.filter((e) => e.type === "task.finished");
+    expect(finished.length).toBeGreaterThan(0);
+    expect((finished[0]?.payload as { couldNot?: string } | undefined)?.couldNot).toBeTruthy();
+    const runs = await w.rt.store.run.forTask(task.id);
+    const coders = runs.filter((r) => r.specialist === "coder");
+    const helpers = runs.filter((r) => r.parent_run_id !== null);
+    expect(helpers.map((h) => [h.id, h.parent_run_id, h.outcome])).toEqual(
+      coders.map((c) => [`${c.id}-h1`, c.id, "completed"]),
+    );
+    expect(
+      events
+        .filter((e) => e.type === HELPER_FINISHED_EVENT)
+        .map((e) => (e.payload as { costUsdMicro?: number }).costUsdMicro),
+    ).toEqual(helpers.map((h) => h.cost_usd_micro));
+    await moneyHolds(w, sessionId, task.id);
   });
 
   /** A world whose coder's first call (a long history) takes most of its run's cap. */
