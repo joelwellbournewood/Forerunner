@@ -8,6 +8,7 @@ import {
   safeSegment,
 } from "@forerunner/platform";
 import type { TaskExecutionResult, TaskExecutor, WaitingPullRequest } from "@forerunner/runtime";
+import { githubLimitOf } from "@forerunner/runtime/github-limit-words";
 import type {
   HumanRequestRow,
   JsonObject,
@@ -1566,8 +1567,10 @@ export class PrTaskExecutor implements TaskExecutor {
    * W8f-left-1: opens the pull request of a run's work kept on this computer because GitHub did
    * not answer (`prWaitsForGitHub`), with no model call and no cost: its branch is brought up to
    * date as the run's own push would have, pushed with the force the run's push would have used,
-   * and its pull request opened or updated. GitHub still not answering keeps it (`waits`);
-   * nothing kept so is `none` (no GitHub call at all). Never throws for GitHub's sake.
+   * and its pull request opened or updated. GitHub still not answering keeps it (`waits`), and
+   * GitHub's rate limit keeps it with the limit (`waits` with `limit`: when it lifts and whether
+   * it was a read or a change); nothing kept so is `none` (no GitHub call at all). Never throws
+   * for GitHub's sake.
    */
   async openWaitingPullRequest(ctx: {
     task: TaskRow;
@@ -1602,6 +1605,17 @@ export class PrTaskExecutor implements TaskExecutor {
         });
         return { status: "waits" };
       } catch (e) {
+        // live-early fixup 3 (W8j-stf-sourcewords): GitHub's rate limit (at the read before the
+        // open, or at the open) is said as the limit and when it lifts, never "did not answer".
+        const limit = githubLimitOf(e);
+        if (limit) {
+          this.logger.info("kept work's pull request waits for GitHub's limit", {
+            taskId: task.id,
+            liftsAt: limit.liftsAt,
+            use: limit.use,
+          });
+          return { status: "waits", limit };
+        }
         if (!githubDidNotAnswer(e))
           this.logger.warn("kept work's pull request not opened", {
             taskId: task.id,

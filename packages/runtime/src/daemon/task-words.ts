@@ -22,14 +22,17 @@ import {
   GITHUB_WAIT_DETAIL,
   GITHUB_WAIT_LABEL,
   GITHUB_WAIT_REASON,
+  keptForPullRequest,
   PR_KEPT_GONE_DETAIL,
   PR_KEPT_GONE_LABEL,
   PR_KEPT_GONE_REASON,
+  PR_LIMIT_LABEL,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
-  PR_WAITS_REASON,
   PR_WAITS_THERE_DETAIL,
   PR_WAITS_THERE_LABEL,
+  prLimitDetail,
+  prLimitThereDetail,
 } from "../session/github-wait.ts";
 import {
   outerLimitPausedWords,
@@ -732,7 +735,17 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // answers and takes its pull request (a rework's too: its open pull request lacks it).
       // fixup-w8g-start-tail (review blocking 1): kept by the person's other computer, whose
       // Start opens it; this one's cannot, so the row never says "kept on this computer".
-      if (task.reason === PR_WAITS_REASON)
+      // live-early fixup 3 (W8j-stf-sourcewords): GitHub's rate limit refused its pull request:
+      // the row says the limit and when it lifts (the reason's words), never "once GitHub
+      // answers".
+      const kept = keptForPullRequest(task.reason);
+      if (kept?.lifts)
+        return ctx.keptThere?.has(task.id)
+          ? display("done", PR_WAITS_THERE_LABEL, "good", {
+              detail: prLimitThereDetail(kept.lifts),
+            })
+          : display("done", PR_LIMIT_LABEL, "good", { detail: prLimitDetail(kept.lifts) });
+      if (kept)
         return ctx.keptThere?.has(task.id)
           ? display("done", PR_WAITS_THERE_LABEL, "good", { detail: PR_WAITS_THERE_DETAIL })
           : display("done", PR_WAITS_LABEL, "good", { detail: PR_WAITS_DETAIL });

@@ -163,10 +163,12 @@ export function planSentence(check: StartCheckView): string | null {
   // w8g-start-money (W8g-ghw-B3): with nothing else to run, a Start still opens the pull
   // requests of accepted work kept on this computer while GitHub did not answer, at no cost.
   const opens = (check.pullRequestsWaiting ?? []).map((p) => p.title);
-  if (!first && !big && opens.length > 0) return opensWaitingSentence(opens);
+  // live-early fixup 3 (W8j-stf-sourcewords): GitHub's limit and when it lifts, per task.
+  const lifts = (check.pullRequestsWaiting ?? []).map((p) => p.lifts);
+  if (!first && !big && opens.length > 0) return opensWaitingSentence(opens, lifts);
   // w8j-start-truth (W8i-ma-dialogopens): beside the work it runs, the session's start opens
   // them too; the dialog names them as the header and Next do (before, only the work was said).
-  const also = opens.length > 0 ? ` ${opensAlsoSentence(opens)}` : "";
+  const also = opens.length > 0 ? ` ${opensAlsoSentence(opens, lifts)}` : "";
   if (!first)
     return big ? `${oversizedPlanClause(big.title, true, big.comesAfter ?? [])}${also}` : null;
   const head = `This session runs "${first.title}" (${about([first])})`;

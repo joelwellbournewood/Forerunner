@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { appDirs, join, SystemClock } from "@forerunner/platform";
+import { appDirs, ForerunnerError, join, SystemClock } from "@forerunner/platform";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { describe, expect, it } from "vitest";
@@ -24,8 +24,16 @@ import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
 const ZONE = "Europe/Zurich";
 const HOUR = 3600;
 
-/** A repository project's world on the stand-in GitHub, in the person's zone (Zurich). */
-async function limitWorld(name: string, initialFiles: Record<string, string>) {
+/**
+ * A repository project's world on the stand-in GitHub, in the person's zone (Zurich). `wrap`
+ * (live-early fixup 3) puts the daemon's GitHub host behind a switch, for a GitHub that does
+ * not answer.
+ */
+async function limitWorld(
+  name: string,
+  initialFiles: Record<string, string>,
+  wrap: (host: GitHubHost) => GitHubHost = (host) => host,
+) {
   const work = mkdtempSync(join(tmpdir(), `fr-ui-real-limit-${name}-`));
   const clock = new SystemClock();
   const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
@@ -52,7 +60,7 @@ async function limitWorld(name: string, initialFiles: Record<string, string>) {
         env: homeEnv,
         dirs: appDirs({ env: homeEnv }),
         stateUrl: `sqlite:${join(home, "state.sqlite")}`,
-        gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock }),
+        gitHost: wrap(new GitHubHost({ token, baseUrl: host.baseUrl, clock })),
         vault,
         tryIt: false,
         githostWatch: { enabled: true, pollMs: 86_400_000 },
@@ -365,4 +373,197 @@ describe("live-early fixup 2: GitHub's rate limit on Merge, Open this version an
       rmSync(w.work, { recursive: true, force: true });
     }
   }, 240_000);
+});
+
+// live-early fixup 3 (W8j-stf-sourcewords, the second review's blocking finding): the Start that
+// opens the pull request of work kept while GitHub did not answer. When GitHub's limit refuses
+// that pull request, every reader says it is GitHub's limit and when it lifts, in the person's
+// zone: the session log, the session's result (its page and the Overview's Last result), the
+// Sessions row, Next, the header and the Tasks row; changes for the open itself, reads when
+// GitHub refused the read before it. Before: "GitHub still did not answer: the pull request of
+// "X" opens at your next Start once it does." and "Accepted · pull request opens once GitHub
+// answers", and with every request limited the log said GitHub's limit on reads right above it.
+describe("live-early fixup 3: GitHub's rate limit on the Start that opens a waiting pull request (W8j-stf-sourcewords)", () => {
+  it("work kept while GitHub did not answer; at the next Start GitHub's secondary limit refuses its pull request (a 403 with Retry-After on the open, then on every request): the log, the result, the Last result, Next, the header, the Sessions row and the Tasks row say GitHub's limit on changes (then on reads) and when it lifts in the person's zone, never that GitHub did not answer, also after a restart; once the limit is gone the next Start opens it", async () => {
+    let off = false;
+    const unreachable = () =>
+      new ForerunnerError(
+        "provider_error",
+        "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+        { retryable: true },
+      );
+    const w = await limitWorld(
+      "limitkept",
+      { "README.md": "# limitkept\n" },
+      (gh) =>
+        new Proxy(gh, {
+          get(target, prop) {
+            const value = Reflect.get(target, prop);
+            if (typeof value !== "function") return value;
+            return (...args: unknown[]) =>
+              off
+                ? Promise.reject(unreachable())
+                : (value as (...a: unknown[]) => unknown).apply(target, args);
+          },
+        }) as GitHubHost,
+    );
+    let { rt, client } = await w.compose();
+    const start = async (projectId: string): Promise<string> => {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId });
+      expect(started.result).toBe("started");
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(id)).status !== "running",
+        "the session to end (at least 60 s)",
+        async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      return id;
+    };
+    try {
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/limitkept"],
+      });
+      // A first task runs with GitHub answering, so this computer has the project's copy.
+      await client.createTask(project.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await start(project.id);
+      const KEPT = "Write kite/offline.txt for the days offline";
+      const kept = await client.createTask(project.id, {
+        title: KEPT,
+        outcome: "kite/offline.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // GitHub does not answer: the work is kept on this computer and accepted.
+      off = true;
+      await start(project.id);
+      const rowOf = async () =>
+        (await client.tasks(project.id)).find((t) => t.id === kept.id)?.display;
+      expect((await rowOf())?.label).toBe("Accepted · pull request opens once GitHub answers");
+      const pullsOpen = async () =>
+        (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
+      const openBefore = (await pullsOpen()).length;
+
+      /** Everything the person reads about the Start and the task, checked against `use`. */
+      const expectLimitWords = async (
+        id: string,
+        use: "changes" | "reads",
+        before: number,
+        after: number,
+      ) => {
+        const line = (at: string) =>
+          `GitHub's limit on ${use} is reached until ${at}, so the pull request of "${KEPT}" did not open: it opens at your next Start once the limit lifts.`;
+        const lines = liftedLines(before, after, line);
+        const said = (await client.sessionEvents(id))
+          .filter((e) => e.audience === "person")
+          .map((e) => e.text);
+        expect(
+          said.filter((l) => lines.includes(l)),
+          said.join("\n"),
+        ).toHaveLength(1);
+        const page = await client.session(id);
+        expect(lines).toContain(page.summary?.split("\n")[0]);
+        const lifts = liftedLines(before, after, (at) => `GitHub's limit on ${use} lifts at ${at}`);
+        const row = await rowOf();
+        expect(row?.label).toBe("Accepted · pull request opens once GitHub's limit lifts");
+        expect(
+          lifts.map(
+            (l) =>
+              `Its work is kept on this computer, and your next Start after ${l} opens its pull request.`,
+          ),
+        ).toContain(row?.detail);
+        const summary = await client.projectSummary(project.id);
+        expect(lines).toContain(summary.lastSession?.summary?.split("\n")[0]);
+        const next = summary.next ?? [];
+        expect(
+          next.filter((n) =>
+            lifts.some(
+              (l) => n === `"${KEPT}": its pull request opens at your next Start after ${l}.`,
+            ),
+          ),
+          next.join("\n"),
+        ).toHaveLength(1);
+        const sessionRow = (await client.projectSessions(project.id)).rows.find((r) => r.id === id);
+        expect(sessionRow?.gist).toBe(
+          `"${KEPT}": its pull request waits for GitHub's limit to lift.`,
+        );
+        // The header never counts it as waiting for the person's merge (the first task's pull
+        // request and the docs one do); the line has no room for when it opens, Next says that.
+        const header = (await client.project(project.id)).statusLine;
+        expect(header?.text).toBe(
+          "Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.",
+        );
+        const shown = JSON.stringify({
+          said,
+          page: page.summary,
+          tasks: await client.tasks(project.id),
+          summary,
+          header,
+          sessions: (await client.projectSessions(project.id)).rows.filter((r) => r.id === id),
+        });
+        expect(shown).not.toMatch(/did not answer|once GitHub answers|GitHub still/);
+        // The Start that would open it is still offered, and the dialog's sentence says the limit.
+        const waiting = (await client.startCheck(project.id)).pullRequestsWaiting ?? [];
+        expect(waiting.map((p) => ({ taskId: p.taskId, title: p.title }))).toEqual([
+          { taskId: kept.id, title: KEPT },
+        ]);
+        expect(lifts).toContain(waiting[0]?.lifts);
+      };
+
+      // 1. GitHub answers again, but its secondary limit refuses the pull request: a 403 with a
+      // Retry-After of an hour on the open (a change).
+      off = false;
+      w.host.secondaryLimit = {
+        status: 403,
+        retryAfterSec: HOUR,
+        method: "POST",
+        path: /\/repos\/alice\/limitkept\/pulls$/,
+      };
+      let before = Date.now();
+      const first = await start(project.id);
+      let after = Date.now();
+      expect(await pullsOpen()).toHaveLength(openBefore);
+      await expectLimitWords(first, "changes", before, after);
+      // The daemon starts again on the same home: the row and Next say the same.
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await expectLimitWords(first, "changes", before, after);
+
+      // 2. Every request at the limit: GitHub refuses the read before the open, so the words say
+      // reads, as the status read's line above it does.
+      w.host.secondaryLimit = { status: 403, retryAfterSec: HOUR };
+      before = Date.now();
+      const second = await start(project.id);
+      after = Date.now();
+      w.host.secondaryLimit = null;
+      expect(await pullsOpen()).toHaveLength(openBefore);
+      await expectLimitWords(second, "reads", before, after);
+
+      // 3. The limit is gone: the next Start opens the pull request, and nothing says the limit.
+      const third = await start(project.id);
+      expect((await pullsOpen()).length).toBe(openBefore + 1);
+      expect((await rowOf())?.label).not.toMatch(/limit|GitHub answers/);
+      expect(
+        (await client.sessionEvents(third))
+          .filter((e) => e.audience === "person")
+          .map((e) => e.text)
+          .join("\n"),
+      ).not.toMatch(/limit/);
+    } finally {
+      w.host.secondaryLimit = null;
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+      rmSync(w.work, { recursive: true, force: true });
+    }
+  }, 300_000);
 });

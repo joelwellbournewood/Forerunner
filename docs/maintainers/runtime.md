@@ -14807,3 +14807,36 @@ secondary-limit 403 with `Retry-After` and a 429, through the UI client; failed 
 did not answer, so #3 was not closed", "The docs pull request still could not be opened" and
 "Accepted · merges once GitHub answers") and `packages/runtime/test/github-limit-readers.test.ts`
 (13 readers table-driven, the merge path and a model provider's limit; 14 of 15 failed before).
+
+### Kept work's pull request under GitHub's limit (live-early fixup 3, 2026-12-07)
+
+The paragraph above was wrong for one path: work kept on this computer while GitHub did not
+answer (`PR_WAITS_REASON`) opens its pull request at a Start or at its accept
+(`openOrKeepWaiting`, `TaskExecutor.openWaitingPullRequest`), and GitHub's limit can refuse that
+open (or the read before it). The executor answered `waits` for both, so the log said "GitHub
+still did not answer: the pull request of "X" opens at your next Start once it does.", the row
+"Accepted · pull request opens once GitHub answers" and Next, the Last result and the Sessions row
+the same, while GitHub had answered with its limit.
+
+Now `WaitingPullRequest` `waits` carries `limit` (capabilities.md), and `openOrKeepWaiting` words
+it in the owner's zone at that moment, as the merge step does: the log's line `prLimitLine`
+("GitHub's limit on changes is reached until 7 December 09:30, so the pull request of "X" did not
+open: it opens at your next Start once the limit lifts."; reads when the read was refused), the
+result's (`keptPullRequests.waits` with `limit`, `prLimitResultLines` in result.ts; the accepted
+path adds the task there too), and the task's reason `prLimitReason(limitLiftsWords(...))` ("its
+pull request opens once GitHub's limit on changes lifts at 7 December 09:30"). Every reader of the
+reason reads it through `keptForPullRequest` (github-wait.ts; `lifts` null for `PR_WAITS_REASON`):
+the row (`PR_LIMIT_LABEL` "Accepted · pull request opens once GitHub's limit lifts",
+`prLimitDetail`; `prLimitThereDetail` on the other computer), Next (`prLimitNext`,
+`prLimitThereNext`), the header (`opensAfterLimit`, counted with the other unopened ones in the
+short form), the start check (`pullRequestsWaiting[].lifts`; the Start dialog's
+`opensWaitingSentence` / `opensAlsoSentence` say "if GitHub takes it (GitHub's limit on changes
+lifts at …)"), the Sessions row's gist ("its pull request waits for GitHub's limit to lift."), and
+the kept-work sweeps of review-pending.ts. A later Start that finds GitHub not answering puts the
+reason back to `PR_WAITS_REASON`; one that opens it says "opened once GitHub's limit lifted".
+
+Cases: 'live-early fixup 3: GitHub's rate limit on the Start that opens a waiting pull request' in
+`apps/ui/test/real-daemon-github-limit.test.ts` (the stand-in's secondary limit on the open, then
+on every request, a restart between; failed before with "GitHub still did not answer: the pull
+request of ..."), and `apps/ui/test/kept-limit-w8j.test.tsx` (the Start dialog, Next and the
+header on the screens).

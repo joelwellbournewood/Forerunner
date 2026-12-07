@@ -284,9 +284,9 @@ import {
 } from "@forerunner/runtime/session/credential-choice";
 import { clockTime, nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
 import {
+  keptForPullRequest,
   lastResultBesideNext,
   PR_KEPT_GONE_REASON,
-  PR_WAITS_REASON,
 } from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import {
@@ -1920,9 +1920,16 @@ function fakeStartCheck(
     .find(({ d }) => ["failed", "cancelled", "needs_human", null].includes(d.status));
   // w8g-start-money (W8g-ghw-B3), as the daemon's start check: accepted work kept for GitHub
   // whose pull request a Start opens at no cost, so such a Start is not refused.
+  // live-early fixup 3 (W8j-stf-sourcewords): or for GitHub's limit to lift, with when it lifts.
   const pullRequestsWaiting = tasks
-    .filter((t) => t.projectId === projectId && t.status === "done" && t.reason === PR_WAITS_REASON)
-    .map((t) => ({ taskId: t.id, title: t.title }));
+    .filter(
+      (t) =>
+        t.projectId === projectId && t.status === "done" && keptForPullRequest(t.reason) !== null,
+    )
+    .map((t) => {
+      const lifts = keptForPullRequest(t.reason)?.lifts;
+      return { taskId: t.id, title: t.title, ...(lifts ? { lifts } : {}) };
+    });
   // w8i-redo-words (W8h-st2-polish), as the daemon's start gate: accepted tasks whose kept work
   // is gone (the blocker says Redo them).
   const keptGone = tasks

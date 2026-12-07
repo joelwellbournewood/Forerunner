@@ -53,6 +53,54 @@ export const PR_WAITS_THERE_LABEL = "Accepted · pull request opens on your othe
 export const PR_WAITS_THERE_DETAIL =
   "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
 
+/*
+ * live-early fixup 3 (W8j-stf-sourcewords, the binding rule "fix the whole rule on every path"):
+ * kept work whose pull request GitHub's rate limit refused (at a Start that tried to open it, or
+ * at its accept) waits for that limit to lift, not for GitHub to answer. Its reason says when the
+ * limit lifts, in the person's zone, written when GitHub said it (`prLimitReason`; read back by
+ * `keptForPullRequest`), and every reader says so: the row, Next, the header, the session log,
+ * its result, the Sessions row. Before, all of them said "GitHub still did not answer" or "once
+ * GitHub answers" while GitHub answered with its limit.
+ */
+
+/** The Tasks row of an accepted task whose pull request waits for GitHub's limit to lift. */
+export const PR_LIMIT_LABEL = "Accepted · pull request opens once GitHub's limit lifts";
+
+const PR_LIMIT_REASON_HEAD = "its pull request opens once ";
+const PR_LIMIT_REASON_RE =
+  /^its pull request opens once (GitHub's limit on (?:reads|changes) lifts(?: at [^\n]+)?)$/;
+
+/**
+ * The reason of such a task: "its pull request opens once GitHub's limit on changes lifts at 7
+ * December 09:30" (`lifts`, `limitLiftsWords` of github-limit-words.ts).
+ */
+export function prLimitReason(lifts: string): string {
+  return `${PR_LIMIT_REASON_HEAD}${lifts}`;
+}
+
+/**
+ * Whether an accepted task's reason says its work is kept for its pull request: `lifts` null for
+ * the wait for GitHub to answer (`PR_WAITS_REASON`), else the phrase of the limit it waits for
+ * ("GitHub's limit on changes lifts at 7 December 09:30"); null for any other reason.
+ */
+export function keptForPullRequest(
+  reason: string | null | undefined,
+): { lifts: string | null } | null {
+  if (reason === PR_WAITS_REASON) return { lifts: null };
+  const m = PR_LIMIT_REASON_RE.exec(reason ?? "");
+  return m?.[1] ? { lifts: m[1] } : null;
+}
+
+/** The row's detail under the limit (`PR_LIMIT_LABEL`). */
+export function prLimitDetail(lifts: string): string {
+  return `Its work is kept on this computer, and your next Start after ${lifts} opens its pull request.`;
+}
+
+/** The detail on the computer that did not keep the work (`PR_WAITS_THERE_LABEL`). */
+export function prLimitThereDetail(lifts: string): string {
+  return `Its work is kept on your other computer; a Start there after ${lifts} opens its pull request.`;
+}
+
 /**
  * A task's title in a wait's line: one line, shortened as the other log lines quote it
  * (`oneLine(title, 60)` of loop/status-board-words.ts; the same rule here, so this module stays
@@ -110,6 +158,40 @@ export function githubWaitNext(title: string): string {
 /** Next's line for an accepted task whose pull request waits for GitHub. */
 export function prWaitsNext(title: string): string {
   return `${quoted(title)}: its pull request opens at your next Start once GitHub answers.`;
+}
+
+/** live-early fixup 3: Next's line when it waits for GitHub's limit to lift (`lifts`). */
+export function prLimitNext(title: string, lifts: string): string {
+  return `${quoted(title)}: its pull request opens at your next Start after ${lifts}.`;
+}
+
+/** `prLimitNext` on the computer that did not keep the work (`PR_WAITS_THERE_LABEL`). */
+export function prLimitThereNext(title: string, lifts: string): string {
+  return `${quoted(title)}: its pull request opens at a Start on your other computer after ${lifts}.`;
+}
+
+/**
+ * live-early fixup 3: the session log's line (and its result's) when GitHub's limit refused the
+ * pull request of kept work: `clause` is the limit as `limitClause` of github-limit-words.ts says
+ * it ("GitHub's limit on changes is reached until 7 December 09:30"). Before: "GitHub still did
+ * not answer: the pull request of "X" opens at your next Start once it does."
+ */
+export function prLimitLine(title: string, clause: string): string {
+  return `${clause}, so the pull request of ${quoted(title)} did not open: it opens at your next Start once the limit lifts.`;
+}
+
+/**
+ * The result's sentences for kept work GitHub's limit refused: one per limit (`limit`, the
+ * clause), naming up to three tasks, then "and N more"; one task keeps the log's line.
+ */
+export function prLimitResultLines(tasks: readonly { title: string; limit: string }[]): string[] {
+  const byLimit = new Map<string, string[]>();
+  for (const t of tasks) byLimit.set(t.limit, [...(byLimit.get(t.limit) ?? []), t.title]);
+  return [...byLimit].map(([clause, titles]) =>
+    titles.length === 1 && titles[0] !== undefined
+      ? prLimitLine(titles[0], clause)
+      : `${clause}, so the pull requests of ${quotedList(titles)} did not open: they open at your next Start once the limit lifts.`,
+  );
 }
 
 /**
@@ -397,11 +479,26 @@ export function prStillWaitsResultLine(titles: readonly string[]): string {
  * (`StartCheck.pullRequestsWaiting`): it opens them if GitHub answers, with no model call. At
  * most three named, then "and N more" (design section 5 rule 5).
  */
-export function opensWaitingSentence(titles: readonly string[]): string {
+export function opensWaitingSentence(
+  titles: readonly string[],
+  lifts: readonly (string | null | undefined)[] = [],
+): string {
   const list = quotedList(titles);
   return titles.length === 1
-    ? `This session opens the waiting pull request of ${list} if GitHub answers; it costs nothing.`
-    : `This session opens the waiting pull requests of ${list} if GitHub answers; it costs nothing.`;
+    ? `This session opens the waiting pull request of ${list} ${opensIf(lifts, 1)}; it costs nothing.`
+    : `This session opens the waiting pull requests of ${list} ${opensIf(lifts, titles.length)}; it costs nothing.`;
+}
+
+/**
+ * live-early fixup 3 (W8j-stf-sourcewords): the Start dialog's condition. A pull request GitHub's
+ * rate limit refused opens if GitHub takes it, and the sentence says when the limit lifts
+ * (`lifts`, each task's phrase from its reason): "if GitHub takes it (GitHub's limit on changes
+ * lifts at 7 December 09:30)". Before, "if GitHub answers" while GitHub answered with its limit.
+ */
+function opensIf(lifts: readonly (string | null | undefined)[], n: number): string {
+  const when = [...new Set(lifts.filter((l): l is string => !!l))];
+  if (!when.length) return "if GitHub answers";
+  return `if GitHub takes ${n === 1 ? "it" : "them"} (${when.join(" and ")})`;
 }
 
 /**
@@ -412,11 +509,14 @@ export function opensWaitingSentence(titles: readonly string[]): string {
  * 'This session runs "X" (about CHF 0.02).' stood alone while the Start also opened another
  * task's kept pull request, which the header and Next said. At most three named.
  */
-export function opensAlsoSentence(titles: readonly string[]): string {
+export function opensAlsoSentence(
+  titles: readonly string[],
+  lifts: readonly (string | null | undefined)[] = [],
+): string {
   const list = quotedList(titles);
   return titles.length === 1
-    ? `It also opens the waiting pull request of ${list} if GitHub answers; that costs nothing.`
-    : `It also opens the waiting pull requests of ${list} if GitHub answers; that costs nothing.`;
+    ? `It also opens the waiting pull request of ${list} ${opensIf(lifts, 1)}; that costs nothing.`
+    : `It also opens the waiting pull requests of ${list} ${opensIf(lifts, titles.length)}; that costs nothing.`;
 }
 
 /** The pull request number of a GitHub pull request URL, or null. */

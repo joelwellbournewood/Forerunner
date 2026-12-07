@@ -81,6 +81,18 @@ export function limitClause(limit: GithubLimit, use: GithubUse, timeZone?: strin
 }
 
 /**
+ * live-early fixup 3: when the limit lifts, as a phrase a promise can follow: "GitHub's limit on
+ * changes lifts at 5 December 14:02" (the time in the person's zone), else "GitHub's limit on
+ * changes lifts" (GitHub did not say when).
+ */
+export function limitLiftsWords(limit: GithubLimit, use: GithubUse, timeZone?: string): string {
+  const noun = `GitHub's limit on ${limit.use ?? use}`;
+  return limit.liftsAt
+    ? `${noun} lifts at ${limitTimeWords(limit.liftsAt, timeZone)}`
+    : `${noun} lifts`;
+}
+
+/**
  * GitHub's rate limit in words for a thrown error, or null when it is no rate limit of GitHub's.
  * `use` is the request the caller made, for an error that does not say (a read by default).
  */

@@ -122,7 +122,8 @@ export interface SessionRecord {
    * not answer (`waitsForGitHub`). Absent when none.
    */
   prsOpened?: NamedTask[];
-  prsWaiting?: NamedTask[];
+  /** live-early fixup 3: `limit` when GitHub's rate limit refused it (`pullRequestsWaiting`). */
+  prsWaiting?: (NamedTask & { limit?: string })[];
   githubWaits?: NamedTask[];
 }
 
@@ -285,11 +286,18 @@ export function sessionGist(r: SessionRecord): string {
         : `${names} have their pull requests now.`,
     );
   const waiting = r.prsWaiting ?? [];
+  // live-early fixup 3 (W8j-stf-sourcewords): GitHub's rate limit refused them all: they wait for
+  // the limit to lift (the result says when), never as if GitHub did not answer.
+  const limited = waiting.length > 0 && waiting.every((t) => !!t.limit);
   if (waiting.length)
     return fitted(titles(waiting), (names) =>
       waiting.length === 1
-        ? `${names}: its pull request waits for GitHub.`
-        : `${names}: their pull requests wait for GitHub.`,
+        ? limited
+          ? `${names}: its pull request waits for GitHub's limit to lift.`
+          : `${names}: its pull request waits for GitHub.`
+        : limited
+          ? `${names}: their pull requests wait for GitHub's limit to lift.`
+          : `${names}: their pull requests wait for GitHub.`,
     );
   const cannot = r.githubWaits ?? [];
   if (cannot.length)

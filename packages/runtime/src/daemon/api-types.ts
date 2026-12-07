@@ -2557,9 +2557,14 @@ export const StartCheckView = z.object({
    * w8g-start-money (W8g-ghw-B3): the accepted tasks whose work is kept on this computer because
    * GitHub did not answer: a Start opens their pull requests first, with no model call and no
    * cost, so it is not refused when nothing else would run; the dialog then says so
-   * (`opensWaitingSentence` in session/github-wait.ts). Empty from an older daemon.
+   * (`opensWaitingSentence` in session/github-wait.ts). Empty from an older daemon. live-early
+   * fixup 3 (W8j-stf-sourcewords): `lifts` when GitHub's rate limit refused its pull request
+   * ("GitHub's limit on changes lifts at 7 December 09:30"), so the dialog says the limit and
+   * when it lifts, never "if GitHub answers".
    */
-  pullRequestsWaiting: z.array(z.object({ taskId: z.string(), title: z.string() })).default([]),
+  pullRequestsWaiting: z
+    .array(z.object({ taskId: z.string(), title: z.string(), lifts: z.string().optional() }))
+    .default([]),
 });
 export type StartCheckView = z.infer<typeof StartCheckView>;
 

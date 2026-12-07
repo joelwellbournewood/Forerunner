@@ -56,7 +56,13 @@ import {
   reviewOnlyPriceUsdMicro,
   withinTaskBudget,
 } from "../estimates/model.ts";
-import { githubLimitOf, githubLimitWords } from "../github-limit-words.ts";
+import {
+  type GithubLimit,
+  githubLimitOf,
+  githubLimitWords,
+  limitClause,
+  limitLiftsWords,
+} from "../github-limit-words.ts";
 import {
   type CriticPort,
   DEFAULT_MEMORY_TOKEN_BUDGET,
@@ -166,9 +172,12 @@ import {
   GITHUB_WAIT_EVENT,
   GITHUB_WAIT_REASON,
   githubWaitLine,
+  keptForPullRequest,
   PR_KEPT_GONE_REASON,
   PR_WAITS_REASON,
   prKeptGoneLine,
+  prLimitLine,
+  prLimitReason,
   prNumberOfUrl,
   prOpenedAfterCutLine,
   prOpenedLine,
@@ -606,7 +615,9 @@ export interface TaskExecutionResult {
 /**
  * w8g-github-work (W8f-left-1): what opening a kept run's pull request did. `opened`: pushed and
  * opened (or updated); `waits`: GitHub still does not answer, the work stays kept; `none`: the
- * task keeps no such work.
+ * task keeps no such work. live-early fixup 3 (W8j-stf-sourcewords): `waits` with `limit` when
+ * GitHub answered with its rate limit (at the read before the open, or at the open itself), so
+ * every reader says it is GitHub's limit and when it lifts, never that GitHub did not answer.
  */
 export type WaitingPullRequest =
   | {
@@ -620,7 +631,7 @@ export type WaitingPullRequest =
        */
       cutShort?: boolean;
     }
-  | { status: "waits" }
+  | { status: "waits"; limit?: GithubLimit }
   | { status: "none" };
 
 /** One web search result a run saw ('web-search'), as the critic is told of it. */
@@ -1770,7 +1781,12 @@ export class SessionRunner {
      */
     const keptPullRequests: {
       opened: { id: string; title: string; number: number | null }[];
-      waits: { id: string; title: string }[];
+      /**
+       * live-early fixup 3 (W8j-stf-sourcewords): `limit` when GitHub's rate limit refused it
+       * (the clause in the owner's zone); an accepted task's pull request that the limit refused
+       * at its accept is here too, so the result says the limit once.
+       */
+      waits: { id: string; title: string; limit?: string }[];
     } = { opened: [], waits: [] };
     /** What the human said during the session (spec O.9), collected between tasks. */
     const heard: HeardDelivery[] = [];
@@ -2276,8 +2292,14 @@ export class SessionRunner {
         ).filter((t) => !!t.branch);
         for (const t of kept) {
           const opened = await this.openOrKeepWaiting(t, { session, token, emit }, "start");
-          if (opened === "waits") keptPullRequests.waits.push({ id: t.id, title: t.title });
-          if (opened !== "opened") continue;
+          // live-early fixup 3: with GitHub's limit when that held it, for the result's words.
+          if (opened.status === "waits")
+            keptPullRequests.waits.push({
+              id: t.id,
+              title: t.title,
+              ...(opened.limit ? { limit: opened.limit } : {}),
+            });
+          if (opened.status !== "opened") continue;
           const now = await store.task.mustGet(t.id);
           keptPullRequests.opened.push({
             id: t.id,
@@ -4668,15 +4690,22 @@ export class SessionRunner {
                   // for work that is not on GitHub yet. Work no longer kept here (a Start once
                   // GitHub answered opened its pull request while its review waited, review B5)
                   // goes on to the merge step as after any accept.
-                  if (
-                    result.prWaitsForGitHub &&
-                    (await this.openOrKeepWaiting(
+                  if (result.prWaitsForGitHub) {
+                    const kept = await this.openOrKeepWaiting(
                       await store.task.mustGet(task.id),
                       { session, token, emit },
                       "accepted",
-                    )) === "waits"
-                  )
-                    break;
+                    );
+                    // live-early fixup 3: GitHub's limit refused it at the accept: the result
+                    // says the limit once, as the Start's kept work says it.
+                    if (kept.limit)
+                      keptPullRequests.waits.push({
+                        id: task.id,
+                        title: task.title,
+                        limit: kept.limit,
+                      });
+                    if (kept.status === "waits") break;
+                  }
                   // Level 3 merges the reviewed PR (J.9); the hooks decide, the outcome is
                   // reported either way.
                   const merged = await this.mergeReviewed({
@@ -6754,6 +6783,11 @@ export class SessionRunner {
    * `opened`: the pull request opened now; `waits`: the work is still kept here; `none`: the task
    * keeps no such work (its pull request opened at an earlier Start, or it never waited). Never
    * throws for GitHub's sake.
+   *
+   * live-early fixup 3 (W8j-stf-sourcewords): GitHub's rate limit refused it (`waits` with
+   * `limit`): the log's line, the result's (`limit`, the clause in the owner's zone), the task's
+   * reason (`prLimitReason`, read by its row, Next and the header) say it is GitHub's limit and
+   * when it lifts, at a Start and at the accept alike. Before, "GitHub still did not answer".
    */
   private async openOrKeepWaiting(
     task: TaskRow,
@@ -6763,9 +6797,9 @@ export class SessionRunner {
       emit: (t: string, p: Record<string, unknown>, cost?: number) => Promise<void>;
     },
     when: "accepted" | "start",
-  ): Promise<WaitingPullRequest["status"]> {
+  ): Promise<{ status: WaitingPullRequest["status"]; limit?: string }> {
     const { store, executor } = this.deps;
-    if (!executor.openWaitingPullRequest) return "none";
+    if (!executor.openWaitingPullRequest) return { status: "none" };
     let r: WaitingPullRequest;
     try {
       r = await executor.openWaitingPullRequest({ task, session: c.session, token: c.token });
@@ -6774,14 +6808,20 @@ export class SessionRunner {
         taskId: task.id,
         error: errorMessage(e),
       });
-      r = { status: "waits" };
+      const limit = githubLimitOf(e);
+      r = limit ? { status: "waits", limit } : { status: "waits" };
     }
     if (r.status === "opened") {
+      const kept = keptForPullRequest(task.reason);
       await store.task.patch(task.id, {
         pr_url: r.prUrl,
         branch: r.branch,
-        ...(task.reason === PR_WAITS_REASON
-          ? { reason: "accepted; its pull request opened once GitHub answered" }
+        ...(kept
+          ? {
+              reason: kept.lifts
+                ? "accepted; its pull request opened once GitHub's limit lifted"
+                : "accepted; its pull request opened once GitHub answered",
+            }
           : {}),
       });
       await c.emit(GITHUB_WAIT_EVENT, {
@@ -6794,20 +6834,48 @@ export class SessionRunner {
           prNumberOfUrl(r.prUrl),
         ),
       });
-      return "opened";
+      return { status: "opened" };
     }
+    // live-early fixup 3: GitHub's limit, in the owner's zone, as every reader says it.
+    const limited =
+      r.status === "waits" && r.limit
+        ? await (async (limit: GithubLimit) => {
+            const agent = await store.agent.get(c.session.agent_id).catch(() => undefined);
+            const zone = agent
+              ? ((await store.human.get(agent.owner_human_id).catch(() => undefined))?.timezone ??
+                undefined)
+              : undefined;
+            return {
+              clause: limitClause(limit, "changes", zone),
+              lifts: limitLiftsWords(limit, "changes", zone),
+            };
+          })(r.limit)
+        : null;
     // Accepted while GitHub still does not answer: the task says it waits (a later Start's
-    // read finds the same hold and leaves the task as it is).
-    if (r.status === "waits" && when === "accepted") {
+    // read finds the same hold and leaves the task as it is). live-early fixup 3: an accepted
+    // task's reason follows what held it at the last try: GitHub's limit (with when it lifts),
+    // or GitHub not answering.
+    if (r.status === "waits" && (when === "accepted" || keptForPullRequest(task.reason))) {
       const now = await store.task.mustGet(task.id);
-      if (now.status === "done") await store.task.patch(task.id, { reason: PR_WAITS_REASON });
+      const reason = limited ? prLimitReason(limited.lifts) : PR_WAITS_REASON;
+      if (now.status === "done" && now.reason !== reason)
+        await store.task.patch(task.id, { reason });
+    }
+    if (limited) {
+      await c.emit(GITHUB_WAIT_EVENT, {
+        taskId: task.id,
+        title: task.title,
+        kind: "pull_request_limited",
+        line: prLimitLine(task.title, limited.clause),
+      });
+      return { status: "waits", limit: limited.clause };
     }
     // w8g-start-tail (W8g-sm2-holdgone): kept work whose hold is gone from this computer opens
     // no pull request ever: the task stops promising one and the log says so once (before: the
     // reason stayed, so every Start promised it and ended "Nothing could run").
     if (
       r.status === "none" &&
-      task.reason === PR_WAITS_REASON &&
+      keptForPullRequest(task.reason) &&
       // Work the person's other computer kept is there, not gone.
       (await lastRunHere(store, task.id, this.claimDevice()))
     ) {
@@ -6828,7 +6896,7 @@ export class SessionRunner {
         kind: "pull_request_waits",
         line: prStillWaitsLine(task.title),
       });
-    return r.status;
+    return { status: r.status };
   }
 
   /**

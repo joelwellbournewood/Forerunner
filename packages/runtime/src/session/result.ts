@@ -11,6 +11,7 @@ import {
 import { forerunnerOf } from "../loop/status-read.ts";
 import {
   githubWaitResultLine,
+  prLimitResultLines,
   prOpenedResultLine,
   prStillWaitsResultLine,
   prWaitsResultLine,
@@ -96,9 +97,12 @@ export interface LastSessionOutcome {
   pullRequestsOpened?: (NamedTask & { number: number | null })[];
   /**
    * W8g-ghw-B3: such work the start found GitHub still not answering for (`prStillWaitsLine`;
-   * several in one sentence, `prStillWaitsResultLine`).
+   * several in one sentence, `prStillWaitsResultLine`). live-early fixup 3 (W8j-stf-sourcewords):
+   * with `limit` (GitHub's limit as `limitClause` said it, in the owner's zone) when GitHub's rate
+   * limit refused it, at the start or at its accept in this session: said as the log says it
+   * (`prLimitLine`; several, `prLimitResultLines`), never "GitHub still did not answer".
    */
-  pullRequestsWaiting?: NamedTask[];
+  pullRequestsWaiting?: (NamedTask & { limit?: string })[];
   /**
    * w8j-plain-words (W8j-rvst-nothingran): a Start that ran nothing because every task of its
    * project was done (`nothing_runnable` with no open task): its badge and end line say "Ended:
@@ -652,10 +656,15 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // three tasks, then "and N more" (design section 5 rule 5); one task keeps the log's line.
     build: (_f, o) => {
       const opened = o.pullRequestsOpened ?? [];
-      const still = o.pullRequestsWaiting ?? [];
+      // live-early fixup 3: GitHub's limit is said as its limit and when it lifts.
+      const limited = (o.pullRequestsWaiting ?? []).flatMap((t) =>
+        typeof t.limit === "string" && t.limit ? [{ title: t.title, limit: t.limit }] : [],
+      );
+      const still = (o.pullRequestsWaiting ?? []).filter((t) => !t.limit);
       const waits = o.prWaits ?? [];
       return [
         ...(opened.length ? [prOpenedResultLine(opened)] : []),
+        ...(limited.length ? prLimitResultLines(limited) : []),
         ...(still.length ? [prStillWaitsResultLine(titlesOf(still))] : []),
         // w8h-github-words (W8g-ghw2-lastresult): the tasks this session did whose pull requests
         // wait for GitHub, in Next's words (before: 'Did 1 task: "X". Nothing left.' with no wait).

@@ -1276,7 +1276,11 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
   another task's pull request on the branch never used) with `conflictCard: false` (a base that
   moved and conflicts pushes the commit as the run left it; the merge step says the conflict) and
   opens or updates its pull request saying the session that did the work. GitHub still not
-  answering: `waits`, the hold kept.
+  answering: `waits`, the hold kept. GitHub's rate limit (at the open read before the push, or at
+  the open itself; live-early fixup 3, W8j-stf-sourcewords): `waits` with `limit` (`githubLimitOf`
+  of `@forerunner/runtime/github-limit-words`: when it lifts and whether it held a read or a
+  change), logged at info, so the runner says it is GitHub's limit and never that GitHub did not
+  answer.
 - `pushHeldWork`: a `waitsForGitHub` hold taken up by a run (a send-back, a Redo) becomes the
   run's work in progress (`wipRef`); an access hold's push while GitHub does not answer waits
   (`githubWait`), the hold kept. Its access branch is unchanged.

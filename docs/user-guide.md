@@ -2958,5 +2958,11 @@ not answer:
   it."
 - The status row says "Status on GitHub: last updated 14:05; GitHub's limit on changes is reached
   until 5 December 15:02, then it updates.", and what waited goes out once the limit lifts.
+- Work kept on this computer while GitHub did not answer, whose pull request GitHub's limit then
+  turns away at a Start: the session log says "GitHub's limit on changes is reached until
+  5 December 15:02, so the pull request of "Style the page" did not open: it opens at your next
+  Start once the limit lifts.", its task reads "Accepted · pull request opens once GitHub's limit
+  lifts", Next says it opens at your next Start after the limit lifts at that time, and the Start
+  dialog says it opens "if GitHub takes it" with the same time.
 - When GitHub gave no time, the sentence says "for a few minutes" (its secondary limit) or "for
   now".
