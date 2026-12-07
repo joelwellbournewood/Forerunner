@@ -1,0 +1,61 @@
+Forerunner
+Sums (before 15:53:43)
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (before 15:53:43) · session at 15:53
+Ended: 1 task needs you
+Agent
+Open the project
+All sessions
+Steps
+60
+Spent of this session's budget
+CHF 0.72 of CHF 5.00 (14%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Needed your answer
+CHF 0.72
+
+"Draft tests for src/sum.js" needs your decision (Inbox). CHF 0.72.
+
+Read aloud
+Details
+Follow
+15:53
+You started the session with a budget of CHF 5.00.
+15:53
+The coder started "Draft tests for src/sum.js" (about CHF 0.10).
+15:53
+Changed src/sum.js.
+15:53
+The coder finished "Draft tests for src/sum.js" (CHF 0.17).
+CHF 0.17
+15:53
+The critic sent "Draft tests for src/sum.js" back: Acceptance criterion not met: test/sum.test.js covers each case: test/sum.test.js is not in the task's folder. Trying again.
+CHF 0.01
+15:53
+The coder tried "Draft tests for src/sum.js" again (CHF 0.17).
+CHF 0.17
+15:53
+The critic sent "Draft tests for src/sum.js" back: Acceptance criterion not met: test/sum.test.js covers each case: test/sum.test.js is not in the task's folder. Trying again.
+CHF 0.01
+15:53
+The coder tried "Draft tests for src/sum.js" again (CHF 0.17).
+CHF 0.17
+15:53
+The critic sent "Draft tests for src/sum.js" back: Acceptance criterion not met: test/sum.test.js covers each case: test/sum.test.js is not in the task's folder. Trying again.
+CHF 0.01
+15:53
+The coder tried "Draft tests for src/sum.js" again (CHF 0.17).
+CHF 0.17
+15:53
+"Draft tests for src/sum.js" needs your decision (Inbox).
+CHF 0.01
+15:53
+Session over: 1 needs you. CHF 0.72.

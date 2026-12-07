@@ -1,0 +1,38 @@
+Forerunner
+Sums (refused 15:56:41)
+▾
+Home
+Inbox4
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (refused 15:56:41) · session at 15:56
+Ended: 1 paused
+Agent
+Open the project
+All sessions
+Steps
+8
+Spent of this session's budget
+CHF 0.10 of CHF 5.00 (2%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Paused at its budget of CHF 0.15
+CHF 0.10
+
+"Draft tests for src/sum.js" paused at its budget of CHF 0.15: continue or cancel it in the Inbox. CHF 0.10.
+
+Read aloud
+Details
+Follow
+15:56
+You started the session with a budget of CHF 5.00.
+15:56
+The coder started "Draft tests for src/sum.js" (about CHF 0.10).
+15:56
+"Draft tests for src/sum.js" stopped at its budget of CHF 0.15, less the CHF 0.06 kept for its review, after spending CHF 0.10.
+CHF 0.10
+15:56
+Session over: 1 paused. CHF 0.10.

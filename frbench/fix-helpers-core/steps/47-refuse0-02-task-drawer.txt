@@ -1,0 +1,86 @@
+Forerunner
+Sums (refuse0.02 15:58:38)
+▾
+Home
+Inbox7
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (refuse0.02 15:58:38)
+Waiting for you: "Draft tests for src/sum.js"
+Answer
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Draft tests for src/sum.js
+Light review · Medium priority
+	Paused before its budget ran out	coder	CHF 0.01
+of CHF 0.02 budget
+	—	
+Answer
+Cancel
+Draft tests for src/sum.js
+×
+Paused before its budget ran out
+Light review · Medium priority · coder · spent CHF 0.01 of CHF 0.02 budget
+
+Continue or cancel in the Inbox.
+
+What done looks like
+
+src/sum.js has tests for each case
+
+test/sum.test.js covers each case
+What you can do
+Answer
+Opens its card in the Inbox.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it.
+In your Inbox
+"Draft tests for src/sum.js" paused before its budget ran out. Open
+Runs
+coder · 7 Dec 2026, 15:58 · Paused · CHF 0.01 · Open the session
+The run paused before its budget of CHF 0.02 ran out: it spent CHF 0.01 and listed 2 things left to do.
+Summary coder changed no file for "Draft tests for src/sum.js" and stopped when told that about a fifth of the budget was left.
+Where I stopped: nothing is written yet.
+Left to do:
+write the rest of src/sum.js
+check src/sum.js against the criteria
+…
+The whole report

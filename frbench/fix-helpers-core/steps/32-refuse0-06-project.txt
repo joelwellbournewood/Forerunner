@@ -1,0 +1,41 @@
+Forerunner
+Sums (refuse0.06 15:58:03)
+▾
+Home
+Inbox4
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (refuse0.06 15:58:03)
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Draft tests for src/sum.js": Ready
+Your files
+/tmp/frbench/fix-helpers-core/home/data/projects/01a25139-f8e1-7496-9858-714f8cc81cb7/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

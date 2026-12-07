@@ -1,0 +1,108 @@
+Forerunner
+Sums planned
+▾
+Home
+Inbox5
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (5)
+Sums planned
+just now
+
+Plan for "Sums planned": 2 tasks
+
+Nothing is written until you approve it.
+
+Build the first working version in src/main.js · coder · about CHF 0.10
+Add a check for src/main.js in test/main.test.js · tester · about CHF 0.13 · after "Build the first working version in src/main.js"
+
+About CHF 0.23 for the 2 tasks.
+
+The coder may use helpers, paid from each task's budget.
+
+The tester may use helpers, paid from each task's budget.
+
+Decision: the smallest version that does what the brief asks, in plain JavaScript run with Node.js.
+
+The full decision record
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+Sums tiny 12000 d1
+Task: Draft tests for src/sum.js
+2 min ago
+
+"Draft tests for src/sum.js" paused at its budget of CHF 0.01
+
+It stopped before it wrote anything.
+
+Continue (CHF 0.11 more)
+Adds CHF 0.11 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it.
+Sums tiny 20000 d1
+Task: Draft tests for src/sum.js
+2 min ago
+
+"Draft tests for src/sum.js" paused before its budget ran out
+
+It spent CHF 0.01 of its budget of CHF 0.02.
+
+Where it stopped
+
+nothing is written yet.
+
+Left to do
+
+write the rest of src/sum.js
+check src/sum.js against the criteria
+Continue (CHF 0.10 more)
+Adds CHF 0.10 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it.
+Sums nearcap r2
+Task: Draft tests for src/sum.js
+4 min ago
+
+"Draft tests for src/sum.js" paused before its budget ran out
+
+It spent CHF 0.05 of its budget of CHF 0.06.
+
+Where it stopped
+
+src/sum.js is written.
+
+Left to do
+
+check src/sum.js against the criteria
+Continue (CHF 0.09 more)
+Adds CHF 0.09 to its budget and starts a session that goes on from where it stopped.
+Cancel task
+Drops it.
+Sums walk r2
+Task: Draft tests for src/sum.js
+5 min ago
+
+"Draft tests for src/sum.js" failed 4 times
+
+The coder said: "coder wrote src/sum.js for 'Draft tests for src/sum.js'."
+
+Details
+Note for the agent (optional): goes into the next attempt
+Try again
+Tries again with your note, if any; it runs at your next Start.
+Mark done anyway
+Closes it although nothing passed review.
+Cancel task
+Drops it. Nothing waits on it.
+Updates
+
+No updates.

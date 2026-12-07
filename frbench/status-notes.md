@@ -1764,3 +1764,21 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Push CI for 8c61e015 (full sha 8c61e015debae1aabc112ccea43f35cf94749245): exactly 2 runs, both attempt 1, both success. CI 47825253007: all 9 jobs success. Desktop 47825252872: all 6 test/build jobs success, installers success, "no installers from a red run" skipped (expected). Android not run (android.yml is main/dispatch only; pre-existing DoD gap, noted in the scale-out recommendation).
 - helpers-core (wf_ae64943e-52d): fixer still running, 0 results.
 - Owner recommendation sent 13:55 (chat); dashboard v324.
+
+## 14:34 UTC, 7 Dec: check-in 187
+- helpers-core fixer still running (transcript active 14:32). Worktree wf_ae64943e-52d-1 has signed-commit series up to e76e855e: HL-2/4/5/10 ask_helper, every-way-ends cases, late usage reaches row/task/log/spend (HL-4, HL-6), cloud runner off until checked (HL-19), helper run in task work cost + Start dialog/plan card sentence (HL-8). Remaining per task list: HL-9 estimates?, HL-20 real-daemon case, docs/ADR, validation, report.
+- backup-187 pushed 0c2082f3. No owner reply yet (usage %, GitHub plan, 4 decisions).
+
+## 15:25 UTC, 7 Dec: check-in 188
+- helpers-core fixer still running (transcript active 15:24), 0 workflow results. New commits to 7b154956: injection helper channel on both billing paths (HL-6, HL-7), helper run row never read as task work run + parent row names helpers and spend (HL-9), FORERUNNER_HELPERS=1 at daemon start offers helpers (HL-2, HL-20). Left: docs/ADR, validation, report. No suite running right now.
+- No owner reply. No backup (only fixer progress, in its worktree).
+
+## 16:11 UTC, 7 Dec: check-in 189
+- helpers-core fixer in validation: unit suite running in its worktree at 16:10. New commits to bb3a6d32: docs + ADR 0125 + user guide (HL-20); composed cases for Quit, sent-back parent, parent that could not do the work (HL-4). 0 workflow results yet.
+- No owner reply.
+
+## 17:02 UTC, 7 Dec: check-in 190
+- helpers-core fixer returned 16:23 (saved /tmp/frbench/runW8-SK-fix-helpers-core.json). Branch fix/helpers-core head bb3a6d32, 12 signed-subject commits. All HL items done except the one allowed cut: copy-on-write cloning (plain capped copy <2 GB instead). Validation on bb3a6d32/8968c8b0: pnpm check 7274 passed/7 skipped; integration 30/94 skipped (5 files; check FORERUNNER_TEST_PG at review/merge); e2e 28/1; UI 2316; Playwright 48; injection 142/0 failed incl. helper channel; mutation checks fail as expected; bench walks before/after/stop/nearcap/refused, money held. cargo not run (no desktop changes).
+- Fixer's new_problems for helpers-visible: raw 'coder-helper' name in run history and /costs; refused ask_helper reason missing from the person's log; helper_result redaction only via platform redact(); helper_used.costUsdMicro on parent row misses late cost after Stop; two bench-only artefacts.
+- Review (agent a2e0d2ec) started 16:23, running suites in worktree -2.
+- No owner reply.

@@ -1,0 +1,81 @@
+Forerunner
+Sums (refused 15:56:41)
+▾
+Home
+Inbox4
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (refused 15:56:41)
+Waiting for you: "Draft tests for src/sum.js"
+Answer
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Draft tests for src/sum.js
+Light review · Medium priority
+	Paused at its budget	coder	CHF 0.10
+of CHF 0.15 budget
+	—	
+Answer
+Cancel
+Draft tests for src/sum.js
+×
+Paused at its budget
+Light review · Medium priority · coder · spent CHF 0.10 of CHF 0.15 budget
+
+Continue or cancel in the Inbox.
+
+What done looks like
+
+src/sum.js has tests for each case
+
+test/sum.test.js covers each case
+What you can do
+Answer
+Opens its card in the Inbox.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it.
+In your Inbox
+"Draft tests for src/sum.js" paused at its budget of CHF 0.15. Open
+Runs
+coder's helper · 7 Dec 2026, 15:56 · Stopped at a budget · CHF 0.03 · Open the session
+coder · 7 Dec 2026, 15:56 · Stopped at a budget · CHF 0.07 · Open the session
+The run stopped at its budget of CHF 0.15, less the CHF 0.06 kept for its review, after spending CHF 0.10.
+I'll hand a first draft to a helper.

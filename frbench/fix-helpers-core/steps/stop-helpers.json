@@ -1,0 +1,137 @@
+{
+  "label": "stop",
+  "checks": [],
+  "startDialogHelpers": "The coder may use helpers, paid from each task's budget.",
+  "session": {
+    "id": "01a25138-0624-719b-8c46-8d893059bd92",
+    "status": "killed",
+    "spent": {
+      "usdMicro": 338838,
+      "chfMicro": 271070
+    }
+  },
+  "gitConfigHooks": {
+    "config": "c5419ba1836894f40fb10ce7c802a329da5645a44774f8d0819a5966b4a336d0",
+    "hooks/applypatch-msg.sample": "0223497a0b8b033aa58a3a521b8629869386cf7ab0e2f101963d328aa62193f7",
+    "hooks/commit-msg.sample": "1f74d5e9292979b573ebd59741d46cb93ff391acdd083d340b94370753d92437",
+    "hooks/fsmonitor-watchman.sample": "e0549964e93897b519bd8e333c037e51fff0f88ba13e086a331592bf801fa1d0",
+    "hooks/post-update.sample": "81765af2daef323061dcbc5e61fc16481cb74b3bac9ad8a174b186523586f6c5",
+    "hooks/pre-applypatch.sample": "e15c5b469ea3e0a695bea6f2c82bcf8e62821074939ddd85b77e0007ff165475",
+    "hooks/pre-commit.sample": "f9af7d95eb1231ecf2eba9770fedfa8d4797a12b02d7240e98d568201251244a",
+    "hooks/pre-merge-commit.sample": "d3825a70337940ebbd0a5c072984e13245920cdf8898bd225c8d27a6dfc9cb53",
+    "hooks/pre-push.sample": "ecce9c7e04d3f5dd9d8ada81753dd1d549a9634b26770042b58dda00217d086a",
+    "hooks/pre-rebase.sample": "4febce867790052338076f4e66cc47efb14879d18097d1d61c8261859eaaa7b3",
+    "hooks/pre-receive.sample": "a4c3d2b9c7bb3fd8d1441c31bd4ee71a595d66b44fcf49ddb310252320169989",
+    "hooks/prepare-commit-msg.sample": "e9ddcaa4189fddd25ed97fc8c789eca7b6ca16390b2392ae3276f0c8e1aa4619",
+    "hooks/push-to-checkout.sample": "a53d0741798b287c6dd7afa64aee473f305e65d3f49463bb9d7408ec3b12bf5f",
+    "hooks/sendemail-validate.sample": "44ebfc923dc5466bc009602f0ecf067b9c65459abfe8868ddc49b78e6ced7a92",
+    "hooks/update.sample": "8d5f2fa83e103cf08b57eaa67521df9194f45cbdbcb37da52ad586097a14d106"
+  },
+  "workspaceFiles": [
+    ".forerunner/project.json",
+    ".gitignore",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "docs/architecture.md",
+    "docs/data.md",
+    "docs/decisions/README.md",
+    "docs/overview.md",
+    "docs/runbook.md",
+    "docs/testing.md",
+    "src/sum.js"
+  ],
+  "runs": [
+    {
+      "id": "01a25138-0718-73c6-9c89-9b79f9b3144c-h1",
+      "specialist": "coder-helper",
+      "outcome": "completed",
+      "cost": 123289,
+      "model": "fake-haiku"
+    },
+    {
+      "id": "01a25138-0718-73c6-9c89-9b79f9b3144c",
+      "specialist": "coder",
+      "outcome": "killed",
+      "cost": 215549,
+      "model": "fake-sonnet"
+    }
+  ],
+  "task": {
+    "actual": {
+      "usdMicro": 338838,
+      "chfMicro": 271070
+    },
+    "spent": {
+      "usdMicro": 338838,
+      "chfMicro": 271070
+    },
+    "status": "ready"
+  },
+  "helperCalls": [
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-sonnet"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-sonnet"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-sonnet"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    },
+    {
+      "label": "coder-helper on Draft tests for src/sum.js",
+      "model": "fake-haiku"
+    }
+  ],
+  "drawerRuns": [
+    "coder's helper · 7 Dec 2026, 15:55 · Finished · CHF 0.10 · Open the session",
+    "coder · 7 Dec 2026, 15:55 · Stopped · CHF 0.17 · Open the sessionWriting src/sum.js.Changed: src/sum.js"
+  ]
+}

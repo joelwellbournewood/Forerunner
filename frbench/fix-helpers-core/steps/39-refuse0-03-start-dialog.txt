@@ -1,0 +1,61 @@
+Forerunner
+Sums (refuse0.03 15:58:24)
+▾
+Home
+Inbox5
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (refuse0.03 15:58:24)
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Draft tests for src/sum.js": Ready
+Your files
+/tmp/frbench/fix-helpers-core/home/data/projects/01a2513a-4c9e-752f-98d7-6283b1991aa9/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+This session runs "Draft tests for src/sum.js" (about CHF 0.03).
+
+The coder may use helpers, paid from each task's budget.
+
+"Draft tests for src/sum.js": its budget of CHF 0.03 may leave too little for its review, which then waits for Continue.
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 147.34.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

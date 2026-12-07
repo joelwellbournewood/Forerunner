@@ -1,0 +1,99 @@
+{
+  "label": "before",
+  "checks": [
+    {
+      "name": "the project's .git/config and hooks are byte for byte as before",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "startDialogHelpers": null,
+  "session": {
+    "id": "01a25136-2104-7140-a04a-3c7e3c46ac20",
+    "status": "completed",
+    "spent": {
+      "usdMicro": 905375,
+      "chfMicro": 724301
+    }
+  },
+  "runs": [
+    {
+      "id": "01a25136-38bb-70f6-b0c7-3d3cfc59d20f",
+      "specialist": "critic",
+      "outcome": "completed",
+      "cost": 11741,
+      "model": "fake-sonnet"
+    },
+    {
+      "id": "01a25136-3363-7332-a4e2-466fd81aa983",
+      "specialist": "coder",
+      "outcome": "completed",
+      "cost": 215409,
+      "model": "fake-opus"
+    },
+    {
+      "id": "01a25136-331b-77d1-a50c-df8af8acffb7",
+      "specialist": "critic",
+      "outcome": "completed",
+      "cost": 11576,
+      "model": "fake-sonnet"
+    },
+    {
+      "id": "01a25136-2dc4-77d0-88c1-c1d05af22ffc",
+      "specialist": "coder",
+      "outcome": "completed",
+      "cost": 215269,
+      "model": "fake-sonnet"
+    },
+    {
+      "id": "01a25136-2d6a-73f4-82eb-b4988a913195",
+      "specialist": "critic",
+      "outcome": "completed",
+      "cost": 11411,
+      "model": "fake-sonnet"
+    },
+    {
+      "id": "01a25136-281f-7230-9e83-e1e124715ed2",
+      "specialist": "coder",
+      "outcome": "completed",
+      "cost": 214925,
+      "model": "fake-sonnet"
+    },
+    {
+      "id": "01a25136-2768-7da4-9ec8-474d1d1b076c",
+      "specialist": "critic",
+      "outcome": "completed",
+      "cost": 12287,
+      "model": "fake-sonnet"
+    },
+    {
+      "id": "01a25136-21f0-7388-82dc-48f9527f3996",
+      "specialist": "coder",
+      "outcome": "completed",
+      "cost": 212757,
+      "model": "fake-sonnet"
+    }
+  ],
+  "task": {
+    "actual": {
+      "usdMicro": 905375,
+      "chfMicro": 724300
+    },
+    "spent": {
+      "usdMicro": 905375,
+      "chfMicro": 724301
+    },
+    "status": "needs_human"
+  },
+  "helperCalls": [],
+  "drawerRuns": [
+    "Review by the critic · 7 Dec 2026, 15:53 · Finished · CHF 0.01 · Open the session",
+    "coder · 7 Dec 2026, 15:53 · Finished · CHF 0.17 · Open the sessionSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands run\n…The whole reportSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands runnode --check src/sum.js: ok (<<<UNTRUSTED_CONTENT source=tool_output origin=\"process:node\")Not done / risksThis report was written by the bench's stand-in model, not a real model.Lesson: coder tasks in this project are small; one file per task keeps reviews quick.",
+    "Review by the critic · 7 Dec 2026, 15:53 · Finished · CHF 0.01 · Open the session",
+    "coder · 7 Dec 2026, 15:53 · Finished · CHF 0.17 · Open the sessionSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands run\n…The whole reportSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands runnode --check src/sum.js: ok (<<<UNTRUSTED_CONTENT source=tool_output origin=\"process:node\")Not done / risksThis report was written by the bench's stand-in model, not a real model.Lesson: coder tasks in this project are small; one file per task keeps reviews quick.",
+    "Review by the critic · 7 Dec 2026, 15:53 · Finished · CHF 0.01 · Open the session",
+    "coder · 7 Dec 2026, 15:53 · Finished · CHF 0.17 · Open the sessionSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands run\n…The whole reportSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands runnode --check src/sum.js: ok (<<<UNTRUSTED_CONTENT source=tool_output origin=\"process:node\")Not done / risksThis report was written by the bench's stand-in model, not a real model.Lesson: coder tasks in this project are small; one file per task keeps reviews quick.",
+    "Review by the critic · 7 Dec 2026, 15:53 · Finished · CHF 0.01 · Open the session",
+    "coder · 7 Dec 2026, 15:53 · Finished · CHF 0.17 · Open the sessionSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands run\n…The whole reportSummary coder wrote src/sum.js for \"Draft tests for src/sum.js\".\nFiles changedsrc/sum.js: 1271 charactersCriteriatest/sum.test.js covers each case: met (see the files and commands listed)Commands runnode --check src/sum.js: ok (<<<UNTRUSTED_CONTENT source=tool_output origin=\"process:node\")Not done / risksThis report was written by the bench's stand-in model, not a real model.Lesson: coder tasks in this project are small; one file per task keeps reviews quick.Changed: src/sum.js"
+  ]
+}

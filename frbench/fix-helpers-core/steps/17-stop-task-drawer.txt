@@ -1,0 +1,78 @@
+Forerunner
+Sums (stop 15:55:50)
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (stop 15:55:50)
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A sum module with tests
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Draft tests for src/sum.js
+Light review · Medium priority
+	Ready	coder	CHF 0.27
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+Draft tests for src/sum.js
+×
+Ready
+Light review · Medium priority · coder · spent CHF 0.27
+What done looks like
+
+src/sum.js has tests for each case
+
+test/sum.test.js covers each case
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+coder's helper · 7 Dec 2026, 15:55 · Finished · CHF 0.10 · Open the session
+coder · 7 Dec 2026, 15:55 · Stopped · CHF 0.17 · Open the session
+Writing src/sum.js.
+
+Changed: src/sum.js

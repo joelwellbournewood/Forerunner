@@ -1,0 +1,51 @@
+Forerunner
+Sums (refuse0.06 15:58:03)
+▾
+Home
+Inbox5
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums (refuse0.06 15:58:03) · session at 15:58
+Ended: 1 paused
+Agent
+Open the project
+All sessions
+Steps
+45
+Spent of this session's budget
+CHF 0.06 of CHF 5.00 (1%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Paused at its budget of CHF 0.06
+CHF 0.06
+
+"Draft tests for src/sum.js" paused at its budget of CHF 0.06: continue or cancel it in the Inbox. CHF 0.06.
+
+Read aloud
+Details
+Follow
+15:58
+You started the session with a budget of CHF 5.00.
+15:58
+The coder started "Draft tests for src/sum.js" (about CHF 0.06).
+15:58
+Changed src/sum.js.
+15:58
+The coder finished "Draft tests for src/sum.js" (CHF 0.02).
+CHF 0.02
+15:58
+The critic sent "Draft tests for src/sum.js" back: Acceptance criterion not met: test/sum.test.js covers each case: test/sum.test.js is not in the task's folder. Trying again.
+CHF 0.01
+15:58
+The coder tried "Draft tests for src/sum.js" again (CHF 0.02).
+CHF 0.02
+15:58
+The critic sent "Draft tests for src/sum.js" back: Acceptance criterion not met: test/sum.test.js covers each case: test/sum.test.js is not in the task's folder. Trying again.
+CHF 0.01
+15:58
+"Draft tests for src/sum.js" stopped at its budget of CHF 0.06: it spent CHF 0.00, and its next step would have gone over.
+15:58
+Session over: 1 paused. CHF 0.06.

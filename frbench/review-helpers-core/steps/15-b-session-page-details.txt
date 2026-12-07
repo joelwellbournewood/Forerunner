@@ -1,0 +1,67 @@
+Forerunner
+Sums stop r2
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Sums stop r2 · session at 16:38
+Stopped by you
+Agent
+Open the project
+All sessions
+Steps
+7
+Spent of this session's budget
+CHF 0.01 of CHF 5.00 (0%)
+Tasks in this session
+"Draft tests for src/sum.js"
+Worked on
+now: Ready
+CHF 0.01
+
+Stopped by you. "Draft tests for src/sum.js" is ready to continue. CHF 0.01.
+
+Read aloud
+Show:
+Updates (15)
+Warnings (1)
+Details
+Show the raw events
+Follow
+16:38
+You started the session with a budget of CHF 5.00.
+16:38
+Reading the project's skills.
+16:38
+Read the project's skills: none is on.
+16:38
+Memory: 0 lessons, 0 of 1500 tokens.
+16:38
+State brief ready: 0 unread, 1 ready task.
+16:38
+No other agent works on this project right now.
+16:38
+Plan: 1 ready task in priority order.
+16:38
+It promised 1 task, about CHF 0.10.
+16:38
+The coder started "Draft tests for src/sum.js" (about CHF 0.10).
+16:38
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+16:38
+looked at the folder
+16:38
+Helper finished.
+16:38
+Stopped by you during "Draft tests for src/sum.js" (CHF 0.01).
+CHF 0.01
+16:38
+Stopped by you during "Draft tests for src/sum.js". It is ready again.
+16:38
+No status update written: no task changed state.
+16:38
+Session over. CHF 0.01.
