@@ -1,6 +1,7 @@
 import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { isAbsolute } from "@forerunner/platform";
 import type {
+  ChangeLogRow,
   HumanRequestRow,
   MergeRecordRow,
   ProjectRow,
@@ -11,6 +12,7 @@ import type {
 import { TASK_DISPLAY_FILTERS } from "../daemon/api-types.ts";
 import { requestWords } from "../daemon/request-words.ts";
 import { resultAfterWait } from "../daemon/run-indicator.ts";
+import { outcomeOfHandoff } from "../daemon/session-list.ts";
 import {
   findingAsk,
   loadTaskDisplayContext,
@@ -192,7 +194,7 @@ export async function earlierTitlesOf(
   projectId: string,
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  for (const [id, renames] of await renamesOf(store, projectId))
+  for (const [id, renames] of renamesIn(await changesOf(store, projectId)))
     out.set(
       id,
       renames.map((r) => r.title),
@@ -200,13 +202,18 @@ export async function earlierTitlesOf(
   return out;
 }
 
-/** Each task's renames (the earlier title and when it changed), newest first. */
-async function renamesOf(
+/** The project's newest 1,000 changes, newest first: what the renames and the days are read from. */
+function changesOf(
   store: Pick<StateStore, "changeLog">,
   projectId: string,
-): Promise<Map<string, { title: string; at: string }[]>> {
+): Promise<ChangeLogRow[]> {
+  return store.changeLog.forProject(projectId, { limit: 1000 });
+}
+
+/** Each task's renames (the earlier title and when it changed), newest first. */
+function renamesIn(changes: readonly ChangeLogRow[]): Map<string, { title: string; at: string }[]> {
   const out = new Map<string, { title: string; at: string }[]>();
-  for (const r of await store.changeLog.forProject(projectId, { limit: 1000 })) {
+  for (const r of changes) {
     const before = r.before as { task_id?: unknown; title?: unknown } | null;
     const after = r.after as { title?: unknown } | null;
     if (!before || typeof before.task_id !== "string" || typeof before.title !== "string") continue;
@@ -224,6 +231,109 @@ async function renamesOf(
   return out;
 }
 
+/** The statuses a task line names a day for, and the list of a session's result that names each. */
+const DAY_LISTS = { done: "done", failed: "failed", cancelled: "cancelled" } as const;
+type DayStatus = keyof typeof DAY_LISTS;
+const isDayStatus = (s: string): s is DayStatus => Object.hasOwn(DAY_LISTS, s);
+
+/** Sessions read for the days at most, newest first. */
+const DAY_SESSIONS_MAX = 500;
+
+/** The status moves one change made: each task it moved, the status it left and the one it reached. */
+function statusMoves(r: ChangeLogRow): { taskId: string; from: string; to: string }[] {
+  const befores = Array.isArray(r.before) ? r.before : [r.before];
+  const afters = Array.isArray(r.after) ? r.after : [r.after];
+  const out: { taskId: string; from: string; to: string }[] = [];
+  befores.forEach((b, i) => {
+    const before = (b && typeof b === "object" && !Array.isArray(b) ? b : {}) as {
+      task_id?: unknown;
+      status?: unknown;
+    };
+    const a = afters[i];
+    const after = (a && typeof a === "object" && !Array.isArray(a) ? a : {}) as {
+      task_id?: unknown;
+      status?: unknown;
+    };
+    const taskId = typeof before.task_id === "string" ? before.task_id : after.task_id;
+    if (typeof taskId !== "string") return;
+    if (typeof before.status !== "string" || typeof after.status !== "string") return;
+    if (before.status !== after.status) out.push({ taskId, from: before.status, to: after.status });
+  });
+  return out;
+}
+
+/** An Undo's own row (it puts back what its change moved; the change itself is marked undone). */
+const isUndoRow = (r: ChangeLogRow): boolean =>
+  r.commands.some((c) => !!c && typeof c === "object" && (c as { name?: unknown }).name === "undo");
+
+/**
+ * fixup-live-early (review B3): when each done, failed or cancelled task reached the status it
+ * has now, by task id, from the records of that move: a change in Changes that moved it there (a
+ * cancel, a Mark done, an agent's move through a command; never one undone, never an Undo's own
+ * row) and the result of a session that names it done, failed or cancelled (the session's end).
+ * The newest such record is the day, unless a later change moved it out of that status (a Try
+ * again, a Redo): its record is then of an earlier time it had that status, and no day is said. A
+ * task written in its status and never changed since reached it when it was written. Before, the
+ * day was the row's last change (`updated_at`), which a rename, a wait set in the drawer or a
+ * claim released moves: the CSS task that failed on 27 Oct read "failed 11 Nov" once renamed on
+ * 11 Nov. With no record there is no day, never a wrong one.
+ */
+async function reachedStatusAt(
+  store: Pick<StateStore, "session">,
+  projectId: string,
+  rows: readonly TaskRow[],
+  changes: readonly ChangeLogRow[],
+): Promise<Map<string, string>> {
+  const status = new Map<string, DayStatus>();
+  for (const t of rows) if (isDayStatus(t.status)) status.set(t.id, t.status);
+  const out = new Map<string, string>();
+  if (!status.size) return out;
+  const reached = new Map<string, string>();
+  const left = new Map<string, string>();
+  const newest = (m: Map<string, string>, id: string, at: string) => {
+    const was = m.get(id);
+    if (!was || at > was) m.set(id, at);
+  };
+  for (const r of changes) {
+    if (r.undo_state === "undone" || isUndoRow(r)) continue;
+    for (const m of statusMoves(r)) {
+      const now = status.get(m.taskId);
+      if (now && m.to === now) newest(reached, m.taskId, r.created_at);
+      else if (now && m.from === now) newest(left, m.taskId, r.created_at);
+    }
+  }
+  for (const s of await store.session.forProject(projectId, { limit: DAY_SESSIONS_MAX })) {
+    if (!s.ended_at) continue;
+    const outcome = outcomeOfHandoff(s.handoff);
+    for (const st of Object.keys(DAY_LISTS) as DayStatus[]) {
+      // A session written before its result was kept names only the tasks it did, by id.
+      const listed: unknown[] = outcome
+        ? ((outcome[DAY_LISTS[st]] as unknown[] | undefined) ?? [])
+        : st === "done"
+          ? handoffDoneIds(s.handoff)
+          : [];
+      for (const t of listed) {
+        const id = typeof t === "string" ? t : (t as { id?: unknown } | null)?.id;
+        if (typeof id === "string" && status.get(id) === st) newest(reached, id, s.ended_at);
+      }
+    }
+  }
+  for (const t of rows) {
+    if (!status.has(t.id)) continue;
+    const at = reached.get(t.id) ?? (t.version === 1 ? t.created_at : undefined);
+    const gone = left.get(t.id);
+    if (at && !(gone && gone > at)) out.set(t.id, at);
+  }
+  return out;
+}
+
+/** The ids an older session row lists as done (`handoff.done`), before its result was kept. */
+function handoffDoneIds(handoff: unknown): string[] {
+  if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return [];
+  const v = (handoff as { done?: unknown }).done;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
 /** One task's line: title, status in words, what it waits for, why it failed or stopped, the critic. */
 async function taskLine(
   store: Pick<StateStore, "review" | "finding">,
@@ -232,8 +342,11 @@ async function taskLine(
   taskOf: (id: string) => Pick<TaskRow, "title" | "status"> | undefined,
   earlier: readonly { title: string; at: string }[] = [],
   timeZone = "UTC",
-  /** When it reached its state: a merged task's merge, else the row's last change. */
-  at: string = t.updated_at,
+  /**
+   * When it reached its state (`reachedStatusAt`; a merged task's merge), or null when no record
+   * says it: never the row's last change.
+   */
+  at: string | null = null,
 ): Promise<string> {
   // l4-chat-answers (L4-chat-101): a renamed task names its earlier title, so "what happened to
   // the README task?" is answered from the facts after "Write the README" became "Write the
@@ -319,7 +432,9 @@ export async function tasksBlock(
   const ctx = await loadTaskDisplayContext(store, rows, opts.sandboxReady ?? null, opts.here);
   const ordered = runOrder(rows);
   const byId = new Map(rows.map((t) => [t.id, t]));
-  const earlier = await renamesOf(store, projectId);
+  const changes = await changesOf(store, projectId);
+  const earlier = renamesIn(changes);
+  const reached = await reachedStatusAt(store, projectId, rows, changes);
   const max = opts.max ?? CONTEXT_TASKS_MAX;
   const shown = new Map(ordered.map((t) => [t.id, taskDisplay(t, ctx)]));
   const lines: string[] = [];
@@ -332,9 +447,11 @@ export async function tasksBlock(
         (id) => byId.get(id),
         earlier.get(t.id),
         opts.timezone,
-        // A merged task's day is its merge's (the task row changed when it was accepted).
+        // A merged task's day is its merge's (the task row changed when it was accepted); any
+        // other's is when it reached its status (fixup-live-early, review B3).
         (ctx.merges?.get(t.id)?.state === "merged" && ctx.merges.get(t.id)?.updated_at) ||
-          t.updated_at,
+          reached.get(t.id) ||
+          null,
       ),
     );
   // live-early (W8j-lce-readycount): the counts as the Tasks tab groups them.

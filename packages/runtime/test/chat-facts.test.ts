@@ -8,6 +8,7 @@ import {
   quotesOthersWords,
   stateCounts,
   statusWords,
+  tasksBlock,
   todayLine,
   withoutQuotedStatus,
 } from "../src/conversation/project-facts.ts";
@@ -262,5 +263,127 @@ describe("live-early: the facts' days, counts and status words (W8j-lce-factdate
     expect(withoutQuotedStatus('"Done" is the task that tidies up.', ["Done"])).toBe(
       '"Done" is the task that tidies up.',
     );
+  });
+  // fixup-live-early (review B3): the day was the row's last change (`updated_at`), so a rename,
+  // a wait set in the drawer or any later write moved "failed 27 Oct" to the day of that write.
+  it("tasksBlock: each day is when the task reached its status, from the session's result or the move in Changes, never the row's last change; a move out since, or no record, says no day", async () => {
+    const clock = new SimulatedClock("2026-10-20T09:00:00Z");
+    const store = await openStore({ url: "sqlite::memory:", clock });
+    try {
+      const human = (await store.human.insert({ name: "Robin", email: "robin@example.test" })).id;
+      const agent = (
+        await store.agent.insert({ name: "Alice", owner_human_id: human, kind: "principal" })
+      ).id;
+      const project = (
+        await store.project.insert({
+          name: "Quote Page",
+          goal: "Quote Page goal",
+          settings: { members: [agent] } as never,
+        })
+      ).id;
+      const task = async (title: string) =>
+        (await store.task.insert({ project_id: project, title, outcome: `${title}.` })).id;
+      const renamed = await task("Style the page");
+      const retried = await task("Translate the page");
+      const undone = await task("Add the footer");
+      const cancelled = await task("Add keyboard shortcuts");
+      const older = await task("Create the skeleton");
+      const silent = await task("Measure the load time");
+      const at = async (iso: string) => clock.set(iso);
+      const session = (endedAt: string, handoff: Record<string, unknown>) =>
+        store.session.insert({
+          agent_id: agent,
+          project_id: project,
+          trigger: "manual",
+          plan: {},
+          budget_cap_usd_micro: 1_000_000,
+          step_cap: 10,
+          spent_usd_micro: 0,
+          steps: 0,
+          started_at: endedAt,
+          ended_at: endedAt,
+          status: "completed",
+          summary: "",
+          handoff: handoff as never,
+          runner: "pc",
+        });
+      const change = (
+        id: string,
+        before: Record<string, unknown>,
+        after: Record<string, unknown>,
+        o: { undo?: boolean; undone?: boolean } = {},
+      ) =>
+        store.changeLog.record({
+          human_id: human,
+          agent_id: null,
+          words_used: "",
+          commands: [{ name: o.undo ? "undo" : "task.transition" }],
+          before: { task_id: id, ...before } as never,
+          after: { task_id: id, ...after } as never,
+          scope: "project",
+          project_id: project,
+          source: "ui",
+          sentence: "",
+          ...(o.undone ? { undo_state: "undone" as const } : {}),
+        });
+      // 21 Oct: a session row written before results were kept names its done task by id.
+      await at("2026-10-21T10:00:00Z");
+      await store.task.patch(older, { status: "done" });
+      await session("2026-10-21T10:40:00Z", { done: [older] });
+      // 27 Oct: three tasks fail in a session; its result names them.
+      await at("2026-10-27T10:00:00Z");
+      for (const id of [renamed, retried, undone])
+        await store.task.patch(id, { status: "failed", reason: "it broke" });
+      await session("2026-10-27T10:40:00Z", {
+        outcome: {
+          done: [],
+          failed: [renamed, retried, undone].map((id) => ({ id, title: id, reason: "it broke" })),
+          needsYou: [],
+          paused: [],
+          cancelled: [],
+        },
+      });
+      // 29 Oct: the person cancels one (Changes).
+      await at("2026-10-29T10:00:00Z");
+      await store.task.patch(cancelled, { status: "cancelled" });
+      await change(cancelled, { status: "ready" }, { status: "cancelled" });
+      // 1 Nov: Try again on two; one is undone the same minute; the other fails again in a
+      // session that has no result yet.
+      await at("2026-11-01T10:00:00Z");
+      await change(retried, { status: "failed" }, { status: "ready" });
+      await change(undone, { status: "failed" }, { status: "ready" }, { undone: true });
+      await change(undone, { status: "ready" }, { status: "failed" }, { undo: true });
+      await at("2026-11-01T12:00:00Z");
+      // 5 Nov: a task fails with no record of it.
+      await at("2026-11-05T10:00:00Z");
+      await store.task.patch(silent, { status: "failed" });
+      // 11 Nov: every row is written again (a rename, a wait set in the drawer, a reason).
+      await at("2026-11-11T10:00:00Z");
+      await store.task.patch(renamed, { title: "Style the page with one stylesheet" });
+      await change(
+        renamed,
+        { title: "Style the page", fields: {} },
+        { title: "Style the page with one stylesheet" },
+      );
+      await store.task.patch(cancelled, { depends_on: [older] });
+      for (const id of [retried, undone, older, silent])
+        await store.task.patch(id, { reason: "touched on 11 Nov" });
+      const block = await tasksBlock(store, project, { timezone: "Europe/Zurich" });
+      const line = (title: string) =>
+        block.split("\n").find((l) => l.startsWith(`- "${title}"`)) ?? "";
+      expect(line("Style the page with one stylesheet")).toMatch(/; failed 27 Oct$/);
+      expect(line("Add the footer")).toMatch(/; failed 27 Oct$/);
+      expect(line("Add keyboard shortcuts")).toBe(
+        '- "Add keyboard shortcuts": status: cancelled; cancelled 29 Oct',
+      );
+      expect(line("Create the skeleton")).toMatch(/; finished 21 Oct$/);
+      // Moved out of failed after its record (Try again): that day is not today's failure.
+      expect(line("Translate the page")).not.toMatch(/failed \d/);
+      // No record of the move: no day, never the day of its last write.
+      expect(line("Measure the load time")).not.toMatch(/failed \d/);
+      expect(block).not.toMatch(/(failed|cancelled|finished) 11 Nov/);
+    } finally {
+      await store.close();
+    }
   });
 });

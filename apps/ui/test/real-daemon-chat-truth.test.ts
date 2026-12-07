@@ -632,6 +632,51 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
     }
   });
 
+  // fixup-live-early (review B3): the facts named the day a task failed, was cancelled or
+  // finished from the row's last change (`updated_at`), so any later edit moved it: the failed
+  // CSS task renamed on 11 Nov read "failed 11 Nov" after it failed on 27 Oct, and the chat
+  // would answer "what failed last week?" with the wrong day. The day comes from the record of
+  // the move itself (the session's result that names it failed, the cancel in Changes).
+  it("POST /chat: a failed task renamed and a cancelled one edited after the fact keep the day they failed and were cancelled in the facts", async () => {
+    const a = await open({});
+    try {
+      const t = a.seeded.tasks;
+      const tab = async () => a.client.tasks(a.seeded.quote);
+      const failed = (await tab()).find((x) => x.id === t["Style the page in styles.css"]);
+      expect(failed?.status).toBe("failed");
+      // The person renames it on 11 Nov through the Tasks tab's Edit (PUT /tasks/:id).
+      await a.client.updateTask(failed?.id as string, {
+        version: failed?.version as number,
+        title: "Style the page with one stylesheet",
+      });
+      // The cancelled task waits for another now (the drawer's dependencies, in Changes).
+      const cancelled = (await tab()).find((x) => x.id === t["Add keyboard shortcuts"]);
+      expect(cancelled?.status).toBe("cancelled");
+      await a.client.setTaskDependencies(cancelled?.id as string, {
+        version: cancelled?.version as number,
+        dependsOn: [t["Create the page skeleton in index.html"] as string],
+      });
+      // Both rows changed today (11 Nov): the facts must not take their day from that.
+      for (const id of [failed?.id, cancelled?.id])
+        expect((await a.rt.store.task.mustGet(id as string)).updated_at.slice(0, 10)).toBe(
+          RECALL_HOME_NOW.slice(0, 10),
+        );
+      const before = a.calls().length;
+      await a.chat("what failed last week?");
+      const facts = sent(a.calls()[before] as ModelCallRecord);
+      expect(facts).toContain(
+        '\n- "Style the page with one stylesheet" (earlier "Style the page in styles.css", renamed 11 Nov): status: failed: styles.css was never linked from index.html; failed 27 Oct\n',
+      );
+      expect(facts).toContain(
+        '\n- "Add keyboard shortcuts": status: cancelled; cancelled 20 Oct\n',
+      );
+      expect(facts).not.toMatch(/(failed|cancelled) 11 Nov/);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  });
+
   // W8j-lce-goaheadfloor (live check on 7fd4024d, a regression of L4-chat-201): Go ahead under
   // "This needs a stronger model: about CHF 0.06 (at most CHF 0.18) ... Go ahead?" asked again
   // with "at most CHF 0.19" and made no call (2 of 4 first presses). The Go ahead's own turn

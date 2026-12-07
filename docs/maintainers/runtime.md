@@ -5270,7 +5270,14 @@ in one project cancelled a task in another. Now:
   case (`statusWords`: '"Write the FAQ": status: accepted, waiting for you to merge'; before, the
   badge stood right after the quoted title and the reply wrote 'The "Accepted" FAQ task'), the day
   it failed, was cancelled, finished or merged in the person's zone (`factDay`, "6 Nov"; a merged
-  task's day is its merge record's, the task row's own for the rest), the day a rename happened
+  task's day is its merge record's; fixup-live-early, review B3: any other's is when it reached
+  its status, `reachedStatusAt`, from the records of that move: the newest change in Changes that
+  moved it there, never one undone nor an Undo's own row, and the end of each session whose
+  result names it in its `done`, `failed` or `cancelled` list (an older row's `handoff.done`
+  ids), unless a later change moved it out of that status (a Try again, a Redo); a task written
+  in its status and never changed since reached it when it was written; with no record, no day.
+  Before, the row's `updated_at`, so a rename moved "failed 27 Oct" to the rename's day. The
+  change log is read once for the renames and the days), the day a rename happened
   ('(earlier "Write the README", renamed 20 Oct)'), and a wait that is met as met ('its wait for
   "X" is met (it is done)'; before, every open task read 'waits for "X"' after X was done, and the
   chat said a Ready task "waits for the README line to be merged"); an open wait the status

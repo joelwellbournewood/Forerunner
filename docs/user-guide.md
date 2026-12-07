@@ -615,7 +615,8 @@ them as you left them; an open file or task stays on its own tab.
   Merge", "merged"), without waiting for GitHub; ask it to list your files to have it check
   GitHub now. It reads only your own projects and those shared with you. Its counts are the
   Tasks tab's ("8 ready to run, 1 waiting for you to merge"), it names the day a task failed,
-  finished or was merged and the day you said something earlier ("on 4 Nov"), a task whose wait
+  finished or was merged (the day it happened, which renaming or editing the task later does not
+  change) and the day you said something earlier ("on 4 Nov"), a task whose wait
   is over is not said to wait, and when no session runs it says so and when the last one ended.
   **Ask about anything recorded.** Chat looks up what Forerunner recorded when the answer is not
   in front of it: earlier sessions, every task with its runs, earlier titles and merges ("what
