@@ -1601,3 +1601,13 @@ Plan backup pushed 9bf3344f (check-in 141).
 - build-sk-merge.cjs: EXTRA "live-early" added (backup .bak-liveearly); dry build OK (merge-sk-live-early.js, regenerate at merge with the then-current origin head).
 - Usage: no new reading since 17% at 16:20.
 - Open owner questions unchanged (narrow step 5; gitleaks dispatch scan). Not acting.
+
+## 23:39 UTC, 6 Dec: owner answer
+- Gitleaks on hand-started runs: owner said keep it as it is (no narrowing). Question closed. Hand-started CI runs will keep showing failure from the backup-branch scan; read the job list, not the run's overall result.
+
+## 00:05 UTC, 7 Dec: check-in 167
+- Desktop 47711982603 on 5aa4d5fe: completed success. UI unit tests windows 22:45-23:21 (36 min), installers built 23:21-23:22. With CI 47711982616 green, the stop-fix merge is green on Windows and Linux.
+- live-early (wi0rgeyte): 6 signed commits since 5aa4d5fe (bcb65e83, 5f7b2fbe, bd35726d, da71c3e6, 78da8e7b, a6889d8a): footernudge, caveatabsent, budgetrecord, absentwords, retrylogcost, setupcap, pycache-repo, recallkind. Now on the facts pass (quickask, leftstale, readycount, factdates, quotedstatus). 5 files uncommitted (in progress).
+- Gitleaks question closed (owner 23:5x: keep as is). Only open owner question: narrowing step 5.
+- Dashboard v319: step 1 CI green line, stamp 00:05.
+- Usage: no new reading since 17% at 16:20.
