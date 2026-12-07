@@ -2296,8 +2296,9 @@ asks you anything.
 
 - **On for the coder and the researcher.** Settings, Models has a Helpers column. The coder and
   the researcher read "Helpers: On"; click it, choose Off and click **Save** to switch that
-  specialist's helpers off (it then reads "Helpers: Off"), and the same way on again. The change is one row in Changes, with Undo. A helper already working
-  finishes; the specialist's next ask is refused and the session log says "The coder asked for a
+  specialist's helpers off (it then reads "Helpers: Off"), and the same way on again. The
+  change is one row in Changes, with Undo. A helper already working finishes; the
+  specialist's next ask is refused and the session log says "The coder asked for a
   helper, but its helpers are switched off now; it goes on without one." The other specialists
   read "Helpers: Off until measured": they get helpers once Forerunner has measured how well
   they use them.

@@ -21,8 +21,9 @@
 // --provider anthropic: the real model, as `fr daemon` composes it. --driver loop reads the API
 //   key from ANTHROPIC_API_KEY; --driver sdk runs Claude Code on the subscription and reads the
 //   login token from CLAUDE_CODE_OAUTH_TOKEN with the plan's monthly price from --plan-usd.
-//   Both spend real money (about USD 5 for both specialists on the API key); the keys are put in
-//   an in-memory vault for this process only and never written.
+//   Both spend real money (on the API key, about USD 0.15 a case at Sonnet 5.5 and Haiku 5.5
+//   prices: about USD 1.80 a specialist, USD 3.60 for both; each case's budget, USD 2.00, is its
+//   cap); the keys are put in an in-memory vault for this process only and never written.
 //
 // Writes <out>/helpers-eval.json (every case: checks, tool calls, money, helpers) and
 // <out>/helpers-eval.txt (the pass lines per specialist); exit code 1 when a measured line fails.

@@ -4379,7 +4379,9 @@ driver or Claude Code; `scripts/helpers-eval.mjs` (`pnpm helpers:eval --speciali
 cases unscripted and the integration cases with their scripted helper, and writes
 `helpers-eval.json` and `helpers-eval.txt` with `HELPERS_EVAL_PASS_LINES` (exit 1 when a line
 fails). `--provider anthropic` reads `ANTHROPIC_API_KEY` (loop) or `CLAUDE_CODE_OAUTH_TOKEN` and
-`FORERUNNER_PLAN_USD_MONTHLY` (sdk); the stand-in's call log goes into `--out`. On the stand-in
+`--plan-usd` (sdk, handed on as `FORERUNNER_PLAN_USD_MONTHLY`), and spends about USD 0.15 a case
+on the API key (USD 1.80 a specialist; each case's USD 2.00 budget is its cap); the stand-in's
+call log goes into `--out`. On the stand-in
 it proves the wiring only (6 of 10 decisions on the last run); the real model's judgement is
 step F's. Tests: `evals/test/checks.test.ts`, `evals/test/eval-sets.test.ts`,
 `packages/runtime/test/helpers-eval-driver.test.ts`, `scripts/helpers-eval.test.ts`.
