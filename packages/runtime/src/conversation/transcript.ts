@@ -62,12 +62,12 @@ export interface TranscriptReply {
     /** The rung's price when offered (live-early, W8j-lce-goaheadfloor); absent on older rows. */
     priceUsdMicro?: number;
   } | null;
-  /** Think it through's figures under a quick model answer of a typed turn; null otherwise. */
   /**
    * live-early (W8j-lce-openoffered): the one project a refusal in this reply offered (a create
    * refused because that project uses the repository); "open it" next means that project.
    */
   offeredProjectId?: string | null;
+  /** Think it through's figures under a quick model answer of a typed turn; null otherwise. */
   closer?: {
     estimateUsdMicro: number;
     atMostUsdMicro: number;
