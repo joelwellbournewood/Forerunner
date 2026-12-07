@@ -2073,7 +2073,9 @@ export class LoopTaskExecutor implements TaskExecutor {
         };
       }
     } catch (e) {
-      await this.endRunWithError(runIds, e, startedMono);
+      // A run that threw still records its helpers, once each has ended (HL-4, HL-9).
+      await helpers?.idle();
+      await this.endRunWithError(runIds, e, startedMono, helpers?.usedArtifact() ?? []);
       throw e;
     } finally {
       // helpers-core (HL-4): a driver stopped by Stop or Quit returns before its ask_helper call
@@ -2183,6 +2185,8 @@ export class LoopTaskExecutor implements TaskExecutor {
         artifacts: [
           ...(switched ? [switchArtifact(switched)] : []),
           ...skillsArtifact,
+          // helpers-core (HL-9): which helpers the run asked and what they spent (`helper_used`).
+          ...(helpers?.usedArtifact() ?? []),
           ...result.artifacts,
           // L4-creds-1: the share's stop keeps the run's report and handoff for the run that
           // continues it (`credentialStopOfRun` reads the marker: CE-5's brief), never an error.
@@ -3177,15 +3181,21 @@ export class LoopTaskExecutor implements TaskExecutor {
    * why). The message is redacted first: it may carry what a lease, the vault or a driver
    * said, and the Run row is stored as it is.
    */
-  private async endRunWithError(ids: RunIds, e: unknown, startedMono: number): Promise<void> {
+  private async endRunWithError(
+    ids: RunIds,
+    e: unknown,
+    startedMono: number,
+    helperUsed: JsonValue[] = [],
+  ): Promise<void> {
     try {
-      // skills-run (SK-9): a run that loaded skills keeps their record when it errors.
+      // skills-run (SK-9): a run that loaded skills keeps their record when it errors, and
+      // helpers-core (HL-9) the helpers it asked.
       const row = await this.deps.store.run.get(ids.runId).catch(() => null);
       const kept = (row?.artifacts ?? []).filter((a) => runSkillsOf({ artifacts: [a] }).length > 0);
       await this.deps.store.run.patch(ids.runId, {
         outcome: "error",
         duration_ms: wholeMs(this.deps.clock.monotonic() - startedMono),
-        artifacts: [...kept, { error: redact(errorMessage(e)) }],
+        artifacts: [...kept, ...helperUsed, { error: redact(errorMessage(e)) }],
       });
     } catch (patchError) {
       await this.runPersistFailed(ids, "error", patchError);

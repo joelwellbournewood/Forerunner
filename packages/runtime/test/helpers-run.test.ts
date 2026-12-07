@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { RunEvent, RunPricing } from "../src/agent/loop.ts";
 import { ToolRegistry } from "../src/agent/tools.ts";
 import type { SessionBudget } from "../src/enforcement/budget.ts";
-import { HELPERS_PER_RUN } from "../src/helpers/limits.ts";
+import { HELPER_RESULT_MAX_CHARS, HELPERS_PER_RUN } from "../src/helpers/limits.ts";
 import {
   type HelperDriveOutcome,
   type HelperDriveRequest,
@@ -574,6 +574,43 @@ describe("helpers-core: every way a started helper ends writes its end once, wit
     expect(w.rows.get("run-1-h1")).toMatchObject({ cost_usd_micro: 190 });
     expect(w.taskCosts.get("task-1")).toBe(70);
     expect(w.steps.map((s) => s.kind)).toEqual(["model", "helper", "late"]);
+  });
+
+  it("the helper's row keeps its brief and its result redacted and capped at 20,000 characters, and its parent's record names it with what it spent (HL-9)", async () => {
+    const secret = `ghp_${"A1b2C3d4".repeat(5)}`;
+    const w = world({
+      drive: async (req) => {
+        call(req, 700);
+        // A long answer that quotes a token it read: what is kept never holds the token.
+        return done({
+          finalText: `Found ${secret} in the config.\n${"x".repeat(30_000)}`,
+          costUsdMicro: 700,
+        });
+      },
+    });
+    const r = await w.runs.ask(BRIEF, signal());
+    expect(r.isError).toBeFalsy();
+    expect(String(r.content)).not.toContain(secret);
+    const row = w.rows.get("run-1-h1") as { artifacts: Record<string, Record<string, unknown>>[] };
+    const [briefArt, resultArt] = row.artifacts;
+    expect(briefArt?.helper_brief).toMatchObject({
+      goal: BRIEF.goal,
+      returns: BRIEF.returns,
+      tools: ["read_file", "write_file"],
+    });
+    const result = resultArt?.helper_result as { text: string; size: number; ended: string };
+    expect(result.ended).toBe("finished");
+    expect(result.text.length).toBe(HELPER_RESULT_MAX_CHARS);
+    expect(result.size).toBe(HELPER_RESULT_MAX_CHARS);
+    expect(JSON.stringify(row.artifacts)).not.toContain(secret);
+    expect(result.text).toContain("[REDACTED]");
+    expect(w.runs.usedArtifact()).toEqual([
+      { helper_used: { runs: ["run-1-h1"], costUsdMicro: 700 } },
+    ]);
+    // A run whose only ask was refused started no helper and records none.
+    const refused = world({ on: false });
+    await refused.runs.ask(BRIEF, signal());
+    expect(refused.runs.usedArtifact()).toEqual([]);
   });
 
   it("stopped by the person: a driver that returns killed ends stopped too", async () => {

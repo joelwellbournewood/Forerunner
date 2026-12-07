@@ -302,6 +302,17 @@ export class HelperRuns {
     return this.helperIds;
   }
 
+  /**
+   * HL-9: the parent run's own record of its helpers, kept on its Run row beside its report:
+   * `{ helper_used: { runs, costUsdMicro } }`, each helper's run id in order and what they spent
+   * in all (the sum of their rows' `cost_usd_micro`, also in the parent's returned cost). None
+   * when the run started no helper (a refusal starts none).
+   */
+  usedArtifact(): Array<{ helper_used: { runs: string[]; costUsdMicro: number } }> {
+    if (this.helperIds.length === 0) return [];
+    return [{ helper_used: { runs: [...this.helperIds], costUsdMicro: this.spent } }];
+  }
+
   /** `ask_helper`: refuse before anything starts, or run one helper and hand back its result. */
   async ask(input: unknown, signal: AbortSignal): Promise<ToolResult> {
     const claims = this.ports.tokens.verify(this.parent.token);
