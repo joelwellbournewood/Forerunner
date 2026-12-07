@@ -59,8 +59,23 @@ jobs:
         run: pnpm typecheck
       - name: Unit tests (fake provider, no network)
         run: pnpm test:unit
+      # The helper container case (never cut) needs buildpack-deps:bookworm-scm. Docker Hub's pull
+      # limit (429) made it skip; this pulls it with retries, from Google's mirror when Docker Hub
+      # refuses, and the integration step below fails instead of skipping when it still cannot run.
+      - name: Pull the helper container case's image
+        run: |
+          for i in 1 2 3; do
+            docker pull buildpack-deps:bookworm-scm && exit 0
+            docker pull mirror.gcr.io/library/buildpack-deps:bookworm-scm &&
+              docker tag mirror.gcr.io/library/buildpack-deps:bookworm-scm buildpack-deps:bookworm-scm &&
+              exit 0
+            sleep 20
+          done
+          exit 1
       - name: Integration tests (stand-ins)
         run: pnpm test:integration
+        env:
+          FORERUNNER_HELPER_CONTAINER_REQUIRED: "1"
       - name: Phase 3 and 4 gate harnesses and the nine scenarios (fake provider)
         run: pnpm exec vitest run --project e2e tests/e2e/scenarios
       - name: Live harness offline tests (ledger, budget, metered provider, dry run; live cases skip)

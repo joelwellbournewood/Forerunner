@@ -1,12 +1,24 @@
 // @vitest-environment node
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "@forerunner/platform/paths";
 import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
 import { HELPER_FINISHED_EVENT } from "@forerunner/runtime/helpers/tools";
 import { projectWorkspaceDir } from "@forerunner/runtime/loop/docs";
 import type { ModelRequest, StreamEvent } from "@forerunner/runtime/provider/types";
 import { afterEach, describe, expect, it } from "vitest";
+import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
+import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
@@ -418,4 +430,154 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
       rt = undefined;
     }
   }, 120_000);
+});
+
+/**
+ * helpers-visible (review of helpers-core): the helper case on a project linked to a repository on
+ * the stand-in GitHub (bare repositories behind the memory host, as the bench's --githost serves
+ * them), with the daemon composed as it ships (helpers on by default, HL-22). The helper works in
+ * its copy of the task's clone: while it runs nothing is pushed to the repository and nothing is
+ * written on GitHub, and what the session writes there is what the same session writes with
+ * helpers off (`FORERUNNER_HELPERS=0`): the project's own issue and the task's pull request,
+ * nothing more, and nothing of the helper's copy on the branch.
+ */
+describe("a coder's helper on a repository project through the real daemon (review of helpers-core)", () => {
+  let rt: RuntimeApp | undefined;
+  const homes: string[] = [];
+  afterEach(async () => {
+    if (rt) {
+      await settleSessions(rt);
+      await rt.close();
+    }
+    rt = undefined;
+    removeHomes(homes.splice(0));
+  });
+
+  /** Every ref of the bare repository with what it points at: what a push would change. */
+  const refsOf = (bare: string) =>
+    execFileSync(
+      "git",
+      [`--git-dir=${bare}`, "for-each-ref", "--format=%(refname) %(objectname)"],
+      {
+        encoding: "utf8",
+      },
+    );
+
+  /** One session on a fresh repository; what GitHub and the repository held along the way. */
+  async function onRepository(daemonEnv: Record<string, string>) {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-helper-repo-"));
+    homes.push(dir);
+    const bare = join(dir, "sums.git");
+    execFileSync("git", ["init", "--quiet", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(dir, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    mkdirSync(join(dir, "seed", "src"), { recursive: true });
+    writeFileSync(join(dir, "seed", "src", "sum.js"), SUM_JS);
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const host = new MemoryGitHost("alice");
+    await host.createRepo({ owner: "o", name: "sums", private: true, cloneUrl: bare });
+
+    const w = await composeWithRolePlayer(
+      { FORERUNNER_BENCH_HELPER: TITLE, FORERUNNER_BENCH_USAGE: `${TITLE}:40000` },
+      { gitHost: host },
+      daemonEnv,
+    );
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    const { client, provider } = w;
+    const project = await client.createProject({
+      name: "Sums",
+      goal: "A sum module with tests",
+      repos: ["o/sums"],
+    });
+    // What GitHub and the repository hold when the helper's first call arrives, and when the
+    // coder's first call after the helper's answer arrives.
+    const at: { start?: [string, string]; end?: [string, string] } = {};
+    const github = () => JSON.stringify(host.writes);
+    const inner = provider.stream.bind(provider);
+    provider.stream = (req) => {
+      if (isHelperCall(req) && !at.start) at.start = [github(), refsOf(bare)];
+      if (
+        isCoderCall(req) &&
+        !at.end &&
+        pastToolCalls(req.messages).some((c) => c.name === "ask_helper" && c.result !== undefined)
+      )
+        at.end = [github(), refsOf(bare)];
+      return inner(req);
+    };
+    const created = await client.createTask(project.id, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const started = await client.startSession({ agentId, projectId: project.id });
+    const sessionId = started.session?.id ?? "";
+    expect(sessionId).not.toBe("");
+    await eventually(
+      async () => !["running", "paused"].includes((await client.session(sessionId)).status),
+      "the session to end",
+      async () => "",
+      90_000,
+    );
+    const runs = await w.rt.store.run.forTask(created.id);
+    const { task } = await client.task(created.id);
+    const events = await client.sessionEvents(sessionId);
+    const prUrl = task.prUrl ?? "";
+    const pr = prUrl
+      ? await host.getPullRequest({ owner: "o", name: "sums" }, Number(prUrl.split("/").at(-1)))
+      : null;
+    const onBranch = pr
+      ? execFileSync(
+          "git",
+          [`--git-dir=${bare}`, "ls-tree", "-r", "--name-only", `refs/heads/${pr.head.ref}`],
+          { encoding: "utf8" },
+        )
+          .split("\n")
+          .filter(Boolean)
+      : [];
+    // GitHub's writes as kinds: the issue and pull request numbers and branch names differ
+    // between two sessions, the kinds of write and what they were on do not.
+    const writes = host.writes.map((x) => `${x.repo} ${x.op}`);
+    const branches = refsOf(bare)
+      .split("\n")
+      .filter(Boolean)
+      .map((l) =>
+        (l.split(" ")[0] as string).replace(/^refs\/heads\/fr\/.*$/, "refs/heads/fr/<task>"),
+      );
+    await settleSessions(w.rt);
+    await w.rt.close();
+    rt = undefined;
+    return { at, runs, task, events, onBranch, writes, branches };
+  }
+
+  it("while the helper runs nothing is pushed or written on GitHub; afterwards GitHub holds what the same session writes with helpers off, and the task's branch holds nothing of the helper's copy", async () => {
+    const on = await onRepository({});
+    // The helper ran, inside the coder's run, and ended.
+    const helper = on.runs.find((r) => r.specialist === "coder-helper");
+    expect(helper?.outcome).toBe("completed");
+    expect(on.events.filter((e) => e.type === HELPER_FINISHED_EVENT)).toHaveLength(1);
+    // While it ran: not one write on GitHub, not one ref of the repository moved.
+    expect(on.at.start).toBeDefined();
+    expect(on.at.end).toEqual(on.at.start);
+    expect(on.task.status).toBe("done");
+    expect(on.task.prUrl ?? "").toMatch(/^memory:\/\/o\/sums\/pull\/\d+$/);
+    // Nothing of the helper's copy or its git data reached the task's branch.
+    expect(on.onBranch).toContain("src/sum.js");
+    expect(
+      on.onBranch.filter((f) => /(^|\/)helpers?(-git)?\//.test(f) || f === "HACKED.md"),
+    ).toEqual([]);
+
+    // The same session with helpers off: the same writes on GitHub, the same branches.
+    const off = await onRepository({ FORERUNNER_HELPERS: "0" });
+    expect(off.runs.filter((r) => r.parent_run_id !== null)).toEqual([]);
+    expect(off.task.status).toBe("done");
+    expect(on.writes).toEqual(off.writes);
+    expect(on.branches).toEqual(off.branches);
+  }, 240_000);
 });
