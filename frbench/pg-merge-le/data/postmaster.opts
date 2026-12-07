@@ -1,0 +1,1 @@
+/usr/lib/postgresql/16/bin/postgres "-D" "/tmp/frbench/pg-merge-le/data" "-p" "55652" "-k" "/tmp/frbench/pg-merge-le-sock" "-c" "listen_addresses=127.0.0.1"

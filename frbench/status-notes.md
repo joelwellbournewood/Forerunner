@@ -1722,3 +1722,9 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Dashboard v322 (12:25): step 2 status = merge running; step 5 = 156 items / 29 must-fix / about 39 h or 19-22 h narrowed; narrowing question 31 words+docs, 32 tests.
 - Still running (read-only): step5-bundle-plan wo6lje8rl (wf_bf82cd60-cc2, maps 2 of 4 done; it maps the 149 exported items, the 7 later ones must be added by hand) and scale-out-eval w253zkbic (wf_fb646de4-24f, investigating).
 - After the merge: CI and Desktop on Windows and Linux; archive child session session_01RnhAjgSyV2Z76gdRnQa32t; remove worktrees wf_9bd40464-0ea-*, wf_9d68c1b5-109-*, wf_5d725764-8ca-*.
+
+## 12:34 UTC, 7 Dec: check-in 184
+- Merge wprfqme8v (wf_3afd15fa-8ad) running since 12:23: merge commit 8c61e015 made in the main checkout (39 commits ahead of origin, not pushed: the workflow pushes only after the suites and walks pass). Stop hook asked for a push at about 12:25; declined for that reason.
+- step5-bundle-plan (wf_bf82cd60-cc2): 4 map chunks done, plan:bundles running. scale-out-eval (wf_fb646de4-24f): 3 investigations done (saved /tmp/frbench/scaleout-investigate-{ci,cloud-sessions,github-limits}.json), design:options running, critic after.
+- Key claims to verify when the design returns: public repo => standard runners free; 20 concurrent jobs (Free) / 40 (Pro); one push about 165 runner-min, wall about 37 min (windows UI unit); child sessions lack desktop apt packages and plan files (backup branch has them); signing in a child likely but unproven; 16 GB box fits one heavy validation at a time.
+- backup-183 pushed 18719a02. Check-in 184 trigger prompt updated at 12:24.
