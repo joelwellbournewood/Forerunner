@@ -1,0 +1,24 @@
+S4-KEPTSESSION-AFTER-OPEN SUMMARY "Did 1 task: \"Write kite/zero.txt\". \"Write kite/zero.txt\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01."
+S4-KEPTSESSION-AFTER-OPEN LAST "GitHub answered: \"Write kite/zero.txt\" has its pull request #4 now.\nThis session left 1 reviewed pull request for you to merge."
+S4-KEPTSESSION-AFTER-OPEN NEXT []
+S4-KEPTSESSION-AFTER-OPEN HEADER "Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge."
+S4-KEPTSESSION-AFTER-OPEN ROWS []
+S4-KEPTSESSION-AFTER-OPEN SESSIONROW ["Did 1 task: \"Write kite/zero.txt\"."]
+S4-KEPTSESSION-AFTER-OPEN STARTCHECK []
+S4 OPEN-SESSION SUMMARY "GitHub answered: \"Write kite/zero.txt\" has its pull request #4 now.\nThis session left 1 reviewed pull request for you to merge."
+S5-KEPTSESSION-AFTER-LIMIT SUMMARY "Did 4 tasks: \"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more. \"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more: their pull requests open at your next Start once GitHub answers.\nCHF 0.06."
+S5-KEPTSESSION-AFTER-LIMIT LAST "\"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more: their pull requests wait for GitHub's limit to lift."
+S5-KEPTSESSION-AFTER-LIMIT NEXT ["\"Write kite/one.txt\": its pull request opens at your next Start after GitHub's limit on changes lifts at 7 December 14:14.","\"Write kite/two.txt\": its pull request opens at your next Start after GitHub's limit on changes lifts at 7 December 14:14.","\"Write kite/three.txt\": its pull request opens at your next Start after GitHub's limit on changes lifts at 7 December 14:14.","and 1 more"]
+S5-KEPTSESSION-AFTER-LIMIT HEADER "Done: all 6 tasks. 2 pull requests and the docs one wait for you."
+S5-KEPTSESSION-AFTER-LIMIT ROWS ["Write kite/one.txt = Accepted · pull request opens once GitHub's limit lifts","Write kite/two.txt = Accepted · pull request opens once GitHub's limit lifts","Write kite/three.txt = Accepted · pull request opens once GitHub's limit lifts","Write kite/four.txt = Accepted · pull request opens once GitHub's limit lifts"]
+S5-KEPTSESSION-AFTER-LIMIT SESSIONROW ["Did 4 tasks: \"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more."]
+S5-KEPTSESSION-AFTER-LIMIT STARTCHECK ["Write kite/one.txt lifts=GitHub's limit on changes lifts at 7 December 14:14","Write kite/two.txt lifts=GitHub's limit on changes lifts at 7 December 14:14","Write kite/three.txt lifts=GitHub's limit on changes lifts at 7 December 14:14","Write kite/four.txt lifts=GitHub's limit on changes lifts at 7 December 14:14"]
+S6 SESSIONROW-FIRST ["\"Write kite/one.txt\" and 3 more: their pull requests wait for GitHub's limit to lift."]
+S6 PAGE-FIRST "GitHub's limit on changes is reached until 7 December 14:14, so the pull requests of \"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more did not open: they open at your next Start once the limit lifts."
+S6-AFTER-OVERVIEW SUMMARY "\"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again."
+S6-AFTER-OVERVIEW LAST "\"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again."
+S6-AFTER-OVERVIEW NEXT []
+S6-AFTER-OVERVIEW HEADER "Done: all 6 tasks. 2 pull requests and the docs one wait for you to merge."
+S6-AFTER-OVERVIEW ROWS ["Write kite/one.txt = Accepted · its kept work is gone","Write kite/two.txt = Accepted · its kept work is gone","Write kite/three.txt = Accepted · its kept work is gone","Write kite/four.txt = Accepted · its kept work is gone"]
+S6-AFTER-OVERVIEW SESSIONROW ["\"Write kite/one.…\", \"Write kite/two.…\", \"Write kite/thre…\" and 1 more: their kept work is gone."]
+S6-AFTER-OVERVIEW STARTCHECK []

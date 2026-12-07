@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/frbench/rv5le-head/apps/ui
+
+
+ Test Files  2 passed (2)
+      Tests  2 passed | 28 skipped (30)
+   Start at  12:08:34
+   Duration  13.04s (transform 11.00s, setup 421ms, import 14.90s, tests 7.91s, environment 0ms)
+

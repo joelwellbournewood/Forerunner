@@ -1703,3 +1703,22 @@ Plan backup pushed 9bf3344f (check-in 141).
 - fixup4 returned (head 9820f75b; commits 011a537e, dcb42e63, 9820f75b, all signed). Independent check (agent a8f6d377677d073af) fix-needed, ONE blocker, NOT a regression (base 1d38e50f same): with 4+ kept tasks under one limit the grouped sentence '... and N more did not open' does not match RESULT_PR_LIMIT/_ANY, so it is said twice beside Next and is not rewritten when the kept work is gone (and the more/gone branch would write 'of  and 1 more'). Confirmed fixed: accept path no 'Nothing left.' (also after restart), one place per fact for 1-3 tasks, gone rewrite for 1-3 tasks.
 - Fix-again (fixup5, agent a8f882722b9aca991) running since about 11:0x per the script; then check-again. Partial results saved /tmp/frbench/fixup4-partial.jsonl.
 - Non-blocking to route after the run (pre-existing): GET /sessions/:id does not run forgetGoneKeptWork (stale promise until a sweep); fake-daemon has no keptWorkGoneNow/limitResultNow; prStillWaits 'once GitHub answers' line still said beside prWaitsNext in one place (two-installs-feed-tail.test.ts:3531 asserts it); sessionGist says 'wait for GitHub' for a mixed limit/non-limit list; 'there' limit forms only unit-covered (no two-device real-daemon case).
+
+## 11:54 UTC, 7 Dec: check-in 183
+- fixup5:live-early (agent a8f882722b9aca991) still running, in validation (test:e2e under heavy.lock). 3 signed commits on fix/live-early: 2a190e91 (grouped limit sentence for 4+ tasks said once beside Next, never promises gone work), 78ec5b0a (grouped 'once GitHub answers' 4+ promise never promises gone work), a2b0a51c (Sessions row never says a gone task's PR waits). check-again follows.
+- backup-182 pushed 72b63040. No owner answer yet.
+
+## 12:16 UTC, 7 Dec: owner asks about bundling, parallel fixing, cloud/GitHub scale-out
+- Owner (genuine message): wants step 5 faster with no loss of quality; OK with GitHub failure emails ("I just wanted to know why"); asked to evaluate running on GitHub or the cloud at scale, and the best way to keep quality while raising the rate. Narrowing step 5 is still undecided.
+- Launched (read-only) workflow step5-bundle-plan (task wo6lje8rl, run wf_bf82cd60-cc2): map 149 items to files, bundles, two lanes, hotspots, estimates, critic. Item export /tmp/frbench/step5-items.json.
+- Launched (read-only) workflow scale-out-eval (task w253zkbic, run wf_fb646de4-24f): CI as is (jobs, durations, failures, backup-ref triggers), cloud child sessions (tools, setup script, plan files, signing, push route), GitHub runner limits and test sharding; design options A-D and a critic.
+- live-early fix-again (fixup5) still in validation; check-in 184 at 12:34.
+
+## 12:24 UTC, 7 Dec: live-early passed; merge launched
+- Workflow wk7pfk5mt (run wf_5d725764-8ca) finished about 12:21 with verdict pass: check2 pass, no blockers. Result saved /tmp/frbench/runW8-SK-fixup4-live-early.json. fix/live-early head a2b0a51c; 6 new commits since 1d38e50f (011a537e, dcb42e63, 9820f75b, 2a190e91, 78ec5b0a, a2b0a51c), all signed. fixup5 validation: check exit 0 (unit 7194), integration 30, e2e 28, injection 136, UI 2305, Playwright 48.
+- Removed check worktrees /tmp/frbench/rv5le-head and rv5le-base.
+- Routed 7 leftovers via /tmp/frbench/fixup4-items.cjs (appended to fixup2-items.cjs); route-live-early-notes.cjs run twice, IDEMPOTENT. sk-carried-rest now 156 items, 29 never cut (W8j-lce-sweepreaders, -unnamedgone, -storedresult new); non-nc 10 major, 54 minor, 25 words, 6 docs, 32 tests. live-early 20 unchanged. Triage total 1590. Fixnote line 1 updated (156; 28 leftovers of five fix-up rounds, 8 never cut).
+- Merge launched 12:23: workflow wprfqme8v (run wf_3afd15fa-8ad), script .claude/worktrees/_wf-scripts/merge-sk-live-early.js, base 5aa4d5fe.
+- Dashboard v322 (12:25): step 2 status = merge running; step 5 = 156 items / 29 must-fix / about 39 h or 19-22 h narrowed; narrowing question 31 words+docs, 32 tests.
+- Still running (read-only): step5-bundle-plan wo6lje8rl (wf_bf82cd60-cc2, maps 2 of 4 done; it maps the 149 exported items, the 7 later ones must be added by hand) and scale-out-eval w253zkbic (wf_fb646de4-24f, investigating).
+- After the merge: CI and Desktop on Windows and Linux; archive child session session_01RnhAjgSyV2Z76gdRnQa32t; remove worktrees wf_9bd40464-0ea-*, wf_9d68c1b5-109-*, wf_5d725764-8ca-*.

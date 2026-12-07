@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/frbench/rv5le-head
+
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  12:16:47
+   Duration  7.18s (transform 4.12s, setup 37ms, import 5.60s, tests 1.27s, environment 0ms)
+

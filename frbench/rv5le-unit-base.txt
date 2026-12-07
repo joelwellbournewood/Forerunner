@@ -1,0 +1,96 @@
+
+ RUN  v4.1.12 /tmp/frbench/rv5le-base
+
+ ❯ |unit| packages/runtime/test/kept-there.test.ts (9 tests | 1 failed) 218ms
+     × four named as three and 1 more: all three named gone, the one not named goes with them; two gone, it waits with the third; never 'One other task' 28ms
+ ❯ |unit| packages/runtime/test/github-wait.test.ts (17 tests | 2 failed) 34ms
+     × the Last result beside Next: a limit sentence of three names and 'N more' is short, after a Did line that lists the same tasks and alone 12ms
+     × a stored limit sentence of three names and 'N more' read now: all gone, some gone, there, after a Did line 2ms
+ ❯ |unit| packages/runtime/test/session-list.test.ts (23 tests | 2 failed) 1250ms
+     × the gist names the ones that still wait; when none does, it says their kept work is gone 8ms
+     × prsWaitingNow reads each waiting task now: gone ones move to prsGone, the rest stay as recorded 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| packages/runtime/test/github-wait.test.ts > w8h-github-words, wave 8 (fixup): the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult) > the Last result beside Next: a limit sentence of three names and 'N more' is short, after a Did line that lists the same tasks and alone
+AssertionError: expected 'GitHub\'s limit on changes is reached…' to be '"Write a.md", "Write b.md", "Write c.…' // Object.is equality
+
+Expected: ""Write a.md", "Write b.md", "Write c.md" and 2 more: their pull requests wait for GitHub's limit to lift."
+Received: "GitHub's limit on changes is reached until 7 December 11:24, so the pull requests of "Write a.md", "Write b.md", "Write c.md" and 2 more did not open: they open at your next Start once the limit lifts."
+
+ ❯ packages/runtime/test/github-wait.test.ts:453:49
+    451|     // Next names three, then "and 2 more" (its own cap of three).
+    452|     const next = [...five.slice(0, 3).map((t) => prLimitNext(t.title, …
+    453|     expect(lastResultBesideNext(grouped, next)).toBe(
+       |                                                 ^
+    454|       `"Write a.md", "Write b.md", "Write c.md" and 2 more: their pull…
+    455|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |unit| packages/runtime/test/github-wait.test.ts > w8h-github-words, wave 8 (fixup): the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult) > a stored limit sentence of three names and 'N more' read now: all gone, some gone, there, after a Did line
+AssertionError: expected 'GitHub\'s limit on changes is reached…' to be '"Write a.md", "Write b.md", "Write c.…' // Object.is equality
+
+Expected: ""Write a.md", "Write b.md", "Write c.md" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again."
+Received: "GitHub's limit on changes is reached until 7 December 11:24, so the pull requests of "Write a.md", "Write b.md", "Write c.md" and 1 more did not open: they open at your next Start once the limit lifts."
+
+ ❯ packages/runtime/test/github-wait.test.ts:499:46
+    497|       };
+    498|     const allGone = whereOf({ "Write a.md": "gone", "Write b.md": "gon…
+    499|     expect(limitResultNow(grouped, allGone)).toBe(
+       |                                              ^
+    500|       '"Write a.md", "Write b.md", "Write c.md" and 1 more: the work k…
+    501|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |unit| packages/runtime/test/kept-there.test.ts > w8i-words-nc, wave 8: a grouped pull-request promise read as it is now (W8h-st2-grouped) > four named as three and 1 more: all three named gone, the one not named goes with them; two gone, it waits with the third; never 'One other task'
+AssertionError: expected 'One other task: its pull request open…' to be '"Page one", "Page two", "Page three" …' // Object.is equality
+
+Expected: ""Page one", "Page two", "Page three" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again."
+Received: "One other task: its pull request opens at your next Start once GitHub answers. "Page one", "Page two" and "Page three": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again."
+
+ ❯ packages/runtime/test/kept-there.test.ts:362:76
+    360|     // All three named gone: all four are.
+    361|     await store.task.patch(rows[2]?.id ?? "", { reason: PR_KEPT_GONE_R…
+    362|     expect(await resultAfterWait(store, w.project, since, sentence, he…
+       |                                                                            ^
+    363|       `"Page one", "Page two", "Page three" and 1 more: the work kept …
+    364|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |unit| packages/runtime/test/session-list.test.ts > live-early fixup 5: a Sessions row never says a gone task's pull request waits (W8j-stf-sourcewords) > the gist names the ones that still wait; when none does, it says their kept work is gone
+AssertionError: expected 'Nothing finished.' to be '"Write the pond notes": its kept work…' // Object.is equality
+
+Expected: ""Write the pond notes": its kept work is gone."
+Received: "Nothing finished."
+
+ ❯ packages/runtime/test/session-list.test.ts:751:85
+    749|   const kept = (title: string) => ({ ...task(title), limit });
+    750|   it("the gist names the ones that still wait; when none does, it says…
+    751|     expect(plain(sessionGist(record({ prsGone: [task("Write the pond n…
+       |                                                                                     ^
+    752|       '"Write the pond notes": its kept work is gone.',
+    753|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |unit| packages/runtime/test/session-list.test.ts > live-early fixup 5: a Sessions row never says a gone task's pull request waits (W8j-stf-sourcewords) > prsWaitingNow reads each waiting task now: gone ones move to prsGone, the rest stay as recorded
+TypeError: prsWaitingNow is not a function
+ ❯ packages/runtime/test/session-list.test.ts:781:23
+    779|     } as never;
+    780|     const waiting = [kept("Write the pond notes"), kept("Write the new…
+    781|     const now = await prsWaitingNow(store, record({ prsWaiting: waitin…
+       |                       ^
+    782|     expect(now.prsGone).toEqual([task("Write the pond notes")]);
+    783|     expect(now.prsWaiting).toEqual([kept("Write the newt notes"), kept…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  5 failed | 44 passed (49)
+   Start at  12:08:23
+   Duration  7.42s (transform 11.17s, setup 110ms, import 17.57s, tests 1.50s, environment 0ms)
+

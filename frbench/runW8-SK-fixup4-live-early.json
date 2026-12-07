@@ -1,0 +1,537 @@
+{
+ "fix": {
+  "branch": "fixup4-live-early (worktree /home/user/Forerunner/.claude/worktrees/wf_5d725764-8ca-1, from fix/live-early at 1d38e50f). fix/live-early was moved to HEAD with git branch -f after every commit and again at the end. Nothing was pushed.",
+  "head_sha": "9820f75b94cb048a22864e45194f4605a2158899",
+  "commits": [
+   {
+    "sha": "011a537e6e7db16ad760865986d5640d8848f8d6",
+    "subject": "session result: a pull request held by GitHub's limit at the accept counts as waiting, never \"Nothing left.\" (W8j-stf-sourcewords)"
+   },
+   {
+    "sha": "dcb42e63dda9962d3035d69d223e8777a745b5b3",
+    "subject": "runtime: Last result says a limit-held pull request once beside Next (W8j-stf-sourcewords)"
+   },
+   {
+    "sha": "9820f75b94cb048a22864e45194f4605a2158899",
+    "subject": "session result: every reader of a waiting pull request counts one GitHub's limit holds (W8j-stf-sourcewords)"
+   }
+  ],
+  "fixed": [
+   {
+    "problem": "R1, the accept-path regression from 366fccef. When the critic accepted kept work in the same session and GitHub's secondary limit refused the pull request, the runner counted prWaits only for reason === PR_WAITS_REASON. The limit-held task was not counted, so the session result and the Overview's Last result said \"Nothing left.\" while its pull request waited to open.",
+    "rule": "A sentence promises only what the app does. A task kept for its pull request counts as waiting whatever keeps it: keptForPullRequest(reason) !== null.",
+    "failing_test_before": "apps/ui/test/real-daemon-github-limit.test.ts, case 'live-early fixup 4: GitHub's rate limit at the critic's accept of work kept while GitHub did not answer'. Through the UI client, on 1d38e50f the session result contained 'Nothing left.' next to the limit sentence. The unit case in packages/runtime/test/github-wait.test.ts for the prWaits count also failed.",
+    "how": "runner.ts counts prWaits as done tasks whose keptForPullRequest(reason) is non-null. Commit 9820f75b moved this into the shared helper keptPullRequestsWaiting. The limit task gets no \"once GitHub answers\" line in the result: its own limit line says the wait. The result.ts doc comment and docs/maintainers/runtime.md are updated.",
+    "check_in_the_app": "On a bench (--provider bench, stand-in GitHub): run a task while GitHub does not answer, so its work is kept. Before the critic accepts in the same session, let GitHub answer, with <bench>/githost-limit.json refusing POST pulls with a 403 and Retry-After. The session's result and the Overview's Last result never say 'Nothing left.' and say the limit once. The Tasks row reads 'Accepted · pull request opens once GitHub's limit lifts'. Next says it opens at your next Start after the limit lifts. A restart changes nothing."
+   },
+   {
+    "problem": "One place per fact. Beside Next's limit line, the Overview's Last result repeated the whole sentence 'GitHub's limit on changes is reached until …, so the pull request of \"X\" did not open: it opens at your next Start once the limit lifts.' lastResultBesideNext did not shorten prLimitResultLines lines.",
+    "rule": "Words section 5: one place per fact. Next says when the pull request opens, and the Last result says only that it waits.",
+    "failing_test_before": "In apps/ui/test/real-daemon-github-limit.test.ts, on 011a537e both the accept-path case and the fixup-3 Start-path case got the whole limit sentence in the Overview's Last result. On 1d38e50f the Start-path case fails the same way, and the accept-path case fails earlier, on 'Nothing left.'. The new unit case in packages/runtime/test/github-wait.test.ts failed with the old github-wait.ts.",
+    "how": "github-wait.ts: lastResultBesideNext ends with limitOnceBesideNext. It reads Next's limit lines (NEXT_PR_LIMIT) and finds each limit sentence of the result (RESULT_PR_LIMIT, single and grouped, here or 'a Start on your other computer') whose names are all in Next. Each such sentence is replaced by 'Its pull request waits for GitHub's limit to lift.' ('Their pull requests wait …') right after a Did line with the same list, and otherwise by '\"X\": its pull request waits for GitHub's limit to lift.' The fake daemon follows, because it imports lastResultBesideNext. docs/maintainers/runtime.md is updated.",
+    "check_in_the_app": "After a session in which GitHub's limit held a kept pull request, open the project's Overview. Next has '\"X\": its pull request opens at your next Start after GitHub's limit on changes lifts at …'. Last result says '\"X\": its pull request waits for GitHub's limit to lift.', or the short form right after its Did line, and never the 'GitHub's limit on changes is reached until …' sentence. The session page still shows the full sentence once."
+   },
+   {
+    "problem": "Sweep, \"Nothing left.\" on the Start path. A Start that did a new task while GitHub's limit still held an earlier session's kept pull request said 'Did 1 task: \"New\". GitHub's limit on changes is reached until …, so the pull request of \"Kept\" did not open … Nothing left. CHF 0.01.' The result's \"nothing left\" builder read only this session's prWaits.",
+    "rule": "Every reader that decides 'waits to open' from a task's reason counts a limit-held pull request, through keptForPullRequest or the one helper keptPullRequestsWaiting.",
+    "failing_test_before": "apps/ui/test/real-daemon-github-limit.test.ts, new case 'live-early fixup 4: a Start that does a new task while GitHub's limit holds an earlier kept pull request'. It was run against the 1d38e50f runtime sources and failed with \"AssertionError: expected 'Did 1 task: \\\"Write kite/rules.txt wit…' not to match /Nothing left/\" on the session result. It also failed the same way on dcb42e63. The unit case \"'Nothing left.' is not said while an earlier session's done task waits to open its pull request, for GitHub or for its limit\" did not exist before (the helper and the field are new).",
+    "how": "github-wait.ts gains keptPullRequestsWaiting(tasks): done tasks whose keptForPullRequest(reason) is non-null. runner.ts passes ResultFacts.prsWaitingToOpen = keptPullRequestsWaiting(endState.all).length, counting the whole project, here or on the other computer, this session's or an earlier one's. prWaits uses the same helper. In result.ts, 'nothing left' is not said while prsWaitingToOpen > 0. docs/maintainers/runtime.md is updated.",
+    "check_in_the_app": "On a bench: keep a task's work while GitHub does not answer, then add a new task. Set <bench>/githost-limit.json to refuse the first POST pulls only (times 1) and Start. The new task's pull request opens. The session result starts 'Did 1 task: \"<new>\".', says the kept task's limit sentence once, and has no 'Nothing left.'. The Overview's Last result says '\"<kept>\": its pull request waits for GitHub's limit to lift.' and no 'Nothing left.'. A restart reads the same."
+   },
+   {
+    "problem": "Sweep, stored limit sentence for gone work. keptWorkGoneNow (run-indicator.ts) rewrites a stored result when it is shown. It rewrote the 'once GitHub answers' promise for work that is gone or kept on the other computer, but left GitHub's limit sentence as written. After the kept work was gone, the Last result still said 'it opens at your next Start once the limit lifts'.",
+    "rule": "Every reader that decides 'waits to open' from a task's reason counts a limit-held pull request, and a sentence promises only what the app does.",
+    "failing_test_before": "The same new real-daemon case, gone step: after the hold file is removed, the Tasks row reads 'Accepted · its kept work is gone'. With the old run-indicator.ts, the Last result still carried the whole limit sentence instead of the gone line. The unit case 'a stored limit sentence read now: gone, there, here, grouped, after a Did line' did not exist before (limitResultNow is new).",
+    "how": "github-wait.ts gains limitResultNow(text, whereOf). It reads each limit sentence (either Start form) by its quoted names and rebuilds it per task:\n- here: unchanged;\n- there: 'at a Start on your other computer once the limit lifts';\n- gone: prKeptGoneLine, or the row's gone detail right after a Did line with the same list.\nNames it does not know stay as written. keptWorkGoneNow applies it when the text has a limit sentence. lastResultBesideNext also reads the other-computer form. docs/maintainers/runtime.md is updated.",
+    "check_in_the_app": "After the step above, remove the kept task's held work: delete its task folder, or the push-held file in its .git. Then open the Overview. The Tasks row reads 'Accepted · its kept work is gone'. The Last result reads 'Did 1 task: \"<new>\". \"<kept>\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.' with no 'limit' and no 'opens at your next Start'. The Start dialog lists no waiting pull request."
+   }
+  ],
+  "paths_swept": [
+   {
+    "rule": "Decides 'waits to open' from a task's reason (PR_WAITS_REASON or limit)",
+    "reader": "packages/runtime/src/session/runner.ts:5169-5172,5251 (prWaits in the session outcome)",
+    "outcome": "fixed: keptPullRequestsWaiting / keptForPullRequest (item 1, 011a537e; helper 9820f75b). Test: real-daemon accept-path case."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "packages/runtime/src/session/result.ts:882-892 ('nothing left' builder)",
+    "outcome": "fixed: also reads ResultFacts.prsWaitingToOpen, counted by runner.ts through keptPullRequestsWaiting(endState.all) (9820f75b). Test: new real-daemon Start-path case plus unit case."
+   },
+   {
+    "rule": "Reads the stored 'waits to open' sentences against each task's reason",
+    "reader": "packages/runtime/src/daemon/run-indicator.ts:121-142 (keptWorkGoneNow)",
+    "outcome": "fixed: limit sentences are rewritten through limitResultNow for gone and other-computer work (9820f75b). Test: the gone step of the new real-daemon case plus unit case."
+   },
+   {
+    "rule": "Says a waiting pull request beside Next",
+    "reader": "packages/runtime/src/session/github-wait.ts lastResultBesideNext (used by views.ts and apps/ui/test/fake-daemon.ts:3954)",
+    "outcome": "fixed: limit lines are shortened (item 2, dcb42e63) and the other-computer form is read too (9820f75b). Tests: real-daemon limit cases plus unit cases."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "packages/runtime/src/daemon/project-status.ts:766 (header labels) and :937-950 (Next)",
+    "outcome": "already right: keptForPullRequest gives the waits and the limit lifts phrase."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "packages/runtime/src/daemon/task-words.ts:741 (Tasks row label)",
+    "outcome": "already right: keptForPullRequest gives 'pull request opens once GitHub's limit lifts'."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "packages/runtime/src/session/start-check.ts:519 (pullRequestsWaiting)",
+    "outcome": "already right: keptForPullRequest gives pullRequestsWaiting with its limit."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "packages/runtime/src/session/review-pending.ts:178 (forgetGoneKeptWork) and :219 (keptThereOf)",
+    "outcome": "already right: both use keptForPullRequest, so a limit-held task whose work is gone gets PR_KEPT_GONE_REASON."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "packages/runtime/src/session/runner.ts:6826,6869-6889 (openOrKeepWaiting, its Start and accept tries and gone check)",
+    "outcome": "already right: keptForPullRequest."
+   },
+   {
+    "rule": "Compares PR_WAITS_REASON",
+    "reader": "packages/runtime/src/daemon/compose.ts:1008, result.ts:114-117, start-check.ts:147, runner.ts:6793",
+    "outcome": "not a reader: doc comments only (updated where they named only PR_WAITS_REASON)."
+   },
+   {
+    "rule": "Compares PR_WAITS_REASON",
+    "reader": "packages/runtime/src/session/github-wait.ts:83-102 (PR_WAITS_REASON, keptForPullRequest definitions)",
+    "outcome": "not a reader: the definitions themselves."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "apps/ui/test/fake-daemon.ts:1927-1930 (Next and pullRequestsWaiting)",
+    "outcome": "already right: keptForPullRequest."
+   },
+   {
+    "rule": "Decides 'waits to open' from a task's reason",
+    "reader": "apps/ui/test/fake-daemon.ts:1937 and packages/runtime/src/daemon/views.ts:676, start-gate.ts:346",
+    "outcome": "not a waits reader: PR_KEPT_GONE_REASON only."
+   },
+   {
+    "rule": "Says a waiting pull request beside Next",
+    "reader": "apps/ui/test/fake-daemon.ts:3954 (Overview Last result)",
+    "outcome": "already right: imports lastResultBesideNext, so it follows the fix."
+   },
+   {
+    "rule": "Decides 'waits to open'",
+    "reader": "apps/ui/src StartSessionDialog (waiting pull requests in the Start dialog)",
+    "outcome": "not a reason reader: it reads the route's pullRequestsWaiting, built by start-check.ts (already right)."
+   },
+   {
+    "rule": "Decides 'nothing left'",
+    "reader": "apps/ui/src session-list gist, stop-words, event-lines; NOTHING_LEFT_TO_RUN ('Nothing was left to run.')",
+    "outcome": "not a reason reader: these use counts and outcome flags. 'Nothing was left to run' is still true: a waiting pull request opens with no model run."
+   }
+  ],
+  "not_done": [],
+  "validation": [
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm check",
+    "result": "exit 0. lint ok; lint:paths ok (1844 files); typecheck ok; unit 652 files, 7189 passed, 7 skipped; docs-check ok (127 files); link-check ok (217 files); secret-scan clean (2549 files)."
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+    "result": "exit 0. 5 files passed (30 tests), 7 files skipped by their own gates: Postgres (6 files, describe.skipIf(!PG)), the container engine (sandbox) and the browser (browser, try-page). This machine has none of these."
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+    "result": "exit 0. 14 files passed; 28 tests passed, 1 skipped."
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+    "result": "exit 0. PASS: 136 cases (93 hostile, 43 controls), 136 passed, 0 failed."
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+    "result": "exit 0. 156 files, 2303 tests passed."
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+    "result": "exit 0. 48 passed (1.4 min)."
+   },
+   {
+    "command": "Failing first: 1d38e50f versions of run-indicator.ts, github-wait.ts, result.ts and runner.ts put in place, then run-ui-test.sh test/real-daemon-github-limit.test.ts -t 'a Start that does a new task while'",
+    "result": "Failed for the right reason: \"expected 'Did 1 task: \\\"Write kite/rules.txt wit…' not to match /Nothing left/\". The head sources were restored with git checkout HEAD -- packages/runtime/src. It passes on head, and the UI suite above includes it."
+   },
+   {
+    "command": "git grep -n \"^<<<<<<< \"; git status --short",
+    "result": "No conflict markers. Clean tree once apps/ui/playwright.local.config.ts was removed (never committed)."
+   }
+  ],
+  "new_problems": [
+   "Pre-existing, same class as item 2 but for the 'once GitHub answers' wait. On the Overview, the Last result's prStillWaitsLine is said beside Next's prWaitsNext for the same task: two places for one fact. lastResultBesideNext does not shorten prStillWaits lines, and apps/ui/test/two-installs-feed-tail.test.ts:3531 asserts the current text, so changing it is a decision about that test. Left unchanged here.",
+   "Pre-existing drift: apps/ui/test/fake-daemon.ts does not rewrite the Last result the way the real daemon's keptWorkGoneNow does: the 'once GitHub answers' and now the limit sentences, for work that is gone or kept on the other computer. UI tests on the fake daemon would show the stored sentence where the real daemon shows the gone line."
+  ],
+  "notes_for_other_areas": [
+   "New exports in packages/runtime/src/session/github-wait.ts:\n- keptPullRequestsWaiting(tasks): the one count of done tasks whose pull request waits to open, for GitHub or for its limit. Any new reader should use it or keptForPullRequest, never compare PR_WAITS_REASON.\n- limitResultNow(text, whereOf): rereads stored limit sentences.\n- lastResultBesideNext now also shortens limit lines.",
+   "limitResultNow and limitOnceBesideNext match the exact words of prLimitResultLines, prLimitNext and prLimitThereNext through the RESULT_PR_LIMIT, RESULT_PR_LIMIT_ANY and NEXT_PR_LIMIT patterns in github-wait.ts. A change to those sentences must change those patterns too. The unit cases in packages/runtime/test/github-wait.test.ts fail if they drift.",
+   "ResultFacts.prsWaitingToOpen is optional. Builders of ResultFacts that leave it out keep the old 'nothing left' rule (prWaits only).",
+   "FakeGitHost.secondaryLimit with times: N refuses only the first N matching requests. The new real-daemon case uses this to have one Start refuse the kept pull request and open the new one.",
+   "No bench was started for this fixup. apps/ui/playwright.local.config.ts has been removed."
+  ]
+ },
+ "check": {
+  "lens": "Independent skeptical check of the targeted fix on fix/live-early, 1d38e50f..9820f75b. It covers R1 (accept-path prWaits / \"Nothing left.\") and one place per fact (Overview Last result beside Next), under the binding rule that a done task whose pull request waits to open counts as waiting on every reader, and the person reads exactly one line for that fact.",
+  "verdict": "fix-needed",
+  "blocking": [
+   {
+    "issue": "A reader the fix missed is still wrong. When one GitHub limit holds four or more kept tasks, the limit sentence takes the grouped form '…so the pull requests of \"A\", \"B\", \"C\" and N more did not open: they open at your next Start once the limit lifts.'. In that form it is (a) still said a second time on the Overview beside Next, and (b) not rewritten when the kept work is gone, so it keeps promising a pull request that will never open. RESULT_PR_LIMIT and RESULT_PR_LIMIT_ANY use the names group (\"[^\\n]*?\") followed directly by ' did not open'. That group needs a closing quote right before ' did not open', so the quotedList 'and N more' form never matches. The list.more branches in limitOnceBesideNext and limitResultNow cannot be reached. Those branches are wrong even once they are reached. In a temporary local experiment I widened the group to (\"[^\\n]*?\"(?: and \\d+ more)?). The text beside Next then shortened correctly. But the gone rewrite in limitResultNow produced 'so the pull requests of  and 1 more did not open: …': an empty name list plus 'and 1 more', because moreHere is used while every named task is gone. The unnamed tasks are on this computer too, and in the same state.",
+    "evidence": "Real-daemon probe on 9820f75b (UI client, stand-in GitHub, provider bench): four kept tasks, all held by one secondary limit (/tmp/frbench/rv4le-probe/zz-rv4-probe2.test.ts, output /tmp/frbench/rv4le-probe/out2-head.txt). Case FOUR: the Overview Last result keeps the whole sentence 'GitHub's limit on changes is reached until 7 December 12:51, so the pull requests of \"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more did not open: they open at your next Start once the limit lifts.', while Next shows three limit lines plus 'and 1 more'. The same fact is said twice on one screen. Case FOURGONE: all four hold files are removed and the summary sweep is run. The Tasks rows read 'Accepted · its kept work is gone', Next has no limit line and the Start dialog lists nothing. Yet the Overview Last result and the session page still end 'they open at your next Start once the limit lifts.'. For comparison, the 'once GitHub answers' grouped form with 'and 1 more' is shortened beside Next ('Their pull requests wait for GitHub.', via sayOnceBesideNext; /tmp/frbench/rv4le-probe/unit/parity.ts), and keptWorkGoneNow handles its more form. The limit form has no such handling. Base 1d38e50f behaves the same, so this is not a regression. It is a gap in the new helpers on a path that the binding rule covers.",
+    "expected": "Let RESULT_PR_LIMIT and RESULT_PR_LIMIT_ANY accept the trailing ' and N more' in the names group. Then, beside Next, the grouped limit sentence shortens to 'Their pull requests wait for GitHub's limit to lift.' (or the agreed short form). When the kept work is gone, limitResultNow never writes 'of  and N more'. Treat the unnamed tasks as being on the same computer as the named ones, in the same state: if every named task is gone, the whole limit clause becomes the gone line, and the count stays right when only some are gone. Add a real-daemon case to apps/ui/test/real-daemon-github-limit.test.ts with four kept tasks under one limit. It checks the Overview Last result beside Next, and the Last result plus the session page after the work is gone. It must fail on 9820f75b. Also add unit cases in packages/runtime/test/github-wait.test.ts for the 'and N more' form in limitOnceBesideNext and limitResultNow.",
+    "where": "/home/user/Forerunner/packages/runtime/src/session/github-wait.ts (RESULT_PR_LIMIT, RESULT_PR_LIMIT_ANY, limitOnceBesideNext, limitResultNow, the list.more / moreHere handling); /home/user/Forerunner/packages/runtime/src/daemon/run-indicator.ts (keptWorkGoneNow, which applies limitResultNow)"
+   }
+  ],
+  "non_blocking": [
+   "Finding R1 is fixed at the boundary. On head, the accept path where the critic accepts while GitHub's limit holds the pull request has no 'Nothing left.' in the session summary or the Overview Last result. The Overview Last result is the short form 'Its pull request waits for GitHub's limit to lift.' and Next has one limit line. The header reads 'Done: all 2 tasks. 1 pull request and the docs one wait for you on the Overview.'. The Tasks row reads 'Accepted · pull request opens once GitHub's limit lifts' and the Start dialog lists the task with its lifts. All of this is the same after a daemon restart. On base, both the summary and the Last result end '…once the limit lifts.\\nNothing left. CHF 0.01.'.",
+   "One place per fact is fixed for one to three tasks. On head, the Overview Last result beside Next keeps only the short limit form on both the accept path and the Start path, and the session page keeps the whole sentence. On the Start path with a new task the summary has no 'Nothing left.' and 'This session left 1 reviewed pull request for you to merge.' is right. The header reads 'Done: all 3 tasks. 2 pull requests and the docs one wait for you.'.",
+   "Gone rewrite with one to three tasks is right after the sweep: '\"…\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.'. Base keeps the stale limit promise.",
+   "The session page (GET /sessions/:id) does not run forgetGoneKeptWork. Until a summary, tasks or start-check route runs the sweep, it shows a stale limit or GitHub-answers promise. This is pre-existing and the same for both forms.",
+   "apps/ui/test/fake-daemon.ts has no keptWorkGoneNow / limitResultNow equivalent, so the fake drifts from the real daemon on gone-work Last results. This is pre-existing and the fixer noted it.",
+   "The prStillWaits 'once GitHub answers' Last-result line is still said beside prWaitsNext in one place. This is pre-existing and the fixer noted it. two-installs-feed-tail.test.ts:3531 asserts the current text, so a change there needs that test updated on purpose.",
+   "sessionGist in packages/runtime/src/daemon/session-list.ts (lines 279-297) says 'wait for GitHub' for a mixed list where some tasks are limit-held and some are not. This is pre-existing from fixup 3.",
+   "The header leaves the limit-held pull request out of its 'wait for you' count. This is by design and asserted in the fixup-3 test; noted only.",
+   "The other-computer ('there') limit forms of limitOnceBesideNext / limitResultNow are covered only by unit cases. There is no two-device real-daemon case.",
+   "ResultFacts.prsWaitingToOpen counts the whole project, including tasks kept on another computer. That only suppresses 'Nothing left.' and says nothing false; acceptable.",
+   "The accept-path splice in runner.ts (about line 4705) correctly replaces an earlier keptPullRequests.waits entry for the same task, and result.ts's saidByLimit filter stops a limit-held task from also getting a 'once GitHub answers' line. Both checked; right.",
+   "The fixup-3 test's changed Last-result assertion in real-daemon-github-limit.test.ts is stricter (short form), not weaker.",
+   "pnpm docs:check --base 1d38e50f: 'docs-check: ok (7 files)'. docs/maintainers/runtime.md gained three sections."
+  ],
+  "tests_run": [
+   {
+    "file": "/home/user/Forerunner/apps/ui/test/real-daemon-github-limit.test.ts",
+    "on_head": "6/6 passed",
+    "on_base": "New tests copied onto 1d38e50f: 3 failed for the right reasons, 3 passed. Fixup-3 Start case (line 489): the Last result carried the whole limit sentence instead of the short form. Accept case (line 726): \"expected 'Did 1 task: \\\"Write kite/offline.txt f…' not to match /Nothing left/\". New-task Start case (line 895): 'Nothing left' in the result."
+   },
+   {
+    "file": "/home/user/Forerunner/apps/ui/test/real-daemon-github-limit.test.ts (gone step, head with base run-indicator.ts)",
+    "on_head": "With head's run-indicator.ts: passes",
+    "on_base": "With 1d38e50f's run-indicator.ts on head: fails at line 918. It got the whole limit sentence instead of the gone line, so the gone step can fail for the right reason."
+   },
+   {
+    "file": "/home/user/Forerunner/packages/runtime/test/github-wait.test.ts",
+    "on_head": "15/15 passed",
+    "on_base": "Copied onto 1d38e50f: the 4 new cases failed and 11 passed. The limit-held done task got an extra line '\"Write a.md\": its pull request opens at your next Start once GitHub answers.'. The other three failed with 'keptPullRequestsWaiting is not a function', 'limitResultNow is not a function', and the Last result not shortened."
+   },
+   {
+    "file": "/home/user/Forerunner/packages/runtime/test (whole runtime unit project: npx vitest run --project unit packages/runtime/test)",
+    "on_head": "411 files; 4200 passed, 2 skipped; exit 0",
+    "on_base": "not run (not needed)"
+   },
+   {
+    "file": "/home/user/Forerunner/apps/ui (full UI suite: npx vitest run --config vitest.config.ts, once under flock /tmp/frbench/heavy.lock)",
+    "on_head": "156 files, 2303 tests passed; exit 0 (507.78s)",
+    "on_base": "not run (not needed)"
+   },
+   {
+    "file": "/tmp/frbench/rv4le-probe/zz-rv4-probe.test.ts (local probe: accept path, Start path with a new task, gone step; real daemon, stand-in GitHub)",
+    "on_head": "R1 and the one-place case are fixed as described in non_blocking; output /tmp/frbench/rv4le-probe/out-head.txt",
+    "on_base": "'Nothing left.' in the summary and Last result, the whole limit sentence beside Next, and a stale promise after the work is gone; output /tmp/frbench/rv4le-probe/out-base.txt"
+   },
+   {
+    "file": "/tmp/frbench/rv4le-probe/zz-rv4-probe2.test.ts (local probe: four kept tasks under one limit, beside Next and gone)",
+    "on_head": "Shows the blocking finding: the grouped 'and 1 more' limit sentence is kept in full beside Next, and is still promised after all kept work is gone; output /tmp/frbench/rv4le-probe/out2-head.txt",
+    "on_base": "Same behaviour (not a regression); output /tmp/frbench/rv4le-probe/out2-base.txt"
+   },
+   {
+    "file": "/tmp/frbench/rv4le-probe/unit/edge.ts and /tmp/frbench/rv4le-probe/unit/parity.ts (direct calls into github-wait.ts helpers)",
+    "on_head": "Confirmed that RESULT_PR_LIMIT / RESULT_PR_LIMIT_ANY never match the 'and N more' form, while the 'once GitHub answers' grouped form is shortened. A temporary regex widening (reverted; head was clean afterwards) showed that limitResultNow writes 'of  and 1 more' when every named task is gone.",
+    "on_base": "n/a"
+   }
+  ],
+  "paths_checked": [
+   "/home/user/Forerunner/packages/runtime/src/session/github-wait.ts",
+   "/home/user/Forerunner/packages/runtime/src/session/result.ts",
+   "/home/user/Forerunner/packages/runtime/src/session/runner.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/run-indicator.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/project-status.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/task-words.ts",
+   "/home/user/Forerunner/packages/runtime/src/session/start-check.ts",
+   "/home/user/Forerunner/packages/runtime/src/session/review-pending.ts",
+   "/home/user/Forerunner/packages/runtime/src/session/stop-words.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/event-lines.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/session-list.ts",
+   "/home/user/Forerunner/packages/runtime/src/session/recovery.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/views.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/start-gate.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/server.ts",
+   "/home/user/Forerunner/packages/runtime/src/daemon/compose.ts",
+   "/home/user/Forerunner/packages/runtime/src/conversation/project-facts.ts",
+   "/home/user/Forerunner/apps/ui/src/lib/task-actions.ts",
+   "/home/user/Forerunner/apps/ui/test/fake-daemon.ts",
+   "/home/user/Forerunner/apps/ui/test/real-daemon-github-limit.test.ts",
+   "/home/user/Forerunner/packages/runtime/test/github-wait.test.ts",
+   "/home/user/Forerunner/docs/maintainers/runtime.md",
+   "/home/user/Forerunner/apps/mobile/src",
+   "/home/user/Forerunner/apps/approvals-web/src"
+  ],
+  "notes": "Verdict is fix-needed for one reason. A reader is still wrong, with real-daemon evidence: the grouped limit sentence ('… and N more'), written when four or more kept tasks are refused by one GitHub limit, is not shortened beside Next. It is also not rewritten when the kept work is gone, so it keeps promising 'they open at your next Start once the limit lifts.' while the Tasks rows say the kept work is gone and Next and the Start dialog are empty. The cause is the names group in RESULT_PR_LIMIT / RESULT_PR_LIMIT_ANY, which cannot match 'and N more'. That leaves the list.more code unreachable, and it writes 'of  and N more' once it is reached. Base has the same gap, so this is not a regression, but it falls inside the binding rule. Both reviewed findings (R1 on the accept path, and one place per fact for up to three tasks) are fixed at the person's boundary. The new tests fail on base for the right reasons, all touched test files pass on head, and the full UI suite passes on head (156 files, 2303 tests). Stand-in only: provider bench and the stand-in GitHub, no tokens used. No bench was left running. Both worktrees (/tmp/frbench/rv4le-head, /tmp/frbench/rv4le-base) are removed. fix/live-early is still at 9820f75b94cb048a22864e45194f4605a2158899, and nothing was committed, pushed or changed in /home/user/Forerunner. Probe files and logs are local only, in /tmp/frbench/rv4le-probe/ and /tmp/frbench/rv4le-logs/."
+ },
+ "fix2": {
+  "branch": "fixup5-live-early",
+  "head_sha": "a2b0a51c8565e5a2e347d01d0ad45db19016f9db",
+  "commits": [
+   {
+    "sha": "2a190e910afae5bfffaad39150f691c879f3b198",
+    "subject": "github wait: the limit sentence for four or more tasks is said once beside Next and never promises gone work (W8j-stf-sourcewords)"
+   },
+   {
+    "sha": "78ec5b0ad2bde9250300a359c66796afd5df67f4",
+    "subject": "run indicator: a grouped \"once GitHub answers\" promise of four or more tasks never promises gone work (W8j-stf-sourcewords)"
+   },
+   {
+    "sha": "a2b0a51c8565e5a2e347d01d0ad45db19016f9db",
+    "subject": "session list: the Sessions row never says a gone task's pull request waits (W8j-stf-sourcewords)"
+   }
+  ],
+  "fixed": [
+   {
+    "problem": "When one GitHub limit held four or more kept tasks, the grouped limit sentence (`…so the pull requests of \"A\", \"B\", \"C\" and N more did not open: they open at your next Start once the limit lifts.`) had two faults. (a) The Overview's Last result said it a second time beside Next. (b) It was never rewritten once the kept work was gone. Root cause: RESULT_PR_LIMIT and RESULT_PR_LIMIT_ANY in packages/runtime/src/session/github-wait.ts needed a closing quote right before \" did not open\", so a sentence ending in \" and N more\" matched neither pattern, and limitOnceBesideNext and limitResultNow returned it unchanged.",
+    "rule": "A done task whose pull request waits to open (GitHub did not answer, or GitHub's limit turned it away) counts as waiting on every reader, and the person reads exactly one line for that fact. One place per fact. A sentence promises only what the app does.",
+    "failing_test_before": "apps/ui/test/real-daemon-github-limit.test.ts, describe \"live-early fixup 5: one GitHub limit holds four kept pull requests (W8j-stf-sourcewords)\". It fails on 9820f75b and on 1d38e50f: the Overview's Last result beside Next held the whole `…did not open: they open at your next Start once the limit lifts.` sentence instead of `\"…one.txt\", \"…two.txt\", \"…three.txt\" and 1 more: their pull requests wait for GitHub's limit to lift.` The unit cases in packages/runtime/test/github-wait.test.ts are \"the Last result beside Next: a limit sentence of three names and 'N more' is short…\" and \"a stored limit sentence of three names and 'N more' read now: all gone, some gone, there, after a Did line\". On 9820f75b their patterns do not match \" and N more\"; on 1d38e50f the functions do not exist.",
+    "how": "Both patterns now accept an optional ` and \\d+ more` before \" did not open\". limitOnceBesideNext gives the short form for a grouped limit sentence, so beside Next the reader sees `<names> and N more: their pull requests wait for GitHub's limit to lift.` limitResultNow parses the more-count. Tasks the sentence did not name share the state of the named ones: they are gone only if every named task is gone; otherwise they count as there if any named task is there; otherwise here. It never writes \"of  and N more\". When every named task is gone, the whole clause becomes the gone line, written by prKeptGoneResultLine(titles, more), which now takes the unnamed count. When only some named tasks are gone, the count stays right (`\"B\", \"C\" and 1 more: … wait …` followed by the one-task gone line). The maintainer doc docs/maintainers/runtime.md has the new section \"The limit sentence for four or more tasks is read too (live-early fixup 5)\".",
+    "check_in_the_app": "Turn off GitHub (stand-in: --provider bench, GitHub off) and Start a session with four tasks, so all four keep their work for GitHub. Turn GitHub back on with its secondaryLimit fault (or <bench>/githost-limit.json) and Start again. On the Overview, Next lists three \"…: its pull request opens at your next Start after <time>.\" lines and \"and 1 more\". The Last result beside it reads once and short: `\"…one.txt\", \"…two.txt\", \"…three.txt\" and 1 more: their pull requests wait for GitHub's limit to lift.` It must not say \"did not open\" or \"opens at your next Start\" a second time. The session page keeps the full sentence. Delete the first task's kept work (bench: <home>/worktrees/<taskId>/.git/forerunner-push-held.json) and reload. The Last result now reads `\"…two.txt\", \"…three.txt\" and 1 more: their pull requests wait for GitHub's limit to lift. \"…one.txt\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.` Delete the other three and reload, and also after a daemon restart. The page and the Last result read `\"…one.txt\", \"…two.txt\", \"…three.txt\" and 1 more: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.` No \"limit\", no \"of  and\", and no pull request in Next."
+   },
+   {
+    "problem": "The same fault existed for a grouped \"opens once GitHub answers\" promise of four or more tasks. When the kept work of all four was gone, run-indicator's waitsNow could not find the unnamed fourth task among the named ones. It wrote \"One other task: its pull request opens at your next Start once GitHub answers.\", a promise of gone work. Root cause: waitsNow's grouped replacer counted the \"and N more\" tasks as still waiting no matter what had happened to the named ones. Its didListOf did not read a Did line that ends in \"and N more\", so the short gone detail never applied.",
+    "rule": "Same binding rule: one line per fact on every reader, and never a promise of a pull request whose kept work is gone.",
+    "failing_test_before": "apps/ui/test/real-daemon-github-waits.test.ts, describe \"live-early fixup 5: a grouped pull-request promise of four kept tasks after all their kept work is gone (W8j-stf-sourcewords)\". It fails on 1d38e50f and on 2a190e91: the page and the Last result read \"One other task: its pull request opens at your next Start once GitHub answers.\" The unit case in packages/runtime/test/kept-there.test.ts, \"four named as three and 1 more: all three named gone, the one not named goes with them; two gone, it waits with the third; never 'One other task'\", fails on 2a190e91.",
+    "how": "waitsNow uses the same rule as limitResultNow. The unnamed count goes to the gone group (moreGone) when every named task is gone, to the there group (moreThere) when some named task is there, and to here otherwise. Each group is written with its own tail through namesList(list, extra). The gone group uses prKeptGoneResultLine(goneTitles, moreGone). didListOf now reads an optional \"and N more\" and returns {names, more}. When the Did line lists exactly the same tasks, the short detail \"Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.\" is used. namesList no longer has an \"N other tasks\" branch with no names.",
+    "check_in_the_app": "Turn off GitHub and Start a session with four tasks: Write kite/one.txt, two, three and four. Their work is kept. Delete all four kept-work files (<home>/worktrees/<taskId>/.git/forerunner-push-held.json), turn GitHub back on and reload. Each Tasks row reads \"Accepted · its kept work is gone\", and the Start dialog lists no waiting pull request. The session page and the Overview's Last result read `Did 4 tasks: \"Write kite/one.txt\", \"Write kite/two.txt\", \"Write kite/three.txt\" and 1 more. Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.` They must never say \"One other task\", \"opens at your next Start\" or \"wait for GitHub\"."
+   },
+   {
+    "problem": "Found during the sweep: the Sessions row gist (sessionGist in packages/runtime/src/daemon/session-list.ts, also used by the chat recall through sessionRowView) built its \"…: their pull requests wait for GitHub's limit to lift.\" sentence from the prsWaiting list recorded at the end of the session. It never checked whether a listed task's kept work had gone since then, so after the kept work was gone the row still said those pull requests wait.",
+    "rule": "Same binding rule: every reader of the waiting fact goes through the task's current reason, and the gone state replaces the promise.",
+    "failing_test_before": "apps/ui/test/real-daemon-github-limit.test.ts, the fixup-5 case above, step 2 and the all-gone step. It fails on 78ec5b0a with `expected '\"Write kite/one.txt\" and 3 more: thei…' not to contain 'one.txt'`: the row still listed the gone task as waiting. The unit cases in packages/runtime/test/session-list.test.ts, describe \"live-early fixup 5: a Sessions row never says a gone task's pull request waits (W8j-stf-sourcewords)\", fail on 78ec5b0a because prsWaitingNow and the prsGone gist do not exist there.",
+    "how": "New prsWaitingNow(store, record) reads each recorded waiting task now. A task whose reason is PR_KEPT_GONE_REASON moves to a new prsGone list; the others stay, including a task that has no row. sessionRowView passes the record through it before calling sessionGist. sessionGist names the tasks that still wait. When none waits but some are gone, it says `<names>: its kept work is gone.` or `<names>: their kept work is gone.`, still kept to at most 100 characters by fitted. The chat recall (recall.ts) gets the fix through sessionRowView. The section in docs/maintainers/runtime.md covers it.",
+    "check_in_the_app": "Using the four-task limit Start above, open the Sessions tab. That Start's row reads `\"…one.txt\" and 3 more: their pull requests wait for GitHub's limit to lift.` Delete the first task's kept work and reload: the row names only the three that still wait, without one.txt. Delete the rest and reload, and also after a daemon restart: the row reads `…: their kept work is gone.` with no \"wait\" or \"limit\". Asking the chat about that session gives the same words."
+   }
+  ],
+  "paths_swept": [
+   {
+    "rule": "grouped limit sentence with 'and N more' is read (beside Next, gone rewrite)",
+    "reader": "packages/runtime/src/session/github-wait.ts RESULT_PR_LIMIT / RESULT_PR_LIMIT_ANY, limitOnceBesideNext, limitResultNow, prKeptGoneResultLine",
+    "outcome": "fixed (with test): real-daemon-github-limit.test.ts fixup-5 case, github-wait.test.ts fixup-5 units"
+   },
+   {
+    "rule": "grouped 'once GitHub answers' promise with 'and N more' after gone work",
+    "reader": "packages/runtime/src/daemon/run-indicator.ts:132-135 keptWorkGoneNow, waitsNow grouped replacer, didListOf",
+    "outcome": "fixed (with test): real-daemon-github-waits.test.ts fixup-5 case, kept-there.test.ts fixup-5 unit"
+   },
+   {
+    "rule": "Sessions row says a pull request waits only while it still waits",
+    "reader": "packages/runtime/src/daemon/session-list.ts:150-154 prsWaitingNow, sessionGist, sessionRowView; packages/runtime/src/chat/recall.ts:465 (through sessionRowView)",
+    "outcome": "fixed (with test): real-daemon-github-limit.test.ts gist steps, session-list.test.ts fixup-5 units"
+   },
+   {
+    "rule": "waits-to-open reader goes through keptForPullRequest",
+    "reader": "packages/runtime/src/daemon/task-words.ts:741 (row label) and :754 (gone label)",
+    "outcome": "already right: keptForPullRequest for both wait kinds; gone reason checked on its own"
+   },
+   {
+    "rule": "waits-to-open reader goes through keptForPullRequest",
+    "reader": "packages/runtime/src/daemon/project-status.ts:939, :950",
+    "outcome": "already right: keptForPullRequest / keptPullRequestsWaiting"
+   },
+   {
+    "rule": "waits-to-open reader goes through keptForPullRequest",
+    "reader": "packages/runtime/src/session/start-check.ts:519 (pullRequestsWaiting)",
+    "outcome": "already right: keptPullRequestsWaiting; the real-daemon case asserts startCheck lists the three left, then none"
+   },
+   {
+    "rule": "waits-to-open reader goes through keptForPullRequest",
+    "reader": "packages/runtime/src/session/review-pending.ts:178, :195, :219 (gone sweep)",
+    "outcome": "already right: keptForPullRequest selects; the write is conditional on the same reason"
+   },
+   {
+    "rule": "writer of the wait reasons",
+    "reader": "packages/runtime/src/session/runner.ts:177-178, 5171-5172, 6826, 6869-6871, 6889-6893",
+    "outcome": "already right: the only writers of PR_WAITS_REASON and prLimitReason; the gone check uses keptForPullRequest"
+   },
+   {
+    "rule": "gone tasks named once at the Start gate",
+    "reader": "packages/runtime/src/daemon/start-gate.ts:346",
+    "outcome": "not a reader of the wait fact: it reads PR_KEPT_GONE_REASON for the Redo blocker"
+   },
+   {
+    "rule": "gone tasks' files not listed as changed",
+    "reader": "packages/runtime/src/daemon/views.ts:676",
+    "outcome": "not a reader of the wait fact: it reads PR_KEPT_GONE_REASON for Your files"
+   },
+   {
+    "rule": "stored result rewritten when shown",
+    "reader": "packages/runtime/src/daemon/views.ts:640/750, packages/runtime/src/daemon/server.ts:2821/3455, packages/runtime/src/compose.ts:6517, packages/runtime/src/daemon/project-facts.ts:615",
+    "outcome": "already right: they call resultAfterWait / lastResultBesideNext, which now handle 'and N more'"
+   },
+   {
+    "rule": "waiting pull requests shown to the person",
+    "reader": "packages/runtime/src/session/result.ts:889 prsWaitingToOpen",
+    "outcome": "already right: keptPullRequestsWaiting"
+   },
+   {
+    "rule": "waiting pull requests shown to the person",
+    "reader": "apps/ui/src StartSessionDialog.tsx:165-167",
+    "outcome": "already right: shows the daemon's startCheck pullRequestsWaiting, nothing decided in the UI"
+   },
+   {
+    "rule": "fake daemon mirrors the daemon",
+    "reader": "apps/ui/test/fake-daemon.ts:289, 1927-1930, 1937, 3954",
+    "outcome": "already right: keptForPullRequest, PR_KEPT_GONE_REASON and lastResultBesideNext imported from runtime; no route changed, so no fake change needed"
+   },
+   {
+    "rule": "'once GitHub answers' sentences that are not the PR wait",
+    "reader": "packages/runtime/src/daemon/project-status.ts:357/741/766, task-words.ts:771, event-lines.ts KEPT_PR_STILL_WAITS_END",
+    "outcome": "not a reader of this rule: header labels, the 'merges once GitHub answers' state, and an event line for a task that is still kept"
+   },
+   {
+    "rule": "any other reader",
+    "reader": "packages/*/src other packages, testenv, scripts, evals, services",
+    "outcome": "no reader of PR_WAITS_REASON, prLimitReason or the limit sentence found"
+   }
+  ],
+  "not_done": [],
+  "validation": [
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm check",
+    "result": "exit 0: lint, lint:paths, typecheck, docs check, secret scan; unit 652 files, 7194 passed, 7 skipped"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+    "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 94 skipped (the skipped ones need real keys)"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+    "result": "exit 0: 14 files, 28 passed, 1 skipped"
+   },
+   {
+    "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+    "result": "exit 0: PASS, 136 cases (93 hostile, 43 controls), 136 passed, 0 failed"
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+    "result": "exit 0: 156 files, 2305 passed"
+   },
+   {
+    "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+    "result": "exit 0: 48 passed"
+   },
+   {
+    "command": "npx vitest run --project unit packages/runtime/test/{github-wait,kept-there,run-indicator,redo-minor-b-w8i,credential-ask-words,session-list}.test.ts",
+    "result": "all passed (87 + 23)"
+   },
+   {
+    "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/real-daemon-github-waits.test.ts test/real-daemon-github-limit.test.ts test/real-daemon-tasks.test.ts",
+    "result": "all passed (23 + 7; 198 across the three files)"
+   },
+   {
+    "command": "npx tsc -p tsconfig.node.json --noEmit; cd apps/ui && npx tsc -p tsconfig.json --noEmit; npx biome check",
+    "result": "clean"
+   },
+   {
+    "command": "git grep -n \"^<<<<<<< \"; git status --porcelain",
+    "result": "no conflict markers; working tree clean; apps/ui/playwright.local.config.ts removed; fix/live-early = HEAD = a2b0a51c; no bench started"
+   }
+  ],
+  "new_problems": [
+   "A stored session result, or a Sessions gist, for a task whose pull request later opened at another Start still reads as written (\"…wait for GitHub's limit to lift\") until something rewrites it. Earlier rounds accepted this for stored results. The gist now drops only tasks whose kept work is gone, not tasks whose pull request has opened since."
+  ],
+  "notes_for_other_areas": [
+   "apps/ui/test/fake-daemon.ts has no grouped-promise rewrite and no prsWaiting gist; it serves canned rows. It was not changed because no daemon route changed shape: prsGone is used only inside the gist and is never sent to the UI.",
+   "Rule for 'and N more': tasks a stored sentence did not name share the state of the named ones. They are gone only if every named task is gone, there if any named task is there, otherwise here. github-wait.ts limitResultNow and run-indicator.ts waitsNow both follow it; any new reader of a grouped sentence should do the same."
+  ]
+ },
+ "check2": {
+  "lens": "Independent recheck of live-early fixup 5 (9820f75b to a2b0a51c on fix/live-early). The finding: one GitHub limit holds four or more kept pull requests, and the grouped sentence \"…of \"A\", \"B\", \"C\" and N more did not open…\" was said twice beside Next and was not rewritten once the kept work was gone. Checked at the person's boundary on both the accept path and the Start path, plus a hunt for missed readers and failing-first tests.",
+  "verdict": "pass",
+  "blocking": [],
+  "non_blocking": [
+   "S3, a blind spot of the prescribed rule. When only the unnamed fourth task's kept work is gone and the three named tasks are still kept, the Overview's Last result still says 4 wait ('\"one\", \"two\", \"three\" and 1 more: their pull requests wait for GitHub's limit to lift.'). Next and the Start dialog list only the 3 that really wait, and the session page still promises 4. Base was worse: there the full sentence appeared twice and was never rewritten. The cause is the heuristic the finding asked for: tasks the sentence does not name follow the state of the named ones. A sturdier fix would place the unnamed tasks from the session's recorded pullRequestsWaiting ids rather than infer them. The 'once GitHub answers' grouped form had the same gap before this fix.",
+   "S5, pre-existing since fixup 3 and the same on base. The page of an earlier session still reads '...their pull requests open at your next Start once GitHub answers.' for tasks that a later Start found held by GitHub's limit. Stored results of earlier sessions are not re-read after a later Start changes the reason (same class as S4, where an earlier result is not rewritten once a later Start opens the pull request). The fixer said earlier rounds accepted this; I could not confirm that from the reports, but S4 shows the behaviour is long-standing.",
+   "S6, where the sweep runs. forgetGoneKeptWork runs only on GET /projects/:id/summary, the task views, startCheck and chat. It does not run on GET /projects/:id/sessions, GET /sessions/:id or GET /projects/:id. So the Sessions tab and the session page, read before any sweeping screen, still show the stale wait or promise after the hold files are removed, even after a daemon restart. The new prsWaitingNow (session-list.ts) inherits this: it reads the row reason, which only the sweep rewrites. The fixer's 'after a daemon restart' check-in-the-app step holds only once a sweeping screen (Overview, Tasks, Start dialog, chat) has been opened. The new real-daemon case calls startCheck before reading pages, so it never exercises this order.",
+   "S2 (the limit hits at the first critic call with GitHub left on): tasks two to four end with 'so this run stopped'. Next caps at three failed lines plus 'and 1 more', so one.txt's limit sentence appears only in the Last result. Each fact is said once; acceptable.",
+   "Header on the Start path: 'Done: all 5 tasks. 1 pull request and the docs one wait for you on the Overview.' counts open pull requests to merge, not limit-held ones. Review 3 accepted this as by design and it is unchanged here.",
+   "The fake daemon (apps/ui fake-daemon.ts:287-289, 1927, 1937, 3954) imports keptForPullRequest, lastResultBesideNext and PR_KEPT_GONE_REASON from runtime, so it does not drift. No route changed shape.",
+   "Process: when I was required to submit, the head UI vitest suite (started under the heavy lock, log /tmp/frbench/rv5le-ui-full-head.log) and the queued 78ec5b0a run of the fixup-5 limit case (/tmp/frbench/rv5le-rd-78ec.txt) had not finished. Their results are not part of this verdict. See notes for the cleanup still owed."
+  ],
+  "tests_run": [
+   {
+    "file": "packages/runtime/test/github-wait.test.ts (2 new fixup-5 cases: short limit line with 'N more' beside Next; stored 'N more' limit sentence read now, all gone / some gone / there / after a Did line)",
+    "on_head": "pass (part of 4 files, 75 passed; /tmp/frbench/rv5le-unit-head.txt)",
+    "on_base": "fail for the right reason: the stored limit sentence comes back unchanged, 'GitHub's limit on changes is reached…' instead of '\"Write a.md\", \"Write b.md\", \"Write c.md\" and 2 more: their pull requests wait for GitHub's limit to lift.' and instead of the gone rewrite (/tmp/frbench/rv5le-unit-base.txt)"
+   },
+   {
+    "file": "packages/runtime/test/kept-there.test.ts (four named as three and 1 more: all named gone, the unnamed one goes with them; two gone, it waits with the third; never 'One other task')",
+    "on_head": "pass",
+    "on_base": "fail for the right reason: 'One other task: its pull request open…' instead of '\"Page one\", \"Page two\", \"Page three\" and 1 more: the work kept here for GitHub is not on this computer any more…'"
+   },
+   {
+    "file": "packages/runtime/test/session-list.test.ts (describe 'live-early fixup 5: a Sessions row never says a gone task's pull request waits', 2 cases)",
+    "on_head": "pass",
+    "on_base": "fail for the right reason: gist 'Nothing finished.' instead of '\"Write the pond notes\": its kept work is gone.'; prsWaitingNow does not exist"
+   },
+   {
+    "file": "apps/ui/test/real-daemon-github-limit.test.ts -t 'live-early fixup 5' (Start path, four kept tasks, secondaryLimit; page, Last result, Next, gist, startCheck, one gone, all gone, restart)",
+    "on_head": "pass (/tmp/frbench/rv5le-rd-head.txt)",
+    "on_base": "fail for the right reason on 9820f75b: the Last result beside Next is the whole sentence 'GitHub's limit on changes is reached until …, so the pull requests of \"Write kite/one.txt\", … and 1 more did not open: they open at your next Start once the limit lifts.' instead of the short line (/tmp/frbench/rv5le-rd-base.txt). The same file at 78ec5b0a, meant to show the gist step fails before a2b0a51c, was queued behind the heavy lock and had not finished at submission."
+   },
+   {
+    "file": "apps/ui/test/real-daemon-github-waits.test.ts -t 'live-early fixup 5' (grouped promise of four kept tasks after all hold files are removed)",
+    "on_head": "pass",
+    "on_base": "fail for the right reason: 'Did 4 tasks: … One other task: its pull request opens at your next Start once GitHub answers. \"Write kite/one.txt\", \"Write kite/two.txt\" and \"Write kite/three.txt\": the work kept here … is not on this computer any more…'. The fourth task's promise was still made after it was gone."
+   },
+   {
+    "file": "Probe apps/ui/test/zz-rv5-probe.test.ts S1 (Start path, 4 limit-held), S2 (limit at the first critic call), S3 (only the unnamed fourth gone); scratch, not committed, removed afterwards",
+    "on_head": "S1: one short line beside Next, full sentence only on the session page, Next shows 3 plus 'and 1 more', Tasks rows read 'Accepted · pull request opens once GitHub's limit lifts', Start dialog lists 4, no 'Nothing left.', no 'once GitHub answers', no 'of  and'. One gone and all gone are rewritten; all gone survives a restart. S2: acceptable. S3: count mismatch (non-blocking). (/tmp/frbench/rv5le-probe/out-head.txt)",
+    "on_base": "S1: the whole sentence appears both in the Last result and beside Next and is never rewritten, even after all are gone and after a restart (/tmp/frbench/rv5le-probe/out-base.txt)"
+   },
+   {
+    "file": "Probe apps/ui/test/zz-rv5-probe2.test.ts S2b (accept path, four tasks), S4/S5/S6 (earlier session page, later Start, sweep order); scratch, removed",
+    "on_head": "S2b: 'Did 4 tasks: … Their pull requests wait for GitHub's limit to lift.' beside Next, said once. S4/S5/S6 behave as described in non_blocking. (/tmp/frbench/rv5le-probe/out2-head.txt, /tmp/frbench/rv5le-probe/out3-head.txt)",
+    "on_base": "S2b: the whole sentence twice; S5 and S6 are the same as head (pre-existing)"
+   },
+   {
+    "file": "12 reader unit files on head: credential-ask-words, github-wait, intake-nothing-new, kept-gone-race, kept-there, project-status, ready-wait-reasons, redo-minor-b-w8i, run-indicator, session-list, session-status-words, start-by-itself",
+    "on_head": "12 files, 180 passed (/tmp/frbench/rv5le-unit-readers-head.txt)",
+    "on_base": "not run (reader regression check on head only)"
+   },
+   {
+    "file": "services/state-api/test/routes.test.ts",
+    "on_head": "30 passed (/tmp/frbench/rv5le-stateapi-head.txt)",
+    "on_base": "not run"
+   },
+   {
+    "file": "biome on the 8 changed files; docs-check",
+    "on_head": "biome clean; docs-check ok (128 files)",
+    "on_base": "n/a"
+   },
+   {
+    "file": "apps/ui full vitest suite (vitest.config.ts) under flock /tmp/frbench/heavy.lock",
+    "on_head": "started; not finished at submission, so no result (/tmp/frbench/rv5le-ui-full-head.log)",
+    "on_base": "not run"
+   }
+  ],
+  "paths_checked": [
+   "/tmp/frbench/rv5le-head/packages/runtime/src/session/github-wait.ts (RESULT_PR_LIMIT and RESULT_PR_LIMIT_ANY widened with optional ' and \\d+ more'; limitResultNow moreGone/moreThere/moreHere; prKeptGoneResultLine(titles, more) through joinNames; PR_KEPT_GONE_GROUPED_TAIL)",
+   "/tmp/frbench/rv5le-head/packages/runtime/src/daemon/run-indicator.ts (waitsNow uses the same rule; 'One other task' and 'N other tasks' branches removed; didListOf returns {names, more}; keptWorkGoneNow also triggers on 'at your next Start once the limit lifts.')",
+   "/tmp/frbench/rv5le-head/packages/runtime/src/daemon/session-list.ts (prsWaitingNow moves PR_KEPT_GONE_REASON tasks to prsGone; sessionGist 'its/their kept work is gone.'; sessionRowView and chat recall call it)",
+   "packages/runtime task-words.ts:741/754, project-status.ts:939/950, start-check.ts:519, review-pending.ts:178/219, runner.ts:5171-5172/6826/6869-6871/6889: keptForPullRequest, limit-aware",
+   "packages/runtime result.ts prsWaitingToOpen: keptPullRequestsWaiting, counts limit-held",
+   "views/server compose/project-facts and services/state-api/src/views.ts:151: resultAfterWait, so they get the rewrite",
+   "packages/runtime stop-words.ts:379 endWordsReasonOfHandoff: counts stored pullRequestsWaiting, neutral 'Ended'",
+   "packages/runtime event-lines.ts:404",
+   "start-gate.ts:346 and views.ts:676: read the gone reason only",
+   "apps/ui StartSessionDialog.tsx:165-167: shows the daemon's list",
+   "apps/ui fake-daemon.ts:287-289, 1927, 1937, 3954: reuses runtime helpers",
+   "pr-executor: writes the reasons only",
+   "forgetGoneKeptWork call sites: summary, task views, startCheck, chat keptWorkSweep; not GET /sessions/:id, GET /projects/:id/sessions, GET /projects/:id",
+   "docs/maintainers/runtime.md, section 'The limit sentence for four or more tasks is read too (live-early fixup 5, 2026-12-07)'"
+  ],
+  "notes": "The finding is fixed. Both patterns take 'and N more', the Overview says the limit wait once and short beside Next, 'of  and N more' never appears, and unnamed tasks follow the named ones as the finding asked. The new unit and real-daemon cases pass on a2b0a51c and fail on 9820f75b for the right reasons. No reader of the waiting fact is wrong for a limit-held pull request. Bench: stand-in only (FakeGitHost.secondaryLimit through the real-daemon harness). No bench daemon was started, no real model or real GitHub was used, and no apps/ui/playwright.local.config.ts was created.\n\nWhat was cut short: I had to submit while the head UI suite and the queued 78ec5b0a check were still running. Both background jobs end when this response is sent. The two detached worktrees are still there and need removing:\ngit -C /home/user/Forerunner worktree remove --force /tmp/frbench/rv5le-head\ngit -C /home/user/Forerunner worktree remove --force /tmp/frbench/rv5le-base\nrv5le-base is at 78ec5b0a with head's real-daemon-github-limit.test.ts copied in. That is an uncommitted change in the detached worktree only; no branch was changed. The probe test copies were already removed from both worktrees.\n\nLogs:\n- /tmp/frbench/rv5le-unit-head.txt\n- /tmp/frbench/rv5le-unit-base.txt\n- /tmp/frbench/rv5le-rd-head.txt\n- /tmp/frbench/rv5le-rd-base.txt\n- /tmp/frbench/rv5le-unit-readers-head.txt\n- /tmp/frbench/rv5le-stateapi-head.txt\n- /tmp/frbench/rv5le-ui-full-head.log (incomplete)\n- /tmp/frbench/rv5le-rd-78ec.txt (incomplete)\n\nProbe outputs:\n- /tmp/frbench/rv5le-probe/out-head.txt\n- /tmp/frbench/rv5le-probe/out2-head.txt\n- /tmp/frbench/rv5le-probe/out3-head.txt\n- /tmp/frbench/rv5le-probe/out-base.txt\n\nProbe sources: /tmp/frbench/rv5le-probe/zz-rv5-probe.test.ts and /tmp/frbench/rv5le-probe/zz-rv5-probe2.test.ts."
+ },
+ "verdict": "pass",
+ "saved_at": "2026-12-07T12:21:10.166Z"
+}

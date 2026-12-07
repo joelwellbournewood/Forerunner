@@ -43,3 +43,4 @@ module.exports = [
   { id: "W8j-lce-sharetasks", severity: "tests", place: "tail", evidence: EV2,
     text: "R3 (recheck of fixup 3): no case proves that under Details the share on a paused line equals the person-view share taskFigures sums for 'Tasks in this session'; add a real-daemon case with a priced task, then a budget pause, then a continued run, asserting the two agree." },
 ];
+module.exports.push(...require("/tmp/frbench/fixup4-items.cjs"));
