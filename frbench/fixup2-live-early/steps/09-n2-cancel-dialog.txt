@@ -1,0 +1,112 @@
+Forerunner
+Kite notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kite notes
+Ready: 1 task waits for your Start
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+designer
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Create the page skeleton in index.html
+Light review · High priority · PR
+	Merged	coder	CHF 0.02	Reviewed and tried	
+Redo
+Take this work out
+
+Add the page behaviour in script.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Style the page in styles.css
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	designer	CHF 0.02	Reviewed and tried	
+Redo
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	tester	CHF 0.02	Reviewed	
+Redo
+
+Write the April notes page
+Light review · Medium priority
+	Ready	Agent's choice	
+each run stops at CHF 2.40
+	—	
+Pause
+Cancel
+
+Write the README: what the page does and how to open it
+Light review · Low priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+Write the April notes page
+×
+Ready
+Light review · Medium priority · Agent's choice
+What done looks like
+
+A notes page for April, linked from the home page.
+
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+
+No run yet.
+
+Cancel "Write the April notes page"?
+×
+
+Drops it.
+
+Note for the agent (optional)
+Goes into the task's next brief.
+Keep task
+Cancel task

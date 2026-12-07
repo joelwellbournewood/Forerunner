@@ -1662,3 +1662,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 06:06 UTC, 7 Dec: check-in 175
 - fixup2:live-early (agent afe2c01ff274c8c6b) has N1-N5 committed, all signed: 597b025f (R1 limit words, every reader), b1e35f0e (recall task-hit day), c98753d9 (merged task's day), 390af484 (Docker card cancel day), bbe60cbf (Details CHF adds up as read). fix/live-early = bbe60cbf. Left: N6 (Setup default), the R2 sweep, bench walk, full validation; then the two lenses.
 - No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
+
+## 06:52 UTC, 7 Dec: check-in 176
+- fixup2:live-early: N6 and R2 sweep committed, all signed: 39bf2f7b (Setup default from GET /me), 73ee43e9 (running task's minutes from its run in flight, not row write), 4a7fd79a (bench stand-in GitHub limit fault file). fix/live-early = 4a7fd79a. Full validation running (pnpm test:e2e under heavy.lock at 06:51).
+- No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).

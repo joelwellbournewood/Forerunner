@@ -1,0 +1,186 @@
+{
+  "steps": [
+    {
+      "at": "2026-12-07T06:33:47.630Z",
+      "what": "N1b: overview after the limit lifted",
+      "data": {
+        "lines": [
+          "Done: all 5 tasks. 5 pull requests and the docs one wait for you to merge.",
+          "This session left 5 reviewed pull requests for you to merge. Nothing left. CHF 0.10.",
+          "On GitHub: bench/seeded",
+          "Merging: you press Merge · Change",
+          "Waiting for you to merge",
+          "Merge puts the work into main with a merge commit; one that builds on others merges them first.",
+          "Merge",
+          "Merge",
+          "Merges #3 first.",
+          "Merge",
+          "Merges #3 first.",
+          "Merge",
+          "Merges #3, #4 and #5 first.",
+          "Merge",
+          "Merges #3 and #4 first.",
+          "Forerunner's docs, merge them when you like",
+          "Merge",
+          "Research reads: any public website · Change"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:48.131Z",
+      "what": "N1b: GitHub's limit on merges",
+      "data": {
+        "at": "2026-12-07T06:33:48.131Z",
+        "liftsAtUtc": "2026-12-07T06:43:48.131Z"
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:48.137Z",
+      "what": "N1b: Merge buttons",
+      "data": {
+        "count": 6
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:51.743Z",
+      "what": "N1b: overview after Merge (a change)",
+      "data": {
+        "lines": [
+          "Done: all 5 tasks. 4 pull requests and the docs one wait for you to merge.",
+          "This session left 5 reviewed pull requests for you to merge. Nothing left. CHF 0.10.",
+          "On GitHub: bench/seeded",
+          "Merging: you press Merge · Change",
+          "#3 is not merged yet: the row below says why.",
+          "Waiting for you to merge",
+          "Merge puts the work into main with a merge commit; one that builds on others merges them first.",
+          "GitHub's limit on changes is reached until 7 December 06:43, so #3 is not merged yet: Forerunner tries the merge again.",
+          "Merge",
+          "Merges #3 first.",
+          "Merge",
+          "Merges #3 first.",
+          "Merge",
+          "Merges #3, #4 and #5 first.",
+          "Merge",
+          "Merges #3 and #4 first.",
+          "Forerunner's docs, merge them when you like",
+          "Merge",
+          "Research reads: any public website · Change"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:51.773Z",
+      "what": "N1b: tasks while merges are limited",
+      "data": {
+        "tasks": [
+          {
+            "title": "Create the page skeleton in index.html",
+            "status": "done",
+            "display": "Accepted · merges once GitHub's limit lifts",
+            "detail": "GitHub's limit on changes is reached until 7 December 06:43, so #3 is not merged yet: Forerunner tries the merge again."
+          },
+          {
+            "title": "Add the page behaviour in script.js",
+            "status": "done",
+            "display": "Accepted · waiting for you to merge",
+            "detail": null
+          },
+          {
+            "title": "Style the page in styles.css",
+            "status": "done",
+            "display": "Accepted · waiting for you to merge",
+            "detail": null
+          },
+          {
+            "title": "Check that index.html, styles.css and script.js work together",
+            "status": "done",
+            "display": "Accepted · waiting for you to merge",
+            "detail": null
+          },
+          {
+            "title": "Write the README: what the page does and how to open it",
+            "status": "done",
+            "display": "Accepted · waiting for you to merge",
+            "detail": null
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:54.669Z",
+      "what": "N1b: tasks page",
+      "data": {
+        "lines": [
+          "Done: all 5 tasks. 4 pull requests and the docs one wait for you to merge.",
+          "Needs your answer",
+          "Waiting for GitHub",
+          "Accepted · merges once GitHub's limit lifts\tcoder\tCHF 0.02\tReviewed and tried",
+          "Accepted · waiting for you to merge\tcoder\tCHF 0.02\tReviewed and tried",
+          "Accepted · waiting for you to merge\tdesigner\tCHF 0.02\tReviewed and tried",
+          "Accepted · waiting for you to merge\ttester\tCHF 0.02\tReviewed",
+          "Accepted · waiting for you to merge\twriter\tCHF 0.02\tReviewed"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:54.669Z",
+      "what": "N1b: GitHub requests while merges are limited",
+      "data": {
+        "lines": [
+          "PUT /repos/bench/seeded/pulls/3/merge 403",
+          "POST /bench/seeded.git/git-upload-pack 200",
+          "PUT /repos/bench/seeded/pulls/3/merge 403"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:54.674Z",
+      "what": "N1b: pulls",
+      "data": {
+        "pulls": [
+          {
+            "number": 7,
+            "head": "fr/21a91ecf-write-the-readme-what-the-page-does-and",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 6,
+            "head": "fr/6e956096-check-that-index-html-styles-css-and-scr",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 5,
+            "head": "fr/6d502f1c-style-the-page-in-styles-css",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 4,
+            "head": "fr/d1216ab1-add-the-page-behaviour-in-script-js",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 3,
+            "head": "fr/35444989-create-the-page-skeleton-in-index-html",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 1,
+            "head": "fr/intake-71dc711d-kite-notes-docs",
+            "state": "open",
+            "merged": false
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:54.675Z",
+      "what": "N1b: GitHub's limit off"
+    }
+  ],
+  "projectId": "01a24f34-4d2b-7054-a2e5-455a71dc711d"
+}

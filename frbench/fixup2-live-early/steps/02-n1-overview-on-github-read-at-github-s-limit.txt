@@ -1,0 +1,47 @@
+Forerunner
+Kite notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kite notes
+Done: all 5 tasks. 5 pull requests and the docs one wait for you to merge.
+Open Overview
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 5 tasks: "Create the page skeleton in index.html", "Add the page behaviour in script.js", "Style the page in styles.css" and 2 more.
+This session left 5 reviewed pull requests for you to merge. Nothing left. CHF 0.10.
+
+just now · Open the session · All 2 sessions
+
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+GitHub's limit on reads is reached until 7 December 06:43, so the pull requests are not listed.
+
+Changed by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md, README.md
+
+Research reads: any public website · Change
+Decisions
+The plan for Kite notes: Approved. (you, 7 Dec)
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -1,0 +1,43 @@
+Forerunner
+Kite notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kite notes
+Done: all 5 tasks. 4 pull requests and the docs one wait for you to merge.
+Open Overview
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+What happened to the April and May notes page?
+Make this a task
+[stand-in model] From the record: Task "Write the April notes page" of Kite notes: Cancelled What done looks like: A notes page for April, linked from the home page.
+
+From: Write the April notes page (3 Dec)
+
+When did I cancel the April notes page?
+Make this a task
+[stand-in model] From the record: You, in the app, Thu 3 Dec 06:35: cancelled "Write the April notes page"
+
+From: You, in the app, Thu 3 Dec 06:35: cancelled "Write the April notes page" (3 Dec)
+
+Think it throughThinks longer on this model: about 30 seconds, at most CHF 0.14.
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

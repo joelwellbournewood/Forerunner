@@ -1,0 +1,115 @@
+Forerunner
+Kite notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kite notes
+Done: all 5 tasks. 4 pull requests and the docs one wait for you to merge.
+Open Overview
+Start session
+
+A small notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+designer
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Create the page skeleton in index.html
+Light review · High priority · PR
+	Merged	coder	CHF 0.02	Reviewed and tried	
+Redo
+Take this work out
+
+Add the page behaviour in script.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Style the page in styles.css
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	designer	CHF 0.02	Reviewed and tried	
+Redo
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	tester	CHF 0.02	Reviewed	
+Redo
+
+Write the README: what the page does and how to open it
+Light review · Low priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.02	Reviewed	
+Redo
+New task
+×
+Title
+What done looks like
+Criteria (optional)
+One per line; the critic checks each.
+Waits for
+Create the page skeleton in index.html (done)
+Add the page behaviour in script.js (done)
+Style the page in styles.css (done)
+Check that index.html, styles.css and script.js work together (done)
+Write the README: what the page does and how to open it (done)
+The tasks that must be done before this one runs.
+Review level
+The project's default (Light review)
+Light review: the critic reads the work and tries it here; nothing runs in Docker
+Full review: needs Docker, not running on this computer
+Full review and your sign-off: needs Docker, not running on this computer
+Who does it
+Let the agent choose
+coder: Implements a scoped code change with tests inside a sandboxed worktre…
+data-analyst: Answers quantitative questions from provided data files with reproduc…
+designer: Produces interface designs as specs and simple markup, grounded in th…
+migration-specialist: Plans and implements schema, data-format and dependency migrations wi…
+ops-deploy: Builds, packages and deploys to the environment named in the brief us…
+researcher: Answers a question from the sources it is given, cites every claim, a…
+reviewer: Reads a change for correctness, scope and conventions and returns fin…
+science-evaluator: Checks a scientific or quantitative claim against its data, method an…
+tester: Writes and runs tests that prove or disprove a change against its acc…
+writer-marketing: Writes user-facing text, release notes, documentation pages and marke…
+Me: ask me in the Inbox
+Priority
+Low
+Medium
+High
+High runs first.
+Budget (CHF, optional)
+Its work, the critic's reviews and any fixes count. Empty: each run stops at its specialist's limit.
+Cancel
+Add task

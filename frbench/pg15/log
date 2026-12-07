@@ -47,3 +47,47 @@
 2026-12-07 05:40:43.182 UTC [21773] STATEMENT:  INSERT INTO "project" ("id", "created_at", "updated_at", "author_agent", "author_human", "version", "name", "goal", "repos", "stage", "status", "budget_usd_micro", "autonomy_level", "summary_cache", "data_assets", "settings", "small_project_mode", "active", "budget_chf_micro") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING *
 2026-12-07 05:45:29.877 UTC [21684] LOG:  checkpoint starting: time
 2026-12-07 05:47:32.374 UTC [21684] LOG:  checkpoint complete: wrote 1221 buffers (7.5%); 0 WAL file(s) added, 0 removed, 1 recycled; write=121.794 s, sync=0.648 s, total=122.498 s; sync files=15546, longest=0.003 s, average=0.001 s; distance=24983 kB, estimate=24983 kB; lsn=0/2D552A8, redo lsn=0/2D55270
+2026-12-07 06:49:57.451 UTC [14739] ERROR:  new row for relation "change_log" violates check constraint "change_log_source_enum"
+2026-12-07 06:49:57.451 UTC [14739] DETAIL:  Failing row contains (x0, 2026-11-16T10:00:00.000Z, 2026-11-16T10:00:00.000Z, null, null, 1, null, null, , [], {}, {}, project, null, null, undoable, null, session, ).
+2026-12-07 06:49:57.451 UTC [14739] STATEMENT:  INSERT INTO "change_log" ("id", "created_at", "updated_at", "source") VALUES ($1, $2, $3, $4)
+2026-12-07 06:49:57.499 UTC [14740] ERROR:  new row for relation "change_log" violates check constraint "change_log_source_enum"
+2026-12-07 06:49:57.499 UTC [14740] DETAIL:  Failing row contains (x1, 2026-11-16T10:00:00.000Z, 2026-11-16T10:00:00.000Z, null, null, 1, null, null, , [], {}, {}, project, null, null, undoable, null, model, ).
+2026-12-07 06:49:57.499 UTC [14740] STATEMENT:  INSERT INTO "change_log" ("id", "created_at", "updated_at", "source") VALUES ($1, $2, $3, $4)
+2026-12-07 06:50:30.372 UTC [21684] LOG:  checkpoint starting: time
+2026-12-07 06:50:36.649 UTC [17889] ERROR:  new row for relation "task" violates check constraint "task_status_enum"
+2026-12-07 06:50:36.649 UTC [17889] DETAIL:  Failing row contains (raw-bogus-0, 2026-03-01T09:00:00.000Z, 2026-03-01T09:00:00.000Z, null, null, 1, 019ca8a0-3e80-7165-bd4b-1bcdb317c9d0, null, raw, , [], 0, bogus, 0, null, null, [], 0, 0, 0, null, null, 0, null, null, , null, 0, null).
+2026-12-07 06:50:36.649 UTC [17889] STATEMENT:  INSERT INTO "task" ("id","created_at","updated_at","version","project_id","title","status","risk_tier")
+	             VALUES ($1, $2, $3, 1, $4, 'raw', $5, $6)
+2026-12-07 06:50:36.655 UTC [17890] ERROR:  new row for relation "task" violates check constraint "task_risk_tier_check"
+2026-12-07 06:50:36.655 UTC [17890] DETAIL:  Failing row contains (raw-draft-9, 2026-03-01T09:00:00.000Z, 2026-03-01T09:00:00.000Z, null, null, 1, 019ca8a0-3e80-7165-bd4b-1bcdb317c9d0, null, raw, , [], 9, draft, 0, null, null, [], 0, 0, 0, null, null, 0, null, null, , null, 0, null).
+2026-12-07 06:50:36.655 UTC [17890] STATEMENT:  INSERT INTO "task" ("id","created_at","updated_at","version","project_id","title","status","risk_tier")
+	             VALUES ($1, $2, $3, 1, $4, 'raw', $5, $6)
+2026-12-07 06:50:36.664 UTC [17891] ERROR:  insert or update on table "task" violates foreign key constraint "task_project_id_fkey"
+2026-12-07 06:50:36.664 UTC [17891] DETAIL:  Key (project_id)=(no-such-project) is not present in table "project".
+2026-12-07 06:50:36.664 UTC [17891] STATEMENT:  INSERT INTO "task" ("id","created_at","updated_at","version","project_id","title","status","risk_tier")
+	             VALUES ($1, $2, $3, 1, $4, 'raw', $5, $6)
+2026-12-07 06:50:39.530 UTC [17892] ERROR:  append_only: event
+2026-12-07 06:50:39.530 UTC [17892] CONTEXT:  PL/pgSQL function forerunner_append_only() line 1 at RAISE
+2026-12-07 06:50:39.530 UTC [17892] STATEMENT:  UPDATE "event" SET "type" = $1 WHERE "id" = $2
+2026-12-07 06:50:39.531 UTC [17900] ERROR:  append_only: event
+2026-12-07 06:50:39.531 UTC [17900] CONTEXT:  PL/pgSQL function forerunner_append_only() line 1 at RAISE
+2026-12-07 06:50:39.531 UTC [17900] STATEMENT:  DELETE FROM "event" WHERE "id" = $1
+2026-12-07 06:50:40.756 UTC [17901] ERROR:  duplicate key value violates unique constraint "device_public_key_idx"
+2026-12-07 06:50:40.756 UTC [17901] DETAIL:  Key (public_key)=(ed25519:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=) already exists.
+2026-12-07 06:50:40.756 UTC [17901] STATEMENT:  INSERT INTO "device" ("id", "created_at", "updated_at", "author_agent", "author_human", "version", "owner_human_id", "name", "platform", "public_key", "kind", "last_seen", "revoked", "revoked_at", "paired_at", "push_token", "wrap_public_key") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING *
+2026-12-07 06:50:42.789 UTC [17894] ERROR:  append_only: audit_log
+2026-12-07 06:50:42.789 UTC [17894] CONTEXT:  PL/pgSQL function forerunner_append_only() line 1 at RAISE
+2026-12-07 06:50:42.789 UTC [17894] STATEMENT:  UPDATE "audit_log" SET "allowed" = $1 WHERE "id" = $2
+2026-12-07 06:50:42.791 UTC [17897] ERROR:  append_only: audit_log
+2026-12-07 06:50:42.791 UTC [17897] CONTEXT:  PL/pgSQL function forerunner_append_only() line 1 at RAISE
+2026-12-07 06:50:42.791 UTC [17897] STATEMENT:  DELETE FROM "audit_log" WHERE "id" = $1
+2026-12-07 06:50:43.160 UTC [17896] ERROR:  duplicate key value violates unique constraint "extension_kind_name_idx"
+2026-12-07 06:50:43.160 UTC [17896] DETAIL:  Key (kind, name)=(mcp_server, github) already exists.
+2026-12-07 06:50:43.160 UTC [17896] STATEMENT:  INSERT INTO "extension" ("id", "created_at", "updated_at", "author_agent", "author_human", "version", "kind", "name", "ext_version", "enabled", "permissions", "cost_usd_micro", "source_url", "status", "config") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *
+2026-12-07 06:50:43.190 UTC [17899] ERROR:  duplicate key value violates unique constraint "source_candidate_source_id_key_idx"
+2026-12-07 06:50:43.190 UTC [17899] DETAIL:  Key (source_id, key)=(019ca8a2-1b10-749d-ba6f-ff59870f4d84, github:acme/alpha) already exists.
+2026-12-07 06:50:43.190 UTC [17899] STATEMENT:  INSERT INTO "source_candidate" ("id", "created_at", "updated_at", "author_agent", "author_human", "version", "source_id", "kind", "name", "locator", "key", "proposed_name", "status", "existing_install", "install_marker", "project_id", "is_git", "details", "last_seen_at") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING *
+2026-12-07 06:50:43.201 UTC [17893] ERROR:  duplicate key value violates unique constraint "project_name_idx"
+2026-12-07 06:50:43.201 UTC [17893] DETAIL:  Key (name)=(Demo) already exists.
+2026-12-07 06:50:43.201 UTC [17893] STATEMENT:  INSERT INTO "project" ("id", "created_at", "updated_at", "author_agent", "author_human", "version", "name", "goal", "repos", "stage", "status", "budget_usd_micro", "autonomy_level", "summary_cache", "data_assets", "settings", "small_project_mode", "active", "budget_chf_micro") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING *
+2026-12-07 06:51:51.000 UTC [21684] LOG:  checkpoint complete: wrote 518 buffers (3.2%); 0 WAL file(s) added, 0 removed, 1 recycled; write=79.804 s, sync=0.812 s, total=80.628 s; sync files=16480, longest=0.003 s, average=0.001 s; distance=12989 kB, estimate=23784 kB; lsn=0/49F8D80, redo lsn=0/3A04818

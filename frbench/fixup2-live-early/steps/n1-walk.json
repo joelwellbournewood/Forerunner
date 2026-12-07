@@ -1,0 +1,244 @@
+{
+  "steps": [
+    {
+      "at": "2026-12-07T06:32:57.164Z",
+      "what": "N1: first session ended",
+      "data": {
+        "pulls": [
+          {
+            "number": 7,
+            "head": "fr/21a91ecf-write-the-readme-what-the-page-does-and",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 6,
+            "head": "fr/6e956096-check-that-index-html-styles-css-and-scr",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 5,
+            "head": "fr/6d502f1c-style-the-page-in-styles-css",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 4,
+            "head": "fr/d1216ab1-add-the-page-behaviour-in-script-js",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 3,
+            "head": "fr/35444989-create-the-page-skeleton-in-index-html",
+            "state": "open",
+            "merged": false
+          },
+          {
+            "number": 1,
+            "head": "fr/intake-71dc711d-kite-notes-docs",
+            "state": "open",
+            "merged": false
+          }
+        ],
+        "tasks": [
+          {
+            "title": "Create the page skeleton in index.html",
+            "status": "done"
+          },
+          {
+            "title": "Add the page behaviour in script.js",
+            "status": "done"
+          },
+          {
+            "title": "Style the page in styles.css",
+            "status": "done"
+          },
+          {
+            "title": "Check that index.html, styles.css and script.js work together",
+            "status": "done"
+          },
+          {
+            "title": "Write the README: what the page does and how to open it",
+            "status": "done"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:02.078Z",
+      "what": "N1: overview before",
+      "data": {
+        "lines": [
+          "Done: all 5 tasks. 5 pull requests and the docs one wait for you to merge.",
+          "This session left 5 reviewed pull requests for you to merge. Nothing left. CHF 0.10.",
+          "On GitHub: bench/seeded",
+          "Merging: you press Merge · Change",
+          "Waiting for you to merge",
+          "Merge puts the work into main with a merge commit; one that builds on others merges them first.",
+          "Merge",
+          "Merge",
+          "Merges #3 first.",
+          "Merge",
+          "Merges #3 first.",
+          "Merge",
+          "Merges #3, #4 and #5 first.",
+          "Merge",
+          "Merges #3 and #4 first.",
+          "Forerunner's docs, merge them when you like",
+          "Merge",
+          "Research reads: any public website · Change"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:02.579Z",
+      "what": "N1: GitHub's limit on",
+      "data": {
+        "at": "2026-12-07T06:33:02.579Z",
+        "liftsAtUtc": "2026-12-07T06:43:02.579Z"
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:02.590Z",
+      "what": "N1: GET pull-requests while limited",
+      "data": {
+        "status": 200,
+        "body": "{\"repository\":{\"fullName\":\"bench/seeded\",\"url\":\"http://127.0.0.1:34557/bench/seeded\"},\"waiting\":[],\"error\":\"GitHub's limit on reads is reached until 7 December 06:43, so the pull requests are not listed.\",\"errorKind\":\"unreachable\",\"mode\":{\"key\":\"you\",\"label\":\"You press Merge\"}}"
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:06.471Z",
+      "what": "N1: overview while limited (a read)",
+      "data": {
+        "lines": [
+          "Done: all 5 tasks. 5 pull requests and the docs one wait for you to merge.",
+          "This session left 5 reviewed pull requests for you to merge. Nothing left. CHF 0.10.",
+          "On GitHub: bench/seeded",
+          "Merging: you press Merge · Change",
+          "GitHub's limit on reads is reached until 7 December 06:43, so the pull requests are not listed.",
+          "Research reads: any public website · Change"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:06.475Z",
+      "what": "N1: Merge buttons",
+      "data": {
+        "count": 0
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:06.482Z",
+      "what": "N1: tasks while limited",
+      "data": {
+        "tasks": [
+          {
+            "title": "Create the page skeleton in index.html",
+            "status": "done",
+            "reason": "PR left open for you: the project's merge mode is \"You press Merge\"",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            }
+          },
+          {
+            "title": "Add the page behaviour in script.js",
+            "status": "done",
+            "reason": "PR left open for you: the project's merge mode is \"You press Merge\"",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            }
+          },
+          {
+            "title": "Style the page in styles.css",
+            "status": "done",
+            "reason": "PR left open for you: the project's merge mode is \"You press Merge\"",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            }
+          },
+          {
+            "title": "Check that index.html, styles.css and script.js work together",
+            "status": "done",
+            "reason": "PR left open for you: the project's merge mode is \"You press Merge\"",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            }
+          },
+          {
+            "title": "Write the README: what the page does and how to open it",
+            "status": "done",
+            "reason": "PR left open for you: the project's merge mode is \"You press Merge\"",
+            "display": {
+              "key": "done",
+              "label": "Accepted · waiting for you to merge",
+              "tone": "good",
+              "detail": null,
+              "agentName": null,
+              "since": null,
+              "blocker": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:09.306Z",
+      "what": "N1: tasks page",
+      "data": {
+        "lines": [
+          "Done: all 5 tasks. 5 pull requests and the docs one wait for you to merge.",
+          "Needs your answer",
+          "Waiting for GitHub",
+          "Accepted · waiting for you to merge\tcoder\tCHF 0.02\tReviewed and tried",
+          "Accepted · waiting for you to merge\tcoder\tCHF 0.02\tReviewed and tried",
+          "Accepted · waiting for you to merge\tdesigner\tCHF 0.02\tReviewed and tried",
+          "Accepted · waiting for you to merge\ttester\tCHF 0.02\tReviewed",
+          "Accepted · waiting for you to merge\twriter\tCHF 0.02\tReviewed"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:09.307Z",
+      "what": "N1: GitHub requests while limited",
+      "data": {
+        "lines": [
+          "GET /repos/bench/seeded/pulls 403",
+          "GET /repos/bench/seeded/pulls 403",
+          "GET /repos/bench/seeded/pulls 403",
+          "GET /repos/bench/seeded/issues/2/comments 403"
+        ]
+      }
+    },
+    {
+      "at": "2026-12-07T06:33:09.308Z",
+      "what": "N1: GitHub's limit off"
+    }
+  ],
+  "projectId": "01a24f34-4d2b-7054-a2e5-455a71dc711d"
+}
