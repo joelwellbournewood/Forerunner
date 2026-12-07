@@ -1,5 +1,5 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join, normalize, sep } from "node:path";
+import { isAbsolute, join, normalize, sep } from "@forerunner/platform";
 
 /**
  * helpers-visible (HL-12, ADR 0125): how much of a helper's draft its parent kept, measured from
