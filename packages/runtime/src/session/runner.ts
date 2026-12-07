@@ -2614,11 +2614,23 @@ export class SessionRunner {
       // nothing to approve, and the session ends `completed` having run nothing.
       const approvalItems = planned(plan);
       const approval = planApprovalOf(opts.planApproved, approvalItems);
-      if (
-        (autonomy === 0 || autonomy === 1) &&
-        approval !== "approved" &&
-        approvalItems.length > 0
-      ) {
+      const asksApproval =
+        (autonomy === 0 || autonomy === 1) && approval !== "approved" && approvalItems.length > 0;
+      // live-early (W8j-stf-pauselevels): a stop or a pause the person sent while the session
+      // prepared (Stop after this task pressed during its context step or its skills read; the
+      // take-in above left this session's own pause message unread) is read here, before the
+      // plan card, by the same re-check the first task's turn does at level 2 and up: the
+      // session files no card and sends no update, and ends "Stopped after the task, as asked:
+      // N not started.". Before, at levels 0 and 1 the plan card was filed anyway: the session
+      // ended "Ended with a plan for you to approve: nothing done." and told the person its
+      // task "is ready to continue", though they had asked it to stop.
+      const stopBeforePlan = asksApproval
+        ? (await this.recheckInbox(agent.id, session.id, emit, heard)).interrupt
+        : null;
+      if (stopBeforePlan) {
+        stopReason = "stopped_by_message";
+        skipped.push(...approvalItems.map((i) => i.taskId));
+      } else if (asksApproval) {
         const changed = approval === "changed";
         const approvedPlanId = typeof opts.planApproved === "string" ? opts.planApproved : null;
         const planId = planIdOf(session.id, approvalItems);

@@ -1122,7 +1122,8 @@ failed".
 one) lets the task in flight finish, starts no other, and ends the session ("Stopped after the
 task, as asked"). Pressed before the first task starts (while the session reads the project's
 skills or plans), it starts no task: the log counts the tasks it did not start ("Stopped after
-the task, as asked: 1 not started."). **Stop now** asks once, then stops the task at once: it goes
+the task, as asked: 1 not started."). At the Advisor and Assisted levels it also files no plan
+for you to approve: you asked it to stop. **Stop now** asks once, then stops the task at once: it goes
 back to Ready with "Stopped by you", and what it wrote so far stays in the project's folder. A
 step Stop now cuts off is still billed for what Claude had read by then; that amount is counted
 once and the same everywhere: on the task, the session, Costs and what is left this month. A task

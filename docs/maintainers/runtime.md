@@ -1142,7 +1142,12 @@ message unread (`pausedSessionOf(body) === session.id` and its stored `from_agen
 session's agent, as `resumeSession` withdraws only those; live-early, W8j-stf-pausesender), so the
 re-check before the first task reads it and ends the session there, no task started ("Stopped
 after the task, as asked: 1 not started."); a peer's message shaped like it is taken in like any
-other message. See "Stop while a session prepares".
+other message. At levels 0 and 1 that re-check runs before the plan card is filed (live-early,
+W8j-stf-pauselevels): a stop or a pause read there files no card and ends the session the same
+way, `stopped_by_message` with the plan's tasks counted as not started; before, the card was filed
+anyway and the session ended "Ended with a plan for you to approve: nothing done." with '"X" is
+ready to continue.' (real-daemon-stop-window.test.ts "W8j-stf-pauselevels", level 0 and level 1,
+failed on 9063fc0d). See "Stop while a session prepares".
 
 **Live steps (design §4.14, U-086).** The executor reports every `model_call_end` and every
 `tool_result`/`tool_denied` of the task's run through `ctx.onStep` (`TaskStep`); the runner
