@@ -498,6 +498,84 @@ describe("closeout: the inbox is re-checked between tasks (E.4)", () => {
   });
 });
 
+/**
+ * live-early (W8j-stf-pausesender): the brief's inbox take-in leaves this session's pause message
+ * unread so the re-check before the first task stops the session on it (sk-stopfix: Stop after
+ * this task pressed while the session prepared). Only the session's own agent sends that message
+ * (the pause port sends it from and to the principal agent; resumeSession withdraws only those).
+ * Before, the take-in left any pause-shaped message naming the session unread, whoever sent it: a
+ * peer's message "pause: … (session <id>)" stopped the session before its first task, and the
+ * person read "Stopped after the task, as asked." when nobody asked.
+ */
+describe("live-early: a pause message read while the session prepares counts only from its own agent (W8j-stf-pausesender)", () => {
+  let w: World;
+  beforeEach(async () => {
+    w = await world();
+  });
+  afterEach(() => w.store.close());
+
+  /** A session whose skills read runs `during` (the window before the brief reads the inbox). */
+  function runWithPrep(during: (sessionId: string) => Promise<void>) {
+    return runnerFor(w, executorByTitle(w)).start({
+      agentId: w.alice,
+      projectId: w.project,
+      trigger: "manual",
+      budgetCapUsdMicro: 5_000_000,
+      grant,
+      readSkills: async () => {
+        const [running] = await w.store.session.active(w.alice);
+        if (!running) throw new Error("no running session");
+        await during(running.id);
+        return { claims: [], readFailed: false };
+      },
+    });
+  }
+
+  it("a peer's pause-shaped message naming the session is read at the take-in and stops nothing: the task runs and the session ends done", async () => {
+    const only = await addTask(w, "Only");
+    let peerId = "";
+    const res = await runWithPrep(async (sessionId) => {
+      peerId = (
+        await w.store.message.send({
+          from_agent_id: w.bob,
+          to_agent_id: w.alice,
+          type: "request",
+          body: pauseMessageBody(sessionId, "lunch"),
+          requires_ack: false,
+          author_agent: w.bob,
+        })
+      ).id;
+    });
+    const peer = await w.store.message.mustGet(peerId);
+    expect(peer.body).toBe(`pause: lunch (session ${res.sessionId})`);
+    expect(peer.read_at).not.toBeNull();
+    expect(res.completed).toEqual([only.id]);
+    expect(res.stopReason).toBe("completed");
+    expect(res.status).toBe("completed");
+    expect(res.summary).not.toContain("Stopped after the task");
+    const types = (await w.store.event.list(res.sessionId)).map((e) => e.type);
+    expect(types).toContain("task.started");
+  });
+
+  it("the session's own pause, sent by the pause port while it prepares, still stops it before its first task", async () => {
+    await addTask(w, "Only");
+    const ports = sessionPausePorts({
+      store: w.store,
+      kill: { activeCount: () => 1 },
+      agentId: w.alice,
+      humanId: w.human,
+    });
+    const res = await runWithPrep(async (sessionId) => {
+      await ports.pauseSession?.(sessionId, "lunch");
+    });
+    expect(res.completed).toEqual([]);
+    expect(res.stopReason).toBe("stopped_by_message");
+    expect(res.summary).toContain("Stopped after the task, as asked.");
+    const types = (await w.store.event.list(res.sessionId)).map((e) => e.type);
+    expect(types).not.toContain("task.started");
+  });
+});
+
 describe("closeout: the inbox is re-checked before the session-end writes (E.4)", () => {
   let w: World;
   beforeEach(async () => {

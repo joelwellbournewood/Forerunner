@@ -2318,7 +2318,16 @@ export class SessionRunner {
         // reads it and stops the session there ("Stopped after the task, as asked"), with no task
         // started, as a pause pressed after the brief. Before, it was marked read with the rest
         // and never acted on: the session ran every task it planned and ended "Done".
-        if (pausedSessionOf(m.body) === session.id) continue;
+        // live-early (W8j-stf-pausesender): only the pause this session's own agent sent (the
+        // pause port sends it from and to the principal agent; resumeSession withdraws only
+        // those). A peer's message shaped like it is taken in like any other message: before, it
+        // stayed unread and stopped the session before its first task, as if the person asked.
+        // (The brief names the sender; the stored row holds its id.)
+        if (
+          pausedSessionOf(m.body) === session.id &&
+          (await store.message.get(m.id))?.from_agent_id === agent.id
+        )
+          continue;
         await store.message.markDelivered(m.id);
         await store.message.markRead(m.id);
         if (m.requiresAck && ACK_BY_READING.has(m.type)) {

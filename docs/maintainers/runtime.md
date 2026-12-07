@@ -1138,9 +1138,11 @@ re-check ends it `stopped` with "Stopped after the task, as asked". A session no
 process runs is ended at once (`endDeadSession`, stop reason `stopped_after_task`). Pressed while
 the session still prepares (its context step, its skills read, before its brief), the pause
 message is in the brief's unread inbox: the brief's take-in leaves this session's own pause
-message unread (`pausedSessionOf(body) === session.id`), so the re-check before the first task
-reads it and ends the session there, no task started ("Stopped after the task, as asked: 1 not
-started."); see "Stop while a session prepares".
+message unread (`pausedSessionOf(body) === session.id` and its stored `from_agent_id` is the
+session's agent, as `resumeSession` withdraws only those; live-early, W8j-stf-pausesender), so the
+re-check before the first task reads it and ends the session there, no task started ("Stopped
+after the task, as asked: 1 not started."); a peer's message shaped like it is taken in like any
+other message. See "Stop while a session prepares".
 
 **Live steps (design §4.14, U-086).** The executor reports every `model_call_end` and every
 `tool_result`/`tool_denied` of the task's run through `ctx.onStep` (`TaskStep`); the runner
@@ -14614,7 +14616,11 @@ every unread message read without acting on it. The re-check before the first ta
 so the session ran every task it planned (model calls, a push, a pull request left open) and ended
 "Done"; on the base, the same press answered "Stopped after the task, as asked" while the work
 went on. Now the take-in leaves this session's own pause message unread
-(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes); the re-check before
+(`pausedSessionOf(m.body) === session.id`, the body `session-ports.ts` writes, and, since
+live-early W8j-stf-pausesender, sent by the session's own agent: the stored row's `from_agent_id`,
+since the brief names the sender; before, a peer's message "pause: … (session <id>)" stayed unread
+and stopped the session before its first task, as if the person had asked;
+closeout-sessions.test.ts "W8j-stf-pausesender" failed on 51a73689); the re-check before
 the first task reads it, acts on it and ends the session `stopped`, `stopped_by_message`, "Stopped
 after the task, as asked: 1 not started.", with no task started, no model call, no push and no
 docs status (no task changed state), the same as a pause pressed after the brief. Not chosen: a
