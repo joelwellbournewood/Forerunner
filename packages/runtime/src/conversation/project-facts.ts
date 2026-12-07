@@ -8,6 +8,7 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
+import { TASK_DISPLAY_FILTERS } from "../daemon/api-types.ts";
 import { requestWords } from "../daemon/request-words.ts";
 import { resultAfterWait } from "../daemon/run-indicator.ts";
 import {
@@ -85,6 +86,104 @@ export function todayLine(timeZone: string, nowMs: number): string {
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim()}"`;
 
 /**
+ * live-early (W8j-lce-factdates): a day as the facts give it, "27 Oct", in the person's zone (a
+ * zone the platform does not know is read as UTC), or "" for a time that does not parse. The
+ * facts' past lines carry it so the answer can name when something happened: before, 7 of 10
+ * right answers about the past had no day (live check on 7fd4024d, as in live check 4).
+ */
+export function factDay(iso: string | null | undefined, timeZone = "UTC"): string {
+  const ms = Date.parse(iso ?? "");
+  if (!Number.isFinite(ms)) return "";
+  const of = (zone: string) => {
+    try {
+      return new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short" });
+    } catch {
+      return null;
+    }
+  };
+  const fmt = of(timeZone.trim() || "UTC") ?? (of("UTC") as Intl.DateTimeFormat);
+  return fmt.format(new Date(ms)).replace(/\.$/, "");
+}
+
+/**
+ * A badge's words as a status in the facts (live-early W8j-lce-quotedstatus): "status: accepted,
+ * waiting for you to merge". Before, "Accepted · waiting for you to merge" stood right after the
+ * quoted title, and the live model wrote 'The "Accepted" FAQ task'. A label that opens with a
+ * title in quotes keeps it.
+ */
+export function statusWords(label: string): string {
+  const said = label.replace(/\s+·\s+/g, ", ").trim();
+  return said.startsWith('"') ? said : said.charAt(0).toLowerCase() + said.slice(1);
+}
+
+/** The count words of each Tasks tab group (`stateCounts`). */
+const COUNT_WORDS: Readonly<Record<string, string>> = {
+  running: "running",
+  review: "being reviewed",
+  answer: "need your answer",
+  ready: "ready to run",
+  waiting: "waiting for a task",
+  stuck: "stuck",
+  docker: "waiting for Docker",
+  paused: "paused",
+  failed: "failed",
+  draft: "draft",
+  cancelled: "cancelled",
+  held: "waiting for another Forerunner",
+  github: "waiting for GitHub",
+  gone: "on your other computer, not seen lately",
+  claude: "waiting for Claude",
+};
+
+/** The status words a reply may put in quotes by mistake (`withoutQuotedStatus`). */
+const STATUS_WORDS =
+  /"(Accepted|Ready|Done|Merged|Merging|Failed|Running|Paused|Stuck|Draft|Cancelled|Waiting|Blocked)"/g;
+
+/**
+ * live-early (W8j-lce-quotedstatus): a status word the reply put in quotes, when it is no task's
+ * title, said plainly in lower case ('The "Accepted" FAQ task' becomes 'The accepted FAQ
+ * task'); a task titled "Done" keeps its quotes.
+ */
+export function withoutQuotedStatus(reply: string, titles: readonly string[]): string {
+  const named = new Set(titles.map((t) => t.trim().toLowerCase()));
+  return reply.replace(STATUS_WORDS, (whole, word: string) =>
+    named.has(word.toLowerCase()) ? whole : word.toLowerCase(),
+  );
+}
+
+/**
+ * live-early (W8j-lce-readycount): each state's count as the Tasks tab groups them, in its
+ * Status filter's order: "9 ready to run, 1 waiting for you to merge, 3 done". A done task's
+ * group is its badge after "Accepted · " ("waiting for you to merge", "merging") or "merged" /
+ * "done". Before, the head counted only done and open tasks, and the live model counted up to
+ * 15 lines itself: "Six tasks are ready to run ... That is nine, so let me correct myself".
+ */
+export function stateCounts(shown: readonly { key: string; label: string }[]): string {
+  const order = TASK_DISPLAY_FILTERS.map((f) => f.key as string);
+  // Within the done group: what waits for the person first, then merged, then done.
+  const doneOrder = ["waiting for you to merge", "merging", "merged", "done"];
+  const groups = new Map<string, { at: number; n: number }>();
+  for (const d of shown) {
+    const words =
+      d.key === "done"
+        ? statusWords(d.label.replace(/^Accepted\s+·\s+/, ""))
+            .replace(/[,:(].*$/, "")
+            .trim()
+        : (COUNT_WORDS[d.key] ?? statusWords(d.label));
+    const i = order.indexOf(d.key);
+    const sub = d.key === "done" ? doneOrder.indexOf(words) : 0;
+    const at = (i < 0 ? order.length : i) + (sub < 0 ? doneOrder.length : sub) / 10;
+    const g = groups.get(words) ?? { at, n: 0 };
+    g.n += 1;
+    groups.set(words, g);
+  }
+  return [...groups.entries()]
+    .sort((a, b) => a[1].at - b[1].at)
+    .map(([words, g]) => `${g.n} ${words}`)
+    .join(", ");
+}
+
+/**
  * Each task's earlier titles (task.update's renames in the change log, newest 1,000 changes), by
  * task id: what recall's task hits, task_get and (l4-chat-answers) the facts' task lines name.
  */
@@ -93,6 +192,20 @@ export async function earlierTitlesOf(
   projectId: string,
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
+  for (const [id, renames] of await renamesOf(store, projectId))
+    out.set(
+      id,
+      renames.map((r) => r.title),
+    );
+  return out;
+}
+
+/** Each task's renames (the earlier title and when it changed), newest first. */
+async function renamesOf(
+  store: Pick<StateStore, "changeLog">,
+  projectId: string,
+): Promise<Map<string, { title: string; at: string }[]>> {
+  const out = new Map<string, { title: string; at: string }[]>();
   for (const r of await store.changeLog.forProject(projectId, { limit: 1000 })) {
     const before = r.before as { task_id?: unknown; title?: unknown } | null;
     const after = r.after as { title?: unknown } | null;
@@ -104,7 +217,8 @@ export async function earlierTitlesOf(
     )
       continue;
     const list = out.get(before.task_id) ?? [];
-    if (!list.includes(before.title)) list.push(before.title);
+    if (!list.some((x) => x.title === before.title))
+      list.push({ title: before.title, at: r.created_at });
     out.set(before.task_id, list);
   }
   return out;
@@ -115,20 +229,49 @@ async function taskLine(
   store: Pick<StateStore, "review" | "finding">,
   t: TaskRow,
   label: string,
-  titleOf: (id: string) => string | undefined,
-  earlier: readonly string[] = [],
+  taskOf: (id: string) => Pick<TaskRow, "title" | "status"> | undefined,
+  earlier: readonly { title: string; at: string }[] = [],
+  timeZone = "UTC",
+  /** When it reached its state: a merged task's merge, else the row's last change. */
+  at: string = t.updated_at,
 ): Promise<string> {
   // l4-chat-answers (L4-chat-101): a renamed task names its earlier title, so "what happened to
   // the README task?" is answered from the facts after "Write the README" became "Write the
-  // guide" (live check 4: "There is no README task").
-  const was = earlier.length ? ` (earlier ${earlier.slice(0, 2).map(quote).join(", ")})` : "";
-  const parts = [`- ${quote(t.title)}${was}: ${label}`];
-  const waits = t.depends_on
-    .map((id) => titleOf(id))
-    .filter((x): x is string => !!x)
-    .map(quote);
-  if (waits.length && t.status !== "done" && t.status !== "cancelled")
-    parts.push(`waits for ${waits.join(", ")}`);
+  // guide" (live check 4: "There is no README task"). live-early (W8j-lce-factdates): with the
+  // day it was renamed.
+  const renamed = earlier[0] ? factDay(earlier[0].at, timeZone) : "";
+  const was = earlier.length
+    ? ` (earlier ${earlier
+        .slice(0, 2)
+        .map((e) => quote(e.title))
+        .join(", ")}${renamed ? `, renamed ${renamed}` : ""})`
+    : "";
+  // live-early (W8j-lce-quotedstatus): the status after "status:", never right after the title.
+  const parts = [`- ${quote(t.title)}${was}: status: ${statusWords(label)}`];
+  // live-early (W8j-lce-factdates): the day a task failed, was cancelled, accepted or merged.
+  const day = factDay(at, timeZone);
+  if (day && t.status === "failed") parts.push(`failed ${day}`);
+  else if (day && t.status === "cancelled") parts.push(`cancelled ${day}`);
+  else if (day && t.status === "done")
+    parts.push(`${/^merged\b/i.test(label) ? "merged" : "finished"} ${day}`);
+  // live-early (W8j-lce-leftstale): a wait that is met is said as met. Before, every open task
+  // read 'waits for "X"' after X was done, and chat said the CHANGELOG task "waits for the README
+  // line to be merged" while the Tasks tab said Ready.
+  if (t.status !== "done" && t.status !== "cancelled") {
+    const deps = t.depends_on
+      .map((id) => taskOf(id))
+      .filter((x): x is Pick<TaskRow, "title" | "status"> => !!x);
+    const open = deps.filter((d) => d.status !== "done" && d.status !== "cancelled");
+    const met = deps.filter((d) => d.status === "done");
+    // The status may already name it ("waiting for "X""): said once.
+    const said = open.map((d) => quote(d.title));
+    if (said.length && !said.every((q) => label.includes(q)))
+      parts.push(`waits for ${said.join(", ")}`);
+    if (met.length)
+      parts.push(
+        `its wait for ${met.map((d) => quote(d.title)).join(", ")} is met (${met.length > 1 ? "they are" : "it is"} done)`,
+      );
+  }
   if (["failed", "needs_human"].includes(t.status) && t.reason.trim()) {
     const why = plainReason(t.reason, 300);
     if (why && !label.includes(why)) parts.push(`reason: ${why}`);
@@ -167,31 +310,35 @@ export async function tasksBlock(
      * computer kept reads as the Tasks row says it there ("opens on your other computer").
      */
     here?: { deviceId: string | null } | undefined;
+    /** live-early (W8j-lce-factdates): the person's zone, for the days on past lines. */
+    timezone?: string | undefined;
   } = {},
 ): Promise<string> {
   const rows = await store.task.forProject(projectId, {}, { limit: 10_000 });
   if (!rows.length) return `${opts.heading ?? "# Tasks"}\n${opts.empty ?? "(no tasks yet)"}`;
   const ctx = await loadTaskDisplayContext(store, rows, opts.sandboxReady ?? null, opts.here);
   const ordered = runOrder(rows);
-  const titles = new Map(rows.map((t) => [t.id, t.title]));
-  const earlier = await earlierTitlesOf(store, projectId);
+  const byId = new Map(rows.map((t) => [t.id, t]));
+  const earlier = await renamesOf(store, projectId);
   const max = opts.max ?? CONTEXT_TASKS_MAX;
+  const shown = new Map(ordered.map((t) => [t.id, taskDisplay(t, ctx)]));
   const lines: string[] = [];
   for (const t of ordered.slice(0, max))
     lines.push(
       await taskLine(
         store,
         t,
-        taskDisplay(t, ctx).label,
-        (id) => titles.get(id),
+        shown.get(t.id)?.label ?? "",
+        (id) => byId.get(id),
         earlier.get(t.id),
+        opts.timezone,
+        // A merged task's day is its merge's (the task row changed when it was accepted).
+        (ctx.merges?.get(t.id)?.state === "merged" && ctx.merges.get(t.id)?.updated_at) ||
+          t.updated_at,
       ),
     );
-  const counts = new Map<string, number>();
-  for (const t of rows) counts.set(t.status, (counts.get(t.status) ?? 0) + 1);
-  const done = counts.get("done") ?? 0;
-  const open = rows.filter((t) => t.status !== "done" && t.status !== "cancelled").length;
-  const head = `${opts.heading ?? "# Tasks"} (run order; ${done} of ${rows.length - (counts.get("cancelled") ?? 0)} done, ${open} open)`;
+  // live-early (W8j-lce-readycount): the counts as the Tasks tab groups them.
+  const head = `${opts.heading ?? "# Tasks"} (run order; ${rows.length} in all: ${stateCounts([...shown.values()])})`;
   const more = ordered.length > max ? [`(and ${ordered.length - max} more not listed)`] : [];
   return [head, ...lines, ...more].join("\n");
 }
@@ -233,18 +380,22 @@ export async function lastSessionNow(
   store: StateStore,
   project: ProjectRow,
   chfPerUsd = 1,
-  /** fixup-w8g-start-tail: this install's device (`resultAfterWait`'s `here`). */
-  here?: { deviceId: string | null },
+  /**
+   * fixup-w8g-start-tail: this install's device (`resultAfterWait`'s `here`); live-early
+   * (W8j-lce-factdates): with the person's zone, the day the header names.
+   */
+  here?: { deviceId: string | null; timezone?: string | undefined },
 ): Promise<string> {
   const cache = (project.summary_cache ?? {}) as {
     last_session?: { summary?: unknown; ended_at?: unknown };
   };
   const stored = cache.last_session?.summary;
-  if (typeof stored !== "string" || !stored) return lastSessionBlock(project, chfPerUsd);
+  const zone = here?.timezone;
+  if (typeof stored !== "string" || !stored) return lastSessionBlock(project, chfPerUsd, zone);
   const since =
     typeof cache.last_session?.ended_at === "string" ? cache.last_session.ended_at : null;
   const now = await resultAfterWait(store, project.id, since, stored, here).catch(() => stored);
-  if (now === stored) return lastSessionBlock(project, chfPerUsd);
+  if (now === stored) return lastSessionBlock(project, chfPerUsd, zone);
   const shown = {
     ...project,
     summary_cache: {
@@ -252,7 +403,7 @@ export async function lastSessionNow(
       last_session: { ...(cache.last_session as object), summary: now },
     },
   } as ProjectRow;
-  return lastSessionBlock(shown, chfPerUsd);
+  return lastSessionBlock(shown, chfPerUsd, zone);
 }
 
 /**
@@ -260,12 +411,15 @@ export async function lastSessionNow(
  * its lists by name: what was done, what failed and why, what needs the person, what is left.
  * Empty before the project's first session. The chat reads it through `lastSessionNow`.
  */
-export function lastSessionBlock(project: ProjectRow, chfPerUsd = 1): string {
+export function lastSessionBlock(project: ProjectRow, chfPerUsd = 1, timeZone = "UTC"): string {
   const o = outcomeOf(project);
   // Before the first session: what is planned next (the intake writes it), if anything.
   if (!o.summary && !o.outcome)
     return o.nextSteps.length ? `# Next\nNext: ${o.nextSteps.map(quote).join(", ")}` : "";
-  const lines = [`# Last session${o.endedAt ? ` (ended ${o.endedAt})` : ""}`];
+  // live-early (W8j-lce-factdates): the day it ended in the person's zone, as the other past
+  // lines name it (before, the UTC timestamp, a day off near midnight in Zurich).
+  const ended = factDay(o.endedAt, timeZone);
+  const lines = [`# Last session${ended ? ` (ended ${ended})` : ""}`];
   if (o.summary) lines.push(`Result: ${o.summary.replace(/\s*\n\s*/g, " ").trim()}`);
   const out = o.outcome;
   if (out) {
@@ -323,7 +477,22 @@ export async function workingNowBlock(
       (s.status === "running" || s.status === "paused") &&
       (!projectId || s.project_id === projectId),
   );
-  if (!running.length) return "";
+  // live-early (W8j-lce-leftstale): with none running on the project, the block says so and how
+  // the last one ended. Before it said nothing, so the history's "the session stops after the
+  // task it is on" stayed the newest word after the session had ended.
+  if (!running.length) {
+    const project = projectId ? await store.project.get(projectId) : undefined;
+    if (!project) return "";
+    const o = outcomeOf(project);
+    const how = o.outcome?.stopReason
+      ? stopWords(o.outcome.stopReason, o.outcome.stopCapChfMicro)
+      : "";
+    const day = factDay(o.endedAt, here?.timezone);
+    return [
+      "# Working now",
+      `- No session is running on ${project.name}.${day ? ` The last one ended ${day}.` : ""}${how ? ` ${how.replace(/([^.])$/, "$1.")}` : ""}`,
+    ].join("\n");
+  }
   const lines = ["# Working now"];
   for (const s of running.slice(0, 3)) {
     const project = s.project_id ? await store.project.get(s.project_id) : undefined;

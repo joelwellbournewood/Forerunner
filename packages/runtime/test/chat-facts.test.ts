@@ -2,7 +2,15 @@ import { SimulatedClock } from "@forerunner/platform";
 import { openStore, type StateStore } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
 import type { ToolExecutionContext } from "../src/agent/tools.ts";
-import { filesBlock, quotesOthersWords, todayLine } from "../src/conversation/project-facts.ts";
+import {
+  factDay,
+  filesBlock,
+  quotesOthersWords,
+  stateCounts,
+  statusWords,
+  todayLine,
+  withoutQuotedStatus,
+} from "../src/conversation/project-facts.ts";
 import { readTools } from "../src/conversation/read-tools.ts";
 import { scopeOf } from "../src/conversation/scope.ts";
 
@@ -219,5 +227,40 @@ describe("l4-selftasks-carried, run L4: a task_proposal card quotes words Foreru
     expect(
       quotesOthersWords({ change_card: { key: "task:budget_stop" }, steps: [] } as never),
     ).toBe(false);
+  });
+});
+
+describe("live-early: the facts' days, counts and status words (W8j-lce-factdates, -readycount, -quotedstatus)", () => {
+  it("factDay names the day in the person's zone; an unknown zone reads as UTC; a bad time is empty", () => {
+    // 23:30 UTC on 5 Nov is already 6 Nov in Zurich.
+    expect(factDay("2026-11-05T23:30:00.000Z", "Europe/Zurich")).toBe("6 Nov");
+    expect(factDay("2026-11-05T23:30:00.000Z", "UTC")).toBe("5 Nov");
+    expect(factDay("2026-11-05T23:30:00.000Z", "Mars/Olympus")).toBe("5 Nov");
+    expect(factDay("not a time", "Europe/Zurich")).toBe("");
+    expect(factDay(null)).toBe("");
+  });
+  it("stateCounts groups as the Tasks tab does, in its filter order, what waits for the person first among the done", () => {
+    expect(
+      stateCounts([
+        { key: "done", label: "Done" },
+        { key: "ready", label: "Ready" },
+        { key: "done", label: "Merged" },
+        { key: "failed", label: "Failed: the file was empty" },
+        { key: "done", label: "Accepted · waiting for you to merge" },
+        { key: "ready", label: "Ready" },
+        { key: "cancelled", label: "Cancelled" },
+      ]),
+    ).toBe("2 ready to run, 1 failed, 1 waiting for you to merge, 1 merged, 1 done, 1 cancelled");
+  });
+  it("statusWords says a badge as a status; withoutQuotedStatus unquotes a status word unless a task has it as its title", () => {
+    expect(statusWords("Accepted · waiting for you to merge")).toBe(
+      "accepted, waiting for you to merge",
+    );
+    expect(withoutQuotedStatus('The "Accepted" FAQ task waits; "Ready" ones run next.', [])).toBe(
+      "The accepted FAQ task waits; ready ones run next.",
+    );
+    expect(withoutQuotedStatus('"Done" is the task that tidies up.', ["Done"])).toBe(
+      '"Done" is the task that tidies up.',
+    );
   });
 });

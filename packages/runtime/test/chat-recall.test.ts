@@ -616,7 +616,7 @@ describe("d1109-chat-recall, run C: CR-9 the prompt and the turn's room", () => 
     // d1109-chat-depth (C3) bumped it to 1.4.0 ('Thinking longer'); the lookup lines stay.
     // l4-chat-depth (L4b) made 1.5.0 ('Thinking longer': who writes the ask); l4-chat-answers (L4c)
     // made 1.5.1: it looks a record up in the turn instead of offering to (L4-chat-101).
-    expect(ROLE?.version).toBe("1.5.4");
+    expect(ROLE?.version).toBe("1.5.5");
     expect(ROLE?.prompt).toContain("## What you look up");
     expect(ROLE?.prompt).not.toContain("I don't have that here");
     expect(ROLE?.prompt).toContain(
@@ -1584,7 +1584,8 @@ describe("l4-chat-answers, run L4", () => {
     expect(w.provider.calls).toHaveLength(3);
     // The facts name the earlier title (the first message holds it before any lookup).
     expect(text(w.provider.calls[0]?.request.messages.at(-1)?.content)).toContain(
-      '- "Write the guide" (earlier "Write the README"): ',
+      // live-early (W8j-lce-factdates, changed for design): with the day of the rename.
+      '- "Write the guide" (earlier "Write the README", renamed ',
     );
     // The nudge, word for word, after the reply that said it is not there.
     expect(w.provider.calls[1]?.request.messages.at(-1)).toEqual({

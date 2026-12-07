@@ -276,6 +276,8 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
           heading: `# Tasks of ${project.name}`,
           // fixup-w8g-start-tail: as this computer's Tasks list says it.
           here: hereOf(deps),
+          // live-early (W8j-lce-factdates): the days it names in the person's zone.
+          ...(rd ? { timezone: rd.timeZone } : {}),
         }),
         "tasks",
       );
@@ -328,7 +330,13 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       if (typeof project === "string") return err(project);
       await deps.keptWorkSweep?.(project.id).catch(() => undefined);
       // l4-chat-answers (L4-chat-103): the result as it holds now (after Cancel, no promise).
-      const last = await lastSessionNow(deps.store, project, undefined, hereOf(deps));
+      const here = hereOf(deps);
+      const last = await lastSessionNow(
+        deps.store,
+        project,
+        undefined,
+        here && rd ? { ...here, timezone: rd.timeZone } : here,
+      );
       return ok(last || `${project.name} has had no session yet.`, "session");
     },
   };

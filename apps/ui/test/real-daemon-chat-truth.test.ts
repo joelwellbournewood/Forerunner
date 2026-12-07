@@ -166,7 +166,7 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
             const text =
               typeof b.content === "string"
                 ? b.content
-                : b.content.map((x) => (x.type === "text" ? x.text : "")).join("");
+                : JSON.stringify(b.content);
             if (!out.includes(text)) out.push(text);
           }
         }
@@ -528,6 +528,92 @@ describe("live-early: the chat says what was recorded, set and spent", () => {
       await settleSessions(b.rt);
     } finally {
       await b.rt.close();
+    }
+  });
+  // W8j-lce-leftstale, -readycount, -factdates, -quotedstatus (live E2/E4, findings 21-24): the
+  // chat said the CHANGELOG task "waits for the README line to be merged" while the Tasks tab
+  // said Ready (every open task read 'waits for "X"' after X was done), and "the session stops
+  // after the task it is on" a day after it ended (nothing said none runs); it counted 15 lines
+  // itself ("Six tasks are ready ... That is nine, so let me correct myself") as the head gave
+  // only "N of M done, K open"; 7 of 10 right answers about the past named no day (no line
+  // carried one); and it wrote 'The "Accepted" FAQ task' (the badge stood right after the quoted
+  // title). Earlier facts cases (L4-chat-101 rename line, conversation-memory's skeleton line)
+  // read one line each and no case compared the head with the Tasks tab.
+  it("POST /chat: the facts count as the Tasks tab does, say a met wait as met and that none runs, name each past day in the person's zone, and the reply quotes only titles", async () => {
+    const a = await open({
+      FORERUNNER_BENCH_CHAT_SAYS: JSON.stringify({
+        "where do things stand": 'The "Accepted" FAQ task is waiting for you to merge it.',
+      }),
+    });
+    try {
+      const t = a.seeded.tasks;
+      // A wait that is met (the skeleton is done) and one that is open, as the drawer sets them.
+      await a.rt.store.task.patch(t["Add a copy button"] as string, {
+        depends_on: [t["Create the page skeleton in index.html"] as string],
+      });
+      await a.rt.store.task.patch(t["Write the deploy notes"] as string, {
+        depends_on: [t["Measure the page load time"] as string],
+      });
+      // What the runner writes when the 6 Nov session ends (`summary_cache.last_session`).
+      const project = await a.rt.store.project.mustGet(a.seeded.quote);
+      await a.rt.store.project.patch(a.seeded.quote, {
+        summary_cache: {
+          ...(project.summary_cache as Record<string, unknown>),
+          last_session: {
+            ended_at: "2026-11-06T13:40:00.000Z",
+            summary: '"Translate the page into German" failed.',
+            outcome: {
+              done: [],
+              failed: [
+                {
+                  id: t["Translate the page into German"] as string,
+                  title: "Translate the page into German",
+                  reason: "the German strings file was empty",
+                },
+              ],
+              needsYou: [],
+              paused: [],
+              cancelled: [],
+            },
+          },
+        },
+      });
+      const before = a.calls().length;
+      const r = await a.chat("where do things stand?");
+      const facts = sent(a.calls()[before] as ModelCallRecord);
+      // The head counts each state as the Tasks tab groups it (read through the UI's client).
+      const tab = await a.client.tasks(a.seeded.quote);
+      const ready = tab.filter((x) => x.display?.key === "ready").length;
+      expect(ready).toBe(8);
+      expect(facts).toContain(
+        "\n# Tasks of Quote Page (run order; 16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 1 waiting for you to merge, 1 merged, 2 done, 1 cancelled)\n",
+      );
+      // Each line: the status after "status:", the day it reached it, waits open or met.
+      for (const line of [
+        '- "Add a copy button": status: ready; its wait for "Create the page skeleton in index.html" is met (it is done)',
+        '- "Write the deploy notes": status: waiting for "Measure the page load time"',
+        '- "Translate the page into German": status: failed: the German strings file was empty; failed 6 Nov',
+        '- "Style the page in styles.css": status: failed: styles.css was never linked from index.html; failed 27 Oct',
+        '- "Write the guide" (earlier "Write the README", renamed 20 Oct): status: merged; merged 4 Nov',
+        '- "Write the FAQ": status: accepted, waiting for you to merge; finished 3 Nov',
+        '- "Create the page skeleton in index.html": status: done; finished 21 Oct',
+        '- "Add keyboard shortcuts": status: cancelled; cancelled 20 Oct',
+      ])
+        expect(facts).toContain(`\n${line}\n`);
+      // None runs: the block says so and when the last one ended (not the history's last word).
+      expect(facts).toMatch(
+        /\n# Working now\n- No session is running on Quote Page\. The last one ended 6 Nov\.(\n|$)/,
+      );
+      expect(facts).toContain("\n# Last session (ended 6 Nov)\n");
+      // A line said before today starts with its day (the seeded lines end on 4 Nov).
+      expect(facts).toContain("(4 Nov) remind me what the share link does (10)");
+      // The person reads a status word plainly, never quoted like a title.
+      expect(r.reply).toBe(
+        "[stand-in model] The accepted FAQ task is waiting for you to merge it.",
+      );
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
     }
   });
 });

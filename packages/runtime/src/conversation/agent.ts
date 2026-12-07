@@ -129,6 +129,7 @@ import {
   cardLine,
   cardNames,
   emptyTasksLine,
+  factDay,
   filesBlock,
   lastSessionNow,
   type PlanState,
@@ -138,6 +139,7 @@ import {
   repositoryFacts,
   tasksBlock,
   todayLine,
+  withoutQuotedStatus,
   workingNowBlock,
 } from "./project-facts.ts";
 import { READ_TOOL_NAMES, readTools } from "./read-tools.ts";
@@ -1858,8 +1860,14 @@ export class ConversationAgent {
     // wave 7: with the facts in front of the line every turn wrote its whole history again at
     // the cache-write price and read only the system prompt and the tools).
     const historyBudget = this.deps.historyMaxTokens ?? DEFAULT_CHAT_HISTORY_TOKENS;
+    // live-early (W8j-lce-factdates): a line said before today starts with its day.
+    const todayDay = factDay(new Date(clock.now()).toISOString(), zone);
+    const dayOf = (at: string) => {
+      const d = factDay(at, zone);
+      return d && d !== todayDay ? d : null;
+    };
     const historyOf = (budget: number) =>
-      budget > 0 ? historyMessages(earlier, (t) => provider.countTokens(t), budget) : [];
+      budget > 0 ? historyMessages(earlier, (t) => provider.countTokens(t), budget, dayOf) : [];
     const history = historyOf(historyBudget);
     // l3-chat-claims: the history's replies now carry what each turn changed ("The app did: …",
     // whose sentences quote task titles and values agents may have written), and a reply may
@@ -2610,6 +2618,14 @@ export class ConversationAgent {
           ),
           turnToolNames,
         );
+    // live-early (W8j-lce-quotedstatus): a status word in quotes that is no task's title is said
+    // plainly ('The "Accepted" FAQ task' reads 'The accepted FAQ task').
+    if (projectId && /"[A-Z][a-z]+"/.test(reply)) {
+      const titles = (await store.task.forProject(projectId, {}, { limit: 10_000 })).map((t) =>
+        t.title.trim().toLowerCase(),
+      );
+      reply = withoutQuotedStatus(reply, titles);
+    }
     // An ask the person's own words made (no model call): the reply is the ask line alone.
     const ownAsk = !result && offer !== null;
     if (ownAsk && offer) reply = (offer as StoredOffer).line;
@@ -3508,9 +3524,10 @@ export class ConversationAgent {
           heading: `# Tasks of ${project.name}`,
           empty: emptyTasksLine(plan),
           here,
+          timezone: zone,
         });
         blocks.push(tasks);
-        const last = await lastSessionNow(store, project, chf, here);
+        const last = await lastSessionNow(store, project, chf, here && { ...here, timezone: zone });
         if (last) blocks.push(last);
         // d1109-chat-guard: a task's reason and the last session's result quote what agents
         // reported; when the scan finds instructions there, the turn reads every change back.

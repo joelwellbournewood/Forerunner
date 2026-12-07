@@ -306,12 +306,13 @@ describe("the chat sees the project (design §3.9: tasks, the last session, open
     await w.chat("what failed and why?");
     const sent = w.last(0);
     expect(sent).toContain("# Tasks of Quote Page");
-    expect(sent).toContain('- "Create the page skeleton": Done');
+    // live-early (W8j-lce-quotedstatus, changed for design): the status after "status:".
+    expect(sent).toContain('- "Create the page skeleton": status: done; finished ');
     expect(sent).toMatch(
-      /- "Style the page in styles\.css": Failed: the designer said the work needs/,
+      /- "Style the page in styles\.css": status: failed: the designer said the work needs/,
     );
     expect(sent).toContain(
-      '- "Check that the files work together": Stuck: "Style the page in styles.css" failed',
+      '- "Check that the files work together": status: stuck: "Style the page in styles.css" failed',
     );
     await w.store.close();
   });
@@ -348,7 +349,7 @@ describe("the chat sees the project (design §3.9: tasks, the last session, open
     await w.chat("why is style stuck?");
     const sent = w.last(0);
     expect(sent).toContain(
-      '- "Style the page": Paused; reason: tried 4 times; critic: The critic sent it back for changes; still asked for: Write the styles for the quote and its author in styles.css',
+      '- "Style the page": status: paused; reason: tried 4 times; critic: The critic sent it back for changes; still asked for: Write the styles for the quote and its author in styles.css',
     );
     // No ladder words reach the model (design §5).
     expect(sent).not.toMatch(/ladder|ceiling|human decides/);
@@ -382,7 +383,7 @@ describe("the chat sees the project (design §3.9: tasks, the last session, open
     });
     await w.chat("what happened last time?");
     const sent = w.last(0);
-    expect(sent).toContain("# Last session (ended 2026-11-01T12:00:00.000Z)");
+    expect(sent).toContain("# Last session (ended 1 Nov)");
     expect(sent).toContain('Failed: "Style the page": the model call failed');
     expect(sent).toContain('Done: "Create the page skeleton"');
     expect(sent).toContain('Next: "Check that the files work together"');
@@ -1231,7 +1232,7 @@ describe("l3-chat-claims, run L3", () => {
     // l4-chat-depth bumped it to 1.5.0 ("Thinking longer": who writes the ask).
     // l4-chat-answers bumped it to 1.5.1 (a bare yes never reaches the model; only the app
     // writes its lines): the line moved, its words stay.
-    expect(prompt).toContain('version: "1.5.4"');
+    expect(prompt).toContain('version: "1.5.5"');
     expect(prompt).toContain(
       'A reply that changed something ends with the app\'s own line "The app did: …"; a reply without\n  it changed nothing, whatever it says.',
     );
@@ -1969,9 +1970,9 @@ describe("l4-chat-answers, run L4", () => {
       new URL("../../../evals/registry/principals/conversation-agent.md", import.meta.url),
       "utf8",
     );
-    expect(prompt).toContain('version: "1.5.4"');
+    expect(prompt).toContain('version: "1.5.5"');
     expect(prompt).toContain(
-      '- The recent conversation: the person\'s earlier lines and your earlier replies. "It", "that"\n  and "what did I just ask?" refer to them; a bare "yes" never reaches you (the app answers it).\n  A reply that changed something ends with the app\'s own line "The app did: …"; a reply without\n  it changed nothing, whatever it says. A change the app read back shows as "The app asked, with\n  Yes and No: …". Only the app writes these two lines: never write them yourself.',
+      '- The recent conversation: the person\'s earlier lines and your earlier replies (a line said\n  before today starts with its day, "(26 Oct)"). "It", "that"\n  and "what did I just ask?" refer to them; a bare "yes" never reaches you (the app answers it).\n  A reply that changed something ends with the app\'s own line "The app did: …"; a reply without\n  it changed nothing, whatever it says. A change the app read back shows as "The app asked, with\n  Yes and No: …". Only the app writes these two lines: never write them yourself.',
     );
     expect(prompt).toContain(
       '- Never name a tool or command to the person; say what it does ("the last session", "the\n  records of 15 Nov"). Say what is true now; never describe your lookups, their order or a\n  refusal.\n- Never ask for a yes in words ("Shall I …?"): call the command, and the app asks with Yes and\n  No; to offer a start, say "say run it now or press Start".',

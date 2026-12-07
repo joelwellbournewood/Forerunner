@@ -148,6 +148,8 @@ export interface TaskDisplayContext {
           // TM-4: a merge that waits for the task folder's changes (`owedMergeWait`).
           | "rebuild_owed_for"
           | "last_outcome"
+          // live-early (W8j-lce-factdates): when the record last changed (a merge's day).
+          | "updated_at"
         >
       >
   >;

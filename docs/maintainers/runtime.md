@@ -5233,6 +5233,33 @@ in one project cancelled a task in another. Now:
   plays the fast model that answers without looking. Tests: `chat-recall.test.ts`
   "l4-chat-answers, run L4", `real-daemon-tasks.test.ts` "l4-chat-answers, run L4" (the stand-in's
   mode).
+- **live-early, the facts say what was recorded and when** (W8j-lce-leftstale, -readycount,
+  -factdates, -quotedstatus; live check E2/E4 on 7fd4024d). The `# Tasks of <project>` head counts
+  each state as the Tasks tab groups it, in its Status filter's order (`stateCounts`, from the
+  same `taskDisplay` the rows use: "16 in all: 8 ready to run, 1 waiting for a task, 2 failed, 1
+  waiting for you to merge, 1 merged, 2 done, 1 cancelled"; a done task's group is its badge after
+  "Accepted · "); before, "4 of 15 done, 11 open", and the live model counted lines itself ("Six
+  tasks are ready ... That is nine"). Each task line puts its status after "status:" in lower
+  case (`statusWords`: '"Write the FAQ": status: accepted, waiting for you to merge'; before, the
+  badge stood right after the quoted title and the reply wrote 'The "Accepted" FAQ task'), the day
+  it failed, was cancelled, finished or merged in the person's zone (`factDay`, "6 Nov"; a merged
+  task's day is its merge record's, the task row's own for the rest), the day a rename happened
+  ('(earlier "Write the README", renamed 20 Oct)'), and a wait that is met as met ('its wait for
+  "X" is met (it is done)'; before, every open task read 'waits for "X"' after X was done, and the
+  chat said a Ready task "waits for the README line to be merged"); an open wait the status
+  already names is said once. `# Working now`, when no session runs on the project, says so and
+  when and how the last one ended (from `summary_cache.last_session`; before, the block was left
+  out and the history's "the session stops after the task it is on" stayed the newest word).
+  `# Last session (ended 6 Nov)` names its day the same way (before, the UTC timestamp).
+  `historyMessages` (transcript.ts) starts a line said before today with its day, "(4 Nov) ...",
+  from the turn's `at` in the person's zone (`dayOf`), so "when did I ask?" has an answer. The
+  turn unquotes a status word the reply put in quotes when no task has it as its title
+  (`withoutQuotedStatus`, after the claim guard). `tasks_list` and `session_last` take the
+  person's zone from the recall deps, so the read tools name the same days. Prompt 1.5.5 tells the
+  model to take counts from the head, name the day, and quote only titles. Tests: `real-daemon-
+  chat-truth.test.ts` "the facts count as the Tasks tab does ..." (the stand-in's recorded
+  request, checked against the UI client's Tasks list), `chat-facts.test.ts` "live-early: the
+  facts' days, counts and status words".
 - **The context** (`src/conversation/project-facts.ts`, in the volatile part): `# Tasks of
   <project>` (every task in run order, at most `CONTEXT_TASKS_MAX` by name, each with its status
   in the person's words from `taskDisplay`, what it waits for, the reason it failed or stopped,
