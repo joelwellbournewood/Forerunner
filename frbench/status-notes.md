@@ -1634,3 +1634,9 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 02:47 UTC, 7 Dec: check-in 171
 - review:live-early (w58mtavk5, agent a3a3f11ade6599763, worktree wf_9bd40464-0ea-2) running since 02:17; UI suite under heavy.lock since 02:41. fix/live-early unchanged at 2582df61.
 - No owner-facing change. Usage: no new reading since 17% at 16:20.
+
+## 03:29 UTC, 7 Dec: check-in 172
+- review:live-early returned fix-needed (report saved: runW8-SK-review-live-early.json). Three blockers, all three were rule-1 paths named in the review prompt: (1) GitHub secondary-limit 403 still read as access refused; (2) Details shows the review cost on both critic.review and critic.verdict lines; (3) facts day of failed/cancelled/done tasks from updated_at. Path (1) of the prompt (recheckInbox stop from any sender) was not reproduced: one active session per agent; stale pause marked read at brief take-in.
+- Non-blocking to route into sk-carried-rest: SetupPage.tsx own copy of SESSION_DEFAULT_CHF_MICRO; status-board issue write treats secondary-limit 403 as no_permission (check the fixup's B1 covers it first).
+- fixup:live-early (agent ac25574ef75f360d1) started; B1-B3 done per its task list, pnpm check running under heavy.lock since ~03:21.
+- No owner-facing change. Usage: no new reading since 17% at 16:20.

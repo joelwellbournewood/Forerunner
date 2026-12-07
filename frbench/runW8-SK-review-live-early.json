@@ -1,0 +1,97 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Bench \"review-live-early\": daemon on port 49750, UI on port 3350, --provider bench, built from fix/live-early 2582df61. I drove it with Playwright scripts (/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/rle-walk.cjs, rle-walk2.cjs, rle-walk3.cjs) using recorder.cjs (openApp, skipSetup, createPlannedProject, startSession, waitForSession). Screenshots and text are in /tmp/frbench/review-live-early/steps/.\n\n- Setup cap words (03-setup-done-step.png): the session cap and month cap are in CHF at the day's rate. The setupcap words are correct.\n- Session page, Details off (04-session-page-details-off.png): I ran a planned project through a session with a critic send-back and a retry. Each person line carries its CHF, including the retry line ('The coder tried \"X\" again (CHF ...)'). The person lines add up to the session's spend (722380 \u00b5USD, CHF 0.58). The retrylogcost person view holds.\n- Session page, Details on (05-session-page-details-on.png): each \"Critic review of the work (...): ..., CHF 0.08.\" line shows CHF 0.08 at the right. The \"The critic accepted / sent back ...\" line under it shows the same CHF 0.08 again. The Details lines add up to 1136239 \u00b5USD against 722380 spent. See blocking finding 2.\n- Chat (Chat tab; Ctrl+K opens the command palette instead) (06-, 07-, 08-, 09-talk-read-backs.png): I asked about task states and the quick-ask questions. The read-backs used the fixed facts: wait lines say met when met, \"status:\" comes after the title, ready counts are right, failed tasks have a day. They were correct, with 0 model calls. No console problems.\n- Fornowpause and agentswork words: shown as the fixer claims.\n\nCore-experience check: the person view stays plain, one fact per place, and the money adds up. Details breaks this by giving the review cost twice.\n\nThe four unreached paths:\n1. recheckInbox stop/pause from any sender: not reproduced. The scheduler runs one active session per agent. An earlier session's stale pause is marked read at the brief take-in (the pausesender fix, 9063fc0d). A peer stop or pause in the middle of a run is the E.4 design, with existing tests. No route puts a person's free text into the agent inbox. Nothing wrong at the person's boundary.\n2. A GitHub secondary-rate-limit 403 reads as \"access refused\": reproduced. I ran a real GitHubHost against a local HTTP server that answers 403 with {\"message\":\"You have exceeded a secondary rate limit...\"} and Retry-After: 60. listPullRequests, createIssue and getRepoPermission all throw tool_not_allowed. In a composed daemon, client.projectPullRequests gives errorKind \"refused\" and the error \"The saved GitHub token cannot read o/sec: give it access to the repository, or save another one in Settings.\" The person sees this on Overview, Your files, with a \"Connect GitHub\" button to /setup. The limit is temporary and lifts by itself.\n3. The review cost shows on both critic.review and critic.verdict under Details: reproduced, on the bench (above) and in a real-daemon scratch test (spent 155722, Details sum 256529). It is the same on base, so 5f7b2fbe did not cause it. But the new docs in this diff say it cannot happen.\n4. project-facts dates a failed task from updated_at: reproduced. I used the chat-truth harness (SteppingClock, seedRecallHome, RECALL_HOME_NOW 2026-11-11). I renamed the failed task \"Style the page in styles.css\" through PUT /tasks/:id. The facts then say \"...status: failed: styles.css was never linked from index.html; failed 11 Nov\". It failed on 27 Oct. A cancelled task cannot be edited (refused), so the failed task is the reproduction.\n\nCleanup: bench stopped, ports 49750 and 3350 closed. Scratch tests apps/ui/test/zz-review-le.test.ts and zz-review-le4.test.ts deleted. Each temporary revert restored with git checkout HEAD. No playwright.local.config.ts left. git status is clean at 2582df61.",
+ "blocking": [
+  {
+   "issue": "A GitHub secondary rate limit (403 with a 'secondary rate limit' message and Retry-After) still maps to tool_not_allowed. Every reader then tells the person the token has no access. This is the unreached path the sourcewords item was meant to cover.",
+   "evidence": "Real GitHubHost against a local HTTP server answering 403 {\"message\":\"You have exceeded a secondary rate limit...\"} with retry-after: 60. listPullRequests, createIssue and getRepoPermission throw code tool_not_allowed (details.retryAt is set). issueRefusalOf gives \"no_permission\" and the repo role is \"none\". In a composed daemon, client.projectPullRequests returns errorKind \"refused\" and the error \"The saved GitHub token cannot read o/sec: give it access to the repository, or save another one in Settings.\" SummaryTab shows this sentence on Overview, Your files, with a \"Connect GitHub\" link to /setup. The fix only adds retryAt to the error details (github.ts:338-347). The code mapping at github.ts:322-326 is unchanged, and no reader looks at retryAt.",
+   "expected": "A 403 whose message says secondary rate limit, or one that has Retry-After, maps to provider_rate_limit (retryable, resetAt = Retry-After) the way the primary limit does. The person then reads that GitHub asked Forerunner to wait until <time>, not that the token cannot read the repository. status-board and take-over-retry keep retrying instead of giving up as no_permission. The case should run through a real GitHubHost and the composed daemon's PR read.",
+   "where": "packages/capabilities/src/githost/github.ts:322-347; readers packages/runtime/src/daemon/pull-requests.ts:512-516, status-board.ts:1658, take-over-retry.ts:62"
+  },
+  {
+   "issue": "Under Details, the critic's review cost shows twice: on the 'Critic review of the work ... CHF x.' line (critic.review, which carries its own costUsdMicro) and again on the 'The critic accepted / sent back ...' line (critic.verdict, emitted with outcome.costUsdMicro). The Details figures add up to far more than the session spent. The diff's new doc comments say the opposite: 'neither view tells a figure twice' and 'it adds up as well'.",
+   "evidence": "Bench session: spent 722380 \u00b5USD (CHF 0.58). The Details line figures add up to 1136239 \u00b5USD. 05-session-page-details-on.png shows CHF 0.08 on each critic.review line and CHF 0.08 again on the verdict line below it. Real-daemon scratch test through the UI client: spent 155722, Details sum 256529. The same on base 5aa4d5fe, so the cause is older than 5f7b2fbe. But retrylogcost's lineCostUsdMicro docstring (event-audience.ts:190-195) and shownCost's comment (SessionPage.tsx:106-110) claim Details adds up, and no test checks the Details sum.",
+   "expected": "Each cost is shown on one line in each view. Either critic.review or critic.verdict carries the review's CHF in Details, not both. Better: Details shows each line's own spend and the critic.verdict line shows none when a critic.review line for the same review is there. Add a real-daemon case asserting that the Details line figures also add up to the session's spend, and make the two doc comments true.",
+   "where": "packages/runtime/src/daemon/event-audience.ts:190-212; apps/ui/src/pages/SessionPage.tsx:106-113; packages/critic/src/critic.ts:1277 (critic.review cost) and packages/runtime/src/session/runner.ts:6688 (critic.verdict cost)"
+  },
+  {
+   "issue": "project-facts names the day a task failed, was cancelled or finished from the task row's updated_at. Any later change to the row moves that day, so chat says the wrong day. This is the factdates item's unreached path.",
+   "evidence": "Chat-truth harness (SteppingClock, seedRecallHome, RECALL_HOME_NOW 2026-11-11T09:00Z). I renamed the failed task 'Style the page in styles.css' (failed 27 Oct) through PUT /tasks/:id. The facts the chat model reads then say '... status: failed: styles.css was never linked from index.html; failed 11 Nov'. taskLine's 'at' defaults to t.updated_at (project-facts.ts:236). tasksBlock passes the merge's updated_at only for merged tasks and t.updated_at for the rest (project-facts.ts:335-337). A cancelled task refuses edits, but any other row write (dependency change, status-reason or wait field edits) moves the day the same way.",
+   "expected": "The day comes from when the task reached that state: the task.failed / task.cancelled / task.finished event, or a status-changed timestamp. It must not come from updated_at. A case renames (or otherwise touches) a failed task after it failed and asserts the facts still give the day it failed.",
+   "where": "packages/runtime/src/conversation/project-facts.ts:228-251 and 330-340"
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "Named tests pass on the branch head",
+   "holds": true,
+   "note": "UI: 88/88 in 8 files. Unit: 373/373 in 15 files. Capabilities secondary-limit case: 1/1. Full UI suite under the heavy lock: 152 files, 2278/2278 passed."
+  },
+  {
+   "claim": "retrylogcost: the person's log lines add up to the session's spend, a critic-sent-back retry keeps its own line with its CHF",
+   "holds": true,
+   "note": "Failing-first: with the fix reverted, real-daemon-session-log-money fails both cases (expected 256871 to be 331694; 201326 vs 293516). On the bench the person lines add up to 722380 \u00b5USD spent. The Details half of the claim does not hold: see blocking finding 2."
+  },
+  {
+   "claim": "pausesender: a pause-shaped message from a peer that names the session is read at the take-in and stops nothing",
+   "holds": true,
+   "note": "Failing-first: with the 9063fc0d runner.ts hunk reverted, closeout-sessions.test.ts fails 'a peer's pause-shaped message naming the session is read at the take-in and stops nothing: the task runs and the session ends done' (expected [] to deeply equal [Array(1)]). The other 16 pass. Restored afterwards."
+  },
+  {
+   "claim": "setupcap: the setup step names the caps in CHF at the day's rate",
+   "holds": true,
+   "note": "Seen on the bench (03-setup-done-step.png). setupSpendingWords is used."
+  },
+  {
+   "claim": "sourcewords: a GitHub refusal that says when to ask again carries when, so the words can say when the limit lifts",
+   "holds": false,
+   "note": "retryAt is added to the error details, but the code stays tool_not_allowed and no reader uses retryAt. The person still reads 'cannot read the repository'. See blocking finding 1."
+  },
+  {
+   "claim": "factdates: facts give the day a task failed, was cancelled, finished or merged",
+   "holds": false,
+   "note": "Correct right after the fact. The day is taken from updated_at and moves on a later row edit. See blocking finding 3."
+  },
+  {
+   "claim": "leftstale, readycount, quotedstatus: met waits said as met, ready count right, status after 'status:'",
+   "holds": true,
+   "note": "Named unit tests pass. Chat read-backs on the bench were correct with 0 model calls."
+  },
+  {
+   "claim": "recallkind, quickask: chat recall and quick-ask answer from the facts",
+   "holds": true,
+   "note": "Named UI and unit tests pass. Bench chat read-backs correct (06-09 screenshots)."
+  },
+  {
+   "claim": "Claim-guard money items (footernudge, caveatabsent, budgetrecord, absentwords)",
+   "holds": true,
+   "note": "Named tests pass. Diff read: changed assertions are marked for the design and none are weakened."
+  },
+  {
+   "claim": "pauselevels, goaheadfloor, pycache-repo",
+   "holds": true,
+   "note": "Named tests pass and the diff reads correctly. Not walked separately on the bench."
+  },
+  {
+   "claim": "fornowpause, agentswork, openoffered (minor words)",
+   "holds": true,
+   "note": "Words seen on the bench and in tests."
+  },
+  {
+   "claim": "Route change (EventView.lineCost) has the fake daemon change and a real-daemon case in the same commit",
+   "holds": true,
+   "note": "Checked in the diff against validation.md."
+  },
+  {
+   "claim": "Items not done (docdrift, captask, folder-id, plan-answer) are in not_done with a reason",
+   "holds": true
+  }
+ ],
+ "non_blocking": [
+  "Unreached path 1 (a recheckInbox stop or pause from any sender) was not reproduced. One active session per agent means no sibling session can take another session's pause. A stale pause from an earlier session is marked read at the brief take-in (pausesender). A peer stop or pause in the middle of a run is the E.4 design, and tests cover it. No route sends a person's free text into the inbox. Optional hardening: check the sender or the named session id in recheckInbox (runner.ts ~7083).",
+  "apps/ui/src/pages/SetupPage.tsx keeps its own copy of SESSION_DEFAULT_CHF_MICRO = 5_000_000 instead of importing the shared constant. If the default changes, the two copies can drift.",
+  "status-board's issue write (status-board.ts ~1658) treats the secondary-limit 403 as no_permission and stops retrying, with the words 'the GitHub key needs Issues: read and write'. Found by code reading only. The fix for blocking finding 1 covers it.",
+  "This review did not re-run a real model (--provider bench-live), as the task rules require. Every check used the stand-in and the fixtures.",
+  "Integration, e2e and Playwright suites were not re-run in this review. The full UI suite (2278/2278) and the named unit and capabilities tests were."
+ ]
+}
