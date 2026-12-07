@@ -2985,6 +2985,21 @@ hit that was not opened can be walked and tested (`real-daemon-tasks.test.ts` "l
 L4"). The role prompt is now conversation-agent 1.5.1 (the app's two lines, a bare yes, a lookup
 needs no yes, never name a tool, never ask for a yes in words; asserted word for word in
 `conversation-memory.test.ts`). The bench README lists the variable.
+live-early: `FORERUNNER_BENCH_CHAT_SAYS` (`chatSays`, `chatSaysOf`, `scriptedAnswer`) scripts
+the fast chat model's reply per line, worded as the real model worded it in the live check, so a
+test can assert what the app does with words it did not write. It is plain text (the reply to
+every line) or a JSON object from a piece of the person's line (any case; the first key the line
+holds wins) to a reply or to `{tools, say, again, after}`: `tools` are called first, one per
+model call (`[{name, input}]`, for example `project_create` on a repository another project
+uses); `say` is the text answer, and the answer after `answer_thoroughly`; after the app's absence
+nudge the stand-in looks it up with `recall` and answers from the strong hit with its date, or
+says `say` again when `again` is true; after any other nudge it says `after` (or `say` again).
+Every scripted reply starts "[stand-in model] ", so an assertion on the person's words can tell
+the app's line from the script's. `FORERUNNER_BENCH_THOROUGH_SAYS` (`thoroughSays`) is a sentence
+the thorough pass's answer ends with until the app nudges it (the live Sonnet ended "I haven't
+checked the files."); after the absence nudge the stand-in looks it up with `recall` and answers
+without it. Both are read only on `--provider bench`. Tests: `apps/ui/test/real-daemon-chat-truth.test.ts`
+(its `open(env, {tablePrices})` composes a real daemon over the seeded recall home with these set).
 `FORERUNNER_BENCH_CHAT_HOLD_MS` (`chatHoldMs`) holds every chat reply that long after its input
 was billed, abortable, so a chat answer can be stopped, reloaded and answered now.
 `FORERUNNER_BENCH_DELAY_MS` waits before each reply but the critic's; `criticDelayMs`
