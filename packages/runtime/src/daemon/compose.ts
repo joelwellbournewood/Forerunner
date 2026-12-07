@@ -800,9 +800,12 @@ export interface ComposeOptions {
   sdkToolServer?: SdkToolServerFactory;
   /**
    * helpers-core (HL-2, ADR 0125): whether a specialist's task run is offered `ask_helper`.
-   * Off by default: no person's run is offered a helper until helpers-visible has the log
-   * lines, the switch and the prompts (HL-22). Tests of helpers compose with it on; unset, the
-   * daemon reads `FORERUNNER_HELPERS=1` (the bench and the live checks), off otherwise.
+   * helpers-visible (HL-22): on by default, now that each helper is a line of the session log
+   * and an entry of the task drawer (HL-11), each measured specialist has its switch in
+   * Settings (HL-13) and every specialist file says when a helper pays off (HL-14). A run is
+   * offered one only when its specialist's switch is on, and the unmeasured specialists' is off
+   * until step F measures them (`helpersSwitchedOn`). Unset, the daemon reads
+   * `FORERUNNER_HELPERS=0` as off for the whole install; the cloud runner passes false (HL-19).
    */
   helpers?: { offered?: boolean };
   /**
@@ -1929,9 +1932,9 @@ export async function monthlyCapAtStart(
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
-  // helpers-core (HL-2, ADR 0125): the composition's choice, else `FORERUNNER_HELPERS=1` when the
-  // daemon starts (the bench's and the session lead's live checks); off otherwise.
-  const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() === "1";
+  // helpers-core (HL-2, ADR 0125), helpers-visible (HL-22): the composition's choice, else on
+  // unless `FORERUNNER_HELPERS=0` when the daemon starts.
+  const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() !== "0";
   const dirs = opts.dirs ?? appDirs({ env });
   const config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;

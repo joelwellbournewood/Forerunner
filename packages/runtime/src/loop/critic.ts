@@ -1212,6 +1212,16 @@ export class CriticLoop implements CriticPort {
    * later review (`keptSourcesOf`; a row written before keeps the addresses only). The run under
    * review (`currentRunId`) is left out: its own pages come with its result.
    */
+  private async sourcesOfTask(
+    taskId: string,
+    currentRunId: string | undefined,
+  ): Promise<WebSource[]> {
+    const runs = (await this.deps.store.run.forTask(taskId))
+      .filter((r) => r.id !== currentRunId && r.specialist !== "critic" && !r.parent_run_id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    return runs.flatMap((r) => keptSourcesOf(r.artifacts));
+  }
+
   /**
    * helpers-visible (HL-16, ADR 0125): the "Helpers on this task" block of the task's review:
    * every helper its runs asked (oldest first), with the hunks of `diff` that match each draft.
@@ -1229,16 +1239,6 @@ export class CriticLoop implements CriticPort {
       diff,
     );
     return section ? { section, tokens: githubSectionsTokens(section) } : null;
-  }
-
-  private async sourcesOfTask(
-    taskId: string,
-    currentRunId: string | undefined,
-  ): Promise<WebSource[]> {
-    const runs = (await this.deps.store.run.forTask(taskId))
-      .filter((r) => r.id !== currentRunId && r.specialist !== "critic" && !r.parent_run_id)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
-    return runs.flatMap((r) => keptSourcesOf(r.artifacts));
   }
 
   /**

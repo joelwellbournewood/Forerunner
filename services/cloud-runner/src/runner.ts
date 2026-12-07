@@ -434,6 +434,10 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
         agentId: agent.id,
       },
       startServices: false,
+      // helpers-core (HL-19), helpers-visible (HL-22): no run here is offered a helper until
+      // its containment is checked on the runner (`CLOUD_HELPERS_OFF_LINE`); said explicitly,
+      // since the composition offers them by default.
+      helpers: { offered: false },
     });
   } catch (e) {
     await preStore.close().catch(() => undefined);

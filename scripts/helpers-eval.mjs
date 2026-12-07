@@ -80,10 +80,12 @@ export function parseArgs(argv) {
 }
 
 /** Where the runs get their model, as `fr daemon` composes it for the provider asked for. */
-async function sourceFor(args, env) {
+async function sourceFor(args, env, outDir) {
   if (args.provider === "bench") {
     const benchEnv = {
       ...env,
+      // The stand-in's call log goes with the report, never into the checkout.
+      FORERUNNER_BENCH_LOG: path.join(outDir, "bench-model-calls.jsonl"),
       ...(args.benchHelper ? { FORERUNNER_BENCH_HELPER: args.benchHelper } : {}),
     };
     return { provider: await daemonProvider("bench", benchEnv), env: {} };
@@ -177,7 +179,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const outDir = args.out ?? mkdtempSync(path.join(tmpdir(), "fr-helpers-eval-"));
   mkdirSync(outDir, { recursive: true });
-  const source = await sourceFor(args, process.env);
+  const source = await sourceFor(args, process.env, outDir);
   const measured = [];
   for (const s of args.specialists) measured.push(await measure(s, args, source));
   const text = reportText(args, measured);

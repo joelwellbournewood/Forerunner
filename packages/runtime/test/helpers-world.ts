@@ -133,8 +133,12 @@ export interface World {
 export async function world(
   over: {
     reply?: (w: World, req: ModelRequest, n: number) => ScriptReply | undefined;
-    /** Helpers offered by the composition (the default here; `fr daemon` leaves them off). */
-    offered?: boolean;
+    /**
+     * Helpers offered by the composition: true (the default here), false (as the cloud runner
+     * composes it), or "default" to pass no choice so the daemon's own default and its
+     * FORERUNNER_HELPERS switch decide (helpers-visible, HL-22).
+     */
+    offered?: boolean | "default";
     /** Claude Code on the person's subscription: the SDK's `query` and tool server as fakes. */
     sdk?: { q: QueryLike; toolServer: SdkToolServerFactory };
     /** More of the daemon's environment at its start. */
@@ -182,7 +186,7 @@ export async function world(
     ...(over.processForEveryTier ? { sandboxProcessForEveryTier: true } : {}),
     ...(over.webReadLoopback ? { webReadLoopback: true } : {}),
     startServices: false,
-    ...(over.offered === false ? {} : { helpers: { offered: true } }),
+    ...(over.offered === "default" ? {} : { helpers: { offered: over.offered !== false } }),
     ...(over.sdk ? { sdkQuery: over.sdk.q, sdkToolServer: over.sdk.toolServer } : {}),
   });
   open.push(rt);
@@ -301,8 +305,16 @@ export async function logSums(w: World, sessionId: string) {
   return { off, on, lines: r.json };
 }
 
-/** The money invariants every way a helper ends keeps. */
-export async function moneyHolds(w: World, sessionId: string, taskId: string) {
+/**
+ * The money invariants every way a helper ends keeps. `alsoInSession` names the session's other
+ * tasks, whose runs the session's spend adds to this task's.
+ */
+export async function moneyHolds(
+  w: World,
+  sessionId: string,
+  taskId: string,
+  alsoInSession: string[] = [],
+) {
   const runs = await w.rt.store.run.forTask(taskId);
   const ledger = await w.rt.store.costLedger.list({ task_id: taskId });
   const task = await w.rt.store.task.mustGet(taskId);
@@ -313,7 +325,13 @@ export async function moneyHolds(w: World, sessionId: string, taskId: string) {
   expect(task.actual_cost_usd_micro).toBe(runSum);
   expect(ledgerSum).toBe(runSum);
   expect(session.spent_usd_micro).toBe(sessionLedger.reduce((s, r) => s + r.usd_micro, 0));
-  expect(session.spent_usd_micro).toBe(runSum);
+  let othersSum = 0;
+  for (const id of alsoInSession) {
+    const theirs = (await w.rt.store.run.forTask(id)).reduce((s, r) => s + r.cost_usd_micro, 0);
+    expect((await w.rt.store.task.mustGet(id)).actual_cost_usd_micro).toBe(theirs);
+    othersSum += theirs;
+  }
+  expect(session.spent_usd_micro).toBe(runSum + othersSum);
   const sums = await logSums(w, sessionId);
   expect(sums.off).toBe(session.spent_usd_micro);
   expect(sums.on).toBe(session.spent_usd_micro);

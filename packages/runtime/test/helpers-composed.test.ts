@@ -488,7 +488,7 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
     await moneyHolds(w, sessionId, task.id);
   });
 
-  it("helpers not offered (the default composition): no run is offered ask_helper and nothing starts", async () => {
+  it("helpers not offered (as the cloud runner composes it): no run is offered ask_helper and nothing starts", async () => {
     const w = await world({ offered: false });
     const task = await coderTask(w);
     const sessionId = await runSession(w);
@@ -499,19 +499,36 @@ describe("helpers-core: every way a helper ends keeps the money whole (HL-4, nev
     await moneyHolds(w, sessionId, task.id);
   });
 
-  it("FORERUNNER_HELPERS=1 when the daemon starts offers helpers as the composition's choice does; any other value leaves them off", async () => {
-    const on = await world({ offered: false, env: { FORERUNNER_HELPERS: "1" } });
+  it("a daemon composed with no choice offers helpers (the default, HL-22): the coder asks one and it is booked; FORERUNNER_HELPERS=0 when the daemon starts leaves them off and nothing starts", async () => {
+    const on = await world({ offered: "default" });
     const task = await coderTask(on);
     const sessionId = await runSession(on);
+    const coderCalls = on.provider.calls.filter((c) => !isHelper(c) && offered(c).length > 0);
+    expect(coderCalls.length).toBeGreaterThan(0);
+    expect(offered(coderCalls[0] as ModelRequest)).toContain("ask_helper");
     const runs = await on.rt.store.run.forTask(task.id);
     expect(runs.filter((r) => r.parent_run_id !== null).map((r) => r.specialist)).toEqual([
       "coder-helper",
     ]);
     await moneyHolds(on, sessionId, task.id);
-    const off = await world({ offered: false, env: { FORERUNNER_HELPERS: "true" } });
-    const offTask = await coderTask(off);
-    const offSession = await runSession(off);
-    await nothingStarted(off, offSession, offTask.id);
+    // Any other value than 0 is not a way to switch them off: "1" and "true" keep the default.
+    for (const value of ["1", "true"]) {
+      const kept = await world({ offered: "default", env: { FORERUNNER_HELPERS: value } });
+      const keptTask = await coderTask(kept);
+      await runSession(kept);
+      const keptRuns = await kept.rt.store.run.forTask(keptTask.id);
+      expect(keptRuns.filter((r) => r.parent_run_id !== null)).toHaveLength(1);
+    }
+    for (const value of ["0", " 0 "]) {
+      const off = await world({ offered: "default", env: { FORERUNNER_HELPERS: value } });
+      const offTask = await coderTask(off);
+      const offSession = await runSession(off);
+      const offCalls = off.provider.calls.filter((c) => !isHelper(c) && offered(c).length > 0);
+      expect(offCalls.length).toBeGreaterThan(0);
+      for (const c of offCalls) expect(offered(c)).not.toContain("ask_helper");
+      await nothingStarted(off, offSession, offTask.id);
+      await moneyHolds(off, offSession, offTask.id);
+    }
   });
 });
 

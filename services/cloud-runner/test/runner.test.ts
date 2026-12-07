@@ -3,6 +3,7 @@ import { MemoryGitHost } from "@forerunner/capabilities";
 import { EmailSettingsStore, TestMailbox } from "@forerunner/capabilities/email/index";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { planIdOf, planKeyOf } from "@forerunner/runtime";
+import { HELPERS_OFF_LINE, withHelpersSection } from "@forerunner/runtime/helpers/prompt";
 import { openStore, type StateStore } from "@forerunner/state";
 import { FakeProvider, generateDkimKeyPair, LocalMailServer, textReply } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
@@ -133,7 +134,7 @@ afterEach(async () => {
 });
 
 describe("cloud runner", () => {
-  it("helpers-core (HL-19): helpers are off here until they are checked here, said once at start; no run is offered ask_helper", async () => {
+  it("helpers-core (HL-19), helpers-visible (HL-22): helpers are off here until they are checked here, said once at start, though the daemon's composition offers them by default; no run is offered ask_helper", async () => {
     const { result, lines } = await captureLogs(() => world());
     w = result;
     expect(lines.filter((l) => l.includes(CLOUD_HELPERS_OFF_LINE))).toEqual([
@@ -142,6 +143,10 @@ describe("cloud runner", () => {
     // The tools a session's grant lists come from the runtime's registry and the bridged
     // tools: ask_helper is in neither (it is registered per run, only where helpers are offered).
     expect(w.runner.rt.tools.names()).not.toContain("ask_helper");
+    // The runner's composition says no (HL-22 made it the daemon's default): no plan line names
+    // a helper, and Settings reads the install as offering none.
+    expect(w.runner.rt.helpers.offered()).toBe(false);
+    expect(await w.runner.rt.helpers.lineFor("coder")).toBeNull();
   });
 
   it("starts headless: health route on the loopback, readiness file, device row, billing source, schedules", async () => {
@@ -234,7 +239,14 @@ describe("cloud runner", () => {
     // offered the loop driver's built-ins for its `cc:` names, never the names as written.
     const coder = w.runner.rt.specialists("coder");
     expect(coder?.allowedTools).toEqual(["read_file", "write_file", "run_command", "list_dir"]);
-    const coderCalls = w.provider.calls.filter((c) => c.request.system === coder?.prompt);
+    // helpers-visible (HL-14, HL-22): its Helpers section says helpers are off (the runner offers
+    // none), and nothing else of the section.
+    const system = withHelpersSection(coder?.prompt ?? "", false);
+    expect(system).toContain(`## Helpers
+
+${HELPERS_OFF_LINE}
+`);
+    const coderCalls = w.provider.calls.filter((c) => c.request.system === system);
     expect(coderCalls.length).toBeGreaterThan(0);
     for (const c of coderCalls) {
       // And `ask_person`, which every specialist on the loop driver is given (U-022, ADR 0095).

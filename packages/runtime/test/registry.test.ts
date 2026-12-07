@@ -370,8 +370,9 @@ describe("registry loader on the repository registry", () => {
   });
 
   it("counts the golden eval sets for coder and researcher", () => {
-    expect(reg.specialist("coder").evalTaskCount).toBe(20);
-    expect(reg.specialist("researcher").evalTaskCount).toBe(20);
+    // helpers-visible (HL-15): twelve helper cases each (021-032: decisions and integration).
+    expect(reg.specialist("coder").evalTaskCount).toBe(32);
+    expect(reg.specialist("researcher").evalTaskCount).toBe(32);
     expect(reg.specialist("designer").evalTaskCount).toBe(0);
   });
 

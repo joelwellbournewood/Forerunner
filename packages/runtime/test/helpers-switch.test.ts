@@ -302,6 +302,53 @@ describe("the per-specialist helpers switch, read at each run and each call (HL-
     await moneyHolds(w, sessionId, task.id);
   });
 
+  it("composed with no helpers choice (the daemon's default since HL-22): the coder is offered ask_helper and its whole section; the tester and the writer (documentation and marketing) read that helpers are off until measured and are offered no ask_helper", async () => {
+    const w = await world({
+      offered: "default",
+      reply: (_w, req) =>
+        /# (Tester|Writer)/.test(req.system ?? "")
+          ? { usage: PARENT_USAGE, text: "Done. Lesson: none." }
+          : undefined,
+    });
+    const agent = await w.rt.store.agent.mustGet(w.rt.agent.id);
+    expect(helpersSettingWords(agent.model_config, "coder")).toBe("Helpers: On");
+    for (const name of ["tester", "writer-marketing"])
+      expect(helpersSettingWords(agent.model_config, name)).toBe("Helpers: Off until measured");
+    const coder = await coderTask(w);
+    const others: string[] = [];
+    for (const specialist of ["tester", "writer-marketing"]) {
+      const t = await w.rt.store.task.insert({
+        project_id: w.projectId,
+        title: `A ${specialist} task for sum`,
+        outcome: "sum is covered",
+        acceptance_criteria: ["sum(1, 2) is 3"],
+        risk_tier: 0,
+        status: "ready",
+        priority: 5,
+        specialist,
+        budget_usd_micro: 3_000_000,
+        est_cost_usd_micro: 200_000,
+        reason: "seed",
+      });
+      others.push(t.id);
+    }
+    const sessionId = await runSession(w);
+    const first = coderCalls(w)[0] as ModelRequest;
+    expect(offered(first)).toContain("ask_helper");
+    expect(first.system).toContain(CODER_SECTION);
+    expect((await w.rt.store.run.forTask(coder.id)).some((r) => r.parent_run_id)).toBe(true);
+    for (const heading of ["# Tester", "# Writer"]) {
+      const calls = w.provider.calls.filter((c) => (c.system ?? "").includes(heading));
+      expect(calls.length, heading).toBeGreaterThan(0);
+      for (const c of calls) {
+        expect(offered(c)).not.toContain("ask_helper");
+        expect(c.system).toContain(`## Helpers\n\n${HELPERS_OFF_LINE}\n`);
+        expect(c.system).not.toContain("ask_helper");
+      }
+    }
+    await moneyHolds(w, sessionId, coder.id, others);
+  });
+
   it("switched off while a helper works: that helper finishes and hands back its draft; the coder's next ask is refused with one line of the log", async () => {
     let switched: Promise<unknown> | undefined;
     const w = await world({

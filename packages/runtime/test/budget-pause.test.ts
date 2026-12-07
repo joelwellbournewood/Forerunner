@@ -123,10 +123,15 @@ function provider(clock: SimulatedClock, calls: ModelRequest[]) {
   return fake;
 }
 
-async function compose(home: string, clock: SimulatedClock, fake: FakeProvider) {
+async function compose(
+  home: string,
+  clock: SimulatedClock,
+  fake: FakeProvider,
+  env: Record<string, string> = {},
+) {
   const dirs = appDirs({ env: { FORERUNNER_HOME: home } });
   const rt = await composeRuntime({
-    env: { FORERUNNER_HOME: home },
+    env: { FORERUNNER_HOME: home, ...env },
     dirs,
     config: null,
     clock,
@@ -3513,7 +3518,10 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
       calls.push({ ...r, messages: structuredClone(r.messages) });
       return stream(r);
     };
-    const w = await compose(home, clock, fake);
+    // The project's room is sized for three calls of a coder without helpers: since HL-22 the
+    // daemon offers them by default, and the coder's Helpers section and ask_helper's definition
+    // make the third call's worst case pass the room (the start check then refuses it).
+    const w = await compose(home, clock, fake, { FORERUNNER_HELPERS: "0" });
     opened.push(w.rt);
     const r = await runOne(w.req, w.rt, TITLE, {
       budgetUsdMicro: 2_000_000,
