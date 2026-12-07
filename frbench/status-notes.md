@@ -1658,3 +1658,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Second fix-up workflow w8qqhv331 (wf_9d68c1b5-109): fixup2:live-early (agent afe2c01ff274c8c6b, worktree wf_9d68c1b5-109-1, branch fixup2-live-early) committed N1 at 597b025f (signed; 35 files, one helper packages/runtime/src/github-limit-words.ts across pull requests, merge, take-out, take-over retry, repo create, status board, intake, result, runner, repository use; stand-in GitHub fault injection; table test github-limit-readers.test.ts). fix/live-early = 597b025f. Now running runtime unit tests under heavy.lock for N2-N6.
 - Dashboard v320 published 04:40 (step 5 = 128 items; step 2 second fix-up). Check-in 174 moved to 05:20.
 - No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
+
+## 06:06 UTC, 7 Dec: check-in 175
+- fixup2:live-early (agent afe2c01ff274c8c6b) has N1-N5 committed, all signed: 597b025f (R1 limit words, every reader), b1e35f0e (recall task-hit day), c98753d9 (merged task's day), 390af484 (Docker card cancel day), bbe60cbf (Details CHF adds up as read). fix/live-early = bbe60cbf. Left: N6 (Setup default), the R2 sweep, bench walk, full validation; then the two lenses.
+- No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
