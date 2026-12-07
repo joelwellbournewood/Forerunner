@@ -1611,3 +1611,7 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Gitleaks question closed (owner 23:5x: keep as is). Only open owner question: narrowing step 5.
 - Dashboard v319: step 1 CI green line, stamp 00:05.
 - Usage: no new reading since 17% at 16:20.
+
+## 00:44 UTC, 7 Dec: check-in 168
+- live-early (wi0rgeyte): 10 signed commits since 5aa4d5fe, last 3a831060 at 00:37. Done: footernudge, caveatabsent, budgetrecord, absentwords, retrylogcost, setupcap, pycache-repo, recallkind, quickask, facts pass (leftstale, readycount, factdates, quotedstatus per 51a73689), pausesender, pauselevels. Left: sourcewords, goaheadfloor, minor/words, validation, bench walk, then review and fixup. 8 files uncommitted (in progress).
+- No owner-facing change; dashboard not republished. Usage: no new reading since 17% at 16:20.
