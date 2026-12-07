@@ -1666,3 +1666,10 @@ Plan backup pushed 9bf3344f (check-in 141).
 ## 06:52 UTC, 7 Dec: check-in 176
 - fixup2:live-early: N6 and R2 sweep committed, all signed: 39bf2f7b (Setup default from GET /me), 73ee43e9 (running task's minutes from its run in flight, not row write), 4a7fd79a (bench stand-in GitHub limit fault file). fix/live-early = 4a7fd79a. Full validation running (pnpm test:e2e under heavy.lock at 06:51).
 - No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).
+
+## 07:34 UTC, 7 Dec: check-in 177
+- fixup2 returned (head 4a7fd79a; validation all green: check 7166, PG integration 119, e2e 28, injection 136, UI 2294, Playwright 48; bench walk N1, N2). Saved (partial) to runW8-SK-fixup2-live-early.json with both lenses.
+- Lenses returned fix-needed: R1: a Start that opens a waiting PR still says "GitHub still did not answer" under the limit (reproduced via real-daemon case). R2/R3: REGRESSION from bbe60cbf: a run paused at its budget shows two different figures on one line (column = share of running total, text = own spend; budget-pause.ts:520/529 not covered by costQuoteOf); and decision records dated by file mtime (pre-existing, R2).
+- fixup3:live-early (agent ab65d8b95d81054d3) started; recheck follows. If recheck still fails: route what is left to sk-carried-rest (never cut where it is a false sentence or money) and merge; do not loop again.
+- To route after the run (unless fixup3 fixes them): paid run hitting the limit fails the task instead of keeping the work (money, never cut, major); Overview counts disagree while a merge waits for the limit (never cut); elsewhereOf last seen from updated_at (never cut, design); GraphQL secondary 403 without Retry-After -> tool_not_allowed (never cut); handoff day by session ended_at; merged_at 'now' for own merges; pre-0015 merges no day; session review aggregate rounding; Tasks in this session per-task rounding; On GitHub block lacks limit words; plan-answer decision updated_at fallback; status-board whyMissing edge; "limit on changes" wording.
+- No owner answer yet. Usage: no new reading since 17% at 16:20 (6 Dec).

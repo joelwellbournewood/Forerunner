@@ -1,0 +1,59 @@
+C>>>
+HEADER Spent CHF 0.07 (72743 µCHF, 90929 µUSD)
+--- Details off
+                     own=0 | session.started | You started the session with a budget of CHF 5.00.
+                     own=0 | task.started | The coder started "Alpha page" (about CHF 0.06).
+                     own=0 | task.files | Changed notes/coder-alpha-page.md.
+CHF 0.03             own=28768 | task.finished | The coder finished "Alpha page" (CHF 0.03).
+CHF 0.02             own=18732 | critic.verdict | The critic accepted "Alpha page".
+                     own=0 | task.started | The coder started "Write the guide" (about CHF 0.04).
+                     own=0 | task.files | Changed guide.md.
+CHF 0.02             own=25243 | task.finished | "Write the guide" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2 things left to do.
+                     own=0 | session.ended | Session over: 1 done, 1 paused. CHF 0.07.
+sum 7 centimes vs header 7
+TASK "Alpha page" Tasks-in-this-session="CHF 0.05" (47500 µCHF); its lines' figures add to 5
+TASK "Write the guide" Tasks-in-this-session="CHF 0.03" (25243 µCHF); its lines' figures add to 2
+--- Details on
+                     own=0 | session.started | You started the session with a budget of CHF 5.00.
+                     own=0 | session.skills_reading | Reading the project's skills.
+                     own=0 | session.skills_read | Read the project's skills: none is on.
+                     own=0 | memory.loaded | Memory: 0 lessons, 0 of 1500 tokens.
+                     own=0 | session.brief | State brief ready: 0 unread, 2 ready tasks.
+                     own=0 | peers.feed | No other agent works on this project right now.
+                     own=0 | session.planned | Plan: 2 ready tasks in priority order.
+                     own=0 | session.promised | It promised 2 tasks, about CHF 0.09.
+                     own=0 | task.started | The coder started "Alpha page" (about CHF 0.06).
+                     own=0 | task.step | This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+                     own=0 | task.step | looked at the folder
+                     own=0 | task.step | wrote notes/coder-alpha-page.md
+                     own=0 | task.files | Changed notes/coder-alpha-page.md.
+CHF 0.03             own=28768 | task.finished | The coder finished "Alpha page" (CHF 0.03).
+                     own=0 | critic.review_started | The critic started a light review (attempt 1).
+CHF 0.02             own=18732 | critic.review | Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.02.
+                     own=0 | critic.verdict | The critic accepted "Alpha page".
+                     own=0 | task.started | The coder started "Write the guide" (about CHF 0.04).
+                     own=0 | task.step | This run may spend CHF 0.04: before a step that could take it past CHF 0.03 it is told to wrap up, keeping a reserve of CHF 0.01 to finish.
+                     own=0 | task.step | looked at the folder
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | wrote guide.md
+                     own=0 | task.step | Told the coder to wrap up: it spent CHF 0.02 of CHF 0.04, and its next step could take it past CHF 0.03.
+                     own=0 | task.files | Changed guide.md.
+CHF 0.02             own=25243 | task.finished | "Write the guide" paused before its budget of CHF 0.04 ran out: it spent CHF 0.03 and listed 2 things left to do.
+                     own=0 | notification | Notified you: "Budget pause two: "Write the…" paused before its budget…".
+                     own=0 | docs.status_written | Created the project status in docs/status.md.
+                     own=0 | memory.recorded | Memory: recorded 2 lessons (1 merged, 0 rejected).
+                     own=0 | critic.session_review_metrics | Session review measured: 1 of 2 planned tasks done; the planned tasks cost CHF 0.07 against an estimate of CHF 0.09.
+                     own=0 | critic.session_review | Session review: accepted (grade 100, 0 findings).
+                     own=0 | session.ended | Session over: 1 done, 1 paused. CHF 0.07.
+                     own=0 | notification | Notified you: "Budget pause two: did 1 task: "Alpha page"".
+sum 7 centimes vs header 7
+TASK "Alpha page" Tasks-in-this-session="CHF 0.05" (47500 µCHF); its lines' figures add to 5
+TASK "Write the guide" Tasks-in-this-session="CHF 0.03" (25243 µCHF); its lines' figures add to 2
+<<<C

@@ -1,0 +1,181 @@
+// @vitest-environment node
+// Scratch probe of review2 live-early (R3): not committed; removed after the review.
+import { appendFileSync } from "node:fs";
+import { dirname } from "@forerunner/platform/paths";
+import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { afterEach, describe, expect, it } from "vitest";
+import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import type { DaemonClient, EventView } from "../src/api/client.ts";
+import { formatChf } from "../src/lib/money.ts";
+import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
+import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
+
+const centimes = (words: string) =>
+  /^less than /.test(words) ? 0 : Math.round(Number(words.replace(/^CHF /, "")) * 100);
+
+async function readPage(client: DaemonClient, id: string) {
+  const session = await client.session(id);
+  const events = await client.sessionEvents(id);
+  const tasks = await client.sessionTasks(id);
+  const out: string[] = [];
+  const header = formatChf(session.spent.chfMicro);
+  out.push(`HEADER Spent ${header} (${session.spent.chfMicro} µCHF, ${session.spent.usdMicro} µUSD)`);
+  const problems: string[] = [];
+  for (const details of [false, true]) {
+    const view = details ? events : events.filter((e) => e.audience === "person");
+    const figures = shownFigures(view, details, session.spent);
+    let sum = 0;
+    out.push(`--- Details ${details ? "on" : "off"}`);
+    for (const e of view) {
+      const f = figures.get(e.id);
+      const own = shownCost(e, details);
+      if (f) sum += centimes(f.words);
+      out.push(
+        `${f ? f.words.padEnd(20) : "".padEnd(20)} own=${own.chfMicro} | ${e.type} | ${f?.text ?? e.text}`,
+      );
+      if (f) {
+        const said = new Set([...f.text.matchAll(/(?:less than )?CHF \d+\.\d\d/g)].map((m) => m[0]));
+        for (const w of said)
+          if (w !== f.words) problems.push(`two figures on one line: ${f.words} beside "${f.text}"`);
+      }
+    }
+    out.push(`sum ${sum} centimes vs header ${centimes(header)}`);
+    if (sum !== centimes(header))
+      problems.push(`Details ${details ? "on" : "off"}: lines ${sum} vs header ${centimes(header)}`);
+    // Per task: the lines naming the task vs "Tasks in this session".
+    for (const t of tasks.tasks) {
+      const mine = view.filter(
+        (e) => figures.has(e.id) && JSON.stringify(e.payload ?? {}).includes(t.id),
+      );
+      const parts = mine.reduce((s, e) => s + centimes(figures.get(e.id)?.words ?? ""), 0);
+      out.push(
+        `TASK "${t.title}" Tasks-in-this-session="${t.spentWords}" (${t.spent.chfMicro} µCHF); its lines' figures add to ${parts}`,
+      );
+    }
+  }
+  return { text: out.join("\n"), problems, events, tasks, session };
+}
+
+describe("zz review2 live-early R3 probe", () => {
+  let rt: RuntimeApp | undefined;
+  const homes: string[] = [];
+  afterEach(async () => {
+    if (rt) {
+      await settleSessions(rt);
+      await rt.close();
+    }
+    rt = undefined;
+    removeHomes(homes.splice(0));
+  });
+
+  async function world(env: Record<string, string>) {
+    const w = await composeWithRolePlayer(env);
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    return w;
+  }
+  async function endOf(client: DaemonClient, id: string) {
+    await eventually(
+      async () => !["running", "paused", "planned"].includes((await client.session(id)).status),
+      "the session to end",
+      async () => (await client.session(id)).status,
+      60_000,
+    );
+  }
+
+  it("A: a run that could not do the work, then a send-back, in one session of three tasks", async () => {
+    const { client } = await world({
+      FORERUNNER_BENCH_USAGE: "Alpha:18750,Beta:18750,Gamma:18750",
+      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:18750,Beta:18750,Gamma:18750",
+      FORERUNNER_BENCH_FAIL: "Beta",
+      FORERUNNER_BENCH_FAIL_TIMES: "1",
+      FORERUNNER_BENCH_CRITIC_REJECT: "Gamma",
+      FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1",
+    });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Quote page", goal: "A quote page" });
+    for (const title of ["Alpha page", "Beta page", "Gamma page"])
+      await client.createTask(project.id, { title, outcome: `${title} exists`, riskTier: 1 });
+    const started = await client.startSession({ agentId, projectId: project.id });
+    const id = started.session?.id ?? "";
+    await endOf(client, id);
+    const page = await readPage(client, id);
+    appendFileSync("/tmp/frbench/rv2le-logs/r3out.txt", `A>>>\n${page.text}\nPROBLEMS: ${JSON.stringify(page.problems, null, 1)}\n<<<A\n`);
+    expect(page.problems).toEqual([]);
+  }, 120_000);
+
+  it("B: a run paused at its budget, then Continue: both sessions' pages", async () => {
+    const { client } = await world({ FORERUNNER_BENCH_LONG: "Write the guide" });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Budget pause", goal: "A guide" });
+    const task = await client.createTask(project.id, {
+      title: "Write the guide",
+      outcome: "guide.md explains the club",
+      acceptanceCriteria: ["guide.md exists"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 45_000,
+      specialist: "coder",
+      riskTier: 1,
+    });
+    const started = await client.startSession({ agentId, projectId: project.id });
+    const first = started.session?.id ?? "";
+    await endOf(client, first);
+    const me = await client.me();
+    const card = (await client.inbox(me.id)).requests.find(
+      (r) => r.taskId === task.id && r.status === "open",
+    );
+    const label = (card?.choices ?? [])[0]?.label ?? "";
+    const before = (await client.sessions({ projectId: project.id })).length;
+    await client.answerRequest(card?.id ?? "", { version: card?.version ?? 0, answer: label });
+    await eventually(
+      async () => (await client.sessions({ projectId: project.id })).length > before,
+      "a session after Continue",
+      async () => "",
+      20_000,
+    );
+    const second = (await client.sessions({ projectId: project.id })).find((s) => s.id !== first)?.id ?? "";
+    await endOf(client, second);
+    const p1 = await readPage(client, first);
+    const p2 = await readPage(client, second);
+    console.log(`B1>>>\n${p1.text}\nPROBLEMS: ${JSON.stringify(p1.problems)}\n<<<B1`);
+    console.log(`B2>>>\n${p2.text}\nPROBLEMS: ${JSON.stringify(p2.problems)}\n<<<B2`);
+    expect([...p1.problems, ...p2.problems]).toEqual([]);
+  }, 150_000);
+  it("C: a small task, then a run paused at its budget, in one session", async () => {
+    const { client } = await world({
+      FORERUNNER_BENCH_LONG: "Write the guide",
+      FORERUNNER_BENCH_USAGE: "Alpha:9760",
+      FORERUNNER_BENCH_CRITIC_USAGE: "Alpha:4375",
+    });
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Budget pause two", goal: "A guide" });
+    await client.createTask(project.id, {
+      title: "Alpha page",
+      outcome: "Alpha page exists",
+      acceptanceCriteria: ["alpha exists"],
+      priority: "high",
+      status: "ready",
+      dependsOn: [],
+      specialist: "coder",
+      riskTier: 1,
+    });
+    await client.createTask(project.id, {
+      title: "Write the guide",
+      outcome: "guide.md explains the club",
+      acceptanceCriteria: ["guide.md exists"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 45_000,
+      specialist: "coder",
+      riskTier: 1,
+    });
+    const started = await client.startSession({ agentId, projectId: project.id });
+    const id = started.session?.id ?? "";
+    await endOf(client, id);
+    const page = await readPage(client, id);
+    appendFileSync("/tmp/frbench/rv2le-logs/r3out.txt", `C>>>\n${page.text}\n<<<C\n`);
+  }, 150_000);
+});
