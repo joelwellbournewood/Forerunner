@@ -232,7 +232,9 @@ describe("w15-review, wave 15", () => {
     );
     await idle();
     // The continued run read nothing: its Run row lists no page.
-    const work = (await rt.store.run.forTask(taskId)).filter((r) => r.specialist !== "critic");
+    const work = (await rt.store.run.forTask(taskId)).filter(
+      (r) => r.specialist !== "critic" && !r.parent_run_id,
+    );
     expect(work.map((r) => r.outcome).sort()).toEqual(["completed", "paused"]);
     const done = work.find((r) => r.outcome === "completed");
     expect(JSON.stringify(done?.artifacts)).not.toContain("webSources");
@@ -258,6 +260,46 @@ describe("w15-review, wave 15", () => {
     const detail = (await (await req(`/tasks/${taskId}`)).json()) as Json;
     expect(JSON.stringify(detail)).not.toContain("100 GB of bandwidth");
     expect(JSON.stringify(detail)).toContain(`${base}/netlify.html`);
+  }, 120_000);
+
+  it("helpers-core (HL-9): a page only a helper's run read is not one of the task's earlier work's pages for the review", async () => {
+    // A helper the paused run asked read a page of its own (its Run row keeps it as a run's
+    // row would); what it found reached its parent as its answer, not as the task's work.
+    const { sent } = await pauseAndContinue(`${TITLE} (with a helper)`, async (taskId) => {
+      const [parent] = (await rt.store.run.forTask(taskId)).filter(
+        (r) => r.specialist !== "critic",
+      );
+      if (!parent) throw new Error("no paused run");
+      await rt.store.run.insert({
+        id: `${parent.id}-h1`,
+        task_id: taskId,
+        session_id: parent.session_id,
+        parent_run_id: parent.id,
+        depth: parent.depth + 1,
+        specialist: `${parent.specialist}-helper`,
+        model: parent.model,
+        provider: parent.provider,
+        effort: "low",
+        prompt_version: "v1",
+        billing_source_id: parent.billing_source_id,
+        outcome: "completed",
+        artifacts: [
+          {
+            reviewSources: [
+              {
+                url: `${base}/helper-only.html`,
+                title: "Helper only",
+                readAt: "2026-11-09T04:24:00.000Z",
+                text: "HELPER-ONLY-TEXT: a page the helper read.",
+              },
+            ],
+          },
+        ],
+      });
+    });
+    expect(sent).toContain(`### web page ${base}/netlify.html`);
+    expect(sent).not.toContain("helper-only.html");
+    expect(sent).not.toContain("HELPER-ONLY-TEXT");
   }, 120_000);
 
   it("W15-26: a page whose text an earlier run did not keep is listed under 'Evidence not available', never 'complete'", async () => {

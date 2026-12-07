@@ -125,9 +125,16 @@ async function filesOf(store: StateStore, taskId: string, sessionId: string): Pr
   );
 }
 
-/** A task's worker runs (not the critic's), newest first. */
+/**
+ * A task's worker runs (not the critic's, not a helper's), newest first. helpers-core (HL-9): a
+ * helper's row is written after its parent's, so before, the run after a paused one that asked
+ * a helper read the helper's row as "the last run": no "Where the last run stopped", no kept
+ * checks, no credential stop.
+ */
 async function workerRuns(store: StateStore, taskId: string) {
-  const runs = (await store.run.forTask(taskId)).filter((r) => r.specialist !== "critic");
+  const runs = (await store.run.forTask(taskId)).filter(
+    (r) => r.specialist !== "critic" && !r.parent_run_id,
+  );
   return runs.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 

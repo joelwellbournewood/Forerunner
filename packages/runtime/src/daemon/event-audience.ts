@@ -77,6 +77,13 @@ export const SKILL_READ_EVENT = "task.skill_read";
  * refused read said "was not allowed to use use skill".
  */
 export const SKILL_NOTE_EVENT = "task.skill_note";
+/**
+ * helpers-core (HL-4, R-lateusage): what a stopped run (a task's run or its helper) reported
+ * after it returned, booked to the ledger, its Run row and its task, said on its own line with
+ * that cost, so the person's lines and Details add up to the session's spend. Before, that late
+ * cost reached the ledger but no line, and the session row only when it landed before the end.
+ */
+export const LATE_COST_EVENT = "task.late_cost";
 
 /** The types a person reads by default; every other type is a detail. */
 export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -98,6 +105,7 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   RUN_SKILLS_EVENT,
   SKILL_READ_EVENT,
   SKILL_NOTE_EVENT,
+  LATE_COST_EVENT,
   "task.files",
   "task.finished",
   "task.retrying",
@@ -200,13 +208,15 @@ export function lineCostUsdMicro(
   ownUsdMicro: number,
 ): number {
   const run = p.runCostUsdMicro;
-  return (type === "critic.verdict" ||
-    type === "critic.review_failed" ||
-    type === "critic.review_paused") &&
-    typeof p.couldNot === "string" &&
-    typeof run === "number" &&
-    Number.isFinite(run) &&
-    run > 0
+  const told =
+    // helpers-core (HL-4): a person's stop tells the runs it ended ("Stopped by you during …";
+    // their own lines are details), so its line shows what they spent, a helper's calls included.
+    type === "session.stopped" ||
+    ((type === "critic.verdict" ||
+      type === "critic.review_failed" ||
+      type === "critic.review_paused") &&
+      typeof p.couldNot === "string");
+  return told && typeof run === "number" && Number.isFinite(run) && run > 0
     ? ownUsdMicro + Math.round(run)
     : ownUsdMicro;
 }

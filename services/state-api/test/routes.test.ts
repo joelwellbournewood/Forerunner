@@ -246,6 +246,30 @@ describe("state service routes", () => {
     );
   });
 
+  it("helpers-core (HL-9): a running session's task names the specialist whose run it is, never its helper's row", async () => {
+    const run = (specialist: string, more: Record<string, unknown> = {}) =>
+      h.store.run.insert({
+        task_id: h.seed.task1.id,
+        session_id: h.seed.session.id,
+        specialist,
+        model: "m",
+        provider: "fake",
+        effort: "medium",
+        prompt_version: "v1",
+        billing_source_id: null,
+        outcome: "running",
+        ...more,
+      } as never);
+    const parent = await run("coder");
+    await h.clock.advance(60_000);
+    // The helper's row is written after its parent's: the session's newest run row.
+    await run("coder-helper", { id: `${parent.id}-h1`, parent_run_id: parent.id, depth: 2 });
+    const view = await json<{ currentTask: { id: string; specialist: string } | null }>(
+      await phone.get(`/sessions/${h.seed.session.id}`),
+    );
+    expect(view.currentTask).toMatchObject({ id: h.seed.task1.id, specialist: "coder" });
+  });
+
   it("sessions are scoped to the device's human's agents; unaddressed requests are the runtime's", async () => {
     const bobPhone = await h.pairDevice(h.seed.bob.id);
     const bobs = await json<{ sessions: unknown[] }>(await bobPhone.get("/sessions"));

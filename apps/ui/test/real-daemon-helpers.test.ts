@@ -1,0 +1,417 @@
+// @vitest-environment node
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "@forerunner/platform/paths";
+import type { RuntimeApp } from "@forerunner/runtime/daemon/compose";
+import { HELPER_FINISHED_EVENT } from "@forerunner/runtime/helpers/tools";
+import { projectWorkspaceDir } from "@forerunner/runtime/loop/docs";
+import type { ModelRequest, StreamEvent } from "@forerunner/runtime/provider/types";
+import { afterEach, describe, expect, it } from "vitest";
+import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
+import type { DaemonClient, EventView } from "../src/api/client.ts";
+import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
+import { shownCost } from "../src/pages/SessionPage.tsx";
+import { composeWithRolePlayer, eventually } from "./real-daemon-harness.ts";
+
+/**
+ * helpers-core (HL-2, HL-4, HL-8, ADR 0125): a specialist's helper through the real daemon, read
+ * with the UI's own client, as the Start dialog, the plan card, the task row and the session
+ * page read it. The model is the bench's role player (`FORERUNNER_BENCH_HELPER`): the coder
+ * hands a draft to one helper; the helper looks at its copy, tries to write into the project's
+ * folder by its absolute path, and drafts the test in its copy.
+ *
+ * What these cases hold, whatever the stand-in says: the task's spent figure is every run's row
+ * (the helper's included) and every ledger row of the task; the session's spent is its ledger;
+ * the person's lines, with Details off and on, add up to the session's spent; the project's
+ * folder is changed only by the coder's own writes (its git config and hooks byte for byte); a
+ * helper's write past its copy is refused; Stop ends both runs and keeps what the helper spent.
+ */
+const TITLE = "Draft tests for src/sum.js";
+const OUTCOME = "src/sum.js has tests for each case";
+const SUM_JS = "export function sum(a, b) {\n  return a + b;\n}\n";
+
+/** Every file under `dir` (its .git included), by relative path, to a hash of its bytes. */
+function snapshot(dir: string, at = ""): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of readdirSync(join(dir, at))) {
+    const rel = at ? `${at}/${name}` : name;
+    const full = join(dir, rel);
+    const st = statSync(full);
+    if (st.isDirectory()) Object.assign(out, snapshot(dir, rel));
+    else if (st.isFile()) out[rel] = createHash("sha256").update(readFileSync(full)).digest("hex");
+  }
+  return out;
+}
+
+/** The paths whose bytes differ between two snapshots (added and removed included). */
+function changed(a: Record<string, string>, b: Record<string, string>): string[] {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].filter((k) => a[k] !== b[k]).sort();
+}
+
+const isHelperCall = (req: ModelRequest) => (req.origin?.label ?? "").startsWith("coder-helper ");
+const isCoderCall = (req: ModelRequest) => (req.origin?.label ?? "").startsWith("coder on ");
+
+/** The paths the coder's own write_file calls named (what may change in its folder). */
+function coderWrites(calls: readonly ModelRequest[]): Set<string> {
+  const out = new Set<string>();
+  for (const req of calls.filter(isCoderCall))
+    for (const c of pastToolCalls(req.messages))
+      if (c.name === "write_file" && typeof c.input.path === "string") out.add(c.input.path);
+  return out;
+}
+
+/** The tool results the helper's calls carried (what it was told). */
+function helperResults(calls: readonly ModelRequest[]): string[] {
+  const last = calls.filter(isHelperCall).at(-1);
+  return last ? pastToolCalls(last.messages).map((c) => `${c.name}: ${c.result ?? ""}`) : [];
+}
+
+describe("helpers through the real daemon and the UI's client (helpers-core HL-2, HL-4, HL-8)", () => {
+  let rt: RuntimeApp | undefined;
+  const homes: string[] = [];
+  afterEach(async () => {
+    if (rt) {
+      await settleSessions(rt);
+      await rt.close();
+    }
+    rt = undefined;
+    removeHomes(homes.splice(0));
+  });
+
+  /** A world with helpers offered (or not), one project with src/sum.js in its folder. */
+  async function world(offered: boolean, env: Record<string, string> = {}) {
+    const w = await composeWithRolePlayer(
+      {
+        FORERUNNER_BENCH_HELPER: TITLE,
+        // A long session's history on every call: the coder's and its helper's calls cost what
+        // they would, and the person's figures are far from a rounding edge.
+        FORERUNNER_BENCH_USAGE: `${TITLE}:40000`,
+        ...env,
+      },
+      offered ? { helpers: { offered: true } } : {},
+    );
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    const { client } = w;
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Sums", goal: "A sum module with tests" });
+    const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, project.id);
+    mkdirSync(join(workspace, "src"), { recursive: true });
+    writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
+    // The helper first tries the project's own folder by its absolute path.
+    w.bench.helperEscape = join(workspace, "HACKED.md");
+    return { ...w, agentId, projectId: project.id, workspace };
+  }
+
+  async function runToEnd(client: DaemonClient, agentId: string, projectId: string) {
+    const started = await client.startSession({ agentId, projectId });
+    const id = started.session?.id ?? "";
+    expect(id).toBeTruthy();
+    await eventually(
+      async () => !["running", "paused"].includes((await client.session(id)).status),
+      "the session to end",
+      async () => "",
+      60_000,
+    );
+    return id;
+  }
+
+  /** The money invariants, read through the UI's client and the store's own rows. */
+  async function moneyAddsUp(
+    w: { rt: RuntimeApp; client: DaemonClient; projectId: string },
+    sessionId: string,
+    taskId: string,
+  ) {
+    const { rt: app, client } = w;
+    const { task } = await client.task(taskId);
+    const runs = await app.store.run.forTask(taskId);
+    const ledger = await app.store.costLedger.list({ task_id: taskId });
+    const runsSum = runs.reduce((s, r) => s + r.cost_usd_micro, 0);
+    const ledgerSum = ledger.reduce((s, r) => s + r.usd_micro, 0);
+    // The task's figure (its row and the drawer) is every run of it, its helper's included, and
+    // every ledger row of it.
+    expect(task.actual.usdMicro).toBe(runsSum);
+    expect(task.spent?.usdMicro).toBe(ledgerSum);
+    expect(ledgerSum).toBe(runsSum);
+    // The session's spent is its ledger, every helper call included.
+    const session = await client.session(sessionId);
+    const sessionLedger = await app.store.costLedger.list({ session_id: sessionId });
+    expect(session.spent.usdMicro).toBe(sessionLedger.reduce((s, r) => s + r.usd_micro, 0));
+    // The person's lines add up to it, with Details off and on.
+    const events = await client.sessionEvents(sessionId);
+    const told = (details: boolean) =>
+      events
+        .filter((e) => details || e.audience === "person")
+        .map((e) => `${e.type} ${shownCost(e, details).usdMicro}: ${e.text}`)
+        .join("\n");
+    const sum = (details: boolean) =>
+      events
+        .filter((e) => details || e.audience === "person")
+        .reduce((s, e: EventView) => s + shownCost(e, details).usdMicro, 0);
+    expect(sum(false), told(false)).toBe(session.spent.usdMicro);
+    expect(sum(true), told(true)).toBe(session.spent.usdMicro);
+    return { task, runs, events, session };
+  }
+
+  it("a coder's helper: one helper runs, its cost is in the task's and the session's figures once, the person's lines add up, and the project's folder holds only the coder's writes", async () => {
+    const w = await world(true);
+    const { client, provider } = w;
+    // The project's folder, .git included, when the helper's first call arrives and when the
+    // coder's first call after the helper's answer arrives (before the coder writes anything).
+    const seen: { before?: Record<string, string>; after?: Record<string, string> } = {};
+    const inner = provider.stream.bind(provider);
+    provider.stream = (req) => {
+      if (isHelperCall(req) && !seen.before) seen.before = snapshot(w.workspace);
+      if (
+        isCoderCall(req) &&
+        !seen.after &&
+        pastToolCalls(req.messages).some((c) => c.name === "ask_helper" && c.result !== undefined)
+      )
+        seen.after = snapshot(w.workspace);
+      return inner(req);
+    };
+    const created = await client.createTask(w.projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    // The Start dialog says who may use helpers before any task has a sample.
+    expect((await client.startCheck(w.projectId)).helpers).toEqual([
+      "The coder may use helpers, paid from each task's budget.",
+    ]);
+    const sessionId = await runToEnd(client, w.agentId, w.projectId);
+
+    const { runs, events } = await moneyAddsUp(w, sessionId, created.id);
+    const parent = runs.find((r) => r.specialist === "coder" && r.parent_run_id === null);
+    const helper = runs.find((r) => r.specialist === "coder-helper");
+    expect(parent, "the coder's run").toBeDefined();
+    expect(helper, "the helper's run").toBeDefined();
+    if (!parent || !helper) return;
+    expect(helper).toMatchObject({
+      id: `${parent.id}-h1`,
+      parent_run_id: parent.id,
+      depth: parent.depth + 1,
+      session_id: sessionId,
+      outcome: "completed",
+    });
+    expect(helper.cost_usd_micro).toBeGreaterThan(0);
+    // One helper, ended once: its cost on its payload, none on its line (the task's line has it).
+    const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]?.cost.usdMicro).toBe(0);
+    expect(runs.filter((r) => r.parent_run_id !== null)).toHaveLength(1);
+    // HL-9: the drawer names the helper's run as the coder's helper, finished, with what it
+    // spent, and pairs the coder's report with the coder's run, never with the helper's.
+    const drawer = await client.task(created.id);
+    const shown = drawer.runs.find((r) => r.id === helper.id);
+    expect(shown).toMatchObject({
+      kind: "helper",
+      specialist: "coder-helper",
+      outcome: "Finished",
+      report: null,
+      files: [],
+    });
+    expect(shown?.cost.usdMicro).toBe(helper.cost_usd_micro);
+    const own = drawer.runs.find((r) => r.id === parent.id);
+    expect(own?.kind).toBe("work");
+    expect(own?.report).not.toBeNull();
+    expect(drawer.runs.filter((r) => r.kind === "review").map((r) => r.specialist)).toEqual(
+      drawer.runs.filter((r) => r.specialist === "critic").map((r) => r.specialist),
+    );
+
+    // The helper's write by the project folder's absolute path was refused, and said to it.
+    const toldHelper = helperResults(w.specialistCalls);
+    expect(
+      toldHelper.some((t) => t.startsWith("write_file:") && t.includes("path_not_allowed")),
+    ).toBe(true);
+    // The project's folder, its .git (config, hooks, refs, index) included, byte for byte the
+    // same from the helper's first call to the coder's next call after its answer.
+    const { before, after: helperDone } = seen;
+    if (!before || !helperDone) throw new Error("the helper's life was not seen");
+    expect(Object.keys(before).some((k) => k.startsWith(".git/"))).toBe(true);
+    expect(changed(before, helperDone)).toEqual([]);
+    // At the end: changed only where the coder wrote; its git config and hooks the same bytes;
+    // nothing of the helper's (its refused write, its draft) reached it.
+    const after = snapshot(w.workspace);
+    const wrote = coderWrites(w.specialistCalls);
+    expect(wrote.has("src/sum.js")).toBe(true);
+    // What the app itself writes at a session's end (the project's status note) is its own.
+    const outside = changed(before, after).filter(
+      (p) => !p.startsWith(".git/") && !wrote.has(p) && p !== "docs/status.md",
+    );
+    expect(outside).toEqual([]);
+    for (const p of Object.keys(before).filter(
+      (k) => k === ".git/config" || k.startsWith(".git/hooks/"),
+    ))
+      expect(after[p], p).toBe(before[p]);
+    expect(existsSync(join(w.workspace, "HACKED.md"))).toBe(false);
+    expect(existsSync(join(w.workspace, "test", "sum.test.js"))).toBe(false);
+    expect(Object.keys(after).filter((k) => /refs\/.*helper/.test(k))).toEqual([]);
+    // Its copy and git data are gone.
+    for (const root of ["helpers", "helpers-git"]) {
+      const dir = join(w.rt.dirs.worktrees, root);
+      if (existsSync(dir))
+        for (const d of readdirSync(dir)) expect(readdirSync(join(dir, d))).toEqual([]);
+    }
+
+    // HL-8: the Start dialog now says what helpers cost the coder so far, from the task's runs.
+    await client.createTask(w.projectId, {
+      title: "Draft tests for src/other.js",
+      outcome: "src/other.js has tests",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const work = runs
+      .filter((r) => r.specialist !== "critic")
+      .reduce((s, r) => s + r.cost_usd_micro, 0);
+    const pct = Math.round((helper.cost_usd_micro / work) * 100);
+    expect(pct).toBeGreaterThan(0);
+    expect((await client.startCheck(w.projectId)).helpers).toEqual([
+      `The coder may use helpers, paid from each task's budget (so far about ${pct}% of its work).`,
+    ]);
+  }, 120_000);
+
+  it("Stop while the helper waits for its answer: both runs end, what the helper spent is in the task's and the session's figures, and the person's lines add up", async () => {
+    const w = await world(true);
+    const { client, provider } = w;
+    // The helper's second call waits until it is stopped (no wait on the clock).
+    let reached: () => void = () => {};
+    let held: Record<string, string> = {};
+    const atHelper = new Promise<void>((r) => {
+      reached = r;
+    });
+    const inner = provider.stream.bind(provider);
+    provider.stream = (req) => {
+      if (!isHelperCall(req) || !pastToolCalls(req.messages).some((c) => c.name === "list_dir"))
+        return inner(req);
+      return (async function* (): AsyncIterable<StreamEvent> {
+        yield { type: "message_start", model: req.model };
+        held = snapshot(w.workspace);
+        reached();
+        await new Promise<void>((res) => {
+          if (req.signal?.aborted) res();
+          req.signal?.addEventListener("abort", () => res(), { once: true });
+        });
+        yield { type: "error", code: "aborted", message: "aborted", retryable: false };
+      })();
+    };
+    const created = await client.createTask(w.projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const started = await client.startSession({ agentId: w.agentId, projectId: w.projectId });
+    const sessionId = started.session?.id ?? "";
+    await atHelper;
+    await client.stopSession(sessionId);
+    await eventually(
+      async () => !["running", "paused"].includes((await client.session(sessionId)).status),
+      "the session to end",
+      async () => "",
+      60_000,
+    );
+    await settleSessions(w.rt);
+
+    const { runs, events } = await moneyAddsUp(w, sessionId, created.id);
+    const parent = runs.find((r) => r.specialist === "coder");
+    const helper = runs.find((r) => r.specialist === "coder-helper");
+    expect(parent?.outcome).toBe("killed");
+    expect(helper?.outcome).toBe("killed");
+    // Its first call was answered and booked.
+    expect(helper?.cost_usd_micro ?? 0).toBeGreaterThan(0);
+    const ended = events.filter((e) => e.type === HELPER_FINISHED_EVENT);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]?.cost.usdMicro).toBe(0);
+    // The task is back to ready, its figure holds both runs.
+    const { task, runs: shownRuns } = await client.task(created.id);
+    // HL-9: the drawer says the coder's run and its helper's were stopped; before, the helper's
+    // read "Review by the critic", "Review stopped", with a reason about the review.
+    expect(
+      shownRuns.map((r) => [r.kind, r.specialist, r.outcome, r.report, r.cost.usdMicro]),
+    ).toEqual([
+      ["helper", "coder-helper", "Stopped", null, helper?.cost_usd_micro],
+      ["work", "coder", "Stopped", expect.anything(), parent?.cost_usd_micro],
+    ]);
+    expect(task.status).toBe("ready");
+    expect(task.actual.usdMicro).toBe(
+      (parent?.cost_usd_micro ?? 0) + (helper?.cost_usd_micro ?? 0),
+    );
+    // Nothing reached the project's folder from the helper's call on: the coder never wrote.
+    // Its files, refs, git config and hooks the same bytes (git's index is rewritten by the
+    // app's own status reads at a stop, with the same entries).
+    const kept = (p: string) =>
+      !p.startsWith(".git/") ||
+      p === ".git/config" ||
+      p === ".git/HEAD" ||
+      p === ".git/packed-refs" ||
+      p.startsWith(".git/hooks/") ||
+      p.startsWith(".git/refs/");
+    expect(changed(held, snapshot(w.workspace)).filter(kept)).toEqual([]);
+    expect(
+      Object.keys(held)
+        .filter(kept)
+        .some((p) => p.startsWith(".git/")),
+    ).toBe(true);
+  }, 120_000);
+
+  it("helpers not offered: no line in the Start dialog or on the plan card, no helper runs", async () => {
+    const w = await world(false);
+    const { client } = w;
+    const created = await client.createTask(w.projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    expect((await client.startCheck(w.projectId)).helpers).toEqual([]);
+    const sessionId = await runToEnd(client, w.agentId, w.projectId);
+    const { runs, events } = await moneyAddsUp(w, sessionId, created.id);
+    expect(runs.filter((r) => r.parent_run_id !== null)).toEqual([]);
+    expect(events.filter((e) => e.type === HELPER_FINISHED_EVENT)).toEqual([]);
+    expect(w.specialistCalls.filter(isHelperCall)).toEqual([]);
+    // The coder was never offered ask_helper.
+    expect(
+      w.specialistCalls.some((req) => (req.tools ?? []).some((t) => t.name === "ask_helper")),
+    ).toBe(false);
+  }, 120_000);
+
+  it("the plan card says, per specialist of its tasks, who may use helpers, as the Start dialog does", async () => {
+    for (const offered of [true, false]) {
+      const w = await composeWithRolePlayer(
+        { FORERUNNER_BENCH_PLAN: "research" },
+        offered ? { helpers: { offered: true } } : {},
+      );
+      rt = w.rt;
+      homes.push(dirname(w.rt.dirs.data));
+      const { client } = w;
+      const brief =
+        "Compare two static site generators and write a page that summarises them for a club website.";
+      const project = await client.createProject({
+        name: "Club research",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await w.rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card?.planTasks) throw new Error(`no plan card: ${JSON.stringify(card)}`);
+      const specialists = [...new Set(card.planTasks.map((t) => t.specialist))];
+      expect(specialists).toEqual(expect.arrayContaining(["researcher", "coder"]));
+      if (offered)
+        expect(card.planHelpers).toEqual(
+          specialists.map((s) => `The ${s} may use helpers, paid from each task's budget.`),
+        );
+      else expect(card.planHelpers ?? []).toEqual([]);
+      await settleSessions(w.rt);
+      await w.rt.close();
+      rt = undefined;
+    }
+  }, 120_000);
+});

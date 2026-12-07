@@ -354,6 +354,16 @@ function DrawerBody({
 type DrawerRun = TaskDetailView["runs"][number];
 
 /**
+ * Who ran a work run or a helper's run, in words: "coder", or "coder's helper" for the helper
+ * the coder asked (helpers-core HL-9, ADR 0125; its row's specialist is the asker's with
+ * `-helper`). Before, a helper's run read "Review by the critic".
+ */
+function runWho(r: DrawerRun): string {
+  if (r.kind !== "helper") return whoName(r.specialist);
+  return `${whoName(r.specialist.replace(/-helper$/, ""))}'s helper`;
+}
+
+/**
  * One run of the task (design §3.5): who ran it, when, how it ended and what it spent; its
  * report (the whole of it one click away when it was cut); the files it changed, each opening
  * the Files tab on that file; the web pages it read; and, while it runs, its last step lines
@@ -368,9 +378,10 @@ function RunEntry({ run: r, task, live }: { run: DrawerRun; task: TaskView; live
       data-kind={r.kind}
     >
       <div className="text-xs text-neutral-500">
-        {/* The critic's run is its review of the work (its words are under Review). */}
-        {r.kind === "review" ? "Review by the critic" : whoName(r.specialist)} ·{" "}
-        {formatDateTime(r.startedAt)} · {r.outcome} · <Money value={r.cost} />
+        {/* The critic's run is its review of the work (its words are under Review); a helper's
+            is named by whose it is (helpers-core HL-9). */}
+        {r.kind === "review" ? "Review by the critic" : runWho(r)} · {formatDateTime(r.startedAt)} ·{" "}
+        {r.outcome} · <Money value={r.cost} />
         {r.sessionId ? (
           <>
             {" · "}

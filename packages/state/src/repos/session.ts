@@ -156,6 +156,22 @@ export class SessionRepo extends Repository<SessionRow> {
     return row;
   }
 
+  /**
+   * helpers-core (HL-4, R-lateusage): the row's spend set to the ledger's sum for the session, in
+   * one statement, so a booking that lands after the session's end (a stopped run's late usage)
+   * reaches the figure whatever order the end's write and the booking run in. Like
+   * `task.addCost`, it does not bump the row's version: a person's action sent with the version
+   * they read never meets version_conflict because a late booking landed meanwhile.
+   */
+  async syncSpent(id: string): Promise<SessionRow> {
+    const [row] = await this.rows(
+      `UPDATE ${this.qt} SET "spent_usd_micro" = (SELECT CAST(COALESCE(SUM("usd_micro"), 0) AS BIGINT) FROM "cost_ledger" WHERE "session_id" = ?) WHERE "id" = ? RETURNING *`,
+      [id, id],
+    );
+    if (!row) return this.mustGet(id);
+    return row;
+  }
+
   /** Running or paused sessions of an agent. */
   active(agentId: string): Promise<SessionRow[]> {
     return this.list({ agent_id: agentId, status: ["running", "paused"] });

@@ -86,6 +86,15 @@ export const SCHEDULE_SETTINGS_KEY = "schedules";
 export const DEVICE_FILE_NAME = "runner-device.json";
 /** Exit code main.ts uses when the vault key was forgotten and the runner should start afresh. */
 export const RELOCK_EXIT_CODE = 75;
+/**
+ * helpers-core (HL-19, ADR 0125): the runner composes its own executor and grant, where a
+ * helper's containment (its copy, its token's paths, the process stand-in for commands) is not
+ * yet proven by a case on the runner's own composition. Until it is, no run here is offered
+ * ask_helper (it is in neither the runner's grant nor any run's registry), and the runner says
+ * so once at start.
+ */
+export const CLOUD_HELPERS_OFF_LINE =
+  "Helpers are off on the cloud runner until they are checked there.";
 
 export const ProjectScheduleSchema = z.object({
   id: z.string().min(1).optional(),
@@ -332,6 +341,7 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
     mkdirSync(d, { recursive: true });
   const startedAt = clock.now();
   logger.info("runner starting", describeConfig(config));
+  logger.info(CLOUD_HELPERS_OFF_LINE);
 
   // 1. Identity and the runner's device row, through a store of our own (the runtime composes
   //    its own connection below; the unlock flow needs the shared state before that).

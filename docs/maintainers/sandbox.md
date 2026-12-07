@@ -507,6 +507,11 @@ test skips, each with the reason in its name. Linux CI runs it with the Docker s
 route); the sidecar route is covered by the fake-engine tests and was run by hand against the
 same daemon. Windows CI covers the process sandbox and the selection logic.
 
+`packages/runtime/test/helpers-container.integration.test.ts` (helpers-core, HL-5) uses this
+adapter through the daemon's `DetectingSandboxPort` for a helper's lease on its own copy, with
+`buildpack-deps:bookworm-scm` (git inside the container); it skips the same way and runs in the
+same Linux CI job. runtime.md "A specialist's helpers" has what it checks.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

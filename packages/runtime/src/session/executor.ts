@@ -22,6 +22,7 @@ import { z } from "zod";
 import { withClaudeCodeTools } from "../agent/cc-tools.ts";
 import {
   type LoopAgentDriver,
+  loopCallTokens,
   type RunContextStats,
   type RunEvent,
   type RunOutcome,
@@ -29,7 +30,7 @@ import {
   wholeMs,
   wrapUpText,
 } from "../agent/loop.ts";
-import type { SdkAgentDriver, SdkRunRequest } from "../agent/sdk.ts";
+import { type SdkAgentDriver, type SdkRunRequest, sdkFirstCallUsdMicro } from "../agent/sdk.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { type DelegationBrief, renderBrief, validateBrief } from "../brief.ts";
 import { headroomHeaders, isProxyable } from "../context/headroom.ts";
@@ -42,6 +43,11 @@ import {
 } from "../enforcement/budget.ts";
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
+import { parentHelpersFolder } from "../helpers/copy.ts";
+import { HelperRuns } from "../helpers/run.ts";
+import { withHelperTool } from "../helpers/tool.ts";
+import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
+import { helpersSwitchedOn } from "../helpers/words.ts";
 import {
   DEFAULT_TASK_MEMORY_TOKEN_BUDGET,
   ESCALATE_AFTER_ATTEMPTS,
@@ -521,6 +527,22 @@ export interface LoopTaskExecutorDeps {
    * skill.
    */
   skills?: ExecutorSkillsPort;
+  /**
+   * helpers-core (HL-2, ADR 0125): whether a task's run is offered `ask_helper`, where helpers'
+   * copies and their git data go, and the shipped helper prompt. `offered` is the composition's
+   * (false for every person's run until helpers-visible's HL-22); the specialist's switch is read
+   * from the agent row at each run and each call (on by default). Absent: no run gets a helper.
+   */
+  helpers?: ExecutorHelpersPort;
+}
+
+/** helpers-core: the executor's view of helpers. */
+export interface ExecutorHelpersPort {
+  offered: boolean;
+  /** `<worktrees>/helpers` and `<worktrees>/helpers-git` (`helpersRootOf`). */
+  root: { copies: string; gitData: string };
+  /** The shipped helper prompt (evals/registry/helper/helper.md) and its version. */
+  prompt(): { text: string; version: string };
 }
 
 /** skills-run (SK-1): the executor's view of the skills catalog. */
@@ -1475,6 +1497,14 @@ export class LoopTaskExecutor implements TaskExecutor {
     const skillTool = runSkills.skills.length > 0 ? [USE_SKILL_TOOL] : [];
     for (const line of runSkills.dropped)
       this.deps.onEvent?.(task.id, { type: "warning", message: line });
+    // helpers-core (HL-2): ask_helper when the composition offers helpers, the specialist's
+    // switch is on and the run has a folder to copy; its own helpers folder joins its token.
+    const helpersWorkDir = worktree ?? sdkCwd;
+    const offerHelpers =
+      !!this.deps.helpers?.offered &&
+      !!helpersWorkDir &&
+      (await this.helpersOn(session.agent_id, spec.name));
+    const helperTool = offerHelpers ? [ASK_HELPER_TOOL] : [];
     const allowedTools =
       choice.driver === "sdk"
         ? [
@@ -1486,6 +1516,7 @@ export class LoopTaskExecutor implements TaskExecutor {
               token.claims.ownerHumanId,
             )),
             ...skillTool,
+            ...helperTool,
           ]
         : // The token grants web search only where the run is offered it ('web-search').
           [
@@ -1493,6 +1524,7 @@ export class LoopTaskExecutor implements TaskExecutor {
               (t) => t !== WEB_SEARCH_TOOL || search !== null,
             ),
             ...skillTool,
+            ...helperTool,
           ];
     const child = this.deps.tokens.derive(token, {
       runId,
@@ -1501,7 +1533,13 @@ export class LoopTaskExecutor implements TaskExecutor {
       // ADR 0124: the run's skills by name and version, never more than the session holds.
       allowedSkills: runSkills.skills.map((s) => skillClaim(s.name, s.version)),
       allowedDomains: spec.allowedDomains,
-      allowedPaths: worktree ? [worktree] : sdkCwd ? [sdkCwd] : [],
+      allowedPaths: [
+        ...(worktree ? [worktree] : sdkCwd ? [sdkCwd] : []),
+        // HL-1: the run's own helpers folder (its helpers' copies), when it may ask for one.
+        ...(offerHelpers && this.deps.helpers
+          ? [parentHelpersFolder(this.deps.helpers.root.copies, runId)]
+          : []),
+      ],
       budgetUsdMicro: brief.budgetUsdMicro,
       expiresAt: new Date(clock.now() + timeoutMs).toISOString(),
     });
@@ -1594,7 +1632,10 @@ export class LoopTaskExecutor implements TaskExecutor {
     for (const line of runSkills.dropped) ctx.onStep?.({ kind: "skill_note", text: line });
     // R-lateusage: usage a killed SDK run reports after it returned, added to its Run row once
     // the row's own figures are written (held until then, so they never overwrite it).
-    const lateCost = lateRunCost(store, runId, this.logger);
+    // helpers-core (HL-4): once added, the session's log says it on its own line with its cost.
+    const lateCost = lateRunCost(store, runId, this.logger, (usdMicro) =>
+      ctx.onStep?.({ kind: "late", runId, specialist: spec.name, costUsdMicro: usdMicro }),
+    );
     const run = await store.run.insert({
       id: runId,
       task_id: task.id,
@@ -1804,6 +1845,28 @@ export class LoopTaskExecutor implements TaskExecutor {
     // the port refuses (a tier 2+ task with no engine) or a driver that throws still ends the
     // Run row: it is closed as "error" before the error reaches the runner, so run history,
     // the cost view and the estimate feedback never see a run that never ended.
+    // helpers-core (HL-2, HL-4, HL-5, HL-10): this run's helpers, on its own billing source and
+    // driver, booked to the task and the session as its own calls are.
+    const helpers =
+      offerHelpers && this.deps.helpers && helpersWorkDir
+        ? this.helperRunsFor({
+            ctx,
+            task,
+            child,
+            spec,
+            choice,
+            tier,
+            budget,
+            runCapUsdMicro,
+            workDir: helpersWorkDir,
+            skills: runSkills.skills,
+            provider: base,
+            maxTokens: settings.maxTokens,
+            webAccess: webAccessOf(project?.settings),
+            modelLadder: modelConfig?.ladder,
+            onEvent,
+          })
+        : null;
     let lease: RunSandboxLease | null = null;
     let result: DriverOutcome;
     // The pages the run read, for the critic (ADR 0107); the loop driver's `web_fetch` only.
@@ -1865,9 +1928,12 @@ export class LoopTaskExecutor implements TaskExecutor {
           cwd,
           // 'sites': the page reader runs here, through the SDK's tool server, and every page it
           // reads is kept for the critic as on the loop driver (`withWebSourceLog`).
-          tools: withWebSourceLog(
-            withClaudeCodeTools(this.deps.toolsFor?.() ?? this.deps.tools),
-            webSources,
+          tools: withHelperTool(
+            withWebSourceLog(
+              withClaudeCodeTools(this.deps.toolsFor?.() ?? this.deps.tools),
+              webSources,
+            ),
+            helpers,
           ),
           webAccess: webAccessOf(project?.settings),
           pricing: sdk.pricing(model),
@@ -1922,6 +1988,7 @@ export class LoopTaskExecutor implements TaskExecutor {
           for (const w of lease.warnings) onEvent({ type: "warning", message: w });
           tools = withSandboxedCommands(tools, lease.sandbox);
         }
+        tools = withHelperTool(tools, helpers);
         const r = await this.deps.driver.run({
           token: child,
           budget,
@@ -2006,9 +2073,14 @@ export class LoopTaskExecutor implements TaskExecutor {
         };
       }
     } catch (e) {
-      await this.endRunWithError(runIds, e, startedMono);
+      // A run that threw still records its helpers, once each has ended (HL-4, HL-9).
+      await helpers?.idle();
+      await this.endRunWithError(runIds, e, startedMono, helpers?.usedArtifact() ?? []);
       throw e;
     } finally {
+      // helpers-core (HL-4): a driver stopped by Stop or Quit returns before its ask_helper call
+      // has; the run ends once its helper has (its row, its end, what it spent), never before.
+      await helpers?.idle();
       this.deps.skills?.book.clear(run.id);
       // skills-find (SK-8): the copy goes when the run ends, before anything is committed.
       skillCopy.remove();
@@ -2113,6 +2185,8 @@ export class LoopTaskExecutor implements TaskExecutor {
         artifacts: [
           ...(switched ? [switchArtifact(switched)] : []),
           ...skillsArtifact,
+          // helpers-core (HL-9): which helpers the run asked and what they spent (`helper_used`).
+          ...(helpers?.usedArtifact() ?? []),
           ...result.artifacts,
           // L4-creds-1: the share's stop keeps the run's report and handoff for the run that
           // continues it (`credentialStopOfRun` reads the marker: CE-5's brief), never an error.
@@ -2129,8 +2203,13 @@ export class LoopTaskExecutor implements TaskExecutor {
       // The result is never lost because bookkeeping failed, and the failure is on record.
       await this.runPersistFailed(runIds, "end", e);
     } finally {
-      lateCost.written();
+      await lateCost.written();
     }
+    // helpers-core (HL-4): the run's Run row keeps its own cost; what the task's run spent in
+    // all is its own plus its helpers' (each helper call was booked live through `onStep`, so the
+    // runner adds only what was not), so every figure the run returns includes them.
+    if (helpers && helpers.spentUsdMicro > 0)
+      result = { ...result, costUsdMicro: result.costUsdMicro + helpers.spentUsdMicro };
     // The credential stopped the run (U-078, ADR 0100 amended): its usage limit (the source
     // rests until its reset, else an hour) or Anthropic refused it (a 401 or 403 key, an expired
     // sign-in: the source is marked refused and one card names it). It is no failure of the work:
@@ -2465,6 +2544,209 @@ export class LoopTaskExecutor implements TaskExecutor {
         }
       },
     };
+  }
+
+  /**
+   * helpers-core (HL-13 reads, HL-2): the specialist's helpers switch on the agent row
+   * (`model_config.helpers`: false for every specialist, or `{ <specialist>: false }`); on unless
+   * switched off. Read at each run and each `ask_helper` call.
+   */
+  private async helpersOn(agentId: string, specialist: string): Promise<boolean> {
+    const row = await this.deps.store.agent.get(agentId).catch(() => undefined);
+    return helpersSwitchedOn(row?.model_config, specialist);
+  }
+
+  /** helpers-core: the helpers of one parent run, wired to its driver and source. */
+  private helperRunsFor(at: {
+    ctx: Parameters<TaskExecutor["execute"]>[0];
+    task: TaskRow;
+    child: ReturnType<TokenIssuer["derive"]>;
+    spec: SpecialistSpec;
+    choice: RunBillingChoice;
+    tier: ModelTier;
+    budget: Parameters<LoopAgentDriver["run"]>[0]["budget"];
+    runCapUsdMicro: number;
+    workDir: string;
+    skills: SkillEntry[];
+    provider: ModelProvider;
+    maxTokens: number;
+    webAccess: ReturnType<typeof webAccessOf>;
+    modelLadder: EffectiveModelConfig["ladder"] | undefined;
+    onEvent: (ev: RunEvent) => void;
+  }): HelperRuns {
+    const port = this.deps.helpers as ExecutorHelpersPort;
+    const { task, child, spec, choice } = at;
+    const sdk = choice.driver === "sdk" ? this.sdkDeps() : null;
+    const parentTools = child.claims.allowedTools;
+    const registry = () => this.deps.toolsFor?.() ?? this.deps.tools;
+    const commandsHeld = sdk
+      ? sdk.hostCommands === true && parentTools.includes(`${CLAUDE_CODE_PREFIX}Bash`)
+      : !!this.deps.sandbox && parentTools.includes(RUN_COMMAND_TOOL);
+    const prompt = port.prompt();
+    const sandbox = this.deps.sandbox;
+    return new HelperRuns(
+      {
+        token: child,
+        runId: child.claims.runId,
+        taskId: task.id,
+        title: task.title,
+        specialist: spec.name,
+        driver: choice.driver,
+        tier: at.tier,
+        budget: at.budget,
+        runCapUsdMicro: at.runCapUsdMicro,
+        workDir: at.workDir,
+        drafts: !writesNoFile(profileOf(spec).registryTools),
+        commandsHeld,
+        skills: at.skills,
+      },
+      {
+        store: this.deps.store as unknown as ConstructorParameters<typeof HelperRuns>[1]["store"],
+        tokens: this.deps.tokens,
+        clock: this.deps.clock,
+        root: port.root,
+        prompt,
+        modelFor: (tier) =>
+          sdk
+            ? modelIdFor(tier, sdk.providerName ?? "anthropic", at.modelLadder)
+            : modelIdFor(tier, this.deps.provider.name, at.modelLadder),
+        pricingFor: (model) =>
+          sdk ? sdk.pricing(model) : this.loopPricing(model, { kind: "off" } as FastModeDecision),
+        firstCallUsdMicro: ({ model, system, prompt, tools }) => {
+          if (sdk) return sdkFirstCallUsdMicro(sdk.pricing(model), system, prompt);
+          const defs = registry().definitions(
+            tools,
+            (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
+          );
+          return this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
+            loopCallTokens(
+              (t) => at.provider.countTokens(t),
+              system,
+              [{ role: "user", content: prompt }],
+              defs,
+            ),
+            at.maxTokens,
+          );
+        },
+        provider: sdk ? SDK_RUN_PROVIDER : this.deps.provider.name,
+        billingSourceId: choice.sourceId,
+        helpersOn: () => this.helpersOn(child.claims.agentId, spec.name),
+        outerRoom: async (ceiling) =>
+          (
+            await this.deps.driver.outerRemainder?.(
+              {
+                humanId: child.claims.ownerHumanId,
+                ...(task.project_id ? { projectId: task.project_id } : {}),
+                sessionId: child.claims.sessionId,
+                taskId: task.id,
+              },
+              ceiling,
+            )
+          )?.usdMicro,
+        ...(sandbox
+          ? {
+              openLease: async (dir: string, timeoutMs: number, signal: AbortSignal) => {
+                const l = await sandbox.open({
+                  task,
+                  worktree: dir,
+                  allowedDomains: child.claims.allowedDomains,
+                  timeoutMs,
+                  signal,
+                });
+                return {
+                  engine: l.engine,
+                  tools: (b: ToolRegistry) => withSandboxedCommands(b, l.sandbox),
+                  destroy: () => l.sandbox.destroy(),
+                };
+              },
+            }
+          : {}),
+        tools: () => (sdk ? withClaudeCodeTools(registry()) : registry()),
+        classOf: (name) => registry().get(name)?.actionClass,
+        drive: async (req) => {
+          if (sdk) {
+            const credential = await sdk.credential(choice.pick?.source as BillingSource);
+            const r = await sdk.driver.run({
+              token: req.token,
+              budget: at.budget,
+              billingSourceId: choice.sourceId,
+              ...(choice.billing ? { billing: choice.billing } : {}),
+              credential,
+              model: req.model,
+              effort: req.effort,
+              systemPrompt: req.system,
+              prompt: req.prompt,
+              cwd: req.cwd,
+              tools: req.tools,
+              webAccess: at.webAccess,
+              pricing: req.pricing,
+              pricingOf: sdk.pricing,
+              timeoutMs: req.timeoutMs,
+              maxTurns: spec.maxTurns,
+              label: req.label,
+              onEvent: req.onEvent,
+              signal: req.signal,
+              // R-lateusage: a stopped helper's wind-down reaches its Run row, task and log.
+              ...(req.onLateUsage ? { onLateUsage: req.onLateUsage } : {}),
+            });
+            return {
+              outcome: r.outcome,
+              finalText: r.finalText,
+              usage: r.usage,
+              costUsdMicro: r.costUsdMicro,
+              durationMs: r.durationMs,
+              ...(r.error ? { error: r.error } : {}),
+            };
+          }
+          const r = await this.deps.driver.run({
+            token: req.token,
+            budget: at.budget,
+            provider: at.provider,
+            headroomUsed: false,
+            model: req.model,
+            billingSourceId: choice.sourceId,
+            ...(choice.billing ? { billing: choice.billing } : {}),
+            system: req.system,
+            messages: [{ role: "user", content: req.prompt }],
+            tools: req.tools,
+            pricing: req.pricing,
+            timeoutMs: req.timeoutMs,
+            maxTurns: spec.maxTurns,
+            maxTokensPerCall: at.maxTokens,
+            effort: req.effort,
+            cwd: req.cwd,
+            label: req.label,
+            onEvent: req.onEvent,
+            signal: req.signal,
+          });
+          return {
+            outcome: r.outcome,
+            finalText: r.finalText,
+            usage: r.usage,
+            costUsdMicro: r.costUsdMicro,
+            durationMs: r.durationMs,
+            ...(r.error ? { error: r.error } : {}),
+          };
+        },
+        onStep: (step) => at.ctx.onStep?.(step),
+        warn: (message) => at.onEvent({ type: "warning", message }),
+        ...(this.deps.skills
+          ? {
+              skills: {
+                copyIn: (helperRunId, skills, workDir, commands) =>
+                  this.copySkillsIn([...skills], {
+                    runId: helperRunId,
+                    driver: choice.driver,
+                    workDir,
+                    commands,
+                    onEvent: at.onEvent,
+                  }),
+                book: this.deps.skills.book,
+              },
+            }
+          : {}),
+      },
+    );
   }
 
   /** The SDK deps, or a clear error when a subscription pick has no SDK path to run on. */
@@ -2899,15 +3181,21 @@ export class LoopTaskExecutor implements TaskExecutor {
    * why). The message is redacted first: it may carry what a lease, the vault or a driver
    * said, and the Run row is stored as it is.
    */
-  private async endRunWithError(ids: RunIds, e: unknown, startedMono: number): Promise<void> {
+  private async endRunWithError(
+    ids: RunIds,
+    e: unknown,
+    startedMono: number,
+    helperUsed: JsonValue[] = [],
+  ): Promise<void> {
     try {
-      // skills-run (SK-9): a run that loaded skills keeps their record when it errors.
+      // skills-run (SK-9): a run that loaded skills keeps their record when it errors, and
+      // helpers-core (HL-9) the helpers it asked.
       const row = await this.deps.store.run.get(ids.runId).catch(() => null);
       const kept = (row?.artifacts ?? []).filter((a) => runSkillsOf({ artifacts: [a] }).length > 0);
       await this.deps.store.run.patch(ids.runId, {
         outcome: "error",
         duration_ms: wholeMs(this.deps.clock.monotonic() - startedMono),
-        artifacts: [...kept, { error: redact(errorMessage(e)) }],
+        artifacts: [...kept, ...helperUsed, { error: redact(errorMessage(e)) }],
       });
     } catch (patchError) {
       await this.runPersistFailed(ids, "error", patchError);
@@ -3003,11 +3291,12 @@ function lateRunCost(
   },
   runId: string,
   logger: { warn(msg: string, data?: Record<string, unknown>): void },
-): { add(usage: Usage, usdMicro: number): void; written(): void } {
+  told?: (usdMicro: number) => void,
+): { add(usage: Usage, usdMicro: number): Promise<void>; written(): Promise<void> } {
   let ready = false;
   let held: { usage: Usage; usdMicro: number }[] = [];
   let chain = Promise.resolve();
-  const apply = (usage: Usage, usdMicro: number) => {
+  const apply = (usage: Usage, usdMicro: number): Promise<void> => {
     chain = chain
       .then(async () => {
         const row = await store.run.get(runId);
@@ -3020,6 +3309,7 @@ function lateRunCost(
           cost_usd_micro: row.cost_usd_micro + usdMicro,
         });
         if (row.task_id && usdMicro > 0) await store.task.addCost(row.task_id, usdMicro);
+        if (usdMicro > 0) told?.(usdMicro);
       })
       .catch((e: unknown) =>
         logger.warn("a stopped run's late usage was not added to its run", {
@@ -3027,16 +3317,18 @@ function lateRunCost(
           error: errorMessage(e),
         }),
       );
+    return chain;
   };
   return {
-    add(usage, usdMicro) {
-      if (ready) apply(usage, usdMicro);
+    async add(usage, usdMicro) {
+      if (ready) await apply(usage, usdMicro);
       else held.push({ usage, usdMicro });
     },
-    written() {
+    async written() {
       ready = true;
-      for (const h of held) apply(h.usage, h.usdMicro);
+      for (const h of held) void apply(h.usage, h.usdMicro);
       held = [];
+      await chain;
     },
   };
 }

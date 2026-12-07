@@ -7,10 +7,11 @@ import { openStore, type StateStore } from "@forerunner/state";
 import { FakeProvider, generateDkimKeyPair, LocalMailServer, textReply } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it } from "vitest";
-import { type CloudRunner, startCloudRunner } from "../src/runner.ts";
+import { CLOUD_HELPERS_OFF_LINE, type CloudRunner, startCloudRunner } from "../src/runner.ts";
 import {
   addReadyTask,
   advanceUntil,
+  captureLogs,
   OWNER_EMAIL,
   type Seed,
   seedWorld,
@@ -132,6 +133,17 @@ afterEach(async () => {
 });
 
 describe("cloud runner", () => {
+  it("helpers-core (HL-19): helpers are off here until they are checked here, said once at start; no run is offered ask_helper", async () => {
+    const { result, lines } = await captureLogs(() => world());
+    w = result;
+    expect(lines.filter((l) => l.includes(CLOUD_HELPERS_OFF_LINE))).toEqual([
+      "info [cloud-runner] Helpers are off on the cloud runner until they are checked there.",
+    ]);
+    // The tools a session's grant lists come from the runtime's registry and the bridged
+    // tools: ask_helper is in neither (it is registered per run, only where helpers are offered).
+    expect(w.runner.rt.tools.names()).not.toContain("ask_helper");
+  });
+
   it("starts headless: health route on the loopback, readiness file, device row, billing source, schedules", async () => {
     w = await world();
     const health = (await (await fetch(`${w.runner.health.url}/health`)).json()) as Record<

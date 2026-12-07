@@ -632,6 +632,31 @@ describe("Tasks tab (design §3.5)", () => {
     await user.click(within(drawer).getByRole("button", { name: "Close" }));
   });
 
+  it("a helper's run reads as the coder's helper with how it ended and what it spent, never as the critic's review, with no report or files of its own (helpers-core HL-9)", async () => {
+    const harness = createHarness();
+    const work = RUNS.find((r) => r.taskId === "task_2") as (typeof RUNS)[number];
+    harness.daemon.state.runs.unshift({
+      ...work,
+      id: `${work.id}-h1`,
+      specialist: "coder-helper",
+      outcome: "killed",
+      cost: { usdMicro: 41_000, chfMicro: 32_800 },
+      createdAt: "2026-04-01T12:00:00.000Z",
+      parentRunId: work.id,
+    });
+    renderApp("/projects/proj_atlas/tasks?task=task_2", harness);
+    const drawer = await screen.findByTestId("task-drawer");
+    const runs = await within(drawer).findAllByTestId("drawer-run");
+    expect(runs.map((r) => r.getAttribute("data-kind")).sort()).toEqual(["helper", "work"]);
+    const helper = runs.find((r) => r.getAttribute("data-kind") === "helper") as HTMLElement;
+    const own = runs.find((r) => r.getAttribute("data-kind") === "work") as HTMLElement;
+    expect(helper).toHaveTextContent(/^coder's helper · .* · Stopped · CHF 0\.03/);
+    expect(helper).not.toHaveTextContent(/Review/);
+    expect(helper).not.toHaveTextContent("Wrote the page");
+    expect(within(helper).queryByTestId("drawer-files")).toBeNull();
+    expect(own).toHaveTextContent(/^coder · /);
+  });
+
   it("a run's report with a specialist's markdown reads as text, its file names as typed", async () => {
     // The live run of 2026-11-01: specialists write "**Summary**:" and lists; the drawer showed
     // them as typed, as the session log did.

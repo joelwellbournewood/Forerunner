@@ -131,6 +131,9 @@ import {
 } from "../extensions/mcp.ts";
 import { ExtensionRegistry } from "../extensions/registry.ts";
 import { githubLimitOf } from "../github-limit-words.ts";
+import { helpersRootOf, sweepHelperCopies } from "../helpers/copy.ts";
+import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
+import { helpersPlanLine, helpersSwitchedOn } from "../helpers/words.ts";
 import {
   CALIBRATION_AGENT_ID,
   CalibrationJob,
@@ -796,6 +799,13 @@ export interface ComposeOptions {
    */
   sdkToolServer?: SdkToolServerFactory;
   /**
+   * helpers-core (HL-2, ADR 0125): whether a specialist's task run is offered `ask_helper`.
+   * Off by default: no person's run is offered a helper until helpers-visible has the log
+   * lines, the switch and the prompts (HL-22). Tests of helpers compose with it on; unset, the
+   * daemon reads `FORERUNNER_HELPERS=1` (the bench and the live checks), off otherwise.
+   */
+  helpers?: { offered?: boolean };
+  /**
    * The sandboxed browser (ADR 0047): `mode` ahead of `FORERUNNER_BROWSER_MODE` and the
    * Chromium probe (`static` never launches Chromium: the page reader over HTTP; tests pass
    * it), `fetch` the static mode's fetch (tests reach their loopback servers; default
@@ -1311,6 +1321,16 @@ export interface RuntimeApp {
     library: SkillLibrary;
     /** skills-find (W8j-skrv-panelcommit): the person's time zone for the panel's words. */
     timeZone(): Promise<string | undefined>;
+  };
+  /**
+   * helpers-core (HL-8, ADR 0125): the Start dialog's and the plan card's sentence for a
+   * specialist of the plan that may use helpers (`helpersPlanLine`, with its helper share from the
+   * learned estimates), or null: the composition does not offer helpers
+   * (`ComposeOptions.helpers.offered`), the registry ships no helper prompt, the specialist's
+   * switch is off for the agent, or this install has no such specialist.
+   */
+  helpers: {
+    lineFor(specialist: string): Promise<string | null>;
   };
   /** The command registry (spec Q): the only way chat, voice, the UI and the phone change state. */
   commands: CommandLoop;
@@ -1907,6 +1927,9 @@ export async function monthlyCapAtStart(
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
+  // helpers-core (HL-2, ADR 0125): the composition's choice, else `FORERUNNER_HELPERS=1` when the
+  // daemon starts (the bench's and the session lead's live checks); off otherwise.
+  const helpersOffered = opts.helpers?.offered ?? env.FORERUNNER_HELPERS?.trim() === "1";
   const dirs = opts.dirs ?? appDirs({ env });
   const config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;
@@ -2674,6 +2697,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   } catch (e) {
     logger.warn("skills copies not swept", { error: errorMessage(e) });
   }
+  // helpers-core (HL-3, HL-9): every helper's copy and git data a crash left behind go at this
+  // start, before any run (a helper's copy lives only while its helper runs).
+  const helpersRoot = helpersRootOf(dirs.worktrees);
+  const helpersSwept = await sweepHelperCopies(helpersRoot).catch((e: unknown) => {
+    logger.warn("helper copies not swept", { error: errorMessage(e) });
+    return 0;
+  });
+  if (helpersSwept > 0)
+    logger.info("helper copies left by a crash were removed", { count: helpersSwept });
   tools.register(
     useSkillTool({
       book: skillBook,
@@ -3129,6 +3161,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         }
       : {}),
   });
+  // helpers-core (HL-10): the shipped helper role prompt (evals/registry/helper/helper.md).
+  const helperDef = registry.helper;
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
   const makeLoop = (worktree?: string, withMemory = true) =>
@@ -3241,6 +3275,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       specialists,
       specialistNames: () => registry.runnableSpecialists().map((d) => d.name),
+      // helpers-core (HL-2, HL-10): helpers when the composition offers them and the registry
+      // ships the helper prompt; their copies go under the worktrees root (the grant's paths).
+      ...(helperDef
+        ? {
+            helpers: {
+              offered: helpersOffered,
+              root: helpersRoot,
+              prompt: () => ({ text: helperDef.prompt, version: helperDef.promptVersion }),
+            },
+          }
+        : {}),
       ...(withMemory ? { memory } : {}),
       modelConfig: () => modelConfig.get(),
       // The project's escalation ceiling (`critic_ceiling`, spec D.3): a retry climbs the
@@ -4739,6 +4784,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       ...(webSearchOn ? [WEB_SEARCH_TOOL] : []),
       // The runtime's merge step (J.9, ADR 0062); no model is offered it (no registry has it).
       MERGE_PR_TOOL,
+      // helpers-core (HL-2): a task run's token holds it only when the executor offers helpers.
+      ASK_HELPER_TOOL,
     ],
     // The project's workspace folder joins the paths (U-037): a project without a repository
     // runs its tasks there, and a run token derived from this grant keeps only paths inside it.
@@ -8080,6 +8127,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       readForPrice: (projectId) => skillsReadForPrice(projectId),
       library: skillLibrary,
       timeZone: zoneNow,
+    },
+    helpers: {
+      lineFor: async (specialist) => {
+        if (!helpersOffered || !registry.helper) return null;
+        if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
+        const row = await store.agent.get(agent.id).catch(() => undefined);
+        if (!helpersSwitchedOn(row?.model_config, specialist)) return null;
+        return helpersPlanLine(specialist, estimates.helperShare(specialist));
+      },
     },
     commands,
     voice,

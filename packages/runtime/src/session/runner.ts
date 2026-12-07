@@ -14,6 +14,7 @@ import {
   type JsonObject,
   monotonicId,
   type ProjectRow,
+  type RunRow,
   SESSION_TRANSITIONS,
   type SessionRow,
   type StateStore,
@@ -24,6 +25,7 @@ import {
 import { budgetChfOfUsd } from "@forerunner/state/budget-chf";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
 import {
+  LATE_COST_EVENT,
   REVIEW_RESUMED_EVENT,
   RUN_SKILLS_EVENT,
   SKILL_NOTE_EVENT,
@@ -63,6 +65,8 @@ import {
   limitClause,
   limitLiftsWords,
 } from "../github-limit-words.ts";
+import type { HelperFinished, HelperLate } from "../helpers/run.ts";
+import { HELPER_FINISHED_EVENT } from "../helpers/tools.ts";
 import {
   type CriticPort,
   DEFAULT_MEMORY_TOKEN_BUDGET,
@@ -844,15 +848,35 @@ function blockingFindingOf(
 }
 
 /**
- * The specialist of the task's latest work run (not the critic's review), from any session:
- * who ran it last, so a hand-over in a later session still says from whom.
+ * The specialist of the task's latest work run (not the critic's review, not a helper's run),
+ * from any session: who ran it last, so a hand-over in a later session still says from whom.
+ * Exported for its records test (helpers-core HL-9).
  */
-async function lastWorkSpecialist(store: StateStore, taskId: string): Promise<string | null> {
+export async function lastWorkSpecialist(
+  store: StateStore,
+  taskId: string,
+): Promise<string | null> {
   const runs = (await store.run.forTask(taskId)).filter(
     (r) => r.specialist !== "critic" && !r.parent_run_id,
   );
   runs.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   return runs.at(-1)?.specialist ?? null;
+}
+
+/**
+ * The task's earlier work runs that stopped with work kept (`KEPT_WORK_OUTCOMES`), newest first:
+ * not the critic's reviews, not a helper's run (helpers-core HL-9), not the run `runId` itself.
+ */
+export function earlierKeptRuns(runs: readonly RunRow[], runId: string | undefined): RunRow[] {
+  return runs
+    .filter(
+      (r) =>
+        r.specialist !== "critic" &&
+        !r.parent_run_id &&
+        r.id !== runId &&
+        KEPT_WORK_OUTCOMES.includes(r.outcome),
+    )
+    .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 
 /** One step of a task's run, as the executor reports it to the runner (`onStep`). */
@@ -884,7 +908,21 @@ export type TaskStep =
    * skills-run (SK-9, ADR 0124): the skills a run has, when it starts (one person line, written
    * from the list: `runSkillsLine`).
    */
-  | { kind: "skills"; skills: RunSkillRecord[] };
+  | { kind: "skills"; skills: RunSkillRecord[] }
+  /**
+   * helpers-core (HL-4, HL-11, ADR 0125): a helper of the run ended. Its calls were booked as
+   * `model` steps while it ran; this step books nothing and adds no step to the session's count:
+   * the runner writes `helper.finished` with the helper's cost in its payload and no event cost,
+   * so a person-line sum counts that money once (in the run's own lines).
+   */
+  | HelperFinished
+  /**
+   * helpers-core (HL-4, R-lateusage): what a stopped run (the task's or its helper's) reported
+   * after it returned, already booked to the ledger, its Run row and its task. The runner says it
+   * on its own line with that cost and sets the session row's spend from the ledger, so both add
+   * up when it lands after the session's end.
+   */
+  | HelperLate;
 
 export interface SessionStartOptions {
   agentId: string;
@@ -1680,8 +1718,14 @@ export class SessionRunner {
       label: `session ${sessionId}`,
     });
     let session: SessionRow;
+    // helpers-core (HL-4): what the runs a stop ended spent. Their own lines are details (the
+    // stop's line tells them, `eventAudience`), so the stop's person line shows their CHF
+    // (`runCostUsdMicro`, `lineCostUsdMicro`) and the person's lines add up to the session's
+    // spend, a helper's calls included. Before, a stopped session's person lines showed none of it.
+    let killedRunsUsdMicro = 0;
     const emit = async (type: string, payload: Record<string, unknown> = {}, cost = 0) => {
       await store.event.append(session.id, type, payload as never, cost);
+      if (type === "task.finished" && payload.outcome === "killed") killedRunsUsdMicro += cost;
       opts.onEvent?.(type, payload);
     };
     try {
@@ -3793,6 +3837,41 @@ export class SessionRunner {
               });
               return;
             }
+            // helpers-core (HL-4): a helper ended. Its money is already on the session and the
+            // task (its calls' `model` steps); the event carries it for its line, at cost 0.
+            if (step.kind === "helper") {
+              await emit(HELPER_FINISHED_EVENT, {
+                taskId: t.id,
+                title: t.title,
+                helperRunId: step.helperRunId,
+                parentRunId: step.parentRunId,
+                specialist: step.specialist,
+                costUsdMicro: step.costUsdMicro,
+                ended: step.ended,
+                ...(step.stoppedBy ? { stoppedBy: step.stoppedBy } : {}),
+                ...(step.noChecks ? { noChecks: step.noChecks } : {}),
+              });
+              return;
+            }
+            // helpers-core (HL-4, R-lateusage): a stopped run's late report, its own line with its
+            // cost; the session row's spend follows the ledger (one statement, so a report that
+            // lands after the session's end reaches it whatever order the writes run in).
+            if (step.kind === "late") {
+              if (step.costUsdMicro > 0)
+                await emit(
+                  LATE_COST_EVENT,
+                  {
+                    taskId: t.id,
+                    title: t.title,
+                    runId: step.runId,
+                    specialist: step.specialist,
+                    costUsdMicro: step.costUsdMicro,
+                  },
+                  step.costUsdMicro,
+                );
+              await store.session.syncSpent(session.id);
+              return;
+            }
             // skills-run fixup (SK-3): a skill the run left out is the person's line; no step.
             if (step.kind === "skill_note") {
               await emit(SKILL_NOTE_EVENT, { taskId: t.id, title: t.title, text: step.text });
@@ -4993,6 +5072,7 @@ export class SessionRunner {
         await emit("session.stopped", {
           by: personStop,
           ...(runningTask ? { taskId: runningTask.id, title: runningTask.title } : {}),
+          ...(killedRunsUsdMicro > 0 ? { runCostUsdMicro: killedRunsUsdMicro } : {}),
           text: `${taskReasonForStop(personStop)}${
             runningTask ? ` during "${runningTask.title}". It is ready again.` : "."
           }`,
@@ -5887,6 +5967,14 @@ export class SessionRunner {
     } catch {
       // already terminal (e.g. killed by the kill switch callback)
     }
+    // helpers-core (HL-4, R-lateusage): what was booked since the sum above (a stopped run's late
+    // report) is in the row's spend too; a report after this sets it again (`late` steps).
+    await store.session.syncSpent(session.id).catch((e: unknown) =>
+      this.logger.warn("the session's spend was not read from the ledger", {
+        sessionId: session.id,
+        error: errorMessage(e),
+      }),
+    );
     void current;
     // Session review (H.6): the critic checks the plan, the spend and the honesty of the
     // summary the human just received; a false count ends with the human. Runs after the
@@ -6150,15 +6238,7 @@ export class SessionRunner {
       // Before (the review of d1109-oversize-pause), only `paused` counted, so a hard stop at the
       // project's budget that got no further was never one, and its card went on by itself at
       // each raise.
-      const earlier = (await store.run.forTask(task.id))
-        .filter(
-          (r) =>
-            r.specialist !== "critic" &&
-            !r.parent_run_id &&
-            r.id !== result.runId &&
-            KEPT_WORK_OUTCOMES.includes(r.outcome),
-        )
-        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+      const earlier = earlierKeptRuns(await store.run.forTask(task.id), result.runId);
       const last = earlier.find((r) => keptOf(r.artifacts));
       const lastKept = last ? keptOf(last.artifacts) : null;
       // C2-left-3: what the run said (its report and handoff) counts too.

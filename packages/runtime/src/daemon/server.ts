@@ -44,6 +44,7 @@ import { planEstimateUsdMicro } from "../estimates/model.ts";
 import { estimateAccuracyView } from "../estimates/view.ts";
 import { createExtensionsRoutes, type DeviceConfirmation } from "../extensions/routes.ts";
 import type { ExtensionView } from "../extensions/types.ts";
+import { specialistsInOrder } from "../helpers/words.ts";
 import { sessionOfStart } from "../loop/commands.ts";
 import type { CommandResultView, CommandTurn } from "../loop/ports.ts";
 import { evidenceFileOf } from "../loop/try-it.ts";
@@ -229,7 +230,7 @@ import { buildModelSettingsView } from "./model-settings-view.ts";
 import { overBudgetView, oversizedView } from "./oversize-view.ts";
 import { reviewMayWaitLine } from "./oversize-words.ts";
 import { ownsProject, ownsSession } from "./ownership.ts";
-import { planTaskViews } from "./plan-tasks.ts";
+import { planHelperLines, planTaskViews } from "./plan-tasks.ts";
 import type { StartsWait } from "./project-status.ts";
 import { projectRepository } from "./pull-requests.ts";
 import { createQueueRoutes } from "./queue-routes.ts";
@@ -2318,9 +2319,32 @@ export function createDaemonApp(
           text: formatChf(usdToChfMicro(t.budgetUsdMicro, rate)),
         }),
       })),
+      // helpers-core (HL-8): a sentence for each specialist of the tasks the session takes
+      // that may use helpers here; nothing it prices or refuses changes.
+      helpers: await startHelperLines([
+        ...r.runnable.map((t) => t.taskId),
+        ...(r.oversized ? [r.oversized.taskId] : []),
+        ...r.later.map((t) => t.taskId),
+      ]),
     };
     return c.json(view);
   });
+
+  /** HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once. */
+  const startHelperLines = async (taskIds: readonly string[]): Promise<string[]> => {
+    const specialists: string[] = [];
+    for (const id of taskIds) {
+      const task = await rt.store.task.get(id).catch(() => undefined);
+      if (!task) continue;
+      specialists.push(canonicalSpecialistName(task.specialist ?? "coder"));
+    }
+    const out: string[] = [];
+    for (const specialist of specialistsInOrder(specialists)) {
+      const line = await rt.helpers.lineFor(specialist).catch(() => null);
+      if (line) out.push(line);
+    }
+    return out;
+  };
 
   app.get("/projects/:id/runs", async (c) => {
     const limit = intQuery(c, "limit", 200, 2000);
@@ -3399,6 +3423,15 @@ export function createDaemonApp(
       });
       const view = reqViews[i];
       if (planTasks && view) view.planTasks = planTasks;
+      // helpers-core (HL-8): the plan's specialists that may use helpers, as the Start dialog
+      // says them once its tasks are written.
+      if (planTasks && view) {
+        const planHelpers = await planHelperLines(row, {
+          has: (name) => rt.specialists(name) !== undefined,
+          helpersLine: (specialist) => rt.helpers.lineFor(specialist),
+        });
+        if (planHelpers.length > 0) view.planHelpers = planHelpers;
+      }
       // d1109-cred-screens (CS-4): the plan card's foot line, computed when shown.
       if (planTasks && view) {
         // R-inboxperf: through this request's chooser batch, so the vault is asked once.

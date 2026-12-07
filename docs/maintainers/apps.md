@@ -4765,3 +4765,17 @@ and `test/real-daemon-skills.test.ts` "skills-find, SK: ... sources, search, Fet
 Remove", "... Check for updates lists a fetched skill whose source changed" and "... repository
 skills across a restart with the git host down, and a tampered skill name".
 
+
+## A helper's run in the task drawer (helpers-core, HL-9, 2026-12-07, [ADR 0125](../decisions/0125-specialists-helpers.md))
+
+`TaskDetailView.runs[].kind` gains `helper` (a test changed for the design: the enum was
+`work | review`). A helper's run is one a task's run asked (`parent_run_id`); the drawer names it
+"coder's helper" (`runWho` in `TaskDrawer.tsx`: the asker's name and "'s helper"), with how it
+ended and what it spent, no report and no files of its own (it changes no file of the project).
+Before, it read "Review by the critic". The fake daemon's runs take `parentRunId`
+(`fake-tasks.ts`) and build the same view. Tests: `tasks.test.tsx` "a helper's run reads as the
+coder's helper…" and `real-daemon-helpers.test.ts` (both drawer cases through the real daemon).
+
+The Start dialog and the plan card show one line per specialist that may use helpers
+(`helpers` on the start check, `planHelpers` on a plan card's view), when the daemon offers
+them; `helpers-sentence.test.tsx`.

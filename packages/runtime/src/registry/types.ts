@@ -212,7 +212,7 @@ export interface SpecialistDef extends SpecialistFrontmatter, LoadedPrompt {
 }
 
 export interface PromptDef extends PromptFrontmatter, LoadedPrompt {
-  kind: "principal" | "critic";
+  kind: "principal" | "critic" | "helper";
 }
 
 export interface RegistryIssue {
@@ -229,6 +229,12 @@ export interface Registry {
   specialists: Map<string, SpecialistDef>;
   principals: Map<string, PromptDef>;
   critic: PromptDef;
+  /**
+   * helpers-core (HL-10, ADR 0125): the helper role prompt (`helper/helper.md`), when the
+   * registry ships one. Strict like the critic when present; a registry without it offers no
+   * helper (`ask_helper` needs the prompt).
+   */
+  helper?: PromptDef;
   /**
    * Problems found under `proposed/` (content written at runtime on an agent's request). Never
    * fatal: the entry is left out of `specialists` and can never run; the approval flow shows

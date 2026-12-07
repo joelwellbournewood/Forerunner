@@ -23,6 +23,7 @@ import {
 import {
   CONTINUES_EVENT_TYPE,
   JOINED_EVENT_TYPE,
+  LATE_COST_EVENT,
   LEFT_FOR_NEXT_START_EVENT_TYPE,
   PROMISED_EVENT_TYPE,
   REVIEW_RESUMED_EVENT,
@@ -256,6 +257,9 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
         ? `Changed ${namedList(files)}${pr ? `, in ${pr}` : ""}.`
         : "Changed no file.";
     }
+    // helpers-core (HL-4, R-lateusage): a stopped run's last report, after the stop.
+    case LATE_COST_EVENT:
+      return `${taskName(p)} spent ${spent("costUsdMicro")} more while it stopped.`;
     case "task.finished": {
       const outcome = s("outcome");
       const summary = s("summary");

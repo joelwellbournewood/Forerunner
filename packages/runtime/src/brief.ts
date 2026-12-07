@@ -1,5 +1,6 @@
 import { ForerunnerError } from "@forerunner/platform";
 import { z } from "zod";
+import { HELPER_SHARE } from "./helpers/limits.ts";
 import { isSkillName } from "./skills/name.ts";
 
 /**
@@ -104,4 +105,138 @@ export function renderSkillsSection(
 export function oneLine(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > 1024 ? `${flat.slice(0, 1023)}…` : flat;
+}
+
+/**
+ * helpers-core (HL-3, ADR 0125): the brief a specialist's run hands one helper, through
+ * `ask_helper`. Smaller and sharper than the project manager's form: one piece of work, what to
+ * hand back and how it is checked. A brief missing any field is refused `brief_incomplete` with
+ * the fields named, and nothing starts (no Run row, no ledger row).
+ */
+export const HelperBriefSchema = z
+  .object({
+    goal: z.string().trim().min(20, "goal must say what done looks like (at least 20 characters)"),
+    contextLinks: z
+      .array(z.string().trim().min(1))
+      .min(1, "at least one context link (a file path, a symbol or a URL)"),
+    returns: z
+      .string()
+      .trim()
+      .min(
+        10,
+        "returns must say what to hand back in at least 10 characters ('a patch of <files>', 'a list of facts with sources', 'test output of <command>', 'a section of text')",
+      ),
+    acceptance: z.array(z.string().trim().min(5)).min(1, "at least one acceptance check"),
+    tools: z.array(z.string().trim().min(1)).optional(),
+    skills: z.array(z.string().trim().min(1)).optional(),
+    tier: z.enum(["cheaper", "same"]).default("cheaper"),
+    why: z.string().trim().optional(),
+    budgetShare: z
+      .number()
+      .positive("budgetShare must be above 0")
+      .max(HELPER_SHARE, `budgetShare is at most ${HELPER_SHARE} of what your run has left`)
+      .optional(),
+  })
+  .superRefine((b, ctx) => {
+    if (b.tier === "same" && (b.why ?? "").length < 10)
+      ctx.addIssue({
+        code: "custom",
+        path: ["why"],
+        message: "tier 'same' needs a why of at least 10 characters",
+      });
+  });
+
+export type HelperBrief = z.infer<typeof HelperBriefSchema>;
+
+/**
+ * `ask_helper`'s input as the model sees it: every field optional in the tool's schema, so a
+ * brief that leaves one out reaches `validateHelperBrief` and is refused naming it, instead of
+ * a bare schema error.
+ */
+export const HelperBriefInputSchema = z.object({
+  goal: z.string().optional().describe("What done looks like, in at least 20 characters."),
+  contextLinks: z
+    .array(z.string())
+    .optional()
+    .describe("At least one file path, symbol or URL the helper starts from."),
+  returns: z
+    .string()
+    .optional()
+    .describe(
+      "What to hand back, in at least 10 characters: 'a patch of <files>', 'a list of facts with sources', 'test output of <command>' or 'a section of text'.",
+    ),
+  acceptance: z.array(z.string()).optional().describe("At least one check the result must pass."),
+  tools: z
+    .array(z.string())
+    .optional()
+    .describe("Tools the helper needs (default: read tools only); only some of yours are allowed."),
+  skills: z
+    .array(z.string())
+    .optional()
+    .describe("Skills the helper may use (default: none); only some of yours are allowed."),
+  tier: z
+    .enum(["cheaper", "same"])
+    .optional()
+    .describe("'cheaper' (default): a cheaper model; 'same': your model, with a why."),
+  why: z.string().optional().describe("Why the helper needs your model (tier 'same' only)."),
+  budgetShare: z
+    .number()
+    .optional()
+    .describe(
+      `Share of what your run has left that the helper may spend, at most ${HELPER_SHARE}.`,
+    ),
+});
+
+export function validateHelperBrief(input: unknown): HelperBrief {
+  const r = HelperBriefSchema.safeParse(input);
+  if (!r.success) {
+    const fields = [...new Set(r.error.issues.map((i) => String(i.path[0] ?? "brief")))];
+    const missing = r.error.issues.map((i) => `${i.path.join(".") || "brief"}: ${i.message}`);
+    throw new ForerunnerError("brief_incomplete", `helper brief rejected: ${missing.join("; ")}`, {
+      details: { issues: missing, fields },
+    });
+  }
+  return r.data;
+}
+
+/** What `renderHelperBrief` says beside the brief: where, when, and what the helper may do. */
+export interface HelperBriefFrame {
+  /** When the helper's copy was taken (ISO time). */
+  snapshotAt: string;
+  /** null when the helper may run commands in its container, else the sentence why not. */
+  noCommands: string | null;
+  /** The helper's own skills (the listing names only these). */
+  skills: readonly { name: string; description: string }[];
+  /** Whether the helper may draft (write files) in its copy. */
+  drafts: boolean;
+}
+
+/** The sentence a helper's brief carries when it cannot run commands (HL-5). */
+export const HELPER_NO_CONTAINER_LINE =
+  "You cannot run commands here: this computer has no container sandbox. Read, research and draft only.";
+
+/** HL-7: the sentence when the subscription's parent may not run commands on this computer. */
+export const HELPER_NO_HOST_COMMANDS_LINE =
+  "You cannot run commands here: Claude Code may not run commands on this computer. Read, research and draft only.";
+
+/** HL-3: the helper's first message, the brief and its frame. */
+export function renderHelperBrief(b: HelperBrief, frame: HelperBriefFrame): string {
+  return [
+    `# Helper brief`,
+    `## Goal`,
+    b.goal,
+    `## Context`,
+    ...b.contextLinks.map((c) => `- ${c}`),
+    `## Return`,
+    b.returns,
+    `## Acceptance checks`,
+    ...b.acceptance.map((c, i) => `${i + 1}. ${c}`),
+    `## Your copy`,
+    `- Your working folder is your own copy of the project, taken at ${frame.snapshotAt}; nothing you change there reaches the project. Your parent decides what to use.`,
+    frame.drafts
+      ? "- You may draft files in your copy; your changes are handed back as a patch."
+      : "- You write no file: hand back what you found as text.",
+    `- ${frame.noCommands ?? "You may run commands in your copy's container sandbox; say which you ran and what they printed."}`,
+    renderSkillsSection(frame.skills),
+  ].join("\n");
 }

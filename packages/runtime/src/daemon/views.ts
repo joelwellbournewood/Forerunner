@@ -1944,8 +1944,11 @@ export async function taskRunFacts(
   const counted = new Set<string>();
   const inside = (at: string) => (!f.from || at >= f.from) && (!f.to || at < f.to);
   for (const id of taskIds) {
+    // helpers-core (HL-9): a helper's row is no run of the task of its own (its spend is in the
+    // ledger's sums): before, it was the "next run" that continued its parent's pause, and the
+    // run an accepting review accepted.
     const all = (await store.run.forTask(id))
-      .filter((r) => r.specialist !== "critic")
+      .filter((r) => r.specialist !== "critic" && !r.parent_run_id)
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
     // When each run's cost fell: the times of its ledger rows, wherever they are booked.
     const costAt = new Map<string, string[]>();

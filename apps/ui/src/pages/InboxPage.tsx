@@ -290,6 +290,7 @@ function IntakeCard({
   specialists,
   planTasks,
   credentialLine,
+  helpersLines,
 }: {
   card: IntakeCardView;
   dockerReady: boolean | null;
@@ -298,6 +299,11 @@ function IntakeCard({
   planTasks: HumanRequestView["planTasks"];
   /** d1109-cred-screens (CS-4): what happens if the first choice runs out, the daemon's words. */
   credentialLine?: string | null | undefined;
+  /**
+   * helpers-core (HL-8): the plan's specialists that may use helpers, paid from each task's
+   * budget, the daemon's words (the Start dialog says the same once the tasks are written).
+   */
+  helpersLines?: readonly string[] | undefined;
 }) {
   const hereOf = (t: IntakeCardTask) => planTaskOf(planTasks, t);
   const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
@@ -403,6 +409,13 @@ function IntakeCard({
         })}
       </ol>
       {totalWords ? <p data-testid="intake-total">{intakeTotalLine(card, totalWords)}</p> : null}
+      {(helpersLines?.length ?? 0) > 0 ? (
+        <div data-testid="intake-helpers">
+          {(helpersLines ?? []).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : null}
       {credentialLine ? (
         <p className="text-neutral-700 dark:text-neutral-300" data-testid="intake-credential-line">
           {credentialLine}
@@ -1058,6 +1071,7 @@ function RequestCard({
           specialists={specialists}
           planTasks={request.planTasks}
           credentialLine={request.planCredentialLine}
+          helpersLines={request.planHelpers}
         />
       ) : null}
       {challenge ? (
