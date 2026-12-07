@@ -1749,3 +1749,18 @@ Plan backup pushed 9bf3344f (check-in 141).
 - scale-out-verify: 6/6 verdicts saved /tmp/frbench/scaleout-verify-verdicts.json, all partly refuted; synthesis running. Key: usage (not machines) has bound every recent week; CI-only validation would change the owner-approved round plan's quality rules (NEXT-SESSION.md:824-831) -> owner's call; the stricter variant (keep local + add CI per bundle head) needs no rule change; CI today skips ~46 local tests (29 voice/numpy, 22 browser integration/Chromium), Desktop paths filter misses testenv/lockfile changes, lint warnings not enforced in CI, gitleaks never scans merged fix commits (--no-merges --first-parent, payload commits only), Android per app change unmet; Free plan concurrency: docs say over-limit jobs may be cancelled, not queued. Step 5 usage estimate 35-70% of a week at 2 agents.
 - No usage reading available from tools (get_session shows only status allowed). Ask the owner.
 - backup-185 pushed a9d9b5f6.
+
+## 13:23 UTC, 7 Dec: scale-out synthesis back
+- scale-out-verify done (7 agents). Final saved /tmp/frbench/scaleout-verify-final.json. Answer: quality up yes (add CI on ci- refs before each merge, keep local suites); speed under today's rules about the same (39-58 h); D1 (CI replaces local) 1.3-1.7x needs owner yes + rule changes; cloud children unproven, pilot only; per week no option finishes more items (usage bound). Setup 3-7 usage points; do after the 13 Dec reset unless headroom shows otherwise.
+- Owner decisions: D1 (default no), narrowing (default no), stage 2 children (default no until pilot). Plus gitleaks range step touches gitleaks -> ask, since owner said keep it.
+- backup-186 pushed d7f3d00f. Bundle plan still in plan:bundles; report to owner after it returns.
+
+## 13:55 UTC, 7 Dec: bundle plan back; owner recommendation sent; dashboard v324
+- step5-bundle-plan done: /tmp/frbench/step5-bundle-plan.json (149 mapped, 37 bundles, 4 already_fixed). Critic: needs-changes (11 problems): 7 fixup4 items missing (3 never cut), kept-work-gone rule split (one bundle: keptgone, warningwrites, sweepreaders, unnamedgone, storedresult, fakegone, theretests), J1/H1 GitHub-host collision, file lists from item text not git grep, F1/E3 interrupted sentence split, L4a vs F3/I2, B1 rounding must go first among money, L5c two-person walk first, base must be after helpers merges, H2/L0 and D1/A2 fake-daemon collisions, D1+D2 and E1+E2 split rules. Critic estimate: about 10-14 larger whole-rule bundles + 2-3 merge trains, 55-70 h validation time; plan's own 85 h/two lanes not believed.
+- TODO before step 5 (after helpers-visible merges, rebased on its head): revise the bundle plan per all 11 critic problems; git grep file lists; one owner per fake-daemon/api-types window; then adversarial check. Do not start step 5 on the 37-bundle plan.
+- Dashboard v324: steps 5-7 about 17-19 Dec (was 14-15), hours left 100-130 (was 85-105), step 5 55-70 h (40-50 narrowed), narrowing deadline Sun 13 Dec, new decision rows: GitHub checks replace local runs (default no), gitleaks merge-commit step (default keep as is), cloud trial (default no). Asked owner for weekly usage % and Free/Pro.
+
+## 13:53 UTC, 7 Dec: check-in 186
+- Push CI for 8c61e015 (full sha 8c61e015debae1aabc112ccea43f35cf94749245): exactly 2 runs, both attempt 1, both success. CI 47825253007: all 9 jobs success. Desktop 47825252872: all 6 test/build jobs success, installers success, "no installers from a red run" skipped (expected). Android not run (android.yml is main/dispatch only; pre-existing DoD gap, noted in the scale-out recommendation).
+- helpers-core (wf_ae64943e-52d): fixer still running, 0 results.
+- Owner recommendation sent 13:55 (chat); dashboard v324.

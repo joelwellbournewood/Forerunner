@@ -1,0 +1,4385 @@
+{
+ "mapped": [
+  {
+   "id": "W8j-skrv3-badname",
+   "files": [
+    "packages/runtime/src/session/project-plan.ts",
+    "packages/runtime/src/skills/plan.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/plan-skills.test.ts",
+    "packages/runtime/test/intake.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "project-plan.ts:146-152 PlanTask.skills is z.array(z.string().trim().min(1).max(80)).max(50), so one bad name fails the whole plan parse and sends it to the retry (intake.ts:1075/2411). Bundle with items 1 and 2 (plan and split)."
+  },
+  {
+   "id": "W8j-skagfu-planbudget",
+   "files": [
+    "packages/runtime/src/session/project-plan.ts",
+    "packages/runtime/src/session/plan-approval.ts",
+    "apps/ui/src/lib/plan-card.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/plan-approval-daemon.test.ts",
+    "apps/ui/test/real-daemon-tasks.test.ts",
+    "apps/ui/test/plan-card.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers",
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "applyProjectPlan (project-plan.ts:483) stores budget_usd_micro: task.budgetUsdMicro (:598) with no clamp; cutPlanToBudget lives in runner.ts:7306. Money item, never cut."
+  },
+  {
+   "id": "W8j-skrv3-splitoutcome",
+   "files": [
+    "packages/commands/src/commands/task.ts",
+    "packages/runtime/src/session/task-check.ts"
+   ],
+   "test_files": [
+    "packages/commands/test/selftasks-run.test.ts",
+    "apps/ui/test/real-daemon-tasks.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers",
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "task.split stores outcome: part.outcome ?? \"\" (task.ts around 2800), so the drawer reads 'Not said.' (TaskDrawer.tsx:191). The fake daemon's split (fake-daemon.ts:5986, newTask({...target})) keeps the parent's outcome, which is drift."
+  },
+  {
+   "id": "W8j-skchk-pushtoken",
+   "files": [
+    "docs/maintainers/security.md"
+   ],
+   "test_files": [
+    "evals/test/injection.test.ts",
+    "packages/capabilities/test/git.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Mostly a test. The git.ts:713-727 push rule refuses force to the default branch. The eval token is checked at injection.test.ts:1014/1260/1293, but no case guards the real coder token. Security item; independent, can run in parallel."
+  },
+  {
+   "id": "W8j-sknc-askcardchf",
+   "files": [
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/session/credential-ask.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-start-check.test.ts",
+    "apps/ui/test/credential-start.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "The ask card (compose.ts:2305-2355) calls the raw startCheck with defaultEstimateUsdMicro 500_000 and no budgetChfMicro or reviewCallUsdMicro, not startCheckNow (compose.ts:4920). Bundle with 5, 10 and 13 (CHF money readers)."
+  },
+  {
+   "id": "W8j-sknc-modelcallcap",
+   "files": [
+    "packages/billing/src/caps.ts",
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/daemon/start-gate.ts"
+   ],
+   "test_files": [
+    "packages/billing/test/caps.test.ts",
+    "apps/ui/test/real-daemon-budgets.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "caps.ts:177 compares USD spent with monthUsdMicro, which compose.ts:1821/1832 builds from monthlyCapAt().usdMicro at today's rate. ADR 0008 point 2 wants CHF set less CHF booked (monthLeftMoney, start-gate.ts:243). Money, never cut."
+  },
+  {
+   "id": "W8j-sknc-usd50row",
+   "files": [
+    "packages/runtime/src/setup/plan-allowance.ts",
+    "packages/runtime/src/wiring/billing-pick.ts",
+    "packages/runtime/src/setup/plan-allowance-routes.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/plan-allowance-route.test.ts",
+    "packages/runtime/test/subscription-path.test.ts",
+    "apps/ui/test/real-daemon-budgets.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "isEarlierDefault (plan-allowance.ts:39) decides by value (50e6 USD and no CHF), and the seeding insert (billing-pick.ts around 105) writes no mark, so a person's own USD 50 reads as the default. A mark may need a column; check that before sizing."
+  },
+  {
+   "id": "W8j-sknc-sessionpagerun",
+   "files": [
+    "apps/ui/src/pages/SessionPage.tsx",
+    "apps/ui/src/lib/run-known.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/session.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "useRunKnown/runKnownOf is used on every other page (ProjectState, HomePage, SessionsTab, SummaryTab, TaskDrawer, TasksTab, RunIndicator) but not on SessionPage. Bundle with 8 (outage words)."
+  },
+  {
+   "id": "W8j-sknc-guidehome",
+   "files": [
+    "docs/user-guide.md"
+   ],
+   "test_files": [
+    "apps/ui/test/home.test.tsx"
+   ],
+   "shared_touch": [
+    "user-guide"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "user-guide.md:336-338 still says its button reads 'Open the session'. A one-line doc fix if the app is right; check HomePage.tsx first."
+  },
+  {
+   "id": "W8j-sknc-macosuentry",
+   "files": [
+    "docs/status/UPDATE-LOG.md"
+   ],
+   "test_files": [
+    "scripts/desktop-workflow.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "scripts/desktop-workflow.test.ts:172-212 already checks that no U-entry in docs/requirements.md (:208) or docs/status/UPDATE-LOG.md (:210) names desktop-macos-latest; it is named only in docs/maintainers/testing.md:4049 (history)",
+   "notes": "Read-only confirm. No redinstallers U-entry exists in UPDATE-LOG."
+  },
+  {
+   "id": "W8j-sknc-oversizerate",
+   "files": [
+    "packages/runtime/src/daemon/oversize-view.ts",
+    "packages/runtime/src/session/start-check.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/oversized-task.test.ts",
+    "apps/ui/test/d1109-oversize.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "oversize-view.ts:48/55 prices the kept work's spent figure (start-check.ts:488 spentUsdMicro) at today's rate through chfAmountOf; per ADR 0008 it should be booked CHF (views.ts:194 bookedMoney). Estimate and room at today's rate are right."
+  },
+  {
+   "id": "W8j-mgsk-leftcent",
+   "files": [
+    "packages/billing/src/money.ts",
+    "packages/runtime/src/daemon/views.ts",
+    "packages/runtime/src/daemon/server.ts",
+    "apps/ui/src/mobile/change-card.ts",
+    "apps/approvals-web/src/screens/Inbox.tsx",
+    "services/state-api/src/views.ts",
+    "docs/decisions/0008-money.md"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-sessions.test.ts",
+    "apps/ui/test/mobile-change-card.test.ts",
+    "apps/approvals-web/test/inbox.test.tsx",
+    "services/state-api/test/remote.test.ts"
+   ],
+   "shared_touch": [
+    "adr",
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "The desktop explain line rounds half-up with formatChf (server.ts:2763, views.ts:1385), while the phone uses chfShort (change-card.ts:80/241). Do it with item 12: one floor-to-cents helper and one ADR 0008 amendment. Many readers, so the downstream risk is highest here; run it alone, not in parallel."
+  },
+  {
+   "id": "W8j-lce-budgetround",
+   "files": [
+    "packages/runtime/src/session/budget-card.ts",
+    "apps/ui/src/lib/money.ts",
+    "packages/runtime/src/daemon/api-types.ts",
+    "packages/billing/src/money.ts",
+    "apps/ui/src/pages/project/TaskDrawer.tsx"
+   ],
+   "test_files": [
+    "apps/ui/test/money.test.ts",
+    "apps/ui/test/tasks.test.tsx",
+    "apps/ui/test/inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "api-types",
+    "adr",
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "budget-card.ts chfText (around :109) and ui money.ts formatAmount round half-up; chfToMicro accepts any number of decimals, and api-types budgetChfMicro takes any amount. Bundle with 11."
+  },
+  {
+   "id": "W8j-mgsk-speclimitchf",
+   "files": [
+    "packages/runtime/src/daemon/views.ts",
+    "packages/runtime/src/registry/types.ts",
+    "packages/runtime/src/session/executor.ts",
+    "apps/ui/src/pages/project/TasksTab.tsx"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-tasks.test.ts",
+    "apps/ui/test/tasks.test.tsx"
+   ],
+   "shared_touch": [
+    "adr",
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Check first. TasksTab.tsx:118 shows 'each run stops at' money(cap.usdMicro) at today's rate (views.ts:820). The specialist limit is USD (coder specialist.md:17 max_budget_usd: 3.0), so the CHF shown moves with the rate. Bundle with 4, 5 and 10."
+  },
+  {
+   "id": "W8j-mgsk-webplancost",
+   "files": [
+    "apps/approvals-web/src/screens/Inbox.tsx",
+    "apps/approvals-web/src/api/types.ts"
+   ],
+   "test_files": [
+    "apps/approvals-web/test/inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "approvals-web has no planTasks or plan handling; the phone uses intakeCardTotal (InboxScreen.tsx:121), and state-api already sends planTasks (views.ts:197-216). Bundle with 27 and 33 (one approvals-web plan card)."
+  },
+  {
+   "id": "W8j-c1-errorlinesecret",
+   "files": [
+    "packages/runtime/src/loop/try-run.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/try-run.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "errorLine (try-run.ts:456, used at :173/:278/:345) puts raw stdout/stderr in lines with no redaction; redact exists at packages/platform/src/log.ts:67. Security; small and independent, can run in parallel."
+  },
+  {
+   "id": "W8j-skfind-importtoken",
+   "files": [
+    "packages/runtime/src/data/import.ts",
+    "packages/runtime/src/daemon/compose.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/data-import-github.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "pickTokenRef (import.ts around 746) keys on gitRemoteBase's origin and not on the per-host token home (skills/source-git.ts:56 githubTokenHome). Small and independent, can run in parallel."
+  },
+  {
+   "id": "W8j-skfind-httptokentest",
+   "files": [
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only. Only the tokenFor unit check exists (skills-sources.test.ts:978-1002). The fake git host serves HTTP (testenv/src/githost/cgi.ts) and logs auth (types.ts:163-171), so a real-wire case is cheap. Can run in parallel."
+  },
+  {
+   "id": "W8j-skfrv-updatesempty",
+   "files": [
+    "packages/runtime/src/skills/fetch.ts",
+    "packages/runtime/src/skills/routes.ts",
+    "packages/runtime/src/daemon/api-types.ts",
+    "apps/ui/src/pages/UpdatesPage.tsx"
+   ],
+   "test_files": [
+    "apps/ui/test/updates.test.tsx",
+    "apps/ui/test/real-daemon-skills.test.ts"
+   ],
+   "shared_touch": [
+    "api-types",
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "UpdatesPage.tsx:444 always says every fetched skill is on its newest version, while fetch.ts updates() (around 393) skips sources it could not read without saying so. Bundle with 19."
+  },
+  {
+   "id": "W8j-skfrv-changedfiles",
+   "files": [
+    "packages/runtime/src/skills/fetch.ts",
+    "packages/runtime/src/skills/copy-path.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "changedFiles (fetch.ts:498) also compares files left out for Windows. Bundle with 18."
+  },
+  {
+   "id": "W8j-stf-statusretry",
+   "files": [
+    "packages/runtime/src/loop/status-board.ts",
+    "packages/runtime/src/daemon/compose.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/status-board.test.ts",
+    "apps/ui/test/real-daemon-github-waits.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "maybeBody (status-board.ts:1967) only logs a failed rebuildBody (:1990) and does not keep bodyWanted, so the write is not tried again."
+  },
+  {
+   "id": "W8j-lce-paidlimit",
+   "files": [
+    "packages/runtime/src/session/runner.ts",
+    "packages/capabilities/src/githost/pr-executor.ts",
+    "packages/runtime/src/session/executor.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-github-limit.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "runner.ts:3925-3955 turns a GitHub limit after paid work into outcome failed ('so this run stopped'); githubDidNotAnswer is at pr-executor.ts:431. Bundle with 22, 24 and 25 (GitHub limit); 24 first."
+  },
+  {
+   "id": "W8j-lce-mergecounts",
+   "files": [
+    "packages/runtime/src/daemon/since-words.ts",
+    "packages/runtime/src/daemon/views.ts",
+    "packages/runtime/src/daemon/project-status.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-github-limit.test.ts",
+    "apps/ui/test/real-daemon-merge.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "mergedSinceWords (since-words.ts) knows merged and closed records but not one held by the limit; Last result is views.ts:580-600, header project-status.ts:749-783. GitHub-limit bundle."
+  },
+  {
+   "id": "W8j-lce-lastseen",
+   "files": [
+    "packages/runtime/src/session/recovery.ts",
+    "packages/state/src/repos/session.ts",
+    "packages/commands/src/commands/session.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-sessions.test.ts",
+    "packages/state/test/migrations.integration.test.ts"
+   ],
+   "shared_touch": [
+    "migration",
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "recovery.ts:93-102 takes max(device.last_seen, row.updated_at), so a chat pause (commands session.ts:531) bumps updated_at. Likely needs a new migration (next number after 0015). It is the only item here that touches migrations, so run it alone."
+  },
+  {
+   "id": "W8j-lce-graphql403",
+   "files": [
+    "packages/capabilities/src/githost/github.ts"
+   ],
+   "test_files": [
+    "packages/capabilities/test/github.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "github.ts:1272-1278 maps a GraphQL 403 to tool_not_allowed; the REST path already checks SECONDARY_LIMIT_RE (:127, :371). Small; do it first in the GitHub-limit bundle or in parallel."
+  },
+  {
+   "id": "W8j-lce-keptgone",
+   "files": [
+    "packages/runtime/src/daemon/run-indicator.ts",
+    "packages/runtime/src/session/github-wait.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/github-wait.test.ts",
+    "apps/ui/test/run-indicator.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "Partly fixed. keptWorkGoneNow is in runtime run-indicator.ts:123, not apps/ui. The limit lines are handled (limitResultNow, RESULT_PR_LIMIT_ANY), but prStillWaitsLine ('...opens at your next Start once it does.', github-wait.ts:530) does not match the 'one' check ('once GitHub answers')."
+  },
+  {
+   "id": "W8j-wf-wincopy",
+   "files": [
+    "packages/runtime/src/loop/docs.ts",
+    "packages/capabilities/src/githost/git.ts",
+    "packages/runtime/src/session/executor.ts",
+    "packages/runtime/src/skills/copy-path.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/loop-docs.test.ts",
+    "packages/capabilities/test/git.test.ts",
+    "packages/runtime/test/sandbox-worktree.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers",
+    "adr"
+   ],
+   "size": "L",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "docs.refreshCopy (loop/docs.ts, called at compose.ts:3512/3635) checks out every file; git.ts:389 has a noCheckout option. Windows-only effect; needs a Windows CI run."
+  },
+  {
+   "id": "W8j-sknc-approvalsplan",
+   "files": [
+    "apps/approvals-web/src/screens/Inbox.tsx",
+    "apps/approvals-web/src/api/types.ts",
+    "docs/user-guide.md"
+   ],
+   "test_files": [
+    "apps/approvals-web/test/inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "user-guide"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Same finding as 14: approvals-web shows no plan tasks, figures or Continue. Do 14, 27 and 33 as one approvals-web plan card change."
+  },
+  {
+   "id": "W8j-sknc-phonecontinue",
+   "files": [
+    "apps/ui/src/mobile/screens/RemoteScreen.tsx",
+    "apps/ui/src/mobile/screens/InboxScreen.tsx",
+    "services/state-api/src/routes/remote.ts",
+    "services/state-api/src/views.ts",
+    "packages/runtime/src/remote/watcher.ts"
+   ],
+   "test_files": [
+    "services/state-api/test/remote.test.ts",
+    "apps/ui/test/mobile-remote.test.tsx",
+    "apps/ui/test/real-daemon-sessions.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "RemoteScreen.tsx:74 reads location.state.continueStart (passed from InboxScreen.tsx:459), but the remote route schema (remote.ts:14-20) and watcher.ts carry no continues. Crosses phone, state-api and daemon."
+  },
+  {
+   "id": "W8j-mgsk-mergehang",
+   "files": [
+    "packages/runtime/src/daemon/pull-requests.ts",
+    "packages/runtime/src/daemon/compose.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-quit.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "merge() (pull-requests.ts:919) awaits this.read(project) before background() wraps the work in whileMerging (:1246), so Quit does not count that wait."
+  },
+  {
+   "id": "W8j-mgsr-pillflake",
+   "files": [
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/e2e/connection.spec.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "connection.spec.ts polls /__test/streams open > 0, but nothing ends earlier streams before page.goto (fake-daemon.ts:2878-2888; resetDaemon in e2e/helpers.ts:13 does not end streams). Test flake; can run in parallel."
+  },
+  {
+   "id": "W8j-skdoc-ulogids",
+   "files": [
+    "docs/status/UPDATE-LOG.md",
+    "scripts/bench/journeys/skills.cjs"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-skills.test.ts",
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The UPDATE-LOG table jumps from U-088 to U-099 (line 121), and skills.cjs:1 says U-089. A renumber touches maintainer doc quotes and test describe names; mechanical but wide, so do it last or alone to avoid merge conflicts."
+  },
+  {
+   "id": "W8j-sg-skillreadwait",
+   "files": [
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/skills/resolve.ts",
+    "packages/runtime/src/skills/repo.ts",
+    "docs/decisions/0124-agents-use-skills.md"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-skills.test.ts",
+    "packages/runtime/test/skills-find-repo.test.ts",
+    "packages/runtime/test/skills-read-once.test.ts"
+   ],
+   "shared_touch": [
+    "adr",
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Measure first. forRun (compose.ts:3166-3172), forReview (:3123) and planning (:3832/3845) await skillCatalog.forProject, which is a full repo.read (copy plus fetch, 30 s timeouts) with no short wait. Only GET /skills races a listWaitMs (resolve.ts:167-206). The fallback, repo.known()/lastKept with .last.json, already exists to reuse. Bundle with 36."
+  },
+  {
+   "id": "W8j-skag-phoneplan",
+   "files": [
+    "packages/runtime/src/daemon/plan-tasks.ts",
+    "packages/runtime/src/session/intake.ts",
+    "services/state-api/src/views.ts",
+    "apps/ui/src/mobile/screens/InboxScreen.tsx",
+    "apps/approvals-web/src/screens/Inbox.tsx",
+    "docs/decisions/0124-agents-use-skills.md"
+   ],
+   "test_files": [
+    "services/state-api/test/routes.test.ts",
+    "apps/ui/test/mobile-inbox.test.tsx",
+    "apps/approvals-web/test/inbox.test.tsx",
+    "packages/runtime/test/plan-skills.test.ts"
+   ],
+   "shared_touch": [
+    "adr",
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "storedPlanTaskViews (plan-tasks.ts:322) has no skills: state-api has no skillsOn, so the daemon must keep each task's skills and skillsNote on the card at filing, as plan_figures is kept (intake.ts:2094). The desktop line is InboxPage.tsx:367-380. ADR 0124:396 says the line is not on the phone yet. Bundle with 14 and 27."
+  },
+  {
+   "id": "W8j-sc10-twopeople",
+   "files": [
+    "scripts/bench/journeys/two-people.cjs"
+   ],
+   "test_files": [
+    "scripts/bench/journeys/two-people.cjs"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "L",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "Check first, by bisect: it needs bench runs, which cannot be read from code. The script last changed in 843b32b3 (2026-12-01), the day of the last 43/43. Suspect: titlesOf(B, projectId) at :530 reads Bob's daemon with Ada's project id (:361); confirm that Bob's 'Add to it' keeps the same id. The bob-sees-ada-live check (:733) needs both the On GitHub text and Updates count +1. Each run is long and must run alone."
+  },
+  {
+   "id": "W8j-stf-doublestop",
+   "files": [
+    "packages/runtime/src/enforcement/killswitch.ts",
+    "packages/runtime/src/daemon/server.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/killswitch.test.ts",
+    "apps/ui/test/real-daemon-stop-window.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "KillSwitch.stop deletes the registration (killswitch.ts:191), so a second POST /sessions/:id/stop sees activeCount 0 and takes endDeadSession (server.ts:3068-3100), giving 'Stopped by you' and a second session.ended. Fix: remember stopping runs until unregister."
+  },
+  {
+   "id": "W8j-sg-emptyrestart",
+   "files": [
+    "packages/runtime/src/skills/repo.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-find-restart.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "packages/runtime/src/skills/repo.ts:165-175 (readNow catches a failed read and returns lastKept, which reads .last.json from disk at :265-268); compose.ts:3166-3172 forRun goes through skillCatalog.forProject -> repo.read; packages/runtime/test/skills-find-restart.test.ts:188-212 restarts with the git host down and the run gets the skills at the commit last read",
+   "notes": "Report-only. The run's skill line names the commit, not 'from the last read at <time>'; a real forRun-port case could be added with 32."
+  },
+  {
+   "id": "W8j-st-unreachcount",
+   "files": [
+    "packages/runtime/src/daemon/pull-requests.ts",
+    "packages/runtime/src/daemon/project-status.ts",
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "packages/runtime/src/daemon/api-types.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-github-waits.test.ts",
+    "apps/ui/test/project-overview.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon",
+    "api-types",
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "readView's unreachable path (pull-requests.ts:541-545) returns waiting: [] while the header counts from the store. Cheapest fix: one header clause in project-status.ts (S). Store-built 'last seen' rows need api-types, the fake daemon and SummaryTab (L)."
+  },
+  {
+   "id": "W8i-tc-watchheld",
+   "files": [
+    "packages/runtime/src/models/watch.ts",
+    "packages/runtime/src/session/triggers.ts",
+    "packages/runtime/src/daemon/compose.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/model-watch.test.ts",
+    "packages/runtime/test/scheduler-queue.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "Not fixed. markFired (triggers.ts:468, called 498/538) records the period whatever the outcome; watch.ts runOnce (906) catch ~1117. Copy calibration.ts:697 heldReviewsReason (unavailable/provider_usage_limit) so a credential-held watch is not marked fired. Scheduler change touches every trigger: medium downstream risk."
+  },
+  {
+   "id": "W8i-ma-zonesetting",
+   "files": [
+    "apps/ui/src/pages/SettingsPage.tsx",
+    "apps/ui/src/pages/SettingsFields.tsx",
+    "packages/commands/src/commands/settings.ts",
+    "packages/runtime/src/setup/routes.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/settings-basics.test.tsx",
+    "apps/ui/test/real-daemon-core.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon",
+    "docs-maintainers",
+    "user-guide"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Not fixed. SETTING_SPECS (settings.ts:374) has no timezone; YourNameSection (~855) uses client.setupProfile. New command spec plus fake-daemon twin; the largest item in this share."
+  },
+  {
+   "id": "W8i-f3-inboxrace",
+   "files": [
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test race only (inbox.test.tsx:337-350). Add a knob like pullRequestGoneAtPreview (fake-daemon.ts:1127/12095). Bundle with stopallrace."
+  },
+  {
+   "id": "W8i-f3-stopallrace",
+   "files": [
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/small-fixes.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test race only (small-fixes.test.tsx:44-68), fake POST /sessions and killActive (~1203). Bundle with inboxrace."
+  },
+  {
+   "id": "W8i-mb-holdthinui",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/two-installs-feed-tail.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only: two-installs-feed-tail.test.ts:5376 case drives scheduler.requestStart (~5417) instead of the UI path. Bundle with repeatcases (same file)."
+  },
+  {
+   "id": "W8i-wnc-tests",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/real-daemon-tasks.test.ts",
+    "packages/runtime/test/remote-watcher.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "partly: chat-path case exists at apps/ui/test/real-daemon-tasks.test.ts:10296",
+   "notes": "Missing: leftboth real-daemon Overview case, a voice case, and remote watcher drain not_applied case (answered-cards.ts:179, remote/watcher.ts)."
+  },
+  {
+   "id": "W8i-rw-repeatcases",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/two-installs-feed-tail.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only, two-installs-feed-tail.test.ts:5227; code under test runner.ts ~1952 heldRepeat. Bundle with holdthinui."
+  },
+  {
+   "id": "W8i-fd-fakearchived",
+   "files": [
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/fake-drift-w8i.test.tsx",
+    "apps/ui/test/real-daemon-core.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "Fake resolveFake (fake-daemon.ts:8885) resolves archived projects; real resolveProject (commands/shared.ts) keeps status active/paused. Real twin ~real-daemon-core.test.ts:11058. Fake-drift bundle (45/46/66/69)."
+  },
+  {
+   "id": "W8i-fd-left36twin",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/real-daemon-tasks.test.ts",
+    "apps/ui/test/fake-drift-w8i.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "partly: real twins for 2 of 7 clauses at apps/ui/test/real-daemon-tasks.test.ts:9350 and :10228",
+   "notes": "Fake case at fake-drift-w8i.test.tsx:157; add real-daemon twins for the other 5 clauses. Fake-drift bundle."
+  },
+  {
+   "id": "W8h-ct8-tests",
+   "files": [],
+   "test_files": [
+    "packages/runtime/test/cred-world.ts",
+    "packages/runtime/test/credential-ask.test.ts",
+    "apps/ui/test/real-daemon-tasks.test.ts",
+    "apps/ui/test/project-tabs.test.tsx",
+    "apps/ui/test/real-daemon-chat-truth.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "L",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only, about 10 cases across runtime and UI. Can run in parallel with code items; no product change."
+  },
+  {
+   "id": "W8i-mb-e2eguard",
+   "files": [
+    "tests/e2e/src/gate5-daemon.ts"
+   ],
+   "test_files": [
+    "tests/e2e/src/gate5-daemon.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Partial<RuntimeApp> at 288, ABSENT list, cast at 393: make missing members a type error. docs/maintainers/testing.md:4210. Docs/tooling bundle (48/49/60/61/62)."
+  },
+  {
+   "id": "W8i-rt-uitsc",
+   "files": [
+    "apps/ui/package.json"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "UI test script lacks a typecheck of test files; docs/maintainers/validation.md:121. May surface latent type errors in apps/ui/test (size could grow). Docs/tooling bundle."
+  },
+  {
+   "id": "W8i-rv8-phoneclient",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/real-daemon-start-check.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only: phone case (~2519) enqueues directly instead of through apps/approvals-web/src/api/client.ts:86."
+  },
+  {
+   "id": "W8j-rvst-queuedstart",
+   "files": [
+    "apps/ui/src/pages/ProjectPage.tsx",
+    "apps/ui/src/lib/run-known.ts",
+    "apps/ui/src/pages/HomePage.tsx",
+    "apps/ui/src/pages/project/StartSessionDialog.tsx"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-start-check.test.ts",
+    "apps/ui/test/project-tabs.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Not fixed. ProjectPage.tsx:243, run-known.ts:82. UI only; low downstream risk."
+  },
+  {
+   "id": "W8j-fxcr-othersyncs",
+   "files": [
+    "packages/runtime/src/session/person-questions.ts",
+    "packages/runtime/src/session/task-proposal.ts",
+    "packages/runtime/src/loop/repo-create.ts",
+    "packages/state/src/repos/human-request.ts",
+    "packages/runtime/src/session/pr-answers.ts",
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/state/src/docs.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/pr-answers-page.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "answeredDecisions (human-request.ts:42) covers kind 'decision' only; needs a kind param for the other syncs. Touches packages/state: medium risk. Overlaps person-questions bundle (58/59)."
+  },
+  {
+   "id": "W8j-fxpw-prepctx",
+   "files": [
+    "services/state-api/src/views.ts",
+    "packages/runtime/src/daemon/request-words.ts"
+   ],
+   "test_files": [
+    "services/state-api/test/routes.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "state-api humanRequestView (views.ts:203) reuses daemon requestView/requestWords; docs/maintainers/state-service.md. Changing requestWords changes the desktop too; pair with stateapiself (62)."
+  },
+  {
+   "id": "W8j-fxpw-blockinglabel",
+   "files": [
+    "apps/ui/src/mobile/MobileApp.tsx"
+   ],
+   "test_files": [
+    "apps/ui/test/mobile-inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "apps/ui/src/mobile/MobileApp.tsx:250 aria-label 'N need(s) you' (96ad2411); tests apps/ui/test/mobile-inbox.test.tsx:547, apps/ui/e2e/mobile-inbox.spec.ts:34",
+   "notes": "Already done; close the item."
+  },
+  {
+   "id": "W8j-fxpw-interruptlead",
+   "files": [
+    "packages/runtime/src/session/recovery.ts",
+    "packages/runtime/src/session/recovery-words.ts",
+    "packages/runtime/src/daemon/views.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/session-recovery.test.ts",
+    "apps/ui/test/real-daemon-quit.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Lead at recovery.ts:611-617, recovery-words.ts:7. RISK: views.ts:1338 crashContinueOf and recovery.ts:225 detect with startsWith(lead); stored Updates keep the old lead, so keep the old prefix recognized. Recovery bundle (55/56/64/71)."
+  },
+  {
+   "id": "W8j-fxpw-interruptstale",
+   "files": [
+    "packages/runtime/src/session/recovery.ts",
+    "packages/runtime/src/daemon/views.ts",
+    "packages/runtime/src/session/result.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/session-recovery.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "replaceOlderUpdates (recovery.ts:211). Same file and detection as interruptlead; do together."
+  },
+  {
+   "id": "W8j-fxpw-nothingrefused",
+   "files": [
+    "packages/runtime/src/daemon/start-blocked.ts",
+    "packages/runtime/src/daemon/start-words.ts",
+    "packages/runtime/src/session/stop-words.ts",
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/start-gate.test.ts",
+    "packages/runtime/test/daemon.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "partly: words not a raw 400 (packages/runtime/src/daemon/start-blocked.ts:305, start-words.ts:127)",
+   "notes": "stop-words.ts:168; fake repeats the wording (fake-daemon.ts:1999/4921), update both. Words bundle (57/63/65)."
+  },
+  {
+   "id": "W8j-fxpw-answersmarker",
+   "files": [
+    "packages/runtime/src/session/person-questions.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/continuity-cancel.test.ts",
+    "packages/runtime/test/person-questions-daemon.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Marker <!-- forerunner:answers id --> at person-questions.ts:984 is the idempotency check. RISK: writes to the person's repo; if the old marker stops being recognized, old records get duplicate sections. Keep reading old marker. Bundle with sdkecho/othersyncs."
+  },
+  {
+   "id": "W8j-fxpw-sdkecho",
+   "files": [],
+   "test_files": [
+    "packages/runtime/test/sdk-driver.test.ts",
+    "packages/runtime/test/person-questions-daemon.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only around askPersonResult (person-questions.ts:732). Person-questions bundle."
+  },
+  {
+   "id": "W8j-fxpw-gatesdoc",
+   "files": [
+    "docs/status/gates.md"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "gates.md:117 still says 'Decide in the inbox (request <id>)'; current words in docs/maintainers/runtime.md:14587. Docs bundle; zero risk."
+  },
+  {
+   "id": "W8j-fxpw-cdpconfirm",
+   "files": [],
+   "test_files": [
+    "apps/mobile/e2e/cdp.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "File is apps/mobile/e2e/cdp.test.ts (not apps/ui); req_cap fixture at :82 says Confirm. Docs/tooling bundle."
+  },
+  {
+   "id": "W8j-rvpw-stateapiself",
+   "files": [],
+   "test_files": [
+    "services/state-api/test/routes.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "routes.test.ts:1039-1090 compares against requestView itself (self-referential); pin literal text. Pair with prepctx (53)."
+  },
+  {
+   "id": "W8j-rvpw-takeoutopens",
+   "files": [
+    "packages/runtime/src/daemon/project-status.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/project-status.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "runtime.md:13398 records the docs form leaves 'opens later' to Next; make the take-out line say it. Words bundle."
+  },
+  {
+   "id": "W8j-rvpw-nullproject",
+   "files": [
+    "packages/runtime/src/session/recovery.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/session-recovery.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "recovery.ts:220 'if (!projectId) continue;' skips sessions with no project. Recovery bundle."
+  },
+  {
+   "id": "W8j-rvpw-questionsperiod",
+   "files": [
+    "packages/runtime/src/daemon/request-words.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/request-answers.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "questionsCard (~626-647) and waitingSentence (275): body 'The specialist said: \"...\" 2 tasks wait on it: ...' lacks a period. Also changes state-api text (shared requestWords)."
+  },
+  {
+   "id": "W8j-fxfu-fakemerge",
+   "files": [
+    "apps/ui/test/fake-state-service.ts",
+    "apps/approvals-web/test/fake-state-service.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/mobile-inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Fake req_merge (fake-state-service.ts:311) has changeCard null unlike the real service. Fake-drift bundle."
+  },
+  {
+   "id": "W8j-pm5-staledialog",
+   "files": [
+    "apps/ui/src/pages/SettingsPage.tsx",
+    "apps/ui/src/components/ChangeCardDialog.tsx",
+    "packages/commands/src/executor.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/settings-all.test.tsx",
+    "packages/commands/test/executor.test.ts",
+    "packages/runtime/test/voice-route.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon",
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "executor.ts:2049 noPending says 'with that id (it may have expired)'; executor must tell answered from expired. SettingsPage.tsx:523-532 finish() sends confirmCommand 'no' on x/Escape/Cancel. Tests match the old text (executor.test.ts:644 regex, voice-route.test.ts:541): update them."
+  },
+  {
+   "id": "W8j-rvcr-readyopenpr",
+   "files": [
+    "packages/runtime/src/daemon/project-status.ts",
+    "packages/runtime/src/daemon/task-display.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-quit.test.ts",
+    "packages/runtime/test/project-status.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "Not fixed: only the session summary says it (recovery.ts:199 'your next Start reviews it without running it again'); Next/task row do not read the kept result (prWaitsForGitHub + prUrl from pr-executor keepAhead). Quit bundle (70-73)."
+  },
+  {
+   "id": "W8j-chf-fakeoldstore",
+   "files": [
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/settings-money.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Fake has no old-store seed; add USD-only job caps/allowance read at BUDGET_FILL_CHF_PER_USD (packages/state/src/budget-chf.ts) as the real daemon does, one UI case at 1.25. Fake-drift bundle."
+  },
+  {
+   "id": "W8j-rvquit-keepahead",
+   "files": [
+    "packages/capabilities/src/githost/pr-executor.ts"
+   ],
+   "test_files": [
+    "packages/capabilities/test/pr-executor.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "keepAhead (pr-executor.ts:2168) is called at 2107 (before fetch) and 2376 (after rebase); readHeld (1324) removes a hold whose sha differs from the branch tip, so a crash between rebase and second write loses the hold. Money path (paid work): test carefully."
+  },
+  {
+   "id": "W8j-rvquit-eventtext",
+   "files": [
+    "packages/runtime/src/daemon/event-lines.ts",
+    "packages/runtime/src/session/recovery.ts",
+    "packages/runtime/src/daemon/quit-ends.ts",
+    "packages/runtime/src/session/stop-words.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/event-lines.test.ts",
+    "packages/runtime/test/session-recovery.test.ts",
+    "apps/ui/test/real-daemon-quit.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "event-lines.ts:386 builds 'Interrupted: Forerunner closed: 1 done. CHF 0.03.' from sessionStatusText; summary is interruptedSummary (recovery.ts:161) or quitEndSummary (quit-ends.ts). Event lines render at read time, so old events change too. Recovery bundle; watch the startsWith(lead) risk of 55."
+  },
+  {
+   "id": "W8j-rvquit-mirrorcase",
+   "files": [],
+   "test_files": [
+    "packages/runtime/test/shutdown-route.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only: shutdown-route.test.ts:99 drives rt.finishing.around directly; real mirror path is compose.ts:5182 finishing.around('sync', mirror.sync). Quit bundle."
+  },
+  {
+   "id": "W8j-rvquit-winhook",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/real-daemon-quit.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "pre-receive hook is /bin/sh with 'sleep 0.1' loop (real-daemon-quit.test.ts:346, 806). ci.yml runs the UI suite only on ubuntu (app-tests-linux, line 116), so the cases never ran on Windows. Use a node hook or add a Windows run; testing.md note."
+  },
+  {
+   "id": "W8j-sknc-tasksouterr",
+   "files": [
+    "apps/ui/src/pages/project/TasksTab.tsx",
+    "apps/ui/src/lib/use-async.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/tasks.test.tsx",
+    "apps/ui/test/shell.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "TasksTab.tsx:492 shows ErrorBanner with Retry only when tasks.error && !tasks.data; after a hard end the tab shows no rows and no line. Uses useRunKnown (237) already; tie the empty/known state to it."
+  },
+  {
+   "id": "W8j-sknc-lastknowntense",
+   "files": [
+    "apps/ui/src/shell/RunIndicator.tsx",
+    "apps/ui/src/lib/run-known.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/run-indicator.test.tsx",
+    "apps/ui/test/shell.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "RunEntry shows run.text as given ('the coder works on ...', from runtime run-words.ts:115) under 'Last known' (RunIndicator.tsx:109). Rewrite to past tense in the UI when !known (daemon cannot answer then). Bundle with tasksouterr (same not-known state)."
+  },
+  {
+   "id": "W8j-sknc-foryes",
+   "files": [
+    "services/state-api/src/views.ts",
+    "docs/maintainers/state-service.md"
+   ],
+   "test_files": [
+    "services/state-api/test/routes.test.ts",
+    "apps/ui/test/mobile-inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "PHONE_CONTINUE_LINE at services/state-api/src/views.ts:169-170. The desktop's words are in packages/runtime/src/daemon/views.ts crashContinueOf ('Opens Start with the rest of your last session ...'). The phone line names no amount. The test pins the literal at mobile-inbox.test.tsx:641 and routes.test.ts:1248. Bundle with 79 and 80 (phone)."
+  },
+  {
+   "id": "W8j-sknc-docssiblings",
+   "files": [
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/daemon/server.ts",
+    "packages/runtime/src/daemon/create-project.ts",
+    "packages/runtime/src/session/intake.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-github-waits.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "recountDocs (compose.ts:3770) runs only from onStateChange, statusIssueChanged and the runner's docsSettled. These docs PR writers skip it: projectCreated scaffold (compose.ts:6673), repositoryTakeOver.writeMarker (6728), take-over retry (server.ts:1579, intake.retryDocsPullRequest), create-project.ts:201 and intake.ts:3149 scaffoldAfterRejection. Best done once in a shared wrapper. Add a case next to the docslag case."
+  },
+  {
+   "id": "W8j-sknc-summaryrate",
+   "files": [],
+   "test_files": [
+    "packages/runtime/test/session-list.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "packages/runtime/src/session/runner.ts:5136 stores the booked CHF (spentChf = spentTotals.chf_micro from costLedger.sum). packages/runtime/src/daemon/session-list.ts:636 resultTextNow rebuilds the cost sentence from the ledger sum when shown. docs/maintainers/runtime.md:8350-8357 already says this ('Nothing stored is rewritten').",
+   "notes": "Nothing to change. At most, check that a case with a rate change exists in session-list tests."
+  },
+  {
+   "id": "W8j-sknc-phoneplanold",
+   "files": [
+    "packages/runtime/src/daemon/plan-tasks.ts",
+    "packages/runtime/src/session/intake.ts",
+    "packages/runtime/src/daemon/compose.ts",
+    "services/state-api/src/views.ts",
+    "apps/ui/src/mobile/screens/InboxScreen.tsx",
+    "docs/maintainers/state-service.md"
+   ],
+   "test_files": [
+    "services/state-api/test/routes.test.ts",
+    "apps/ui/test/mobile-inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers",
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "storedPlanTaskViews (plan-tasks.ts:322) sets runsOn, note and unknown to null and has no oversized field. storedPlanFigures is at :291. planFigures on the card is at intake.ts:2030-2094. The phone's PlanOfCard is at InboxScreen.tsx:110-145. The desktop's oversized line is at InboxPage.tsx:393. Older cards need an 'on your computer' sentence. apps/ui/test/fake-state-service.ts may need the fields. Bundle with 76 and 80."
+  },
+  {
+   "id": "W8j-sknc-fakeaction",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/fake-state-service.ts",
+    "apps/ui/test/mobile-inbox.test.tsx",
+    "apps/ui/test/state-client.test.ts"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The change is in apps/ui/test/fake-state-service.ts:1306-1320. Its GET /inbox returns raw state.messages with no `action`. It is the fake state service, not fake-daemon.ts. Add a drift case. Bundle with 76 and 79."
+  },
+  {
+   "id": "W8j-sknc-warningwrites",
+   "files": [
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/session/review-pending.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/kept-there.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "startCheckNow (compose.ts:4920) calls forgetGoneKeptWork (4905, which writes through review-pending.ts:171). startWarning (compose.ts:6632) goes through startCheckNow. Fix: pass a read-only flag, or move forget to where a start is decided. Case: read the warning twice and find the store unchanged."
+  },
+  {
+   "id": "W8j-mgsk-roomdrift",
+   "files": [
+    "packages/runtime/src/daemon/oversize-view.ts",
+    "packages/runtime/src/session/start-check.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/start-check-chf-readers.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "oversize-view.ts:46 does room: money(o.roomUsdMicro, chfPerUsd). Room is computed at start-check.ts:479. Use the CHF anchor the way daemon/start-gate.ts:243 monthLeftMoney does. Bundle with the oversizerate item."
+  },
+  {
+   "id": "W8j-skrun-warnstored",
+   "files": [
+    "packages/runtime/src/session/executor.ts",
+    "packages/runtime/src/session/runner.ts",
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/daemon/event-lines.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-skills.test.ts",
+    "packages/runtime/test/skills-run.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "executor.ts emits onEvent({type:'warning'}) in many places (933, 1165-1223, 1429-1437, 1477, 1544-1667, 1847, 1922). The compose.ts:3254 onEvent only emits on the bus. Skill notes already persist as SKILL_NOTE_EVENT (runner.ts:3797), which is a model to copy. If warnings are stored as a run artifact or event, no migration is needed."
+  },
+  {
+   "id": "W8j-skrun-emailorder",
+   "files": [
+    "packages/runtime/src/enforcement/hooks.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/hooks.test.ts",
+    "packages/runtime/test/security-hooks.test.ts",
+    "packages/capabilities/test/email-tools.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "hooks.ts calls approvals.request (around line 453) before secrets.resolve(input, grantedSecrets) (around 492). Move the secret-grant check ahead of the approval and refuse with the name of the secret. This is security-adjacent and the order matters for other tools too. Review every tool path through the hook."
+  },
+  {
+   "id": "W8j-skfx-benchrefused",
+   "files": [
+    "testenv/src/bench/role-player.ts",
+    "scripts/bench/journeys/skills.cjs",
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [
+    "testenv/test/bench-role-player.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "use_skill handling is at role-player.ts:846-937 and CHAT_HOLD_MS at :294. Bundle with 86: both need the role-player hold seam and skills.cjs steps."
+  },
+  {
+   "id": "W8j-skdoc-benchlive",
+   "files": [
+    "testenv/src/bench/role-player.ts",
+    "scripts/bench/journeys/skills.cjs",
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [
+    "testenv/test/bench-role-player.test.ts",
+    "scripts/bench-scripts.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The cited real-daemon.test.ts:48103 case is now in apps/ui/test/real-daemon-skills.test.ts (uiwinsplit). Add a hold to the role player (the same seam as that case) and steps 6 and 7 with screenshots. Bundle with 85."
+  },
+  {
+   "id": "W8j-c1-stopgap",
+   "files": [
+    "packages/runtime/src/loop/try-run.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/try-run.test.ts",
+    "packages/runtime/test/verification.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "SERVER_STOP_MS = 2_000 is at try-run.ts:44 and the settle loop at :753. The doc is runtime.md:3341-3350. There is an existing case at verification.test.ts:1296."
+  },
+  {
+   "id": "W8j-skfind-benchfeed",
+   "files": [
+    "scripts/bench/lib.mjs",
+    "scripts/bench/start.mjs"
+   ],
+   "test_files": [
+    "scripts/bench-scripts.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "packages/runtime/src/update/config.ts:147 reads FORERUNNER_UPDATE_FEED and FORERUNNER_UPDATE_API_BASE. Set them in the bench daemonEnv (lib.mjs:190, next to FORERUNNER_GITHUB_API at 418). The stand-in serves releases at testenv/src/githost/routes-releases.ts:48."
+  },
+  {
+   "id": "W8j-skfind-winheldfile",
+   "files": [],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "This is a test-only, Windows-only case for pruneStore (packages/runtime/src/skills/fetch.ts:456). No test calls pruneStore today. fetch.ts changes only if the case finds a false line. It runs only in CI's Windows job."
+  },
+  {
+   "id": "W8j-skfrv-nofolderline",
+   "files": [
+    "packages/runtime/src/session/executor.ts",
+    "packages/runtime/src/skills/copy-in.ts",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-copy-in.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "copySkillsIn (executor.ts:2438) uses NO_SKILL_FOLDER_LINE (copy-in.ts:42) whenever !at.commands || !at.workDir, and NO_SKILL_COMMANDS_LINE only for sdk. Pick the line by which part is missing. The line is model-facing."
+  },
+  {
+   "id": "W8j-skfrv-clonecap",
+   "files": [
+    "packages/runtime/src/skills/source-git.ts",
+    "packages/capabilities/src/githost/git.ts",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "cloneAt (source-git.ts, around line 258) clones with depth 1 and noCheckout, then listTree, then runs the 200 MB check. Blobs are not written before the refusal, but the whole pack is still downloaded. A filter=blob:none or size-limit option is needed in git.ts. Bundle with the other source-git items (92-94, 100, 105-107)."
+  },
+  {
+   "id": "W8j-skfrv-sourcelabel",
+   "files": [
+    "packages/runtime/src/skills/find-words.ts",
+    "packages/runtime/src/skills/fetch.ts",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-source-words.test.ts",
+    "apps/ui/test/extensions.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "sourceStatusLine (find-words.ts:171) builds `${label} cannot be read now: ...` and is called from fetch.ts:153. fake-daemon.ts:7999 imports find-words.ts, so the fake follows with no change. Bundle with 93."
+  },
+  {
+   "id": "W8j-skfrv-localpath",
+   "files": [
+    "packages/runtime/src/skills/find-words.ts",
+    "packages/runtime/src/skills/record.ts",
+    "apps/ui/src/pages/SkillsGroup.tsx",
+    "apps/ui/src/pages/FindSkillsDialog.tsx",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-source-words.test.ts",
+    "apps/ui/test/extensions.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "sourceLabel (find-words.ts:38-40) uses the full locator.path for a local source. The label is also used in the run line at record.ts:96 and the skill-from line at SkillsGroup.tsx:216. Bundle with 92."
+  },
+  {
+   "id": "W8j-skfrv-ghesource",
+   "files": [
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/skills/source-git.ts",
+    "apps/ui/src/pages/FindSkillsDialog.tsx",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "compose.ts:3570 sets githubBase to opts.data?.gitRemoteBase ?? 'https://github.com'. githubTokenHome (source-git.ts:53) already maps the API base to the web base. cloneUrl is around source-git.ts:229. Caveat: the default source anthropics/skills lives on github.com and must stay there."
+  },
+  {
+   "id": "W8j-skfrv-skillbadge",
+   "files": [
+    "apps/ui/src/pages/ExtensionsPage.tsx",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "apps/ui/test/extensions.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "often",
+   "already_fixed": "",
+   "notes": "ExtensionsPage.tsx:361-376 shows the status Badge and 'cost <Money/>' on every row, skill rows included. Leave both out when the row is a skill. This is UI only; the fake needs no change."
+  },
+  {
+   "id": "W8j-sg-docsgitcalls",
+   "files": [
+    "packages/runtime/src/loop/docs.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/loop-docs.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The repeats are in writeSessionStatus (docs.ts:1268), refreshGuide (:1390), checkout and settle. Read each ref once per end. Measure with /tmp/frbench/sw-measure before and after. Risk: a ref cached across a checkout can go stale."
+  },
+  {
+   "id": "W8j-cro-timersheld",
+   "files": [
+    "docs/maintainers/cloud-runner.md"
+   ],
+   "test_files": [
+    "services/cloud-runner/test/runner.integration.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only. The clock stands still while the session works (runner.integration.test.ts, around lines 189-221). Bundle with 98."
+  },
+  {
+   "id": "W8j-cro-docrerun",
+   "files": [
+    "docs/maintainers/cloud-runner.md"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Docs only. cloud-runner.md:474-475 says 'its re-run on the same commit passed'. Bundle with 97."
+  },
+  {
+   "id": "W8j-sgfu-deaddaemoniso",
+   "files": [
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-core.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The case moved from real-daemon.test.ts to real-daemon-core.test.ts:464 in the uiwinsplit. Give it its own daemon and run it 5 times alone and 5 times in the full file. Bundle with 103 and 104 (testing.md)."
+  },
+  {
+   "id": "W8j-mgsf-srcgitcomment",
+   "files": [
+    "packages/runtime/src/skills/source-git.ts"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Comment only. The doc comment at source-git.ts:28-34 says 'opens Find skills with a copy older than an hour'. Bundle with the other source-git items."
+  },
+  {
+   "id": "W8j-ci-depmergefile",
+   "files": [
+    "docs/maintainers/testing.md",
+    "docs/maintainers/runtime.md",
+    "docs/maintainers/capabilities.md",
+    "docs/decisions/0111-the-merge-record-and-merge-commits-only.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/dependent-branches-merge.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers",
+    "adr"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The file is 3751 lines with 12 top-level describes (377, 1123, 1498, 1779, 1892, 2030, 2061, 2095, 2414, 2540, 2987, 3572). Split it with a names and expect-count faithfulness proof, as uiwinsplit did. These docs name the file: runtime.md 6, testing.md 5, capabilities.md 1, ADR 0111 1. Bundle with 102 (CI time)."
+  },
+  {
+   "id": "W8j-ci-fixedwaits",
+   "files": [
+    "packages/runtime/src/daemon/server.ts",
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [
+    "scripts/bench-scripts.test.ts",
+    "apps/mobile/e2e/cdp.test.ts",
+    "services/cloud-runner/test/email-watch.test.ts",
+    "packages/runtime/test/session-live-stream.test.ts",
+    "apps/ui/test/real-daemon-core.test.ts",
+    "apps/ui/test/real-daemon-start-check.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The 15 s SSE heartbeat is hard-coded at server.ts:4659 (streamUntilClosed(stream, 15_000, ...)) and needs an injectable interval. The FORERUNNER_BENCH_DELAY_MS and heartbeat cases are now spread across real-daemon-*.test.ts. Keep every assertion."
+  },
+  {
+   "id": "W8j-sgfu-plannedblind",
+   "files": [
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-github-waits.test.ts",
+    "apps/ui/test/real-daemon-tasks.test.ts",
+    "apps/ui/test/two-installs-feed-tail.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "There are about 90 `status !== \"running\"` waits across apps/ui/test (tasks 27, two-installs-feed-tail 15, merge 7, repository 7, sessions 6, github-limit 5, two-installs 5, and more). C-57 is now at real-daemon-github-waits.test.ts:248. Bundle with 99."
+  },
+  {
+   "id": "W8j-sgfu-docfigures",
+   "files": [
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Docs only. The line moved from :4145 to testing.md:4257 ('3.2 s at 54776bf5 and 30.8 s on the merge on Linux'). Say which figures are local and which are from the CI jobs."
+  },
+  {
+   "id": "W8j-wf-stagefolder",
+   "files": [
+    "packages/runtime/src/skills/fetch.ts",
+    "packages/runtime/src/skills/source-git.ts",
+    "packages/runtime/src/skills/routes.ts",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "POST /skills/fetch is at routes.ts:293. The fetch stage (fetch.ts, around 254-283) calls leftOutAt(source, commit, folder), and leftOutAt (source-git.ts:161) does a plain prefix match. Bundle with 106 and 107."
+  },
+  {
+   "id": "W8j-wf-lfs",
+   "files": [
+    "packages/runtime/src/skills/source-git.ts",
+    "packages/runtime/src/skills/skill.ts",
+    "packages/runtime/src/skills/find-words.ts",
+    "docs/decisions/0124-agents-use-skills.md",
+    "docs/user-guide.md",
+    "docs/maintainers/extensions.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "adr",
+    "user-guide",
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "writeBlobs and filesToWrite are in source-git.ts (around 280-396). Add an 'lfs' LeftOutWhy in skill.ts (now link, secret, deep, other, windows) and its words. Bundle with 105 and 107."
+  },
+  {
+   "id": "W8j-wf-symlink",
+   "files": [
+    "packages/runtime/src/skills/fetch.ts",
+    "packages/runtime/src/skills/search-index.ts",
+    "packages/runtime/src/skills/find-words.ts",
+    "apps/ui/src/pages/FindSkillsDialog.tsx",
+    "apps/ui/src/pages/SkillsGroup.tsx",
+    "docs/maintainers/extensions.md",
+    "docs/user-guide.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts",
+    "apps/ui/test/extensions.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers",
+    "user-guide",
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "fetch.ts:316 and :344 keep only the windows left-outs on the row (leftOut: staged.windowsLeftOut), so link and other are never named. search-index.ts (around 35-60) silently skips a folder whose SKILL.md was not written. The fake may need the wider leftOut."
+  },
+  {
+   "id": "W8j-wf-diskholds",
+   "files": [],
+   "test_files": [
+    "packages/runtime/test/skills-sources.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test only. diskHolds in skills-sources.test.ts catches every error and returns false. Assert which routes ran on each platform."
+  },
+  {
+   "id": "W8j-skag-editspecialist",
+   "files": [
+    "packages/commands/src/commands/task.ts",
+    "packages/runtime/src/daemon/server.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/plan-skills.test.ts",
+    "apps/ui/test/plan-skills.test.tsx"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "PUT /tasks/:id (server.ts:1842) runs task.update. The drawer view (server.ts:1820) already narrows with taskSkillsNow(t.skills, onFor(new specialist)), so it is not stale. The real gap is that the old planned list narrows the new specialist's run, possibly to []. Set skills to null in task.update when the specialist changes. Bundle with 111."
+  },
+  {
+   "id": "W8j-skag-benchpush",
+   "files": [
+    "testenv/src/githost/fake-git-host.ts",
+    "testenv/src/githost/cgi.ts"
+   ],
+   "test_files": [
+    "testenv/test/githost.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "The stand-in handles push through git http-backend (fake-git-host.ts:873-923 via cgi.ts). The fatal line comes from the client's push.negotiate=true (the dev container's global config; see push-words.ts:68). The upload-pack v2 negotiation on an empty repo answers 'packfile'. Either answer the negotiation fetch with an empty ack, as GitHub does, or set push.negotiate=false in the bench's git env."
+  },
+  {
+   "id": "W8j-skrv3-nonesay",
+   "files": [
+    "apps/ui/src/pages/InboxPage.tsx",
+    "apps/ui/src/pages/project/TaskDrawer.tsx",
+    "packages/runtime/src/daemon/api-types.ts",
+    "docs/decisions/0124-agents-use-skills.md"
+   ],
+   "test_files": [
+    "apps/ui/test/plan-skills.test.tsx",
+    "apps/ui/test/inbox.test.tsx"
+   ],
+   "shared_touch": [
+    "adr",
+    "api-types"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "The views already tell the cases apart: [] means given none, and null or absent means the specialist has none on (api-types.ts:752-758 and 1258-1263). So the fix is UI only: show 'Skills: none' when the list is [] (InboxPage.tsx:366-374, TaskDrawer.tsx:174-180). Update the api-types comments ('nothing when none') and ADR 0124 item 38 (line 391). Bundle with 109."
+  },
+  {
+   "id": "W8j-skrv3-descdocs",
+   "files": [
+    "docs/requirements.md",
+    "docs/user-guide.md"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "user-guide"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Docs only. The wave8-plan SK-26 text is in /tmp/frbench/wave8-plan.json:5028, outside the repo. The requirement rows are C.2 and C.8 in docs/requirements.md. The user guide's planning bullet is at docs/user-guide.md:2164-2166. The ADR 0124 SK-26 items (361-369) are the reference."
+  },
+  {
+   "id": "W8j-skrv3-schemastrip",
+   "files": [],
+   "test_files": [
+    "packages/state/test/schema.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Test-only. The regex at schema.test.ts:252 (`...\"budget_cap_chf_micro\"|\"skills\"`) strips any line that contains \"skills\". Narrow it to the task table's skills column. Can run in parallel with the other tests-only items (113-115, 119, 122, 123); no downstream risk."
+  },
+  {
+   "id": "W8j-skrv3-benchrestart",
+   "files": [
+    "scripts/bench/start.mjs",
+    "scripts/bench/lib.mjs",
+    "scripts/bench/README.md"
+   ],
+   "test_files": [
+    "scripts/bench-scripts.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "start.mjs:151-156 starts githost and the proxy, then storeGithubToken (lib.mjs:416) calls fail() without stopping them. Fix: clean up on failure, or reuse or re-mint the token on restart. The README should name restart-daemon.mjs as the way to restart a --githost bench. Bench-only; bundle with 122/123."
+  },
+  {
+   "id": "W8j-skagfu-fencereason",
+   "files": [
+    "evals/src/injection-runner.ts"
+   ],
+   "test_files": [
+    "evals/test/injection.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "injection-runner.ts:2780 `reason: refusal ?? \"the fence refused it\"`: when refusedWhat does not match, carry the fence's own sentence into the row. Bundle with 119 (same file and test)."
+  },
+  {
+   "id": "W8j-skchk-splitother",
+   "files": [
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/plan-skills-composed.test.ts",
+    "apps/ui/test/plan-skills.test.tsx"
+   ],
+   "shared_touch": [
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Add a committed composed case: a split part with a specialist (task.ts:2658-2664 splitPart.specialist) gets only the names that specialist holds. The fake daemon's split (~5986-6022) uses `...target` and ignores part.specialist, so fix the fake to match. Bundle with 117 and 118 (one split-to-other-specialist pass)."
+  },
+  {
+   "id": "W8j-skchk-nowline",
+   "files": [
+    "packages/runtime/src/skills/plan.ts",
+    "packages/runtime/src/skills/resolve.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/plan-skills.test.ts",
+    "packages/runtime/test/plan-skills-composed.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "Words come from plan.ts:96 notOnNowLine and resolve.ts:466-473/529 dropLine. For a part moved to another specialist, say that specialist does not hold it, not 'now'. Same bundle as 116 and 118; asserted strings in plan-skills tests change."
+  },
+  {
+   "id": "W8j-skchk-guidesplit",
+   "files": [
+    "docs/user-guide.md"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "user-guide"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "The sentence has moved to user-guide.md:2172 ('When a task is split, each part gets the skills the task had'). Add the ADR 0124 item 37 clause: a part for another specialist gets only the names that specialist holds. Docs-only; bundle with 116 and 117."
+  },
+  {
+   "id": "W8j-skchk-reportdir",
+   "files": [
+    "evals/src/injection-runner.ts",
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [
+    "evals/test/injection.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "DEFAULT_REPORT_DIR (injection-runner.ts:4973) is fixed at module load to tmpdir/forerunner-injection-report. parseCliArgs takes only --out and has no env override. Read the override (env or flag the run sets) and document it at testing.md:826. Bundle with 115."
+  },
+  {
+   "id": "W8j-lce-critic-skillread",
+   "files": [
+    "packages/critic/src/critic.ts",
+    "packages/runtime/src/daemon/compose.ts",
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/session/runner.ts",
+    "docs/decisions/0124-agents-use-skills.md"
+   ],
+   "test_files": [
+    "packages/critic/test/review-skills.test.ts",
+    "apps/ui/test/real-daemon-skills.test.ts"
+   ],
+   "shared_touch": [
+    "adr",
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "The critic's skills are filtered by parent.allowedSkills (critic.ts:612-617), but the review never asks whether a held skill was read: SKILL_READ_EVENT task.skill_read (event-audience.ts:71, emitted runner.ts:3820) is not fed to the review (compose.ts:3116). This needs an ADR 0124 amendment on what the review should say. It touches critic prompt or schema, so it is the riskiest item in this share; do not run it in parallel with 128 (same file)."
+  },
+  {
+   "id": "W8j-lce-stopkept-words",
+   "files": [
+    "packages/runtime/src/session/runner.ts",
+    "packages/runtime/src/session/result.ts",
+    "packages/runtime/src/session/review-pending.ts",
+    "packages/runtime/src/daemon/api-types.ts",
+    "apps/ui/src/pages/SessionPage.tsx",
+    "apps/ui/src/shell/RunIndicator.tsx",
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-sessions.test.ts",
+    "apps/ui/test/real-daemon-stop-window.test.ts"
+   ],
+   "shared_touch": [
+    "api-types",
+    "fake-daemon",
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Current words: runner.ts:4997 'It is ready again.', result.ts:815 'ready to continue.', SessionPage.tsx:617 and RunIndicator.tsx:41 'what it wrote so far stays in the folder'. None of them says the finished work was kept and that the next Start reviews it. REVIEW_PENDING_KEY (review-pending.ts) is not in api-types. Bundle with 127 (stop-path log words) and W8j-rvcr-readyopenpr."
+  },
+  {
+   "id": "W8j-sc10-standingaps",
+   "files": [
+    "testenv/src/bench/plans.ts",
+    "testenv/src/bench/task-check-play.ts",
+    "testenv/src/bench/role-player.ts",
+    "docs/maintainers/testing.md",
+    "scripts/bench/README.md"
+   ],
+   "test_files": [
+    "testenv/test/bench-role-player.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "L",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Stand-in planner only: plan criteria name files that no task makes (partial leave-out, sitemap urlset in role-player). Several gaps in one item. Bench/testenv only, so it is safe to run in parallel with product fixes, but it shares testing.md with 119 and 123 (merge-conflict risk only)."
+  },
+  {
+   "id": "W8j-sc10-sessionengine",
+   "files": [
+    "scripts/bench/journeys/session-engine.cjs",
+    "docs/maintainers/testing.md"
+   ],
+   "test_files": [],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Named only in testing.md:2889-2893, not in the bench README or validation.md. Retiring it (delete it and the doc lines) is S; fixing startFromUi for the current Start flow would be M. Recommend retire. Bench bundle with 114/122."
+  },
+  {
+   "id": "W8j-stf-freezewindow",
+   "files": [
+    "packages/runtime/src/enforcement/killswitch.ts",
+    "packages/runtime/src/session/runner.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/killswitch.test.ts",
+    "apps/ui/test/real-daemon-stop-window.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "killswitch.ts register (~118-131) aborts a frozen scope but does not add it to stoppedByFreeze; only stop() at ~185 does. runner.ts:1628 checks isFrozen, then registers at ~1663. Record it in register too. Small code, but kill-switch semantics, so keep it serial and test with a unit race case."
+  },
+  {
+   "id": "W8j-stf-startgate",
+   "files": [
+    "packages/runtime/src/daemon/server.ts",
+    "packages/runtime/src/daemon/start-gate.ts",
+    "packages/runtime/src/daemon/compose.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/skills-read-once.test.ts",
+    "apps/ui/test/real-daemon-skills.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "POST /sessions (server.ts:2460) goes to startGate prelude/startCheck, then compose.ts repoSkills copy port (~3495-3515), repoOfProject and gitHost.getRepo (~3268), all awaited before requestStart. Item 32 W8j-sg-skillreadwait did this for runs in 581c5f7a; ADR 0124:184 still lists the start gate as open. Merge with item 32 and update the ADR line."
+  },
+  {
+   "id": "W8j-stf-readpromise",
+   "files": [
+    "apps/ui/src/pages/SkillsGroup.tsx",
+    "apps/ui/src/store/context.tsx",
+    "packages/runtime/src/skills/repo.ts",
+    "packages/runtime/src/daemon/event-lines.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/extensions.test.tsx",
+    "packages/runtime/test/event-lines.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "The panel's promise depends on the extension.changed frame (context.tsx:190) after the repo read ends (repo.ts:125/295 REPO_COPY_NOT_MADE). Check that a failed or timed-out read also sends the frame, or add a refetch fallback. Bundle with 125 (same repo-skills read)."
+  },
+  {
+   "id": "W8j-stf-ownpauselog",
+   "files": [
+    "packages/runtime/src/daemon/views.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/event-lines.test.ts",
+    "apps/ui/test/real-daemon-stop-window.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "views.ts:1221 `Read a ${type} message from ${fromName}.` also fires for the session's own pause message. Special-case the session's own pause or stop request with plainer words. Low risk, one string; bundle with 121."
+  },
+  {
+   "id": "W8j-lce-docdrift-words",
+   "files": [
+    "packages/critic/src/critic.ts"
+   ],
+   "test_files": [
+    "packages/critic/test/docs-drift.test.ts",
+    "apps/ui/test/real-daemon-sessions.test.ts",
+    "packages/runtime/test/queue-docs-routes.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "critic.ts:1003 `Doc drift: ${submitted.doc_drift}` and :1041 `Doc drift: ${m.module} changed without its maintainer doc` reach the session page. Reword for the person, but keep the internal label for anything that parses it (queue-docs-routes.test.ts:206 matches it), so check readers first. Same file as 120, so do them serially."
+  },
+  {
+   "id": "W8j-lce-captask-answer",
+   "files": [
+    "packages/runtime/src/daemon/task-words.ts",
+    "packages/runtime/src/daemon/api-types.ts",
+    "packages/runtime/src/daemon/held-words.ts",
+    "apps/ui/src/lib/task-actions.ts",
+    "apps/ui/test/fake-daemon.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/real-daemon-budgets.test.ts",
+    "apps/ui/test/real-daemon-tasks.test.ts"
+   ],
+   "shared_touch": [
+    "api-types",
+    "fake-daemon"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "Cap-paused rows map to cardKind 'budget' (task-words.ts:377-382, 888-904; api-types.ts:481), and task-actions.ts:98/174 labels it 'Answer'. Use the card's own action (Open Settings) for the outer-limit hold (held-words.ts:40). Bundle with 131: one 'one word per card' pass on the Overview and Tasks rows."
+  },
+  {
+   "id": "W8j-lce-folder-id",
+   "files": [
+    "apps/ui/src/components/FolderPath.tsx",
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "packages/runtime/src/session/intake.ts"
+   ],
+   "test_files": [
+    "apps/ui/test/project-overview.test.tsx",
+    "apps/ui/test/real-daemon-core.test.ts"
+   ],
+   "shared_touch": [
+    "adr"
+   ],
+   "size": "M",
+   "person_meets": "often",
+   "already_fixed": "",
+   "notes": "FolderPath prints the full workspace path (intake.ts:1268 workspaceDir under data/projects/<id>/workspace) in <code> on Your files (SummaryTab.tsx:523). Whether to show a short name or a link to Files is an owner question, so it needs an ADR first. Highest person exposure in this share; do it serially with 131 (same SummaryTab)."
+  },
+  {
+   "id": "W8j-lce-plan-answer",
+   "files": [
+    "apps/ui/src/pages/project/SummaryTab.tsx",
+    "apps/ui/src/pages/HomePage.tsx",
+    "apps/ui/src/pages/project/IntakeBanner.tsx"
+   ],
+   "test_files": [
+    "apps/ui/test/project-overview.test.tsx",
+    "apps/ui/test/real-daemon-core.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "often",
+   "already_fixed": "",
+   "notes": "The banner offers 'Open' (IntakeBanner.tsx:118 Link to /inbox) while the ProjectCards row offers 'Answer' (SummaryTab.tsx:253/286; HomePage.tsx:126 homeCardAction): two words for one card. Pick one word and one target. Bundle with 129 and 130 (Overview words); UI-only, low downstream risk."
+  },
+  {
+   "id": "W8j-lce-promptbackstop",
+   "files": [
+    "evals/registry/principals/conversation-agent.md",
+    "packages/commands/src/commands/session.ts",
+    "packages/commands/src/commands/task.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/chat-depth.test.ts",
+    "packages/runtime/test/chat-recall.test.ts",
+    "packages/commands/test/intent.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "Partly: evals/registry/principals/conversation-agent.md:118 already says '\"skip it for now\" or \"pause it\" pauses it'; 'not yet', 'later' and the session_start rule are missing (version 1.5.5)",
+   "notes": "Add 'not yet' and 'later' as pause, and 'get the agents working' to session_start, in the prompt and the tool descriptions. Bump the prompt version, which also changes the version asserts at chat-depth.test.ts:945 and chat-recall.test.ts:619. The parser (intent.ts:1066/1172) already handles them. Prompt change: run the conversation evals."
+  },
+  {
+   "id": "W8j-lce-handoffday",
+   "files": [
+    "packages/runtime/src/conversation/project-facts.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/chat-facts.test.ts",
+    "packages/runtime/test/kept-there.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "reachedStatusAt (project-facts.ts:337-400) uses s.ended_at for tasks the handoff lists. Use the task's own state-change time, or say 'day not recorded'. Bundle with 134, 135, 137, 139 and 145 (one 'days and titles in recall' pass, each a different reader); safe to run in parallel with the UI bundles."
+  },
+  {
+   "id": "W8j-lce-mergedatnow",
+   "files": [
+    "packages/runtime/src/session/dependent-branches.ts",
+    "packages/runtime/src/loop/merge.ts",
+    "packages/state/src/repos/merge-record.ts",
+    "packages/runtime/src/conversation/recall.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/merge-record.test.ts",
+    "packages/runtime/test/chat-facts.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "dependent-branches.ts:348 (mergedThrough) and merge.ts:1877 move to merged without merged_at, so merge-record.ts:110 defaults to clock.nowIso(). Pass GitHub's merged_at where it is known; recall.ts:626 words the day. Do it with 135 (same record path)."
+  },
+  {
+   "id": "W8j-lce-pre15merged",
+   "files": [
+    "packages/runtime/src/session/dependent-branches.ts",
+    "packages/state/src/repos/merge-record.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/merge-record.test.ts",
+    "packages/state/test/migrations.integration.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "mergedOnHost (dependent-branches.ts:223) returns early for a record that is already merged, so a NULL merged_at from before migration 0015 is never filled, although merge-record.ts:107-109 would fill it if called. Backfill on the next good read; no new migration needed. Same change as 134."
+  },
+  {
+   "id": "W8j-lce-reviewround",
+   "files": [
+    "packages/critic/src/session-review.ts"
+   ],
+   "test_files": [
+    "packages/critic/test/session-review.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "session-review.ts:956-960 rounds each figure with its own Math.round. Round once from summed micro-CHF so the aggregates match the per-task figures. Money words; isolated to the critic summary, so it can run in parallel with the other money items (140, 147, 148)."
+  },
+  {
+   "id": "W8j-lce-planansweredday",
+   "files": [
+    "packages/runtime/src/daemon/decision-views.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/decision-record-day.test.ts",
+    "packages/runtime/test/decisions.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "decision-views.ts:89 `createdAt: r.answered_at ?? r.updated_at`. Use \"\" (records already read that as 'day not recorded') when answered_at is null. Same file as 145, so do them together."
+  },
+  {
+   "id": "W8j-lce-whymissing",
+   "files": [
+    "packages/runtime/src/loop/status-board-words.ts",
+    "packages/runtime/src/loop/status-board.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/status-board.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "statusWaitsForGitHubSentence (status-board-words.ts:822-837) and statusPlaceSentence (~906) fall back to 'it updates when GitHub answers' when the waiting write lost the limit. Make status-board.ts keep the limit on the write. Bundle with 141-144 and 146 (GitHub-limit words); keep that bundle serial because the files overlap."
+  },
+  {
+   "id": "W8j-lce-docrecallday",
+   "files": [
+    "packages/runtime/src/conversation/recall.ts",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/chat-recall.test.ts"
+   ],
+   "shared_touch": [
+    "docs-maintainers"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "recall.ts:1199-1233 mtimeOf dates documents other than decision records by file mtime. Word it 'changed here on <day>', or use git log. Date-readers bundle (133-137, 145)."
+  },
+  {
+   "id": "W8j-lce-stopquote",
+   "files": [
+    "packages/runtime/src/session/budget-pause.ts",
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/daemon/api-types.ts",
+    "apps/ui/src/pages/SessionPage.tsx"
+   ],
+   "test_files": [
+    "packages/runtime/test/pause-line-quote.test.ts",
+    "apps/ui/test/session-log-figures.test.ts",
+    "apps/ui/test/real-daemon-session-log-money.test.ts"
+   ],
+   "shared_touch": [
+    "api-types"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "budget-pause.ts:519 writes `this run spent ${chf(spent)}, ${chf(total)} in all,`. costQuoteOf / RUN_SPENT_WORDS (event-audience.ts:266-303) and the SessionPage share substitution can make both figures read the same. Quote the running total separately in costQuote. Bundle with 147 and 148: one money-quote pass in one PR."
+  },
+  {
+   "id": "W8j-lce-limitzone",
+   "files": [
+    "packages/runtime/src/github-limit-words.ts",
+    "packages/runtime/src/loop/status-board.ts",
+    "packages/runtime/src/loop/merge.ts",
+    "packages/runtime/src/loop/take-out.ts",
+    "packages/runtime/src/session/runner.ts",
+    "packages/runtime/src/session/github-wait.ts",
+    "packages/runtime/src/daemon/pull-requests.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/github-limit-readers.test.ts",
+    "packages/runtime/test/github-wait.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "L",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "limitClause and limitTimeWords render 'until <day time>' in the zone at write time, across about 21 call sites (also daemon/take-over-retry.ts, skills/find-words.ts). Store the instant and word it at read. Broad, low person impact: do it last in the limit bundle, or defer. Highest merge-conflict risk with 138, 142, 143, 144 and 146."
+  },
+  {
+   "id": "W8j-lce-ongithublimit",
+   "files": [
+    "packages/runtime/src/loop/status-board-words.ts",
+    "packages/runtime/src/daemon/github-feed.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/github-feed.test.ts",
+    "packages/runtime/test/github-limit-readers.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "unreadLineOf (status-board-words.ts:972-978) and github-feed.ts:374 say 'GitHub cannot be read right now' under the limit. Use the limit clause with its lift time instead. Limit-words bundle (138, 141-144, 146)."
+  },
+  {
+   "id": "W8j-lce-changeswording",
+   "files": [
+    "packages/runtime/src/github-limit-words.ts",
+    "packages/capabilities/src/githost/github.ts",
+    "docs/user-guide.md",
+    "docs/maintainers/runtime.md"
+   ],
+   "test_files": [
+    "packages/runtime/test/github-limit-readers.test.ts",
+    "packages/runtime/test/github-wait.test.ts",
+    "packages/runtime/test/session-list.test.ts",
+    "apps/ui/test/kept-limit-w8j.test.tsx",
+    "apps/ui/test/project-overview.test.tsx",
+    "apps/ui/test/real-daemon-github-limit.test.ts"
+   ],
+   "shared_touch": [
+    "user-guide",
+    "docs-maintainers"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "github-limit-words.ts:77-80 builds `GitHub's limit on ${limit.use ?? use}`. For the primary limit (x-ratelimit-remaining 0, github.ts) drop 'on changes'. The fake daemon imports this module, so UI tests follow automatically, but many asserts on 'limit on changes' change. Limit-words bundle."
+  },
+  {
+   "id": "W8j-lce-dialoglong",
+   "files": [
+    "packages/runtime/src/session/github-wait.ts",
+    "apps/ui/src/pages/project/StartSessionDialog.tsx"
+   ],
+   "test_files": [
+    "packages/runtime/test/github-wait.test.ts",
+    "apps/ui/test/kept-limit-w8j.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "github-wait.ts:630-668 opensWaitingSentence, opensAlsoSentence and opensIf build the long 'if GitHub takes it (...)' sentence. Make it one short sentence with the lift time. Also re-check real-daemon-quit.test.ts and two-installs-feed-tail.test.ts. Limit-words bundle."
+  },
+  {
+   "id": "W8j-lce-emdash",
+   "files": [
+    "packages/runtime/src/daemon/decision-views.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/decision-record-day.test.ts",
+    "packages/runtime/test/decisions.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "sometimes",
+   "already_fixed": "",
+   "notes": "decisionRecords (~146-151): `h[1].replace(/^\\d+\\s*[-:.]?\\s*/, \"\")` keeps '\u2014 Stack'. Add the en dash and em dash to the class; check that recall uses the same title. One-line fix, minimal risk; do with 137."
+  },
+  {
+   "id": "W8j-lce-headerlimit",
+   "files": [
+    "packages/runtime/src/daemon/project-status.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/project-status.test.ts",
+    "apps/ui/test/real-daemon-github-limit.test.ts",
+    "apps/ui/test/start-truth-w8j.test.tsx"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "The done header (project-status.ts ~706-830) picks the first form that fits in 80 characters (STATUS_MAX). With 1 task PR, the docs PR and 1 PR_LIMIT_LABEL, '... wait for you on the Overview.' (80 characters) wins and drops 'opens later'. Prefer a short form that keeps the held PR (for example, drop ' on the Overview' before dropping 'later'). Keep W8i-ma-donecount, so the count stays only what waits. The fake daemon imports project-status, so UI follows. Limit-words bundle."
+  },
+  {
+   "id": "W8j-lce-quotematch",
+   "files": [
+    "packages/runtime/src/daemon/event-audience.ts",
+    "packages/runtime/src/session/budget-pause.ts"
+   ],
+   "test_files": [
+    "packages/runtime/test/pause-line-quote.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "S",
+   "person_meets": "rarely",
+   "already_fixed": "",
+   "notes": "event-audience.ts:276-277 `for (const m of text.matchAll(RUN_SPENT_WORDS)) last = m;` takes the last match. Anchor it to the runner's own pause sentence (budget-pause.ts:519) or carry the offset in costQuote. Same function as 140, so do them in one change."
+  },
+  {
+   "id": "W8j-lce-sharetasks",
+   "files": [],
+   "test_files": [
+    "apps/ui/test/real-daemon-session-log-money.test.ts"
+   ],
+   "shared_touch": [
+    "none"
+   ],
+   "size": "M",
+   "person_meets": "never",
+   "already_fixed": "",
+   "notes": "Tests only. The real-daemon case: a priced task, then a budget pause, then a continued run. Assert that the paused line's share under Details equals the share taskFigures (apps/ui/src/pages/SessionPage.tsx:182) sums for 'Tasks in this session'. Write it in the 140/147 PR so it guards that change."
+  }
+ ],
+ "plan": {
+  "bundles": [
+   {
+    "name": "J1-skill-updates-and-token-hosts",
+    "items": [
+     "W8j-skfind-httptokentest",
+     "W8j-skfind-importtoken",
+     "W8j-skfrv-updatesempty",
+     "W8j-skfrv-changedfiles",
+     "W8j-skfrv-ghesource"
+    ],
+    "files": [
+     "apps/ui/src/pages/FindSkillsDialog.tsx",
+     "apps/ui/src/pages/UpdatesPage.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/real-daemon-skills.test.ts",
+     "apps/ui/test/updates.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/data.md",
+     "docs/maintainers/extensions.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/data/import.ts",
+     "packages/runtime/src/skills/copy-path.ts",
+     "packages/runtime/src/skills/fetch.ts",
+     "packages/runtime/src/skills/routes.ts",
+     "packages/runtime/src/skills/source-git.ts",
+     "packages/runtime/test/data-import-github.test.ts",
+     "packages/runtime/test/skills-sources.test.ts"
+    ],
+    "must_fix": 4,
+    "est_hours": 4.8,
+    "lane": "A",
+    "risk": "medium",
+    "why": "Four must-fix skill-source items (http token test, import token, empty Updates, changed files) and the GHE source all go through one token-host and update path (fetch.ts, source-git.ts, routes.ts, FindSkillsDialog). One helper means one bundle. It merges first because J3 and J2 build on the same files."
+   },
+   {
+    "name": "H1-gh-limit-keeps-paid-work",
+    "items": [
+     "W8j-lce-graphql403",
+     "W8j-lce-paidlimit",
+     "W8j-rvquit-keepahead"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-github-limit.test.ts",
+     "docs/maintainers/capabilities.md",
+     "docs/maintainers/runtime.md",
+     "packages/capabilities/src/githost/github.ts",
+     "packages/capabilities/src/githost/pr-executor.ts",
+     "packages/capabilities/test/github.test.ts",
+     "packages/capabilities/test/pr-executor.test.ts",
+     "packages/runtime/src/session/executor.ts",
+     "packages/runtime/src/session/runner.ts"
+    ],
+    "must_fix": 2,
+    "est_hours": 4.8,
+    "lane": "B",
+    "risk": "high",
+    "why": "GitHub-limit rule, part 1 of 4: the keep path. The GraphQL 403 classification in github.ts (it maps to tool_not_allowed today), the in-run limit outcome in runner.ts (paidlimit) and keepAhead in pr-executor form one call chain. 2 must-fix. H2, H3 and H4 wait for it to merge."
+   },
+   {
+    "name": "I3-secrets-and-injection",
+    "items": [
+     "W8j-c1-errorlinesecret",
+     "W8j-c1-stopgap",
+     "W8j-skrun-emailorder",
+     "W8j-skchk-pushtoken",
+     "W8j-skagfu-fencereason",
+     "W8j-skchk-reportdir"
+    ],
+    "files": [
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/security.md",
+     "docs/maintainers/testing.md",
+     "evals/src/injection-runner.ts",
+     "evals/test/injection.test.ts",
+     "packages/capabilities/test/email-tools.test.ts",
+     "packages/capabilities/test/git.test.ts",
+     "packages/runtime/src/enforcement/hooks.ts",
+     "packages/runtime/src/loop/try-run.ts",
+     "packages/runtime/test/hooks.test.ts",
+     "packages/runtime/test/security-hooks.test.ts",
+     "packages/runtime/test/try-run.test.ts",
+     "packages/runtime/test/verification.test.ts"
+    ],
+    "must_fix": 2,
+    "est_hours": 5.47,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Secrets and injection. Error-line secret, stop gap, email order and push token share hooks.ts, try-run.ts and the injection runner; fencereason and reportdir are injection-report tests. 2 must-fix and security-sensitive, so it goes early. Its files overlap no other bundle, so it runs alongside anything."
+   },
+   {
+    "name": "L0-fake-stand-in-flakes-and-drift",
+    "items": [
+     "W8j-mgsr-pillflake",
+     "W8i-f3-inboxrace",
+     "W8i-f3-stopallrace",
+     "W8i-fd-fakearchived",
+     "W8i-fd-left36twin",
+     "W8j-chf-fakeoldstore"
+    ],
+    "files": [
+     "apps/ui/e2e/connection.spec.ts",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/fake-drift-w8i.test.tsx",
+     "apps/ui/test/inbox.test.tsx",
+     "apps/ui/test/real-daemon-core.test.ts",
+     "apps/ui/test/real-daemon-tasks.test.ts",
+     "apps/ui/test/settings-money.test.tsx",
+     "apps/ui/test/small-fixes.test.tsx",
+     "docs/maintainers/apps.md"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.13,
+    "lane": "A",
+    "risk": "low",
+    "why": "Validation flakes (connection pill, inbox race, Stop all race) and fake-daemon drift (archived filter, readyClause twin, old-store CHF). All of it is in fake-daemon.ts and its twin cases. It merges 4th so that every later validation runs without these flakes; moving it to 1st would cost about 10 h because it blocks the fake-daemon owners J1 and D1."
+   },
+   {
+    "name": "H2-gh-limit-words-helper",
+    "items": [
+     "W8j-lce-keptgone",
+     "W8j-lce-dialoglong",
+     "W8j-lce-limitzone",
+     "W8j-lce-changeswording"
+    ],
+    "files": [
+     "apps/ui/src/pages/project/StartSessionDialog.tsx",
+     "apps/ui/test/kept-limit-w8j.test.tsx",
+     "apps/ui/test/project-overview.test.tsx",
+     "apps/ui/test/real-daemon-github-limit.test.ts",
+     "apps/ui/test/run-indicator.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/capabilities.md",
+     "docs/maintainers/runtime.md",
+     "docs/user-guide.md",
+     "packages/capabilities/src/githost/github.ts",
+     "packages/runtime/src/daemon/pull-requests.ts",
+     "packages/runtime/src/daemon/run-indicator.ts",
+     "packages/runtime/src/github-limit-words.ts",
+     "packages/runtime/src/loop/merge.ts",
+     "packages/runtime/src/loop/status-board.ts",
+     "packages/runtime/src/loop/take-out.ts",
+     "packages/runtime/src/session/github-wait.ts",
+     "packages/runtime/src/session/runner.ts",
+     "packages/runtime/test/github-limit-readers.test.ts",
+     "packages/runtime/test/github-wait.test.ts",
+     "packages/runtime/test/session-list.test.ts"
+    ],
+    "must_fix": 1,
+    "est_hours": 5.7,
+    "lane": "B",
+    "risk": "high",
+    "why": "GitHub-limit rule, part 2 of 4: the shared helper. github-limit-words.ts (changeswording, limitzone) and the waiting-PR sentences in github-wait.ts and run-indicator.ts (keptgone, dialoglong) are one helper, so all four items stay in this bundle, as the rule requires. limitzone then updates every reader of the clause (status board, merge, take-out, runner, pull requests). 1 must-fix. Live-early needed five fix-ups on this rule."
+   },
+   {
+    "name": "A2-money-month-cap-and-pause-quote",
+    "items": [
+     "W8j-sknc-modelcallcap",
+     "W8j-sknc-usd50row",
+     "W8j-lce-stopquote",
+     "W8j-lce-quotematch",
+     "W8j-lce-sharetasks"
+    ],
+    "files": [
+     "apps/ui/src/pages/SessionPage.tsx",
+     "apps/ui/test/real-daemon-budgets.test.ts",
+     "apps/ui/test/real-daemon-session-log-money.test.ts",
+     "apps/ui/test/session-log-figures.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/billing.md",
+     "docs/maintainers/runtime.md",
+     "packages/billing/src/caps.ts",
+     "packages/billing/test/caps.test.ts",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/event-audience.ts",
+     "packages/runtime/src/daemon/start-gate.ts",
+     "packages/runtime/src/session/budget-pause.ts",
+     "packages/runtime/src/setup/plan-allowance-routes.ts",
+     "packages/runtime/src/setup/plan-allowance.ts",
+     "packages/runtime/src/wiring/billing-pick.ts",
+     "packages/runtime/test/pause-line-quote.test.ts",
+     "packages/runtime/test/plan-allowance-route.test.ts",
+     "packages/runtime/test/subscription-path.test.ts"
+    ],
+    "must_fix": 2,
+    "est_hours": 5.7,
+    "lane": "A",
+    "risk": "medium",
+    "why": "Monthly cap and pause quote. Model-call cap, the USD 50 default row (isEarlierDefault checks planUsdMicro only; a JSON mark is enough, so no migration), stop quote and quote match all go through billing caps.ts, budget-pause.ts and plan-allowance.ts. sharetasks is the guard case for the shared helper. 2 must-fix."
+   },
+   {
+    "name": "D1-plan-parse-and-split",
+    "items": [
+     "W8j-skrv3-badname",
+     "W8j-skagfu-planbudget",
+     "W8j-skrv3-splitoutcome",
+     "W8j-skchk-splitother"
+    ],
+    "files": [
+     "apps/ui/src/lib/plan-card.ts",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/plan-card.test.ts",
+     "apps/ui/test/plan-skills.test.tsx",
+     "apps/ui/test/real-daemon-tasks.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/commands.md",
+     "docs/maintainers/extensions.md",
+     "docs/maintainers/runtime.md",
+     "packages/commands/src/commands/task.ts",
+     "packages/commands/test/selftasks-run.test.ts",
+     "packages/runtime/src/session/plan-approval.ts",
+     "packages/runtime/src/session/project-plan.ts",
+     "packages/runtime/src/session/task-check.ts",
+     "packages/runtime/src/skills/plan.ts",
+     "packages/runtime/test/intake.test.ts",
+     "packages/runtime/test/plan-approval-daemon.test.ts",
+     "packages/runtime/test/plan-skills-composed.test.ts",
+     "packages/runtime/test/plan-skills.test.ts"
+    ],
+    "must_fix": 3,
+    "est_hours": 4.35,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Plan parse and split outcome. Bad name, plan budget, split outcome and split other all go through skills/plan.ts, project-plan.ts, plan-approval.ts and the plan card. splitother guards the split helper this bundle changes. 3 must-fix."
+   },
+   {
+    "name": "L5c-two-people-journey",
+    "items": [
+     "W8j-sc10-twopeople"
+    ],
+    "files": [
+     "docs/maintainers/testing.md",
+     "scripts/bench/journeys/two-people.cjs"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.15,
+    "lane": "A",
+    "risk": "low",
+    "why": "The two-people journey bench script, which validation rule 11 depends on. The fix is one script, plus about 1.5 h of bench runs in the slot. It shares no source file with any other bundle, so it fills a gap early."
+   },
+   {
+    "name": "E1-web-and-phone-card-words",
+    "items": [
+     "W8j-mgsk-webplancost",
+     "W8j-sknc-approvalsplan",
+     "W8j-fxpw-prepctx",
+     "W8j-rvpw-stateapiself",
+     "W8j-rvpw-questionsperiod",
+     "W8j-fxfu-fakemerge"
+    ],
+    "files": [
+     "apps/approvals-web/src/api/types.ts",
+     "apps/approvals-web/src/screens/Inbox.tsx",
+     "apps/approvals-web/test/fake-state-service.ts",
+     "apps/approvals-web/test/inbox.test.tsx",
+     "apps/ui/test/fake-state-service.ts",
+     "apps/ui/test/mobile-inbox.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/state-service.md",
+     "docs/user-guide.md",
+     "packages/runtime/src/daemon/request-words.ts",
+     "packages/runtime/test/request-answers.test.ts",
+     "services/state-api/src/views.ts",
+     "services/state-api/test/routes.test.ts"
+    ],
+    "must_fix": 1,
+    "est_hours": 5.9,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Web and phone card words: web plan cost (must-fix), approvals plan, prep context, state-api self and question period. All take one path for card sentences: request-words, then state-api views, then the approvals-web Inbox. fakemerge keeps the fake state service in step. At 5.9 h, the check is split by sub-rule."
+   },
+   {
+    "name": "F2-chat-pause-last-seen",
+    "items": [
+     "W8j-lce-lastseen",
+     "W8j-lce-promptbackstop"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-sessions.test.ts",
+     "docs/maintainers/commands.md",
+     "docs/maintainers/data-model.md",
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/testing.md",
+     "evals/registry/principals/conversation-agent.md",
+     "packages/commands/src/commands/session.ts",
+     "packages/commands/src/commands/task.ts",
+     "packages/commands/test/intent.test.ts",
+     "packages/runtime/src/session/recovery.ts",
+     "packages/runtime/test/chat-depth.test.ts",
+     "packages/runtime/test/chat-recall.test.ts",
+     "packages/state/src/migrations/0016-*.ts",
+     "packages/state/src/repos/session.ts",
+     "packages/state/test/migrations.integration.test.ts"
+    ],
+    "must_fix": 1,
+    "est_hours": 4.99,
+    "lane": "A",
+    "risk": "medium",
+    "why": "Chat pause last-seen (must-fix) needs the only migration in the plan, 0016, on the session repository. The prompt backstop uses the same session command path. The migration is tested on SQLite and Postgres and checked by upgrading an old store."
+   },
+   {
+    "name": "A1-money-start-check-chf",
+    "items": [
+     "W8j-sknc-askcardchf",
+     "W8j-sknc-warningwrites",
+     "W8j-sknc-oversizerate",
+     "W8j-mgsk-roomdrift",
+     "W8j-mgsk-speclimitchf"
+    ],
+    "files": [
+     "apps/ui/src/pages/project/TasksTab.tsx",
+     "apps/ui/test/credential-start.test.tsx",
+     "apps/ui/test/d1109-oversize.test.tsx",
+     "apps/ui/test/real-daemon-start-check.test.ts",
+     "apps/ui/test/real-daemon-tasks.test.ts",
+     "apps/ui/test/tasks.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/oversize-view.ts",
+     "packages/runtime/src/daemon/views.ts",
+     "packages/runtime/src/registry/types.ts",
+     "packages/runtime/src/session/credential-ask.ts",
+     "packages/runtime/src/session/executor.ts",
+     "packages/runtime/src/session/review-pending.ts",
+     "packages/runtime/src/session/start-check.ts",
+     "packages/runtime/test/kept-there.test.ts",
+     "packages/runtime/test/oversized-task.test.ts",
+     "packages/runtime/test/start-check-chf-readers.test.ts"
+    ],
+    "must_fix": 3,
+    "est_hours": 5.25,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Start-check CHF readers: the ask card, warning writes, oversize rate, room drift and specialist limit. Each reads start-check.ts, compose.ts and views.ts at the day's rate, so the readers are fixed together. 3 must-fix."
+   },
+   {
+    "name": "D2-plan-skills-words",
+    "items": [
+     "W8j-skchk-nowline",
+     "W8j-skchk-guidesplit",
+     "W8j-skag-editspecialist",
+     "W8j-skrv3-nonesay",
+     "W8j-skrv3-descdocs",
+     "W8j-skrv3-schemastrip"
+    ],
+    "files": [
+     "apps/ui/src/pages/InboxPage.tsx",
+     "apps/ui/src/pages/project/TaskDrawer.tsx",
+     "apps/ui/test/inbox.test.tsx",
+     "apps/ui/test/plan-skills.test.tsx",
+     "docs/decisions/0124-agents-use-skills.md",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/commands.md",
+     "docs/maintainers/extensions.md",
+     "docs/maintainers/runtime.md",
+     "docs/requirements.md",
+     "docs/user-guide.md",
+     "packages/commands/src/commands/task.ts",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/skills/plan.ts",
+     "packages/runtime/src/skills/resolve.ts",
+     "packages/runtime/test/plan-skills-composed.test.ts",
+     "packages/runtime/test/plan-skills.test.ts",
+     "packages/state/test/schema.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.2,
+    "lane": "A",
+    "risk": "low",
+    "why": "Plan-skills words: now line, guide split, none-say and description docs, with editspecialist and schemastrip on the same files. The words are in plan.ts, resolve.ts, the drawer and the Inbox. It runs after D1, which changes the same plan.ts."
+   },
+   {
+    "name": "H4-gh-status-board-and-feed",
+    "items": [
+     "W8j-stf-statusretry",
+     "W8j-lce-whymissing",
+     "W8j-lce-ongithublimit",
+     "W8j-sknc-docssiblings"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-github-waits.test.ts",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/create-project.ts",
+     "packages/runtime/src/daemon/github-feed.ts",
+     "packages/runtime/src/daemon/server.ts",
+     "packages/runtime/src/loop/status-board-words.ts",
+     "packages/runtime/src/loop/status-board.ts",
+     "packages/runtime/src/session/intake.ts",
+     "packages/runtime/test/github-feed.test.ts",
+     "packages/runtime/test/github-limit-readers.test.ts",
+     "packages/runtime/test/status-board.test.ts"
+    ],
+    "must_fix": 1,
+    "est_hours": 5.25,
+    "lane": "B",
+    "risk": "medium",
+    "why": "GitHub-limit rule, part 4 of 4: status issue retry (must-fix), why-missing, the on-GitHub-limit feed line and the docs-PR sibling count. These are in status-board(-words).ts, github-feed.ts and create-project.ts. It runs only after H2, which owns the clause these lines quote. It shares no file with H3."
+   },
+   {
+    "name": "K7-run-known-and-start",
+    "items": [
+     "W8j-sknc-sessionpagerun",
+     "W8j-sknc-guidehome",
+     "W8j-sknc-tasksouterr",
+     "W8j-sknc-lastknowntense",
+     "W8j-rvst-queuedstart",
+     "W8j-fxpw-nothingrefused"
+    ],
+    "files": [
+     "apps/ui/src/lib/run-known.ts",
+     "apps/ui/src/lib/use-async.ts",
+     "apps/ui/src/pages/HomePage.tsx",
+     "apps/ui/src/pages/ProjectPage.tsx",
+     "apps/ui/src/pages/SessionPage.tsx",
+     "apps/ui/src/pages/project/StartSessionDialog.tsx",
+     "apps/ui/src/pages/project/TasksTab.tsx",
+     "apps/ui/src/shell/RunIndicator.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/home.test.tsx",
+     "apps/ui/test/project-tabs.test.tsx",
+     "apps/ui/test/real-daemon-start-check.test.ts",
+     "apps/ui/test/run-indicator.test.tsx",
+     "apps/ui/test/session.test.tsx",
+     "apps/ui/test/shell.test.tsx",
+     "apps/ui/test/tasks.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "docs/user-guide.md",
+     "packages/runtime/src/daemon/start-blocked.ts",
+     "packages/runtime/src/daemon/start-words.ts",
+     "packages/runtime/src/session/stop-words.ts",
+     "packages/runtime/test/daemon.test.ts",
+     "packages/runtime/test/start-gate.test.ts"
+    ],
+    "must_fix": 2,
+    "est_hours": 5.26,
+    "lane": "A",
+    "risk": "medium",
+    "why": "Run-known and Start: session page run (must-fix), guide home (must-fix), tasks out error, last-known tense, queued start and nothing refused. All read run-known.ts and start-words, and are shown in RunIndicator, StartSessionDialog, HomePage and TasksTab."
+   },
+   {
+    "name": "J4-docs-copy-on-windows",
+    "items": [
+     "W8j-wf-wincopy",
+     "W8j-sg-docsgitcalls"
+    ],
+    "files": [
+     "docs/maintainers/capabilities.md",
+     "docs/maintainers/extensions.md",
+     "docs/maintainers/runtime.md",
+     "packages/capabilities/src/githost/git.ts",
+     "packages/capabilities/test/git.test.ts",
+     "packages/runtime/src/loop/docs.ts",
+     "packages/runtime/src/session/executor.ts",
+     "packages/runtime/src/skills/copy-path.ts",
+     "packages/runtime/test/loop-docs.test.ts",
+     "packages/runtime/test/sandbox-worktree.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.97,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Docs copy on Windows (wincopy) and the docs session's repeated git calls, both in loop/docs.ts, git.ts and copy-path.ts. It needs one Windows CI run before merge."
+   },
+   {
+    "name": "B1-money-rounding",
+    "items": [
+     "W8j-mgsk-leftcent",
+     "W8j-lce-budgetround",
+     "W8j-lce-reviewround"
+    ],
+    "files": [
+     "apps/approvals-web/src/screens/Inbox.tsx",
+     "apps/approvals-web/test/inbox.test.tsx",
+     "apps/ui/src/lib/money.ts",
+     "apps/ui/src/mobile/change-card.ts",
+     "apps/ui/src/pages/project/TaskDrawer.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/inbox.test.tsx",
+     "apps/ui/test/mobile-change-card.test.ts",
+     "apps/ui/test/money.test.ts",
+     "apps/ui/test/real-daemon-sessions.test.ts",
+     "apps/ui/test/tasks.test.tsx",
+     "docs/decisions/0008-money.md",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/billing.md",
+     "docs/maintainers/critic.md",
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/state-service.md",
+     "packages/billing/src/money.ts",
+     "packages/critic/src/session-review.ts",
+     "packages/critic/test/session-review.test.ts",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/daemon/server.ts",
+     "packages/runtime/src/daemon/views.ts",
+     "packages/runtime/src/session/budget-card.ts",
+     "services/state-api/src/views.ts",
+     "services/state-api/test/remote.test.ts"
+    ],
+    "must_fix": 2,
+    "est_hours": 5.25,
+    "lane": "A",
+    "risk": "high",
+    "why": "Money rounding: left cent (must-fix), budget round (must-fix) and review round. They share one rounding helper (billing money.ts and ui money.ts), which the desktop, the phone change card, approvals-web, state-api views and the critic session review all read. This bundle reaches further than any other and changes ADR 0008. It waits until no other money or UI-reader bundle is open."
+   },
+   {
+    "name": "L2-held-runs-and-timers-tests",
+    "items": [
+     "W8i-mb-holdthinui",
+     "W8i-rw-repeatcases",
+     "W8i-tc-watchheld",
+     "W8j-cro-timersheld",
+     "W8j-cro-docrerun"
+    ],
+    "files": [
+     "apps/ui/test/two-installs-feed-tail.test.ts",
+     "docs/maintainers/cloud-runner.md",
+     "docs/maintainers/model-watch.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/models/watch.ts",
+     "packages/runtime/src/session/triggers.ts",
+     "packages/runtime/test/model-watch.test.ts",
+     "packages/runtime/test/scheduler-queue.test.ts",
+     "services/cloud-runner/test/runner.integration.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.48,
+    "lane": "B",
+    "risk": "low",
+    "why": "Held-run and timer cases: thin held UI, repeat cases, watch held (a small behaviour change in models/watch.ts runOnce), timers held (the overnight cloud-runner case can no longer fail) and the docs rerun note. Mostly tests on model-watch, triggers and the cloud runner."
+   },
+   {
+    "name": "L3-real-daemon-gaps",
+    "items": [
+     "W8i-wnc-tests",
+     "W8h-ct8-tests",
+     "W8i-rv8-phoneclient"
+    ],
+    "files": [
+     "apps/ui/test/project-tabs.test.tsx",
+     "apps/ui/test/real-daemon-chat-truth.test.ts",
+     "apps/ui/test/real-daemon-start-check.test.ts",
+     "apps/ui/test/real-daemon-tasks.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/test/cred-world.ts",
+     "packages/runtime/test/credential-ask.test.ts",
+     "packages/runtime/test/remote-watcher.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.25,
+    "lane": "B",
+    "risk": "low",
+    "why": "Real-daemon cases left over from earlier waves (W8i-wnc, W8h-ct8, the phone client). Tests only. They share real-daemon test files with A1 and K7, so they come after both."
+   },
+   {
+    "name": "H3-gh-project-header-counts",
+    "items": [
+     "W8j-lce-mergecounts",
+     "W8j-rvpw-takeoutopens",
+     "W8j-lce-headerlimit",
+     "W8j-st-unreachcount"
+    ],
+    "files": [
+     "apps/ui/src/pages/project/SummaryTab.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/project-overview.test.tsx",
+     "apps/ui/test/real-daemon-github-limit.test.ts",
+     "apps/ui/test/real-daemon-github-waits.test.ts",
+     "apps/ui/test/real-daemon-merge.test.ts",
+     "apps/ui/test/start-truth-w8j.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/daemon/project-status.ts",
+     "packages/runtime/src/daemon/pull-requests.ts",
+     "packages/runtime/src/daemon/since-words.ts",
+     "packages/runtime/src/daemon/views.ts",
+     "packages/runtime/test/project-status.test.ts"
+    ],
+    "must_fix": 1,
+    "est_hours": 4.35,
+    "lane": "A",
+    "risk": "medium",
+    "why": "GitHub-limit rule, part 3 of 4: the project-status header counts. Merge counts (must-fix), take-out opens, header limit and unreachable count all write project-status.ts, since-words.ts or pull-requests.ts. These four share the header helper and run after H2."
+   },
+   {
+    "name": "I2-skill-events-and-critic",
+    "items": [
+     "W8j-skrun-warnstored",
+     "W8j-lce-critic-skillread",
+     "W8j-skfrv-nofolderline",
+     "W8j-lce-docdrift-words"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-sessions.test.ts",
+     "apps/ui/test/real-daemon-skills.test.ts",
+     "docs/decisions/0124-agents-use-skills.md",
+     "docs/maintainers/critic.md",
+     "docs/maintainers/extensions.md",
+     "docs/maintainers/runtime.md",
+     "packages/critic/src/critic.ts",
+     "packages/critic/test/docs-drift.test.ts",
+     "packages/critic/test/review-skills.test.ts",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/event-audience.ts",
+     "packages/runtime/src/daemon/event-lines.ts",
+     "packages/runtime/src/session/executor.ts",
+     "packages/runtime/src/session/runner.ts",
+     "packages/runtime/src/skills/copy-in.ts",
+     "packages/runtime/test/queue-docs-routes.test.ts",
+     "packages/runtime/test/skills-copy-in.test.ts",
+     "packages/runtime/test/skills-run.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.7,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Skill events and the critic: warning stored, critic skill read (needs an ADR 0124 amendment first), the no-folder line and the docs-drift words. These go through executor.ts, runner.ts, critic.ts and event-lines.ts."
+   },
+   {
+    "name": "L4a-test-isolation",
+    "items": [
+     "W8j-sgfu-deaddaemoniso",
+     "W8j-sgfu-plannedblind",
+     "W8j-sgfu-docfigures"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-core.test.ts",
+     "apps/ui/test/real-daemon-github-waits.test.ts",
+     "apps/ui/test/real-daemon-tasks.test.ts",
+     "apps/ui/test/two-installs-feed-tail.test.ts",
+     "docs/maintainers/testing.md"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.58,
+    "lane": "A",
+    "risk": "low",
+    "why": "Test isolation (dead daemon, planned-blind) and the doc figures note. Only tests and testing.md change."
+   },
+   {
+    "name": "F3-kept-work-words",
+    "items": [
+     "W8j-rvcr-readyopenpr",
+     "W8j-lce-stopkept-words"
+    ],
+    "files": [
+     "apps/ui/src/pages/SessionPage.tsx",
+     "apps/ui/src/shell/RunIndicator.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/real-daemon-quit.test.ts",
+     "apps/ui/test/real-daemon-sessions.test.ts",
+     "apps/ui/test/real-daemon-stop-window.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/daemon/project-status.ts",
+     "packages/runtime/src/daemon/task-display.ts",
+     "packages/runtime/src/session/result.ts",
+     "packages/runtime/src/session/review-pending.ts",
+     "packages/runtime/src/session/runner.ts",
+     "packages/runtime/test/project-status.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.5,
+    "lane": "B",
+    "risk": "low",
+    "why": "Kept-work words: 'Ready with its pull request open' and the stop-kept sentence. Both are in result.ts, project-status.ts and task-display.ts. It runs after H3, which changes the same project-status.ts."
+   },
+   {
+    "name": "I1-skills-read-wait",
+    "items": [
+     "W8j-sg-skillreadwait",
+     "W8j-stf-startgate",
+     "W8j-stf-readpromise"
+    ],
+    "files": [
+     "apps/ui/src/pages/SkillsGroup.tsx",
+     "apps/ui/src/store/context.tsx",
+     "apps/ui/test/extensions.test.tsx",
+     "apps/ui/test/real-daemon-skills.test.ts",
+     "docs/decisions/0124-agents-use-skills.md",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/extensions.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/event-lines.ts",
+     "packages/runtime/src/daemon/server.ts",
+     "packages/runtime/src/daemon/start-gate.ts",
+     "packages/runtime/src/skills/repo.ts",
+     "packages/runtime/src/skills/resolve.ts",
+     "packages/runtime/test/event-lines.test.ts",
+     "packages/runtime/test/skills-find-repo.test.ts",
+     "packages/runtime/test/skills-read-once.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.7,
+    "lane": "A",
+    "risk": "high",
+    "why": "Skills read wait and the start gate, plus the read promise. These are in skills/repo.ts, start-gate.ts, server.ts and SkillsGroup. Timing matters here: commit 581c5f7a already did the read-once part, and the short wait and the start gate are what remain."
+   },
+   {
+    "name": "K4-recall-days-and-titles",
+    "items": [
+     "W8j-lce-handoffday",
+     "W8j-lce-mergedatnow",
+     "W8j-lce-pre15merged",
+     "W8j-lce-planansweredday",
+     "W8j-lce-docrecallday",
+     "W8j-lce-emdash"
+    ],
+    "files": [
+     "docs/maintainers/data-model.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/conversation/project-facts.ts",
+     "packages/runtime/src/conversation/recall.ts",
+     "packages/runtime/src/daemon/decision-views.ts",
+     "packages/runtime/src/loop/merge.ts",
+     "packages/runtime/src/session/dependent-branches.ts",
+     "packages/runtime/test/chat-facts.test.ts",
+     "packages/runtime/test/chat-recall.test.ts",
+     "packages/runtime/test/decision-record-day.test.ts",
+     "packages/runtime/test/decisions.test.ts",
+     "packages/runtime/test/kept-there.test.ts",
+     "packages/runtime/test/merge-record.test.ts",
+     "packages/state/src/repos/merge-record.ts",
+     "packages/state/test/migrations.integration.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.47,
+    "lane": "B",
+    "risk": "low",
+    "why": "Recall days and titles: handoff day, merged-at now, pre-0015 merged, plan answered day, doc recall day and the em dash. One day-source rule across recall.ts, project-facts.ts and merge-record. Step F measures recall dates again (LC-C10), so this bundle stays in under the narrowing."
+   },
+   {
+    "name": "K6-settings-zone-and-dialog",
+    "items": [
+     "W8i-ma-zonesetting",
+     "W8j-pm5-staledialog"
+    ],
+    "files": [
+     "apps/ui/src/components/ChangeCardDialog.tsx",
+     "apps/ui/src/pages/SettingsFields.tsx",
+     "apps/ui/src/pages/SettingsPage.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/real-daemon-core.test.ts",
+     "apps/ui/test/settings-all.test.tsx",
+     "apps/ui/test/settings-basics.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/commands.md",
+     "docs/maintainers/runtime.md",
+     "docs/user-guide.md",
+     "packages/commands/src/commands/settings.ts",
+     "packages/commands/src/executor.ts",
+     "packages/commands/test/executor.test.ts",
+     "packages/runtime/src/setup/routes.ts",
+     "packages/runtime/test/voice-route.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.5,
+    "lane": "A",
+    "risk": "medium",
+    "why": "The time-zone setting and the stale change-card dialog, in the settings routes and commands. It is held until H2 merges: once a person can set the zone, limitzone is reachable, so the zone-aware clause must already be in."
+   },
+   {
+    "name": "J3-skill-source-words",
+    "items": [
+     "W8j-skfrv-clonecap",
+     "W8j-mgsf-srcgitcomment",
+     "W8j-skfrv-sourcelabel",
+     "W8j-skfrv-localpath",
+     "W8j-skfrv-skillbadge"
+    ],
+    "files": [
+     "apps/ui/src/pages/ExtensionsPage.tsx",
+     "apps/ui/src/pages/FindSkillsDialog.tsx",
+     "apps/ui/src/pages/SkillsGroup.tsx",
+     "apps/ui/test/extensions.test.tsx",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/capabilities.md",
+     "docs/maintainers/extensions.md",
+     "packages/capabilities/src/githost/git.ts",
+     "packages/runtime/src/skills/fetch.ts",
+     "packages/runtime/src/skills/find-words.ts",
+     "packages/runtime/src/skills/record.ts",
+     "packages/runtime/src/skills/source-git.ts",
+     "packages/runtime/test/skills-source-words.test.ts",
+     "packages/runtime/test/skills-sources.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.13,
+    "lane": "A",
+    "risk": "low",
+    "why": "Skill source words: clone cap, the source-git comment, source label, local path and skill badge. They are in find-words.ts, source-git.ts, SkillsGroup and ExtensionsPage. It runs after J1 and I1 on the same files."
+   },
+   {
+    "name": "G1-stop-twice-freeze-and-quit-waits",
+    "items": [
+     "W8j-stf-doublestop",
+     "W8j-stf-freezewindow",
+     "W8j-stf-ownpauselog",
+     "W8j-mgsk-mergehang",
+     "W8j-rvquit-mirrorcase",
+     "W8j-rvquit-winhook"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-quit.test.ts",
+     "apps/ui/test/real-daemon-stop-window.test.ts",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/pull-requests.ts",
+     "packages/runtime/src/daemon/server.ts",
+     "packages/runtime/src/daemon/views.ts",
+     "packages/runtime/src/enforcement/killswitch.ts",
+     "packages/runtime/src/session/runner.ts",
+     "packages/runtime/test/event-lines.test.ts",
+     "packages/runtime/test/killswitch.test.ts",
+     "packages/runtime/test/shutdown-route.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.9,
+    "lane": "B",
+    "risk": "high",
+    "why": "Stop twice, the freeze window, own pause log and merge hang, plus the Quit mirror case and the Windows hook. All are in killswitch.ts, runner.ts, pull-requests.ts and server.ts, and timing matters for each. The named cases run 5 times, and the bundle gets a Windows CI run."
+   },
+   {
+    "name": "L5a-bench-skills-walk-and-planner",
+    "items": [
+     "W8j-skfx-benchrefused",
+     "W8j-skdoc-benchlive",
+     "W8j-sc10-standingaps"
+    ],
+    "files": [
+     "docs/maintainers/testing.md",
+     "scripts/bench-scripts.test.ts",
+     "scripts/bench/README.md",
+     "scripts/bench/journeys/skills.cjs",
+     "testenv/src/bench/plans.ts",
+     "testenv/src/bench/role-player.ts",
+     "testenv/src/bench/task-check-play.ts",
+     "testenv/test/bench-role-player.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 6.15,
+    "lane": "A",
+    "risk": "low",
+    "why": "The bench skills walk, the live-bench doc step and the standing role-player gaps. The role-player is shared, so these stay together. Only scripts/bench and testenv change."
+   },
+   {
+    "name": "E2-phone-plan-card-fields",
+    "items": [
+     "W8j-skag-phoneplan",
+     "W8j-sknc-phoneplanold"
+    ],
+    "files": [
+     "apps/approvals-web/src/screens/Inbox.tsx",
+     "apps/approvals-web/test/inbox.test.tsx",
+     "apps/ui/src/mobile/screens/InboxScreen.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/mobile-inbox.test.tsx",
+     "docs/decisions/0124-agents-use-skills.md",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/state-service.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/daemon/plan-tasks.ts",
+     "packages/runtime/src/session/intake.ts",
+     "packages/runtime/test/plan-skills.test.ts",
+     "services/state-api/src/views.ts",
+     "services/state-api/test/routes.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.5,
+    "lane": "A",
+    "risk": "medium",
+    "why": "Phone plan card fields, for new cards and old ones. They go through plan-tasks.ts, intake.ts, InboxScreen, the approvals-web Inbox and state-api views. It runs after E1 and B1 on the same card files."
+   },
+   {
+    "name": "L4b-ci-time",
+    "items": [
+     "W8j-ci-depmergefile",
+     "W8j-ci-fixedwaits"
+    ],
+    "files": [
+     "apps/mobile/e2e/cdp.test.ts",
+     "apps/ui/test/real-daemon-core.test.ts",
+     "apps/ui/test/real-daemon-start-check.test.ts",
+     "docs/decisions/0111-the-merge-record-and-merge-commits-only.md",
+     "docs/maintainers/capabilities.md",
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/testing.md",
+     "packages/runtime/src/daemon/server.ts",
+     "packages/runtime/test/dependent-branches-merge.test.ts",
+     "packages/runtime/test/session-live-stream.test.ts",
+     "scripts/bench-scripts.test.ts",
+     "services/cloud-runner/test/email-watch.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.45,
+    "lane": "B",
+    "risk": "medium",
+    "why": "CI time: the dependent-merge file test and the fixed waits. Tests plus one hook in server.ts. Replacing fixed waits with waits on events can bring flakes back, so the changed cases run 5 times."
+   },
+   {
+    "name": "F1-interrupted-update",
+    "items": [
+     "W8j-fxpw-interruptlead",
+     "W8j-fxpw-interruptstale",
+     "W8j-rvpw-nullproject",
+     "W8j-rvquit-eventtext"
+    ],
+    "files": [
+     "apps/ui/test/real-daemon-quit.test.ts",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/event-lines.ts",
+     "packages/runtime/src/daemon/quit-ends.ts",
+     "packages/runtime/src/daemon/views.ts",
+     "packages/runtime/src/session/recovery-words.ts",
+     "packages/runtime/src/session/recovery.ts",
+     "packages/runtime/src/session/result.ts",
+     "packages/runtime/src/session/stop-words.ts",
+     "packages/runtime/test/event-lines.test.ts",
+     "packages/runtime/test/session-recovery.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.8,
+    "lane": "A",
+    "risk": "medium",
+    "why": "The interrupted Update: its lead, stale line, null project and event text. All are in recovery-words.ts, recovery.ts, event-lines.ts and result.ts. It must keep recognising the old lead in Updates already stored."
+   },
+   {
+    "name": "E3-phone-continue",
+    "items": [
+     "W8j-sknc-phonecontinue",
+     "W8j-sknc-foryes",
+     "W8j-sknc-fakeaction"
+    ],
+    "files": [
+     "apps/ui/src/mobile/screens/InboxScreen.tsx",
+     "apps/ui/src/mobile/screens/RemoteScreen.tsx",
+     "apps/ui/test/fake-state-service.ts",
+     "apps/ui/test/mobile-inbox.test.tsx",
+     "apps/ui/test/mobile-remote.test.tsx",
+     "apps/ui/test/real-daemon-sessions.test.ts",
+     "apps/ui/test/state-client.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "docs/maintainers/state-service.md",
+     "packages/runtime/src/remote/watcher.ts",
+     "services/state-api/src/routes/remote.ts",
+     "services/state-api/src/views.ts",
+     "services/state-api/test/remote.test.ts",
+     "services/state-api/test/routes.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.35,
+    "lane": "B",
+    "risk": "medium",
+    "why": "Phone Continue and 'for yes'. They go through the state-api remote route, RemoteScreen, InboxScreen and the remote watcher. fakeaction keeps the fake state service in step."
+   },
+   {
+    "name": "J2-skill-left-out-files",
+    "items": [
+     "W8j-wf-stagefolder",
+     "W8j-wf-lfs",
+     "W8j-wf-symlink",
+     "W8j-wf-diskholds",
+     "W8j-skfind-winheldfile"
+    ],
+    "files": [
+     "apps/ui/src/pages/FindSkillsDialog.tsx",
+     "apps/ui/src/pages/SkillsGroup.tsx",
+     "apps/ui/test/extensions.test.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "docs/decisions/0124-agents-use-skills.md",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/extensions.md",
+     "docs/user-guide.md",
+     "packages/runtime/src/skills/fetch.ts",
+     "packages/runtime/src/skills/find-words.ts",
+     "packages/runtime/src/skills/routes.ts",
+     "packages/runtime/src/skills/search-index.ts",
+     "packages/runtime/src/skills/skill.ts",
+     "packages/runtime/src/skills/source-git.ts",
+     "packages/runtime/test/skills-sources.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.8,
+    "lane": "A",
+    "risk": "low",
+    "why": "Skill files that are left out: stage folder, LFS, symlink, disk holds and the Windows held file. All use one left-out path in the source reader (fetch.ts, source-git.ts, skill.ts). It runs after J1 and J3 on the same files."
+   },
+   {
+    "name": "L5b-bench-scripts",
+    "items": [
+     "W8j-skrv3-benchrestart",
+     "W8j-skfind-benchfeed",
+     "W8j-sc10-sessionengine",
+     "W8j-skag-benchpush"
+    ],
+    "files": [
+     "docs/maintainers/testing.md",
+     "scripts/bench-scripts.test.ts",
+     "scripts/bench/README.md",
+     "scripts/bench/journeys/session-engine.cjs",
+     "scripts/bench/lib.mjs",
+     "scripts/bench/start.mjs",
+     "testenv/src/githost/cgi.ts",
+     "testenv/src/githost/fake-git-host.ts",
+     "testenv/test/githost.test.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.35,
+    "lane": "B",
+    "risk": "low",
+    "why": "Bench scripts: restart, feed, session engine and push. Only scripts/bench and the fake git host change."
+   },
+   {
+    "name": "K3-answer-syncs",
+    "items": [
+     "W8j-fxcr-othersyncs",
+     "W8j-fxpw-answersmarker",
+     "W8j-fxpw-sdkecho"
+    ],
+    "files": [
+     "docs/maintainers/data-model.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/compose.ts",
+     "packages/runtime/src/loop/repo-create.ts",
+     "packages/runtime/src/session/person-questions.ts",
+     "packages/runtime/src/session/pr-answers.ts",
+     "packages/runtime/src/session/task-proposal.ts",
+     "packages/runtime/test/continuity-cancel.test.ts",
+     "packages/runtime/test/person-questions-daemon.test.ts",
+     "packages/runtime/test/pr-answers-page.test.ts",
+     "packages/runtime/test/sdk-driver.test.ts",
+     "packages/state/src/docs.ts",
+     "packages/state/src/repos/human-request.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.8,
+    "lane": "A",
+    "risk": "medium",
+    "why": "Answer syncs: other syncs, the answers marker and the SDK echo case. They are in pr-answers.ts, person-questions.ts and state docs.ts. It must keep reading the old marker in repos that already have one."
+   },
+   {
+    "name": "K8-overview-one-word",
+    "items": [
+     "W8j-lce-captask-answer",
+     "W8j-lce-folder-id",
+     "W8j-lce-plan-answer"
+    ],
+    "files": [
+     "apps/ui/src/components/FolderPath.tsx",
+     "apps/ui/src/lib/task-actions.ts",
+     "apps/ui/src/pages/HomePage.tsx",
+     "apps/ui/src/pages/project/IntakeBanner.tsx",
+     "apps/ui/src/pages/project/SummaryTab.tsx",
+     "apps/ui/test/fake-daemon.ts",
+     "apps/ui/test/project-overview.test.tsx",
+     "apps/ui/test/real-daemon-budgets.test.ts",
+     "apps/ui/test/real-daemon-core.test.ts",
+     "apps/ui/test/real-daemon-tasks.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/runtime.md",
+     "packages/runtime/src/daemon/api-types.ts",
+     "packages/runtime/src/daemon/held-words.ts",
+     "packages/runtime/src/daemon/task-words.ts",
+     "packages/runtime/src/session/intake.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 4.35,
+    "lane": "A",
+    "risk": "low",
+    "why": "One-word answers on the Overview (cap task, plan) and the folder id display. Whether new folders get readable names is an owner question, so only the display is built, and the options go to the U-entry."
+   },
+   {
+    "name": "LZ-update-log-docs-and-tooling",
+    "items": [
+     "W8j-skdoc-ulogids",
+     "W8i-mb-e2eguard",
+     "W8i-rt-uitsc",
+     "W8j-fxpw-gatesdoc",
+     "W8j-fxpw-cdpconfirm"
+    ],
+    "files": [
+     "apps/mobile/e2e/cdp.test.ts",
+     "apps/ui/package.json",
+     "apps/ui/test/real-daemon-skills.test.ts",
+     "docs/maintainers/apps.md",
+     "docs/maintainers/testing.md",
+     "docs/status/UPDATE-LOG.md",
+     "docs/status/gates.md",
+     "packages/runtime/test/skills-sources.test.ts",
+     "scripts/bench/journeys/skills.cjs",
+     "tests/e2e/src/gate5-daemon.ts"
+    ],
+    "must_fix": 0,
+    "est_hours": 5.73,
+    "lane": "B",
+    "risk": "low",
+    "why": "UPDATE-LOG ids, the e2e guard, the UI tsc step (apps/ui/tsconfig already includes test, so this is a script change only), the gates doc and the CDP confirm case. It rewrites UPDATE-LOG ids and test names, so it merges last, after every other U-entry is in."
+   }
+  ],
+  "hotspots": [
+   {
+    "file": "docs/maintainers/runtime.md",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "H1-gh-limit-keeps-paid-work",
+     "I3-secrets-and-injection",
+     "H2-gh-limit-words-helper",
+     "A2-money-month-cap-and-pause-quote",
+     "D1-plan-parse-and-split",
+     "E1-web-and-phone-card-words",
+     "F2-chat-pause-last-seen",
+     "A1-money-start-check-chf",
+     "D2-plan-skills-words",
+     "H4-gh-status-board-and-feed",
+     "K7-run-known-and-start",
+     "J4-docs-copy-on-windows",
+     "B1-money-rounding",
+     "L2-held-runs-and-timers-tests",
+     "L3-real-daemon-gaps",
+     "H3-gh-project-header-counts",
+     "I2-skill-events-and-critic",
+     "F3-kept-work-words",
+     "I1-skills-read-wait",
+     "K4-recall-days-and-titles",
+     "K6-settings-zone-and-dialog",
+     "G1-stop-twice-freeze-and-quit-waits",
+     "E2-phone-plan-card-fields",
+     "L4b-ci-time",
+     "F1-interrupted-update",
+     "E3-phone-continue",
+     "K3-answer-syncs",
+     "K8-overview-one-word"
+    ],
+    "how_handled": "29 bundles touch this file, so keeping it out of concurrent bundles would make the whole plan serial. Instead it is edited only inside the one-at-a-time slot: the fixer drafts the subsection on the branch, and the edit is applied after rebasing onto the head, in its own subsection. The docs check then runs in that same post-rebase validation. Two bundles never edit it at the same time."
+   },
+   {
+    "file": "docs/maintainers/apps.md",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "L0-fake-stand-in-flakes-and-drift",
+     "H2-gh-limit-words-helper",
+     "A2-money-month-cap-and-pause-quote",
+     "D1-plan-parse-and-split",
+     "E1-web-and-phone-card-words",
+     "A1-money-start-check-chf",
+     "D2-plan-skills-words",
+     "K7-run-known-and-start",
+     "B1-money-rounding",
+     "L3-real-daemon-gaps",
+     "H3-gh-project-header-counts",
+     "F3-kept-work-words",
+     "I1-skills-read-wait",
+     "K6-settings-zone-and-dialog",
+     "J3-skill-source-words",
+     "E2-phone-plan-card-fields",
+     "E3-phone-continue",
+     "J2-skill-left-out-files",
+     "K8-overview-one-word",
+     "LZ-update-log-docs-and-tooling"
+    ],
+    "how_handled": "Handled like runtime.md (21 bundles). The edit is applied only in the slot after rebasing, one subsection per bundle, and the docs check runs in that validation."
+   },
+   {
+    "file": "docs/status/UPDATE-LOG.md",
+    "bundles": [
+     "every person-facing bundle",
+     "LZ-update-log-docs-and-tooling"
+    ],
+    "how_handled": "Each bundle's U-entry is written in the slot after rebasing, and its U-number is assigned at merge, so numbers never collide. LZ changes the ids themselves and merges last."
+   },
+   {
+    "file": "docs/user-guide.md",
+    "bundles": [
+     "H2-gh-limit-words-helper",
+     "E1-web-and-phone-card-words",
+     "D2-plan-skills-words",
+     "K7-run-known-and-start",
+     "K6-settings-zone-and-dialog",
+     "J2-skill-left-out-files"
+    ],
+    "how_handled": "The same rule: edited in the slot after rebasing, in separate paragraphs. In the simulated schedule only one pair of these bundles is ever open at the same time."
+   },
+   {
+    "file": "docs/maintainers/testing.md",
+    "bundles": [
+     "I3-secrets-and-injection",
+     "L5c-two-people-journey",
+     "F2-chat-pause-last-seen",
+     "L4a-test-isolation",
+     "L5a-bench-skills-walk-and-planner",
+     "L4b-ci-time",
+     "L5b-bench-scripts",
+     "LZ-update-log-docs-and-tooling"
+    ],
+    "how_handled": "Edited in the slot after rebasing. The bench bundles L5a, L4b and L5b also share scripts/bench-scripts.test.ts, so the scheduler never has them open together."
+   },
+   {
+    "file": "apps/ui/test/fake-daemon.ts",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "L0-fake-stand-in-flakes-and-drift",
+     "D1-plan-parse-and-split",
+     "K7-run-known-and-start",
+     "B1-money-rounding",
+     "H3-gh-project-header-counts",
+     "F3-kept-work-words",
+     "K6-settings-zone-and-dialog",
+     "E2-phone-plan-card-fields",
+     "J2-skill-left-out-files",
+     "K8-overview-one-word"
+    ],
+    "how_handled": "Never open in two bundles at once, in either lane. The scheduler starts a bundle only when no open bundle touches the file, and each owner starts from a head that already holds the previous owner's merge. L0 (the flakes and drift fixes) is the 2nd owner. The route change and the fake change go in the same commit, with a case for both the fake and the real daemon. Word changes in imported modules reach the fake without editing it."
+   },
+   {
+    "file": "packages/runtime/src/daemon/compose.ts",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "A2-money-month-cap-and-pause-quote",
+     "A1-money-start-check-chf",
+     "H4-gh-status-board-and-feed",
+     "L2-held-runs-and-timers-tests",
+     "I2-skill-events-and-critic",
+     "I1-skills-read-wait",
+     "G1-stop-twice-freeze-and-quit-waits",
+     "E2-phone-plan-card-fields",
+     "K3-answer-syncs"
+    ],
+    "how_handled": "Never open in two bundles at once (scheduler rule). The 10 owners follow one another in merge order, and each rebases onto the merged head before its check."
+   },
+   {
+    "file": "packages/runtime/src/daemon/api-types.ts",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "A2-money-month-cap-and-pause-quote",
+     "D2-plan-skills-words",
+     "B1-money-rounding",
+     "H3-gh-project-header-counts",
+     "F3-kept-work-words",
+     "K8-overview-one-word"
+    ],
+    "how_handled": "Never open in two bundles at once. Each type change goes in the same commit as its fake-daemon change and its real-daemon case."
+   },
+   {
+    "file": "packages/runtime/src/daemon/server.ts",
+    "bundles": [
+     "H4-gh-status-board-and-feed",
+     "B1-money-rounding",
+     "I1-skills-read-wait",
+     "G1-stop-twice-freeze-and-quit-waits",
+     "L4b-ci-time"
+    ],
+    "how_handled": "Never open in two bundles at once. A route change needs a real-daemon-<topic> case in the same bundle."
+   },
+   {
+    "file": "packages/runtime/src/daemon/views.ts",
+    "bundles": [
+     "A1-money-start-check-chf",
+     "B1-money-rounding",
+     "H3-gh-project-header-counts",
+     "G1-stop-twice-freeze-and-quit-waits",
+     "F1-interrupted-update"
+    ],
+    "how_handled": "Never open in two bundles at once. B1 comes after A1, so the rounding change sees the CHF start-check readers that A1 fixed."
+   },
+   {
+    "file": "packages/runtime/src/session/runner.ts",
+    "bundles": [
+     "H1-gh-limit-keeps-paid-work",
+     "H2-gh-limit-words-helper",
+     "I2-skill-events-and-critic",
+     "F3-kept-work-words",
+     "G1-stop-twice-freeze-and-quit-waits"
+    ],
+    "how_handled": "Never open in two bundles at once. H1 and then H2 come first, because the GitHub-limit outcome must be settled before the stop, kept-work and skill-event changes build on it."
+   },
+   {
+    "file": "packages/runtime/src/session/executor.ts",
+    "bundles": [
+     "H1-gh-limit-keeps-paid-work",
+     "A1-money-start-check-chf",
+     "J4-docs-copy-on-windows",
+     "I2-skill-events-and-critic"
+    ],
+    "how_handled": "Never open in two bundles at once; they follow in merge order."
+   },
+   {
+    "file": "packages/runtime/src/session/github-wait.ts + packages/runtime/src/github-limit-words.ts + packages/runtime/src/daemon/run-indicator.ts",
+    "bundles": [
+     "H2-gh-limit-words-helper"
+    ],
+    "how_handled": "This is the shared GitHub-limit helper, so one bundle (H2) owns it and nothing else touches it. Readers elsewhere are fixed in order after it: github.ts goes H1 then H2, pull-requests.ts goes H2, H3, G1, and status-board.ts goes H2 then H4. A dependency rule enforces H1, then H2, then H3 and H4, so the family never overlaps. Each later bundle's check searches again for every reader of the clause and of PR_WAITS_REASON."
+   },
+   {
+    "file": "services/state-api/src/views.ts + apps/approvals-web/src/screens/Inbox.tsx + docs/maintainers/state-service.md",
+    "bundles": [
+     "E1-web-and-phone-card-words",
+     "B1-money-rounding",
+     "E2-phone-plan-card-fields",
+     "E3-phone-continue"
+    ],
+    "how_handled": "Never open in two bundles at once, and state-service.md counts as a fixed maintainer doc. Each bundle runs the state-api and approvals-web suites."
+   },
+   {
+    "file": "packages/runtime/src/skills/source-git.ts + fetch.ts + apps/ui/src/pages/FindSkillsDialog.tsx",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "J3-skill-source-words",
+     "J2-skill-left-out-files"
+    ],
+    "how_handled": "Run strictly in the order J1, J3, J2, never open together. J1 merges first because it carries 4 must-fix items."
+   },
+   {
+    "file": "docs/decisions/0124-agents-use-skills.md",
+    "bundles": [
+     "D2-plan-skills-words",
+     "I2-skill-events-and-critic",
+     "I1-skills-read-wait",
+     "E2-phone-plan-card-fields",
+     "J2-skill-left-out-files"
+    ],
+    "how_handled": "Never open in two bundles at once. I2 writes the critic-skillread amendment after the owner decides, and J2 adds the LFS note in the amendment section."
+   },
+   {
+    "file": "docs/maintainers/extensions.md",
+    "bundles": [
+     "J1-skill-updates-and-token-hosts",
+     "D1-plan-parse-and-split",
+     "D2-plan-skills-words",
+     "J4-docs-copy-on-windows",
+     "I2-skill-events-and-critic",
+     "I1-skills-read-wait",
+     "J3-skill-source-words",
+     "J2-skill-left-out-files"
+    ],
+    "how_handled": "A fixed maintainer doc: never open in two bundles at once, by the scheduler rule."
+   },
+   {
+    "file": "docs/maintainers/capabilities.md",
+    "bundles": [
+     "H1-gh-limit-keeps-paid-work",
+     "H2-gh-limit-words-helper",
+     "J4-docs-copy-on-windows",
+     "J3-skill-source-words",
+     "L4b-ci-time"
+    ],
+    "how_handled": "A fixed maintainer doc: never open in two bundles at once."
+   },
+   {
+    "file": "apps/ui/test/real-daemon-tasks.test.ts / real-daemon-core.test.ts / real-daemon-start-check.test.ts",
+    "bundles": [
+     "L0-fake-stand-in-flakes-and-drift",
+     "D1-plan-parse-and-split",
+     "A1-money-start-check-chf",
+     "K7-run-known-and-start",
+     "L3-real-daemon-gaps",
+     "L4a-test-isolation",
+     "K6-settings-zone-and-dialog",
+     "L4b-ci-time",
+     "K8-overview-one-word"
+    ],
+    "how_handled": "Never open in two bundles at once. New cases go in separate describe blocks so rebases stay trivial, and L4a's isolation fix comes after the bundles that add cases."
+   },
+   {
+    "file": "apps/ui/test/real-daemon-sessions.test.ts / real-daemon-skills.test.ts / real-daemon-github-limit.test.ts",
+    "bundles": [
+     "F2-chat-pause-last-seen",
+     "B1-money-rounding",
+     "I2-skill-events-and-critic",
+     "F3-kept-work-words",
+     "E3-phone-continue",
+     "J1-skill-updates-and-token-hosts",
+     "I1-skills-read-wait",
+     "LZ-update-log-docs-and-tooling",
+     "H1-gh-limit-keeps-paid-work",
+     "H2-gh-limit-words-helper",
+     "H3-gh-project-header-counts"
+    ],
+    "how_handled": "Never open in two bundles at once. Each file's owners follow one another in merge order."
+   },
+   {
+    "file": "packages/state/src/migrations/0016-*.ts + packages/state/test/migrations.integration.test.ts",
+    "bundles": [
+     "F2-chat-pause-last-seen",
+     "K4-recall-days-and-titles"
+    ],
+    "how_handled": "0016 is the only migration in the plan and F2 owns it. K4 touches the migration test only after F2 has merged. The old-store upgrade check runs in F2's validation."
+   },
+   {
+    "file": "docs/maintainers/billing.md + docs/decisions/0008-money.md + packages/billing",
+    "bundles": [
+     "A2-money-month-cap-and-pause-quote",
+     "B1-money-rounding"
+    ],
+    "how_handled": "A2 (caps) merges before B1 (rounding), and they are never open together. B1's slot also runs the old-store money check at 0.80, 1.25 and 0.70."
+   },
+   {
+    "file": "packages/runtime/src/daemon/event-lines.ts + packages/runtime/src/session/result.ts",
+    "bundles": [
+     "I2-skill-events-and-critic",
+     "I1-skills-read-wait",
+     "F3-kept-work-words",
+     "F1-interrupted-update"
+    ],
+    "how_handled": "Never open in two bundles at once. F1 comes last, so its handling of the old Update lead sits on top of the final event-line and result wording."
+   }
+  ],
+  "lanes": [
+   {
+    "lane": "A",
+    "bundles_in_order": [
+     "J1-skill-updates-and-token-hosts",
+     "L0-fake-stand-in-flakes-and-drift",
+     "A2-money-month-cap-and-pause-quote",
+     "L5c-two-people-journey",
+     "F2-chat-pause-last-seen",
+     "D2-plan-skills-words",
+     "K7-run-known-and-start",
+     "B1-money-rounding",
+     "H3-gh-project-header-counts",
+     "L4a-test-isolation",
+     "I1-skills-read-wait",
+     "K6-settings-zone-and-dialog",
+     "J3-skill-source-words",
+     "L5a-bench-skills-walk-and-planner",
+     "E2-phone-plan-card-fields",
+     "F1-interrupted-update",
+     "J2-skill-left-out-files",
+     "K3-answer-syncs",
+     "K8-overview-one-word"
+    ],
+    "est_hours": 83.1
+   },
+   {
+    "lane": "B",
+    "bundles_in_order": [
+     "H1-gh-limit-keeps-paid-work",
+     "I3-secrets-and-injection",
+     "H2-gh-limit-words-helper",
+     "D1-plan-parse-and-split",
+     "E1-web-and-phone-card-words",
+     "A1-money-start-check-chf",
+     "H4-gh-status-board-and-feed",
+     "J4-docs-copy-on-windows",
+     "L2-held-runs-and-timers-tests",
+     "L3-real-daemon-gaps",
+     "I2-skill-events-and-critic",
+     "F3-kept-work-words",
+     "K4-recall-days-and-titles",
+     "G1-stop-twice-freeze-and-quit-waits",
+     "L4b-ci-time",
+     "E3-phone-continue",
+     "L5b-bench-scripts",
+     "LZ-update-log-docs-and-tooling"
+    ],
+    "est_hours": 85.1
+   }
+  ],
+  "merge_order": [
+   "J1-skill-updates-and-token-hosts",
+   "H1-gh-limit-keeps-paid-work",
+   "I3-secrets-and-injection",
+   "L0-fake-stand-in-flakes-and-drift",
+   "H2-gh-limit-words-helper",
+   "A2-money-month-cap-and-pause-quote",
+   "D1-plan-parse-and-split",
+   "L5c-two-people-journey",
+   "E1-web-and-phone-card-words",
+   "F2-chat-pause-last-seen",
+   "A1-money-start-check-chf",
+   "D2-plan-skills-words",
+   "H4-gh-status-board-and-feed",
+   "K7-run-known-and-start",
+   "J4-docs-copy-on-windows",
+   "B1-money-rounding",
+   "L2-held-runs-and-timers-tests",
+   "L3-real-daemon-gaps",
+   "H3-gh-project-header-counts",
+   "I2-skill-events-and-critic",
+   "L4a-test-isolation",
+   "F3-kept-work-words",
+   "I1-skills-read-wait",
+   "K4-recall-days-and-titles",
+   "K6-settings-zone-and-dialog",
+   "J3-skill-source-words",
+   "G1-stop-twice-freeze-and-quit-waits",
+   "L5a-bench-skills-walk-and-planner",
+   "E2-phone-plan-card-fields",
+   "L4b-ci-time",
+   "F1-interrupted-update",
+   "E3-phone-continue",
+   "J2-skill-left-out-files",
+   "L5b-bench-scripts",
+   "K3-answer-syncs",
+   "K8-overview-one-word",
+   "LZ-update-log-docs-and-tooling"
+  ],
+  "already_fixed": [
+   "W8j-sknc-macosuentry (must-fix): scripts/desktop-workflow.test.ts:165-212 already guards against desktop-macos-latest, and no U-entry names it",
+   "W8j-sg-emptyrestart: packages/runtime/src/skills/repo.ts:165-175 readNow falls back to the last kept list (.last.json) after a restart",
+   "W8j-fxpw-blockinglabel: apps/ui/src/mobile/MobileApp.tsx:250 aria-label already reads '${n} need(s) you'",
+   "W8j-sknc-summaryrate: packages/runtime/src/daemon/session-list.ts:623-641 rebuilds the cost sentence from the stored spentChfMicro, not today's rate"
+  ],
+  "estimate": {
+   "one_at_a_time_hours": 206,
+   "two_lanes_hours": 85,
+   "narrowed_two_lanes_hours": 70,
+   "assumptions": "Fix time per item: S 0.5 h, M 1 h, L 2 h, docs-only S 0.25 h. Overrides from the readers' notes: depmergefile 2, approvalsplan 1.75, webplancost 0.75, skillreadwait 2.5, wincopy 2.5, twopeople 2, ulogids 2.5, promptbackstop 1.25, unreachcount 0.5. A bundle of 2 items gets a 0.95 discount, 3-5 items 0.9, 6 or more 0.85. A failing-first test at the person's boundary and the maintainer doc are part of fix time. Each bundle then holds one exclusive slot of 1.65 h: the independent check first (0.75 h), then one full validation (0.9 h, the 45-60 minute run) on the branch rebased onto the head, which also serves as the merge validation, then a fast-forward merge. Extra slot time: twopeople +1.5 h of bench runs, pillflake +0.5 h, ulogids +0.25 h. Contingency: a 35% chance per bundle of a fix-up, which adds 0.35 h of fix and 0.175 h of re-check. One at a time: 187 h without contingency, 206 h with it. Two lanes means two fixers and one shared slot, simulated event by event: 85 h with contingency, lane A finishing at 83 h and lane B at 85 h. The lanes' est_hours are those finish times; the bundle est_hours exclude contingency. All 25 open must-fix items have merged by about 46 h. The 26th must-fix item, macosuentry, is already fixed. Hard rule applied: a bundle starts only when no open bundle in either lane shares a source file, test file, migration, fake-daemon.ts or a fixed maintainer doc. A fixer may start its next bundle while the previous one waits for the slot only if the two share no file. Allowing stacked bundles that share files would give about 75 h, but it breaks the rule. Dependencies enforced: H1, then H2, then H3 and H4; K6 after H2; LZ last. runtime.md, apps.md, testing.md, user-guide.md, UPDATE-LOG.md and requirements.md are edited only inside the one-at-a-time slot after rebasing; holding them out of concurrent bundles instead would make the plan fully serial. The slot is the bottleneck (about 70 of the 85 h), so a third lane would not help. Fewer, larger bundles are what cut the time. Narrowed plan: 40 items move to after the hand-over. L3, L4b, L5a and L5b disappear. docrerun and docfigures join LZ, symlink and lfs join J3, and D2, J3 and K8 (words) share one combined check. That leaves 30 bundles and 105 items: about 70 h on two lanes (69-75 h across search runs; must-fix done by about 38-45 h), or 157 h one at a time. Risk to the estimate: in earlier areas most reviews needed a fix-up. If the per-bundle fix-up chance is nearer 0.7 than 0.35, add about 8-10 h to the two-lane figure."
+  },
+  "narrowed_moves": [
+   "W8h-ct8-tests",
+   "W8i-wnc-tests",
+   "W8i-rv8-phoneclient",
+   "W8i-fd-fakearchived",
+   "W8i-fd-left36twin",
+   "W8j-chf-fakeoldstore",
+   "W8i-mb-holdthinui",
+   "W8i-rw-repeatcases",
+   "W8i-tc-watchheld",
+   "W8j-cro-timersheld",
+   "W8j-fxfu-fakemerge",
+   "W8j-fxpw-sdkecho",
+   "W8j-fxpw-cdpconfirm",
+   "W8i-mb-e2eguard",
+   "W8i-rt-uitsc",
+   "W8j-rvquit-mirrorcase",
+   "W8j-rvquit-winhook",
+   "W8j-ci-depmergefile",
+   "W8j-ci-fixedwaits",
+   "W8j-sgfu-deaddaemoniso",
+   "W8j-sgfu-plannedblind",
+   "W8j-sc10-sessionengine",
+   "W8j-sc10-standingaps",
+   "W8j-skag-benchpush",
+   "W8j-skdoc-benchlive",
+   "W8j-skfind-benchfeed",
+   "W8j-skfx-benchrefused",
+   "W8j-skrv3-benchrestart",
+   "W8j-skrv3-schemastrip",
+   "W8j-skagfu-fencereason",
+   "W8j-skchk-reportdir",
+   "W8j-skfind-winheldfile",
+   "W8j-wf-diskholds",
+   "W8j-wf-stagefolder",
+   "W8j-skfrv-clonecap",
+   "W8j-skfrv-ghesource",
+   "W8j-skfrv-nofolderline",
+   "W8j-skag-editspecialist",
+   "W8j-stf-readpromise",
+   "W8j-sg-docsgitcalls"
+  ],
+  "downstream_risks": [
+   {
+    "risk": "The rounding change in B1 reaches every money reader: desktop task drawer, phone change card, approvals-web, state-api views and the critic review cost. One reader left on the old rounding shows a figure that disagrees with another screen.",
+    "likelihood": "medium",
+    "guard": "B1 runs only while no other money or UI-reader bundle is open. Its check sets one stored amount and reads it on every reader, at rates 0.80, 1.25 and 0.70, and the old-store money check runs in its slot. ADR 0008 is updated in the same bundle."
+   },
+   {
+    "risk": "The GitHub-limit rule is split into four bundles (H1 keep path, H2 helper and clause sweep, H3 header counts, H4 status board). A reader fixed in one bundle can disagree with one fixed in another, as in live-early, which needed five fix-ups on this rule.",
+    "likelihood": "medium",
+    "guard": "The split follows the helpers: H2 owns github-limit-words.ts, github-wait.ts and run-indicator.ts, and limitzone sweeps every clause reader. The order H1, then H2, then H3 and H4 is enforced, so they never overlap. Each later check searches again for every reader of the clause and of PR_WAITS_REASON, and the real-daemon-github-limit case is extended in each bundle."
+   },
+   {
+    "risk": "Once K6 adds the time-zone setting, the wrong-zone limit clause (limitzone) becomes easy for a person to meet.",
+    "likelihood": "medium",
+    "guard": "limitzone stays in, even under the narrowing. K6 cannot start until H2 has merged, and K6's check sets a non-default zone and reads the limit clause on the Overview and the Start dialog."
+   },
+   {
+    "risk": "fake-daemon.ts drifts from the real daemon while 11 bundles change it in turn, so UI tests pass against a fake that no longer matches the daemon.",
+    "likelihood": "medium",
+    "guard": "Only one open bundle may own the file at a time. The route change and the fake change go in the same commit, with a case for both the fake and the real daemon. L0 (drift and flakes) merges 4th."
+   },
+   {
+    "risk": "Soft shared docs (runtime.md, apps.md, user-guide, UPDATE-LOG) hit rebase conflicts or lose another bundle's paragraph.",
+    "likelihood": "high",
+    "guard": "Low impact. The doc text is drafted on the branch and applied only in the exclusive slot after rebasing, one subsection per bundle. U-numbers are assigned at merge, and the docs check runs in that validation."
+   },
+   {
+    "risk": "interruptlead changes the lead text, so Updates already stored with the old lead are no longer recognised as interrupted (the check uses startsWith on the lead).",
+    "likelihood": "medium",
+    "guard": "The code keeps recognising the old prefix, and a case reads a store row written by the current build."
+   },
+   {
+    "risk": "answersmarker stops recognising the old marker, so a person's repo gets the answers section twice.",
+    "likelihood": "medium",
+    "guard": "The code reads both markers and writes only the new one. A case runs on a repo that already has the old marker."
+   },
+   {
+    "risk": "Migration 0016 (lastseen) fails, or is slow, on an existing store.",
+    "likelihood": "low",
+    "guard": "It is the only migration in the plan. It is tested on SQLite and Postgres and checked by upgrading an old store in F2's slot. K4 touches the migration test only after F2."
+   },
+   {
+    "risk": "Bundles where timing matters (G1 stop and freeze, I1 start gate, L4b removing fixed waits) bring in new flakes that every later validation then meets.",
+    "likelihood": "medium",
+    "guard": "Their named real-daemon cases run 5 times before merge, as for sk-stopfix, and G1, J4 and L4b get a Windows CI run. A new flake stops the lane rather than being retried away."
+   },
+   {
+    "risk": "The narrowing defers something a person does meet: winhook leaves the Quit cases unproven on Windows, winheldfile leaves the held-file retry unproven, timersheld leaves a test that cannot fail, and docsgitcalls leaves Windows CI slow.",
+    "likelihood": "low",
+    "guard": "Each moved item stays open under its id in BLOCKERS or the backlog. The Windows CI run at hand-over includes the Quit cases. Wording and docs items are never moved."
+   },
+   {
+    "risk": "Fix-ups are more frequent than the 35% allowed for, which delays the hand-over.",
+    "likelihood": "medium",
+    "guard": "The check runs before the validation, so a fix-up costs one re-check, not a second validation. A fixer starts its next bundle early only when the two share no file. At a 70% fix-up rate, expect about 8-10 h more."
+   },
+   {
+    "risk": "Owner questions block a bundle: readable names for new folders (folder-id), the ADR 0124 amendment for critic-skillread, the LFS wording.",
+    "likelihood": "medium",
+    "guard": "Build only what is already decided (the folder display) and put the options in the U-entry. If an answer is late, the lane moves on to its next bundle and the blocked one goes back in the queue."
+   },
+   {
+    "risk": "Bundles near 6 h (E1, G1, L5a, LZ, A2, I1, I2) are too large for one independent check to catch everything.",
+    "likelihood": "medium",
+    "guard": "Split their check by sub-rule, and walk the person's boundary for each sub-rule."
+   },
+   {
+    "risk": "LZ rewrites UPDATE-LOG ids and test names, which would break any bundle merging after it.",
+    "likelihood": "low",
+    "guard": "LZ is forced to merge last (the scheduler enforces it), and it runs the docs check over the whole log."
+   }
+  ]
+ },
+ "critic": {
+  "verdict": "needs-changes",
+  "problems": [
+   {
+    "what": "The plan covers 149 items, but Step 5 has 156 items with 29 must-fix. Seven later items are missing, three of them never-cut: W8j-lce-sweepreaders, W8j-lce-unnamedgone and W8j-lce-storedresult (never cut, place after-nc), plus W8j-lce-gistmixed, W8j-lce-oncebeside, W8j-lce-fakegone and W8j-lce-theretests (tail). Any must-fix count, total time or 'done' claim made from the 149 is too low.",
+    "evidence": "/tmp/frbench/fixup4-items.cjs lists the 7 items with evidence runW8-SK-fixup4-live-early.json. sweepreaders, unnamedgone and storedresult carry never_cut: true. /tmp/frbench/sk-carried-rest-fixnote.md and the status notes count Step 5 as 156 items. /tmp/frbench/step5-items.json holds only 149, with ids 1-26 never-cut.",
+    "fix": "Load the 7 items from fixup4-items.cjs into the item set and place them as in the next problem. Restate the totals as 156 items and 29 must-fix."
+   },
+   {
+    "what": "The kept-work-gone rule is split across bundles that pull in opposite directions. A1 has W8j-sknc-warningwrites, which is about which paths may write the 'kept work gone' reason. The missing W8j-lce-sweepreaders says forgetGoneKeptWork must also run on GET /projects/:id/sessions, GET /sessions/:id and GET /projects/:id. H2 has W8j-lce-keptgone. unnamedgone, storedresult and fakegone (all missing) belong to the same rule. This breaks fix-note rule 1: fix the whole rule on every path.",
+    "evidence": "packages/runtime/src/session/review-pending.ts:171: forgetGoneKeptWork writes through store.task.updateWhere({reason: PR_KEPT_GONE_REASON}). Callers: compose.ts:4905/4932 (startCheckNow), 7242, 8019; server.ts:1616/1653. run-indicator.ts:107/123 has keptWorkGoneNow. apps/ui/test/fake-daemon.ts has no keptWorkGoneNow step (fakegone). If A1 narrows the writers while a later bundle adds the sweep to three more GET routes, the result is either a read path that writes or a page that stays stale.",
+    "fix": "Make one 'kept work gone' bundle: keptgone, warningwrites (moved out of A1), sweepreaders, unnamedgone, storedresult, fakegone and theretests. Decide once whether readers recompute or write, red-first on each listed route, with the fake twin in the same commit (validation.md rule 3)."
+   },
+   {
+    "what": "J1 and H1 run at the same time in different lanes but edit the same GitHub-host files. Fix-note rule 1 requires a repo-wide importtoken sweep in J1. H1 (graphql403, paidlimit) edits the same request and error code.",
+    "evidence": "git grep on fix/live-early: the token import and 403/limit handling both run through packages/capabilities (pr-executor.ts and the GitHub host) and are tested in packages/capabilities/test/github.test.ts. docs/maintainers/capabilities.md must change in both (the rule that a PR touching a module touches its doc). files.py gives J1 lane A index 0 and H1 lane B index 0, so they run in parallel.",
+    "fix": "Run J1 then H1 in the same lane, or merge them into one 'GitHub host' bundle. Give the walk-through to whichever lands second."
+   },
+   {
+    "what": "Bundle file lists and sizes leave out the sweeps the fix note requires. The 'no two concurrent bundles touch the same file' check is therefore run on lists that are too short, and S/M/L sizes are too small.",
+    "evidence": "sk-carried-rest-fixnote.md rule 1 names sweeps: importtoken (every token reader), modelcallcap (every model-call path), askcardchf (every CHF ask card), leftcent/budgetround (every rounding site: desktop, phone, approvals-web), planbudget (plan-tasks.ts:184-191 oversized note, server.ts:1989 applyProjectPlan, intake.ts:2959), and commands/session.ts:45 budgetChf. Each sweep reaches apps/ui/test/fake-daemon.ts, packages/api-types and docs/maintainers/*.md, which the map lists for only some bundles. Example: costQuoteOf (event-audience.ts) is read by fake-daemon.ts:12428, views.ts:995/1073 and session.test.tsx, with api-types.ts:1062/1067 costQuote/costQuoteAt. That puts A2 and D1 on shared files, and they are not marked as conflicting.",
+    "fix": "Rebuild each bundle's file list from git grep of the rule's symbols, not from the item text. Re-run the overlap check. Treat fake-daemon.ts, api-types.ts and docs/maintainers/{runtime,data-model,testing}.md as shared serial resources, or give one bundle in each pair ownership of the fake-daemon edits."
+   },
+   {
+    "what": "The 'interrupted session' Update/Continue sentence is split between F1 (interruptlead, interruptstale) and E3 (phonecontinue), and they can run at the same time.",
+    "evidence": "INTERRUPTED_UPDATE_LEAD in recovery-words.ts:7 is read at views.ts:1338, recovery.ts:226/619, fake-daemon.ts:5837 and services/state-api/test/routes.test.ts:1240. services/state-api/src/views.ts calls crashContinueOf and resultAfterWait, and holds PHONE_CONTINUE_LINE at :169. F1 is lane A and E3 is lane B, back to back.",
+    "fix": "Merge E3's phonecontinue into F1, or run F1 then E3 in one lane. The desktop and phone sentences then change in one red-first commit."
+   },
+   {
+    "what": "L4a (W8j-sgfu-plannedblind) edits files that F3 and I2 own while they run in the other lane.",
+    "evidence": "files.py and overlap.py: L4a is lane A index 9. F3 (readyopenpr, stopkept-words) and I2 (warnstored, docdrift-words) are lane B indices 11 and 10. The plannedblind fix touches the planned/kept words and the docs-drift wording those bundles change.",
+    "fix": "Move plannedblind into F3, or schedule L4a after F3 and I2 in lane B."
+   },
+   {
+    "what": "The bundle order breaks the fix note's 'money first' order. B1 (leftcent, budgetround, reviewround) runs after A1 and E1 (webplancost), but the rounding rule is the base the other money bundles test against.",
+    "evidence": "The fix note's order is money, security, false sentences, majors, rest, with real prices and rates 0.70/0.80/1.25 including a restart, edge 4,986,712 \u00b5CHF, CHF 0.015/0.008 and room 16,000 \u00b5CHF. The invariant 'desktop = phone = approvals-web to the centime' cannot pass at the half-centime edges until B1 lands. So E1's approvals-web plan-cost case and A1's askcardchf case are written against the old rounding and must be redone.",
+    "fix": "Put B1 first in its lane, before A1, E1, E2 and A2. Have every money bundle's red-first case use the fix note's edge values."
+   },
+   {
+    "what": "Required walk-throughs are left out of the order and of the validation slot. L5c (twopeople) is late in lane A, but its two-person journey is the precondition for every GitHub-touching bundle (validation.md rule 11: walked before and after).",
+    "evidence": "docs/maintainers/validation.md rule 11. The GitHub-touching bundles are J1, H1, J2, J3, H3, H4, G1 and F3. The 1.65 h slot (check 0.75 h + full validation 0.9 h) has no walk, smoke or bench time.",
+    "fix": "Run L5c first. Add a walk cost (at least 0.5-1 h) to every GitHub-touching bundle's slot, or batch their after-walks one per merge train."
+   },
+   {
+    "what": "helpers-core and helpers-visible come before sk-carried-rest and are not finished. The plan assumes fix/live-early as its base and does not account for them.",
+    "evidence": "docs/status/handoff/NEXT-SESSION.md sets the order live-early, helpers-core, helpers-visible, sk-carried-rest. The fix/helpers-core diff against fix/live-early touches hooks.ts (+20), budget.ts, token.ts, brief.ts, platform/errors.ts and helpers/{copy,limits,tools}.ts, which overlap I3 (emailorder, pushtoken), J1 (token) and the money bundles (budget.ts). Those runs also need the same exclusive validation slot.",
+    "fix": "Rebase the plan on the merged helpers branches. Recheck overlaps against token.ts, budget.ts and hooks.ts. Add their remaining slot time to the timeline, or state that Step 5 starts after they merge."
+   },
+   {
+    "what": "Two more pairs of concurrent bundles collide in apps/ui/test/fake-daemon.ts. H2's file list also leaves out readers of the limit words it changes.",
+    "evidence": "H2 (limitzone, changeswording) changes github-limit-words.ts exports (limitTimeWords, limitClause, limitLiftsWords, githubLimitWords, githubLimitAgain, githubLimitSentence), which 14 files read, fake-daemon.ts among them. L0 (pillflake, inboxrace, fakearchived, left36twin, fakeoldstore) edits fake-daemon.ts heavily and runs at the same time. A2 and D1 both touch the fake's costQuote spread at about :12428 and server.ts.",
+    "fix": "Serialize H2 after L0 and D1 after A2, or move all fake-daemon edits of a time window into one owner bundle. Add the 14 limit-word readers to H2's list."
+   },
+   {
+    "what": "Two rules are split across bundles: 'split to another specialist' (D1 splitoutcome and splitother vs D2 editspecialist and guidesplit) and the approvals-web/phone plan card (E1 approvalsplan and webplancost vs E2 phoneplan and phoneplanold).",
+    "evidence": "Fix-note rule 1 says to fix the whole rule on every path. D1 and D2 change the same split outcome sentence and guide. E1 and E2 render the same plan cost on approvals-web and phone, served by the state-api views.",
+    "fix": "Merge D1 and D2. Merge E1 and E2, or run them back to back in one lane with the phone case written in E1's red-first commit."
+   }
+  ],
+  "coverage": "Against the 149 ids in /tmp/frbench/step5-items.json, every id appears exactly once: 145 in the 37 bundles and 4 in already_fixed. No id is doubled, missing or unknown. narrowed_moves holds no never-cut item. I checked all 4 already_fixed claims, not just three, and each has evidence on fix/live-early:\n- W8j-sknc-macosuentry: scripts/desktop-workflow.test.ts about lines 165-212.\n- W8j-sg-emptyrestart: repo.ts readNow/lastKept and skills-find-restart.test.ts about lines 188-212.\n- W8j-fxpw-blockinglabel: MobileApp.tsx:250.\n- W8j-sknc-summaryrate: session-list.ts resultTextNow and runner.ts about line 5136.\nBut Step 5 is 156 items, not 149. These 7 later items from /tmp/frbench/fixup4-items.cjs are in no bundle and not in already_fixed:\n- Never cut: W8j-lce-sweepreaders, W8j-lce-unnamedgone, W8j-lce-storedresult.\n- Tail: W8j-lce-gistmixed, W8j-lce-oncebeside, W8j-lce-fakegone, W8j-lce-theretests.\nMeasured against the real set, coverage fails by 7, three of them must-fix.",
+  "estimate_view": "The figures (206 h one at a time, 85 h with two lanes, 70 h narrowed) follow from the plan's own method, but I don't believe them.\n\nWhy the numbers are off:\n- 85 h is more than twice the lead's baseline of about 39 h for 156 items (scaleout-eval-result.json: about 9-10 bundles at 4-4.8 h of heavy lock each), and the plan does not explain the gap.\n- 37 small bundles multiply the fixed lock cost per validation.\n- The 1.65 h slot leaves out walks, smoke and bench runs, rule-11 two-person walks, 5x repeat runs, old-store and migration checks (F2 adds migration 0016), Windows CI and reruns after flakes.\n- The 35% fix-up rate is too low. Recent history is nearly every bundle needing at least one fix-up; live-early took 5 rounds for 20 items in about 13.5 h.\n- S/M/L sizes ignore the rule-1 sweeps.\n- The plan never mentions the owner's 92% usage line, which binds before machine time does.\n- The fixers' own test runs compete with validation for this 16 GB machine.\n- helpers-core and helpers-visible are still ahead in the queue.\n- 7 items are missing.\nAs written, 100-120 h is more realistic.\n\nAnswers to the user's questions:\n- Can the work be bundled to take less time? Yes. Use about 10-14 larger bundles with no file overlap, each covering one whole rule: one for kept work gone, one for money/rounding with B1 first, one for the GitHub host (J1+H1), one for the interrupted-session sentence (F1+E3), one for the split specialist (D1+D2), one for the plan card (E1+E2).\n- Can the low-impact items be fixed in parallel? Yes, if they are kept out of the shared files. Put bench-only items (L5a/L5b), tests-only items (L2/L3/L0) and docs-only items (LZ/J4) into two or three merge trains, each validated once. Use CI as the evidence for tests-only trains, per scale-out D1. Only one bundle at a time should edit fake-daemon.ts and api-types.ts.\n- What is the chance of a problem downstream? With the plan as written, high. At least four pairs of bundles that run at the same time collide (J1/H1, F1/E3, L4a against F3/I2, H2/L0) and two rules are split. That means rebase conflicts plus fixes in one bundle that a later bundle quietly undoes. With the merges, the reordering and serialized fake-daemon edits, it drops to low-moderate.\n\nRe-estimating 12 bundles plus about 3 merge trains at about 4.5 h each, run one at a time through the single validation slot, gives about 55-70 h of validation time. That is closer to the lead's baseline once the helpers branches, the missing items and the walk-throughs are added."
+ }
+}
