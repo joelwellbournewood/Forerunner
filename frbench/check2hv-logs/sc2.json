@@ -1,0 +1,48 @@
+{
+ "projectId": "01a253e2-136b-74ed-bd6d-43c89863c0bd",
+ "sessionBudget": {
+  "usdMicro": 6250000,
+  "chfMicro": 5000000
+ },
+ "workBudget": {
+  "usdMicro": 5000000,
+  "chfMicro": 4000000
+ },
+ "ready": 1,
+ "runnable": [
+  {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "estimate": {
+    "usdMicro": 60000,
+    "chfMicro": 48000
+   }
+  }
+ ],
+ "overBudget": [],
+ "later": [],
+ "laterBeyond": [],
+ "blocked": null,
+ "busy": false,
+ "planning": false,
+ "monthLeft": {
+  "usdMicro": 187460290,
+  "chfMicro": 149968232
+ },
+ "monthPause": null,
+ "waiting": [],
+ "waitingForSandbox": null,
+ "oversized": null,
+ "credential": null,
+ "pullRequestsWaiting": [],
+ "reviewMayWait": [
+  {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "line": "\"Draft tests for src/sum.js edge cases\": its budget of CHF 0.05 may leave too little for its review, which then waits for Continue."
+  }
+ ],
+ "helpers": [
+  "The coder may use helpers, paid from each task's budget; so far about 14% of its spend went to them."
+ ]
+}

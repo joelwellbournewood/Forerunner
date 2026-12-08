@@ -1,0 +1,697 @@
+[
+ {
+  "id": "01a253e3-5221-730a-9c48-6b98750956de",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 1,
+  "type": "session.started",
+  "text": "You started the session with a budget of CHF 5.00.",
+  "payload": {
+   "trigger": "manual",
+   "by": "person",
+   "budgetCapUsdMicro": 6250000,
+   "budgetCapChfMicro": 5000000,
+   "stepCap": 200,
+   "autonomy": 2
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.353Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-5222-733a-bce8-2f186753dcb4",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 2,
+  "type": "session.skills_reading",
+  "text": "Reading the project's skills.",
+  "payload": {},
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.354Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-5224-7101-a4b7-d7d9dfdfaf81",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 3,
+  "type": "session.skills_read",
+  "text": "Read the project's skills: none is on.",
+  "payload": {
+   "count": 0,
+   "readFailed": false
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.356Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-522b-70fe-b8ce-89a9db82698f",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 4,
+  "type": "memory.loaded",
+  "text": "Memory: 0 lessons, 0 of 1500 tokens.",
+  "payload": {
+   "tokens": 0,
+   "budget": 1500,
+   "lessons": 0,
+   "denied": [],
+   "warnings": []
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.363Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-522b-70ff-bbbd-fae71cfa043a",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 5,
+  "type": "session.brief",
+  "text": "State brief ready: 0 unread, 1 ready task.",
+  "payload": {
+   "tokensApprox": 196,
+   "warnings": [],
+   "unread": 0,
+   "ready": 1,
+   "memoryTokens": 0
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.363Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-522b-7100-9c50-f42c710a1779",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 6,
+  "type": "peers.feed",
+  "text": "No other agent works on this project right now.",
+  "payload": {
+   "peers": []
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.363Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-522d-7368-b2c3-710dedcfec70",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 7,
+  "type": "session.planned",
+  "text": "Plan: 1 ready task in priority order.",
+  "payload": {
+   "items": 1,
+   "promised": 1,
+   "estimateUsdMicro": 60000,
+   "summary": "1 ready task in priority order"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.365Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-522d-7369-8c9a-9a2eb0857832",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 8,
+  "type": "session.promised",
+  "text": "It promised 1 task, about CHF 0.05.",
+  "payload": {
+   "taskIds": [
+    "01a253e3-4023-701d-a00c-28e093210b68"
+   ],
+   "estimateUsdMicro": 60000
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.365Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-526c-770b-a738-4f7bf20c046f",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 9,
+  "type": "task.started",
+  "text": "The coder started \"Draft tests for src/sum.js edge cases\" (about CHF 0.05).",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "specialist": "coder",
+   "estimateUsdMicro": 60000
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:16.428Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-5717-715a-880b-5aff2f305326",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 10,
+  "type": "task.step",
+  "text": "This run may spend CHF 0.05: before a step that could take it past CHF 0.04 it is told to wrap up, keeping a reserve of CHF 0.01 to finish.",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "ok": true,
+   "text": "This run may spend CHF 0.05: before a step that could take it past CHF 0.04 it is told to wrap up, keeping a reserve of CHF 0.01 to finish."
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:17.623Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-5817-731b-b2d7-506815f25393",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 11,
+  "type": "task.step",
+  "text": "looked at the folder",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "tool": "list_dir",
+   "ok": true,
+   "text": "looked at the folder"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:17.879Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-5bd5-762b-80a0-e621d11d1d6f",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 12,
+  "type": "helper.started",
+  "text": "The coder asked a helper (Haiku) to draft test/sum.test.js for \"Draft tests for src/sum.js edge cases\" so each case src/sum.js handles is checked; it may spend up to CHF 0.01 of this task's budget.",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "helperRunId": "01a253e3-526a-7686-9726-81b94342e535-h1",
+   "parentRunId": "01a253e3-526a-7686-9726-81b94342e535",
+   "specialist": "coder-helper",
+   "model": "fake-haiku",
+   "goal": "Draft test/sum.test.js for \"Draft tests for src/sum.js edge cases\" so each case src/sum.js handles is checked",
+   "capUsdMicro": 13397
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:18.837Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-5ef7-7552-beac-a51a04440154",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 13,
+  "type": "helper.finished",
+  "text": "The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line.",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "helperRunId": "01a253e3-526a-7686-9726-81b94342e535-h1",
+   "parentRunId": "01a253e3-526a-7686-9726-81b94342e535",
+   "specialist": "coder-helper",
+   "costUsdMicro": 3798,
+   "ended": "finished",
+   "capUsdMicro": 13397,
+   "durationMs": 771,
+   "addedLines": 1,
+   "answerLines": 2
+  },
+  "cost": {
+   "usdMicro": 3798,
+   "chfMicro": 3038
+  },
+  "costQuote": "less than CHF 0.01",
+  "costQuoteAt": 54,
+  "at": "2026-12-08T04:22:19.639Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-617a-721b-8773-1720956cd31d",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 14,
+  "type": "task.step",
+  "text": "read src/sum.js",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "tool": "read_file",
+   "ok": true,
+   "text": "read src/sum.js"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:20.282Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-627f-745f-9a9c-fac8d1563651",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 15,
+  "type": "task.step",
+  "text": "wrote src/sum.js",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "tool": "write_file",
+   "ok": true,
+   "text": "wrote src/sum.js"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:20.543Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6281-7275-91aa-922cd0face37",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 16,
+  "type": "task.step",
+  "text": "wrote test/sum.test.js",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "tool": "write_file",
+   "ok": true,
+   "text": "wrote test/sum.test.js"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:20.545Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-640d-7771-a728-e0f910673de9",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 17,
+  "type": "task.step",
+  "text": "ran node --check src/sum.js: ok",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "tool": "run_command",
+   "ok": true,
+   "text": "ran node --check src/sum.js: ok"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:20.941Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-66c5-7477-bab9-a60a31ac1bcf",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 18,
+  "type": "helper.used",
+  "text": "The coder used the helper's draft (1 of 1 line kept).",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "helperRunId": "01a253e3-526a-7686-9726-81b94342e535-h1",
+   "parentRunId": "01a253e3-526a-7686-9726-81b94342e535",
+   "specialist": "coder",
+   "ordinal": 1,
+   "of": 1,
+   "addedLines": 1,
+   "keptLines": 1,
+   "share": 1,
+   "said": "used",
+   "reason": "kept its draft of test/sum.test.js"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:21.637Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-66d9-7486-8548-6ea1ca3f9e49",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 19,
+  "type": "task.files",
+  "text": "Changed test/sum.test.js.",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "files": [
+    "test/sum.test.js"
+   ]
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:21.657Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-66da-7663-a5df-a0c90dfe597f",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 20,
+  "type": "task.finished",
+  "text": "The coder finished \"Draft tests for src/sum.js edge cases\" (CHF 0.02).",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "specialist": "coder",
+   "outcome": "done",
+   "costUsdMicro": 24025,
+   "summary": "**Summary** [stand-in model] coder wrote src/sum.js, test/sum.test.js for \"Draft tests for src/sum.js edge cases\".\n\n**Files changed**\n- src/sum.js: 1271 characters\n- test/sum.test.js: 136 characters\n\n**Criteria**\n- The work itself shows this outcome (a file, a page or an output, not only the report): src/sum.js has tests for negative numbers: met (see the files and commands listed)\n\n**Commands run**\n- `node --check src/sum.js`: ok (<<<UNTRUSTED_CONTENT source=tool_output origin=\"container:node\")\n\n**Not done / risks**\n- This report was written by the bench's stand-in model, not a real model.\n\nLesson: coder tasks in this project are small; one file per task keeps reviews quick.\n\nHelper result: used: kept its draft of test/sum.test.js",
+   "review": true
+  },
+  "cost": {
+   "usdMicro": 24025,
+   "chfMicro": 19220
+  },
+  "costQuote": "CHF 0.02",
+  "costQuoteAt": 60,
+  "at": "2026-12-08T04:22:21.658Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-6d79-70a0-b60c-3b01ac317271",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 21,
+  "type": "critic.review_started",
+  "text": "The critic started a light review (attempt 1).",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "tier": 1,
+   "attempt": 0
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.353Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6d85-745c-895e-e82118f35adf",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 22,
+  "type": "critic.review",
+  "text": "Critic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.",
+  "payload": {
+   "reviewId": "01a253e3-6d85-745b-b5ff-470e59e97871",
+   "subject": {
+    "kind": "task",
+    "taskId": "01a253e3-4023-701d-a00c-28e093210b68"
+   },
+   "tier": 1,
+   "grade": 86,
+   "confidence": 0.9,
+   "verdict": "accept",
+   "findings": 0,
+   "adjustments": [],
+   "model": "fake-sonnet",
+   "costUsdMicro": 13008,
+   "durationMs": 14,
+   "at": "2026-12-08T04:22:23.365Z"
+  },
+  "cost": {
+   "usdMicro": 13008,
+   "chfMicro": 10406
+  },
+  "costQuote": "CHF 0.01",
+  "costQuoteAt": 76,
+  "at": "2026-12-08T04:22:23.365Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6f02-71bd-a29d-0777d566830b",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 23,
+  "type": "critic.verdict",
+  "text": "The critic accepted \"Draft tests for src/sum.js edge cases\".",
+  "payload": {
+   "taskId": "01a253e3-4023-701d-a00c-28e093210b68",
+   "title": "Draft tests for src/sum.js edge cases",
+   "specialist": "coder",
+   "reviewId": "01a253e3-6d85-745b-b5ff-470e59e97871",
+   "tier": 1,
+   "verdict": "accept",
+   "grade": 86,
+   "confidence": 0.9,
+   "findings": 0,
+   "openFindings": 0,
+   "decision": "accepted",
+   "attempt": 0,
+   "summary": "[stand-in model] Accepted: the changed file matches the brief."
+  },
+  "cost": {
+   "usdMicro": 13008,
+   "chfMicro": 10406
+  },
+  "detailCost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.746Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-6f97-756e-8276-fcaf30fe1ed7",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 24,
+  "type": "docs.status_written",
+  "text": "Updated the project status in docs/status.md.",
+  "payload": {
+   "location": "data_dir",
+   "dir": "/tmp/frbench/check2hv/home/data/projects/01a253e2-136b-74ed-bd6d-43c89863c0bd/workspace",
+   "path": "docs/status.md",
+   "created": false,
+   "commit": "8a3701181f6527363e870e468083085da21c685d"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.895Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6fa9-70ad-a93e-119a7c7d5fa9",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 25,
+  "type": "memory.recorded",
+  "text": "Memory: recorded 1 lesson (1 merged, 0 rejected).",
+  "payload": {
+   "recorded": 1,
+   "merged": 1,
+   "rejected": 0,
+   "quarantined": 0
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.913Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6fae-739f-a70b-20fe36cac1fe",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 26,
+  "type": "critic.session_review_metrics",
+  "text": "Session review measured: 1 of 1 planned task done; the planned tasks cost CHF 0.03 against an estimate of CHF 0.05.",
+  "payload": {
+   "reviewId": "01a253e3-6fad-7285-8ea6-03a5276d58a6",
+   "grade": 100,
+   "verdict": "accept",
+   "findings": 0,
+   "metrics": {
+    "plannedTasks": 1,
+    "plannedDoneTasks": 1,
+    "doneTasks": 1,
+    "estimateUsdMicro": 60000,
+    "actualUsdMicro": 40831,
+    "reviewsUsdMicro": 13008,
+    "workUsdMicro": 27823,
+    "counts": "all",
+    "tasksUsdMicro": 40831,
+    "otherUsdMicro": 0,
+    "costPerDoneTaskUsdMicro": 40831,
+    "claimedDone": null,
+    "claimedCostUsdMicro": null,
+    "actualChfMicro": 32664,
+    "claimedCostChfMicro": null
+   },
+   "at": "2026-12-08T04:22:23.918Z"
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.918Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6fae-73a0-a7e8-2e5c0c84648a",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 27,
+  "type": "critic.session_review",
+  "text": "Session review: accepted (grade 100, 0 findings).",
+  "payload": {
+   "reviewId": "01a253e3-6fad-7285-8ea6-03a5276d58a6",
+   "tier": 0,
+   "grade": 100,
+   "confidence": 0.7,
+   "verdict": "accept",
+   "findings": 0,
+   "summary": "Session review: 1 done task (1/1 planned), cost CHF 0.03 against an estimate of CHF 0.05; 0 findings."
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.918Z",
+  "level": "info",
+  "audience": "detail"
+ },
+ {
+  "id": "01a253e3-6fae-73a1-affa-59c3e7988508",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 28,
+  "type": "session.ended",
+  "text": "Session over: 1 done. CHF 0.03.",
+  "payload": {
+   "status": "completed",
+   "stopReason": "completed",
+   "spentUsdMicro": 40831,
+   "completed": 1,
+   "inReview": 0,
+   "failed": 0,
+   "needsHuman": 0,
+   "paused": 0,
+   "reviewWaits": 0,
+   "cancelled": 0,
+   "reviewFailed": 0,
+   "skipped": 0,
+   "retried": 0,
+   "blockedByFindings": 0,
+   "lessonsRecorded": 1,
+   "sessionReviewGrade": 100,
+   "compressionSavedTokens": 0,
+   "headroomSavedTokens": 0,
+   "headroomUsed": false
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.918Z",
+  "level": "info",
+  "audience": "person"
+ },
+ {
+  "id": "01a253e3-6fb4-702e-a5e9-23ec7f7dcf7d",
+  "sessionId": "01a253e3-5220-7242-a254-159961311d13",
+  "seq": 29,
+  "type": "notification",
+  "text": "Notified you: \"Sums container: did 1 task: \"Draft tests for src/sum.js…\"\".",
+  "payload": {
+   "id": "01a253e3-6fb3-7996-a388-0e87e18f1424",
+   "kind": "session_ended",
+   "humanId": "01a253e1-daaa-73e9-b2ca-d946be70eff6",
+   "title": "Sums container: did 1 task: \"Draft tests for src/sum.js…\"",
+   "urgency": "normal",
+   "outcome": "failed",
+   "deliveries": [
+    {
+     "channel": "desktop",
+     "status": "unavailable",
+     "attempts": 1,
+     "reason": "no shell connected (OS notifier off)"
+    },
+    {
+     "channel": "telegram",
+     "status": "skipped",
+     "attempts": 0,
+     "reason": "no Telegram chat id"
+    },
+    {
+     "channel": "signal",
+     "status": "skipped",
+     "attempts": 0,
+     "reason": "no Signal sender account configured"
+    },
+    {
+     "channel": "email",
+     "status": "skipped",
+     "attempts": 0,
+     "reason": "no email sender: enable the agent email capability"
+    }
+   ]
+  },
+  "cost": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "at": "2026-12-08T04:22:23.924Z",
+  "level": "info",
+  "audience": "detail"
+ }
+]

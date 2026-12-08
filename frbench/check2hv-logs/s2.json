@@ -1,0 +1,78 @@
+{
+ "id": "01a253e3-5220-7242-a254-159961311d13",
+ "agentId": "01a253e1-daab-7444-be0a-b3e46534f18e",
+ "agentName": "Agent",
+ "projectId": "01a253e2-136b-74ed-bd6d-43c89863c0bd",
+ "trigger": "manual",
+ "status": "completed",
+ "startedAt": "2026-12-08T04:22:16.352Z",
+ "endedAt": "2026-12-08T04:22:23.915Z",
+ "budgetCap": {
+  "usdMicro": 6250000,
+  "chfMicro": 5000000
+ },
+ "spent": {
+  "usdMicro": 40831,
+  "chfMicro": 32664
+ },
+ "stepCap": 200,
+ "steps": 23,
+ "currentTask": null,
+ "summary": "Did 1 task: \"Draft tests for src/sum.js edge cases\".\nNothing left. CHF 0.03.",
+ "handoff": {
+  "heard": [],
+  "done": [
+   "01a253e3-4023-701d-a00c-28e093210b68"
+  ],
+  "in_flight": [],
+  "in_flight_files": {},
+  "blocked": [],
+  "cancelled": [],
+  "moved_while_running": [],
+  "blocked_by_findings": [],
+  "review_failed": [],
+  "sent_back": [],
+  "paused": [],
+  "review_waits": [],
+  "reviews": [
+   {
+    "task_id": "01a253e3-4023-701d-a00c-28e093210b68",
+    "review_id": "01a253e3-6d85-745b-b5ff-470e59e97871",
+    "verdict": "accept",
+    "grade": 86,
+    "decision": "accepted"
+   }
+  ],
+  "merges": [],
+  "next": [],
+  "stop_reason": "completed",
+  "outcome": {
+   "done": [
+    {
+     "id": "01a253e3-4023-701d-a00c-28e093210b68",
+     "title": "Draft tests for src/sum.js edge cases"
+    }
+   ],
+   "failed": [],
+   "needsYou": [],
+   "leftOver": [],
+   "waiting": [],
+   "waitingForDocker": [],
+   "stopReason": "completed",
+   "spentChfMicro": 32664
+  },
+  "spent_usd_micro": 40831,
+  "docs": {
+   "location": "data_dir",
+   "dir": "/tmp/frbench/check2hv/home/data/projects/01a253e2-136b-74ed-bd6d-43c89863c0bd/workspace",
+   "path": "docs/status.md",
+   "created": false,
+   "commit": "8a3701181f6527363e870e468083085da21c685d"
+  }
+ },
+ "runner": "pc",
+ "stopReason": "completed",
+ "statusText": "Done",
+ "waitBlock": null,
+ "switchLine": null
+}

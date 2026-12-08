@@ -1,0 +1,134 @@
+{
+ "on": {
+  "runnable": [
+   [
+    "Draft tests for src/sum.js none",
+    {
+     "usdMicro": 70000,
+     "chfMicro": 56000
+    }
+   ],
+   [
+    "Draft tests for src/sum.js 20000",
+    {
+     "usdMicro": 20000,
+     "chfMicro": 16000
+    }
+   ],
+   [
+    "Draft tests for src/sum.js 60000",
+    {
+     "usdMicro": 60000,
+     "chfMicro": 48000
+    }
+   ]
+  ],
+  "oversized": null,
+  "overBudget": [],
+  "reviewMayWait": [
+   {
+    "taskId": "019cbd02-c0a5-7328-83f4-7d9cc94f185b",
+    "title": "Draft tests for src/sum.js 20000",
+    "line": "\"Draft tests for src/sum.js 20000\": its budget of CHF 0.02 may leave too little for its review, which then waits for Continue."
+   },
+   {
+    "taskId": "019cbd02-c0aa-737f-9396-93b7de8a0f6b",
+    "title": "Draft tests for src/sum.js 60000",
+    "line": "\"Draft tests for src/sum.js 60000\": its budget of CHF 0.05 may leave too little for its review, which then waits for Continue."
+   }
+  ],
+  "helpers": [
+   "The coder may use helpers, paid from each task's budget."
+  ],
+  "card": [
+   [
+    "coder",
+    {
+     "usdMicro": 162000,
+     "chfMicro": 129600
+    }
+   ],
+   [
+    "tester",
+    {
+     "usdMicro": 168000,
+     "chfMicro": 134400
+    }
+   ],
+   [
+    "researcher",
+    {
+     "usdMicro": 363333,
+     "chfMicro": 290666
+    }
+   ]
+  ],
+  "planHelpers": [
+   "The coder may use helpers, paid from each task's budget.",
+   "The researcher may use helpers, paid from each task's budget."
+  ]
+ },
+ "off": {
+  "runnable": [
+   [
+    "Draft tests for src/sum.js none",
+    {
+     "usdMicro": 70000,
+     "chfMicro": 56000
+    }
+   ],
+   [
+    "Draft tests for src/sum.js 20000",
+    {
+     "usdMicro": 20000,
+     "chfMicro": 16000
+    }
+   ],
+   [
+    "Draft tests for src/sum.js 60000",
+    {
+     "usdMicro": 60000,
+     "chfMicro": 48000
+    }
+   ]
+  ],
+  "oversized": null,
+  "overBudget": [],
+  "reviewMayWait": [
+   {
+    "taskId": "019cbd02-c0de-717e-a7f3-6fdcde1922b4",
+    "title": "Draft tests for src/sum.js 20000",
+    "line": "\"Draft tests for src/sum.js 20000\": its budget of CHF 0.02 may leave too little for its review, which then waits for Continue."
+   },
+   {
+    "taskId": "019cbd02-c0de-7181-9602-15e128498301",
+    "title": "Draft tests for src/sum.js 60000",
+    "line": "\"Draft tests for src/sum.js 60000\": its budget of CHF 0.05 may leave too little for its review, which then waits for Continue."
+   }
+  ],
+  "helpers": [],
+  "card": [
+   [
+    "coder",
+    {
+     "usdMicro": 162000,
+     "chfMicro": 129600
+    }
+   ],
+   [
+    "tester",
+    {
+     "usdMicro": 168000,
+     "chfMicro": 134400
+    }
+   ],
+   [
+    "researcher",
+    {
+     "usdMicro": 363333,
+     "chfMicro": 290666
+    }
+   ]
+  ]
+ }
+}

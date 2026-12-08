@@ -1840,3 +1840,14 @@ Plan backup pushed 9bf3344f (check-in 141).
 - No restart (up 1:39). fixup2 (wf_4c8ebb0f-e81) committed since 01:52: 462ee609 B (the review reads a helper's ask, its asker's word and its pages as data); 6234ea01 H (Undo, "at most four", unmeasured specialists); c5f4b0a3 E (a real money bug: a helper could spend its parent's wrap-up reserve; now never; money of helpers on by default read at the boundary); 9eb42321 D (byHelper through the real daemon); 245b9397 (helper room reads the billing pick without logging one; a review's price follows critic.md 1.5.0).
 - F running now (private dockerd /tmp/frbench/fixup2-helpers-visible/docker up). Then full validation, then check2.
 - No owner reply. Next: check-in 202 about 03:45 UTC.
+
+## 08 Dec 03:44 UTC: check-in 202
+- No restart (up 2:35). fixup2 still in Fix (validation). New commit 9dd9d775: "a Continue never gets a micro more than is left; the plan card's helper read asks the vault once" (another money edge found during validation). Worktree clean; agent's dockerd up (new PID 26776).
+- backup-194 pushed 04b1738b. No owner reply.
+- Next: check-in 203 about 04:40 UTC.
+
+## 08 Dec 04:41 UTC: check-in 203
+- fixup2 returned (saved /tmp/frbench/runW8-SK-fixup2-helpers-visible.json): head 9dd9d775, 10 commits, items A–H fixed except F's bench part (the stand-in helper never runs a command; the container integration case ran 3x with REQUIRED=1). Two more money fixes found in validation (Start check's billing pick; Continue 1 micro-USD over). Validation on 9dd9d775: check 7347 passed; integration on dockerd (container cases ran); e2e 28/1; injection 147/0; UI 2349; Playwright 48; bench helpers journey 9/9 on a ready sandbox.
+- Its new_problems went to /tmp/frbench/helpers-visible-leftovers.md (4 must-fix for step 5: DynamicCaps cache, credential-wait CHF round trip, injection judge ignores web_fetch, bench usage hides money).
+- check2 running (agent a39e1782d638412b8, worktree /tmp/frbench/check2-helpers-visible, dockerd /tmp/frbench/check2hv-docker).
+- Next: check-in 204 about 05:40 UTC.

@@ -1,0 +1,100 @@
+{
+ "status": "needs_human",
+ "runs": [
+  [
+   "coder",
+   null,
+   "paused",
+   17883
+  ],
+  [
+   "coder-helper",
+   null,
+   "completed",
+   3473
+  ],
+  [
+   "coder-helper",
+   null,
+   "budget_exceeded",
+   2202
+  ]
+ ],
+ "budget": {
+  "usdMicro": 40000,
+  "chfMicro": 32000
+ },
+ "actual": {
+  "usdMicro": 23558,
+  "chfMicro": 18846
+ },
+ "spent": {
+  "usdMicro": 23558,
+  "chfMicro": 18847
+ },
+ "sessionSpent": {
+  "usdMicro": 23558,
+  "chfMicro": 18847
+ },
+ "cap": {
+  "usdMicro": 6250000,
+  "chfMicro": 5000000
+ },
+ "events": [
+  [
+   "session.started",
+   0,
+   "You started the session with a budget of CHF 5.00."
+  ],
+  [
+   "task.started",
+   0,
+   "The coder started \"Draft tests for src/sum.js\" (about CHF 0.03)."
+  ],
+  [
+   "helper.started",
+   0,
+   "The coder asked a helper (Haiku) to draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked; it may spend up to CHF 0.01 of this task's budget."
+  ],
+  [
+   "helper.finished",
+   3473,
+   "The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line; it could not run checks here: no container sandbox."
+  ],
+  [
+   "helper.started",
+   0,
+   "The coder asked a helper (Haiku) to draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked; it may spend up to CHF 0.01 of this task's budget."
+  ],
+  [
+   "helper.finished",
+   2202,
+   "The coder's helper stopped at its cap of CHF 0.01 after less than a minute for less than CHF 0.01; its partial draft went back to the coder."
+  ],
+  [
+   "helper.refused",
+   0,
+   "The coder asked for a helper, but its budget has no room for one; it goes on without one."
+  ],
+  [
+   "helper.used",
+   0,
+   "The coder did not use its first helper's draft (none of its 1 line kept)."
+  ],
+  [
+   "helper.used",
+   0,
+   "The coder did not use its second helper's draft (none of its 1 line kept)."
+  ],
+  [
+   "task.finished",
+   17883,
+   "\"Draft tests for src/sum.js\" paused before its budget of CHF 0.03 ran out: this run spent CHF 0.01 and its helpers less than CHF 0.01, CHF 0.02 in all, and listed 2 things left to do."
+  ],
+  [
+   "session.ended",
+   0,
+   "Session over: 1 paused. CHF 0.02."
+  ]
+ ]
+}

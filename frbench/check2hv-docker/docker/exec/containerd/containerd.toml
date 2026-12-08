@@ -1,0 +1,22 @@
+version = 2
+root = '/tmp/frbench/check2hv-docker/docker/data/containerd/daemon'
+state = '/tmp/frbench/check2hv-docker/docker/exec/containerd/daemon'
+temp = ''
+disabled_plugins = ['io.containerd.grpc.v1.cri', 'io.containerd.cri.v1.images', 'io.containerd.cri.v1.runtime', 'io.containerd.podsandbox.controller.v1.podsandbox']
+required_plugins = []
+oom_score = 0
+imports = []
+
+[debug]
+level = ''
+format = 'text'
+log_trace_id = false
+address = '/tmp/frbench/check2hv-docker/docker/exec/containerd/containerd-debug.sock'
+
+[cgroup]
+path = ''
+
+[grpc]
+address = '/tmp/frbench/check2hv-docker/docker/exec/containerd/containerd.sock'
+max_recv_message_size = 16777216
+max_send_message_size = 16777216

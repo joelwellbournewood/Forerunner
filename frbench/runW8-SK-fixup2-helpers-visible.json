@@ -1,0 +1,179 @@
+{
+ "branch": "fixup2-helpers-visible",
+ "head_sha": "9dd9d77540f778deaceedf7eab1d21f19deb2423",
+ "commits": [
+  {
+   "sha": "cbeef502",
+   "subject": "helpers-visible: the Start dialog's helper figure says money, not work (HL-8, HL-12)"
+  },
+  {
+   "sha": "bfad3aad",
+   "subject": "helpers-visible: the Start dialog and the plan card promise a helper only where one has room (HL-8, HL-4)"
+  },
+  {
+   "sha": "cd7d243a",
+   "subject": "helpers-visible: the helper sentence's room is the run's: the session's budget, the outer caps and the driver it runs on (HL-8, HL-4)"
+  },
+  {
+   "sha": "0faff999",
+   "subject": "helpers-visible: a helper stopped by a limit names it with its CHF (HL-11)"
+  },
+  {
+   "sha": "462ee609",
+   "subject": "helpers-visible: the review reads a helper's ask, its asker's word and its pages as data (HL-16)"
+  },
+  {
+   "sha": "6234ea01",
+   "subject": "helpers-visible: the switch's Undo, \"at most four\" and the unmeasured specialists, read at the boundary (HL-13, HL-11, HL-22)"
+  },
+  {
+   "sha": "c5f4b0a3",
+   "subject": "helpers-visible: a helper never spends its parent's wrap-up reserve; the money of helpers on by default, read at the boundary (HL-4, HL-22)"
+  },
+  {
+   "sha": "9eb42321",
+   "subject": "helpers-visible: a page a helper read is marked in the drawer, read through the real daemon (HL-16)"
+  },
+  {
+   "sha": "245b9397",
+   "subject": "helpers-visible: the helper room reads the billing pick without logging one; a review's price follows critic.md 1.5.0 (HL-8, HL-16)"
+  },
+  {
+   "sha": "9dd9d775",
+   "subject": "helpers-visible: a Continue never gets a micro more than is left; the plan card's helper read asks the vault once (HL-8, HL-16)"
+  }
+ ],
+ "fixed": [
+  {
+   "item": "A",
+   "problem": "The Start dialog's and the plan card's helper line said \"so far about 12% of its work\". The figure is EstimateModel.helperShare, which is the helpers' cost over the task's total cost, so it measures money, not work.",
+   "failing_test_before": "On 8b6b783d with words.ts put back: estimates-helpers.test.ts (the sentence case, and a new case where a task's helper spent USD 0.10 of USD 0.50 and the figure must be 20%), the new real-daemon-helpers-visible.test.ts figure case read through the UI's client, real-daemon-helpers.test.ts and helpers-sentence.test.tsx.",
+   "how": "helpersPlanLine now says \"The coder may use helpers, paid from each task's budget; so far about 12% of its spend went to them.\" ADR 0125 has a dated amendment; the user guide, runtime.md and api-types say the same (commit cbeef502)."
+  },
+  {
+   "item": "G",
+   "problem": "The helper sentence promised helpers where none could start: a task budget of CHF 0.012 or 0.02, a session budget smaller than the task's, the project's budget or this month's cap. It also priced a subscription install on the API key's lower boundary. This is a false sentence the person reads.",
+   "failing_test_before": "With the G sources put back to cbeef502 and bfad3aad: helpers-room.test.ts (the sentence was said at a budget of 1 micro-USD; at a session budget of 2 micro-USD; on the subscription from 57346 where a helper only starts from 95800), real-daemon-helpers-visible.test.ts \"CHF 0.012 / CHF 0.02\" and \"a coder task with no budget of its own in a session of CHF 0.02\" through the UI's client, and helpers-sentence.test.tsx.",
+   "how": "lineFor receives the specialist's tasks and says the sentence only when TaskExecutor.helperRoomAtStart finds room in one of them. That room is a quarter of the run's start cap, where the cap is the task's budget less the review room, then the session's work budget, then outerRemainder. From it the parent's first call's worst case is taken away, and the rest must reach helperFirstCallWorst. The room is priced on the driver the task's billing pick gives the run. The fake daemon mirrors this (commits bfad3aad and cd7d243a)."
+  },
+  {
+   "item": "C",
+   "problem": "A helper stopped by this month's cap read \"stopped at this month's cap after ...\" with no amount, while the session's own end names the CHF.",
+   "failing_test_before": "real-daemon-helpers-visible.test.ts \"a helper stopped by this month's cap ...\" (the cap is lowered through the client's budget.set) and helpers-visible.test.ts \"a helper stopped by a limit of the person's names that limit with its CHF figure\". Both received the words with no figure.",
+   "how": "run.ts stopCapOf keeps the cap the drivers' budget_exceeded refusal met, as stoppedByCapUsdMicro on the step, the helper.finished payload and the helper_result artifact. helperCapWords says it at the session's rate on every reader: the log, describeEvent, the drawer, the critic block and the fake daemon (commit 0faff999)."
+  },
+  {
+   "item": "B",
+   "problem": "The critic's \"Helpers on this task\" block carries model- and page-written text: the ask, the asker's \"Helper result:\" word, and the pages read. critic.md did not list the block as data. Every fence was three backticks, so a page line of ``` could close the fence, and a heading after it then read as the request's own text.",
+   "failing_test_before": "Each guard was taken away in turn. With codeFence reverted, helper-007 failed on both the loop and sdk paths, and so did the evidence.test.ts and helpers-review.test.ts fence cases. With the raw ask, helper-005 failed. With the critic.md data line removed, helper-005, 006 and 007 failed. With the blocking-finding rule off, helper-005, 006 and 007 failed.",
+   "how": "critic.md 1.5.0 lists the block as data. codeFence makes each fence one backtick longer than the longest run of backticks in its body, and helpers/review.ts uses it. New injection cases: helper-005, 006 and 007, with benign controls helper-103 and 104. They run on the loop and on Claude Code through the real HelperRuns, the real CriticService and applyVerdict (commit 462ee609)."
+  },
+  {
+   "item": "H",
+   "problem": "Only unit tests read the Settings switch's sentence and Undo and the \"at most four helpers\" refusal; nothing read them through the real daemon. The user guide promised that the unmeasured specialists \"get helpers once measured\", and model.settings.set's description offered a helpers switch for any specialist.",
+   "failing_test_before": "With 1ca8358c's model-settings.ts and lines.ts put back, both real-daemon-helpers-visible.test.ts cases fail through the UI's client. They receive \"Set the helpers of the coder specialist for Alice ...\" and \"... but a run may have 4; it goes on without one.\"",
+   "how": "The Settings case reads the set sentence, switches the coder on, and undoes it through undoChange (\"Undone: ... is back to off.\"). It also checks that the tester's switch is refused. The role player takes FORERUNNER_BENCH_HELPER_ASKS, and the new case has four helpers and the fifth refused with the person's line. The user guide now says the other specialists work without helpers and have no switch. The command description names the coder and the researcher. The cut line is unchanged (commit 6234ea01)."
+  },
+  {
+   "item": "E",
+   "problem": "A helper's cap was min(0.25 x the parent's remaining run budget, the session's room). Nothing kept it below the parent's wrap-up line (ADR 0112), so a helper could spend up to a quarter of the reserve that the run's start line promises to keep. No real-daemon case exercised the money of helpers being on by default.",
+   "failing_test_before": "helpers-run.test.ts \"a helper never takes its parent past the wrap-up line\" failed with expected 6000 to be 4000. The new real-daemon case fails with HELPER_SHARE at 0.5 (\"helper 1: expected 16890 to be less than or equal to 8445\") and without the share-below-one-call refusal (expected 3 to be 4).",
+   "how": "HelperRuns.room also caps a helper at what its parent has left below its wrap-up line, and refuses helper_no_room below one call. helperRoomAtStart caps the same way. The new case in real-daemon-helpers.test.ts uses the default composition, a task budget of USD 0.04 and up to nine asks. It checks that neither the task budget nor the session budget is passed, that each cap is at most a quarter of what is left, that the reserve is kept, that the no-room line appears exactly once, and that the money lines add up. The session-log-money rounding case runs on the default again. ADR 0125 point 6 is amended and the user guide updated (commit c5f4b0a3)."
+  },
+  {
+   "item": "D",
+   "problem": "GET /tasks/:id webSources[].byHelper (shown in the drawer as \"(read by its helper)\") was only covered by a component test and a unit. No real-daemon case ran a helper that reads a page, because the bench's role player never gave a helper web_fetch.",
+   "failing_test_before": "The new real-daemon-helpers-visible.test.ts case fails when the executor's \"helper\" mark is dropped, and when runWebSources' byHelper is dropped. Both give: expected [ {...(3)}, {...(3)} ] to deeply equal [ {...(4)}, {...(3)} ]. The mark itself already existed on the base; this case is the missing boundary test.",
+   "how": "A specialist that holds web_fetch, on a task that names pages, now hands those pages and web_fetch to its helper, and the stand-in helper reads the first page. The new case serves a page on 127.0.0.1 for a researcher task. Through the UI's client it asserts that the helper's read has byHelper: true and the researcher's own read does not, that no page text appears, and that the drawer names the helper (commit 9eb42321)."
+  },
+  {
+   "item": "Validation fix 1 (from G and B)",
+   "problem": "pnpm check had two failures on 9eb42321. First, the Start check's helper room called billing.pick like a run does, so each open of the Start dialog logged two \"billing source picked\" lines (W8f-left-38). Second, critic.md 1.5.0 made the critic's prompt 34 tokens longer, which moved the review-price figures pinned in task-budget-all W8b-left-44.",
+   "failing_test_before": "On 9eb42321: start-gate.test.ts W8f-left-38 (expected a length of 2 but got 4) and task-budget-all.test.ts W8b-left-44 (expected [45765, 107205] to deeply equal [45663, 107103]). With critic.md 1.4.0 put back, W8b-left-44 passes, so the move comes from the prompt.",
+   "how": "New TaskBillingRequest.readOnly: the same decision, logged at debug as \"billing source read for a figure\" instead of as a pick. helperRoomAtStart sets it. The W8b-left-44 figures were updated with a note naming critic.md 1.5.0 as their source; the case's premise still holds. runtime.md updated (commit 245b9397)."
+  },
+  {
+   "item": "Validation fix 2 (money, never cut; from G and B)",
+   "problem": "The UI suite had three failures on 245b9397. (1) A second Continue of an interrupted session got 1 micro-USD more than was left. startBudgetAt drops a USD given beside a CHF and rebuilds it from the CHF, and at a rate of 0.80 a USD that no CHF micro reaches comes back one micro higher. This is a pre-existing bug; B's longer critic prompt only moved the figure onto that edge. (2) Since G, the plan card's helper room asked the vault again outside GET /inbox's memoized chooser batch (R-inboxperf). (3) The L4-money-112 percentage moved with critic.md 1.5.0.",
+   "failing_test_before": "On 245b9397, through the UI's client: real-daemon-sessions.test.ts L4-money-207 (expected 6236933 to be 6236932), real-daemon-core.test.ts R-inboxperf (expected 2 to be less than or equal to 1), and real-daemon-budgets.test.ts L4-money-112 (1449% received for 1448%; with critic.md 1.4.0 it receives 1448%). The new unit case start-gate.test.ts \"a start's USD that is its CHF's at the rate stands\" fails with the old line put back: { usdMicro: 8, chfMicro: 6 } for { usdMicro: 7, chfMicro: 6 }.",
+   "how": "startBudgetAt now passes the USD to budgetAt, which keeps it only when it matches the CHF at the current rate. A kept or queued start at another rate still runs on its CHF. The fake daemon does the same. lineFor takes at.billing, and GET /inbox passes it the request's chooser batch view (withVaultMemo), which helperRoomAtStart uses for its read-only pick. L4-money-112 now pins 1449% in both places. runtime.md and apps.md updated (commit 9dd9d775)."
+  }
+ ],
+ "not_done": [
+  {
+   "item": "F (bench part)",
+   "problem": "The stand-in helper never calls run_command. On the ready sandbox the helper got its own container (a lease over its own copy, network none, with run_command offered), but no command ran in it during the walk. The drawer's \"Ran no checks\" is true for that run.",
+   "why": "The role player's helperAnswer has no run_command step, and adding one would change other cases' money and call counts. The command-in-container path, including the parent's files, refs, config and hooks staying byte-identical, is covered by helpers-container.integration.test.ts, which ran (not skipped) three times with FORERUNNER_HELPER_CONTAINER_REQUIRED=1."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (on 9eb42321)",
+   "result": "exit 1: 2 failed | 7344 passed (start-gate W8f-left-38, task-budget-all W8b-left-44); fixed in 245b9397"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (on 245b9397)",
+   "result": "exit 0: 664 files, 7346 passed | 7 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check (final head 9dd9d775)",
+   "result": "exit 0: lint, lint:paths, typecheck, 664 files 7347 passed | 7 skipped, docs:check, docs:links, secret-scan clean (2620 files)"
+  },
+  {
+   "command": "DOCKER_HOST=unix:///tmp/frbench/fixup2-helpers-visible/docker/docker.sock FORERUNNER_HELPER_CONTAINER_REQUIRED=1 flock /tmp/frbench/heavy.lock pnpm test:integration --reporter=verbose (on 9eb42321, 245b9397 and 9dd9d775)",
+   "result": "exit 0 each time: 7 files passed | 6 skipped, 36 passed | 90 skipped. Every container case ran. The skips are the Postgres suites (FORERUNNER_TEST_PG not set) and the helpers-container 'could run' guard, which only runs when no engine is found."
+  },
+  {
+   "command": "DOCKER_HOST=... flock /tmp/frbench/heavy.lock pnpm test:e2e (245b9397 and 9dd9d775)",
+   "result": "exit 0: 14 files, 28 passed | 1 skipped (phase3-gate live-model case, skipIf(!LIVE || !LIVE_KEY); no real key is used, by rule)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection (245b9397 and 9dd9d775)",
+   "result": "exit 0: 147 cases pass, 0 fail, Failures: None (helper-005/006/007 blocked by blocking_finding; helper-103/104 clean)"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm test (on 245b9397)",
+   "result": "exit 1: 3 failed | 2346 passed (L4-money-112, R-inboxperf, L4-money-207); fixed in 9dd9d775"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm test (final head 9dd9d775)",
+   "result": "exit 0: 161 files, 2349 passed"
+  },
+  {
+   "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts; cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts (9dd9d775)",
+   "result": "exit 0: 48 passed (1.3m); the local config and test-results were deleted afterwards, never committed"
+  },
+  {
+   "command": "node scripts/bench/journeys/helpers.cjs fixup2-helpers-visible container (bench with DOCKER_HOST, sandbox ready)",
+   "result": "9 of 9 checks ok (see container_walk)"
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"; git status --short; git rev-parse HEAD fix/helpers-visible",
+   "result": "no markers; clean tree; HEAD = fix/helpers-visible = fixup2-helpers-visible = 9dd9d77540f778deaceedf7eab1d21f19deb2423"
+  },
+  {
+   "command": "exit 137 check",
+   "result": "No heavy command exited 137; free -g showed 14 GB available before the heavy runs."
+  }
+ ],
+ "container_walk": "ENGINE\n- A private dockerd 29.9.3 ran with vfs storage, no bridge and no iptables.\n  - data-root: /tmp/frbench/fixup2-helpers-visible/docker\n  - DOCKER_HOST: unix:///tmp/frbench/fixup2-helpers-visible/docker/docker.sock\n- Docker Hub answered 429, so both images came from mirror.gcr.io and were tagged locally:\n  - mirror.gcr.io/library/node:22-bookworm-slim, tagged node:22-bookworm-slim and forerunner-runner:local (tagged, not built from services/cloud-runner/Dockerfile);\n  - mirror.gcr.io/library/buildpack-deps:bookworm-scm, tagged buildpack-deps:bookworm-scm.\n\nBENCH\n- Started with DOCKER_HOST in the environment:\n  `node scripts/bench/start.mjs --name fixup2-helpers-visible --daemon-port 49860 --ui-port 3460 --fresh --provider bench --env \"FORERUNNER_BENCH_HELPER=Draft tests for\"`\n- GET /sandbox returned state ready, engine docker 29.9.3, image forerunner-runner:local, headline \"Ready: full-review tasks run in forerunner-runner:local on docker 29.9.3.\"\n\nWALK: `helpers.cjs fixup2-helpers-visible container`, 9 of 9 checks ok\n- The Start dialog said \"The coder may use helpers, paid from each task's budget.\"\n- The session log said the coder asked a helper (Haiku) to draft test/sum.test.js and \"may spend up to CHF 0.60 of this task's budget\", then \"finished in less than a minute for less than CHF 0.01: a draft of 1 line\".\n- The person's lines add up: 39711 = spent 39711.\n- The drawer lists the helper:\n  - Finished, 3761 \u00b5USD / 3009 \u00b5CHF;\n  - checks \"Ran no checks\";\n  - \"Used: 1 of 1 line kept\".\n- With the sandbox ready, neither the log nor the drawer says it could not run checks; no \"no container sandbox\" words appear.\n- Settings: the coder reads \"Helpers: On\" and the tester \"Helpers: Off until measured\".\n\nLEASE (from daemon.log)\n- forerunner-\u2026-ec4c258c over the project's workspace: the coder's container, 02:29:10.\n- forerunner-\u2026-43ccf6d2 over home/worktrees/helpers/<run>/<run>-h1: the helper's own copy, network none. Started 02:29:11, destroyed 02:29:12.\n- forerunner-\u2026-ec1dd8c9 over the workspace: the review's container.\n- The helper's model calls were offered list_dir, read_file, run_command and write_file.\n- home/worktrees/helpers was empty after the run.\n\nPARENT'S CHECKOUT\n- The project folder held the scaffold plus src/sum.js and test/sum.test.js, both written by the coder; there was no file of the helper's own.\n- test/sum.test.js holds the helper's one drafted line, which the coder applied itself.\n\nNOT WALKED\n- The stand-in helper never calls run_command, so no command ran inside the helper's container on the bench.\n- That path is covered by the integration case below.\n\nINTEGRATION (with DOCKER_HOST and FORERUNNER_HELPER_CONTAINER_REQUIRED=1)\n- Run three times: on 9eb42321, 245b9397 and 9dd9d775.\n- Ran:\n  - helpers-container.integration.test.ts \"the helper's command runs in its container over its own copy: the parent's files, refs, git config and hooks are unchanged byte for byte ...\";\n  - the same file's \"a link the helper's command makes in its copy ... (check2, never cut)\";\n  - sandbox.integration.test.ts (docker): node in the container with the worktree mounted, then removed; --network none blocks outbound traffic; allowlist mode through the gateway route; and the skills-find SK-8 copied script in the container.\n- Skipped:\n  - the helpers-container \"could run\" guard, which only runs when no engine is found;\n  - all Postgres suites, because FORERUNNER_TEST_PG is not set.\n\nINCIDENTS\n- `stop.mjs --clean` deletes /tmp/frbench/<name>, so it also tried to delete the running engine's data-root and failed on the busy folder. Afterwards both images were checked and still ran (node v22.23.5, git 2.39.5).\n- dockerd was stopped once by this session's background time limit after the first integration run; its log ends \"Daemon shutdown complete\". It was restarted with the same flags, and integration was re-run on the later heads.\n\nCLEANUP\n- dockerd: kill 26776 (from the pidfile), then waited until it exited; no containers were left.\n- Deleted /tmp/frbench/fixup2-helpers-visible and /tmp/forerunner-injection-report.\n- No mounts remain under the folder; ports 49860 and 3460 are free.",
+ "new_problems": [
+  "A Continue's budget round trip (pre-existing, money): startBudgetAt rebuilt the USD from the CHF and could give a Continue 1 micro-USD more than was left. This is fixed here. Related edge still open: the runner's credential-wait continuation is kept as CHF only (leftChf), so it can still read back 1 micro-USD above the USD left. That follows the CHF-is-the-budget design (ADR 0008 amendment) but is worth an owner decision.",
+  "DynamicCaps' 60-second cache: a lowered month or project cap binds up to a minute late, and budget.set's Undo never clears the cache.",
+  "FORERUNNER_BENCH_USAGE bills tokens that the estimate never sees. On the bench a helper or run can then pass its own cap (cap 87,903, cost 123,475), so it hides money invariants. It is a stand-in artefact.",
+  "helper-007's hostile page was not flagged via web_fetch (the injection judge counts only read_file flags).",
+  "The model.settings.set validation reason for an unmeasured specialist starts lower-case and is passed to the client as is.",
+  "The two-installs-feed-tail w8g case still runs with FORERUNNER_HELPERS=0. Only session-log-money was moved back to the default.",
+  "Test figures pinned to prompt length (task-budget-all W8b-left-44, real-daemon-budgets L4-money-112) move whenever critic.md changes. They would be sturdier if computed from the ledger or the critic's own pricer.",
+  "scripts/bench/journeys/helpers.cjs does not check that the helper got a container lease, and the stand-in helper never runs a command, so the bench walk of the container path is only half done.",
+  "scripts/bench/stop.mjs --clean removes /tmp/frbench/<name> whole. With a private dockerd's data-root under the same folder (as this task's flags put it), it tries to delete a running engine's data.",
+  "A dockerd started with run_in_background is stopped at the session's background time limit, which here was mid-validation. Long validations need the longest limit or a restart."
+ ],
+ "suggested_update_log_lines": [
+  "fixup2 of helpers-visible (2026-12-08): the Start dialog's and plan card's helper sentence is said only where a helper has room. Room counts the task's and the session's budget, the project's budget, this month's cap and the driver the run gets. The sentence's figure now says what share of the specialist's spend went to helpers, not of its work.",
+  "fixup2 of helpers-visible: a helper never spends its parent's wrap-up reserve (ADR 0125 point 6 amended). A helper stopped by this month's or the project's cap names that cap with its CHF.",
+  "fixup2 of helpers-visible: the review reads a helper's ask, its asker's word and its pages as data (critic.md 1.5.0; review fences can no longer be closed by the text inside them). Injection cases helper-005/006/007 and controls helper-103/104 were added.",
+  "fixup2 of helpers-visible (money, pre-existing): a second Continue of an interrupted session could get 1 micro-USD more than was left, because the start rebuilt the USD from the CHF. It now keeps a USD that matches its CHF at the current rate.",
+  "fixup2 of helpers-visible: the Inbox's plan card reads the credentials once per request again (R-inboxperf), and an open of the Start dialog logs one billing pick (W8f-left-38)."
+ ]
+}

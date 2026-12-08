@@ -1,0 +1,109 @@
+{
+  "label": "container",
+  "checks": [
+    {
+      "name": "the Start dialog says the coder may use helpers",
+      "ok": true,
+      "detail": "[\"The coder may use helpers, paid from each task's budget.\"]"
+    },
+    {
+      "name": "the log says the coder asked a helper",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the log says how the helper ended and what it spent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the log says the coder used the helper's draft, measured in lines",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the person's lines add up to the session's spent figure",
+      "ok": true,
+      "detail": "{\"personSum\":39711,\"spent\":39711}"
+    },
+    {
+      "name": "the drawer lists the helper with its ask and its used line",
+      "ok": true,
+      "detail": "[{\"runId\":\"01a253e2-23ad-7008-afe1-f02447a402a6-h1\",\"asker\":\"coder\",\"ask\":\"Draft test/sum.test.js for \\\"Draft tests for src/sum.js\\\" so each case src/sum.js handles is checked\",\"model\":\"Haiku\",\"cost\":{\"usdMicro\":3761,\"chfMicro\":3009},\"durationMs\":766,\"ended\":\"Finished\",\"checks\":\"Ran no checks\",\"used\":\"Used: 1 of 1 line kept\",\"returned\":\"Drafted test/sum.test.js in my copy.\\nFiles I saw: .forerunne"
+    },
+    {
+      "name": "with the sandbox ready, neither the log nor the drawer says the helper could not run checks",
+      "ok": true,
+      "detail": "{\"sandbox\":\"ready\",\"drawerChecks\":\"Ran no checks\"}"
+    },
+    {
+      "name": "the project's folder holds the coder's test and no file of the helper's own",
+      "ok": true,
+      "detail": ".forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md, docs/architecture.md, docs/data.md, docs/decisions/README.md, docs/overview.md, docs/runbook.md, docs/status.md, docs/testing.md, src/sum.js, test/sum.test.js"
+    },
+    {
+      "name": "Settings reads Helpers: On for the coder and Off until measured for the tester",
+      "ok": true,
+      "detail": "{\"coder\":{\"words\":\"Helpers: On\",\"on\":true,\"switchable\":true,\"source\":\"default\"},\"tester\":{\"words\":\"Helpers: Off until measured\",\"on\":false,\"switchable\":false,\"source\":\"default\"}}"
+    }
+  ],
+  "notes": [],
+  "projectId": "01a253e2-136b-74ed-bd6d-43c89863c0bd",
+  "startHelpers": [
+    "The coder may use helpers, paid from each task's budget."
+  ],
+  "sessionId": "01a253e2-22aa-7619-a308-aaa10e982e3a",
+  "sessionStatus": "completed",
+  "sandboxState": "ready",
+  "money": {
+    "personSum": 39711,
+    "spent": 39711
+  },
+  "drawerHelpers": [
+    {
+      "runId": "01a253e2-23ad-7008-afe1-f02447a402a6-h1",
+      "asker": "coder",
+      "ask": "Draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked",
+      "model": "Haiku",
+      "cost": {
+        "usdMicro": 3761,
+        "chfMicro": 3009
+      },
+      "durationMs": 766,
+      "ended": "Finished",
+      "checks": "Ran no checks",
+      "used": "Used: 1 of 1 line kept",
+      "returned": "Drafted test/sum.test.js in my copy.\nFiles I saw: .forerunner/project.json, .gitignore, AGENTS.md, CLAUDE.md, README.md.\n--- patch (a draft from the helper's copy; apply what you keep) ---\ndiff --git a/test/sum.test.js b/test/sum.test.js\nnew file mode 100644\nindex 0000000..baf5eea\n--- /dev/null\n+++ b/test/sum.test.js\n@@ -0,0 +1 @@\n+// Drafted by the helper: Draft test/sum.test.js for \"Draft tests for src/sum.js\" so each case src/sum.js handles is checked\n"
+    }
+  ],
+  "files": [
+    ".forerunner/project.json",
+    ".gitignore",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "docs/architecture.md",
+    "docs/data.md",
+    "docs/decisions/README.md",
+    "docs/overview.md",
+    "docs/runbook.md",
+    "docs/status.md",
+    "docs/testing.md",
+    "src/sum.js",
+    "test/sum.test.js"
+  ],
+  "settings": {
+    "coder": {
+      "words": "Helpers: On",
+      "on": true,
+      "switchable": true,
+      "source": "default"
+    },
+    "tester": {
+      "words": "Helpers: Off until measured",
+      "on": false,
+      "switchable": false,
+      "source": "default"
+    }
+  }
+}
