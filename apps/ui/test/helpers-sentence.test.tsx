@@ -6,7 +6,7 @@ import { createHarness, renderApp } from "./helpers.tsx";
 /**
  * helpers-core (HL-8, ADR 0125): the Start dialog and the plan card say, for each specialist of
  * the plan that may use helpers, that its helpers are paid from each task's budget and, once its
- * samples show helpers, about how much of its work they were. The words are the daemon's
+ * samples show helpers, about how much of its spend went to them. The words are the daemon's
  * (`StartCheckView.helpers`, `HumanRequestView.planHelpers`); the fake builds them with the
  * daemon's `helpersPlanLine` from its state, as `RuntimeApp.helpers.lineFor` does. With helpers
  * not offered (the composition's default until helpers-visible), neither says anything.
@@ -100,7 +100,7 @@ describe("helpers-core (HL-8): the Start dialog says which specialists may use h
     const dialog = await openDialog(harness);
     const block = await within(dialog).findByTestId("start-session-helpers");
     expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
-      "The researcher may use helpers, paid from each task's budget (so far about 20% of its work).",
+      "The researcher may use helpers, paid from each task's budget; so far about 20% of its spend went to them.",
     ]);
   });
 
@@ -141,7 +141,7 @@ describe("helpers-core (HL-8): the plan card says which specialists of the plan 
     const card = await screen.findByTestId("intake-card");
     const block = await within(card).findByTestId("intake-helpers");
     expect(Array.from(block.querySelectorAll("p")).map((p) => p.textContent)).toEqual([
-      "The coder may use helpers, paid from each task's budget (so far about 12% of its work).",
+      "The coder may use helpers, paid from each task's budget; so far about 12% of its spend went to them.",
       "The researcher may use helpers, paid from each task's budget.",
     ]);
     const total = within(card).getByTestId("intake-total");

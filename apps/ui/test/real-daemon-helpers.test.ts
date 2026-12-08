@@ -288,7 +288,7 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     const pct = Math.round((helper.cost_usd_micro / work) * 100);
     expect(pct).toBeGreaterThan(0);
     expect((await client.startCheck(w.projectId)).helpers).toEqual([
-      `The coder may use helpers, paid from each task's budget (so far about ${pct}% of its work).`,
+      `The coder may use helpers, paid from each task's budget; so far about ${pct}% of its spend went to them.`,
     ]);
   }, 120_000);
 

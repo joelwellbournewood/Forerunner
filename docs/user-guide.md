@@ -2279,7 +2279,10 @@ asks you anything.
   does the work itself; nothing is spent. What a helper spent is in the task's figure, the
   session's spent figure and the session log's lines once, with Details on or off. When helpers
   are offered, the Start dialog and the plan card say it once per specialist: "The coder may use
-  helpers, paid from each task's budget (so far about 12% of its work)."
+  helpers, paid from each task's budget; so far about 12% of its spend went to them." The figure
+  is money: of what the coder's recent tasks spent on their work (its helpers included, the
+  critic's reviews not), the part its helpers cost. It is not how much of the work they did;
+  the task drawer's "Used" line says what the coder kept of a helper's draft.
 - **Commands.** A helper runs the project's tests or other commands only in the Docker sandbox,
   on its own copy, never on your computer itself. Without Docker, or on your Claude
   subscription when Claude Code may not run commands on this computer, it does not run them and

@@ -197,3 +197,19 @@ stands.
    Point 8's result is scrubbed of the values the parent's run was handed
    (`EnforcementHooks.redactKnown`, the secrets port's known values) before the credential
    patterns, on both drivers.
+
+## Amendment 2026-12-08 (fixup2 of helpers-visible): the Start dialog's figure is money
+
+Deciders: the session lead (fixup2 of helpers-visible, item A). Point 10 of the decision and
+the earlier amendments stand except for the sentence's words.
+
+Point 10's sentence, "The coder may use helpers, paid from each task's budget (so far about 12%
+of its work).", read as "helpers did 12% of the coder's work". Nothing measures that. The figure
+is `EstimateModel.helperShare`: over the specialist's newest 20 samples, what its helpers cost
+over what its work cost. A sample's `actualUsdMicro` is the task's ledger less its reviews, with
+its helpers' rows in it (`RunTally.cost` counts a helper's run), so the figure is the helpers'
+part of a whole that includes them. It is not HL-12's used measure (`helpers/used.ts`, the
+drawer's "Used" line) and not `helperMeasuresOf`, which only the eval driver reads. The sentence
+now says money: "The coder may use helpers, paid from each task's budget; so far about 12% of
+its spend went to them." Before a sample with a helper, it still reads "The coder may use
+helpers, paid from each task's budget."

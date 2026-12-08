@@ -2615,8 +2615,8 @@ export const StartCheckView = z.object({
   /**
    * helpers-core (HL-8, ADR 0125): one sentence for each specialist of the tasks the session
    * takes (runnable, then later, in plan order) that may use helpers here ("The coder may use
-   * helpers, paid from each task's budget (so far about 12% of its work)."; before a sample with
-   * a helper "... paid from each task's budget."). A helper spends inside its task's budget, so
+   * helpers, paid from each task's budget; so far about 12% of its spend went to them."; before a
+   * sample with a helper "... paid from each task's budget."). A helper spends inside its task's budget, so
    * no figure, cap or refusal of the check changes. Empty when helpers are not offered, and from
    * an older daemon.
    */

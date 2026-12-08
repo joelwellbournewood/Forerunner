@@ -294,7 +294,7 @@ describe("helpers-core (HL-8): the learned figure holds what helpers cost, and t
 describe("helpers-core (HL-8): the Start dialog's and the plan card's sentence", () => {
   it("says what a helper is paid from, with the share once a sample shows helpers", () => {
     expect(helpersPlanLine("coder", 0.12)).toBe(
-      "The coder may use helpers, paid from each task's budget (so far about 12% of its work).",
+      "The coder may use helpers, paid from each task's budget; so far about 12% of its spend went to them.",
     );
     expect(helpersPlanLine("coder", null)).toBe(
       "The coder may use helpers, paid from each task's budget.",
@@ -303,8 +303,26 @@ describe("helpers-core (HL-8): the Start dialog's and the plan card's sentence",
       "The coder may use helpers, paid from each task's budget.",
     );
     expect(helpersPlanLine("writer-marketing", 0.2)).toBe(
-      "The writer may use helpers, paid from each task's budget (so far about 20% of its work).",
+      "The writer may use helpers, paid from each task's budget; so far about 20% of its spend went to them.",
     );
+  });
+
+  it("fixup2 of helpers-visible: the figure is money, the helpers' part of what the specialist's work cost with them included, never a share of the work", async () => {
+    const w = await world();
+    worlds.push(w);
+    // The coder's own run spent USD 0.40 and its helper USD 0.10: its work cost USD 0.50.
+    const t = await taskWithHelper(w, { usd: 100_000, outcome: "completed" });
+    const model = await EstimateModel.fromStore(w.store, { defaults });
+    const sample = model.recentSamples().find((s) => s.taskId === t.id);
+    // The sample's actual already holds the helper (it is the work's whole cost) ...
+    expect(sample?.actualUsdMicro).toBe(500_000);
+    expect(sample?.helperUsdMicro).toBe(100_000);
+    // ... so the figure is 0.10 / 0.50 = 20% of its spend, not 0.10 / 0.40 = 25%.
+    const line = helpersPlanLine("coder", model.helperShare("coder"));
+    expect(line).toBe(
+      "The coder may use helpers, paid from each task's budget; so far about 20% of its spend went to them.",
+    );
+    expect(line).not.toMatch(/of its work|25%/);
   });
 
   it("names each specialist once, in plan order; the switch reads the agent's model settings", () => {

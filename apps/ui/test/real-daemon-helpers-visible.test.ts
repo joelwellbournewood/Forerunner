@@ -289,6 +289,50 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     for (const b of costs.bySpecialist) expect(b.label).not.toMatch(/-helper\b|coder helper/);
   }, 120_000);
 
+  it("the Start dialog's helper line names money (fixup2, item A): no figure on a fresh install; after a task whose helper ran, the helpers' part of what the coder spent, read from the ledger", async () => {
+    const w = await world();
+    const { projectId } = await project(w);
+    const created = await w.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    // A fresh install: no task of the coder's has finished, so there is no figure.
+    expect((await w.client.startCheck(projectId)).helpers).toEqual([
+      "The coder may use helpers, paid from each task's budget.",
+    ]);
+    const sessionId = await runToEnd(w.client, w.agentId, projectId);
+    await moneyAgrees(w, sessionId, created.id);
+    expect((await w.client.task(created.id)).task.status).toBe("done");
+    // The figure from the ledger's rows: what the helper's run booked over what the task's work
+    // booked (the critic's reviews left out; the helper's rows are part of the work).
+    const runs = await w.rt.store.run.forTask(created.id);
+    const helperIds = new Set(runs.filter((r) => r.parent_run_id).map((r) => r.id));
+    const reviewIds = new Set(runs.filter((r) => r.specialist === "critic").map((r) => r.id));
+    expect(helperIds.size).toBe(1);
+    const ledger = await w.rt.store.costLedger.list({ task_id: created.id });
+    const helperUsd = ledger
+      .filter((r) => r.run_id !== null && helperIds.has(r.run_id))
+      .reduce((s, r) => s + r.usd_micro, 0);
+    const workUsd = ledger
+      .filter((r) => r.run_id === null || !reviewIds.has(r.run_id))
+      .reduce((s, r) => s + r.usd_micro, 0);
+    expect(helperUsd).toBeGreaterThan(0);
+    expect(workUsd).toBeGreaterThan(helperUsd);
+    const pct = Math.round((100 * helperUsd) / workUsd);
+    expect(pct).toBeGreaterThan(0);
+    await w.client.createTask(projectId, {
+      title: "Draft tests for src/other.js",
+      outcome: "src/other.js has tests",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    expect((await w.client.startCheck(projectId)).helpers).toEqual([
+      `The coder may use helpers, paid from each task's budget; so far about ${pct}% of its spend went to them.`,
+    ]);
+  }, 120_000);
+
   it("after a restart the log and the drawer say the same", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-helpers-restart-"));
     homes.push(home);

@@ -3,18 +3,26 @@ import { specialistLabel } from "../skills/uses.ts";
 /**
  * helpers-core (HL-8, ADR 0125): the Start dialog's and the plan card's sentence for a specialist
  * of the plan that may use helpers (the composition offers them and the specialist's switch is
- * on): what a helper is paid from, and, once its samples show helpers, about how much of its work
- * they were: "The coder may use helpers, paid from each task's budget (so far about 12% of its
- * work)." Before a sample with a helper, or below half a percent: "The coder may use helpers,
- * paid from each task's budget." The worst case, the caps and the start check's refusals do not
- * change: a helper spends inside its task's cap.
+ * on): what a helper is paid from, and, once its samples show helpers, about how much of its
+ * spend went to them: "The coder may use helpers, paid from each task's budget; so far about 12%
+ * of its spend went to them." Before a sample with a helper, or below half a percent: "The coder
+ * may use helpers, paid from each task's budget." The worst case, the caps and the start check's
+ * refusals do not change: a helper spends inside its task's cap.
+ *
+ * fixup2 of helpers-visible: the figure is money, never a share of the work done. It is
+ * `EstimateModel.helperShare`: over the specialist's newest samples, what its helpers cost over
+ * what its work cost (`EstimateSample.actualUsdMicro`, the task's ledger less its reviews, which
+ * already holds the helpers: `RunTally.cost`), so "of its spend" is the helpers' part of a whole
+ * that includes them. It is not HL-12's used measure (`helperMeasuresOf` and the drawer's "Used").
+ * Before, "(so far about 12% of its work)" read as "helpers did 12% of its work", which nothing
+ * measures.
  */
 export function helpersPlanLine(specialist: string, share: number | null): string {
   const label = specialistLabel(specialist);
   const who = `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
   const pct = share === null || !Number.isFinite(share) ? 0 : Math.round(share * 100);
   return pct > 0
-    ? `${who} may use helpers, paid from each task's budget (so far about ${pct}% of its work).`
+    ? `${who} may use helpers, paid from each task's budget; so far about ${pct}% of its spend went to them.`
     : `${who} may use helpers, paid from each task's budget.`;
 }
 

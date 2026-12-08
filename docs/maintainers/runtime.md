@@ -15057,8 +15057,11 @@ on GitHub or asks the person. Everything lives in `packages/runtime/src/helpers/
   back is the helper's text and patch, redacted and capped, marked `untrusted: agent_output`
   from `helper:<run id>`; the row keeps `helper_brief` and `helper_result`, and `usedArtifact()`
   gives the parent's `helper_used` (`runs`, `costUsdMicro`).
-- `words.ts`: `helpersPlanLine` ("The coder may use helpers, paid from each task's budget (so
-  far about 12% of its work)."), `specialistsInOrder` and `helpersSwitchedOn`
+- `words.ts`: `helpersPlanLine` ("The coder may use helpers, paid from each task's budget; so
+  far about 12% of its spend went to them."; fixup2 of helpers-visible: money, from
+  `EstimateModel.helperShare`, the helpers' cost over the specialist's work cost with them
+  included, never HL-12's used measure or `helperMeasuresOf`), `specialistsInOrder` and
+  `helpersSwitchedOn`
   (`model_config.helpers`: `false` or `{ coder: false }`).
 
 Wiring: `LoopTaskExecutor` builds `HelperRuns` for a specialist's task run when
