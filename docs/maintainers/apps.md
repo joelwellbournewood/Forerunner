@@ -4807,3 +4807,9 @@ project). fixup2 of helpers-visible (item C): "a helper stopped by this month's 
 month's cap through the client's `budget.set` while the helper's first call is answered and
 moves the app's clock a minute on (`SteppedClock`, the caps are read once a minute); the
 helper's line and the drawer then say "this month's cap of CHF 0.01", the CHF `GET /me` shows.
+Item H: the Settings case also reads the switch's sentence, switches the coder on again and
+undoes it through the client ("Undone: the helpers switch of the coder specialist for Alice is
+back to off."), and sends the tester's switch, refused in words with Settings still reading
+"Helpers: Off until measured"; "a coder that asks a fifth helper" (`FORERUNNER_BENCH_HELPER_ASKS=5`)
+has four helpers run and the fifth refused with "... a run may have at most four helpers; it goes
+on without one." Both fail with 1ca8358c's two sources put back.

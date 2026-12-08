@@ -396,6 +396,10 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       source: "ui",
     });
     expect(set.status, JSON.stringify(set)).toBe("done");
+    // fixup2 of helpers-visible (item H): the change's sentence names one switch, by name.
+    expect(set.sentence).toBe(
+      "Set the helpers switch of the coder specialist for Alice from the default (on) to off. Undo.",
+    );
     expect((await w.rt.store.changeLog.list()).length).toBe(rowsBefore + 1);
     await settleSessions(w.rt);
     await w.rt.close();
@@ -433,6 +437,90 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     }
     const events = await again.client.sessionEvents(sessionId);
     expect(events.filter((e) => HELPER_LINES.includes(e.type))).toEqual([]);
+
+    // fixup2 of helpers-visible (item H): switched on again and that change undone, as the
+    // Changes list's Undo sends it; the sentences the person reads are grammatical (one switch,
+    // "is back to"), and Settings reads Off again.
+    const on = await again.client.executeCommands({
+      commands: [
+        {
+          name: "model.settings.set",
+          params: { agent: again.agentId, specialist: "coder", field: "helpers", value: true },
+        },
+      ],
+      wordsUsed: "Settings: Helpers for the coder specialist to On",
+      source: "ui",
+    });
+    expect(on.status, JSON.stringify(on)).toBe("done");
+    expect(on.sentence).toBe(
+      "Set the helpers switch of the coder specialist for Alice from off to on. Undo.",
+    );
+    expect((await coderRow(again.client))?.words).toBe("Helpers: On");
+    const undone = await again.client.undoChange(on.changeLogId ?? "");
+    expect(undone.status, JSON.stringify(undone)).toBe("done");
+    expect(undone.sentence).toBe(
+      "Undone: the helpers switch of the coder specialist for Alice is back to off.",
+    );
+    expect(await coderRow(again.client)).toEqual({
+      words: "Helpers: Off",
+      on: false,
+      switchable: true,
+      source: "agent",
+    });
+    // An unmeasured specialist has no switch to set, through the same command (HL-22): the
+    // refusal says so and promises none.
+    const tester = await again.client.executeCommands({
+      commands: [
+        {
+          name: "model.settings.set",
+          params: { agent: again.agentId, specialist: "tester", field: "helpers", value: true },
+        },
+      ],
+      wordsUsed: "Helpers for the tester specialist to On",
+      source: "ui",
+    });
+    expect(tester).toMatchObject({
+      status: "refused",
+      code: "validation",
+      reason: "the tester specialist's helpers are off until measured; there is no switch to set",
+    });
+    expect(
+      (await again.client.modelSettings()).specialists.find((s) => s.name === "tester")?.helpers,
+    ).toMatchObject({ words: "Helpers: Off until measured", switchable: false });
+  }, 120_000);
+
+  it("a coder that asks a fifth helper: four run, the fifth is refused and the line says a run may have at most four helpers (fixup2, item H)", async () => {
+    const w = await world({ FORERUNNER_BENCH_HELPER_ASKS: "5" });
+    const { projectId } = await project(w);
+    const created = await w.client.createTask(projectId, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const sessionId = await runToEnd(w.client, w.agentId, projectId);
+    const { runs, events } = await moneyAgrees(w, sessionId, created.id);
+    expect(runs.filter((r) => r.parent_run_id).length).toBe(4);
+    const lines = events.filter((e) => HELPER_LINES.includes(e.type));
+    expect(lines.filter((e) => e.type === "helper.started").length).toBe(4);
+    expect(lines.filter((e) => e.type === "helper.finished").length).toBe(4);
+    const refused = lines.filter((e) => e.type === "helper.refused");
+    expect(refused.map((e) => [e.text, e.cost.usdMicro])).toEqual([
+      [
+        "The coder asked for another helper, but a run may have at most four helpers; it goes on without one.",
+        0,
+      ],
+    ]);
+    // The fifth ask came after the fourth helper ended, in the log's order.
+    const order = lines.map((e) => e.type);
+    expect(order.lastIndexOf("helper.finished")).toBeLessThan(order.indexOf("helper.refused"));
+    // The coder heard the refusal as its tool's answer and did its own work.
+    const asks = w.specialistCalls
+      .filter((c) => (c.origin?.label ?? "").startsWith("coder on "))
+      .flatMap((c) => pastToolCalls(c.messages))
+      .filter((c) => c.name === "ask_helper");
+    expect(asks.at(-1)?.isError).toBe(true);
+    expect((await w.client.task(created.id)).helpers?.length).toBe(4);
   }, 120_000);
 
   it("Stop while the helper works: its line says it was stopped with the coder's run, the drawer says Stopped, each CHF once", async () => {
@@ -505,7 +593,7 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
     const before = await runToEnd(w.client, w.agentId, projectId);
     await settleSessions(w.rt);
     expect((await w.client.session(before)).spent.chfMicro).toBeGreaterThan(10_000);
-    let lowered: Promise<unknown> | null = null;
+    let lowered = null as Promise<unknown> | null;
     const inner = w.provider.stream.bind(w.provider);
     w.provider.stream = (req) => {
       const helperCall = (req.origin?.label ?? "").startsWith("coder-helper ");

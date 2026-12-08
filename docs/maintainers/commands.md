@@ -127,7 +127,14 @@ provider's capability flags: a temperature is refused unless `acceptsTemperature
 no port, always); and, through `maxEffort(name)`, a specialist's registry `max_effort`: an
 `effort` above it is refused (`validation`, "runs at most at high (its max_effort)"), because the
 executor would cap the run there anyway (the agent's own modes have no such cap). The sentence reads "Set the max tokens per call of the coder specialist for
-Alice from the default to 8000. Undo." The schemas are imported by deep path
+Alice from the default to 8000. Undo." Field `helpers` (helpers-visible, HL-13, ADR 0125) is the
+switch of a measured specialist (`HELPERS_MEASURED`: the coder and the researcher; the
+description names them); another is refused `validation`, "the tester specialist's helpers are
+off until measured; there is no switch to set". Its sentence and its Undo name one switch: "Set
+the helpers switch of the coder specialist for Alice from off to on. Undo." and "Undone: the
+helpers switch of the coder specialist for Alice is back to off." (fixup2 of helpers-visible,
+item H: asserted through the real daemon and the UI's client in
+`apps/ui/test/real-daemon-helpers-visible.test.ts`). The schemas are imported by deep path
 (`@forerunner/runtime/models/run-settings`), because the runtime package imports this one and
 the index would be half-initialised at that point.
 

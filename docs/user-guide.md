@@ -2307,8 +2307,11 @@ asks you anything.
   change is one row in Changes, with Undo. A helper already working finishes; the
   specialist's next ask is refused and the session log says "The coder asked for a
   helper, but its helpers are switched off now; it goes on without one." The other specialists
-  read "Helpers: Off until measured": they get helpers once Forerunner has measured how well
-  they use them.
+  read "Helpers: Off until measured": they work without helpers, and Settings has no switch for
+  them. Undo in Changes puts the switch back and says so: "Undone: the helpers switch of the
+  coder specialist for Alice is back to off." A run has at most four helpers; a fifth ask is
+  refused, and with Details on the log says "The coder asked for another helper, but a run may
+  have at most four helpers; it goes on without one."
 - **In the session log.** Each helper is a few lines: "The coder asked a helper (Haiku) to draft
   the tests for src/sum.ts; it may spend up to CHF 0.30 of this task's budget.", then how it
   ended and what it spent ("The coder's helper finished in 2 min for CHF 0.04: a draft of 12

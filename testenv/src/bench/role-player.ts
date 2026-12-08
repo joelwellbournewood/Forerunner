@@ -241,6 +241,13 @@ export interface BenchOptions {
    * so a walk shows the coder reads it as data.
    */
   helperSays?: string;
+  /**
+   * fixup2 of helpers-visible (items E, H): how many times a matching specialist asks a helper in
+   * one run (FORERUNNER_BENCH_HELPER_ASKS, default 1), one after the other, until an ask is
+   * refused: past the run's four helpers or the room for one, as a model that keeps handing work
+   * over would. Each ask is the same full brief.
+   */
+  helperAsks?: number;
   clock?: Clock;
 }
 
@@ -379,6 +386,9 @@ export function benchOptionsFromEnv(env: NodeJS.ProcessEnv, log: ModelCallLog): 
       : {}),
     ...(env.FORERUNNER_BENCH_HELPER_SAYS?.trim()
       ? { helperSays: env.FORERUNNER_BENCH_HELPER_SAYS.trim() }
+      : {}),
+    ...(/^[1-9]\d?$/.test(env.FORERUNNER_BENCH_HELPER_ASKS?.trim() ?? "")
+      ? { helperAsks: Number(env.FORERUNNER_BENCH_HELPER_ASKS?.trim()) }
       : {}),
   };
 }
@@ -1047,11 +1057,14 @@ function specialistAnswer(
     };
 
   // 1c. helpers-core (HL-2): a task picked for it hands a draft of its file to a helper first,
-  // once, when ask_helper is offered; the coder then does its own work as usual.
+  // once (or FORERUNNER_BENCH_HELPER_ASKS times, until an ask is refused), when ask_helper is
+  // offered; the coder then does its own work as usual.
+  const asked = calls.filter((c) => c.name === ASK_HELPER);
   if (
     matchesAny(brief.title, opts.helper ?? []) &&
     offered(req.tools, ASK_HELPER) &&
-    !did(ASK_HELPER)
+    asked.length < (opts.helperAsks ?? 1) &&
+    !asked.some((c) => c.isError)
   )
     return {
       text: "I'll hand a first draft to a helper.",

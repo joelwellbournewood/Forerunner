@@ -266,8 +266,7 @@ async function write(
 
 export const modelSettingsSet: CommandDef<ModelSettingsSetParams> = {
   name: "model.settings.set",
-  description:
-    "Change one model setting of your agent's planning or chat, or of one specialist it delegates to: tier, effort, max_tokens, speed_mode, timeout_minutes or temperature (only where the provider accepts one); value null returns to the default. Field helpers (with a specialist) switches that specialist's helpers on (true) or off (false).",
+  description: `Change one model setting of your agent's planning or chat, or of one specialist it delegates to: tier, effort, max_tokens, speed_mode, timeout_minutes or temperature (only where the provider accepts one); value null returns to the default. Field helpers switches the helpers of ${HELPERS_MEASURED.map((n) => `the ${n}`).join(" or ")} on (true) or off (false); the other specialists' helpers are off until measured and have no switch.`,
   params,
   risk: (p) => riskOf(p),
   maxRisk: "medium",
