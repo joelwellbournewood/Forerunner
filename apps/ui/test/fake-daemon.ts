@@ -125,6 +125,7 @@ import {
   pullRequestClosedSentence,
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
+import { HELPER_SHARE } from "@forerunner/runtime/helpers/limits";
 import {
   helpersMeasured,
   helpersPlanLine,
@@ -1700,6 +1701,28 @@ function fakePrice(t: TaskView): number {
  */
 const FAKE_REVIEW_CALL_WORST_USD_MICRO = 18_000;
 
+/**
+ * fixup2 of helpers-visible (item G), as the daemon's `helperRoomAtStart`: a task as the helper
+ * sentence's room check reads it (its budget, 0 for none, and what it has spent).
+ */
+type FakeHelperRoomTask = { budgetUsdMicro: number; spentUsdMicro: number };
+
+/**
+ * The fake's stand-in for the least a helper's first call may cost (the daemon prices the least
+ * brief at the helper's model): a quarter of what a task's run has left must cover it.
+ */
+const FAKE_HELPER_FLOOR_USD_MICRO = 20_000;
+
+/** As the daemon's room rule: a task with no budget of its own, or a quarter of what it has left. */
+function fakeHelperRoom(tasks: readonly FakeHelperRoomTask[]): boolean {
+  return tasks.some(
+    (t) =>
+      !(t.budgetUsdMicro > 0) ||
+      Math.floor(HELPER_SHARE * Math.max(0, t.budgetUsdMicro - t.spentUsdMicro)) >=
+        FAKE_HELPER_FLOOR_USD_MICRO,
+  );
+}
+
 function fakeTotal(t: Pick<TaskView, "actual" | "spent">): number {
   return Math.max(t.actual.usdMicro, t.spent?.usdMicro ?? 0);
 }
@@ -1804,7 +1827,7 @@ function fakeStartCheck(
      * helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`: the sentence for a
      * specialist that may use helpers here, or null. Absent: none (helpers not offered).
      */
-    helpersLine?: (specialist: string) => string | null;
+    helpersLine?: (specialist: string, tasks: readonly FakeHelperRoomTask[]) => string | null;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -2071,7 +2094,17 @@ function fakeStartCheck(
         (r) => byId.get(r.taskId)?.specialist ?? "coder",
       ),
     ).flatMap((sp) => {
-      const line = opts.helpersLine?.(sp) ?? null;
+      // fixup2 of helpers-visible (item G), as the daemon: with the specialist's tasks, so it is
+      // said only when one of them has room for a helper.
+      const ofSpecialist = [...runnable, ...(oversized ? [oversized] : []), ...later].flatMap(
+        (r) => {
+          const t = byId.get(r.taskId);
+          return t && (t.specialist ?? "coder") === sp
+            ? [{ budgetUsdMicro: t.budget.usdMicro, spentUsdMicro: fakeTotal(t) }]
+            : [];
+        },
+      );
+      const line = opts.helpersLine?.(sp, ofSpecialist) ?? null;
       return line ? [line] : [];
     }),
     busy: opts.busy ?? false,
@@ -5882,7 +5915,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           { change_card: r.changeCard as never, status: r.status as never },
           {
             has: (name) => name in FAKE_REGISTRY_TOOLS,
-            helpersLine: async (specialist) => helpersLineNow(specialist),
+            helpersLine: async (specialist, tasks) =>
+              helpersLineNow(
+                specialist,
+                tasks.map((t) => ({
+                  budgetUsdMicro: t.budget_usd_micro,
+                  spentUsdMicro: t.actual_cost_usd_micro,
+                })),
+              ),
           },
         );
         if (planHelpers.length > 0) r.planHelpers = planHelpers;
@@ -7983,9 +8023,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // skills-agents (SK-26, SK-32), as the daemon's `skillsOnFor`: the names of the skills on now
   // for a specialist in a project (usable, switched on, Use in covering both), sorted.
   /** helpers-core (HL-8), as the daemon's `RuntimeApp.helpers.lineFor`. */
-  function helpersLineNow(specialist: string): string | null {
+  function helpersLineNow(
+    specialist: string,
+    tasks?: readonly FakeHelperRoomTask[],
+  ): string | null {
     if (!state.helpers.offered || !(specialist in FAKE_REGISTRY_TOOLS)) return null;
     if (!helpersSwitchedOn(helpersConfigNow(), specialist)) return null;
+    // fixup2 of helpers-visible (item G), as the daemon: only where a task has room for a helper.
+    if (tasks && tasks.length > 0 && !fakeHelperRoom(tasks)) return null;
     return helpersPlanLine(specialist, state.helpers.share[specialist] ?? null);
   }
 
@@ -12648,7 +12693,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     events: Array<[string, string, EventView["level"], number, Record<string, unknown>]>;
     atEnd: () => void;
   } {
-    if (helpersLineNow(task.specialist) === null) return { events: [], atEnd: () => undefined };
+    const own = state.tasks.find((t) => t.id === task.taskId);
+    const room = own
+      ? [{ budgetUsdMicro: own.budget.usdMicro, spentUsdMicro: fakeTotal(own) }]
+      : [];
+    if (helpersLineNow(task.specialist, room) === null)
+      return { events: [], atEnd: () => undefined };
     const helperRunId = `${session.id}-h1`;
     const parentRunId = `${session.id}-run`;
     const base = { ...task, helperRunId, parentRunId };

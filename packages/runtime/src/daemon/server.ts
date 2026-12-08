@@ -2330,17 +2330,26 @@ export function createDaemonApp(
     return c.json(view);
   });
 
-  /** HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once. */
+  /**
+   * HL-8: the Start dialog's helper sentences for the session's tasks, each specialist once;
+   * fixup2 of helpers-visible (item G): only for a specialist one of whose tasks here has room
+   * for a helper.
+   */
   const startHelperLines = async (taskIds: readonly string[]): Promise<string[]> => {
     const specialists: string[] = [];
+    const tasksOf = new Map<string, TaskRow[]>();
     for (const id of taskIds) {
       const task = await rt.store.task.get(id).catch(() => undefined);
       if (!task) continue;
-      specialists.push(canonicalSpecialistName(task.specialist ?? "coder"));
+      const specialist = canonicalSpecialistName(task.specialist ?? "coder");
+      specialists.push(specialist);
+      tasksOf.set(specialist, [...(tasksOf.get(specialist) ?? []), task]);
     }
     const out: string[] = [];
     for (const specialist of specialistsInOrder(specialists)) {
-      const line = await rt.helpers.lineFor(specialist).catch(() => null);
+      const line = await rt.helpers
+        .lineFor(specialist, tasksOf.get(specialist) ?? [])
+        .catch(() => null);
       if (line) out.push(line);
     }
     return out;
@@ -3428,7 +3437,8 @@ export function createDaemonApp(
       if (planTasks && view) {
         const planHelpers = await planHelperLines(row, {
           has: (name) => rt.specialists(name) !== undefined,
-          helpersLine: (specialist) => rt.helpers.lineFor(specialist),
+          helpersLine: (specialist, tasks) => rt.helpers.lineFor(specialist, tasks),
+          ...(planProject ? { project: planProject } : {}),
         });
         if (planHelpers.length > 0) view.planHelpers = planHelpers;
       }

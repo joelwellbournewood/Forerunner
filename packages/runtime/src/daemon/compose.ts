@@ -918,6 +918,19 @@ export type MirrorSyncOutcome =
   | { state: "done"; result: MirrorRunResult }
   | { state: "pending"; projectId: string; requestId: string };
 
+/**
+ * fixup2 of helpers-visible (item G): a task the Start dialog or the plan card prices, as
+ * `RuntimeApp.helpers.lineFor` reads its room for a helper (a task row, or a plan task before it
+ * is written: no attempt yet, nothing spent).
+ */
+export type HelperRoomTask = Pick<
+  TaskRow,
+  "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
+> &
+  Partial<
+    Pick<TaskRow, "project_id" | "est_cost_usd_micro" | "title" | "outcome" | "acceptance_criteria">
+  >;
+
 export interface RuntimeApp {
   dirs: AppDirs;
   config: SetupConfig | null;
@@ -1330,10 +1343,14 @@ export interface RuntimeApp {
    * specialist of the plan that may use helpers (`helpersPlanLine`, with its helper share from the
    * learned estimates), or null: the composition does not offer helpers
    * (`ComposeOptions.helpers.offered`), the registry ships no helper prompt, the specialist's
-   * switch is off for the agent, or this install has no such specialist.
+   * switch is off for the agent, or this install has no such specialist. fixup2 of
+   * helpers-visible (item G): given the tasks of that specialist the dialog or the card prices,
+   * also null when none of them has room for a helper (`HelperRoomTask`, the executor's
+   * `helperRoomAtStart`: a quarter of its run's cap below the least a helper's first call
+   * costs), so the sentence never promises a helper that `ask_helper` would refuse.
    */
   helpers: {
-    lineFor(specialist: string): Promise<string | null>;
+    lineFor(specialist: string, tasks?: readonly HelperRoomTask[]): Promise<string | null>;
     /** helpers-visible (HL-13): whether this install offers helpers at all (Settings' rows). */
     offered(): boolean;
   };
@@ -8137,11 +8154,43 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     helpers: {
       offered: () => helpersOffered && !!registry.helper,
-      lineFor: async (specialist) => {
+      lineFor: async (specialist, tasks) => {
         if (!helpersOffered || !registry.helper) return null;
         if (!registry.runnableSpecialists().some((d) => d.name === specialist)) return null;
         const row = await store.agent.get(agent.id).catch(() => undefined);
         if (!helpersSwitchedOn(row?.model_config, specialist)) return null;
+        // fixup2 of helpers-visible (item G): only when at least one of its tasks has room for
+        // a helper (a failed read counts as no room: the sentence promises nothing it cannot keep).
+        if (tasks && tasks.length > 0) {
+          let room = false;
+          for (const t of tasks) {
+            const task = { ...t, specialist } as TaskRow;
+            // The room its review keeps in its budget (BA-4), as the runner prices it
+            // (`reviewRoomOf`: the estimate's review part and one critic call's worst case).
+            const review =
+              estimates.estimate({
+                specialist,
+                risk_tier: t.risk_tier,
+                est_cost_usd_micro: t.est_cost_usd_micro ?? 0,
+                budget_usd_micro: t.budget_usd_micro,
+                outcome: t.outcome ?? "",
+                acceptance_criteria: t.acceptance_criteria ?? [],
+              }).reviewUsdMicro ?? 0;
+            const call = await critic
+              .reviewCallUsdMicro(task, specialist)
+              .then((p) => p.worstUsdMicro)
+              .catch(() => null);
+            if (call === null) continue;
+            const r = await nextRunProbe
+              .helperRoomAtStart(task, agent.id, Math.max(0, Math.round(review + call)))
+              .catch(() => null);
+            if (r && r.capUsdMicro >= r.floorUsdMicro) {
+              room = true;
+              break;
+            }
+          }
+          if (!room) return null;
+        }
         return helpersPlanLine(specialist, estimates.helperShare(specialist));
       },
     },

@@ -213,3 +213,17 @@ drawer's "Used" line) and not `helperMeasuresOf`, which only the eval driver rea
 now says money: "The coder may use helpers, paid from each task's budget; so far about 12% of
 its spend went to them." Before a sample with a helper, it still reads "The coder may use
 helpers, paid from each task's budget."
+
+## Amendment 2026-12-08 (fixup2 of helpers-visible): the sentence only where a helper has room
+
+Deciders: the session lead (fixup2 of helpers-visible, item G). Point 10 stands, with one
+condition. The review saw a CHF 0.02 task's coder refused a helper (`helper_no_room`) while the
+Start dialog said "The coder may use helpers, ...". The Start dialog and the plan card now say
+a specialist's sentence only when one of its tasks there has room for a helper:
+`HELPER_SHARE` of its run's cap at the start, less the worst case of the parent's first call
+(the call that asks is paid before the ask is read), covers the least a helper's first call can
+cost on the model it would get. Where the check cannot be read exactly (the run's brief holds
+lines only the run writes), it counts more, so the sentence is left out rather than said for a
+run that cannot get a helper. Nothing else moves: the helper's cap and refusals (HL-4) and the
+start check's estimates and refusals are as before; the Start estimate counts the helpers'
+cost and the dearer calls through the specialist's samples, which hold them.

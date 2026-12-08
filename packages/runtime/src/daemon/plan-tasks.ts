@@ -285,15 +285,24 @@ export async function planTaskViews(
  * helpers-core (HL-8, ADR 0125): an open plan card's sentence for each specialist its tasks run
  * as (each once, in plan order; a task naming none is the coder's, as the executor runs it; the
  * person's questions and specialists this install does not have say none) that may use helpers
- * here (`helpersLine`: `RuntimeApp.helpers.lineFor`). Empty for any other card.
+ * here (`helpersLine`: `RuntimeApp.helpers.lineFor`). Empty for any other card. fixup2 of
+ * helpers-visible (item G): each specialist's tasks go with it (their risk tier and the budget
+ * the plan gives each, as the apply writes them when the card's project shapes them), so a
+ * specialist none of whose tasks has room for a helper gets no sentence.
  */
 export async function planHelperLines(
-  row: Pick<HumanRequestRow, "change_card" | "status">,
-  deps: Pick<PlanTasksDeps, "has"> & { helpersLine(specialist: string): Promise<string | null> },
+  row: Pick<HumanRequestRow, "change_card" | "status"> &
+    Partial<Pick<HumanRequestRow, "project_id">>,
+  deps: Pick<PlanTasksDeps, "has"> & {
+    helpersLine(specialist: string, tasks: readonly PlanHelperTask[]): Promise<string | null>;
+    /** The card's project, to shape the plan as the apply does (each task's tier and budget). */
+    project?: Pick<ProjectRow, "name" | "small_project_mode">;
+  },
 ): Promise<string[]> {
   if (row.status !== "open") return [];
   const tasks = planTasksOfCard(row.change_card);
   if (!tasks) return [];
+  const shaped = deps.project ? shapedByKey(row.change_card, deps.project) : null;
   const runsAs = tasks.map((t) => {
     if (!str(t.title)) return null;
     const named = str(t.specialist);
@@ -302,13 +311,48 @@ export async function planHelperLines(
     if (!named) return "coder";
     return canonical && deps.has(canonical) ? canonical : null;
   });
+  const tasksOf = new Map<string, PlanHelperTask[]>();
+  tasks.forEach((t, i) => {
+    const specialist = runsAs[i];
+    if (!specialist) return;
+    const key = str(t.key);
+    const s = key ? shaped?.get(key) : undefined;
+    const budget = s
+      ? s.budgetUsdMicro
+      : typeof t.budgetUsdMicro === "number" && Number.isFinite(t.budgetUsdMicro)
+        ? Math.max(0, Math.round(t.budgetUsdMicro))
+        : 0;
+    const risk = s ? s.riskTier : typeof t.riskTier === "number" ? t.riskTier : 1;
+    tasksOf.set(specialist, [
+      ...(tasksOf.get(specialist) ?? []),
+      {
+        risk_tier: risk,
+        attempt: 0,
+        budget_usd_micro: budget,
+        actual_cost_usd_micro: 0,
+        ...(s
+          ? { title: s.title, outcome: s.outcome, acceptance_criteria: s.acceptanceCriteria }
+          : {}),
+        ...(row.project_id ? { project_id: row.project_id } : {}),
+      },
+    ]);
+  });
   const out: string[] = [];
   for (const specialist of specialistsInOrder(runsAs)) {
-    const line = await deps.helpersLine(specialist).catch(() => null);
+    const line = await deps
+      .helpersLine(specialist, tasksOf.get(specialist) ?? [])
+      .catch(() => null);
     if (line) out.push(line);
   }
   return out;
 }
+
+/** fixup2 of helpers-visible (item G): a plan task as `planHelperLines` hands it to `helpersLine`. */
+export type PlanHelperTask = Pick<
+  TaskRow,
+  "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
+> &
+  Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>;
 
 /**
  * sk-carried-nc (W8j-pm5-phoneplan): the figure of each plan task as the daemon priced it when

@@ -501,4 +501,40 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
       for (const e of events.filter((x) => x.type === "helper.refused"))
         expect(e.text).toMatch(/^The coder asked for (a|another) helper/);
     }, 120_000);
+
+  // fixup2 of helpers-visible (item G): the Start dialog's helper sentence ("The coder may use
+  // helpers, ...") is said only where a task of the coder has room for a helper. At a budget too
+  // small for one (CHF 0.012, CHF 0.02: a quarter of what the run has left after its first call
+  // is below a helper's first call), the dialog says nothing of helpers and the run starts none;
+  // wherever it says the sentence, the run's helper starts. Each figure is the store's (helper
+  // run rows) and the session's own lines; the sentence is the daemon's.
+  for (const chf of [0.012, 0.02, 0.03, 0.06, null])
+    it(`a task budget of ${chf === null ? "none of its own" : `CHF ${chf}`}: the Start dialog promises a helper only if the run can start one`, async () => {
+      const w = await world();
+      const { projectId } = await project(w);
+      const created = await w.client.createTask(projectId, {
+        title: TITLE,
+        outcome: OUTCOME,
+        riskTier: 1,
+        specialist: "coder",
+        ...(chf === null ? {} : { budgetChfMicro: Math.round(chf * 1_000_000) }),
+      });
+      const said = (await w.client.startCheck(projectId)).helpers;
+      const sessionId = await runToEnd(w.client, w.agentId, projectId);
+      const runs = await w.rt.store.run.forTask(created.id);
+      const helpers = runs.filter((r) => r.parent_run_id);
+      const events = await w.client.sessionEvents(sessionId);
+      const started = events.some((e) => e.type === "helper.started");
+      expect(started).toBe(helpers.length > 0);
+      // Never a promise the run cannot keep.
+      if (said.length > 0) expect(started).toBe(true);
+      if (chf === 0.012 || chf === 0.02) {
+        expect(said).toEqual([]);
+        expect(started).toBe(false);
+      } else {
+        // Not dropped where there is room: the sentence and the helper both.
+        expect(said).toEqual(["The coder may use helpers, paid from each task's budget."]);
+        expect(started).toBe(true);
+      }
+    }, 120_000);
 });

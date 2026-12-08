@@ -30,7 +30,12 @@ import {
   wholeMs,
   wrapUpText,
 } from "../agent/loop.ts";
-import { type SdkAgentDriver, type SdkRunRequest, sdkFirstCallUsdMicro } from "../agent/sdk.ts";
+import {
+  CLAUDE_CODE_PROMPT_TOKENS,
+  type SdkAgentDriver,
+  type SdkRunRequest,
+  sdkFirstCallUsdMicro,
+} from "../agent/sdk.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { type DelegationBrief, renderBrief, validateBrief } from "../brief.ts";
 import { headroomHeaders, isProxyable } from "../context/headroom.ts";
@@ -44,8 +49,14 @@ import {
 import type { RunBilling } from "../enforcement/hooks.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { parentHelpersFolder } from "../helpers/copy.ts";
+import { HELPER_SHARE } from "../helpers/limits.ts";
 import { withHelpersSection } from "../helpers/prompt.ts";
-import { HelperRuns } from "../helpers/run.ts";
+import {
+  HelperRuns,
+  helperFirstCallWorst,
+  helperTierOf,
+  LEAST_HELPER_BRIEF,
+} from "../helpers/run.ts";
 import { withHelperTool } from "../helpers/tool.ts";
 import { ASK_HELPER_TOOL } from "../helpers/tools.ts";
 import { helpersSwitchedOn } from "../helpers/words.ts";
@@ -895,6 +906,55 @@ export function workRunCapOf(
   return { capUsdMicro: cap.usdMicro, roomUsdMicro: 0, source: cap.source };
 }
 
+/**
+ * fixup2 of helpers-visible (item G): the tokens a run's first message may hold beyond the least
+ * brief `helperRoomAtStart` reads (its git, date, retry and web lines and the task's context
+ * block), on top of the lessons' own budget.
+ */
+const FIRST_BRIEF_ALLOWANCE_TOKENS = 1_000;
+
+/** U-022: the brief's line for questions only the person can answer. */
+const ASK_PERSON_BRIEF_LINE = `If the acceptance criteria need answers only the person can give (a choice of stack, hosting, repository, domain, an account), do not guess: call ${ASK_PERSON_TOOL} with the questions when it is offered, else end the report with "Questions for the person:" and one question per line.`;
+
+/**
+ * fixup2 of helpers-visible (item G): the least of a task's first brief, read before it runs: the
+ * task's own words and the constraint lines every work run's brief carries, whatever its task
+ * (the run's brief adds its git, date, retry and web lines and its context blocks).
+ */
+function leastBriefText(
+  task: Partial<Pick<TaskRow, "title" | "outcome" | "acceptance_criteria">>,
+  specialist: string,
+): string {
+  const goal = `${task.title ?? ""}: ${task.outcome ?? ""}`;
+  const criteria = task.acceptance_criteria?.length ? task.acceptance_criteria : [goal];
+  try {
+    return renderBrief(
+      validateBrief({
+        goal: goal.length >= 10 ? goal : `${goal}..........`,
+        contextLinks: ["task:"],
+        constraints: [
+          "Stay inside the worktree and the allowed tools.",
+          "Report evidence (commands and output), not claims.",
+          HOW_WORK_IS_CHECKED,
+          TESTS_FOR_BEHAVIOUR,
+          LESSONS_CONSTRAINT,
+          TASK_LIST_BRIEF_LINE,
+          ASK_PERSON_BRIEF_LINE,
+          WRAP_UP_BRIEF_LINE,
+        ],
+        acceptanceCriteria: criteria,
+        budgetUsdMicro: 1,
+        riskTier: 0,
+        specialist,
+        skills: [],
+        timeoutMs: 60_000,
+      }),
+    );
+  } catch {
+    return [goal, ...criteria].join("\n");
+  }
+}
+
 /** What either driver came back with, in the shape the Run row and the result need. */
 interface DriverOutcome {
   outcome: RunOutcome;
@@ -1345,7 +1405,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         // ADR 0119 point 12(e): a task the agent wrote from a report says so, once.
         ...(agentWrittenOf(project).includes(task.id) ? [AGENT_WROTE_TASK_LINE] : []),
         // U-022: the person is the one who can answer; a specialist never guesses for them.
-        `If the acceptance criteria need answers only the person can give (a choice of stack, hosting, repository, domain, an account), do not guess: call ${ASK_PERSON_TOOL} with the questions when it is offered, else end the report with "Questions for the person:" and one question per line.`,
+        ASK_PERSON_BRIEF_LINE,
         // ADR 0112: what the wrap-up's two headings are for.
         WRAP_UP_BRIEF_LINE,
         // W15-31: today's date, in the person's time zone (a brief that asks for access dates or
@@ -2572,6 +2632,170 @@ export class LoopTaskExecutor implements TaskExecutor {
     return helpersSwitchedOn(row?.model_config, specialist);
   }
 
+  /**
+   * HL-4: how a helper's first call is priced before it is sent, on its parent's driver: the
+   * subscription's pre-flight (`sdkFirstCallUsdMicro`), or the loop's count of system, brief and
+   * tool definitions at the run's output cap. One pricer for `ask_helper`'s room and for the
+   * floor the Start dialog and the plan card check (`helperRoomAtStart`).
+   */
+  private helperFirstCallPricer(
+    sdk: SdkExecutorDeps | null,
+    provider: ModelProvider,
+    maxTokens: number,
+  ): (call: { model: string; system: string; prompt: string; tools: readonly string[] }) => number {
+    const registry = () => this.deps.toolsFor?.() ?? this.deps.tools;
+    return ({ model, system, prompt, tools }) => {
+      if (sdk) return sdkFirstCallUsdMicro(sdk.pricing(model), system, prompt);
+      const defs = registry().definitions(
+        [...tools],
+        (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
+      );
+      return this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
+        loopCallTokens(
+          (t) => provider.countTokens(t),
+          system,
+          [{ role: "user", content: prompt }],
+          defs,
+        ),
+        maxTokens,
+      );
+    };
+  }
+
+  /**
+   * fixup2 of helpers-visible (item G): whether `task`'s next run could start a helper at all,
+   * read before it runs (nothing is spent). A helper may spend at most `HELPER_SHARE` of what
+   * its parent's run has left when it asks (HL-4), and the parent's first call comes before any
+   * ask: a run whose cap is below that call's worst case pauses before it, and the call that asks
+   * is paid before the ask is read. So `capUsdMicro`, the most a helper of a run that asks in
+   * its first call can be sure of, is `HELPER_SHARE` of the run's cap at its start
+   * (`workRunCapOf`: its task's budget, what is left of it, less the room its review keeps,
+   * `reviewRoomUsdMicro` as the runner prices it; or its specialist's limit) less that first
+   * call's worst case, and 0 when that worst case is above the cap. Both are counted from the least they can be (the
+   * specialist's prompt with its Helpers section, its tools with `ask_helper`, and the task's own
+   * words; the brief the run gets holds more), and before the session's budget or an outer limit
+   * take any of the cap (each only makes it smaller). `floorUsdMicro` is the least a helper's
+   * first call can cost: `LEAST_HELPER_BRIEF` on the model a cheaper helper of that run gets,
+   * priced as `ask_helper` prices it. Each driver this executor has is read (the API key's loop
+   * and, with one, Claude Code on the subscription); the one with the most room answers. When
+   * the cap is below the floor, every `ask_helper` of that run is refused (`helper_no_room`) or
+   * never made, so the Start dialog and the plan card do not say the specialist may use helpers
+   * for it. Null: no helper is offered here, or no specialist of this install runs the task.
+   */
+  async helperRoomAtStart(
+    task: Pick<
+      TaskRow,
+      "specialist" | "risk_tier" | "attempt" | "budget_usd_micro" | "actual_cost_usd_micro"
+    > &
+      Partial<Pick<TaskRow, "project_id" | "title" | "outcome" | "acceptance_criteria">>,
+    agentId: string,
+    reviewRoomUsdMicro = 0,
+  ): Promise<{ capUsdMicro: number; floorUsdMicro: number } | null> {
+    const port = this.deps.helpers;
+    if (!port?.offered) return null;
+    const named = task.specialist ?? "coder";
+    const spec =
+      this.deps.specialists(named) ?? this.deps.specialists(canonicalSpecialistName(named));
+    if (!spec) return null;
+    const project = task.project_id
+      ? await this.deps.store.project.get(task.project_id).catch(() => undefined)
+      : undefined;
+    const { settings } = await this.runSettingsOf(spec, agentId);
+    const tier = this.tierOf(task as TaskRow, settings.tier, project);
+    const helperTier = helperTierOf(tier, LEAST_HELPER_BRIEF.tier);
+    const ladder = this.deps.modelConfig?.()?.ladder;
+    const runCap = workRunCapOf(task, spec.maxBudgetUsdMicro, reviewRoomUsdMicro).capUsdMicro;
+    const registry = this.deps.toolsFor?.() ?? this.deps.tools;
+    const system = withHelpersSection(spec.prompt, true);
+    const words = leastBriefText(task, spec.name);
+    // What the run's first message adds that is not read here (its git, date, retry and web
+    // lines, the task's context block, and the lessons recalled for it, up to their budget), as
+    // tokens on top: the sentence is left out rather than said for a run that cannot get one.
+    const extraTokens =
+      FIRST_BRIEF_ALLOWANCE_TOKENS +
+      (this.deps.memory
+        ? memoryBudgetOf(
+            project?.settings,
+            TASK_MEMORY_BUDGET_SETTING,
+            this.deps.taskMemoryTokenBudget ?? DEFAULT_TASK_MEMORY_TOKEN_BUDGET,
+          )
+        : 0);
+    const helperFloorOn = (
+      model: string,
+      price: (call: {
+        model: string;
+        system: string;
+        prompt: string;
+        tools: readonly string[];
+      }) => number,
+    ) =>
+      helperFirstCallWorst(LEAST_HELPER_BRIEF, {
+        model,
+        parentTools: spec.allowedTools,
+        drafts: !writesNoFile(profileOf(spec).registryTools),
+        skills: [],
+        classOf: (name) => registry.get(name)?.actionClass,
+        system: port.prompt().text,
+        nowIso: new Date(this.deps.clock.now()).toISOString(),
+        firstCallUsdMicro: price,
+      });
+    const roomOf = (parent: { worst: number; input: number }, floorUsdMicro: number) => ({
+      capUsdMicro:
+        parent.worst > runCap ? 0 : Math.floor(HELPER_SHARE * Math.max(0, runCap - parent.worst)),
+      floorUsdMicro,
+    });
+    // The API key's loop: the loop's own count of system, words and tool definitions.
+    const loopModel = modelIdFor(tier, this.deps.provider.name, ladder);
+    const loopPricing = this.loopPricing(loopModel, { kind: "off" } as FastModeDecision);
+    const loopInput =
+      loopCallTokens(
+        (t) => this.deps.provider.countTokens(t),
+        system,
+        [{ role: "user", content: words }],
+        registry.definitions(
+          [...spec.allowedTools, ASK_HELPER_TOOL],
+          (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
+        ),
+      ) + extraTokens;
+    const rooms = [
+      roomOf(
+        {
+          worst: loopPricing.estimate(loopInput, settings.maxTokens),
+          input: loopPricing.estimate(loopInput, 0),
+        },
+        helperFloorOn(
+          modelIdFor(helperTier, this.deps.provider.name, ladder),
+          this.helperFirstCallPricer(null, this.deps.provider, settings.maxTokens),
+        ),
+      ),
+    ];
+    // Claude Code on the subscription: its pre-flight of the first call.
+    const sdk = this.deps.sdk;
+    if (sdk) {
+      const provider = sdk.providerName ?? "anthropic";
+      const sdkPricing = sdk.pricing(modelIdFor(tier, provider, ladder));
+      const padded = `${words}${" ".repeat(4 * extraTokens)}`;
+      rooms.push(
+        roomOf(
+          {
+            worst: sdkFirstCallUsdMicro(sdkPricing, system, padded),
+            input: sdkPricing.estimate(
+              CLAUDE_CODE_PROMPT_TOKENS + Math.ceil((system.length + padded.length) / 4),
+              0,
+            ),
+          },
+          helperFloorOn(
+            modelIdFor(helperTier, provider, ladder),
+            this.helperFirstCallPricer(sdk, this.deps.provider, settings.maxTokens),
+          ),
+        ),
+      );
+    }
+    return rooms.reduce((best, r) =>
+      r.capUsdMicro - r.floorUsdMicro > best.capUsdMicro - best.floorUsdMicro ? r : best,
+    );
+  }
+
   /** helpers-core: the helpers of one parent run, wired to its driver and source. */
   private helperRunsFor(at: {
     ctx: Parameters<TaskExecutor["execute"]>[0];
@@ -2630,22 +2854,7 @@ export class LoopTaskExecutor implements TaskExecutor {
             : modelIdFor(tier, this.deps.provider.name, at.modelLadder),
         pricingFor: (model) =>
           sdk ? sdk.pricing(model) : this.loopPricing(model, { kind: "off" } as FastModeDecision),
-        firstCallUsdMicro: ({ model, system, prompt, tools }) => {
-          if (sdk) return sdkFirstCallUsdMicro(sdk.pricing(model), system, prompt);
-          const defs = registry().definitions(
-            tools,
-            (schema) => z.toJSONSchema(schema) as Record<string, unknown>,
-          );
-          return this.loopPricing(model, { kind: "off" } as FastModeDecision).estimate(
-            loopCallTokens(
-              (t) => at.provider.countTokens(t),
-              system,
-              [{ role: "user", content: prompt }],
-              defs,
-            ),
-            at.maxTokens,
-          );
-        },
+        firstCallUsdMicro: this.helperFirstCallPricer(sdk, at.provider, at.maxTokens),
         provider: sdk ? SDK_RUN_PROVIDER : this.deps.provider.name,
         billingSourceId: choice.sourceId,
         helpersOn: () => this.helpersOn(child.claims.agentId, spec.name),

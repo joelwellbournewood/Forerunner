@@ -15078,7 +15078,19 @@ full-length helper before its patch is back. `composeRuntime` offers helpers unl
 `FORERUNNER_HELPERS=0` (helpers-visible, HL-22: on by default; before, only with
 `FORERUNNER_HELPERS=1`). A registry file that names `cc:Task` or `cc:Agent` is refused (`CC_TASK_REFUSAL`).
 `RuntimeApp.helpers.lineFor` gives the Start dialog's (`server.ts` `startHelperLines`) and the
-plan card's (`plan-tasks.ts` `planHelperLines`) sentence. The estimates count a helper row's
+plan card's (`plan-tasks.ts` `planHelperLines`) sentence. Both hand it the specialist's tasks
+(the start check's ready rows; the plan's tasks with the tier and budget the apply gives them,
+`PlanHelperTask`), and it says the sentence only when one of them has room for a helper (fixup2
+of helpers-visible, item G): `TaskExecutor.helperRoomAtStart(task, agentId, reviewRoom)` reads,
+for each driver it has, `HELPER_SHARE` of the run's cap at its start (`workRunCapOf`, with the
+review room the runner keeps) less the worst case of the parent's first call (its prompt with
+the Helpers section, its tools with `ask_helper`, the task's least brief, `leastBriefText`,
+and `FIRST_BRIEF_ALLOWANCE_TOKENS` plus the memory budget for what the brief adds), against
+the least a helper's first call can cost (`helperFirstCallWorst` of `LEAST_HELPER_BRIEF` in
+`helpers/run.ts`, the same arithmetic `ask_helper` refuses with). A failed read counts as no
+room. The caps, the refusals and the start check's other figures are unchanged
+(`helpers-room.test.ts`; `real-daemon-helpers-visible.test.ts` "a task budget of CHF 0.012 ...
+promises a helper only if the run can start one"). The estimates count a helper row's
 cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
 `task.late_cost` (`LATE_COST_EVENT`) says what a stopped run reported after it returned, and
 `SessionRepo.syncSpent` sets the session row's spend to its ledger sum, so a late report counts

@@ -55,6 +55,73 @@ export function helperTierOf(parent: ModelTier, tier: HelperBrief["tier"]): Mode
   }
 }
 
+/**
+ * HL-4: the worst case of a helper's first call for `brief`, priced as its driver prices it, from
+ * the most the brief can be given: every tool it may get (commands when it asks for them) and the
+ * longest frame it can be rendered with. `ask_helper` starts a helper only when its cap covers
+ * this; fixup2 of helpers-visible (item G) prices `LEAST_HELPER_BRIEF` with it for the floor the
+ * Start dialog and the plan card check before they say a specialist may use helpers.
+ */
+export function helperFirstCallWorst(
+  brief: HelperBrief,
+  at: {
+    model: string;
+    parentTools: readonly string[];
+    drafts: boolean;
+    skills: readonly SkillEntry[];
+    classOf(name: string): string | undefined;
+    system: string;
+    nowIso: string;
+    firstCallUsdMicro(call: {
+      model: string;
+      system: string;
+      prompt: string;
+      tools: readonly string[];
+    }): number;
+  },
+): number {
+  const tools = helperToolsFor({
+    requested: brief.tools,
+    parentTools: at.parentTools,
+    drafts: at.drafts,
+    commands: asksCommands(brief),
+    classOf: at.classOf,
+  }).tools;
+  const named = new Set(brief.skills ?? []);
+  const skills = at.skills.filter((s) => named.has(s.name));
+  if (skills.length > 0 && at.parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
+  let worst = 0;
+  for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
+    for (const drafts of [true, false]) {
+      const prompt = renderHelperBrief(brief, {
+        snapshotAt: at.nowIso,
+        noCommands,
+        skills: skills.map((s) => ({ name: s.name, description: s.description })),
+        drafts,
+      });
+      worst = Math.max(
+        worst,
+        at.firstCallUsdMicro({ model: at.model, system: at.system, prompt, tools }),
+      );
+    }
+  return worst;
+}
+
+/**
+ * fixup2 of helpers-visible (item G): the smallest brief `ask_helper` takes (each field at the
+ * least `HelperBriefSchema` allows, no tool, no skill, a cheaper model). Its first call's worst
+ * case is the least any helper's can be: below it, `ask_helper` is refused `helper_no_room`
+ * whatever the brief says.
+ */
+export const LEAST_HELPER_BRIEF: HelperBrief = validateHelperBrief({
+  goal: "g".repeat(20),
+  contextLinks: ["c"],
+  returns: "r".repeat(10),
+  acceptance: ["a".repeat(5)],
+  tools: [],
+  tier: "cheaper",
+});
+
 /** How a helper ended, for its finished event (HL-4, HL-9). */
 export type HelperEnded = "finished" | "stopped_at_cap" | "stopped" | "timed_out" | "failed";
 
@@ -555,33 +622,16 @@ export class HelperRuns {
    */
   private firstCallWorst(brief: HelperBrief, model: string): number {
     const p = this.parent;
-    const parentTools = this.ports.tokens.verify(p.token).allowedTools;
-    const tools = helperToolsFor({
-      requested: brief.tools,
-      parentTools,
+    return helperFirstCallWorst(brief, {
+      model,
+      parentTools: this.ports.tokens.verify(p.token).allowedTools,
       drafts: p.drafts,
-      commands: asksCommands(brief),
+      skills: p.skills,
       classOf: this.ports.classOf,
-    }).tools;
-    const named = new Set(brief.skills ?? []);
-    const skills = p.skills.filter((s) => named.has(s.name));
-    if (skills.length > 0 && parentTools.includes(USE_SKILL_TOOL)) tools.push(USE_SKILL_TOOL);
-    const snapshotAt = new Date(this.ports.clock.now()).toISOString();
-    let worst = 0;
-    for (const noCommands of [null, HELPER_NO_HOST_COMMANDS_LINE, HELPER_NO_CONTAINER_LINE])
-      for (const drafts of [true, false]) {
-        const prompt = renderHelperBrief(brief, {
-          snapshotAt,
-          noCommands,
-          skills: skills.map((s) => ({ name: s.name, description: s.description })),
-          drafts,
-        });
-        worst = Math.max(
-          worst,
-          this.ports.firstCallUsdMicro({ model, system: this.ports.prompt.text, prompt, tools }),
-        );
-      }
-    return worst;
+      system: this.ports.prompt.text,
+      nowIso: new Date(this.ports.clock.now()).toISOString(),
+      firstCallUsdMicro: (call) => this.ports.firstCallUsdMicro(call),
+    });
   }
 
   private async run(
