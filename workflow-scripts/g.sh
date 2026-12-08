@@ -1,4 +1,5 @@
-C=2211d9704b4048b9deae662d09f7b12056a454a7
-gg(){ local p="$1"; shift; git -C /home/user/Forerunner grep -n -I -e "$p" $C -- "$@" | sed "s/^$C://"; }
-ggl(){ local p="$1"; shift; git -C /home/user/Forerunner grep -l -I -e "$p" $C -- "$@" | sed "s/^$C://"; }
-gs(){ git -C /home/user/Forerunner show $C:"$1"; }
+#!/bin/bash
+# usage: g.sh -E|-F pattern path...   prints file:line:text at base
+B=baf7376939779c1e2177f532dfc860b6435aedc1; R=/home/user/Forerunner
+mode=$1; pat=$2; shift 2
+git -C $R grep -n -I $mode -e "$pat" $B -- "$@" | sed "s#^$B:##"

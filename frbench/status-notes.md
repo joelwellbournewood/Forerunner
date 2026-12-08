@@ -1949,3 +1949,41 @@ Plan backup pushed 9bf3344f (check-in 141).
 - Sunday continuation scheduled: trig_01GnAhYWATv5jJdcTKsdAUdy (Sun 13 Dec 05:10 UTC). Handoff section drafted: scratchpad/next-session-section-draft.md (commit at wrap-up).
 - Usage: no reading since 6 Dec 16:20 (17%); at ~1.4%/h the 92% line falls about 18:00-19:00 UTC today. Idea: if v6 passes, start B01's first bisect stage (2.4 h, changes no files) before the pause, under D3 (it ends well below 92% at that rate).
 - No owner reply.
+
+## 08 Dec 11:29 UTC: plan v6 rechecked, v7 started
+- Plan v6 (wf_be9e5165-e03) done 11:28. 15 bundles, 3 trains, 74 never-cut (NEW-8 reclassified: CI's test-log secret scan reads 0 files, so it can never fail). About 215 h central (203-245). Central: T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Tue 29 Dec, hand-over Tue 5 Jan; low Wed 30 Dec; high Sun 17 Jan (or Tue 12 Jan using the margin). Narrowed to the T2 line: 23 Dec / 28 Dec / 4 Jan.
+- Recheck: needs-changes. One never-cut problem: staledialog covers 2 of its 5 dialogs (EmailSettingsPage, project/CreateRepoDialog, ChangesPage missing; each sends answer 'no' to a card that may be answered already, and the person reads a false 'expired' or 'You said no'). Three small ones: hooks.ts order note wrong (A04 edits it), A09 narrowing wording, NEW-8 sized M.
+- New owner question from v6: should closing a change dialog (x, Escape, Cancel) keep answering its Inbox card No? Default: keep, and say so in the dialog; a card already answered elsewhere is never answered again.
+- v7 launched (wf_d82f5dec-745, task ww67m4gvv), with a layer check of every never-cut sweep (UI call sites, docs, tests, not only server strings) and a recheck that runs its own sweeps on 12+ items.
+- Backup 201 pushed 536fbefa. Desktop app run 48045575090: everything green except UI unit tests (windows-latest), still running at 11:29 (started 11:01).
+- 11:42 UTC: Desktop app run 48045575090 completed success (UI unit tests windows-latest green at 11:42:40). Every CI and Desktop job on dea163df is green. Dashboard v348.
+
+## 08 Dec 12:13 UTC: plan v7 rechecked, v8 started (exhaustive layer sweep)
+- Plan v7 (wf_d82f5dec-745) done 12:12. 74 never-cut, 217.25 h central (205.25-246.85). Central T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Wed 30 Dec, F/P Mon 4 Jan, hand-over Tue 5 Jan; low Wed 30 Dec; high Sun 17 Jan. readpromise moved A08 -> A07 to keep A08 at 10 h with all five staledialog dialogs.
+- Recheck: needs-changes. Four never-cut placement gaps (A04 NEW-8: apps/ui, approvals-web and tests/live vitest configs and app test-tmp tests; A01: session-review-inbox, chat-depth-words, held-words tests; A07: elsewhere-chat.test.ts; A08: SkillsGroup.tsx, extensions.test.tsx) and two nits (narrowed high-case P date, A08 stage figure). The checker would start step 5 once those are placed.
+- Since every recheck finds new layer gaps by sampling, v8 (wf_1c407bff-c90, task wee8erfum) first runs 4 independent exhaustive layer sweepers over all never-cut items (A01+A02, A03+A04, A05+A06, A07+A08), then revises, then rechecks; one more revise+recheck round only if never-cut gaps remain.
+- Dashboard v349: 74 must-fix, about 217 h, hand-over about Tue 5 Jan (30 Dec to 17 Jan); new owner question on closing change dialogs (default: closing answers No, said in the dialog).
+
+## 08 Dec 12:16 UTC: check-in 212
+- uptime 11:06, load 0.27. v8 running (sweep phase, 0 results yet).
+- (2) Desktop Windows UI tests green 11:42; nothing to fix.
+- (3) v6 recheck had a never-cut problem -> v7 (focused revision) -> v7 recheck had 4 never-cut placement gaps -> v8 with exhaustive sweeps (see 12:13 note). No plan of record yet.
+- (4) B01 bisect stage 1 NOT started: v6 is not the plan of record, there is no usage reading (no rate_limit_event in the session's recent events), and running about 7 bench journeys (heavy) beside v8 could cross 92% unseen. It would save 2.4 h of about 217 h. Decision recorded; reconsidered only if v8 ends early with a reading.
+- (6) No owner reply.
+- Check-in 213 scheduled for about 13:06 UTC (send_later, 50 min).
+- 12:16 UTC: Sunday continuation trig_01GnAhYWATv5jJdcTKsdAUdy text updated (v8/v9 plan, figures, the staledialog owner question, B01 not started).
+- 12:16 UTC: the plan's android.yml baseline (D5, W0) dispatched on dea163df: run 48057932767 (the last green Android run was 47467218358 on 54776bf5, 5 Dec). Watcher bett2lsqf. If red: read the log, fix with a failing test first, no re-run.
+- 12:34 UTC: android.yml baseline 48057932767 on dea163df completed success (tauri android build + emulator tests). The pre-step-5 Android baseline is green; T1's 0.25 h baseline is done.
+
+## 08 Dec 13:06 UTC: check-in 213
+- v8 sweep phase done: 4 of 4 sweepers returned, 159 findings (A01+A02 51, A03+A04 52, A05+A06 12, A07+A08 44) over 74 never-cut items. The earlier plans' "0 unplaced" layer claims were incomplete; the exhaustive sweep was the right call. revise:v8 is verifying them at base (its task list: 159 findings + 6 problems verified; placing now).
+- Android baseline green 12:34 (see above). Dashboard v350.
+- No owner reply.
+- Next check-in about 13:55 UTC.
+
+## 08 Dec 13:58 UTC: check-in 214
+- v8 written 13:19 (221.5 h central, 209.5-251.1; T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Wed 30 Dec, hand-over Tue 5 Jan; six whole items moved to keep every bundle <= 10 h).
+- recheck:v8 needs-changes, 2 never-cut: (1) A05 errorlinesecret misses sandboxCheckRunner (loop/critic.ts:1312-1347, :785; kept-work-check.ts:95) -> runChecks -> verificationOf -> TaskDrawer 'See what was checked': a secret in sandboxed check output would still show; (2) A04 NEW-8 misses ci.yml sandbox-full-review job's daemon and model-call log upload with no scan. Two non-never-cut text/borderline items.
+- revise:v9 done (221.75 h central; 9 bundles at exactly 10.00 h); recheck:v9 running.
+- Lesson for step 5: every recheck still finds real never-cut sites by tracing data paths. Each bundle's fixer and reviewer must derive the rule's sites from the code at every layer (callers, alternate runners, CI uploads), not trust the plan's list. Goes into the NEXT-SESSION section and the fixer/reviewer prompts.
+- No owner reply. Next check-in about 14:45 UTC.

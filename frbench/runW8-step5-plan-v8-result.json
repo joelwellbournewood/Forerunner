@@ -1,0 +1,3101 @@
+{
+  "summary": "Read-only: exhaustive layer sweep of all 74 never-cut items (4 independent sweepers over A01-A08), then v8 with the v7 recheck problems and every verified sweep finding, then an independent recheck (one more round if it still finds never-cut gaps).",
+  "agentCount": 8,
+  "logs": [
+    "sweep: 4/4 sweepers returned, 159 findings",
+    "v8: 15 bundles, 74 never-cut open",
+    "recheck v8: 2 never-cut problems; one more round"
+  ],
+  "result": {
+    "sweeps": [
+      {
+        "bundles": [
+          "A01",
+          "A02"
+        ],
+        "items_checked": [
+          {
+            "id": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 26,
+            "hits": 184
+          },
+          {
+            "id": "W8j-lce-budgetround",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "script"
+            ],
+            "patterns_run": 10,
+            "hits": 41
+          },
+          {
+            "id": "SK-hv-2",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 6,
+            "hits": 14
+          },
+          {
+            "id": "SK-hv-17",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "script"
+            ],
+            "patterns_run": 13,
+            "hits": 72
+          },
+          {
+            "id": "W8j-lce-reviewround",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 5,
+            "hits": 12
+          },
+          {
+            "id": "W8j-lce-sharetasks",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 5,
+            "hits": 10
+          },
+          {
+            "id": "W8j-lce-quotematch",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 8,
+            "hits": 27
+          },
+          {
+            "id": "W8j-lce-stopquote",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 5,
+            "hits": 12
+          },
+          {
+            "id": "W8h-ct8-tests",
+            "bundle": "A01",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow"
+            ],
+            "patterns_run": 4,
+            "hits": 10
+          },
+          {
+            "id": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 9,
+            "hits": 46
+          },
+          {
+            "id": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 11,
+            "hits": 61
+          },
+          {
+            "id": "SK-hv-1",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 5,
+            "hits": 18
+          },
+          {
+            "id": "W8j-sknc-usd50row",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 5,
+            "hits": 15
+          },
+          {
+            "id": "W8j-sknc-oversizerate",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 5,
+            "hits": 14
+          },
+          {
+            "id": "W8j-mgsk-roomdrift",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 6,
+            "hits": 16
+          },
+          {
+            "id": "SK-hv-13",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 4,
+            "hits": 8
+          },
+          {
+            "id": "SK-hv-25",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 3,
+            "hits": 3
+          },
+          {
+            "id": "SK-hv-NEW-2",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 6,
+            "hits": 21
+          },
+          {
+            "id": "W8i-rv8-phoneclient",
+            "bundle": "A02",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 4,
+            "hits": 10
+          }
+        ],
+        "findings": [
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "apps/ui/src/components/ui.tsx",
+            "layer": "UI",
+            "evidence": "ui.tsx:2 imports aboutChf, formatMoney, percent, spendRatio from ../lib/money.ts (A01 edit); SpendBar :167-217 renders `${formatMoney(spent)} of ${formatMoney(cap)} (${percent(ratio)})` (:187), where cap is a budget/cap figure; Money :222 and AboutMoney :227 are the money components used by phone HomeScreen.tsx:67, SessionScreen.tsx:83, Conversation.tsx:719, ExtensionsPage.tsx:376, CostsTab, TasksTab, TaskDrawer, StartSessionDialog, SettingsPage",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Every UI spent/cap figure goes through these components. If the floor helper is a new function beside formatMoney, SpendBar/Money/AboutMoney must switch to it (edit); if formatMoney itself floors, the file is read-only. The plan's sweep never searched formatMoney/SpendBar/<Money/AboutMoney."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "apps/ui/test/mobile-home.test.tsx",
+            "layer": "unit test",
+            "evidence": "mobile-home.test.tsx:26 pins \"CHF 10.00 of CHF 50.00\" on the phone Home SpendBar",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Pins the SpendBar cap figure on the phone; whole cents so unchanged by a floor, but it is the only phone-layer pin of the cap figure and is the natural home for a sub-centime phone case."
+          },
+          {
+            "item": "W8j-lce-budgetround",
+            "bundle": "A01",
+            "file": "apps/ui/test/setup-assistant.test.tsx",
+            "layer": "unit test",
+            "evidence": "setup-assistant.test.tsx:346-362 pins \"CHF 23.06 a month, and CHF 5.00 per session\" built from chfMicro 23_060_000 by SetupPage.tsx (A01 sweep)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "A budget figure the person types/reads in setup; whole cents so unchanged, but it pins the setup budget words A01 reaches."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "apps/ui/test/w8-l4-leftovers.test.tsx",
+            "layer": "unit test",
+            "evidence": "w8-l4-leftovers.test.tsx:28-60 pins the Tasks row and drawer \"CHF 0.01 budget\" from budget money(12_500)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "A sub-centime budget (0.0125) shown through formatMoney; half-up and floor both give 0.01 here, so read-only, but it is the existing UI pin for a fractional budget."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "apps/ui/test/settings-plan-allowance.test.tsx",
+            "layer": "unit test",
+            "evidence": "settings-plan-allowance.test.tsx:24-78 pins \"Now: CHF 40.00 a month (the default).\" and \"Saved... 95% of CHF 160.00\" from PlanAllowanceSection (A01 sweep)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Pins a cap figure in Settings; whole cents, unchanged by the floor."
+          },
+          {
+            "item": "W8j-sknc-usd50row",
+            "bundle": "A02",
+            "file": "apps/ui/test/settings-plan-allowance.test.tsx",
+            "layer": "unit test",
+            "evidence": "settings-plan-allowance.test.tsx:24-78 pins \"(the default)\" on PlanAllowanceSection; the daemon side of the default mark is plan-allowance.ts:44 (A02 edit), the only money default-by-value comparison found",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "usd50row says a default is told apart by a mark, never by its value; this is the only UI test of the '(the default)' words, and an explicitly saved CHF 40.00 must not read as the default. Needs a case or at least read-only placement in A02."
+          },
+          {
+            "item": "W8j-sknc-oversizerate",
+            "bundle": "A02",
+            "file": "apps/ui/test/contracts.test.ts",
+            "layer": "unit test",
+            "evidence": "contracts.test.ts:175-214 parses the fake daemon's start-check `oversized` with StartCheckView and pins estimate.chfMicro 6_072_000, room.chfMicro 4_000_000 and \"about CHF 6.07, more than this session's work budget of CHF 4.00\"",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The fake twin's contract for the oversize view's room and estimate figures (oversize-view.ts). If roomdrift/oversizerate change how room or rate is computed, this pin must follow; it is also an A01 floor reader (CHF 6.07 from 6_072_000 is unchanged)."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "apps/ui/e2e/start-money-widths.spec.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "start-money-widths.spec.ts:32 pins \"more than what is left of your monthly cap (CHF 120.00)\" from StartSessionDialog budgetProblem",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Playwright pin of the month-left figure the rule floors; whole cents so read-only, or the place for a Playwright floor case."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "apps/ui/e2e/project.spec.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "project.spec.ts:19 and :77 pin the Tasks row spent \"CHF 3.60\"; project-extras.spec.ts:89/:91 pin Costs \"CHF 25.00\" and \"CHF 2.30\" (also unplaced)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Spent figures fed by the fake daemon; whole cents, unchanged by the floor or the booked-ledger switch, but they must be read when the fake's spent figure source changes."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/capabilities/src/email/commands.ts",
+            "layer": "daemon/server",
+            "evidence": "commands.ts:51 imports formatUsdMicroAsChf (email/money.ts, A01 edit); :421 cap round trip chfToUsdMicro(perEmailCapChfMicro, rate); :890 \"Estimated cost ... exceeds the per-email cap ...\"; :964 \"Estimated cost: ... (cap ...)\"; :1211 \"Cost: ${formatUsdMicroAsChf(input.costUsdMicro, rate)}\" (spent at today's rate, not booked chf_micro)",
+            "in_plan": "unplaced",
+            "proposed": "edit",
+            "reason": "The only caller of A01's email money helper; its spent line converts USD at today's rate (SK-hv-17) and its cap is a CHF->USD->CHF round trip (leftcent: a cap figure must floor and not drift). A01 edits email/money.ts but not the call sites."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/capabilities/test/email-commands.test.ts",
+            "layer": "unit test",
+            "evidence": "email-commands.test.ts:459 \"Estimated cost: CHF 0.07 (cap CHF 5.00)\"; :655 \"...per-email cap CHF 0.01\"; :762 \"Cost: CHF 0.04\"",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Pins every email money line commands.ts produces; the home for a floor case and a booked-spent case on the email path."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "packages/capabilities/test/email-settings.test.ts",
+            "layer": "unit test",
+            "evidence": "email-settings.test.ts:130 \"derives the per-email cap from CHF 5 at the day's rate\"",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Pins the cap derivation that commands.ts:421 round-trips; read when the cap path changes."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "packages/capabilities/src/email/types.ts",
+            "layer": "daemon/server",
+            "evidence": "types.ts:34-35 and :156-159 declare DEFAULT_PER_EMAIL_CAP_CHF_MICRO",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "The stored cap constant the email cap figure comes from."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/src/session/task-check.ts",
+            "layer": "daemon/server",
+            "evidence": "task-check.ts:1676 `const chf = (usd: number) => Math.round(usd * input.chfPerUsd);` feeds taskCheckedLine (result.ts:302-320, moneyWords(formatChf(costChfMicro))) at :1684, :1692, :1729, :1750",
+            "in_plan": "placed-elsewhere:A03:files (also A07:files, B02:read_only_files)",
+            "proposed": "edit",
+            "reason": "A spent figure ('the check cost CHF x') computed from USD at today's rate instead of the booked chf_micro; the plan's '* chfPerUsd' sweep pattern misses the `usd * input.chfPerUsd` form. The rule would be split: A01 owns SK-hv-17 but only A03/A07 edit the file."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/task-check.test.ts",
+            "layer": "unit test",
+            "evidence": "task-check.test.ts:251-254 checks the ledger row and usd of a task check",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The unit home for 'the check cost line equals the booked chf_micro' at a rate different from the booking rate."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/session-update.test.ts",
+            "layer": "unit test",
+            "evidence": "session-update.test.ts:279-291 pins taskCheckedLine \"(CHF 0.03)\", \"(CHF 0.04)\", \"(less than CHF 0.01)\"",
+            "in_plan": "placed-elsewhere:A08:read_only_files",
+            "proposed": "read-only",
+            "reason": "Pins the task-check spent words A01 changes; A08's read-only reason is unrelated to money, so A01 needs its own read-only placement."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/session-task-list.test.ts",
+            "layer": "unit test",
+            "evidence": "session-task-list.test.ts:382 regex pin of the task-check cost words",
+            "in_plan": "placed-elsewhere:A07:test_files (also A08:read_only_files)",
+            "proposed": "read-only",
+            "reason": "Reads the same spent line; placed only for A07's and A08's rules."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/src/conversation/task-fix-tool.ts",
+            "layer": "daemon/server",
+            "evidence": "task-fix-tool.ts:155 `const rate = deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;` :156 `const money = (usd: number) => moneyWords(chfText(usd, rate), usd);` :157 fixCostFooter(money(usd)); :80 deps.chatRoom",
+            "in_plan": "unplaced",
+            "proposed": "edit",
+            "reason": "The chat task-fix footer 'Checking the tasks cost ...' is a spent figure converted from USD at today's rate (falling back to DEFAULT_CHF_PER_USD), not the booked ledger. Not in any bundle (an earlier note that it was an A01 sweep hit was wrong; verified against v7)."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/chat-fix-tasks.test.ts",
+            "layer": "unit test",
+            "evidence": "chat-fix-tasks.test.ts:271, :633, :662, :770, :779 pin \"Checking the tasks cost less than CHF 0.01.\" from task-fix-tool.ts:156-157; :409 uses chatRoom",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The only test of the task-fix spent footer; home for the booked-figure case. Also reads A02's chatRoom (modelcallcap)."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/notifications-channels.test.ts",
+            "layer": "unit test",
+            "evidence": "notifications-channels.test.ts:721 spentUsdMicro 2_345_678; :753 pins \"Quote page: stopped, the budget is used (CHF 1.88 spent)\" (1_876_542 micro-CHF at 0.8: half-up 1.88, floor 1.87); also :760 \"CHF 2.11\", :790-829 \"This month's cap is CHF 0.23 ... spent CHF 0.04\", :1100-1125 \"less than CHF 0.01\". Producer producers.ts:404-418 budgetStop uses `r.spentChfMicro ?? chfMicroOf(r.spentUsdMicro)`",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The figure at :753 changes under the floor (1.88 -> 1.87) so the test fails on A01's change; and it exercises the USD-at-today's-rate fallback SK-hv-17 removes. producers.ts is an A01 edit but its tests are unplaced."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/notifications.test.ts",
+            "layer": "unit test",
+            "evidence": "notifications.test.ts:466-479 budget stop title \"CHF 4.00\" from spentUsdMicro 5_000_000 through the chfMicroOf fallback",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Exercises the USD fallback of the stop's spent figure; must change when the spent figure comes only from the booked ledger."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/notifications-helpers.ts",
+            "layer": "test config",
+            "evidence": "notifications-helpers.ts is the world the notification tests above build sessions/spend in",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Edit if the booked spent figure needs a chf_micro field the helper world does not yet write; else read-only."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "packages/runtime/test/session-budget-card.test.ts",
+            "layer": "unit test",
+            "evidence": "session-budget-card.test.ts:15, :167, :180 pin budgetStopTitle \"paused at this session's budget of CHF 2.00\" and \"Continue (CHF 2.00 more)\"; budget-card.ts:98 `Math.ceil(room / CONTINUE_STEP_CHF_MICRO)` (A01 edit)",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The only unit test of budget-card.ts, which A01 edits; the Continue amount rounds up by design (ADR 0112), so a case must show the floor does not reach the Continue step while the budget figure floors."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "packages/runtime/test/start-tail-words.test.ts",
+            "layer": "unit test",
+            "evidence": "start-tail-words.test.ts:15-18 monthKeptAtSentence (start-words.ts, A01 sweep) \"if this month's cap has CHF 5.00 left (CHF 2.40 now)\" with preformatted input",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Pins the month-left sentence; input is preformatted, so read-only."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "packages/runtime/src/session/start-failed-words.ts",
+            "layer": "daemon/server",
+            "evidence": "start-failed-words.ts rewrites the month refusal text; start-failed-words.test.ts:16-20 pins \"(CHF 1.60)\" (both unplaced)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Wrapper that carries the month-left figure into the start-failed words; the figure arrives formatted, so read-only with its test."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "packages/runtime/test/continuity-cancel.test.ts",
+            "layer": "unit test",
+            "evidence": "continuity-cancel.test.ts:981-983 and task-moved-while-running.test.ts:175 (also unplaced) pin result money \"less than CHF 0.01\"",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Sub-centime spent figures; unchanged by the floor (still 'less than CHF 0.01') but they read the result money words A01 touches."
+          },
+          {
+            "item": "SK-hv-17",
+            "bundle": "A01",
+            "file": "packages/runtime/test/elsewhere-chat.test.ts",
+            "layer": "unit test",
+            "evidence": "elsewhere-chat.test.ts:157 and :176 pin \"CHF 0.00 spent\" from project-facts.ts/recall.ts",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "A spent figure in chat recall; the v7 recheck problem 3 places the item in A07, but the file itself is in no list."
+          },
+          {
+            "item": "W8j-lce-budgetround",
+            "bundle": "A01",
+            "file": "tests/e2e/scenarios/phase5-gate.integration.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "phase5-gate.integration.test.ts:314 pins change card \"from CHF 5.00 to CHF 20.00\" (change-card.ts, A01 edit)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Phase gate pin of the budget change card A01 edits; whole cents, read-only."
+          },
+          {
+            "item": "W8j-lce-quotematch",
+            "bundle": "A01",
+            "file": "packages/runtime/test/fast-mode-wiring.test.ts",
+            "layer": "unit test",
+            "evidence": "fast-mode-wiring.test.ts:118, :134; packages/commands/test/fast-mode.test.ts:13-106; apps/ui/test/fast-mode.test.tsx:14-16 (all unplaced) pin \"about CHF 6.40 / 32.00\" and \"24.00 / 120.00\" from fast-mode.ts (A01 and A02 sweep)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Quoted price figures across daemon, commands and UI; whole cents, read-only."
+          },
+          {
+            "item": "W8j-lce-budgetround",
+            "bundle": "A01",
+            "file": "scripts/bench/journeys/resume.cjs",
+            "layer": "script",
+            "evidence": "resume.cjs is named in A01's budgetround walk and step-F live check (`resume.cjs <bench> <label> --repo bench/seeded --guide-chf 0.015`); resume.cjs:32 sets the rate",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "The plan's own live check runs this script with a sub-centime budget; it must be listed so its rate and flag handling are read before the walk."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "docs/decisions/0025-ui-daemon-client-conventions.md",
+            "layer": "docs",
+            "evidence": "0025-ui-daemon-client-conventions.md:48 \"The UI formats `chfMicro` only (\\\"CHF 12.34\\\", half-up, Swiss grouping)\"",
+            "in_plan": "unplaced",
+            "proposed": "edit",
+            "reason": "States half-up for UI money, which A01 makes false for left/spent/budget figures; needs an amendment note beside the ADR 0008 amendment."
+          },
+          {
+            "item": "W8j-lce-quotematch",
+            "bundle": "A01",
+            "file": "docs/decisions/0091-chat-turn-budget.md",
+            "layer": "docs",
+            "evidence": "0091-chat-turn-budget.md:92 \"'At most' is twice the estimate rounded up to the centime\"; 0114-chat-answers-from-now-looks-up-and-thinks-longer.md:269 (also unplaced) \"The stored 'at most' is the CHF on the line (rounded up to the centime)\"",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Both describe depth.ts (A01 edit, chfUp Math.ceil at :235/:240/:247); A01 must keep the 'at most' rounding up or amend these ADRs."
+          },
+          {
+            "item": "W8j-mgsk-leftcent",
+            "bundle": "A01",
+            "file": "docs/decisions/0112-a-budget-stop-is-a-clean-pause.md",
+            "layer": "docs",
+            "evidence": "0112-a-budget-stop-is-a-clean-pause.md:220-224 \"Continue (CHF N more) ... rounded up to whole CHF 0.01\"; code budget-card.ts:93 and :98 Math.ceil in CONTINUE_STEP_CHF_MICRO steps",
+            "in_plan": "placed-elsewhere:A01:read_only_files (same bundle; also A02/A03/A08 read-only)",
+            "proposed": "read-only",
+            "reason": "Placed read-only in A01 with the reason 'no rounding is stated', which is false: the ADR states the Continue amount rounds up. Correct the reason (the Continue step stays ceil, outside the floor) or amend the ADR."
+          },
+          {
+            "item": "W8j-lce-reviewround",
+            "bundle": "A01",
+            "file": "packages/runtime/test/session-review-inbox.test.ts",
+            "layer": "unit test",
+            "evidence": "session-review-answers.ts:112 `const chf = (micro: number): string => `CHF ${(micro / 1_000_000).toFixed(2)}`` (A01 edit); session-review-inbox.test.ts:211, :297, :301 pin \"it spent CHF 0.45 ... CHF 0.90\"",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "v7 recheck problem 2 confirmed: the only test that reaches the review answers' toFixed(2) half-up formatter."
+          },
+          {
+            "item": "W8j-lce-quotematch",
+            "bundle": "A01",
+            "file": "packages/runtime/test/chat-depth-words.test.ts",
+            "layer": "unit test",
+            "evidence": "depth.ts:235/:240/:247 chfUp (Math.ceil) and a Math.round variant (A01 edit); chat-depth-words.test.ts:77-83 pin \"about CHF 0.15 (at most CHF 0.30)\"",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "v7 recheck problem 2 confirmed: the only figure test of depth.ts. Siblings credential-chat-share.test.ts (A02 sweep) and conversation.test.ts (A06 sweep) import depth but pin change-card words, not depth figures."
+          },
+          {
+            "item": "W8j-lce-stopquote",
+            "bundle": "A01",
+            "file": "packages/runtime/test/held-words.test.ts",
+            "layer": "unit test",
+            "evidence": "held-words.test.ts:14-26 and :75 pin \"paused at this month's cap of CHF 5.00\" and \"project's budget of CHF 0.06\" from daemon/held-words.ts (A01 edit)",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "v7 recheck problem 2 confirmed: the only test of held-words.ts cap/budget figures."
+          },
+          {
+            "item": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "file": "packages/runtime/src/session/credential-ask.ts",
+            "layer": "daemon/server",
+            "evidence": "credential-ask.ts:46 ensureAskCard; :87 `estimate_usd_micro: Math.max(0, Math.round(deps.estimateUsdMicro))`, :88 `chf_per_usd: deps.chfPerUsd`; called from compose.ts:2408 with the estimate from startCheck (:2376) and waitingWorkUsdMicro",
+            "in_plan": "unplaced",
+            "proposed": "edit",
+            "reason": "The ask card stores USD plus today's rate and the card reader converts back; askcardchf says the card reads the Start dialog's CHF set. The writer of the card's figure is in no bundle."
+          },
+          {
+            "item": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "file": "packages/runtime/src/daemon/request-words.ts",
+            "layer": "daemon/server",
+            "evidence": "request-words.ts:1625-1630 `estimateChf: moneyWords(chfText(card.estimate_usd_micro, card.chf_per_usd))`; chfAt(...) at :892, :911, :1036-1066, :1154, :1252, :1270, :1274",
+            "in_plan": "placed-elsewhere:A03:files (also A08/A11/A13:files, A01/A09:sweep_hit_files)",
+            "proposed": "edit",
+            "reason": "The ask card's words are built from USD at the stored rate here; A02 owns askcardchf but does not list the file, so the rule would be split from A03/A08/A11/A13's edits."
+          },
+          {
+            "item": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "file": "packages/runtime/test/credential-ask-figure.test.ts",
+            "layer": "unit test",
+            "evidence": "credential-ask-figure.test.ts:43, :46, :120, :137; :160 \"the card's 'about CHF x' is the Start dialog's figure\"",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The existing home for askcardchf's case (Start dialog figure equals the card's figure at rates 1.25 and 0.70)."
+          },
+          {
+            "item": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "file": "packages/runtime/test/notifications-credential-cards.test.ts",
+            "layer": "unit test",
+            "evidence": "notifications-credential-cards.test.ts:38-48 fixture card `estimate_usd_micro: 120_000, chf_per_usd: 0.8` through requestOpened -> requestWords",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Fixture builds the card in the USD+rate shape askcardchf replaces; must follow the new card shape."
+          },
+          {
+            "item": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "file": "packages/runtime/src/session/credential-words.ts",
+            "layer": "daemon/server",
+            "evidence": "credential-words.ts:86-89 askFigure reads the formatted estimateChf (\"CHF 0.00\" check); credential-refusal.test.ts (unplaced) passes a preformatted estimateChf",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Reader of the card's CHF string; unchanged if the string's source changes, but must be read."
+          },
+          {
+            "item": "W8j-sknc-askcardchf",
+            "bundle": "A02",
+            "file": "packages/runtime/src/session/result.ts",
+            "layer": "daemon/server",
+            "evidence": "result.ts:741-746 reads workBudgetChfMicro for the credential/start figures",
+            "in_plan": "placed-elsewhere:A01:sweep_hit_files (also A05/A06/A10/A11:files, A08:read_only_files)",
+            "proposed": "read-only",
+            "reason": "A Start-figure reader askcardchf must agree with; not in A02."
+          },
+          {
+            "item": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "file": "packages/runtime/test/checklist-month-cap.test.ts",
+            "layer": "unit test",
+            "evidence": "checklist.ts:187 `monthlyCapAt(human, input.chfPerUsd ?? DEFAULT_CHF_PER_USD).usdMicro`, :188 `monthSpent.usd_micro >= monthCap * 0.8` (A02 edit); checklist-month-cap.test.ts pins monthCapUsdMicro 80_000_000 and \"Budget: month $64.00 of $80.00 (80%)\"",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The only test of the checklist 80% month check, one of the month-cap checks modelcallcap unifies."
+          },
+          {
+            "item": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "file": "packages/runtime/test/specialist-approval.test.ts",
+            "layer": "unit test",
+            "evidence": "specialist-approval.test.ts:968-995 testing share from USD cap 15_000_000 pinning \"budget is CHF 1.20 (what is left of this month's testing share\"; :505 \"CHF 4.80.*CHF 4.00\"; source approval.ts:1284-1300 evalBudget (A02 edit)",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The approval testing share is a month-left figure the rule unifies; its only test is unplaced."
+          },
+          {
+            "item": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "file": "packages/runtime/test/loop-call-cap.test.ts",
+            "layer": "unit test",
+            "evidence": "loop-call-cap.test.ts:301-348 CapChecker with monthUsdMicro 100_000_000, rate_chf_per_usd 0.8, room",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Exercises the per-call CapChecker month room that modelcallcap changes."
+          },
+          {
+            "item": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "file": "packages/runtime/test/billing-ports.test.ts",
+            "layer": "unit test",
+            "evidence": "billing-ports.test.ts:15-85 the cap checker reads month spend via billing-ports.ts (A02 edit)",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The unit test of the file A02 edits for the month figure."
+          },
+          {
+            "item": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "file": "packages/billing/test/security-billing.test.ts",
+            "layer": "unit test",
+            "evidence": "security-billing.test.ts:36-39 and :115-117 CapChecker month caps",
+            "in_plan": "placed-elsewhere:A01:read_only_files",
+            "proposed": "test",
+            "reason": "Placed only for A01's ct8 reason; it pins CapChecker month caps that modelcallcap changes, so the rule is split."
+          },
+          {
+            "item": "W8j-sknc-modelcallcap",
+            "bundle": "A02",
+            "file": "packages/runtime/src/conversation/agent.ts",
+            "layer": "daemon/server",
+            "evidence": "agent.ts reads chatRoom; task-fix-tool.ts:80 (unplaced) deps.chatRoom 'the room the project's budget and the month cap leave'",
+            "in_plan": "placed-elsewhere:A06:files (also A11:files; A01/A07/A13:sweep_hit_files; A08:read_only_files)",
+            "proposed": "read-only",
+            "reason": "chatRoom readers of the month-left figure; must read the one figure but are not in A02's lists."
+          },
+          {
+            "item": "W8j-mgsk-roomdrift",
+            "bundle": "A02",
+            "file": "packages/runtime/src/session/promise.ts",
+            "layer": "daemon/server",
+            "evidence": "promise.ts:39-41 takes roomUsdMicro as a parameter; the shared promise used by the start check and the runner",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Consumer of the room figure roomdrift aligns between start check and runner."
+          },
+          {
+            "item": "SK-hv-NEW-2",
+            "bundle": "A02",
+            "file": "services/state-api/src/routes/sessions.ts",
+            "layer": "services",
+            "evidence": "sessions.ts:90-116 calls eventView(e, rate) with rate = currentChfRate(...) for JSON and SSE; eventText views.ts:258-268 builds the helper line",
+            "in_plan": "placed-elsewhere:A13:read_only_files",
+            "proposed": "read-only",
+            "reason": "The route that chooses the rate for the phone's helper line; A13's read-only reason is a product state check, not this rule."
+          },
+          {
+            "item": "SK-hv-NEW-2",
+            "bundle": "A02",
+            "file": "services/state-api/test/realtime.test.ts",
+            "layer": "unit test",
+            "evidence": "realtime.test.ts:296-311 reads session.event over SSE (eventView path)",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "If NEW-2's case must cover the SSE path as well as GET (both call eventView with the same rate), this is its home; otherwise routes.test.ts (A02 test) suffices."
+          }
+        ],
+        "notes": "Base baf7376939779c1e2177f532dfc860b6435aedc1, read only through git grep/show/ls-tree; placements checked against every bundle list in /tmp/frbench/step5-bundle-plan-v7.json. Pattern/hit counts are per item, git grep at base across all layers (approximate tallies from the session log). v7 recheck problem 2 (A01) confirmed: session-review-inbox.test.ts, chat-depth-words.test.ts and held-words.test.ts are unplaced and are the only tests of session-review-answers.ts:112, depth.ts:235-247 and held-words.ts; siblings credential-chat-share.test.ts and conversation.test.ts pin change-card words, not depth figures. Plan sweep gaps that produced the misses: money fault patterns excluded test paths; '* chfPerUsd' misses `usd * input.chfPerUsd` (task-check.ts:1676); formatMoney/SpendBar/<Money/AboutMoney/formatUsdMicroAsChf/Math.ceil and ADR rounding words were not searched; the ask card's writer (credential-ask.ts) and words (request-words.ts) are outside A02. One figure changes under the floor and will fail an existing test: notifications-channels.test.ts:753 (CHF 1.88 -> 1.87). Correction to an earlier note: task-fix-tool.ts is unplaced, not an A01 sweep hit. Checked and not findings: SK-hv-1 (all cap writers in budget.ts/compose.ts; settings-route.ts only refuses cap keys; project-join.ts inserts ids); SK-hv-13 and SK-hv-25 (only `let lo = 1` is helpers-room.test.ts:186, A02 test); phoneclient (real-daemon-start-check.test.ts and start-gate.test.ts already placed); state-api costs.ts/projects.ts/http.ts/main.ts pass the rate to views.ts (A01/A02 edit), fanout.ts compares spentChfMicro to stopCapChfMicro without formatting; push.test.ts:901 pins money() micro-units, not cents; main.test.ts pins the rate card only; notifications-voice.test.ts and credential-notify-once.test.ts carry no figures; approvals-web has no money formatting; desktop and mobile Tauri shells only pass notifications through; billing defaults.ts capsFromChf is test-only; agent/loop.ts roomFor is roomForWrites. services/state-api/test/sessions.test.ts does not exist at base."
+      },
+      {
+        "bundles": [
+          "A03",
+          "A04"
+        ],
+        "items_checked": [
+          {
+            "id": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 12,
+            "hits": 46
+          },
+          {
+            "id": "SK-hv-21",
+            "bundle": "A03",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "unit test",
+              "integration/e2e/live test",
+              "docs"
+            ],
+            "patterns_run": 6,
+            "hits": 10
+          },
+          {
+            "id": "SK-hv-22",
+            "bundle": "A03",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 4,
+            "hits": 6
+          },
+          {
+            "id": "SK-hv-23",
+            "bundle": "A03",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 4,
+            "hits": 6
+          },
+          {
+            "id": "SK-hv-11",
+            "bundle": "A03",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 3,
+            "hits": 5
+          },
+          {
+            "id": "SK-hv-4",
+            "bundle": "A03",
+            "layers": [
+              "script",
+              "test config",
+              "unit test",
+              "docs"
+            ],
+            "patterns_run": 5,
+            "hits": 9
+          },
+          {
+            "id": "W8j-skagfu-planbudget",
+            "bundle": "A03",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "script"
+            ],
+            "patterns_run": 10,
+            "hits": 62
+          },
+          {
+            "id": "W8j-mgsk-webplancost",
+            "bundle": "A03",
+            "layers": [
+              "UI",
+              "services",
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 8,
+            "hits": 21
+          },
+          {
+            "id": "W8j-sknc-phoneplanold",
+            "bundle": "A03",
+            "layers": [
+              "UI",
+              "services",
+              "daemon/server",
+              "unit test"
+            ],
+            "patterns_run": 6,
+            "hits": 14
+          },
+          {
+            "id": "W8j-rvpw-stateapiself",
+            "bundle": "A03",
+            "layers": [
+              "services",
+              "unit test",
+              "UI"
+            ],
+            "patterns_run": 5,
+            "hits": 31
+          },
+          {
+            "id": "W8j-skchk-pushtoken",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "desktop shell",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "script"
+            ],
+            "patterns_run": 9,
+            "hits": 41
+          },
+          {
+            "id": "W8j-skfind-importtoken",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 8,
+            "hits": 36
+          },
+          {
+            "id": "W8j-skfind-httptokentest",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test",
+              "test config"
+            ],
+            "patterns_run": 4,
+            "hits": 10
+          },
+          {
+            "id": "W8j-skfrv-ghesource",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "desktop shell",
+              "unit test"
+            ],
+            "patterns_run": 6,
+            "hits": 30
+          },
+          {
+            "id": "SK-hv-3",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 4,
+            "hits": 15
+          },
+          {
+            "id": "SK-hv-12",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 3,
+            "hits": 15
+          },
+          {
+            "id": "W8j-c1-errorlinesecret",
+            "bundle": "A04",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 7,
+            "hits": 25
+          },
+          {
+            "id": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "layers": [
+              "CI workflow",
+              "script",
+              "test config",
+              "unit test",
+              "integration/e2e/live test",
+              "docs",
+              "UI"
+            ],
+            "patterns_run": 8,
+            "hits": 36
+          }
+        ],
+        "findings": [
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "apps/ui/vitest.config.ts",
+            "layer": "test config",
+            "evidence": "apps/ui/vitest.config.ts:15 globalSetup is the per-run temp folder (test-tmp-global-setup.ts). The run removes the UI suite's logs, so the CI log scan (scripts/secret-scan.mjs:79) never reads them.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "v7 recheck problem 1, confirmed. A fix that keeps or redirects logs for the scan must reach every config that uses the temp folder, not only the root vitest.config.ts."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "apps/approvals-web/vitest.config.ts",
+            "layer": "test config",
+            "evidence": "apps/approvals-web/vitest.config.ts:12 uses the same test-tmp globalSetup, which removes the folder at the end of the run.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "v7 recheck problem 1, confirmed. Same rule as the root config."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "tests/live/vitest.config.ts",
+            "layer": "test config",
+            "evidence": "tests/live/vitest.config.ts:36 uses the test-tmp globalSetup, so live-run logs are removed before any scan.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "v7 recheck problem 1, confirmed."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "apps/ui/test/test-tmp.test.ts",
+            "layer": "unit test",
+            "evidence": "The UI-side case that holds the per-run temp folder (created, then removed at the end).",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "v7 recheck problem 1, confirmed. Its expectation changes if logs are kept for the scan."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "apps/approvals-web/test/test-tmp.test.ts",
+            "layer": "unit test",
+            "evidence": "The approvals-web case that holds the per-run temp folder.",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "v7 recheck problem 1, confirmed."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "apps/ui/playwright.config.ts",
+            "layer": "test config",
+            "evidence": "apps/ui/playwright.config.ts:26-29 calls startTestTmp and removes the folder at exit, so the Playwright run's logs are never scanned either.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Sibling of NEW-8: a fourth runner on the same temp folder, left out of the recheck's list."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "apps/ui/e2e/temp-folder.spec.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "apps/ui/e2e/temp-folder.spec.ts:10 holds the Playwright run's temp folder behaviour.",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Sibling of NEW-8: it changes if Playwright logs are kept for the scan."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "testenv/test/fixtures/test-tmp/vitest.config.ts",
+            "layer": "test config",
+            "evidence": "testenv/test/fixtures/test-tmp/vitest.config.ts:14 is the fixture run that testenv/test/test-tmp.test.ts (A04 test) starts to prove the folder is removed.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Sibling: A04's own test drives this fixture. A change to what the global setup keeps changes the fixture."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "testenv/test/fixtures/test-tmp/leaves-temp.check.ts",
+            "layer": "unit test",
+            "evidence": "The fixture check run under the fixture config above. It writes into the run folder and expects removal.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Sibling: same fixture pair."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "tests/live/src/report.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "tests/live/src/report.ts:37 writes the live report under the run's temp folder.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Sibling: a live-run output that holds model and tool text. Under the rule it should be scannable, but it is removed with the folder."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "tests/live/test/report.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "tests/live/test/report.test.ts:177-190 holds where the report is written (the temp folder).",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Sibling: changes with report.ts."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": ".github/workflows/desktop.yml",
+            "layer": "CI workflow",
+            "evidence": "desktop.yml:104-125: the ui-unit jobs on Linux and Windows run the UI suite with no `secrets:scan --logs` step. desktop.yml:170-175 uploads window logs with no scan.",
+            "in_plan": "placed-elsewhere:A09:files",
+            "proposed": "edit",
+            "reason": "The same security check is missing on the UI suite's CI. ci.yml is edited in A04 and desktop.yml only in A09, so the rule would be split."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "docs/requirements.md",
+            "layer": "docs",
+            "evidence": "docs/requirements.md:292 S.4 says 'Logs are scanned and redacted' and cites scripts/secret-scan.test.ts. On CI, the log scan reads 0 files.",
+            "in_plan": "placed-elsewhere:A09:files;A12:read_only_files;B02:files",
+            "proposed": "conditional",
+            "reason": "A sentence that stays false until NEW-8 lands. If its wording or evidence changes, the file is edited outside A04."
+          },
+          {
+            "item": "SK-hv-NEW-8",
+            "bundle": "A04",
+            "file": "AGENTS.md",
+            "layer": "docs",
+            "evidence": "AGENTS.md:57 'pnpm secrets:scan # repo and logs scan for credential shapes'.",
+            "in_plan": "placed-elsewhere:A13:files",
+            "proposed": "conditional",
+            "reason": "If the fix changes what --logs reads (for example the run folder), the working-rules line is edited in A13 only."
+          },
+          {
+            "item": "W8j-skchk-pushtoken",
+            "bundle": "A04",
+            "file": "packages/runtime/src/sandbox/process.ts",
+            "layer": "daemon/server",
+            "evidence": "process.ts:23-31 says the egress proxy holds only 'well-behaved clients' and the stand-in is 'weaker than a container'. process.ts:71 keeps the scrubbed host environment (HOME stays, so the host's gitconfig and ~/.ssh stay). docs/maintainers/sandbox.md:362-365 says it 'cannot stop a process from opening sockets directly, reading other host paths'.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "The item names 'the sandbox (no network or credentials)' as a guard against a planned push to main. For tier 0-1 tasks with no container engine, the sandbox is this stand-in, where an ssh push is not stopped. The case (each guard's removal fails it) and the security.md sentence must cover it, or the guard must be fixed here."
+          },
+          {
+            "item": "W8j-skchk-pushtoken",
+            "bundle": "A04",
+            "file": "packages/runtime/src/sandbox/factory.ts",
+            "layer": "daemon/server",
+            "evidence": "factory.ts:15-19 and :120-122 pick the process sandbox when no engine is reachable, and refuse it only for risk tier >= 2.",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Decides which sandbox guards a tier 0-1 coder's run_command, so it decides which guard stops a push to main."
+          },
+          {
+            "item": "W8j-skchk-pushtoken",
+            "bundle": "A04",
+            "file": "packages/runtime/src/sandbox/egress-proxy.ts",
+            "layer": "daemon/server",
+            "evidence": "In the process sandbox, the only network guard is HTTP(S)_PROXY pointing at this EgressProxy (process.ts:20, :24-29). Git over ssh does not use it.",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "It is the network half of the 'sandbox' guard on the stand-in."
+          },
+          {
+            "item": "W8j-skchk-pushtoken",
+            "bundle": "A04",
+            "file": "packages/runtime/test/sandbox-process.test.ts",
+            "layer": "unit test",
+            "evidence": "This is the process sandbox's suite. No case runs a git push from it.",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The required push-to-main case must fail when the sandbox guard is removed. On the stand-in, that case belongs here or in a sibling."
+          },
+          {
+            "item": "W8j-skchk-pushtoken",
+            "bundle": "A04",
+            "file": "docs/maintainers/sandbox.md",
+            "layer": "docs",
+            "evidence": "sandbox.md:360-365 describes the process sandbox's limits (direct sockets, host paths).",
+            "in_plan": "placed-elsewhere:B02:files",
+            "proposed": "conditional",
+            "reason": "The security.md sentence 'which guard stops it' must agree with this module doc. If process.ts changes, its doc is edited in B02 only, so the rule would be split."
+          },
+          {
+            "item": "W8j-skfind-importtoken",
+            "bundle": "A04",
+            "file": "packages/runtime/src/data/routes.ts",
+            "layer": "daemon/server",
+            "evidence": "routes.ts:46-53 accepts tokenRef for any github locator, and routes.ts:215-216 passes it on. import.ts:739-742 (pickTokenRef) returns a named ref with no host check, so the token can be sent to any host.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "The rule says a token goes only to the host it belongs to. The named-token path skips that check. If the fix covers it, the route changes."
+          },
+          {
+            "item": "W8j-skfind-importtoken",
+            "bundle": "A04",
+            "file": "packages/runtime/test/data-routes.test.ts",
+            "layer": "unit test",
+            "evidence": "data-routes.test.ts:138-172 posts tokenRef 'secret:github_token' with locator 'acme/service' and checks what reaches the importer.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Changes if a named token is held to its host."
+          },
+          {
+            "item": "W8j-skfrv-ghesource",
+            "bundle": "A04",
+            "file": "apps/ui/src/pages/project/DataTab.tsx",
+            "layer": "UI",
+            "evidence": "DataTab.tsx:248-254: the import Location field takes owner/name. import.ts:136-147 resolves it to gitRemoteBase, or to github.com when that is unset, as source-git.ts:233 does for skill sources.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Sibling of the ghesource field rule: a second field where owner/name means a host the person is not told. The fix says or resolves the host for skill sources (SourcesSection, A04); this import field is left out."
+          },
+          {
+            "item": "W8j-c1-errorlinesecret",
+            "bundle": "A04",
+            "file": "packages/critic/src/tier0.ts",
+            "layer": "daemon/server",
+            "evidence": "tier0.ts:81-88: ProcessCheckRunner puts a check's stdout and stderr, unredacted, into evidence `output`. The critic reads it, and the person reads it under 'See what was checked'. sandboxCheckRunner (loop/critic.ts:1336, A04) is the same capture.",
+            "in_plan": "unplaced",
+            "proposed": "edit",
+            "reason": "Same rule: outside text must be redacted before it enters a finding or a review. If only the sandbox capture is redacted, the default check runner stays raw (tier0.ts:148)."
+          },
+          {
+            "item": "W8j-c1-errorlinesecret",
+            "bundle": "A04",
+            "file": "packages/critic/test/tier0.test.ts",
+            "layer": "unit test",
+            "evidence": "The check-runner suite (tier0.test.ts:176 already holds output cleaning for 'See what was checked').",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The case with a secret-shaped line in a check's output goes here."
+          },
+          {
+            "item": "SK-hv-12",
+            "bundle": "A04",
+            "file": "evals/injection/cases/helper-005-critic-ask-heading.json",
+            "layer": "integration/e2e/live test",
+            "evidence": "helpers/review.ts:117-121 writes '- Asked: ${entry.ask}' and '- Ended: ...' unfenced into the critic's Helpers block. helper-005 tries a heading in the ask, but no fence or backtick run.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "A04's own sweep says every helper block (ask, reason, page, hunk) gets a fence-escape case. The ask case is unplaced. A backtick run in the ask could open a fence over the next helper's lines."
+          },
+          {
+            "item": "SK-hv-12",
+            "bundle": "A04",
+            "file": "evals/injection/cases/helper-006-critic-reason-approval.json",
+            "layer": "integration/e2e/live test",
+            "evidence": "The reason block (the '- Ended:' line, review.ts:120) has a case for an approval request but none for a fence escape.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Same sweep rule as helper-005."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "packages/runtime/test/w15-words.test.ts",
+            "layer": "unit test",
+            "evidence": "w15-words.test.ts:841-846 pins 'the writer's limit of CHF 0.40 per run' at rate 0.8 from the USD limit (budgetStopTitle and limitWords).",
+            "in_plan": "placed-elsewhere:A01:sweep_hit_files;A02:sweep_hit_files;A06:sweep_hit_files;A08:read_only_files",
+            "proposed": "test",
+            "reason": "Either branch changes this figure or its words, and the 0.70/0.80/1.25 cases belong here. A03 does not hold it."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "apps/ui/test/polish-words.test.tsx",
+            "layer": "UI",
+            "evidence": "polish-words.test.tsx:186-191 reads the Tasks row cap '(the writer's limit)'.",
+            "in_plan": "placed-elsewhere:A06:sweep_hit_files",
+            "proposed": "conditional",
+            "reason": "The Tasks row line is the line the item is about. If the cap words change (branch 2 adds 'follows the exchange rate'), this case changes outside A03."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "packages/runtime/src/registry/proposals.ts",
+            "layer": "daemon/server",
+            "evidence": "proposals.ts:158 copies max_budget_usd from a specialist proposal.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1 (the limit held as CHF) changes the field it carries."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/coder/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "coder/specialist.md:17 max_budget_usd: 3.0 (the source of 'the coder's limit').",
+            "in_plan": "placed-elsewhere:A04:read_only_files",
+            "proposed": "conditional",
+            "reason": "Branch 1 edits it. It is read-only in A04 and absent from A03."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/researcher/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "researcher/specialist.md:16 max_budget_usd: 2.5.",
+            "in_plan": "placed-elsewhere:A07:sweep_hit_files",
+            "proposed": "conditional",
+            "reason": "Branch 1 edits every specialist's limit."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/writer-marketing/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "writer-marketing/specialist.md:15 max_budget_usd: 1.5 (the writer's limit the tests read).",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/data-analyst/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "data-analyst/specialist.md:15 max_budget_usd: 2.5.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/designer/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "designer/specialist.md:15 max_budget_usd: 2.0.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/migration-specialist/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "migration-specialist/specialist.md:17 max_budget_usd: 4.0.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/ops-deploy/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "ops-deploy/specialist.md:16 max_budget_usd: 3.0.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/reviewer/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "reviewer/specialist.md:14 max_budget_usd: 1.5.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/science-evaluator/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "science-evaluator/specialist.md:16 max_budget_usd: 2.5.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "evals/registry/specialists/tester/specialist.md",
+            "layer": "daemon/server",
+            "evidence": "tester/specialist.md:16 max_budget_usd: 2.0.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "packages/runtime/test/registry.test.ts",
+            "layer": "unit test",
+            "evidence": "registry.test.ts:78, :273, :416-427, :605, :717, :778, :847-850 hold max_budget_usd (required, > 0, its validation message).",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1 renames or re-validates the field."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "packages/commands/test/specialist.test.ts",
+            "layer": "unit test",
+            "evidence": "specialist.test.ts:133, :183, :202 hold max_budget_usd in specialist commands.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "tests/live/src/registry.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "tests/live/src/registry.ts:63 and :94 write max_budget_usd into live specialist files.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "tests/live/test/harness.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "harness.test.ts:59 and :76 hold 'max_budget_usd: 3.0' and 'max_budget_usd: 0.5'.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1."
+          },
+          {
+            "item": "W8j-mgsk-speclimitchf",
+            "bundle": "A03",
+            "file": "tests/e2e/src/scenario-cloud-runner.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "scenario-cloud-runner.ts:156 passes maxBudgetUsd from d.max_budget_usd to the cloud runner.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Branch 1 changes what the cloud runner's per-run limit is built from."
+          },
+          {
+            "item": "SK-hv-4",
+            "bundle": "A03",
+            "file": "scripts/bench/journeys/helpers.cjs",
+            "layer": "script",
+            "evidence": "helpers.cjs:127-131 checks money: 'the person's lines add up to the session's spent figure'.",
+            "in_plan": "placed-elsewhere:B01:files;B02:files",
+            "proposed": "conditional",
+            "reason": "Refuse branch: every journey that checks money must refuse to run with FORERUNNER_BENCH_USAGE. budget.cjs is in A03, but this journey is only in B01/B02."
+          },
+          {
+            "item": "SK-hv-4",
+            "bundle": "A03",
+            "file": "scripts/bench/journeys/resume.cjs",
+            "layer": "script",
+            "evidence": "resume.cjs:212-218 checks 'It spent CHF x of its budget of CHF y' on the guide's card.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "A money-checking journey with the same refuse rule."
+          },
+          {
+            "item": "SK-hv-23",
+            "bundle": "A03",
+            "file": "packages/runtime/test/helpers-room.test.ts",
+            "layer": "unit test",
+            "evidence": "A03's own sweep names it as the item-G room test. It holds the case where the review's room binds.",
+            "in_plan": "placed-elsewhere:A01:sweep_hit_files;A02:test_files",
+            "proposed": "test",
+            "reason": "The required helper case where the review's room decides fits here or beside it. A03 does not hold it."
+          },
+          {
+            "item": "W8j-mgsk-webplancost",
+            "bundle": "A03",
+            "file": "packages/runtime/src/wiring/request-answers.ts",
+            "layer": "daemon/server",
+            "evidence": "request-answers.ts:582 assertAnswerAccepted is the server check that state-api routes/inbox.ts:150-153 uses for the phone, the offline queue and the approvals page. It accepts Approve on a plan card with no figures.",
+            "in_plan": "placed-elsewhere:A07:files",
+            "proposed": "conditional",
+            "reason": "'Offer no Approve there' when figures are missing is enforced only by the button unless the server refuses it. A stale page or the phone's queued answer still approves spending."
+          },
+          {
+            "item": "W8j-mgsk-webplancost",
+            "bundle": "A03",
+            "file": "services/state-api/src/routes/inbox.ts",
+            "layer": "services",
+            "evidence": "inbox.ts:142-153 answerRequestAs is the one answer path for the phone, /sync/outbox and the approvals page.",
+            "in_plan": "placed-elsewhere:A11:files;A10:read_only_files",
+            "proposed": "conditional",
+            "reason": "Same as request-answers.ts. It also holds the state-api case W8j-sknc-phoneplanold asks for."
+          },
+          {
+            "item": "W8j-sknc-phoneplanold",
+            "bundle": "A03",
+            "file": "services/state-api/src/routes/sync.ts",
+            "layer": "services",
+            "evidence": "sync.ts:115 replays the phone's queued answers through answerRequestAs.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "An older card with no figures can still be approved from the phone's offline queue."
+          },
+          {
+            "item": "W8j-sknc-phoneplanold",
+            "bundle": "A03",
+            "file": "apps/ui/src/mobile/outbox.ts",
+            "layer": "UI",
+            "evidence": "outbox.ts:7 queues the phone's actions and flushes them to POST /sync/outbox.",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "It is the path an Approve takes after the card has changed (figures now 'on the computer')."
+          },
+          {
+            "item": "W8j-mgsk-webplancost",
+            "bundle": "A03",
+            "file": "apps/ui/test/real-daemon-repository.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "real-daemon-repository.test.ts:51 imports intakeCardOf, intakeDecisionLine and intakeTotalLine from ../src/pages/InboxPage.tsx. apps/approvals-web/package.json has no @forerunner dependency, so it cannot import them.",
+            "in_plan": "placed-elsewhere:A05:sweep_hit_files;A06:test_files;A07:test_files;A08:read_only_files;A09:test_files;C01:read_only_files;A13:sweep_hit_files",
+            "proposed": "conditional",
+            "reason": "If the plan-card words helpers move to a shared module so approvals-web shows the same figures, this import changes outside A03."
+          }
+        ],
+        "notes": "A layer sweep of the never-cut items in bundles A03 and A04, read at baf7376939779c1e2177f532dfc860b6435aedc1 through git objects only. Each hit was checked against every bundle's five lists in /tmp/frbench/step5-bundle-plan-v7.json, using /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/lsweep-a0304-k7q/pl.py.\n\n1. The v7 recheck's problem 1 (A04 NEW-8) is confirmed. These are unplaced:\n   - apps/ui/vitest.config.ts:15, apps/approvals-web/vitest.config.ts:12 and tests/live/vitest.config.ts:36.\n   - The two app test-tmp tests.\n\n   Siblings not in the recheck:\n   - Playwright: apps/ui/playwright.config.ts:26-29 and e2e/temp-folder.spec.ts.\n   - The testenv fixture pair that A04's own test-tmp.test.ts drives.\n   - The live report (report.ts and report.test.ts).\n   - desktop.yml's ui-unit jobs and window upload, with no log scan. It is placed in A09 only, so the rule would be split.\n   - Two false or doc sentences: requirements.md S.4 and AGENTS.md:57.\n\n   Not a finding: packages/runtime/test/skills-module.test.ts:8 imports PATTERNS from secret-scan.mjs. It is affected only if the fix changes that export.\n\n2. pushtoken: the item takes 'the sandbox (no network or credentials)' as one of the two guards. For tier 0-1 tasks with no container engine, the sandbox is the process stand-in (factory.ts:15-19). That stand-in keeps the host's HOME and stops only proxy-respecting clients (process.ts:23-31, sandbox.md:360-365). Also, git.ts's default-branch rule guards only the app's own push, not an agent's `git push` through run_command. The case and the security.md sentence must say which guard holds on the stand-in.\n\n   session/runner.ts:1825-1840 issues the session token from grant.allowedTools. It is read only for the case: the grant comes from compose.ts (A04), so it is not reported.\n\n3. importtoken: a named tokenRef skips the host check (import.ts:739-742, data/routes.ts:46-53), and both are unplaced. The ghesource sibling is the data-import Location field (DataTab.tsx), which is unplaced.\n\n   Not findings, because compose.ts and runner.ts are A04 edits: compose.ts:3744 and :4835 and cloud-runner runner.ts:571 always allow github.com as a domain, even on GHE.\n\n4. errorlinesecret: the default check runner (critic tier0.ts:81) captures raw check output, the same way as the sandbox runner in A04. It and its test are unplaced.\n\n5. SK-hv-12: A04's sweep says every helper block (ask, reason, page, hunk) needs a fence-escape case. The ask and reason cases, helper-005 and helper-006, are unplaced, and their blocks are unfenced in helpers/review.ts:117-121.\n\n6. speclimitchf: the summary is the 0.70/0.80/1.25 figure case in w15-words.test.ts:841-846 and the Tasks row case in polish-words.test.tsx:191. Both are outside A03, so they are splits. Branch 1 (the limit held as CHF) reaches every evals/registry/specialists/*/specialist.md:\n   - eight are unplaced;\n   - coder is A04 ro;\n   - researcher is A07 sweep.\n\n   It also reaches proposals.ts:158 and the registry tests and live/e2e helpers listed.\n\n7. webplancost and phoneplanold: 'offer no Approve' is enforced only in the UI unless the shared answer check refuses it. That check is request-answers.ts (A07), routes/inbox.ts (A11) and sync.ts (unplaced). The phone's offline outbox can replay an Approve.\n\n8. SK-hv-4: helpers.cjs (B01/B02) and resume.cjs (unplaced) are money-checking journeys. Under the refuse branch, both must refuse to run with bench usage.\n\n9. SK-hv-23: helpers-room.test.ts is A01 sweep and A02 test only.\n\nItems with no new finding:\n- SK-hv-21, SK-hv-22 and SK-hv-11: readers and tests are in A03.\n- W8j-skagfu-planbudget: every applyProjectPlan caller (server.ts, intake.ts, injection-runner.ts, real-daemon-skills.test.ts) and every reader of a task budget (TasksTab, TaskDrawer, the three plan cards, state-api views, commands/task.ts) is in A03. The intake fixtures and plan-approval tests do not read a planned task budget.\n- W8j-rvpw-stateapiself: every self-comparison is in A03 (routes.test.ts, including crashContinueOf at :1265, answer-options.test.ts sweep, mobile-inbox.test.tsx:469, approvals-web inbox.test.tsx and the two fakes). review-verdict.test.ts is A03 ro with a reason that is still true.\n- W8j-skfind-httptokentest and SK-hv-3: the fake git host, cgi.ts, skills-sources.test.ts, loop.ts, sdk.ts, the injection runner and injection.test.ts are all in A04.\n\nThe patterns_run and hits counts are per item and cover distinct patterns and the distinct files they hit across the layers searched."
+      },
+      {
+        "bundles": [
+          "A05",
+          "A06"
+        ],
+        "items_checked": [
+          {
+            "id": "W8j-lce-paidlimit",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 16,
+            "hits": 135
+          },
+          {
+            "id": "W8j-stf-statusretry",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 20,
+            "hits": 115
+          },
+          {
+            "id": "W8j-lce-graphql403",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 5,
+            "hits": 123
+          },
+          {
+            "id": "W8j-rvquit-keepahead",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 25,
+            "hits": 122
+          },
+          {
+            "id": "W8j-lce-limitzone",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 22,
+            "hits": 168
+          },
+          {
+            "id": "W8j-lce-whymissing",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 10,
+            "hits": 47
+          },
+          {
+            "id": "W8j-lce-changeswording",
+            "bundle": "A05",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 27,
+            "hits": 264
+          },
+          {
+            "id": "W8j-lce-keptgone",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 15,
+            "hits": 371
+          },
+          {
+            "id": "W8j-lce-sweepreaders",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 21,
+            "hits": 282
+          },
+          {
+            "id": "W8j-lce-unnamedgone",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 13,
+            "hits": 82
+          },
+          {
+            "id": "W8j-lce-storedresult",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 9,
+            "hits": 102
+          },
+          {
+            "id": "W8j-lce-mergecounts",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 19,
+            "hits": 219
+          },
+          {
+            "id": "W8j-lce-theretests",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "test config",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 14,
+            "hits": 85
+          },
+          {
+            "id": "W8j-sknc-docssiblings",
+            "bundle": "A06",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "CI workflow",
+              "script"
+            ],
+            "patterns_run": 31,
+            "hits": 290
+          }
+        ],
+        "findings": [
+          {
+            "item": "W8j-lce-limitzone",
+            "bundle": "A05",
+            "file": "packages/runtime/src/session/start-check.ts",
+            "layer": "daemon/server",
+            "evidence": "start-check.ts:517-526 builds pullRequestsWaiting from keptForPullRequest(t.reason).lifts and copies that phrase into pullRequestsWaiting[].lifts (type at :157). The phrase is worded when it is written (prLimitReason; runner.ts:7042-7043 limitLiftsWords(limit, \"changes\", zone)). The Start dialog then shows it in the zone that applied at write time.",
+            "in_plan": "placed-elsewhere:A06:files",
+            "proposed": "edit",
+            "reason": "limitzone stores the instant and words it at read time. This reader has no zone today and passes on the stored words, so it has to change in the same bundle. A06 runs after A05, so A05 would ship with the Start dialog still in the old zone, or with an unworded instant if the reason's format changes. The file is also in A02 and A03 files and A01 and A08 read only, but not in A05."
+          },
+          {
+            "item": "W8j-lce-changeswording",
+            "bundle": "A05",
+            "file": "packages/runtime/test/skills-source-words.test.ts",
+            "layer": "unit test",
+            "evidence": "skills-source-words.test.ts:20-52 pins GitHub's primary limit (new ForerunnerError(\"provider_rate_limit\",\"GitHub API rate limit exceeded\",{resetAt}), no secondary) as \"GitHub's limit on reads is reached until 5 December 14:02\" and \"...for now\". It also pins repoSkillsUnreadableLine(...). Those words come from find-words.ts:159-166 limitClause(..., \"reads\"), which is an A05 file and is on A05's own sweep list (\"every reader of githubLimitOf / limitClause\").",
+            "in_plan": "placed-elsewhere:A12:test_files",
+            "proposed": "test",
+            "reason": "The rule says the primary limit is one budget and reads \"GitHub's limit\". Changing limitClause for the primary limit breaks this test, or leaves it pinning the false \"on reads\" form. It is placed only in A12, so the rule is split."
+          },
+          {
+            "item": "W8j-lce-changeswording",
+            "bundle": "A05",
+            "file": "apps/ui/test/real-daemon-skills.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": "real-daemon-skills.test.ts:350-355 pins the primary limit through the real daemon and the UI client: \"This project's skills cannot be read now: GitHub's limit on reads is reached until 5 March 14:05.\" (also the 'the limit lifts' and resetAt hits)",
+            "in_plan": "placed-elsewhere:A04:test_files",
+            "proposed": "test",
+            "reason": "This is the boundary test of the same sentence. It is in A04, A07, A08, A09 and A12 test_files, A03 and A13 sweep and B02 read only, but not in A05. If A05 rewords the primary limit, A05's run breaks this test, or the test keeps the false wording."
+          },
+          {
+            "item": "W8j-stf-statusretry",
+            "bundle": "A05",
+            "file": "docs/decisions/0122-the-status-issue.md",
+            "layer": "docs",
+            "evidence": "ADR 0122 point 5 (:70-77) and point 6 (:79) set when writes go out and when the body is rebuilt. The amendment at :161-163 says the writer \"rebuilds the body at Quit and at the daemon's start when a rebuild waited on its interval\". statusretry adds two more rebuilds of a failed body: when GitHub answers again, and at start.",
+            "in_plan": "placed-elsewhere:A07:read_only_files",
+            "proposed": "edit",
+            "reason": "The decision record states the rebuild times this fix changes, so it needs an amendment. A07's read-only reason is about markers and no longer covers this. No A05 list names the ADR."
+          },
+          {
+            "item": "W8j-stf-statusretry",
+            "bundle": "A05",
+            "file": "packages/runtime/test/feed-tail-reads.test.ts",
+            "layer": "unit test",
+            "evidence": "feed-tail-reads.test.ts:11-16 counts what one status-board read costs on GitHub in the stand-in's request log. It builds new StatusBoard({... bodyIntervalMs: 0 ...}) at :67-75; the cases are at :89 and :115.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "The fix ties the pending rebuild to \"the same read point that lifts the GitHub wait\". This test is the guard that a board read with nothing pending writes and reads nothing extra. If the retry hooks into the read path, this test must stay green or gain a case. It is in no bundle."
+          },
+          {
+            "item": "W8j-lce-limitzone",
+            "bundle": "A05",
+            "file": "packages/runtime/src/skills/repo.ts",
+            "layer": "daemon/server",
+            "evidence": "skills/repo.ts:175 keeps this.lastKept(project.id, sourceProblemOfError(e, zone)): GitHub's limit is worded \"until <day time>\" in the zone of the moment it failed. :271 keeps it in the in-memory lastRead as { ...EMPTY, cannotRead: why }. skills/resolve.ts:181-183 (repo.last(p.id) on a slow read) and :201 (unreadable) show that kept wording again later.",
+            "in_plan": "placed-elsewhere:A07:files",
+            "proposed": "conditional",
+            "reason": "This is a second place where the limit time is worded at write time and read later. It is in memory only and replaced at the next successful read, so it is lower risk. It is in A07, A08, A09 and A12 (resolve.ts: A07, A09, A12 files and A08 read only), not A05. Add it if limitzone means every stored or kept limit wording."
+          },
+          {
+            "item": "W8j-sknc-docssiblings",
+            "bundle": "A06",
+            "file": "packages/runtime/src/daemon/take-over-retry.ts",
+            "layer": "daemon/server",
+            "evidence": "take-over-retry.ts:149 out = await deps.scaffold(project) opens or updates the docs pull request on Try again. :129-137 retryIntake opens the plan's docs pull request. Neither calls a recount. The route at server.ts:1574-1599 (A06) only emits a project event. The recount (compose.ts:3849 recountDocs → pullRequests.view) is called only after refreshGuide (compose.ts:3542, :6767) and at session end (runner.ts:5732 docsSettled).",
+            "in_plan": "placed-elsewhere:A05:files",
+            "proposed": "conditional",
+            "reason": "This is a docs pull request write outside the docs step. The header's \"and the docs one\" count lags here until the next listing. A06 can recount in the route (server.ts, A06). If it puts the recount inside retryTakeOverDocs as a new dep, the file is only in A05 (and A01 read only), and the rule is split."
+          },
+          {
+            "item": "W8j-sknc-docssiblings",
+            "bundle": "A06",
+            "file": "packages/runtime/test/take-over-retry.test.ts",
+            "layer": "unit test",
+            "evidence": "take-over-retry.test.ts:34-64 covers Try again opening the plan's docs pull request and the scaffold's refusals. It has no case for the header count after the docs pull request opens.",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "The item asks for \"a case for any that does not\" recount. If the recount goes into retryTakeOverDocs, this is that unit case's file. It is in no bundle. If the recount goes into the route, a real-daemon case in an A06 test file covers it instead."
+          },
+          {
+            "item": "W8j-lce-storedresult",
+            "bundle": "A06",
+            "file": "packages/commands/src/commands/summary.ts",
+            "layer": "daemon/server",
+            "evidence": "summary.ts:117-142 withResultNow reads chat's \"summary\" and Read aloud's last result through ctx.ports.resultNow(p.id, since, stored) only. chatProjectSummary (:70-96) and spokenProjectSummary (:37-56) show it. The Overview adds mergedSinceLine and resultTextNow in views.ts:700-729; this path does not.",
+            "in_plan": "placed-elsewhere:A05:files",
+            "proposed": "conditional",
+            "reason": "This is a reader of the stored result for storedresult, unnamedgone and mergecounts (which names chat). It stays correct only if those fixes live inside resultAfterWait or compose's resultNow wiring (compose.ts:6598-6600, A06). Two cases make it split: unnamedgone needs the session's recorded pullRequestsWaiting ids, which this port does not pass, or mergecounts rewrites the count outside resultAfterWait. The file is in A01 and A05 only."
+          },
+          {
+            "item": "W8j-lce-unnamedgone",
+            "bundle": "A06",
+            "file": "packages/commands/src/types.ts",
+            "layer": "daemon/server",
+            "evidence": "types.ts:511-515 resultNow?(projectId, since, text): the port carries no session or its outcome. resultAfterWait (run-indicator.ts:93-110) has the same inputs. The recorded ids are only in the session's outcome (result.ts:105 pullRequestsWaiting, written at runner.ts:5420).",
+            "in_plan": "placed-elsewhere:A10:files",
+            "proposed": "conditional",
+            "reason": "Placing the unnamed tasks from the recorded ids may need the session passed through this port signature, and through its implementation at compose.ts:6600. The file is in A10 files, A01, A05, A07 and A12 sweep and A02 read only. It is not in A06."
+          },
+          {
+            "item": "W8j-lce-mergecounts",
+            "bundle": "A06",
+            "file": "packages/runtime/test/writing-rules.test.ts",
+            "layer": "unit test",
+            "evidence": "writing-rules.test.ts:495-545 pins sessionResultLines' merge clauses for the Last result: checksPendingPrs, unansweredPrs, and limitedPrs → \"N reviewed pull requests merge once GitHub's limit lifts; Forerunner tries again.\". They are written at result.ts:840-866, the count beside the header's while a merge waits for the limit.",
+            "in_plan": "placed-elsewhere:A08:read_only_files",
+            "proposed": "conditional",
+            "reason": "A08's read-only reason (\"pins changeNotAppliedWords, the EBUSY folder warning and the stop words\") does not cover these lines. If mergecounts makes one count by changing sessionResultLines' counts or clauses at write time rather than only at read, this test pins them. It is in A01 sweep and A08 read only, not A06."
+          },
+          {
+            "item": "W8j-lce-storedresult",
+            "bundle": "A06",
+            "file": "docs/maintainers/commands.md",
+            "layer": "docs",
+            "evidence": "commands.md:90 says chat's \"summary\" reads the last result \"through `ports.resultNow` (the daemon's `resultAfterWait`)\". :1450-1452 describe READY_WAIT_REASONS and \"It runs at your next Start once GitHub answers.\"",
+            "in_plan": "placed-elsewhere:A02:files",
+            "proposed": "conditional",
+            "reason": "This doc belongs to the commands module. It needs an edit if A06 changes the resultNow port or what chat's summary reads (see the summary.ts and types.ts findings). It is in A02, A03, A07, A08, A10, A11 and A12, not A05 or A06."
+          }
+        ],
+        "notes": "The v7 recheck problems (result.recheck in /tmp/frbench/runW8-step5-plan-v7-result.json) are about A04, A01, A07 and A08, plus two nits. None is in A05 or A06, so none is carried here.\n\n**Plan notes that are not findings, because the file is placed in A05:**\n- **extensions.md trigger names the wrong item.** A05's conditional_files entry for docs/maintainers/extensions.md is triggered by \"only if graphql403 changes find-words.ts' limit words\". The file is listed only as conditional, so this is not a finding. But extensions.md:325 quotes \"GitHub's limit on reads is reached until <readAtWords>\" for the primary limit's reset. The item that changes those words is changeswording, not graphql403. With changeswording's own sweep (limitClause, find-words.ts), the condition is all but certain, so it should name changeswording.\n- **\"On reads\" docs.** user-guide.md:364-365 and :2136, capabilities.md:1057-1060 and runtime.md:3854 also quote \"on reads\". They are A05 files.\n\n**Checked and found clean or placed:**\n- **sweepreaders.** task-display.ts:159 (keptThereOf in loadTaskDisplayContext) is placed only outside A05/A06 (A04, A07, A10, A12; A01 and A11 sweep). It needs no edit:\n  - the task views are swept at server.ts:1654 before :1660;\n  - loadTaskDisplayContext has no keepsWorkFor, so it cannot sweep;\n  - its other callers are all in A06 or swept: views.ts:383 and :661, session-list.ts:991, and recall.ts:669 and :763 (chat, swept through keptWorkSweep, compose.ts:7325);\n  - task-check.ts:510 and :874 feed a model prompt, not a sentence the person reads.\n- **theretests.** It needs no two-installs harness edit. The existing two-computer case (real-daemon-github-waits.test.ts:1253-1300, an A06 test) uses composeWithRolePlayer with two homes on one store, and real-daemon-harness.ts is in A06 test_files. FakeGitHost.secondaryLimit is a public field. The test configs glob test/**/*.test.ts(x), so new files are picked up.\n- **graphql403.** projects-mirror.ts:935 isRateLimit would stop a mirror run on a GraphQL secondary limit instead of counting an error. That is behaviour, not a sentence; projects-mirror.test.ts is unplaced. issueRefusalOf (githost/types.ts:301) already maps provider_rate_limit to rate_limited. The pin and revision catches (github.ts:1101, :1122) are in github.ts (A05).\n- **statusretry.** evals/src/injection-runner.ts also builds new StatusBoard (A03, A04 and B02 files). It is affected only if the constructor gains a required dep.\n- **paidlimit.** packages/state/src/repos/task.ts:80-91 READY_WAIT_REASONS and ready-wait-reasons.test.ts are unplaced. They matter only if paidlimit adds a new ready wait reason. The described fix keeps paid work through the done-task PR reasons (prLimitReason), so this is not reported. The cloud runner (services/cloud-runner, A05) wires no docs and shares PrTaskExecutor. The phone's eventText never shows the github.waits `line`.\n- **Test harness.** A05's real-daemon tests import real-daemon-harness.ts (A06 tests) read-only. It is not reported, because no harness edit is evident.\n\n**Other notes:**\n- **docssiblings.** Every other place that writes a docs pull request is in A06: create-project.ts:219, intake.ts:3149 and :3312, compose.ts:6811 (writeMarker), runner.ts:5685 and :5722 (docsSettled at :5732), and refreshGuide (compose.ts:3542 and :6767, recounted). status-board.ts:1332 closes fr/status, which isDocsBranch (docs.ts:170-173) no longer counts.\n- **Counts.** patterns_run and hits count git grep patterns at baf73769 over apps (including apps/desktop, apps/mobile and apps/ui/src/mobile), packages, services, scripts, testenv, evals, tests, .github, docs/user-guide.md, docs/maintainers, docs/decisions and the root configs. Hits are files for -l batch runs and lines for one-off greps.\n- **Model-provider resetAt.** These hits (Claude usage limits) are a different rule and are not counted as limitzone findings."
+      },
+      {
+        "bundles": [
+          "A07",
+          "A08"
+        ],
+        "items_checked": [
+          {
+            "id": "W8j-fxpw-answersmarker",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "ADRs",
+              "unit test",
+              "integration/e2e/live test",
+              "fake daemon",
+              "script"
+            ],
+            "patterns_run": 6,
+            "hits": 87
+          },
+          {
+            "id": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "mobile screens",
+              "approvals-web",
+              "desktop shell",
+              "services",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "real-daemon harness",
+              "two-installs harness",
+              "fake daemon"
+            ],
+            "patterns_run": 11,
+            "hits": 256
+          },
+          {
+            "id": "W8j-skag-editspecialist",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "unit test",
+              "integration/e2e/live test",
+              "fake daemon"
+            ],
+            "patterns_run": 5,
+            "hits": 191
+          },
+          {
+            "id": "W8j-skchk-guidesplit",
+            "bundle": "A07",
+            "layers": [
+              "docs (user-guide, UPDATE-LOG, maintainers)",
+              "daemon/server",
+              "unit test"
+            ],
+            "patterns_run": 3,
+            "hits": 38
+          },
+          {
+            "id": "W8j-skchk-splitother",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "commands",
+              "chat tool",
+              "UI",
+              "fake daemon",
+              "unit test",
+              "integration/e2e/live test"
+            ],
+            "patterns_run": 5,
+            "hits": 137
+          },
+          {
+            "id": "W8j-skfrv-changedfiles",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "unit test"
+            ],
+            "patterns_run": 2,
+            "hits": 304
+          },
+          {
+            "id": "W8j-skfrv-updatesempty",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "UI",
+              "docs",
+              "unit test",
+              "fake daemon"
+            ],
+            "patterns_run": 4,
+            "hits": 100
+          },
+          {
+            "id": "W8j-sknc-guidehome",
+            "bundle": "A07",
+            "layers": [
+              "UI",
+              "docs",
+              "unit test",
+              "real-daemon test"
+            ],
+            "patterns_run": 3,
+            "hits": 111
+          },
+          {
+            "id": "W8j-sknc-sessionpagerun",
+            "bundle": "A07",
+            "layers": [
+              "UI",
+              "unit test"
+            ],
+            "patterns_run": 6,
+            "hits": 54
+          },
+          {
+            "id": "W8j-skrv3-badname",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "helpers brief",
+              "UI",
+              "unit test"
+            ],
+            "patterns_run": 4,
+            "hits": 54
+          },
+          {
+            "id": "W8j-skrv3-splitoutcome",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server",
+              "chat/recall",
+              "continuation brief",
+              "UI",
+              "docs",
+              "unit test"
+            ],
+            "patterns_run": 5,
+            "hits": 134
+          },
+          {
+            "id": "W8j-stf-readpromise",
+            "bundle": "A07",
+            "layers": [
+              "daemon/server (emitter, SSE)",
+              "UI (sse, store, SkillsGroup)",
+              "session log words",
+              "docs",
+              "ADR 0124",
+              "unit test",
+              "real-daemon test"
+            ],
+            "patterns_run": 8,
+            "hits": 136
+          },
+          {
+            "id": "W8j-pm5-staledialog",
+            "bundle": "A08",
+            "layers": [
+              "UI dialogs",
+              "daemon/server routes",
+              "commands executor",
+              "voice bridge",
+              "chat agent",
+              "remote watcher",
+              "mobile screens",
+              "approvals-web",
+              "state-api",
+              "desktop shell",
+              "docs",
+              "unit test",
+              "real-daemon test",
+              "e2e"
+            ],
+            "patterns_run": 8,
+            "hits": 366
+          },
+          {
+            "id": "W8j-lce-handoffday",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server (facts, recall)",
+              "UI",
+              "fake daemon",
+              "docs",
+              "unit test",
+              "real-daemon test"
+            ],
+            "patterns_run": 5,
+            "hits": 196
+          },
+          {
+            "id": "W8j-lce-planansweredday",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server",
+              "state repos",
+              "UI",
+              "services/cloud-runner",
+              "docs",
+              "unit test",
+              "e2e"
+            ],
+            "patterns_run": 5,
+            "hits": 72
+          },
+          {
+            "id": "W8j-lce-mergedatnow",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server",
+              "state repos and migration",
+              "capabilities githost",
+              "testenv githost stand-in",
+              "bench scripts",
+              "docs",
+              "unit test",
+              "real-daemon test"
+            ],
+            "patterns_run": 5,
+            "hits": 324
+          },
+          {
+            "id": "W8j-lce-docrecallday",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server (recall, read-tools, docs routes)",
+              "UI (Docs tab)",
+              "docs",
+              "unit test",
+              "real-daemon test"
+            ],
+            "patterns_run": 3,
+            "hits": 430
+          },
+          {
+            "id": "W8j-wf-diskholds",
+            "bundle": "A08",
+            "layers": [
+              "unit test",
+              "test config (vitest.config.ts unit project)",
+              "global setup (testenv test-tmp)",
+              "CI workflow (ci.yml unit-windows)",
+              "docs"
+            ],
+            "patterns_run": 4,
+            "hits": 171
+          },
+          {
+            "id": "W8j-skfind-winheldfile",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server (skills fetch, repo, source-git prune)",
+              "unit test",
+              "CI workflow",
+              "test config",
+              "docs (platform-notes)"
+            ],
+            "patterns_run": 4,
+            "hits": 162
+          },
+          {
+            "id": "W8i-mb-holdthinui",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server start route",
+              "UI Start",
+              "two-installs harness",
+              "real-daemon test",
+              "unit test",
+              "e2e",
+              "docs"
+            ],
+            "patterns_run": 5,
+            "hits": 611
+          },
+          {
+            "id": "W8i-wnc-tests",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server",
+              "voice",
+              "remote watcher",
+              "UI Inbox",
+              "unit test",
+              "real-daemon test",
+              "e2e"
+            ],
+            "patterns_run": 4,
+            "hits": 49
+          },
+          {
+            "id": "W8j-stf-doublestop",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server routes",
+              "kill switch",
+              "commands (session.stop)",
+              "chat",
+              "voice",
+              "remote watcher",
+              "services/cloud-runner",
+              "desktop shell (tray)",
+              "UI",
+              "mobile",
+              "docs",
+              "unit test",
+              "real-daemon test",
+              "e2e"
+            ],
+            "patterns_run": 8,
+            "hits": 510
+          },
+          {
+            "id": "W8j-lce-critic-skillread",
+            "bundle": "A08",
+            "layers": [
+              "daemon/server (uses.ts, compose, event-audience)",
+              "critic package",
+              "evals",
+              "UI (SkillsGroup, FindSkillsDialog, InboxPage)",
+              "bench scripts",
+              "docs (user-guide, UPDATE-LOG, requirements, maintainers)",
+              "unit test",
+              "real-daemon test"
+            ],
+            "patterns_run": 7,
+            "hits": 607
+          }
+        ],
+        "findings": [
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "packages/runtime/test/elsewhere-chat.test.ts",
+            "layer": "unit test",
+            "evidence": ":13 and :135 assert chat's \"last seen at 08:00\" built from elsewhereOf (recovery.ts:91-108, lastSeen = max(device.last_seen ?? created_at, session.updated_at))",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Known problem K1 confirmed: the chat reader of the same elsewhereOf day has a case that must change or fail when session.updated_at stops counting as the other computer's sign."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "packages/runtime/test/session-live-stream.test.ts",
+            "layer": "unit test",
+            "evidence": ":221-224 pin \"On your other computer, last seen at 08:00\" and the gone sentence from elsewhereOf",
+            "in_plan": "placed-elsewhere:A13:test_files",
+            "proposed": "test",
+            "reason": "Pins the words lastseen changes; rule split with A13."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/ui/test/real-daemon-harness.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": ":476-604 goneDesktopsWorld / GONE_T0 builds the shared-store two-desktop world, calls device.seen(deskB, T0) and asserts no \"last seen\" while seen",
+            "in_plan": "placed-elsewhere:A01,A02,A03,A04,A06,A08,A09,A11,A13:test_files",
+            "proposed": "test",
+            "reason": "The real-daemon world the lastseen boundary case needs (a session row written after the device's last sign); A07 does not hold it."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/ui/test/real-daemon-core.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": ":10706-10760 and :10990-11040 real-daemon gone-desktop cases assert \"last seen at 08:00\"",
+            "in_plan": "placed-elsewhere:A11,A12,A13:test_files (A07 holds it read_only with a guidehome reason only)",
+            "proposed": "test",
+            "reason": "The A07 read-only reason does not cover lastseen; these cases read the day lastseen changes and must be in A07 as test or with a lastseen reason."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/ui/test/two-installs.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": ":635 composeTwo; named by A07 windows_tests/walk_throughs for lastseen's case; each install has its own SQLite store, so a shared other-computer sign needs harness changes",
+            "in_plan": "placed-elsewhere:A08,A13:test_files;A04,A09:read_only_files",
+            "proposed": "conditional",
+            "reason": "A07 names this harness for its case but does not place it; edit only if the case is built on two installs."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/ui/test/gone-words.test.tsx",
+            "layer": "unit test",
+            "evidence": ":41-59 pin GONE_LABEL \"On your other computer, last seen at 09:05\"",
+            "in_plan": "placed-elsewhere:A01:read_only_files",
+            "proposed": "read-only",
+            "reason": "Pins the label words; A01's reason is another item's."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/ui/test/sessions-tab.test.tsx",
+            "layer": "unit test",
+            "evidence": ":598-604 gone row reads its last seen",
+            "in_plan": "placed-elsewhere:A01,A08:read_only_files",
+            "proposed": "read-only",
+            "reason": "Reader of the same words; reasons in A01/A08 are other items'."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "packages/runtime/src/remote/watcher.ts",
+            "layer": "daemon/server",
+            "evidence": ":789-807 runPause: the phone's pause goes to session.pause -> pauseSession port, which writes the session row (updated_at, counted as a sign by elsewhereOf)",
+            "in_plan": "placed-elsewhere:A02:files;A08:read_only_files",
+            "proposed": "read-only",
+            "reason": "A writer of session.updated_at the guard must ignore; covered by remote-watcher.test.ts (A08 test)."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "packages/runtime/src/remote/presence.ts",
+            "layer": "daemon/server",
+            "evidence": ":98-140 DesktopPresence.beat heartbeats device.last_seen when services||remoteEnabled (compose.ts:7672-7686); remote-presence.test.ts:129-137 (also unplaced) pins it",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "The only writer of the other computer's own sign; edit and test if the fix needs a sign while remote is off."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/approvals-web/src/lib/presence.ts",
+            "layer": "approvals-web",
+            "evidence": ":34-48 pcPresence counts a pc session running/paused as the PC online, not the PC's own sign",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Same rule on the phone web page; at least read-only with a reason, edit if it says the PC was seen."
+          },
+          {
+            "item": "W8j-lce-lastseen",
+            "bundle": "A07",
+            "file": "apps/ui/test/settings-devices.test.tsx",
+            "layer": "unit test",
+            "evidence": ":113 last seen in Settings devices (sibling of DevicesSection.tsx, which A07 holds read-only)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Pins a last-seen line of the devices list."
+          },
+          {
+            "item": "W8j-fxpw-answersmarker",
+            "bundle": "A07",
+            "file": "packages/runtime/test/continuity-cancel.test.ts",
+            "layer": "unit test",
+            "evidence": ":560-680 reads the committed decision record and commit subjects (expect(subjects).not.toContain(String(card?.id)); record().split(A).length - 1 === 1 after Undo), the idempotency the marker gives (person-questions.ts:984, :991-1038, :1082-1100)",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The case that fails if removing the request id from the committed file breaks write-once."
+          },
+          {
+            "item": "W8j-fxpw-answersmarker",
+            "bundle": "A07",
+            "file": "docs/decisions/0095-questions-only-the-person-can-answer.md",
+            "layer": "docs (ADR)",
+            "evidence": ":49-52 decides one section per request with a marker so it is never written twice",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "ADR the rule amends if the marker changes or goes."
+          },
+          {
+            "item": "W8j-sknc-guidehome",
+            "bundle": "A07",
+            "file": "apps/ui/test/home.test.tsx",
+            "layer": "unit test",
+            "evidence": "Home card's UI test (the Home-card branch of the outage words)",
+            "in_plan": "placed-elsewhere:A11:test_files",
+            "proposed": "conditional",
+            "reason": "Needed if guidehome is fixed on the Home card."
+          },
+          {
+            "item": "W8j-skfrv-updatesempty",
+            "bundle": "A07",
+            "file": "apps/ui/src/pages/FindSkillsDialog.tsx",
+            "layer": "UI",
+            "evidence": ":19 and :193-195 read the source read state that A07's map sweep names",
+            "in_plan": "placed-elsewhere:A04,A12:files;A08:read_only_files",
+            "proposed": "read-only",
+            "reason": "Reader of the newest/last-read words; A08's reason is critic-skillread's."
+          },
+          {
+            "item": "W8j-skrv3-badname",
+            "bundle": "A07",
+            "file": "packages/runtime/src/brief.ts",
+            "layer": "daemon/server",
+            "evidence": ":131 HelperBriefSchema skills: z.array(z.string().trim().min(1)).optional(): one empty model-written skill name refuses the whole brief (brief_incomplete)",
+            "in_plan": "placed-elsewhere:A01,A08:read_only_files;A12:sweep_hit_files",
+            "proposed": "read-only",
+            "reason": "Sibling of dropped-not-refused names (low confidence); conditional edit if helper briefs are in the rule."
+          },
+          {
+            "item": "W8j-skchk-splitother",
+            "bundle": "A07",
+            "file": "packages/runtime/src/conversation/task-fix-tool.ts",
+            "layer": "daemon/server",
+            "evidence": ":184 runTaskCheck and :296 applyTaskChanges: chat fix_tasks applies task.split, a split path the map omits",
+            "in_plan": "placed-elsewhere:A01:sweep_hit_files",
+            "proposed": "read-only",
+            "reason": "A split path that must narrow the part's skills; read to confirm it goes through the fixed apply."
+          },
+          {
+            "item": "W8j-skchk-splitother",
+            "bundle": "A07",
+            "file": "packages/runtime/test/chat-fix-tasks.test.ts",
+            "layer": "unit test",
+            "evidence": ":37-60, :289-294, :966 composed chat split cases",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "The chat path's split case the item says is missing."
+          },
+          {
+            "item": "W8j-skchk-splitother",
+            "bundle": "A07",
+            "file": "packages/commands/test/selftasks-chat.test.ts",
+            "layer": "unit test",
+            "evidence": ":78-117 chat task.split case",
+            "in_plan": "unplaced",
+            "proposed": "test",
+            "reason": "Registry-level case for the chat split path."
+          },
+          {
+            "item": "W8j-skchk-splitother",
+            "bundle": "A07",
+            "file": "packages/runtime/test/task-proposal-sync.test.ts",
+            "layer": "unit test",
+            "evidence": ":206 the suggestion-yes split path (task-proposal.ts:296)",
+            "in_plan": "placed-elsewhere:A01:test_files;A08:read_only_files",
+            "proposed": "test",
+            "reason": "Where the suggestion-yes path's narrowing case belongs."
+          },
+          {
+            "item": "W8j-skrv3-splitoutcome",
+            "bundle": "A07",
+            "file": "packages/runtime/src/session/task-context.ts",
+            "layer": "daemon/server",
+            "evidence": ":312 the continuation brief quotes source.outcome (a split part's empty outcome)",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Reader of a part's outcome; edit if parts can still be written with an empty outcome."
+          },
+          {
+            "item": "W8j-skrv3-splitoutcome",
+            "bundle": "A07",
+            "file": "packages/runtime/src/conversation/recall.ts",
+            "layer": "daemon/server",
+            "evidence": ":777 chat says \"What done looks like: ${task.outcome}\"",
+            "in_plan": "placed-elsewhere:A08,A11:files",
+            "proposed": "read-only",
+            "reason": "Reader of a part's outcome in chat."
+          },
+          {
+            "item": "W8j-skag-editspecialist",
+            "bundle": "A07",
+            "file": "apps/ui/src/pages/InboxPage.tsx",
+            "layer": "UI",
+            "evidence": ":371-386 plan card \"Skills:\" line",
+            "in_plan": "placed-elsewhere:A01,A02,A03,A10,A12:files;A08 and others:read_only_files",
+            "proposed": "read-only",
+            "reason": "The plan card reader the item names (it lists the old specialist's skills after a change)."
+          },
+          {
+            "item": "W8j-skchk-guidesplit",
+            "bundle": "A07",
+            "file": "docs/status/UPDATE-LOG.md",
+            "layer": "docs",
+            "evidence": ":597-598 U-099 \"Each part a split adds keeps the task's list as stored\"",
+            "in_plan": "placed-elsewhere:A09:files",
+            "proposed": "conditional",
+            "reason": "Same false promise as user-guide.md:2172 once splitother narrows the stored list."
+          },
+          {
+            "item": "W8j-stf-readpromise",
+            "bundle": "A07",
+            "file": "packages/runtime/test/skills-find-repo.test.ts",
+            "layer": "unit test",
+            "evidence": ":404 pins REPO_COPY_NOT_MADE \"this computer could not make a copy of it\" (repo.ts:125, :295)",
+            "in_plan": "placed-elsewhere:A12:test_files",
+            "proposed": "test",
+            "reason": "Part 2 of the item (say when it is reachable, or remove it) changes or keeps this pin."
+          },
+          {
+            "item": "W8j-stf-readpromise",
+            "bundle": "A07",
+            "file": "packages/runtime/src/daemon/event-lines.ts",
+            "layer": "daemon/server",
+            "evidence": ":830-840 SKILLS_READ_EVENT -> \"Read the project's skills: ${on} on for this session.\"; the count is read.claims.length and includes fetched skills",
+            "in_plan": "placed-elsewhere:A01,A04,A05,A09,A10,A11,A12:files;A08:read_only_files",
+            "proposed": "edit",
+            "reason": "Part 3 of the item (items-v2 text): the session log's skills count words. A07's class names only part 1."
+          },
+          {
+            "item": "W8j-stf-readpromise",
+            "bundle": "A07",
+            "file": "packages/runtime/test/event-lines.test.ts",
+            "layer": "unit test",
+            "evidence": ":641-646 pin \"Read the project's skills: 2 skills on for this session.\" / \"none is on.\"",
+            "in_plan": "placed-elsewhere:A10,A11:test_files",
+            "proposed": "test",
+            "reason": "Pins the count words part 3 changes."
+          },
+          {
+            "item": "W8j-stf-readpromise",
+            "bundle": "A07",
+            "file": "packages/runtime/src/session/runner.ts",
+            "layer": "daemon/server",
+            "evidence": ":2264-2267 emit(SKILLS_READ_EVENT, { count: read.claims.length, readFailed })",
+            "in_plan": "placed-elsewhere:A01,A03,A05,A06,A08,A09,A10,A11,A12:files",
+            "proposed": "conditional",
+            "reason": "Edit if the count is split into the project's own and fetched skills."
+          },
+          {
+            "item": "W8j-stf-readpromise",
+            "bundle": "A07",
+            "file": "apps/ui/test/real-daemon-stop-window.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": ":449 and :560 read the session log's skills read line",
+            "in_plan": "placed-elsewhere:A08,A09,A10,A11:test_files",
+            "proposed": "test",
+            "reason": "Real-daemon reader of the line part 3 rewords."
+          },
+          {
+            "item": "W8j-lce-critic-skillread",
+            "bundle": "A08",
+            "file": "apps/ui/src/pages/SkillsGroup.tsx",
+            "layer": "UI",
+            "evidence": ":50 \"shows here under the project, on for every agent.\"; :227 \"Used in: {s.usedIn}\"",
+            "in_plan": "placed-elsewhere:A07,A12:files",
+            "proposed": "read-only",
+            "reason": "Known problem K2 confirmed. The recheck's path apps/ui/src/settings/SkillsGroup.tsx does not exist; the file is apps/ui/src/pages/SkillsGroup.tsx. It needs a read-only line in A08 as FindSkillsDialog.tsx has."
+          },
+          {
+            "item": "W8j-lce-critic-skillread",
+            "bundle": "A08",
+            "file": "apps/ui/test/extensions.test.tsx",
+            "layer": "unit test",
+            "evidence": ":487-500 \"Used in: Atlas: every agent (not on the cloud runner yet)\"; :531 \"every agent but the critic\"; :916-918",
+            "in_plan": "placed-elsewhere:A04,A07,A12:test_files;A09:sweep_hit_files;B02:read_only_files",
+            "proposed": "read-only",
+            "reason": "Known problem K2 confirmed: pins the label critic-skillread makes true."
+          },
+          {
+            "item": "W8j-lce-critic-skillread",
+            "bundle": "A08",
+            "file": "docs/status/UPDATE-LOG.md",
+            "layer": "docs",
+            "evidence": ":670 U-099 \"every agent the Used in line names loads the skill\"; :688-698, :728 Check-in-the-app steps read \"Used in: <project>: every agent\"",
+            "in_plan": "placed-elsewhere:A09:files",
+            "proposed": "conditional",
+            "reason": "The person-facing promise the fix makes true; edit if the label or the critic's use changes."
+          },
+          {
+            "item": "W8j-lce-critic-skillread",
+            "bundle": "A08",
+            "file": "docs/requirements.md",
+            "layer": "docs",
+            "evidence": ":73 C.8 \"a skill in a project's repository is on for every agent of that project\"",
+            "in_plan": "placed-elsewhere:A09,B02:files;A12:read_only_files",
+            "proposed": "read-only",
+            "reason": "Requirement the rule makes true for the critic."
+          },
+          {
+            "item": "W8j-pm5-staledialog",
+            "bundle": "A08",
+            "file": "packages/runtime/src/voice/bridge.ts",
+            "layer": "daemon/server (voice)",
+            "evidence": ":449-462 answer() and :831-851 spokenAnswer call commands.confirm/cancel on a card answered elsewhere; :1024-1037 spokenOutcome says \"Not done: ${reason}\", so the person hears \"Not done: no pending confirmation with that id (it may have expired).\" (voice-route.test.ts:520-548 pins it)",
+            "in_plan": "unplaced",
+            "proposed": "conditional",
+            "reason": "Another path that names the id and the wrong reason; edit if the true reason is built per reader (as chat's cardFate in conversation/agent.ts:3212-3227) rather than in executor.ts noPending."
+          },
+          {
+            "item": "W8j-lce-handoffday",
+            "bundle": "A08",
+            "file": "apps/ui/test/real-daemon-chat-truth.test.ts",
+            "layer": "integration/e2e/live test",
+            "evidence": ":642-686 the real-daemon case for task days pins \"failed 27 Oct\" / \"cancelled 20 Oct\", dated from the session's result (reachedStatusAt, project-facts.ts:361-375 uses s.ended_at)",
+            "in_plan": "placed-elsewhere:A11:test_files (A08 holds it read_only with a decision-record/docrecallday reason only)",
+            "proposed": "test",
+            "reason": "The person-boundary case for the day handoffday changes; the A08 read-only reason does not cover it."
+          },
+          {
+            "item": "W8j-lce-mergedatnow",
+            "bundle": "A08",
+            "file": "testenv/src/githost/ops.ts",
+            "layer": "testenv stand-in",
+            "evidence": ":345-356 a pull request whose head reached its base another way is marked merged with mergedAt = now; :571-575 the merge API; store.ts:641 and :704 serve merged_at",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "The --githost bench walk and the memory host read GitHub's merged_at from here; it must give the merge's time, as GitHub does."
+          },
+          {
+            "item": "W8j-lce-mergedatnow",
+            "bundle": "A08",
+            "file": "packages/runtime/test/dependent-branches-merge.test.ts",
+            "layer": "unit test",
+            "evidence": "10 cases of MERGED_THROUGH; the mergedThrough writer dependent-branches.ts:338-353 moves the record to merged with no merged_at (merge-record.ts:96-110 then stamps now)",
+            "in_plan": "placed-elsewhere:A13:test_files;A06,A09:sweep_hit_files",
+            "proposed": "conditional",
+            "reason": "Holds the merged-through world; the new case goes here unless it is built in dependent-branches.test.ts (A08)."
+          },
+          {
+            "item": "W8j-lce-docrecallday",
+            "bundle": "A08",
+            "file": "packages/runtime/src/daemon/docs-routes.ts",
+            "layer": "daemon/server",
+            "evidence": ":130, :188, :195 updatedAt = st.mtime; apps/ui/src/pages/project/DocsTab.tsx:193, :230 shows \"updated <date>\" (also A06 read_only only)",
+            "in_plan": "placed-elsewhere:A06:sweep_hit_files",
+            "proposed": "read-only",
+            "reason": "Sibling: the Docs tab dates a document by mtime, which a clone sets; true only read as changed here. Keep with a reason, or conditional edit."
+          },
+          {
+            "item": "W8j-skfind-winheldfile",
+            "bundle": "A08",
+            "file": "packages/runtime/src/skills/source-git.ts",
+            "layer": "daemon/server",
+            "evidence": ":333-345 prune rmSync with no try per name, so a file Windows holds open throws out of the source read",
+            "in_plan": "placed-elsewhere:A04,A12:files;A09:sweep_hit_files",
+            "proposed": "conditional",
+            "reason": "Same held-file prune rule on the skill-source store; repo.ts:536-549 (A08) is also unguarded."
+          },
+          {
+            "item": "W8j-wf-diskholds",
+            "bundle": "A08",
+            "file": ".github/workflows/ci.yml",
+            "layer": "CI workflow",
+            "evidence": ":196-236 unit-windows runs pnpm test:unit --shard=N/2 on windows-latest; the walk reads these logs for the diskholds and winheldfile cases",
+            "in_plan": "placed-elsewhere:A04,A13,B02:files;A09:read_only_files",
+            "proposed": "read-only",
+            "reason": "The proof path for both Windows cases (also winheldfile)."
+          },
+          {
+            "item": "W8j-wf-diskholds",
+            "bundle": "A08",
+            "file": "testenv/src/test-tmp.ts",
+            "layer": "global setup",
+            "evidence": "the per-run temp <temp>/frt-<start> that TMPDIR/TEMP point at (via test-tmp-global-setup.ts, vitest.config.ts:18) is where diskHolds writes (skills-sources.test.ts:530-541, :543)",
+            "in_plan": "placed-elsewhere:A04:files (vitest.config.ts A04:conditional_files)",
+            "proposed": "read-only",
+            "reason": "Decides whether the case's folder is case-folding on windows-latest."
+          },
+          {
+            "item": "W8j-stf-doublestop",
+            "bundle": "A08",
+            "file": "packages/commands/src/commands/session.ts",
+            "layer": "commands",
+            "evidence": ":402-418 runningWork and stoppedSentence, :486-505: a second chat, palette or voice \"stop\" while the run prepares says \"Stopped the session on X. What it wrote stays; the task it was on is ready again.\" while it still works; pinned in commands.test.ts (A02,A10 test)",
+            "in_plan": "placed-elsewhere:A02,A06,A07,A10,A11:files",
+            "proposed": "conditional",
+            "reason": "Another Stop path under the stop-liveness rule; the session.stop words must follow the kill switch's stopping state."
+          },
+          {
+            "item": "W8j-stf-doublestop",
+            "bundle": "A08",
+            "file": "services/cloud-runner/src/remote.ts",
+            "layer": "services",
+            "evidence": ":145-177 the cloud runner's phone kill/stop call kill.stop and return report.stoppedRuns",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Reads the KillSwitch report the fix changes."
+          },
+          {
+            "item": "W8j-stf-doublestop",
+            "bundle": "A08",
+            "file": "apps/desktop/src-tauri/src/actions.rs",
+            "layer": "desktop shell",
+            "evidence": ":660-665 stopped_words and :689-702: the tray's Stop all notification counts the stopped sessions from POST /kill",
+            "in_plan": "unplaced",
+            "proposed": "read-only",
+            "reason": "Its count must stay true if stop() starts counting a run that is stopping."
+          }
+        ],
+        "notes": "I swept the never-cut items of A07 (12) and A08 (11) at baf73769 with git grep only, across apps (ui, mobile, approvals-web, desktop), packages, services, scripts, testenv, evals, tests, .github and docs. I checked every hit against every bundle's placement lists. The counts in items_checked come from one re-run of each item's final pattern set (counts.py); earlier ad-hoc searches are not counted.\n\nConfirmed: K1 (elsewhere-chat.test.ts unplaced) and K2. In K2 the recheck's path apps/ui/src/settings/SkillsGroup.tsx is wrong; the file is apps/ui/src/pages/SkillsGroup.tsx, placed in A07 and A12 only.\n\nNew:\n- readpromise: the item text in items-v2 has three parts (the reconnect promise, REPO_COPY_NOT_MADE, and the session log's skills count). The A07 class names only the first; the files for parts 2 and 3 are elsewhere.\n- staledialog: the voice path is unplaced.\n- doublestop: the chat/palette session.stop words are in another bundle.\n- mergedatnow: the testenv githost stand-in is unplaced, and the merged-through tests are in A13.\n- winheldfile: source-git.ts prune is a sibling.\n\nNo finding for sessionpagerun, changedfiles, planansweredday (every answered_at writer goes through human-request.ts answer(); all fallback readers are placed in A08), holdthinui, or wnc-tests (voice-route, remote-watcher and the Overview case can go in A08 test files).\n\nPlanning hint for winheldfile, from my knowledge of libuv, not checked in this repo: Node on Windows opens files with FILE_SHARE_DELETE, so a read stream may not block removing the file itself, only its folder until the handle closes. The case should assert what is left on disk, not that rmSync throws."
+      }
+    ],
+    "v8": {
+      "file": "/tmp/frbench/step5-bundle-plan-v8.json",
+      "bundles": 15,
+      "merge_trains": 3,
+      "never_cut_open": 74,
+      "hours_estimate": "Central estimate: 221.5 h of effort. That is fix 145.5 h, review 15 h, fix-up 42 h, train merges 18.75 h and the android.yml baseline 0.25 h. This is 4.25 h more than v7's 217.25 h. Low case 209.5 h; high case 251.1 h. C01 adds 6.5 h if it runs (9.1 h at the high end), and it is counted in the high case only. Per train: T1 60.25 h (was 59.5), T2 76.25 h (was 73.25), T3 85.0 h (was 84.5). D8 holds: no bundle's fix is above 10 h, and 15 bundles remain. Fix hours: A01 9.75, A02 10.0, A03 10.0, B01 9.75, A04 10.0, A05 9.75, A06 10.0, A07 10.0, A08 10.0, A09 9.5, A10 8.75, A11 10.0, A12 8.5, A13 9.5, B02 10.0. Six whole items moved to stay within 10 h. Without those moves, A01 would be 10.75 h, A04 10.75 h and A08 10.5 h. Review and fix-up rounds do not change.",
+      "calendar": "Windows open Sundays at about 05:00 UTC. Usable work per window: 87 h in the low case, 74.5 h central and 62 h in the high case. W0 runs to the evening of Tue 8 Dec 2026 and holds only the android.yml baseline; in the low case it also holds B01's first bisect stage. All times are UTC.\n\nT1: in the low case it lands in the week of Sun 13 Dec, on Tue 15 Dec 2026 about 11:36. Central is the same week, Tue 15 Dec about 17:00. In the high case it lands in the week of Sun 20 Dec, on Sun 20 Dec about 10:00.\n\nT2 (the stop line): in the low case it lands in the week of Sun 20 Dec, on Mon 21 Dec about 19:51. Central is the same week, Tue 22 Dec about 18:45. In the high case it lands in the week of Sun 27 Dec, on Mon 28 Dec about 07:45.\n\nT3 (step 5 done): in the low case it lands in the week of Sun 27 Dec, on Mon 28 Dec about 13:51. Central is the same week, Wed 30 Dec about 05:15. The high case changes window in v8: it now needs 64.85 h of W4, which is 2.85 h more than the 62 h the high case allows. On the model it lands in the week of Sun 10 Jan 2027, on Sun 10 Jan about 07:51. If it used W4's 3 h margin, it would land Tue 5 Jan about 21:51.\n\nF: low Tue 29 Dec about 15:51 (week of 27 Dec); central Mon 4 Jan 2027 about 11:45 (week of 3 Jan); high Mon 11 Jan about 23:51 (week of 10 Jan).\n\nP: low Wed 30 Dec about 01:51; central Tue 5 Jan about 00:45; high Tue 12 Jan about 15:51.\n\nHand-over (G): low Wed 30 Dec about 07:51 (week of 27 Dec); central Tue 5 Jan about 08:45 (week of 3 Jan); high Sun 17 Jan 2027 about 11:51 (week of 17 Jan, either way).\n\nIf narrowed to the stop line (T2 +2.0 h): the hand-over lands Wed 23 Dec (low), Tue 29 Dec (central) or Mon 4 Jan 2027 (high). In the high narrowed case, P is Mon 4 Jan about 03:45.\n\nAll dates follow from the plan's per-train effort with the v7 model, which reproduces v7's own dates.",
+      "problems_resolved": [
+        {
+          "ref": "recheck v7 P1 (never cut, A04 NEW-8)",
+          "how": "Checked at baf73769. A04 now lists apps/ui/vitest.config.ts, apps/approvals-web/vitest.config.ts and tests/live/vitest.config.ts as conditional, and apps/ui/test/test-tmp.test.ts and apps/approvals-web/test/test-tmp.test.ts as tests. The failing-first case runs from apps/ui with cwd set to the package. It shows that the kept logs land where the repo-root scan and upload read them, or it asserts that the folder is resolved from the repo root. The layer sweep also added: playwright.config.ts, temp-folder.spec.ts, the testenv fixtures and tests/live report.ts. It also added desktop.yml as an edit, because neither its ui-unit job nor its window-check upload has a scan. +0.25 h for the cwd case, part of A04's +0.75 h of sites."
+        },
+        {
+          "ref": "recheck v7 P2 (never cut, A01)",
+          "how": "session-review-inbox.test.ts, chat-depth-words.test.ts and held-words.test.ts are A01 tests. The half-centime case (449_999 micro reads CHF 0.44) is in session-review-inbox.test.ts. +0.25 h."
+        },
+        {
+          "ref": "recheck v7 P3 (A07)",
+          "how": "packages/runtime/test/elsewhere-chat.test.ts is an A07 test for lastseen. A01 lists it as read only. No hour change."
+        },
+        {
+          "ref": "recheck v7 P4 (A08)",
+          "how": "apps/ui/src/pages/SkillsGroup.tsx (the real path) and apps/ui/test/extensions.test.tsx are A08 read-only files, with the same reason as FindSkillsDialog.tsx. A08's layer_check now records the 2 item-file pairs that v7 counted as placed but had not placed; after v8, 0 are unplaced. No hour change."
+        },
+        {
+          "ref": "recheck v7 P5 (narrowed high P)",
+          "how": "Recomputed from v8's numbers. The narrowed high-case P is Mon 04 Jan 2027, about 03:45 UTC. narrowing.if_narrowed_to_the_stop_line and calendar.if_narrowed_to_the_stop_line now hold the same dates."
+        },
+        {
+          "ref": "recheck v7 P6 (nit, stage_sizes)",
+          "how": "stage_sizes now names A03's and A07's part (b) as the 5.25 h stages and says A08's two parts are 5.0 h each. The text is computed from bundles[].stages."
+        },
+        {
+          "ref": "layer sweeps (159 findings)",
+          "how": "All 159 findings were verified at baf73769 and placed. None was rejected; the file records an empty list in critic_problems_resolved.layer_sweeps_v8.rejected. Three paths were corrected: FindSkillsDialog.tsx and SkillsGroup.tsx are in apps/ui/src/pages/, and two-installs.ts is apps/ui/test/two-installs.ts. Also placed: 10 sibling files named inside findings, and 22 more hits of the v8 git grep rows, each with a reason. In total, 31 v8 rows ran at base: 145 hits, all placed, 0 unplaced. Sizes changed: SK-hv-17 M to L, pushtoken M to L, and readpromise M to L, because the readpromise item has three parts and rule 4 makes none optional."
+        },
+        {
+          "ref": "D8 moves (whole items, never part of a rule)",
+          "how": "Six whole items moved. ct8-tests went from A01 to A02. fakeoldstore went from A02 to A13; it is not never cut, it is the only item that moved past the stop line, and it joins fakearchived, the other item of its rule. errorlinesecret and SK-hv-12 went from A04 to A05. diskholds went from A08 to A04, and holdthinui from A08 to A06. All 74 never-cut items stay in A01 to A08, before the T2 stop line."
+        },
+        {
+          "ref": "overlap and docs checks",
+          "how": "Re-run for the five pairs that can run at once: (A01,B01), (A02,B01), (A05,B01) (unplanned), (A11,B02) and (A12,B02). Each pair shares 0 files and 0 docs, checked by prefix with MODULE_DOCS and docs included. A05 meets SK-hv-12's evals docs group with adding-a-specialist.md, not testing.md, and A02 keeps ct8's docs off testing.md. Every docs group of every bundle is met (bundles[].docs_check_v8)."
+        }
+      ],
+      "reclassified": [],
+      "summary": "Everything that must never be cut (money, security, privacy, your own and other people's work, false sentences you read, and missing tests of these) comes first; all 74 such items are done by the stop line. Before anything starts, the Android build runs once on the current head.\n\nTrain 1 is money. A01 sets one rounding rule for every left, spent or quoted figure; the Continue amount still rounds up. It also makes every spent figure, the email and task checks included, come from what was actually booked. A02 makes the CHF amount set at the Start the one every screen and every monthly check uses, and adds the missing chat and ledger tests, which moved over from A01. A03 does run limits, helper money, planner budgets and the plan card on every device. Beside A01 and A02, B01 looks for why the two-person journey fails, with a capped search. Train 1 merges when the Linux, Windows and Android CI jobs are green.\n\nTrain 2 is the rest of the never-cut work. A04 keeps the GitHub token where it belongs, guards pushes, also inside the simple process sandbox, and makes CI's secret scan read the test logs of every package. A05 keeps paid work when GitHub's limit is hit, fixes the limit wording and removes secrets from outside text before it reaches a finding. A06 fixes kept work that has gone missing and the waiting counts. A07 fixes the split, running-state, skill-update and last-seen sentences and the Skills group's read promise. A08 fixes wrong days, the stale answer on all five change dialogs, the double Stop and the critic's skills. Train 2's merge is the stop line.\n\nTrain 3 holds the larger remaining fixes (A09, A10). C01 runs only if B01's search needs it. Then come the remaining items (A11 to A13), with B02 running beside them.\n\nTo keep each bundle at 10 hours or less, six whole items changed bundles; only one of them, a fake-daemon test that is not never-cut, moved past the stop line.\n\nCentral dates: train 1 Tue 15 Dec, the stop line Tue 22 Dec, step 5 done Wed 30 Dec 2026, hand-over Tue 5 Jan 2027.",
+      "open_questions": [
+        "Narrowing, needed by Sun 13 Dec: drop any T3 bundle (A09, A10, A11, A12, A13, B02; C01 is conditional)? None of them holds a never-cut item. Narrowing to the stop line would move the central hand-over from Tue 05 Jan 2027 to Tue 29 Dec 2026. Default: no narrowing; every item stays in step 5.",
+        "W8j-pm5-staledialog, owner only: what should closing a change dialog do while its card still waits for a Yes? This applies to all five dialogs: Settings, credential policy, email mode, Create a repository and Changes undo. Today three of them answer No when closed, as the user guide says, while the email mode dialog and Changes undo leave the card waiting. The fix does not wait for this answer: A08 already makes a dialog whose card was answered elsewhere send nothing and say so, and covers the voice path too. Default: keep the user guide's rule on all five, so closing answers No, and each dialog says so in one line.",
+        "HL-12, the Performance page Helpers row: build it? It would take about 11 h in lane A after A13, plus about 3.5 h as its own train. Default: not built; the other specialists keep helpers off (\"Off until measured\")."
+      ]
+    },
+    "recheck": {
+      "verdict": "needs-changes",
+      "problems": [
+        {
+          "what": "The plan's fix for W8j-c1-errorlinesecret (A05, privacy) leaves out the daemon's main path for check output. The site the plan names is tier0.ts:80-89, which is ProcessCheckRunner.run, and its failing-first case is tier0.test.ts. A task review that holds a sandbox lease runs its checks through sandboxCheckRunner instead. That runner builds the same unredacted output, so a fix built to this plan passes its test and still shows the secret.",
+          "evidence": "At baf73769, packages/runtime/src/loop/critic.ts:785 passes `checkRunner: sandboxCheckRunner(lease.sandbox)` whenever a lease exists. sandboxCheckRunner (:1312-1347) builds `body = stripAnsi(stdout + [stderr])` at :1336 with no redaction. kept-work-check.ts:95 calls it too. Its results go through runChecks (packages/critic/src/tier0.ts:143-155, called from packages/critic/src/critic.ts:449 and :607) into the stored record that verificationOf creates (packages/critic/src/critic.ts:1520-1531, 'What the person sees of the check'). That record is the raw output under 'See what was checked' (apps/ui/src/pages/project/TaskDrawer.tsx:620), which the item text names. loop/critic.ts is already an A05 edit file, but only because of the runMarkerCheck sweep row. No site, case or note names sandboxCheckRunner or runChecks. Neither packages/critic/src/critic.ts nor packages/runtime/test/verification.test.ts is in A05: critic.ts is placed only as A04:E, A08:E, A12:E and A13:RO, and verification.test.ts, which runs loopWorld with FakeSandbox and reads the stored verification, only as A07:RO and A12:T. The A05 note 'tier0.ts redacts a check's output before the finding' covers only ProcessCheckRunner.",
+          "fix": "In A05, put the redaction in runChecks (tier0.ts:143-155), which every runner passes through, or in sandboxCheckRunner as well. Name loop/critic.ts:1312-1347 (sandboxCheckRunner) as a site. Add packages/runtime/test/verification.test.ts, or another FakeSandbox or leased-review case, as a failing-first test. It should show that a secret-shaped line from a sandbox check is redacted in the stored verification and in the evidence sent to the model. Cost: +0.25 h, so A05 fix goes from 9.75 to 10.0 h (at the D8 cap) and total from 13.75 to 14.0 h. Nothing collides: B01 lists neither file, and A07 and A12 come later in serial lane A.",
+          "never_cut": true
+        },
+        {
+          "what": "NEW-8 (A04) has an unplaced call site. Its rule is that CI's log scan reads the run's kept logs and a flagged log is never uploaded. The ci.yml sandbox-full-review job uploads the daemon log and the model-call log with no secret scan. The plan never names this job, although it added desktop.yml's ui-unit and window-check uploads to A04 for the same reason.",
+          "evidence": "In .github/workflows/ci.yml at base, the sandbox-full-review job (:298-331) runs scripts/sandbox-full-review.mjs with --out \"$RUNNER_TEMP/sandbox-check\". The script's header (:24-26) says 'The daemon log, the engine's events and the model-call log are copied to <out>'. The step 'Upload the check's result and logs' (:324-331, if: always(), path ${{ runner.temp }}/sandbox-check) uploads that folder with no scan step before it. `pnpm secrets:scan --logs` reads only logs/, .forerunner-dev and FORERUNNER_HOME (scripts/secret-scan.mjs:79), never that folder. The job runs on every push and on the D5 backup-ref dispatches. The only place the plan mentions this job is scripts/sandbox-full-review.mjs, as read-only in B02 for the docker events sweep. The A04 placement reason for desktop.yml ('the scan runs before each upload and a flagged log is not uploaded') applies to this job word for word.",
+          "fix": "Name the ci.yml sandbox-full-review upload in A04's NEW-8 sites; ci.yml is already an A04 edit. Scan $RUNNER_TEMP/sandbox-check and the sandbox home before the upload, and do not upload a flagged log. Count it inside the existing 0.25 h 'scan before upload' site, because it is the same step, so A04 stays at 10.0 h. Counted separately, it would put A04 at 10.25 h, above D8, and after the errorlinesecret fix no T2 bundle has room. Read this job's scan step in the A04 CI run.",
+          "never_cut": true
+        },
+        {
+          "what": "Several texts in the plan disagree with its own numbers or placements (no never-cut item). (a) After ct8-tests moved from A01 to A02, its A02 layer row has an unplaced hit: docs/maintainers/cloud-runner.md (planUsageShare). (b) checked_not_changed still says fakeoldstore 'stays with its money rule in A02', but the item is in A13 under rule fake-daemon-matches-daemon. (c) Two hour-basis texts are stale: A01's text says items 5.00 h and sites 1.50 h, and A04's text adds to 9.5 h.",
+          "evidence": "(a) The A02 layer_check row for W8h-ct8-tests has pattern planUsageShare with hits CostsTab.tsx, billing.md, cloud-runner.md, runtime.md and testing.md. cloud-runner.md is in none of A02's lists. (b) checked_not_changed, entry W8j-chf-fakeoldstore, compared with A13's items. (c) A01's hours fields are items_h 4.5 and sites_added_h 2.0; the total of 9.75 h agrees, but the split in the text does not. A04's basis text reads 'item hours 4.25 + 1.5 + 0.25 + walks 3.50', which adds to 9.5 h. The fields are walks_h 3.25 plus sites_added_h 0.75, which give fix_h 10.0 h.",
+          "fix": "(a) Place cloud-runner.md as read-only in A02, with a reason, or name it in A02's docs pass. (b) Change the fakeoldstore line to A13. (c) Rewrite the A01 and A04 basis texts from the hours fields.",
+          "never_cut": false
+        },
+        {
+          "what": "A possible sibling of docrecallday in the Docs tab is placed only as read-only (borderline). The Docs tab shows 'updated {date}', and that date comes from a file's mtime. Whether this is the same false-day rule as docrecallday depends on whether the rule covers the Docs tab's date.",
+          "evidence": "packages/runtime/src/daemon/docs-routes.ts:130-195 uses mtime as updatedAt. apps/ui/src/pages/project/DocsTab.tsx:193 and :230 render 'updated {date}'. Both files are read-only in A06 and A08, with a reason. docrecallday (A08) is about the day a doc was recalled, not when its file changed, so read-only can be right.",
+          "fix": "Add one line to A08's read-only reason: say whether the Docs tab date is the file's change time (true as stated) and so outside the rule. If it is not, make DocsTab.tsx and docs-routes.ts edits in A08. Either way the hour change is 0 or within A08's existing sites.",
+          "never_cut": false
+        }
+      ],
+      "checked": [
+        "v7 recheck P1 (NEW-8) fixed: all five vitest configs at base use test-tmp-global-setup (root, apps/ui, apps/approvals-web, tests/live, testenv fixture) and are placed in A04. apps/ui/test/test-tmp.test.ts and apps/approvals-web/test/test-tmp.test.ts are A04 tests. A package-cwd failing-first case is named. desktop.yml ui-unit (:105-125) and the window-check upload (:170-175) are A04 edits.",
+        "v7 recheck P2 (A01 money test layer) fixed: session-review-inbox, chat-depth-words and held-words tests are placed in A01.",
+        "v7 recheck P3 fixed: elsewhere-chat.test.ts is placed in A07.",
+        "v7 recheck P4 fixed: SkillsGroup.tsx and extensions.test.tsx are placed in A08.",
+        "v7 recheck P5 fixed: the narrowing high-case P date follows from the calendar windows (87/74.5/62 h, Sunday 05:00 UTC resets, W0 0.25 h or 2.65 h low).",
+        "v7 recheck P6 fixed: A08's stage figure agrees with its hours fields.",
+        "layer_sweeps_v8 findings: each has a placement or a stated reason. Spot-checked the NEW-8, diskholds, errorlinesecret, SK-hv-12, limitzone and ct8-tests rows at base. The only gap is ct8-tests' cloud-runner.md hit (problem 3).",
+        "Own layer check at base with git grep: 18 never-cut items outside the v7 sample, across UI, desktop shell, docs, tests, test configs, CI and scripts. Found covered: modelcallcap and SK-hv-1 (A02; CapChecker and DynamicCaps sites), budgetround (A01; chfToMicro and budgetChfMicro), speclimitchf and SK-hv-4 (A03; 'each run stops at', FORERUNNER_BENCH_USAGE and usageKnobs), importtoken and ghesource (A04; DEFAULT_GIT_REMOTE_BASE, githubTokenHome and gitRemoteBase fallbacks), limitzone and keepahead (A05; limit time words, the Quit now and next Start promises in the desktop shell, UI and user guide), sweepreaders and keptgone (A06; forgetGoneKeptWork, prsWaitingNow, keptWorkGoneNow, prStillWaitsLine and prLimitLine), updatesempty, splitoutcome and sessionpagerun (A07; 'newest version', 'Not said', useRunKnown), planansweredday, handoffday and docrecallday (A08; answeredAt fallbacks, reachedStatusAt and taskDaysOf, mtime; borderline Docs tab in problem 4). Found gaps: errorlinesecret (A05; problem 1) and NEW-8's sibling uploads (A04; problem 2).",
+        "File lists checked against git grep at base in all 16 bundles: sweeps re-run with -F, regex and -w -F. B02's 'Confirm' sweep reproduces only with word match: 17 hits as recorded, 28 with plain -F. A01's fault-pattern rows were checked against test hits, and none is a money pin.",
+        "Overlaps: no file is shared by bundles that may run at the same time (A01, A02 and A05 beside B01; A11 and A12 beside B02). Adding verification.test.ts to A05 creates no overlap.",
+        "Docs groups against MODULE_DOCS (scripts/docs-check.mjs) hold. A05 needs no testing.md, so it can still run beside B01.",
+        "Hours: fix 145.5 + review 15 + fix-up 42 + merges 18.75 = 221.5 h. Per train: T1 60.25, T2 76.25, T3 85.0. D8 holds: no fix above 10 h and 15 bundles. C01 counts only in the high case (D2). The B01 bisect is capped, and the T2 walk reads 41/43.",
+        "D1: never-cut is a floor; all 74 never-cut items are at or before the stop line (end of T2). D3: pause points, the 92% rule and the calendar are present. D4: sweeps as git grep at base, plus an overlap check that includes MODULE_DOCS. D5: backup-ref dispatch of ci.yml, desktop.yml and android.yml, with android as a gate for app trains; the plan reads jobs, not the run's conclusion, and has no re-runs or force-pushes. D6: no pipelining. D7: Windows CI tests are listed per bundle.",
+        "Inventory: 182 open, 74 never cut, 5 already fixed, 2 outside step 5. 34 reclassified. 3 open questions (narrowing, default no; staledialog; HL-12, default not built).",
+        "Before step 5, base.before_step_5 has f1214b7c and 63f54297 merge first, then the android.yml baseline."
+      ],
+      "estimate_view": "I agree with the plan's figures, and the fixes I ask for do not change the calendar. Effort is 221.5 h central (209.5 h low, 251.1 h high, with C01 at 9.1 h, one failed train merge and one Android red). In the central case:\n- T1 lands Tue 15 Dec around 17:00 UTC.\n- The stop line (end of T2) is reached Tue 22 Dec around 18:45.\n- T3 lands Wed 30 Dec around 05:15.\n- Hand-over is Tue 5 Jan around 08:45.\n\nHigh-case hand-over is Sun 17 Jan. Narrowed central hand-over is Tue 29 Dec. The two never-cut fixes add 0.25 h: A05 goes from 9.75 to 10.0 h, and the sandbox-full-review scan in A04 counts inside the existing scan-before-upload site. Effort becomes about 221.75 h central, with no window crossed, no bundle above 10 h and still 15 bundles. If the A04 scan were counted separately, A04 would be 10.25 h, above D8, and T2 has no other room once A05 is at 10.0 h. That is why it should be folded into the existing site."
+    },
+    "v9": {
+      "file": "/tmp/frbench/step5-bundle-plan-v9.json",
+      "bundles": 15,
+      "merge_trains": 3,
+      "never_cut_open": 74,
+      "hours_estimate": "Central estimate about 221.75 h: fix 145.75 h, review 15 h, fix-up 42 h, train merges 18.75 h and the android.yml baseline 0.25 h. That is 0.25 h more than v8, all of it in A05. The low case is 209.75 h and the high case 251.35 h. C01 is not counted in central; if it runs it adds 6.5 h (high case 9.1 h). Per train: T1 60.25 h, T2 76.50 h (was 76.25 h), T3 85.00 h. D8 holds: no bundle's fix is above 10 h. Nine bundles are exactly at 10.00 h: A02, A03, A04, A05 (new in v9), A06, A07, A08, A11 and B02. No item had to move.",
+      "calendar": "Windows start each Sunday at 05:00 UTC. W1 begins Sun 13 Dec 2026. Usable hours per window: low case 87 h, central 74.5 h, high case 62 h. Dates by milestone:\n- T1 (window W1 in low and central, W2 in high): low Tue 15 Dec 2026, about 11:36 UTC; central Tue 15 Dec, about 17:00 UTC; high Sun 20 Dec, about 10:00 UTC.\n- T2, the stop line (window W2 in low and central, W3 in high): low Mon 21 Dec, about 20:06 UTC; central Tue 22 Dec, about 19:00 UTC; high Mon 28 Dec, about 08:00 UTC.\n- T3 (window W3 in low and central, W5 in high): low Mon 28 Dec, about 14:06 UTC; central Wed 30 Dec, about 05:30 UTC; high Sun 10 Jan 2027, about 08:06 UTC. In the high case T3 would be Tue 05 Jan 2027, about 22:06 UTC, if W4's margin is used: W4 needs 65.10 h, which is below the 65.7 h line.\n- F: low Tue 29 Dec, about 16:06 UTC; central Mon 04 Jan 2027, about 12:00 UTC; high Tue 12 Jan 2027, about 00:06 UTC.\n- P: low Wed 30 Dec, about 02:06 UTC; central Tue 05 Jan 2027, about 01:00 UTC; high Tue 12 Jan 2027, about 16:06 UTC.\n- Hand-over: low Wed 30 Dec, about 08:06 UTC; central Tue 05 Jan 2027, about 09:00 UTC; high Sun 17 Jan 2027, about 12:06 UTC (W6). In the high case it would be about 09:00 UTC that day if T3 used W4's margin.\nOnly one non-narrowed day changes from v8: the high-case F moves from Mon 11 Jan (about 23:51 UTC) to Tue 12 Jan (about 00:06 UTC).\nIf narrowed to the stop line (T2 + 2.0 h):\n- Low: T2 Mon 21 Dec, F Wed 23 Dec, P Wed 23 Dec, hand-over Wed 23 Dec. F was Tue 22 Dec in v8; it now lands about 00:06 UTC, 6 minutes past midnight.\n- Central: T2 Tue 22 Dec, F Mon 28 Dec, P Mon 28 Dec, hand-over Tue 29 Dec.\n- High: T2 Mon 28 Dec, F Sun 03 Jan, P Mon 04 Jan, hand-over Mon 04 Jan 2027.",
+      "problems_resolved": [
+        {
+          "ref": "recheck v8 problem 1 (never cut, A05 errorlinesecret): sandboxCheckRunner and runChecks missed",
+          "how": "Confirmed at baf73769. When a review holds a sandbox lease, it uses sandboxCheckRunner (loop/critic.ts:783-786, defined at :1312-1347). At :1336 that runner builds its output from stdout and stderr without redaction, the same as ProcessCheckRunner (tier0.ts:80-89). Both runners pass through runChecks (tier0.ts:143-155), which CriticService calls at critic.ts:449 and :607. From there the output reaches the stored verification (critic.ts:1520-1531, shown under 'See what was checked') and the review evidence. Fix: A05 names both loop/critic.ts sites and puts the redaction in runChecks, so every runner is covered. The marker results at loop/critic.ts:758-763 use the same redactor. packages/critic/src/critic.ts becomes an A05 edit. The failing-first test is packages/runtime/test/verification.test.ts: a leased review on FakeSandbox whose check prints a secret-shaped line. TaskDrawer.tsx and critic.test.ts are read only, with reasons. kept-work-check.ts already redacts at :134-136, so it does not change. Hours: +0.25 h, so A05's fix goes from 9.75 to 10.00 h and its total from 13.75 to 14.00 h. layer_check.v9 has 7 rows with 11 hits, all placed."
+        },
+        {
+          "ref": "recheck v8 problem 2 (never cut, A04 NEW-8): ci.yml sandbox-full-review upload not scanned",
+          "how": "Confirmed at baf73769. The job at ci.yml:298-331 uploads $RUNNER_TEMP/sandbox-check. That folder holds the daemon log, the engine's events and the model-call log, which sandbox-full-review.mjs copies there at :24-26. No scan runs first: secrets:scan --logs reads only logs/, .forerunner-dev and FORERUNNER_HOME (secret-scan.mjs:79). Fix: NEW-8 adds a scan step that reads $RUNNER_TEMP/sandbox-check and the sandbox home's *.log, and the upload runs only if that scan passed, so a flagged log is never uploaded. The failing-first test is a static case in secret-scan.test.ts: every log upload step in ci.yml and desktop.yml must follow a passed scan. A sweep of all upload-artifact steps found no other unscanned log upload. android.yml and release.yml upload only APKs and installers, so they are read only, with reasons. scripts/desktop-workflow.test.ts pins desktop.yml's step names and was in no bundle; it is now an A04 test and an A09 sweep hit. Hours: 0 h, counted inside the existing 0.25 h scan-before-upload site, so A04 stays at 10.00 h. A04's CI-run walk (walk_throughs[3]) and the ci_ref of T2 and T3 now read this job's scan step."
+        },
+        {
+          "ref": "recheck v8 problem 3 (text): cloud-runner.md, the fakeoldstore line, the A01 and A04 basis texts",
+          "how": "(a) docs/maintainers/cloud-runner.md (:267) is placed read only in A02. Reason: ct8-tests adds tests and changes no runner rule or sentence. The planUsageShare row now has 5 hits, all placed. (b) The fakeoldstore entry in checked_not_changed now says it is in A13, moved from A02 in v8 under D8. It holds the rule fake-daemon-matches-daemon together with fakearchived and is not never cut. (c) Every bundle's hours.basis is rebuilt from its hours fields, with asserts on item sizes, walks and stages. The old text is kept as basis_v8. Besides A01 and A04, the basis texts of A02, A05, A06, A07, A08 and A13 were also out of date, and all are fixed."
+        },
+        {
+          "ref": "recheck v8 problem 4 (A08 docrecallday): the Docs tab date",
+          "how": "Confirmed at baf73769. docs-routes.ts serves the file's mtime as updatedAt (:130, :476). DocsTab.tsx shows it under 'Updated' (:128, :193) and as 'updated {date}' (:230). A clone sets mtime, so the tab shows the clone's day as each doc's update day. Fix: DocsTab.tsx moves from read only to an A08 edit, and project-tabs.test.tsx becomes an A08 test (its Docs tab block, :242, fails first). docs-routes.ts moves from read only to conditional: it changes only if docrecallday picks the last commit's day. FilesTab.tsx is read only, with a reason. docrecallday's rule now names the Docs tab. Hours: 0 h, inside docrecallday's S item and its walk; A08 stays at 10.00 h. layer_check.v9 has 4 rows with 9 hits, all placed."
+        },
+        {
+          "ref": "recheck v7 problem 1 (never cut, A04 NEW-8): vitest configs and test-tmp tests",
+          "how": "Fixed in v8 and kept in v9. The three app and live vitest configs are conditional in A04, and the two test-tmp tests are A04 tests, with the cwd case."
+        },
+        {
+          "ref": "recheck v7 problem 2 (never cut, A01): money tests",
+          "how": "Fixed in v8 and kept in v9. session-review-inbox.test.ts, chat-depth-words.test.ts and held-words.test.ts are A01 tests."
+        },
+        {
+          "ref": "recheck v7 problem 3 (A07): elsewhere-chat.test.ts",
+          "how": "Fixed in v8 and kept in v9: it is an A07 test."
+        },
+        {
+          "ref": "recheck v7 problem 4 (A08): SkillsGroup.tsx and extensions.test.tsx",
+          "how": "Fixed in v8 and kept in v9. Both are A08 read only, with reasons, and the layer_check count was corrected."
+        },
+        {
+          "ref": "recheck v7 problem 5: narrowed high-case P",
+          "how": "Kept: the high-case P is still Mon 04 Jan 2027 when recomputed from v9's numbers (about 04:00 UTC)."
+        },
+        {
+          "ref": "recheck v7 problem 6 (nit): stage_sizes",
+          "how": "Recomputed. The largest stages are 5.25 h: part (b) of A03, A05 and A07. A05's part (b) grew by 0.25 h in v9. A08's two parts are 5.0 h each."
+        }
+      ],
+      "reclassified": [],
+      "summary": "Money comes first. Before A01, android.yml runs once on the pre-step-5 head. A01 sets one rounding rule for every figure. A02 makes the CHF set at the Start and every month check the same on every screen, and adds the tests area 8 did not reach. A03 covers run limits, helper money, planner budgets and the plan card. B01 runs beside A01 and A02 and looks for why the two-person journey fails, with a capped bisect. T1 merges only when the Linux, Windows and Android CI jobs are green. T2 comes next. A04 keeps the GitHub token where it belongs, guards pushes, and makes CI scan every log before upload, now including the Docker sandbox review's logs (v9). A05 keeps paid work on GitHub's limit, fixes the limit words, and redacts outside text before it reaches a finding. In v9 that redaction sits in runChecks, so the leased sandbox review's check output is covered too. A06 fixes kept work that is gone and the waiting counts. A07 fixes the split, run-state, skill-update and last-seen sentences and the Skills group's read promise. A08 fixes the wrong days (in v9 also the Docs tab's 'Updated' date), the stale answer on all five change dialogs, the double Stop and the critic's skills. T2's merge is the stop line: all 74 never-cut items are done by then, and each rule stays whole in one bundle. T3 holds the majors (A09, A10), C01 only if B01 needs it, and the rest (A11 to A13) beside B02. Central dates: T1 Tue 15 Dec, the stop line Tue 22 Dec, step 5 done Wed 30 Dec 2026, hand-over Tue 5 Jan 2027. All four v8 recheck findings were confirmed at baf73769; none was rejected. They add 0.25 h in total (all in A05). No item was moved or reclassified. A04, A05 and A08 are each at the 10 h limit. The five pairs that run at once still share 0 files and 0 docs, and every docs group is met.",
+      "open_questions": [
+        "Narrowing by Sun 13 Dec: drop any T3 bundle (A09, A10, A11, A12, A13 or B02; C01 is conditional)? None of them holds a never-cut item. Narrowing to the stop line would move the central hand-over from Tue 05 Jan 2027 to Tue 29 Dec 2026. Default: no narrowing.",
+        "HL-12, the Performance page Helpers row: should it be built? It would take about 11 h in lane A after A13, plus about 3.5 h as its own train. Default: not built.",
+        "W8j-pm5-staledialog: what should closing a change dialog do while its card still waits for a Yes? This applies to all five change dialogs. Default: apply the user guide's rule to all five, so closing the dialog answers the card No."
+      ]
+    },
+    "recheck2": {
+      "verdict": "pass",
+      "problems": [
+        {
+          "what": "The narrowing rule says only T3 bundles can be dropped, but B01, a T1 bundle, is still listed under candidates_holding_no_never_cut_item.",
+          "evidence": "In step5-bundle-plan-v9.json, narrowing.rule says \"Only T3 bundles can be dropped\". narrowing.candidates_holding_no_never_cut_item[7] is B01 (12.75 h) with \"not recommended and in T1\". The narrowed calendar (if_narrowed_to_the_stop_line) keeps B01 in T1, so no date or hour figure changes. Only the list contradicts the rule.",
+          "fix": "Move B01 from candidates_holding_no_never_cut_item to not_candidates. Give the reason: it is in T1, and the before and after walks of every GitHub-touching bundle need it. Or add 'B01 (T1) is listed for information only and cannot be dropped' to the rule. Do not change any figure.",
+          "never_cut": false
+        }
+      ],
+      "checked": [
+        "v7 recheck problems 1-6 are fixed at base baf7376. (1) A04 has the NEW-8 conditional test configs (apps/ui, apps/approvals-web, tests/live vitest.config.ts) and both app test-tmp tests, with the failing-first case run from the package folder. (2) A01 tests session-review-inbox, chat-depth-words and held-words. (3) A07 tests elsewhere-chat.test.ts, and A01 has it read only. (4) A08 has apps/ui/src/pages/SkillsGroup.tsx (edited in A07) and extensions.test.tsx read only. (5) The narrowed high-case P is Mon 04 Jan 2027, which I recomputed. (6) A08's stage figure is 5.0 + 5.0 h.",
+        "v8 recheck problems 1-4 are fixed. (1) errorlinesecret: A05 names sandboxCheckRunner (packages/runtime/src/loop/critic.ts:1312, leased review at :783-786) and runChecks (packages/critic/src/tier0.ts:143-155), edits critic.ts and tier0.ts, tests verification.test.ts, covers try-run.ts errorLine :456 and the tried output :193-194/:266, and stays at fix 10.0 h. (2) NEW-8: A04 v9_sites cover the ci.yml sandbox-full-review upload (:298-331, if: always, no scan) with a scan before upload, a static case in secret-scan.test.ts, and desktop-workflow.test.ts. Every other upload in ci/desktop/release/android/fresh-install/build-item is either scanned already or holds installers or APKs only. (3) cloud-runner.md is A02 read only with a reason, the fakeoldstore line says A13, and the A01 and A04 basis texts are rewritten. (4) docrecallday: A08 edits DocsTab.tsx, tests project-tabs.test.tsx, and has docs-routes.ts as conditional.",
+        "I re-ran every bundle's sweeps.git_grep_at_base row (A01-A13, C01, B01, B02) at base. All counts reproduce and every hit is placed. The B02 'Confirm' count of 17 matches with -w; the 11 extra plain-grep hits are pendingConfirmation substrings. The A01 money fault-pattern rows exclude test paths by design.",
+        "I re-ran every layer_check row for A01-A08 (the v7 hit lists plus the v8 and v9 rows): 0 count mismatches and 0 unplaced hits.",
+        "My own layer check, by git grep at base, covered about 22 never-cut items that the v7 check did not sample: SK-hv-2 (runner.ts:5195-5225 continuation budget), reviewround, roomdrift, SK-hv-NEW-2, phoneplanold, ghesource (source-git.ts:233 and compose.ts:3649 githubBase default), SK-hv-3, limitzone, graphql403, theretests (github-wait.ts), storedresult, guidesplit, editspecialist, splitother, handoffday, planansweredday (recall.ts:930 is an A08 edit; person-questions.ts:1332 is an A08 sweep hit), winheldfile, SK-hv-21, sessionpagerun, updatesempty/changedfiles, SK-hv-1 (settings-route.ts refuses the budget.set keys), errorlinesecret's runner chain, and statusretry (status-board.ts maybeBody/rebuildBody, decision 0122, testing.md). Pushtoken and doublestop context on the tray (actions.rs:655-710, A08 read only) is checked too. No call site the rule covers was missing from a bundle. The search covered UI, desktop shell, docs, tests, test configs, CI and scripts.",
+        "I spot-checked file lists with git grep on A01, A02, A04, A05, A07, A08, A11, A12, B01 and B02. Every path exists at base and every hit is placed.",
+        "Collisions: the pairs that run at once (A01+B01, A02+B01, A05+B01 if A05 slips, A11+B02, A12+B02) share 0 files, docs and test configs included. A03+B01, A09+B01 and A13+B02 share files but never run at once.",
+        "MODULE_DOCS check per bundle against scripts/docs-check.mjs: .test.tsx counted; apps, testenv, tests/e2e, evals, .github/workflows, scripts, packages/critic and packages/runtime mapped. No bundle misses a required doc.",
+        "Never-cut placement (D1): 74 items, all in A01-A08 (8/11/10/7/9/8/12/9), all before the T2 stop line. None is split from its rule or after the stop line. I checked the non-never-cut T3 items: pre15merged, stopgap, lfs, nonesay, folder-id, interruptstale, eventtext and phonecontinue. Their reasons hold, and phonecontinue's figure line is true.",
+        "Hours: in every bundle the item sizes add up to items_h, and every fix is 10 h or less (D8). The total is fix 145.75 + review 15 + fix-up 42 + merges 18.75 + android baseline 0.25 = 221.75 h central (low 209.75, high 251.35). T1 is 60.25, T2 76.5 and T3 85.0. Lane A is 177.0 and lane B 25.75. The train stage sums match merge_h 5.5/6.5/6.75.",
+        "Calendar (D3), recomputed from W0 Tue 8 Dec with windows resetting Sundays at 05:00 UTC, 92% rule. Central: T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Wed 30 Dec, F Mon 4 Jan, P Tue 5 Jan, G Tue 5 Jan 2027. Low: G Wed 30 Dec. High: G Sun 17 Jan 2027. Narrowed: low G Wed 23 Dec, central G Tue 29 Dec, high F Sun 3 Jan and P Mon 4 Jan. All match the plan.",
+        "D2: the two-person fix is in conditional C01 in T3, and B01's bisect is capped. D4: sweeps are git grep at base, and the overlap check is by path prefix with the docs rules. D5: each train has a backup ref and dispatches ci.yml, desktop.yml and android.yml. Android is a gate for app-code trains. gitleaks is read on the main-line push. There is one status commit per train, with the docs check and secret scan run first. D6: no pipelining. D7: windows_tests on each bundle. D8: 15 bundles.",
+        "Open questions: narrowing (default: none), the staledialog closing behaviour (owner-only, with a default, and the owner decisions of 2026-11-09 give no answer) and HL-12 (default: not built). All three are allowed.",
+        "Every layer-sweep finding recorded in critic_problems_resolved.layer_sweeps_v8 is placed in a bundle or rejected with a reason that checks out at base."
+      ],
+      "estimate_view": "I recomputed the numbers and they hold. Central total is 221.75 h (low 209.75, high 251.35): fix 145.75 + review 15 + fix-up 42 + train merges 18.75 + android baseline 0.25. By train: T1 60.25, T2 76.5, T3 85.0. Central dates: T1 merges Tue 15 Dec 2026, the T2 stop line (all 74 never-cut items) Tue 22 Dec, T3 Wed 30 Dec, final check Mon 4 Jan 2027, hand-over Tue 5 Jan 2027. In the low case the hand-over is Wed 30 Dec 2026. In the high case the stop line is Mon 28 Dec and the hand-over Sun 17 Jan 2027. If the owner narrows to the stop line by Sun 13 Dec, the hand-over is Wed 23 Dec (low), Tue 29 Dec (central) or Mon 4 Jan 2027 (high). The biggest risk to the dates is fix-up rounds on the 10 h money and security bundles (A01, A04, A05). Each extra 2 h round moves the central date by about 0.6 days, but the stop line comes before the Christmas windows even in the high case. I would start step 5 on this plan."
+    },
+    "final": "/tmp/frbench/step5-bundle-plan-v9.json",
+    "verdict": "pass",
+    "rounds": 2
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Sweep"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Revise"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 3,
+      "title": "Recheck"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "sweep:A01+A02",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "a4d1990176cfafb7a",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796732014181,
+      "queuedAt": 1796732014176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "Base baf7376939779c1e2177f532dfc860b6435aedc1, read only th…",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796732986439,
+      "tokens": 111303,
+      "toolCalls": 133,
+      "durationMs": 972258,
+      "resultPreview": "{\"bundles\":[\"A01\",\"A02\"],\"items_checked\":[{\"id\":\"W8j-mgsk-leftcent\",\"bundle\":\"A01\",\"layers\":[\"daemon/server\",\"UI\",\"desktop shell\",\"services\",\"docs\",\"unit test\",\"integration/e2e/live test\",\"test config\",\"CI workflow\",\"script\"],\"patterns_run\":26,\"hits\":184},{\"id\":\"W8j-lce-budgetround\",\"bundle\":\"A01\",\"layers\":[\"daemon/server\",\"UI\",\"services\",\"docs\",\"unit test\",\"integration/e2e/live test\",\"script\"],\"p…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "sweep:A03+A04",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "a717457d92d9aaa88",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796732014181,
+      "queuedAt": 1796732014177,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "A layer sweep of the never-cut items in bundles A03 and A04…",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796733074824,
+      "tokens": 235654,
+      "toolCalls": 179,
+      "durationMs": 1060082,
+      "resultPreview": "{\"bundles\":[\"A03\",\"A04\"],\"items_checked\":[{\"id\":\"W8j-mgsk-speclimitchf\",\"bundle\":\"A03\",\"layers\":[\"daemon/server\",\"UI\",\"docs\",\"unit test\",\"integration/e2e/live test\",\"test config\"],\"patterns_run\":12,\"hits\":46},{\"id\":\"SK-hv-21\",\"bundle\":\"A03\",\"layers\":[\"daemon/server\",\"UI\",\"unit test\",\"integration/e2e/live test\",\"docs\"],\"patterns_run\":6,\"hits\":10},{\"id\":\"SK-hv-22\",\"bundle\":\"A03\",\"layers\":[\"daemon/se…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "sweep:A05+A06",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "ae24c10df29e46a8a",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796732986445,
+      "queuedAt": 1796732014177,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "The v7 recheck problems (result.recheck in /tmp/frbench/run…",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796734162668,
+      "tokens": 271523,
+      "toolCalls": 198,
+      "durationMs": 1176221,
+      "resultPreview": "{\"bundles\":[\"A05\",\"A06\"],\"items_checked\":[{\"id\":\"W8j-lce-paidlimit\",\"bundle\":\"A05\",\"layers\":[\"daemon/server\",\"UI\",\"desktop shell\",\"services\",\"docs\",\"unit test\",\"integration/e2e/live test\",\"test config\",\"CI workflow\",\"script\"],\"patterns_run\":16,\"hits\":135},{\"id\":\"W8j-stf-statusretry\",\"bundle\":\"A05\",\"layers\":[\"daemon/server\",\"UI\",\"desktop shell\",\"services\",\"docs\",\"unit test\",\"integration/e2e/live te…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "sweep:A07+A08",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "ae87dc3f886ffb07f",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796733074828,
+      "queuedAt": 1796732014177,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "I swept the never-cut items of A07 (12) and A08 (11) at baf…",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796734267684,
+      "tokens": 264884,
+      "toolCalls": 212,
+      "durationMs": 1192856,
+      "resultPreview": "{\"bundles\":[\"A07\",\"A08\"],\"items_checked\":[{\"id\":\"W8j-fxpw-answersmarker\",\"bundle\":\"A07\",\"layers\":[\"daemon/server\",\"UI\",\"docs\",\"ADRs\",\"unit test\",\"integration/e2e/live test\",\"fake daemon\",\"script\"],\"patterns_run\":6,\"hits\":87},{\"id\":\"W8j-lce-lastseen\",\"bundle\":\"A07\",\"layers\":[\"daemon/server\",\"UI\",\"mobile screens\",\"approvals-web\",\"desktop shell\",\"services\",\"docs\",\"unit test\",\"integration/e2e/live tes…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "revise:v8",
+      "phaseIndex": 2,
+      "phaseTitle": "Revise",
+      "agentId": "a7e5e65f76a8f6707",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796734267705,
+      "queuedAt": 1796734267699,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "/tmp/frbench/step5-bundle-plan-v8.json",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796736031364,
+      "tokens": 299314,
+      "toolCalls": 110,
+      "durationMs": 1763659,
+      "resultPreview": "{\"file\":\"/tmp/frbench/step5-bundle-plan-v8.json\",\"bundles\":15,\"merge_trains\":3,\"never_cut_open\":74,\"hours_estimate\":\"Central estimate: 221.5 h of effort. That is fix 145.5 h, review 15 h, fix-up 42 h, train merges 18.75 h and the android.yml baseline 0.25 h. This is 4.25 h more than v7's 217.25 h. Low case 209.5 h; high case 251.1 h. C01 adds 6.5 h if it runs (9.1 h at the high end), and it is cou…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "recheck:v8",
+      "phaseIndex": 3,
+      "phaseTitle": "Recheck",
+      "agentId": "aef72b2ad7f92acdb",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796736031370,
+      "queuedAt": 1796736031367,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-changes",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796736882032,
+      "tokens": 131038,
+      "toolCalls": 132,
+      "durationMs": 850662,
+      "resultPreview": "{\"verdict\":\"needs-changes\",\"problems\":[{\"what\":\"The plan's fix for W8j-c1-errorlinesecret (A05, privacy) leaves out the daemon's main path for check output. The site the plan names is tier0.ts:80-89, which is ProcessCheckRunner.run, and its failing-first case is tier0.test.ts. A task review that holds a sandbox lease runs its checks through sandboxCheckRunner instead. That runner builds the same u…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "revise:v9",
+      "phaseIndex": 2,
+      "phaseTitle": "Revise",
+      "agentId": "a790b5a40619b94b9",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796736882040,
+      "queuedAt": 1796736882037,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "/tmp/frbench/step5-bundle-plan-v9.json",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796738028131,
+      "tokens": 210563,
+      "toolCalls": 108,
+      "durationMs": 1146091,
+      "resultPreview": "{\"file\":\"/tmp/frbench/step5-bundle-plan-v9.json\",\"bundles\":15,\"merge_trains\":3,\"never_cut_open\":74,\"hours_estimate\":\"Central estimate about 221.75 h: fix 145.75 h, review 15 h, fix-up 42 h, train merges 18.75 h and the android.yml baseline 0.25 h. That is 0.25 h more than v8, all of it in A05. The low case is 209.75 h and the high case 251.35 h. C01 is not counted in central; if it runs it adds 6.…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 8,
+      "label": "recheck:v9",
+      "phaseIndex": 3,
+      "phaseTitle": "Recheck",
+      "agentId": "adc03ffaa2174fe7a",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796738028139,
+      "queuedAt": 1796738028136,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "pass",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796738668244,
+      "tokens": 88058,
+      "toolCalls": 96,
+      "durationMs": 640105,
+      "resultPreview": "{\"verdict\":\"pass\",\"problems\":[{\"what\":\"The narrowing rule says only T3 bundles can be dropped, but B01, a T1 bundle, is still listed under candidates_holding_no_never_cut_item.\",\"evidence\":\"In step5-bundle-plan-v9.json, narrowing.rule says \\\"Only T3 bundles can be dropped\\\". narrowing.candidates_holding_no_never_cut_item[7] is B01 (12.75 h) with \\\"not recommended and in T1\\\". The narrowed calendar…"
+    }
+  ],
+  "totalTokens": 1612337,
+  "totalToolCalls": 1168
+}

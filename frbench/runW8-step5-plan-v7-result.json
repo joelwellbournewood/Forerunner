@@ -1,0 +1,165 @@
+{
+  "summary": "Read-only: fix the v6 recheck problems in the step-5 bundle plan (staledialog made whole across all five dialogs, hooks.ts order note, A09 wording, NEW-8 size), with a layer check of every never-cut sweep, then one independent recheck.",
+  "agentCount": 2,
+  "logs": [
+    "v7: 15 bundles, 74 never-cut open"
+  ],
+  "result": {
+    "v7": {
+      "file": "/tmp/frbench/step5-bundle-plan-v7.json",
+      "bundles": 15,
+      "merge_trains": 3,
+      "never_cut_open": 74,
+      "hours_estimate": "Central: 217.25 h of effort. That is fix 141.25 + review 15 + fix-up 42 + train merges 18.75 + 0.25 for the android.yml baseline. It is 2.00 h more than v6 (215.25 h). Range: 205.25 h (1.0 fix-up round everywhere, C01 not run) to 246.85 h (half a round more on every bundle, C01 at 9.1 h, one failed train merge +2.5 h, one Android red +3.0 h). If C01 runs, add 6.5 h (9.1 h at the high end). By train: T1 59.50 h (was 59.25), T2 73.25 h (was 71.50), T3 84.50 h (unchanged). By lane: A 172.5 h, B 25.75 h. D8 check (no bundle's fix above 10 h): A01 9.75, A02 9.25, A03 10.00, B01 9.75, A04 9.50, A05 8.00, A06 9.75, A07 9.50, A08 10.00, A09 9.5, A10 8.75, A11 10.00, A12 8.5, A13 9.0, B02 10.00. Four bundles are at the limit (A03, A08, A11, B02), none is above it, and no bundle was merged into another. With staledialog whole and readpromise kept, A08 would have been 10.75 h. Moving readpromise (never cut) to A07 brings A08 to 10.00 h.",
+      "calendar": "Usable hours per weekly window: low 87, central 74.5, high 62. W0 ends Tue 8 Dec 2026. The next windows open Sun 13 Dec, 20 Dec, 27 Dec, 3 Jan and 10 Jan (and 17 Jan in the high case), each at 05:00 UTC.\nLOW: T1 lands in the 13 Dec window (Tue 15 Dec ~10:00 UTC). T2, the stop line, lands in the 20 Dec window (Mon 21 Dec ~16:00). T3 lands in the 27 Dec window (Mon 28 Dec ~09:00). F, P and the hand-over also fall in the 27 Dec window: F Tue 29 Dec ~11:00, P Tue 29 Dec ~21:00, hand-over Wed 30 Dec ~03:00.\nCENTRAL: T1 in the 13 Dec window (Tue 15 Dec ~16:00). T2 in the 20 Dec window (Tue 22 Dec ~15:00). T3 in the 27 Dec window (Wed 30 Dec ~01:00). F, P and the hand-over in the 3 Jan window: F Mon 4 Jan ~07:00, P Mon 4 Jan ~20:00, hand-over Tue 5 Jan ~04:00.\nHIGH: T1 in the 20 Dec window (Sun 20 Dec ~09:00). T2 in the 27 Dec window (Mon 28 Dec ~04:00). T3 in the 3 Jan window (Tue 5 Jan ~17:00). F and P in the 10 Jan window (F Mon 11 Jan ~19:00, P Tue 12 Jan ~11:00). Hand-over in the 17 Jan window (Sun 17 Jan ~07:00).\nIf narrowed to the stop line (T2 carries ulogids and NEW-3, +2.0 h): low case hand-over Wed 23 Dec, high case Mon 4 Jan. That is about one weekly window earlier.\nv7 moves T2 about +1.75 h and T1 +0.25 h compared with v6. No milestone changes window.",
+      "problems_resolved": [
+        {
+          "ref": "recheck v6 problem 1 (W8j-pm5-staledialog, never cut)",
+          "how": "A08 now covers all five change dialogs. New edit files: apps/ui/src/pages/EmailSettingsPage.tsx, apps/ui/src/pages/project/CreateRepoDialog.tsx and apps/ui/src/pages/ChangesPage.tsx, next to SettingsPage.tsx and CredentialPolicySection.tsx. Their UI tests are A08 test files: create-repo, email-settings and undo-confirm, plus credential-policy. New failing-first case outside Settings: Create a repository, with its card already answered in the Inbox. The dialog must send nothing and must not show 'You said no; nothing changed.' Staledialog is resized from M to L and its walk now covers five dialogs. Fixing this pushed A08 above D8's 10 h. W8j-pm5-readpromise (never cut, not staledialog) moved to A07 with its files (SkillsGroup.tsx, skills/view.ts, sse.ts, context.tsx, ExtensionsPage.tsx, extensions.test.tsx), and A07 is still in T2 before the stop line. A08 is now 10.00 h and A07 9.50 h. Open question 2 is restated for all five dialogs. Today three of them answer the card No when closed; the email mode dialog and the Changes undo leave it waiting. The default is the user guide's rule on all five. The never-cut part is fixed whatever the owner answers."
+        },
+        {
+          "ref": "recheck v6 problem 2 (hooks.ts text in order_dependencies_checked)",
+          "how": "The text is corrected in order_dependencies_checked and in A08's depends_on_why. A04 keeps the GitHub token and skill sources at their home. A08 then checks the review token's skills at the tool (tool.ts) and at the hook (hooks.ts), for both drivers, so A08 depends on A04. A08 depends on no later bundle. The order stays A04 then A08."
+        },
+        {
+          "ref": "recheck v6 problem 3 (A09 narrowing note)",
+          "how": "A09's narrowing note now reads: 'narrowing defers no never-cut item; all never-cut items are in A01–A08 before the stop line'. A v7_note records the change."
+        },
+        {
+          "ref": "recheck v6 problem 4 (NEW-8 size)",
+          "how": "NEW-8 (CI's secret scan of test logs able to fail) is sized L (1.0 h). A04's fix is restated as 9.00 -> 9.50 h (8 items, its CI read 0.25 h), with total, lock and pause-point stage sizes updated to match."
+        },
+        {
+          "ref": "layer check (all 74 never-cut items)",
+          "how": "Every item gets a layer_check block in its bundle: the layers its rule names (server, UI call sites in apps/ui and apps/approvals-web, docs, tests), one file reached per layer, and every git grep pattern run at baf73769 (message text and UI call pattern). All 74 reach every layer they name. Patterns and hits per bundle (pairs, edit/test/sweep/conditional pairs, read-only, unplaced): A01 48 patterns, 154 pairs, 10, 31, 0. A02 42, 76, 1, 19, 0. A03 30, 55, 1, 14, 0. A04 38, 45, 2, 7, 0. A05 37, 48, 5, 10, 0. A06 35, 62, 0, 18, 0. A07 40, 129, 6, 61, 0. A08 58, 204, 10, 98, 0. Total: 328 patterns, 773 item-file pairs, 0 unplaced. Hits already placed in v6 are counted in pairs but not in the placed columns. New placements: A01 five sweep-hit tests (event-lines, task-budget-all, oversize-pause, task-budget-room, critic session-review); A02 intake.test.ts; A03 answer-options.test.ts (+0.25 h); A04 evidence.test.ts and data.md (conditional); A05 the desktop shell's Quit now files supervisor.rs, windows.rs, daemon.rs and extensions.md (conditional, +0.25 h) and github-projects.test.ts; A07 readpromise's files; A08 the three dialogs, their tests, merge-merged-at.test.ts, and sweep hits ChangeCardDialog.tsx, settings-money.test.tsx, sse.ts, context.tsx and chat-facts.test.ts. Each read-only hit carries its reason."
+        },
+        {
+          "ref": "restatements (hours, D8, overlap, docs, calendar)",
+          "how": "hours.changed_since_v6 and hours.d8_check are added. Pause-point stage sizes and lock hours are updated. The concurrency_check is re-run after the v7 moves: the five pairs that run at once share 0 files and 0 docs, and every docs group (MODULE_DOCS) is met. Every v6 sweep hit is still placed. calendar.changed_since_v6 is added. D1, D3, D4 and D8 how_applied are restated. critic_problems_resolved.recheck_v6 has 6 entries. D1–D8 are unchanged and binding."
+        }
+      ],
+      "reclassified": [],
+      "summary": "Step 5 runs in three merge trains and stops at a line after the second. Train 1 is about money. A01 sets one rounding rule for every figure of what is left, spent or quoted. A02 makes the CHF budget set at the Start and each month check the same on every screen. A03 fixes run limits, helper money, planner budgets and the plan card on every device. B01 runs beside them to find why the two-person journey fails, and android.yml runs once on the pre-step-5 head before A01. Train 2 is security, privacy, the person's own work, false sentences and missing tests. A04 keeps the GitHub token and skill sources at their home, guards pushes and outside text, and makes CI's secret scan of test logs able to fail. A05 keeps paid work within GitHub's limit and fixes the limit words and the Quit promise. A06 fixes kept work that disappears and wrong waiting counts. A07 fixes the split, run-state, skill-update, last-seen and committed-id sentences, plus the Skills group's read promise (moved here from A08). A08 fixes the wrong days, the stale answer in all five change dialogs (Settings, credential policy, email mode, Create a repository, Changes undo), the double Stop, the critic's skills label and its token check at both the tool and the hook, and the missing tests. When train 2 merges, all 74 never-cut items are done: that is the stop line. Train 3 holds the major fixes: A09 and A10, then A11, A12 and A13, with B02 (Android signing) beside A11 and A12, and C01 only if B01 needs it. Central effort is about 217 h, and no bundle's fix is over 10 h. In the central case the stop line is reached about Tue 22 Dec and the hand-over is about Tue 5 Jan (low case Wed 30 Dec, high case Sun 17 Jan).",
+      "open_questions": [
+        "Narrowing (owner only, by Sun 13 Dec): drop any train 3 bundle (A09, A10, A11, A12, A13, B02; C01 is conditional)? None of them holds a never-cut item, and narrowing to the stop line saves about one weekly window. Default: no narrowing. Every item stays in step 5.",
+        "W8j-pm5-staledialog, closing a change dialog while its card is still waiting (owner only, needed before A08 starts). This covers all five change dialogs: a Settings change, the credential policy, the email mode, Create a repository and a Changes undo. Today three of them answer the card No when closed by x, Escape, Cancel or unmount, as docs/user-guide.md:898-899 and :1347-1348 say. The email mode dialog and the Changes undo leave the card waiting in the Inbox. Should all five follow the guide's rule, or should closing leave the card waiting until it is answered, as chat read-backs do since the 17 Nov answer? Default: the guide's rule on all five. Closing answers No and each dialog says so in one line ('Closing this answers No.'). The never-cut part is fixed in A08 whatever the answer: a dialog whose card was already answered elsewhere sends nothing and says so.",
+        "HL-12, the Helpers row on the Performance page (owner only): build it? It costs about 11 h in lane A after A13, plus about 3.5 h as its own train. Default: not built. The eight other specialists keep helpers off ('Off until measured')."
+      ]
+    },
+    "recheck": {
+      "verdict": "needs-changes",
+      "problems": [
+        {
+          "what": "A04 NEW-8 (kept test logs scanned and uploaded) is split from its rule at the test-config layer. A04 lists only testenv/src/test-tmp.ts, testenv/src/test-tmp-global-setup.ts, ci.yml and secret-scan.mjs, with vitest.config.ts as conditional. Three more configs load the same global setup and no bundle lists them: apps/ui/vitest.config.ts, apps/approvals-web/vitest.config.ts and tests/live/vitest.config.ts. Their test-tmp tests (apps/ui/test/test-tmp.test.ts, apps/approvals-web/test/test-tmp.test.ts) are not listed either.",
+          "evidence": "At baf73769 the header of testenv/src/test-tmp-global-setup.ts says it is 'the globalSetup of every vitest config (root, tests/live, apps/ui, apps/approvals-web)'. apps/ui/vitest.config.ts and apps/approvals-web/vitest.config.ts both set globalSetup: [\"../../testenv/src/test-tmp-global-setup.ts\"]. In ci.yml, app-tests-linux runs 'pnpm --filter @forerunner/ui test && pnpm --filter @forerunner/approvals-web test' (cwd = the package folder). It then runs 'pnpm secrets:scan --logs' and uploads test-results/ and .forerunner-dev/**/*.log from the repo root. If a kept-log folder is resolved from cwd, the app-tests job's scan reads 0 files and its upload is empty. None of A04's planned failing-first cases runs from an app package, so the plan's tests would stay green with that bug.",
+          "fix": "Add the three vitest configs to A04 as conditional files, and add the two app test-tmp tests as test files. Add one failing-first case: run the suite from apps/ui (cwd = package) and show that the kept logs land where the repo-root scan and upload read them. Otherwise A04 must assert the folder is resolved from the repo root and not from cwd. About +0.25 h, so A04 fix goes from 9.5 h to 9.75 h (under the D8 cap).",
+          "never_cut": true
+        },
+        {
+          "what": "The A01 money rule (one floor helper for every CHF figure the person reads) has unplaced hits in the test layer. The plan says the money sweep left 0 unplaced hits, but its fault patterns excluded test paths.",
+          "evidence": "At baf73769 several tests pin A01's money sites and no bundle places them. packages/runtime/test/session-review-inbox.test.ts is the only test that reaches session-review-answers.ts, where const chf = (micro) => `CHF ${(micro / 1_000_000).toFixed(2)}` is used, and it asserts the correction line 'Corrected after the session review ... it spent CHF 0.45 ... a cost of CHF 0.90'. chat-depth-words.test.ts pins depth.ts's 'at most CHF 0.30'. held-words.test.ts pins held-run CHF words. A01 changes toFixed(2) (round half-even/half-up) to the floor helper, so these tests either change with it or are not checked.",
+          "fix": "Place session-review-inbox.test.ts, chat-depth-words.test.ts and held-words.test.ts in A01 as test files. Put the half-centime boundary case for session-review-answers.ts (for example 449_999 micro → CHF 0.44, not 0.45) in session-review-inbox.test.ts. Otherwise list each as read only with the reason its figure is unchanged. About +0.25 h, so A01 fix goes from 9.75 h to 10.0 h (at the D8 cap, not over).",
+          "never_cut": true
+        },
+        {
+          "what": "A07 lastseen: one test that pins the chat's 'last seen' sentence is unplaced.",
+          "evidence": "At baf73769, packages/runtime/test/elsewhere-chat.test.ts asserts the chat's 'last seen at 08:00' text built from elsewhereOf. A07 edits that path, but A07's tests and read-only lists do not name this file, so a change to the sentence or its clock source is not checked against it.",
+          "fix": "List packages/runtime/test/elsewhere-chat.test.ts as an A07 test file, or as read only with the reason the sentence is unchanged. No hour change.",
+          "never_cut": true
+        },
+        {
+          "what": "A08 critic-skillread: after readpromise moved to A07, A08's layer check reports 'unplaced: 0', but two hits on the same 'every agent' sentence are unplaced.",
+          "evidence": "At baf73769, apps/ui/src/settings/SkillsGroup.tsx:50 reads 'shows here under the project, on for every agent.' and :227 renders 'Used in: {s.usedIn}'. apps/ui/test/extensions.test.tsx renders that group. critic.ts:632-636 filters the critic's skills, so the sentence is the false one the item names. FindSkillsDialog.tsx is listed as read only with a reason, but SkillsGroup.tsx and extensions.test.tsx are not listed anywhere.",
+          "fix": "In A08, list SkillsGroup.tsx as an edit file if its sentence changes; otherwise list it as read only, with the same reason given for FindSkillsDialog.tsx. List extensions.test.tsx as a test file or as read only. Correct the A08 layer-check count. No hour change, or at most +0.25 h inside A08's 1.0 h sites allowance.",
+          "never_cut": true
+        },
+        {
+          "what": "A date in the narrowing note does not follow from the plan's numbers. narrowing.if_narrowed_to_the_stop_line.high_case gives P as 'Sun 03 Jan 2027', but calendar.high and changed_since_v6 give Mon 04 Jan 2027.",
+          "evidence": "My recomputation from the plan's figures: narrowed T2 high = 82.75 h, at about 62 usable h per weekly window with resets Sundays 05:00 UTC (W1 13 Dec, W2 20 Dec, W3 27 Dec, W4 3 Jan). That puts T2 at Mon 28 Dec ~06:00, F at Sun 03 Jan ~08:00 and P at Mon 04 Jan ~00:00. The note seems to have copied F's day into P.",
+          "fix": "Change high_case P to Mon 04 Jan 2027, so it agrees with calendar.high and changed_since_v6.",
+          "never_cut": false
+        },
+        {
+          "what": "Nit: pause_points.stage_sizes says A08's part (b) is about 5.25 h, but A08's two parts are 5.0 h each.",
+          "evidence": "A08 fix is 10.0 h: items 4.75 + overhead 1.5 + start 0.25 + walks 2.5 + sites 1.0. The plan's split_line_if_overrun for A08 gives two 5.0 h halves. 5.25 h is A07's stage (b) (A07 4.25 + 5.25 = 9.5).",
+          "fix": "Change the A08 stage figure to 5.0 h, or name A07 as the bundle the 5.25 h refers to.",
+          "never_cut": false
+        }
+      ],
+      "checked": [
+        "The 4 binding problems of the v6 recheck are fixed. (1) All five staledialog dialogs are A08 edit files with their tests: CreateRepoDialog.tsx finish() :104-114, EmailSettingsPage.tsx confirm() :237-253 and close() :255-259, ChangesPage.tsx answer() :137-156 and onDismiss :219, CredentialPolicySection.tsx unmount 'no' :42-49, and SettingsPage.tsx. The non-Settings failing-first case is first: Create repository closed sends {answer:\"no\"}. git grep shows confirmCommand's only apps callers are these five. (2) Open question 2 is restated as owner-only, with a default. (3) A08 is 10.0 h, not over 10 h. The item that moved out is readpromise, which is not a staledialog item. It went to A07 (before the T2 stop line) with its 0.25 h walk. (4) The user-guide.md :898-899 and :1347-1348 sentences are placed in A08.",
+        "Never-cut layer checks at base on 14 items: staledialog (A08), critic-skillread (A08, 2 gaps found), NEW-8 (A04, gap found), the money floor (A01, test-layer gap found), the event-audience costQuoteOf and RUN_SPENT_WORDS (A01, placed), merge-record move() stamping patch.merged_at ?? clock.nowIso() with callers merge.ts:1190 and :1877, take-out.ts:431, dependent-branches.ts:232 and :348 (all A08, placed), answersmarker at person-questions.ts:984 (A07, placed), lastseen (A07, 1 test gap), readpromise (A07, placed), doublestop (A08), quotematch and stopquote (A01), killswitch (A08) and the uses.ts and request-words.ts sites (A08).",
+        "All 74 never-cut items are in A01–A08 (9/10/10/8/7/7/12/11), before the T2 stop line. None of the 88 T3 or B02 items is marked never cut. I re-read the borderline T3 word items: SK-hv-16's money half is in A01 and its wording half is in A13, and eventtext is decided as not never cut.",
+        "File lists spot-checked with git grep in 10 bundles: A01, A02, A04, A06, A07, A08, A09–A13 (sample sweeps), B01 and B02. Every B01 and B02 sweep reproduces and every hit is placed.",
+        "Bundles that run at the same time share no file. B01 against A01, A02 and A05: 0 shared files. B02 against A11 and A12: 0 shared files.",
+        "D1: every item reclassified and recounted (182 open, 74 never cut). D2: C01 is the conditional two-person bundle, and B01's bisect is capped at 14 runs with a tripwire. D3: pause points and the 92% rule are present. D4: sweeps run at base, with an overlap check. D5: backup-ref workflow_dispatch of ci.yml, desktop.yml and android.yml, read by job; at base these workflows have the dispatch triggers, and android gates the app-code trains. D6: no pipelining. D7: Windows CI tests. D8: no bundle's fix is above 10 h.",
+        "The work branch already contains f1214b7c and 63f54297 (dea163df).",
+        "Hours recomputed and match: fix 141.25 + review 15 + fix-up 42 + merges 18.75 + baseline 0.25 = 217.25. Trains: T1 59.5, T2 73.25, T3 84.5. Low 205.25, high 246.85. Per-bundle fix hours match the items, overhead, start, walks and sites.",
+        "Calendar recomputed with windows resetting Sundays 05:00 UTC, at 87, 74.5 and 62 usable h per window (low, central, high). Central: T1 Tue 15 Dec, T2 Tue 22 Dec, T3 Wed 30 Dec, F and P Mon 4 Jan, G Tue 5 Jan. High: T1 Sun 20 Dec, T2 Mon 28 Dec, T3 Tue 5 Jan, G Sun 17 Jan. Low: G Wed 30 Dec. All match, except the narrowing high-case P date.",
+        "Docs-check MODULE_DOCS read in scripts/docs-check.mjs: apps/ needs apps.md or platform-notes.md, testenv/ needs testing.md, packages/state needs data-model.md or migrations.md. .test.ts files are excluded and .test.tsx files are not. A04 and A08 touch the required docs.",
+        "Read only throughout: git grep, git show and git ls-tree at baf73769, plus python reads of /tmp/frbench JSON. No writes to the repo or /tmp/frbench, no tests, no pnpm."
+      ],
+      "estimate_view": "Central total 217.25 h (low 205.25 h, high 246.85 h). Central dates: T1 Tue 15 Dec ~16:00, T2 (the stop line, with all 74 never-cut items) Tue 22 Dec ~15:00, T3 Wed 30 Dec ~01:00, hand-over (G) Tue 5 Jan ~04:00. High case: T2 Mon 28 Dec, G Sun 17 Jan. Low case: G Wed 30 Dec. Narrowed to the stop line, the high case is F Sun 3 Jan and P Mon 4 Jan, not Sun 3 Jan. The fixes above add about 0.5 h: about 0.25 h to A01, taking it to the 10.0 h cap, and about 0.25 h to A04 (9.75 h). That moves T1 and T2 central by about 0.25–0.5 h and changes no weekly window or train date. The plan is sound in order, overlaps, CI and calendar. Once the NEW-8 config layer and the A01 money test layer are placed, and the two minor never-cut placements and the P date are corrected, I would start step 5 on it."
+    },
+    "final": "/tmp/frbench/step5-bundle-plan-v7.json",
+    "verdict": "needs-changes"
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Revise"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Recheck"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "revise:v7",
+      "phaseIndex": 1,
+      "phaseTitle": "Revise",
+      "agentId": "ad38de3dc01e29acd",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796729352265,
+      "queuedAt": 1796729352262,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "/tmp/frbench/step5-bundle-plan-v7.json",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796731301533,
+      "tokens": 93188,
+      "toolCalls": 145,
+      "durationMs": 1949267,
+      "resultPreview": "{\"file\":\"/tmp/frbench/step5-bundle-plan-v7.json\",\"bundles\":15,\"merge_trains\":3,\"never_cut_open\":74,\"hours_estimate\":\"Central: 217.25 h of effort. That is fix 141.25 + review 15 + fix-up 42 + train merges 18.75 + 0.25 for the android.yml baseline. It is 2.00 h more than v6 (215.25 h). Range: 205.25 h (1.0 fix-up round everywhere, C01 not run) to 246.85 h (half a round more on every bundle, C01 at 9…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "recheck:v7",
+      "phaseIndex": 2,
+      "phaseTitle": "Recheck",
+      "agentId": "a03ad23fd5a9b540d",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796731301546,
+      "queuedAt": 1796731301538,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "needs-changes",
+      "promptPreview": "Context: Forerunner (repository /home/user/Forerunner) is a desktop app: a persistent AI project manager that plans work, delegates tasks to specialist agents and has a critic review them; React UI in apps/ui, local daemon in packages/runtime. Step 5 of the owner-approved plan is the area \"sk-carried-rest\": every item the earlier areas left. The helpers-visible area is merged: the work branch clau…",
+      "promptFramed": true,
+      "lastProgressAt": 1796731953024,
+      "tokens": 91634,
+      "toolCalls": 99,
+      "durationMs": 651478,
+      "resultPreview": "{\"verdict\":\"needs-changes\",\"problems\":[{\"what\":\"A04 NEW-8 (kept test logs scanned and uploaded) is split from its rule at the test-config layer. A04 lists only testenv/src/test-tmp.ts, testenv/src/test-tmp-global-setup.ts, ci.yml and secret-scan.mjs, with vitest.config.ts as conditional. Three more configs load the same global setup and no bundle lists them: apps/ui/vitest.config.ts, apps/approval…"
+    }
+  ],
+  "totalTokens": 184822,
+  "totalToolCalls": 244
+}
