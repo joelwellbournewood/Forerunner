@@ -1,0 +1,87 @@
+{
+ "branch": "fixup3-helpers-visible (fix/helpers-visible moved to its HEAD)",
+ "head_sha": "2211d9704b4048b9deae662d09f7b12056a454a7",
+ "commits": [
+  {
+   "sha": "7f8d0224770d33c8cd648b2cb5966ea59c8aba9b",
+   "subject": "helpers-visible: the plan card's helper room is read through the daemon's own route (HL-8)"
+  },
+  {
+   "sha": "5ac1ed3b72185841a2abbd37d96fb3751e9c6522",
+   "subject": "helpers-visible: a helper asked near its parent's wrap-up line, and a review inside the task budget, read at the boundary (HL-4)"
+  },
+  {
+   "sha": "2211d9704b4048b9deae662d09f7b12056a454a7",
+   "subject": "helpers-visible: the bench's helper checks its draft in its own container, and the helpers walk reads that exec on the engine (HL-17, HL-5)"
+  }
+ ],
+ "fixed": [
+  {
+   "item": "G (a false sentence, never cut)",
+   "problem": "No test read the plan card's planHelpers through the daemon at both sides of a session budget. The plan card's call in server.ts could drop the tasks or sessionWorkUsdMicro, and the card would then promise helpers that a small budget cannot pay for, with nothing failing. The code at 9dd9d775 is already correct; the test was missing.",
+   "failing_test_before": "Real daemon through the UI's client, apps/ui/test/real-daemon-helpers-visible.test.ts, case \"the plan card promises helpers only where its tasks have room in the project's session budget: none at CHF 0.02, the coder and the researcher at CHF 20, none again at CHF 0.02 (fixup3, item G)\". It fails with \"CHF 0.02: expected [ \u2026(2) ] to deeply equal []\" in three cases: when server.ts passes [] as the tasks, when it drops sessionWorkUsdMicro, and on the older call `helpersLine: (specialist) => rt.helpers.lineFor(specialist)` (8b6b783d). Unit, packages/runtime/test/helpers-room.test.ts, case \"the plan card says the coder's line only where its task has room in the project's session budget, on the same side of the boundary as the Start dialog\". It fails with \"a session budget of 35841 micro-USD: expected [ Array(1) ] to deeply equal []\" under the same weakenings.",
+   "how": "Test only. The real-daemon case sets the session budget through budget.set (the UI's command path) to CHF 0.02, then CHF 20, then CHF 0.02 again, and reads GET /inbox planHelpers on the intake's plan card each time: none, then the researcher and the coder lines, then none. The runtime case finds the smallest budget at which the Start dialog says the coder line, then checks that the plan card agrees on both sides of that boundary (below/2, 2x, below/2). The runtime.md maintainer doc names both cases."
+  },
+  {
+   "item": "E (money, never cut)",
+   "problem": "No case asked for a helper near the parent's wrap-up line. Removing the belowLine guard in HelperRuns.room() (run.ts) failed no test, so a helper could be capped by the share of what the run has left and eat into the reserve the run keeps to finish. There was also no boundary case where a task with helpers runs its review inside the set task budget, checked with task figure = parent + helpers + critic <= budget.",
+   "failing_test_before": "apps/ui/test/real-daemon-helpers.test.ts, E1, \"a coder that asks for a helper close to its wrap-up line: ...\". The parent runs at USD 0.29 and 0.30 with FORERUNNER_BENCH_LONG, and a steering wrapper asks for the helper on the call where the share is above belowLine. With the belowLine term removed from room(), it fails with \"USD 0.29: expected 13736 to be 9006\" (the helper's cap must equal belowLine); USD 0.30 alone gives \"expected 13089 to be 4419\". With the close-to-line refusal removed, it fails with \"expected 'helper_no_room: your run's budget ha\u2026' to be 'helper_no_room: your run is close to \u2026'\". The older E case passes with the guard removed. E2, \"a coder task with a budget whose coder has a helper and finishes: ...\", at USD 0.04, fails when the review's cost is not booked to the task (bookReview removed): \"expected 25849 to be 34516\".",
+   "how": "Test only; the guard has existed since c5f4b0a3. E1 records the run's budget_line (cap, line, reserve) and its costs, and asks for the helper just as the share exceeds belowLine. The parameters are chosen so one budget starts the helper capped at exactly belowLine and the other is refused with the close-to-line words. Both runs then check: the task ends \"paused before its budget\", parent + helpers <= cap, actual <= budget, and both branches were seen. E2 checks: done, 1 helper, at least one critic run, runs = 1 + helpers + reviews, actual = work + helped + reviewed <= budget (22376 + 3473 + 8667 = 34516 <= 40000), the review within budget \u2212 work \u2212 helped, the drawer runs summing to actual, and session spent = actual. Doc: apps.md."
+  },
+  {
+   "item": "F (security and words, never cut)",
+   "problem": "On a bench with the sandbox ready, the helper's container started, but no command ran in it. The stand-in helper never called run_command, so the drawer said \"Ran no checks\", and the walk could not show where a helper's command runs or whether the person's words about checks are right. Root cause: the role player's helperAnswer drafted the file and answered, and never used run_command even on a container lease. The journey only checked that the no-checks words were absent.",
+   "failing_test_before": "Unit: testenv/test/bench-role-player.test.ts, \"fixup3 of helpers-visible (item F) ... with run_command offered (a container lease), it runs node --test on its draft once after writing it ...\". On 9dd9d775's role player: \"expected [ 'list_dir', 'write_file' ] to deeply equal [ 'list_dir', 'write_file', 'run_command' ]\". Boundary: scripts/bench/journeys/helpers.cjs on a bench with my dockerd. With 9dd9d775's role player, 3 checks fail: drawer \"Ran no checks\"; the log line ends \"a draft of 1 line.\"; and the engine shows no exec in the helper's container (inHelper []). With a temporary planted fault in executor.ts that ran the helper's run_command on this computer over its copy (restored byte for byte, never committed), the drawer and log words passed. The engine check still FAILED: there was no exec in the helper container, and only the review's \"timeout -s KILL 300 node --test test/sum.test.js\" ran, over the project's folder.",
+   "how": "testenv/src/bench/role-player.ts: a stand-in helper whose run holds run_command (only on a container lease, HL-5) runs `node --test <draft>` once (timeoutSec 120) on a .js or .mjs draft it wrote, and its answer says how that went. It runs nothing without run_command, for a non-script draft, or after a refused write (unit-tested). The journey, with the sandbox ready, checks five things. (1) The drawer says exactly \"Ran 1 command in its own copy without error\", in the API and on the page. (2) The log's finished line ends \", checked in its own copy: 1 command ran without error.\". (3) daemon.log's \"container sandbox started\" entry for the helper's own copy, worktrees/helpers/<parent run>/<drawer runId>, has network \"none\" and is not the project folder. (4) In docker events for the session, `node --test test/sum.test.js` is the only exec_start in that container. (5) The helper container joined only the \"none\" network. Docs: testing.md and scripts/bench/README.md."
+  }
+ ],
+ "not_done": [],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. lint, lint:paths and typecheck (tsconfig.node.json and apps) clean; 664 test files, 7349 passed, 7 skipped; docs-check ok (144 files); docs:links ok; secret-scan clean (2620 files)."
+  },
+  {
+   "command": "DOCKER_HOST=<private dockerd> FORERUNNER_HELPER_CONTAINER_REQUIRED=1 flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0. 7 files passed, 6 skipped; 36 tests passed, 90 skipped. I ran it a second time with --reporter verbose to record which cases ran (not a retry: the first run passed). Ran: helpers-container (both HL-5 cases on docker) and sandbox.integration (node in the container with the worktree mounted; --network none blocks outbound traffic; allowlist gateway route; SK-8 skill copy). Skipped: the helpers-container 'could run' guard (it runs only when no engine is found); the Postgres-backed suites (state postgres and migrations, memory postgres, commands project-join, state-api, cloud-runner runner), because FORERUNNER_TEST_PG is not set."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0. 14 files passed; 28 tests passed, 1 skipped."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0. PASS: 147 cases (100 hostile, 47 controls), 0 failed."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+   "result": "exit 0. 161 files; 2352 tests passed."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0. 48 passed (1.3 min). The config was copied from the template and deleted afterwards; test-results was deleted."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock npx vitest run --project unit testenv/test/bench-role-player.test.ts -t \"item F\"",
+   "result": "Passes on HEAD; fails on 9dd9d775's role player with \"expected [ 'list_dir', 'write_file' ] to deeply equal [ 'list_dir', 'write_file', \u2026(1) ]\"."
+  },
+  {
+   "command": "DOCKER_HOST=<private dockerd> node scripts/bench/journeys/helpers.cjs fixup3-helpers-visible container2",
+   "result": "15 of 15 checks ok on the committed code. The 'base' label (9dd9d775's role player) failed 3 checks. The 'outside' label (planted host-run fault) failed the engine exec check."
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "nothing found (exit 1); the working tree is clean; fix/helpers-visible = HEAD 2211d970."
+  }
+ ],
+ "container_walk": "ENGINE\n- My own dockerd 29.9.3, started with the given flags (vfs storage, --bridge=none, no iptables), with its data-root and exec-root under /tmp/frbench/fixup3-hv-engine/docker. This was separate from the bench directory, so stop.mjs --clean could not touch it. DOCKER_HOST pointed at its socket.\n- Docker Hub answered 429 (toomanyrequests). I pulled mirror.gcr.io/library/node:22-bookworm-slim and tagged it node:22-bookworm-slim and forerunner-runner:local. This is a tag, not a build of services/cloud-runner/Dockerfile. I also pulled mirror.gcr.io/library/buildpack-deps:bookworm-scm and tagged it buildpack-deps:bookworm-scm.\n\nBENCH\n- `node scripts/bench/start.mjs --name fixup3-helpers-visible --daemon-port 49880 --ui-port 3480 --fresh --provider bench --env \"FORERUNNER_BENCH_HELPER=Draft tests for\"`, with DOCKER_HOST set.\n- GET /sandbox: state ready, docker 29.9.3, image forerunner-runner:local, headline \"Ready: full-review tasks run in forerunner-runner:local on docker 29.9.3.\"\n\nWALK on the committed code: `DOCKER_HOST=\u2026 node scripts/bench/journeys/helpers.cjs fixup3-helpers-visible container2`, 15 of 15 checks ok.\n- What the person read:\n  - Start dialog: \"The coder may use helpers, paid from each task's budget; so far about 19% of its spend went to them.\"\n  - Session log: the coder asked a helper, then \"The coder's helper finished in less than a minute for less than CHF 0.01: a draft of 1 line, checked in its own copy: 1 command ran without error.\", then the coder used the draft (1 of 1 line kept).\n  - The person's lines add up: 41382 = spent 41382.\n  - Drawer (API and page): Finished, Haiku, 5357 \u00b5USD / 4286 \u00b5CHF, checks \"Ran 1 command in its own copy without error\", \"Used: 1 of 1 line kept\".\n  - No \"could not run checks\" words anywhere.\n  - Settings: coder \"Helpers: On\", tester \"Helpers: Off until measured\".\n  - The project folder holds the coder's test/sum.test.js and no file of the helper's own.\n- What ran on the engine (daemon.log plus docker events for the session):\n  - Coder's container \u2026-cd6d6869 over the project's workspace, network none. Exec: `timeout -s KILL 60 node --check src/sum.js`.\n  - Helper's container \u2026-2080d049 (first walk: \u2026-cf0be21c) over home/worktrees/helpers/<parent run>/<parent run>-h1, the drawer's runId, network none. Its only exec: `timeout -s KILL 120 node --test test/sum.test.js`. Its only network connect was to \"none\". It was destroyed about 1.5 s after it started.\n  - Review's container over the workspace, network none. Execs: a node version probe, then `timeout -s KILL 300 node --test test/sum.test.js` (the project's own test, not the helper's).\n- The first walk (\"container\") ran before I fixed my own check. That check wrongly said node --test ran \"in no other\" container; it failed only because the review legitimately runs the project's tests. I corrected it to \"the only exec in the helper's own container\" before committing.\n\nWHAT FAILS IT\n- Label 'base' (bench restarted with 9dd9d775's role player): 3 checks FAIL. The drawer says \"Ran no checks\". The log line ends \"a draft of 1 line.\". inHelper is [], and the only node --test was the review's, over the project's folder.\n- Label 'outside': I temporarily planted a fault in executor.ts openLease so the helper's run_command ran on this computer over its copy. I restored the file from a saved copy, and git status was clean afterwards. The drawer and log words passed, but \"the engine ran the helper's node --test \u2026 in the helper's own container\" FAILED with inHelper [].\n\nNOT WALKED\n- The no-engine branch of the journey is unchanged and was not re-walked here; the real-daemon UI cases cover it.\n\nINTEGRATION with the same engine and FORERUNNER_HELPER_CONTAINER_REQUIRED=1: both helpers-container HL-5 cases and the four docker sandbox cases ran and passed (details under validation).\n\nCLEANUP\n- Bench: stop.mjs --name fixup3-helpers-visible --clean (no process left). Ports 49880 and 3480 are free.\n- dockerd: no containers were left (only the host and none networks). `kill 31576` (the PID from its pidfile); its log ends \"Daemon shutdown complete\". No mounts remain under /tmp/frbench/fixup3*.\n- Deleted /tmp/frbench/fixup3-hv-engine, /tmp/frbench/fixup3-helpers-visible and /tmp/forerunner-injection-report.",
+ "new_problems": [
+  "The bench's runner image is still a tag of node:22-bookworm-slim (no git, no pnpm), not a build of services/cloud-runner/Dockerfile, so the walk does not exercise the real runner image. Building it would need a pnpm install inside Docker on the vfs driver, which is heavy on this machine.",
+  "The helpers journey's engine checks read `docker events`, so they assume the docker CLI and the bench's DOCKER_HOST. On a podman bench, the exec check would fail rather than adapt."
+ ],
+ "suggested_update_log_lines": [
+  "2026-12-08 fixup3 of helpers-visible: the plan card's helper lines are read through the daemon at session budgets of CHF 0.02 / 20 / 0.02 (real daemon and runtime). The cases fail when server.ts drops the tasks or sessionWorkUsdMicro (HL-8, item G).",
+  "2026-12-08 fixup3 of helpers-visible: a coder asks for a helper near its wrap-up line. At one budget the helper starts capped at exactly what is left below the line; at the other it is refused with the close-to-line words. The case fails without room()'s belowLine guard. A task with a helper finishes with parent + helper + critic within its budget, and the review's cost is booked to the task (HL-4, item E).",
+  "2026-12-08 fixup3 of helpers-visible: the bench's stand-in helper runs node --test on its draft when it holds run_command. The helpers walk on a private dockerd reads that exec on the engine, in the helper's own container (its copy, network none), and the drawer's \"Ran 1 command in its own copy without error\". It fails on the old stand-in and when the command runs on this computer (HL-17, HL-5, item F)."
+ ]
+}

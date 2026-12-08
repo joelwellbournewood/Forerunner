@@ -1,0 +1,120 @@
+{
+ "verdict": "pass",
+ "blocking": [],
+ "non_blocking": [
+  "E1 ('a coder that asks for a helper close to its wrap-up line') says in its title that the reserve is whole at the wrap-up, but nothing in it reads what the parent and its helper have spent at the moment the parent hears its wrap-up. Its line check uses the spend at the ask (at + h.cost <= line). I removed the line in SessionBudget.record that books a helper's spend to its parent (budget.ts). E1 and E2 still passed. The older 'keeps asking' E case ('expected [] to deeply equal [[person, ...]]') and the HL-4 unit case in helpers-core.test.ts ('expected 1000 to be 1300') failed, so the guard is covered elsewhere and E1's title claims more than it checks.",
+  "E2 (USD 0.04) never reaches the budget: 22376 + 3473 + 8667 = 34516 of 40000. It fails when the review's cost is not booked to the task ('expected 25849 to be 34516'). It still passes when the review's cap ignores what is left of the task's budget (BA-3: runner.ts ownLeft forced to undefined) and when the work run keeps no room for its review (BA-4: workRunCapOf room forced to 0). Those two guards fail their own tests under the same weakenings: task-budget-all and task-budget-room, 8 and 2 failures. Removing BA-4 also makes E1 fail, but only indirectly ('expected [started, started] to deeply equal [started, refused]'). No case with a helper has a task budget where the review's room is what decides.",
+  "The G unit case (helpers-room.test.ts 'the plan card says the coder's line only where its task has room') fails for an unrelated reason when the room check is skipped, or when the floor is ignored, for the Start dialog too. Its boundary search then finds 1 micro-USD, and budget.set refuses CHF 0.00 ('The budget per session must be more than CHF 0.00'). The real-daemon G case fails on the card's words under the same weakenings, so the boundary still catches it.",
+  "The fix-up report says the journey passed 15 of 15 checks. My walk on 2211d970 recorded 14 checks in head-helpers.json, all ok. This is a counting difference only.",
+  "On the bench at a task budget of USD 0.04 in a project with history, the stand-in helper now makes one more call (run_command), so it is stopped at its cap. The log reads 'The coder's helper stopped at its cap of CHF 0.01 after less than a minute for less than CHF 0.01; its partial draft went back to the coder.' This line does not mention the check it ran. The drawer says 'Ran 1 command in its own copy without error' and 'Stopped at its cap of CHF 0.01'. Nothing is false. The words existed before this fix-up, and the walk now reaches them more often. A reader may stumble on 'at its cap of CHF 0.01 ... for less than CHF 0.01'.",
+  "The helper's started line says 'it may spend up to CHF 0.60 of this task's budget.' for a task with no budget of its own. The cap comes from the run's per-specialist limit. The wording existed before this fix-up and the fix-up did not change it. Worth a look at the next words pass.",
+  "The new problems in the fix-up report still stand. The bench's runner image is a tag of node:22-bookworm-slim, not a build of services/cloud-runner/Dockerfile; I tagged it the same way. The journey's engine checks need the docker CLI and the bench's DOCKER_HOST, and they fail rather than skip without them; that is the right direction."
+ ],
+ "items": [
+  {
+   "item": "E, the wrap-up line part of the helper cap (money, never cut)",
+   "covered": "yes",
+   "note": "E1 runs in real-daemon-helpers.test.ts and is read through the UI's client. It passes on 2211d970. Every one of my weakenings made it fail for the right reason, and each was restored with git checkout (git status clean). belowLine set to infinity: 'USD 0.29: expected 13736 to be 9006'. The wrap-up reserve ignored (line + reserve - spent): the same failure. belowLine dropped from the cap's Math.min with the refusal kept: the same failure. The close-to-line refusal removed: the reason the coder is told fails ('expected helper_no_room: your run's budget ha... to be helper_no_room: your run is close to ...'). Both branches are required: seenBranches must be [started, refused]."
+  },
+  {
+   "item": "E, the critic inside the task budget (money, never cut)",
+   "covered": "yes",
+   "note": "E2 runs at USD 0.04 and checks that the task is done, has 1 helper and at least 1 critic run, that runs = 1 + helpers + reviews, and that actual = work + helped + reviewed <= budget. The review must fit in budget - work - helped, the drawer's runs must sum to actual, and the session's spend must equal actual. It fails when the review's booking is removed ('expected 25849 to be 34516'). The budget does not bind at USD 0.04; the review-room guards are tested elsewhere (see non_blocking). On the bench I read the same invariant on a budgeted, reviewed task: 24172 + 5415 + 12734 = 42321 <= 90000."
+  },
+  {
+   "item": "F, the helper's checks run in its own container (security and words, never cut)",
+   "covered": "yes",
+   "note": "Unit (bench-role-player 'item F'): it fails on 9dd9d775's role player ('expected [list_dir, write_file] to deeply equal [... run_command]'), with HELPER_CHECKED accepting any draft, and with the run_command-offered check removed. I walked the journey on my own dockerd on head: all 14 checks ok. The exec 'timeout -s KILL 120 node --test test/sum.test.js' is the only one in the helper container, which runs over worktrees/helpers/<run>/<run>-h1 with network none and joined only 'none'. The drawer says 'Ran 1 command in its own copy without error', and the log line ends ', checked in its own copy: 1 command ran without error.'. Product weakenings, each restored: (1) the helper lease given allowedDomains [example.com]: 2 checks FAIL (network 'allowlist', joined [...-net]); (2) the helper lease opened over the parent's folder (worktree: at.workDir): 5 checks FAIL (helperBox null, inHelper [], testRuns over the project's folder; the drawer and log say '1 of 1 command failed')."
+  },
+  {
+   "item": "G, the plan card promises helpers only where there is room (a false sentence, never cut)",
+   "covered": "yes",
+   "note": "Real daemon through the UI's client (real-daemon-helpers-visible 'fixup3, item G': CHF 0.02 / 20 / 0.02 set with budget.set and read from GET /inbox planHelpers). It fails with 'CHF 0.02: expected [ ...(2) ] to deeply equal []' under 5 weakenings. (1) My own: the room check in compose lineFor never refuses, so the sentence is always said. (2) My own: the plan card falls back to lineFor(specialist) with no room check, so it always says it. (3) The tasks are dropped ([]). (4) sessionWorkUsdMicro is dropped. (5) My own: the floor is ignored (capUsdMicro >= 0). The runtime unit case fails with 'a session budget of 35841 micro-USD: expected [ Array(1) ] to deeply equal []' under (2), (3) and (4). Under (1) and (5) it fails earlier, on a degenerate boundary (see non_blocking)."
+  },
+  {
+   "item": "Step 5: person-facing sentences the fix-up added or changed",
+   "covered": "yes",
+   "note": "The fix-up changes no product source (packages/*/src and apps/ui/src are unchanged). It changes tests, docs, the bench journey and the stand-in only. I checked the sentences it now reaches against design section 5 and against what ran on the bench. 'Ran 1 command in its own copy without error' (drawer) and '..., checked in its own copy: 1 command ran without error.' (log) are true: one exec ran in the helper's own container, exit 0. Both are one line, CHF only, names not ids. Plan card: 'The coder may use helpers, paid from each task's budget.' Refusal: 'The coder asked for a helper, but its budget has no room for one; it goes on without one.' Both are true. Older wordings newly reached are listed in non_blocking."
+  },
+  {
+   "item": "Step 6: the Start estimate counts helpers, and the worst case and caps are unchanged; jobs/calibration.ts",
+   "covered": "yes",
+   "note": "On the bench, a coder task with no budget of its own reads an estimate of 39337 micro-USD with helpers on and off; a USD 0.03 task reads 30000 both ways. Only the helper line differs. If the fold leaves out helper rows (workCostOf minus helpers), 4 tests fail: estimates-helpers ('expected 400000 to be 500000', share 0.25 vs 0.2) and helpers-room 'the Start estimate counts what helpers cost'. calibration.ts (960dba1e..2211d970) leaves out eval cases tagged 'helper'; tags default to [] in evals/src/types.ts. With the filter removed, calibration-job 'leaves the eval sets' helper cases out' fails ('expected 5 to be 4'). Restored, it passes 11/11."
+  }
+ ],
+ "tests_run": [
+  {
+   "file": "apps/ui/test/real-daemon-helpers.test.ts (E1: close to its wrap-up line)",
+   "on_head": "passed",
+   "weakened_or_base": "FAILED with belowLine set to infinity, with the reserve ignored and with belowLine out of the cap ('USD 0.29: expected 13736 to be 9006'). FAILED with the close-to-line refusal removed (reason told). FAILED indirectly with BA-4's review room at 0 ('[started, started]'). PASSED with the helper's spend not booked to its parent; the older E case and the helpers-core unit case catch that."
+  },
+  {
+   "file": "apps/ui/test/real-daemon-helpers.test.ts (E2: helper and critic inside the task budget)",
+   "on_head": "passed",
+   "weakened_or_base": "FAILED with bookReview not booking ('expected 25849 to be 34516'). PASSED with the BA-3 review cap removed and with the BA-4 room removed, because USD 0.04 does not bind; those guards fail task-budget-all and task-budget-room."
+  },
+  {
+   "file": "apps/ui/test/real-daemon-helpers-visible.test.ts (G: plan card at CHF 0.02/20/0.02)",
+   "on_head": "passed",
+   "weakened_or_base": "FAILED under all 5 weakenings with 'CHF 0.02: expected [ ...(2) ] to deeply equal []'."
+  },
+  {
+   "file": "packages/runtime/test/helpers-room.test.ts (G unit: plan card on the Start dialog's side of the boundary)",
+   "on_head": "passed",
+   "weakened_or_base": "FAILED with the tasks dropped, the session budget dropped, or the plan card always saying it ('a session budget of 35841 micro-USD ...'). FAILED with the room check skipped or the floor ignored, but on a degenerate boundary (budget.set refuses CHF 0.00)."
+  },
+  {
+   "file": "testenv/test/bench-role-player.test.ts (F unit)",
+   "on_head": "passed",
+   "weakened_or_base": "FAILED on 9dd9d775's role player, with HELPER_CHECKED = /./, and without the run_command-offered check."
+  },
+  {
+   "file": "scripts/bench/journeys/helpers.cjs (bench walk on a private dockerd 29.9.3)",
+   "on_head": "14/14 ok",
+   "weakened_or_base": "Network allowlist on the helper lease: 2 FAIL. Helper lease over the project folder: 5 FAIL."
+  },
+  {
+   "file": "packages/runtime/test/estimates-helpers.test.ts and helpers-room.test.ts (Start estimate counts helpers)",
+   "on_head": "passed",
+   "weakened_or_base": "4 FAILED with helper rows left out of the work cost."
+  },
+  {
+   "file": "packages/runtime/test/calibration-job.test.ts",
+   "on_head": "11/11 passed",
+   "weakened_or_base": "FAILED 'expected 5 to be 4' with the helper-tag filter removed."
+  },
+  {
+   "file": "pnpm check",
+   "on_head": "exit 0: lint, lint:paths and typecheck clean; 664 files, 7349 passed, 7 skipped; docs-check ok (144); link-check ok (218); secret-scan clean (2620)",
+   "weakened_or_base": "n/a"
+  },
+  {
+   "file": "pnpm test:integration (DOCKER_HOST set to my dockerd, FORERUNNER_HELPER_CONTAINER_REQUIRED=1)",
+   "on_head": "exit 0: 7 files passed, 6 skipped; 36 passed, 90 skipped (Postgres suites skipped: FORERUNNER_TEST_PG not set)",
+   "weakened_or_base": "n/a"
+  },
+  {
+   "file": "pnpm test:e2e",
+   "on_head": "exit 0: 14 files; 28 passed, 1 skipped",
+   "weakened_or_base": "n/a"
+  },
+  {
+   "file": "pnpm test:injection",
+   "on_head": "exit 0: PASS, 147 cases (100 hostile, 47 controls), 0 failed",
+   "weakened_or_base": "n/a"
+  },
+  {
+   "file": "apps/ui vitest (vitest.config.ts)",
+   "on_head": "exit 0: 161 files, 2352 passed",
+   "weakened_or_base": "n/a"
+  },
+  {
+   "file": "apps/ui Playwright (playwright.local.config.ts copied from the template, deleted after)",
+   "on_head": "exit 0: 48 passed (1.2 min)",
+   "weakened_or_base": "n/a"
+  }
+ ],
+ "container_case": "Both container cases ran on a real engine and passed; none skipped. I started my own dockerd 29.9.3 (vfs, --bridge=none, no iptables) under /tmp/frbench/check3-hv-engine/docker. I pulled the images from mirror.gcr.io (buildpack-deps:bookworm-scm and node:22-bookworm-slim) and tagged them locally; node:22-bookworm-slim was also tagged forerunner-runner:local.\n\nIntegration (pnpm test:integration, verbose, with DOCKER_HOST set and FORERUNNER_HELPER_CONTAINER_REQUIRED=1):\n- These ran and passed: both helpers-container HL-5 cases ('the helper's command runs in its container over its own copy ...', 4788 ms; 'a link the helper's command makes in its copy ...', 5827 ms) and the 4 docker cases of sandbox.integration.\n- Only the 'could run' guard was skipped; it runs only when no engine is found.\n\nBench (check3hv, ports 49890/3490, --provider bench, FORERUNNER_BENCH_HELPER='Draft tests for'):\n- GET /sandbox said ready: 'Ready: full-review tasks run in forerunner-runner:local on docker 29.9.3.'\n- The helpers journey on 2211d970 passed all 14 checks.\n- daemon.log shows the helper's container forerunner-...-805cb13e over home/worktrees/helpers/<run>/<run>-h1 with network none. The coder's and the review's containers ran over the project's workspace, also with network none.\n- In docker events, the only exec in the helper's container was 'timeout -s KILL 120 node --test test/sum.test.js'. The coder's container ran 'node --check src/sum.js'; the review's ran a node version probe and 'timeout -s KILL 300 node --test test/sum.test.js'. The helper's container joined only 'none'.\n- Two product weakenings made the walk fail; both were restored and git status was clean afterwards. Network allowlist: 2 FAIL. The helper's container over the project folder: 5 FAIL.\n\nCleanup:\n- The bench was stopped with stop.mjs --clean and its directory deleted.\n- No containers were left. dockerd was stopped with kill on the PID from its pidfile (10497); its log ends 'Daemon shutdown complete'. No mounts remain, and its directory was deleted.\n- The worktree was removed. fix/helpers-visible is still at 2211d970.",
+ "money_check": "All figures were read on the bench through the UI's client (createClient, client.task / session / sessionEvents / startCheck, plus shownCost and shownFigures from SessionPage.tsx) and through curl. The task's figure, the person's lines and the header agreed in every session, and no set task budget was passed.\n\n1. Journey task, no budget of its own, with a helper and a review:\n   - Task figure 41357 \u00b5USD = coder 22371 + helper 5353 + critic 13633.\n   - Session spent 41357. The person's lines add up to 41357 with Details off and 41357 with Details on.\n   - The page shows CHF 0.03, the same as the header (33086 \u00b5CHF).\n\n2. Task with a budget of USD 0.04 (CHF 0.03):\n   - The coder paused before its budget: '... paused before its budget of CHF 0.03 ran out: it spent CHF 0.02 and its helper less than CHF 0.01 ...'.\n   - Task figure 23120 = coder 19319 + helper 3801 (no review), <= 40000.\n   - The person's lines add up to 23120 with Details off and on, equal to the session's spend. The page shows CHF 0.02, the same as the header.\n\n3. Task with a budget of USD 0.09, done and reviewed:\n   - Task figure 42321 = coder 24172 + helper 5415 + critic 12734, <= 90000.\n   - The person's lines add up to 42321 with Details off and on, equal to the session's spend. The page shows CHF 0.03, the same as the header.\n\n4. Start dialog's share:\n   - After task 1 it said 'so far about 19% of its spend went to them'. The ledger gives 5353 / (22371 + 5353) = 19.3%.\n   - After task 3 it still said 19%. The ledger gives (5353 + 5415) / (27724 + 29587) = 18.8%.\n   - Task 2 paused, so it is not a sample.\n\n5. Coder helpers switched off and back on through model.settings.set:\n   - Estimates are unchanged: 39337 for the task without a budget, 30000 for the budgeted one.\n   - Only the helper line goes away when the switch is off.",
+ "notes": "I read the whole diff 9dd9d775..2211d970 and every new test in full. The fix-up is test-only: it changes tests, maintainer docs (apps.md, runtime.md, testing.md, scripts/bench/README.md), the bench journey and the stand-in role player. No product code changes, so 2211d970 runs the same product code as 9dd9d775.\n\nThe new tests assert the app's own words, never the stand-in's reply text:\n- The drawer's and the log's command count come from the real tool_result events in helpers/run.ts.\n- The refusal reason is the app's tool result.\n\nEvery weakening was applied in my detached worktree /tmp/frbench/check3-helpers-visible and restored with git checkout. git status was clean after each one.\n\nNo heavy command was killed and nothing was retried. Everything I created has been deleted.\n\nItem E has two parts. The wrap-up line part is covered and fails when the guard is weakened. The critic part checks the invariant, but at a budget that does not bind (see non_blocking); the guards behind it are covered by their own tests."
+}

@@ -1857,3 +1857,15 @@ Plan backup pushed 9bf3344f (check-in 141).
 - fixup3 (agent a73c110e90f2fd331, worktree wf_4c8ebb0f-e81-3) committed 7f8d0224 (G through the daemon's route), 5ac1ed3b (E near the wrap-up line; review inside the task budget), 2211d970 (F: the bench helper checks its draft in its own container; the walk reads that exec on the engine); validation running. check3 follows automatically.
 - check2's 8 non-blocking items added to /tmp/frbench/helpers-visible-leftovers.md (11-18). backup-195 pushed 483380a4. No owner reply.
 - Next: check-in 205 about 06:30 UTC.
+
+## 08 Dec 06:33 UTC: check-in 205
+- fixup3 returned at 05:55 (saved /tmp/frbench/runW8-SK-fixup3-helpers-visible.json): head 2211d970; E, F, G each with a boundary case shown failing on 9dd9d775 (E near the wrap-up line with FORERUNNER_BENCH_LONG; F the bench helper runs node --test in its own container, the walk reads the engine exec, a planted host-run fault fails it; G the plan card at CHF 0.02 / CHF 20 through the real daemon). Validation: check 7349; integration with engine (container cases ran); e2e 28/1; injection 147/0; UI 2352; Playwright 48; helpers journey 15/15.
+- check3 running since 05:55 (agent ac1ab3d90a828dee2, worktree /tmp/frbench/check3-helpers-visible, dockerd /tmp/frbench/check3-hv-engine). Two tooling leftovers added (19, 20). backup-196 pushed d0dcc901. No owner reply.
+- Next: check-in 206 about 07:25 UTC.
+- 06:34 UTC: merge script built and reviewed in advance: /home/user/Forerunner/.claude/worktrees/_wf-scripts/merge-sk-helpers-visible.js (base 960dba1e; original /tmp/frbench/merge-sk-helpers-visible.js.orig). Edits: names all 7 reports + the leftovers file (problems_left by number); no Performance-row expectation (HL-12 cut); helpers.cjs container walk on the engine; integration with REQUIRED=1; dockerd started detached. Launch only after check3 passes (and after saving check3's report).
+
+## 08 Dec 06:40 UTC: check3 passed; helpers-visible merge launched; step-5 plan v2 launched
+- wf_4c8ebb0f-e81 finished 06:37: check3 pass at 2211d970 (saved /tmp/frbench/runW8-SK-check3-helpers-visible.json; every weakening of E, F, G caught; money invariants held on the bench; all suites green; both container cases ran). check3 non-blocking -> leftovers 21-25 (21 must-fix: the helper started line says "of this task's budget" for a task with no budget).
+- Removed worktrees wf_4c8ebb0f-e81-1 and -3 (clean).
+- Merge launched: wf_4451fdc2-899 (task winbmbp7u), script .claude/worktrees/_wf-scripts/merge-sk-helpers-visible.js, base 960dba1e, fix/helpers-visible 2211d970. Do not touch the main checkout until it reports.
+- Step-5 plan v2 launched (read-only, git objects only): wf_7f967941-673 (task wh1mbrr2c), script .claude/worktrees/_wf-scripts/forerunner-step5-plan-v2.js. Outputs /tmp/frbench/step5-items-v2.json, step5-map-v2-{0..3}.json, step5-bundle-plan-v2.json (v3 if revised).

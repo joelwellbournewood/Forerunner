@@ -24,3 +24,14 @@ From check2 (8 Dec 04:54 UTC, /tmp/frbench/runW8-SK-check2-helpers-visible.json;
 16. Words: "stopped at its cap of CHF 0.01 … for less than CHF 0.01" reads oddly when both figures round to the same CHF.
 17. Money, pre-existing: CHF rounding 1 micro apart: task.actual chfMicro 31769 vs session spent 31768. The task's figure and the session's must agree (owner rule 2026-11-16); find which side rounds.
 18. Tooling: tests run from packages/runtime pick up the root config with no tests; use root `vitest run --project unit` (note in docs/maintainers/testing.md).
+
+From fixup3 (8 Dec 05:55 UTC, /tmp/frbench/runW8-SK-fixup3-helpers-visible.json):
+19. The bench's runner image is a tag of node:22-bookworm-slim (no git, no pnpm), not a build of services/cloud-runner/Dockerfile, so the walk does not exercise the real runner image (CI's sandbox-full-review job does). Consider a cached build for the bench.
+20. The helpers journey's engine checks read `docker events`; on a podman bench the exec check fails instead of adapting.
+
+From check3 (8 Dec 06:37 UTC, /tmp/frbench/runW8-SK-check3-helpers-visible.json; pass, non-blocking):
+21. Must-fix (a false sentence, pre-existing): the helper's started line says "it may spend up to CHF 0.60 of this task's budget" for a task with no budget of its own; the cap comes from the run's per-specialist limit. Say what the cap really comes from.
+22. Test strength (money): E1's title says the reserve is whole at the wrap-up, but it checks the spend at the ask only; removing the booking of a helper's spend to its parent (SessionBudget.record) is caught only by the older "keeps asking" E case and helpers-core.test.ts HL-4. Make E1 read the spend when the parent hears its wrap-up.
+23. Test strength (money): no case with a helper has a task budget where the review's room decides (E2 at USD 0.04 spends 34516 of 40000; BA-3/BA-4 are caught by task-budget-all and task-budget-room only). Add a helper case at a budget where the review's room binds.
+24. Words: when a helper that ran a check is stopped at its cap, the log line does not mention the check (the drawer does: "Ran 1 command in its own copy without error").
+25. The G unit case's boundary search can land on 1 micro-USD, which budget.set refuses (CHF 0.00); the real-daemon G case still catches the weakening. Make the unit search start above the smallest settable budget.
