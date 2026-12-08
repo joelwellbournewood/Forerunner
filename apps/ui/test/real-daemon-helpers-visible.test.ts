@@ -13,6 +13,7 @@ import { removeHomes, settleSessions } from "../../../packages/runtime/test/help
 import { pastToolCalls } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient, EventView } from "../src/api/client.ts";
 import { formatChf } from "../src/lib/money.ts";
+import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { shownCost, shownFigures } from "../src/pages/SessionPage.tsx";
 import { composeWithRolePlayer, eventually, ShiftedClock } from "./real-daemon-harness.ts";
 
@@ -797,4 +798,62 @@ describe("a helper the person can see (helpers-visible HL-11, HL-12)", () => {
         expect(started).toBe(false);
       }
     }, 120_000);
+
+  // fixup3 of helpers-visible (item G): the plan card's helper lines (GET /inbox planHelpers)
+  // follow the same room as the Start dialog's: its tasks' room in the project's session budget.
+  // The stand-in's plan sets no task budget, so the session's budget is what caps each run.
+  // A project whose sessions get CHF 0.02 has no room for a helper in any task of the plan, and
+  // its card promises none; the same card under CHF 20 names the coder and the researcher; back
+  // at CHF 0.02 it names none again. Before, only the fake daemon read the card's room: the
+  // daemon's own call could drop the plan's tasks or the session's budget, and every test passed.
+  it("the plan card promises helpers only where its tasks have room in the project's session budget: none at CHF 0.02, the coder and the researcher at CHF 20, none again at CHF 0.02 (fixup3, item G)", async () => {
+    const w = await composeWithRolePlayer({ FORERUNNER_BENCH_PLAN: "research" });
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    const { client } = w;
+    const brief =
+      "Compare two static site generators and write a page that summarises them for a club website.";
+    const name = "Club research";
+    const created = await client.createProject({
+      name,
+      goal: goalFromBrief(brief),
+      brief,
+      intake: true,
+    });
+    await w.rt.intake.inFlight(created.id);
+    const me = await client.me();
+    // As Settings, Budgets sends a project's session budget, and its yes when one is asked.
+    const sessionBudget = async (amountChf: number) => {
+      const set = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "session", amountChf, project: name } }],
+        source: "ui",
+        confirm: "tap",
+      });
+      const done =
+        set.status === "pending" && set.pendingId
+          ? await client.confirmCommand(set.pendingId, { answer: "tap" })
+          : set;
+      expect(done.status, JSON.stringify(done)).toBe("done");
+      const check = await client.startCheck(created.id);
+      expect(check.workBudget.chfMicro).toBeLessThan(Math.round(amountChf * 1_000_000));
+    };
+    const card = async () => {
+      const found = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === created.id && r.status === "open" && r.planTasks,
+      );
+      if (!found?.planTasks) throw new Error("no plan card");
+      return found;
+    };
+    const specialists = [...new Set((await card()).planTasks?.map((t) => t.specialist))];
+    expect(specialists).toEqual(expect.arrayContaining(["researcher", "coder", "tester"]));
+    // In the card's order; the tester's helpers were never measured (HL-22), so it has no line.
+    const both = specialists
+      .filter((s) => s === "researcher" || s === "coder")
+      .map((s) => `The ${s} may use helpers, paid from each task's budget.`);
+    for (const chf of [0.02, 20, 0.02]) {
+      await sessionBudget(chf);
+      const lines = (await card()).planHelpers ?? [];
+      expect(lines, `CHF ${chf}`).toEqual(chf === 20 ? both : []);
+    }
+  }, 120_000);
 });

@@ -15114,7 +15114,14 @@ source"). A failed read counts as no room. The caps, the refusals and the start 
 running sessions: the task's budget on the API key and on the subscription, the session's
 budget, and the Start estimate with and without a helper's sample;
 `real-daemon-helpers-visible.test.ts` "a task budget of CHF 0.012 ... promises a helper only if
-the run can start one" and "a coder task with no budget of its own in a session of CHF 0.02"). The estimates count a helper row's
+the run can start one" and "a coder task with no budget of its own in a session of CHF 0.02"). The
+plan card's own call (`server.ts`, GET /inbox: the plan's tasks and the project's session work
+budget handed to `lineFor`) is read through the route too (fixup3 of helpers-visible, item G):
+`helpers-room.test.ts` "the plan card says the coder's line only where its task has room in the
+project's session budget" puts the card on the same side of the Start dialog's boundary, and
+`real-daemon-helpers-visible.test.ts` "the plan card promises helpers only where its tasks have
+room in the project's session budget" reads the card at CHF 0.02, CHF 20 and CHF 0.02 again
+through the UI's client; each fails when the card's call drops the tasks or the session's budget. The estimates count a helper row's
 cost in its task's work cost and keep `helperShare(specialist)` over the newest 20 samples.
 `task.late_cost` (`LATE_COST_EVENT`) says what a stopped run reported after it returned, and
 `SessionRepo.syncSpent` sets the session row's spend to its ledger sum, so a late report counts

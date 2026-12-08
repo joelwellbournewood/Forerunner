@@ -312,6 +312,101 @@ describe("fixup2 of helpers-visible (item G): the Start dialog promises a helper
     expect(said.at).toBeLessThan(2 * runs.at);
   }, 600_000);
 
+  /**
+   * fixup3 of helpers-visible (item G): the plan card's helper lines (GET /inbox `planHelpers`)
+   * are the Start dialog's room read for the plan's tasks, in the project's session budget. A
+   * plan's coder task with no budget of its own runs within the session's budget, so the card
+   * says the coder's line only where the dialog would say it for that task: the dialog's
+   * boundary is found through its own route first, then the card is read with the project's
+   * session budget set well below it and well above it (as Settings sends it). Before, the
+   * card's call could drop the plan's tasks or the session's budget and every test passed.
+   */
+  it("the plan card says the coder's line only where its task has room in the project's session budget, on the same side of the boundary as the Start dialog", async () => {
+    const w = await world({ reply: leastAsk });
+    const plan = [
+      {
+        key: "tests",
+        title: "Draft the tests for sum",
+        outcome: "test/sum.test.ts checks sum",
+        acceptanceCriteria: ["test/sum.test.ts checks sum(1, 2) is 3"],
+        specialist: "coder",
+        riskTier: 0,
+      },
+    ];
+    await w.rt.store.humanRequest.insert({
+      human_id: w.rt.human.id,
+      project_id: w.projectId,
+      kind: "approval",
+      why: "The plan for Sums",
+      steps: [],
+      options: ["Approve and start", "Change the plan", "Reject"],
+      blocking: true,
+      risk: "low",
+      change_card: {
+        key: `intake:${w.projectId}`,
+        applied_at: null,
+        proposal: {
+          plan: { tasks: plan },
+          firstSession: { items: plan.map((t) => ({ key: t.key, estimateUsdMicro: 100_000 })) },
+        },
+      } as never,
+    });
+    // The dialog's boundary for the same task written (no budget of its own), by session budget.
+    const task = await coderTask(w, "Draft the tests for sum", 0);
+    const saysAt = async (session: number) => {
+      const r = await w.call<{ helpers: string[] }>(
+        `/projects/${w.projectId}/start-check?budgetUsdMicro=${session}`,
+      );
+      expect(r.status).toBe(200);
+      return r.json.helpers.length > 0;
+    };
+    expect(await saysAt(6_000_000)).toBe(true);
+    const said = await smallest(1, 6_000_000, saysAt);
+    await w.rt.store.task.patch(task.id, { status: "cancelled" });
+    const check = await w.call<{ workBudget: { usdMicro: number; chfMicro: number } }>(
+      `/projects/${w.projectId}/start-check?budgetUsdMicro=6000000`,
+    );
+    const rate = check.json.workBudget.chfMicro / check.json.workBudget.usdMicro;
+    // The project's session budget, as Settings, Budgets sends it, and its yes when asked.
+    const sessionBudget = async (usdMicro: number) => {
+      const amountChf = Math.round(usdMicro * rate) / 1_000_000;
+      const set = await w.call<Record<string, unknown>>("/commands/execute", {
+        method: "POST",
+        body: JSON.stringify({
+          commands: [
+            { name: "budget.set", params: { scope: "session", amountChf, project: w.projectId } },
+          ],
+          source: "ui",
+          projectId: w.projectId,
+        }),
+      });
+      let result = set.json;
+      if (result.status === "pending")
+        result = (
+          await w.call<Record<string, unknown>>(`/commands/${String(result.pendingId)}/confirm`, {
+            method: "POST",
+            body: JSON.stringify({ answer: "tap" }),
+          })
+        ).json;
+      expect(result.status, JSON.stringify(result)).toBe("done");
+    };
+    const card = async () => {
+      const r = await w.call<{ requests: { planTasks?: unknown; planHelpers?: string[] }[] }>(
+        "/inbox",
+      );
+      expect(r.status).toBe(200);
+      const found = r.json.requests.find((x) => x.planTasks);
+      if (!found) throw new Error("no plan card");
+      return found.planHelpers ?? [];
+    };
+    for (const session of [Math.floor(said.below / 2), 2 * said.at, Math.floor(said.below / 2)]) {
+      await sessionBudget(session);
+      expect(await card(), `a session budget of ${session} micro-USD`).toEqual(
+        session > said.at ? ["The coder may use helpers, paid from each task's budget."] : [],
+      );
+    }
+  }, 300_000);
+
   it("on the subscription (Claude Code, whose first call holds its own long prompt), the dialog's boundary is the subscription's: never said for a task budget at which its coder's helper cannot start", async () => {
     const cc = leastClaudeCode();
     const probe = await world({ sdk: cc });
