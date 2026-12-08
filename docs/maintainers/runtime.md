@@ -15167,6 +15167,11 @@ other refusals in Details. Every surface words them through one leaf, `helpers/e
 own run's cost; the helper's line carries the helper's, so a person line's sum counts each once.
 `GET /tasks/:id` has `helpers[]` (`helpers/entry.ts`, shared with the fake daemon): the ask, the
 model, how it ended, what it spent, its checks, the used line and "What it returned".
+fixup2 of helpers-visible (item B): the critic's block (`helpers/review.ts`) fences its matching
+hunks with `codeFence` from `@forerunner/critic` (a hunk's context line of " ```" closed the old
+fence), folds the ask and the asker's word onto their own lines (`clauseOf`, as before), and words
+a cap in USD as its cost line ("Stopped at its cap of USD 0.1000"; before, "its cap of " with no
+figure). The injection suite's `to_critic` cases play it through the real critic (`testing.md`).
 fixup2 of helpers-visible (item C): a helper stopped by one of the person's limits names it with
 its CHF figure, as the session's own end does ("The coder's helper stopped at this month's cap of
 CHF 0.01 after ..."; the drawer's "Stopped at this month's cap of CHF 0.01"). `run.ts`

@@ -1,3 +1,4 @@
+import { codeFence } from "@forerunner/critic";
 import { type HelperRow, helperEntry } from "./entry.ts";
 import { HELPER_PATCH_MARK } from "./run.ts";
 import { addedLinesOf, normalizeLine } from "./used.ts";
@@ -103,8 +104,9 @@ export function helpersReviewSection(
       h,
       parentOutcome(h),
       { usdMicro: h.cost_usd_micro, chfMicro: 0 },
-      // Only the used words are read here; they name no money.
-      () => "",
+      // The review's money is in USD, as its own cost line: "Stopped at its cap of USD 0.3000"
+      // (before, "its cap of " with no figure).
+      usd,
     );
     const draft = draftOf(h);
     const matching = hunks.filter((k) => {
@@ -132,9 +134,10 @@ export function helpersReviewSection(
     }
     lines.push(
       `- Matching hunks (${matching.length}):`,
-      "```diff",
-      text.trimEnd(),
-      "```",
+      // fixup2 of helpers-visible (item B): a fence no hunk line can close (a context line of
+      // " ```" from a markdown file ended the old one, and the lines after it read as the
+      // request's own text).
+      codeFence("diff", text.trimEnd()),
       ...(left
         ? [
             `- ${left} more matching hunk(s) not shown (over ${HELPERS_REVIEW_HUNK_CHARS} characters)`,

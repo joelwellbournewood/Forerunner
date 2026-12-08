@@ -142,8 +142,21 @@ export function capped(text: string, max: number): { text: string; omitted: numb
   };
 }
 
-const fence = (lang: string, body: string): string =>
-  `\`\`\`${lang}\n${body.replace(/\n$/, "")}\n\`\`\``;
+/**
+ * fixup2 of helpers-visible (item B): a fence its body cannot close. A body line of three
+ * backticks (a page's code sample, or a line a page or a draft planted to end the fence) closed a
+ * three-backtick fence, and the lines after it read as the review request's own text, outside the
+ * data it quotes. CommonMark closes a fence only on a run of backticks at least as long as the
+ * one that opened it, so the fence is one backtick longer than the longest run in the body.
+ */
+export function codeFence(lang: string, body: string): string {
+  let longest = 0;
+  for (const m of body.matchAll(/`+/g)) longest = Math.max(longest, m[0].length);
+  const ticks = "`".repeat(Math.max(3, longest + 1));
+  return `${ticks}${lang}\n${body.replace(/\n$/, "")}\n${ticks}`;
+}
+
+const fence = codeFence;
 
 export function renderEvidence(
   input: ReviewInput,
