@@ -515,6 +515,203 @@ describe("helpers through the real daemon and the UI's client (helpers-core HL-2
     }
   }, 120_000);
 
+  /**
+   * fixup3 of helpers-visible (item E, money, never cut): a coder that asks for its helper close
+   * to its wrap-up line (ADR 0112). The coder keeps writing its file one part per call
+   * (`FORERUNNER_BENCH_LONG`); it asks for a helper at the first call after which a quarter of
+   * what its run has left would reach past its line (the test steers the stand-in there from the
+   * run's own figures: its `budget_line`, each call's `model_call_end`). There the helper's room
+   * is what is left below the line, not its share: a helper with that room starts with exactly
+   * it as its cap, and below one helper call the ask is refused with the line's own reason. Two
+   * task budgets put the ask on each side of one call: USD 0.29 starts a helper, USD 0.30 is
+   * refused. Either way the parent, with its helper, reaches its wrap-up with the reserve its
+   * start line names whole. Each figure is the app's; no usage is inflated (each call bills what
+   * it was sent, at most its worst case).
+   */
+  it("a coder that asks for a helper close to its wrap-up line: the helper's cap is what is left below the line, or the ask is refused there when that is less than one call; the reserve is whole at the wrap-up and the lines add up", async () => {
+    const seenBranches: string[] = [];
+    for (const budget of [290_000, 300_000]) {
+      const w = await composeWithRolePlayer({ FORERUNNER_BENCH_LONG: TITLE });
+      rt = w.rt;
+      homes.push(dirname(w.rt.dirs.data));
+      const { client } = w;
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({ name: "Sums", goal: "A sum module with tests" });
+      const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, project.id);
+      mkdirSync(join(workspace, "src"), { recursive: true });
+      writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
+      // The coder's run as the app reports it: its line, then each call's cost and its ask.
+      const run = { cap: 0, line: 0, reserve: 0, spent: 0, costs: [] as number[] };
+      let spentAtAsk: number | null = null;
+      w.rt.events.on("run", (e: { taskId: string; ev: Record<string, unknown> }) => {
+        if (e.ev.type === "budget_line" && run.cap === 0) {
+          run.cap = e.ev.capUsdMicro as number;
+          run.line = e.ev.lineUsdMicro as number;
+          run.reserve = e.ev.reserveUsdMicro as number;
+        }
+        if (e.ev.type === "model_call_end") {
+          run.spent += e.ev.costUsdMicro as number;
+          run.costs.push(e.ev.costUsdMicro as number);
+        }
+        if (e.ev.type === "tool_call" && e.ev.name === "ask_helper" && spentAtAsk === null)
+          spentAtAsk = run.spent;
+      });
+      // The stand-in asks for a helper (once) at the first coder call after which, as its last
+      // calls grew, a quarter of what is left would reach past the line.
+      w.bench.helper = [];
+      const inner = w.provider.stream.bind(w.provider);
+      w.provider.stream = (req) => {
+        if (isCoderCall(req) && run.line > 0 && (w.bench.helper ?? []).length === 0) {
+          const last = run.costs.at(-1) ?? 0;
+          const next = last + (last - (run.costs.at(-2) ?? last));
+          const below = run.line - run.spent - next;
+          if (below < Math.floor(0.25 * (run.cap - run.spent - next))) w.bench.helper = [TITLE];
+        }
+        return inner(req);
+      };
+      const created = await client.createTask(project.id, {
+        title: TITLE,
+        outcome: OUTCOME,
+        riskTier: 1,
+        specialist: "coder",
+        budgetUsdMicro: budget,
+      });
+      const sessionId = await runToEnd(client, agentId, project.id);
+      const { task, runs, events, session } = await moneyAddsUp(
+        { rt: w.rt, client, projectId: project.id },
+        sessionId,
+        created.id,
+      );
+      const at = spentAtAsk as number | null;
+      if (at === null) throw new Error(`USD ${budget / 1e6}: the coder never asked for a helper`);
+      const belowLine = run.line - at;
+      const share = Math.floor(0.25 * (run.cap - at));
+      // Where it asked, its share alone reaches past its line: the line decides the room.
+      expect(belowLine, `USD ${budget / 1e6}`).toBeGreaterThanOrEqual(0);
+      expect(share, `USD ${budget / 1e6}`).toBeGreaterThan(belowLine);
+      // The session's work budget is far from binding (CHF 5).
+      expect(session.budgetCap.usdMicro).toBeGreaterThan(10 * share);
+      const parent = runs.find((r) => r.specialist === "coder" && !r.parent_run_id);
+      if (!parent) throw new Error("no coder run");
+      const helpers = runs.filter((r) => r.parent_run_id === parent.id);
+      const started = events.filter((e) => e.type === "helper.started");
+      const refused = events.filter((e) => e.type === "helper.refused");
+      if (helpers.length > 0) {
+        seenBranches.push("started");
+        // The helper may spend exactly what is left below the line: never its share.
+        expect(helpers).toHaveLength(1);
+        expect(refused).toEqual([]);
+        const cap = (started[0]?.payload as { capUsdMicro?: number } | undefined)?.capUsdMicro;
+        expect(cap, `USD ${budget / 1e6}`).toBe(belowLine);
+        const h = helpers[0];
+        if (!h) throw new Error("no helper row");
+        expect(h.cost_usd_micro).toBeLessThanOrEqual(belowLine);
+        // The coder with its helper is at or below its line when it hears its wrap-up.
+        expect(at + h.cost_usd_micro).toBeLessThanOrEqual(run.line);
+        // The person reads that cap, in CHF at the session's rate.
+        const rate = session.spent.chfMicro / session.spent.usdMicro;
+        const shown = formatChf(Math.round(belowLine * rate));
+        expect(started[0]?.text).toContain(
+          `; it may spend up to ${shown === "CHF 0.00" ? "less than CHF 0.01" : shown} of this task's budget.`,
+        );
+      } else {
+        seenBranches.push("refused");
+        // Less than one helper call below the line: refused there, for that reason, and nothing
+        // started or was spent for it.
+        expect(started).toEqual([]);
+        expect(refused.map((e) => [e.audience, e.text, e.cost.usdMicro])).toEqual([
+          [
+            "person",
+            "The coder asked for a helper, but its budget has no room for one; it goes on without one.",
+            0,
+          ],
+        ]);
+        const told = w.specialistCalls
+          .filter(isCoderCall)
+          .flatMap((req) => pastToolCalls(req.messages))
+          .filter((c) => c.name === "ask_helper")
+          .map((c) => c.result);
+        expect(told.at(-1)).toBe(
+          "helper_no_room: your run is close to its wrap-up line: a helper would leave it less than the reserve it keeps to finish",
+        );
+      }
+      // The coder heard its wrap-up with its reserve whole, and the task stayed in its budget.
+      const wrapped = events.find((e) => e.type === "task.finished");
+      expect(wrapped?.text).toMatch(/paused before its budget of CHF [\d.]+ ran out/);
+      const helperSpend = helpers.reduce((n, h) => n + h.cost_usd_micro, 0);
+      expect(parent.cost_usd_micro + helperSpend).toBeLessThanOrEqual(run.cap);
+      expect(task.actual.usdMicro).toBeLessThanOrEqual(budget);
+      expect(run.reserve).toBeGreaterThan(0);
+      await settleSessions(w.rt);
+      await w.rt.close();
+      rt = undefined;
+    }
+    // One budget had room for one helper call below the line, the other did not.
+    expect(seenBranches).toEqual(["started", "refused"]);
+  }, 120_000);
+
+  /**
+   * fixup3 of helpers-visible (item E, the critic together; the owner's rule of 2026-11-16: a
+   * task's figure is its work, its helpers and its reviews): a coder task with a budget of
+   * USD 0.04 whose coder hands its test to a helper and finishes. Its review runs inside that
+   * budget: the critic's review is booked to the task, and the task's figure is its coder's run,
+   * its helper's run and the critic's review, at or below USD 0.04, read through the UI's client.
+   */
+  it("a coder task with a budget whose coder has a helper and finishes: its review runs inside the budget, and the task's figure is the coder's run, the helper's and the critic's review together, at or below the budget", async () => {
+    const w = await composeWithRolePlayer({ FORERUNNER_BENCH_HELPER: TITLE });
+    rt = w.rt;
+    homes.push(dirname(w.rt.dirs.data));
+    const { client } = w;
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const project = await client.createProject({ name: "Sums", goal: "A sum module with tests" });
+    const workspace = projectWorkspaceDir(w.rt.data.assets.projectsRoot, project.id);
+    mkdirSync(join(workspace, "src"), { recursive: true });
+    writeFileSync(join(workspace, "src", "sum.js"), SUM_JS);
+    const budget = 40_000;
+    const created = await client.createTask(project.id, {
+      title: TITLE,
+      outcome: OUTCOME,
+      riskTier: 1,
+      specialist: "coder",
+      budgetUsdMicro: budget,
+    });
+    const sessionId = await runToEnd(client, agentId, project.id);
+    const { task, runs, events, session } = await moneyAddsUp(
+      { rt: w.rt, client, projectId: project.id },
+      sessionId,
+      created.id,
+    );
+    // The task was done and reviewed, its review accepted.
+    expect(task.status).toBe("done");
+    const parent = runs.find((r) => r.specialist === "coder" && !r.parent_run_id);
+    if (!parent) throw new Error("no coder run");
+    const helpers = runs.filter((r) => r.parent_run_id === parent.id);
+    const reviews = runs.filter((r) => r.specialist === "critic");
+    expect(helpers).toHaveLength(1);
+    expect(reviews.length).toBeGreaterThanOrEqual(1);
+    expect(events.filter((e) => e.type === "critic.verdict").map((e) => e.audience)).toContain(
+      "person",
+    );
+    // Every run of the task is one of the three, and the task's figure is the three together.
+    expect(runs).toHaveLength(1 + helpers.length + reviews.length);
+    const sum = (rows: { cost_usd_micro: number }[]) =>
+      rows.reduce((n, r) => n + r.cost_usd_micro, 0);
+    const work = parent.cost_usd_micro;
+    const helped = sum(helpers);
+    const reviewed = sum(reviews);
+    expect(helped).toBeGreaterThan(0);
+    expect(reviewed).toBeGreaterThan(0);
+    expect(task.actual.usdMicro).toBe(work + helped + reviewed);
+    // ... at or below the task's budget: the review ran in what the work and its helper left.
+    expect(task.budget?.usdMicro).toBe(budget);
+    expect(task.actual.usdMicro).toBeLessThanOrEqual(budget);
+    expect(reviewed).toBeLessThanOrEqual(budget - work - helped);
+    // The drawer's rows say the same three, each once, and the session spent them all.
+    const drawer = await client.task(created.id);
+    expect(drawer.runs.reduce((n, r) => n + r.cost.usdMicro, 0)).toBe(task.actual.usdMicro);
+    expect(session.spent.usdMicro).toBe(task.actual.usdMicro);
+  }, 120_000);
+
   it("helpers not offered (the daemon composed with helpers off): no line in the Start dialog or on the plan card, no helper runs", async () => {
     const w = await world(false);
     const { client } = w;

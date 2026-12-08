@@ -4823,7 +4823,23 @@ it; the parent with its helpers at or below its wrap-up line at each helper's en
 is whole; the person's no-room line once, after the last helper; the lines adding up to the
 header (`moneyAddsUp`). It fails with `HELPER_SHARE` at 0.5 ("helper 1: expected 16890 to be
 less than or equal to 8445") and without the share-below-one-call refusal (a third helper
-starts on a cap below one call). Item D: "a page the researcher's helper read" serves a page on
+starts on a cap below one call). At USD 0.04 the wrap-up line never decides a helper's room (its
+share is smaller each time), so it passes with that guard removed; fixup3 of helpers-visible
+(item E) adds two cases there. "a coder that asks for a helper close to its wrap-up line" runs a
+`FORERUNNER_BENCH_LONG` coder (one part of its file per call) at task budgets of USD 0.29 and
+USD 0.30 and steers the stand-in to ask once, at the first call after which a quarter of what its
+run has left would reach past its line (`w.bench.helper` set from the run's `budget_line` and
+`model_call_end` events, read before each coder call): at USD 0.29 the helper starts with exactly
+what is left below the line as its cap (and its line says that cap in CHF), at USD 0.30 that is
+less than one helper call and the ask is refused with "your run is close to its wrap-up line";
+each time the parent with its helper reaches its wrap-up with the reserve whole and the lines add
+up. With `HelperRuns.room`'s `belowLine` replaced by infinity it fails ("USD 0.29: expected 13736
+to be 9006"; USD 0.30 alone: "expected 13089 to be 4419", the helper started on its share), and
+without the close-to-line refusal it fails on the reason the coder was told. "a coder task with a
+budget whose coder has a helper and finishes" (USD 0.04, one ask): the review runs inside the
+task's budget, and the task's figure is the coder's run, the helper's run and the critic's review
+together, at or below the budget, as the drawer's rows and the session's spend say; it fails when
+the review's calls are not booked to the task ("expected 25849 to be 34516"). Item D: "a page the researcher's helper read" serves a page on
 127.0.0.1, runs a researcher task naming it with `FORERUNNER_BENCH_HELPER` on its title, and
 reads `GET /tasks/:id` through the client: the work run's `webSources` hold the page twice, the
 helper's read with `byHelper: true` and the researcher's own without, no page text, and the
