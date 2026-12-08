@@ -1,0 +1,8 @@
+{"label":"idle","rep":0,"helpMs":117,"caseMs":1557,"calls":["-genkeypair:723:0","-list:337:0","-list:228:1","-list:265:1"]}
+{"label":"idle","rep":1,"helpMs":112,"caseMs":1156,"calls":["-genkeypair:473:0","-list:256:0","-list:191:1","-list:234:1"]}
+{"label":"idle","rep":2,"helpMs":103,"caseMs":1178,"calls":["-genkeypair:460:0","-list:275:0","-list:191:1","-list:250:1"]}
+{"label":"idle","rep":3,"helpMs":141,"caseMs":1144,"calls":["-genkeypair:387:0","-list:270:0","-list:196:1","-list:288:1"]}
+{"label":"idle","rep":4,"helpMs":131,"caseMs":1289,"calls":["-genkeypair:460:0","-list:313:0","-list:248:1","-list:266:1"]}
+{"label":"idle","rep":5,"helpMs":153,"caseMs":1462,"calls":["-genkeypair:691:0","-list:301:0","-list:239:1","-list:228:1"]}
+{"label":"idle","rep":6,"helpMs":128,"caseMs":1224,"calls":["-genkeypair:543:0","-list:266:0","-list:176:1","-list:237:1"]}
+{"label":"idle","rep":7,"helpMs":126,"caseMs":1185,"calls":["-genkeypair:397:0","-list:318:0","-list:244:1","-list:225:1"]}

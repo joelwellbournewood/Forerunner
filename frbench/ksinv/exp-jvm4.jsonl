@@ -1,0 +1,12 @@
+{"label":"jvm4x-3","rep":0,"helpMs":213,"caseMs":2439,"calls":["-genkeypair:1010:0","-list:554:0","-list:508:1","-list:364:1"]}
+{"label":"jvm4x-1","rep":0,"helpMs":216,"caseMs":2701,"calls":["-genkeypair:1078:0","-list:763:0","-list:446:1","-list:409:1"]}
+{"label":"jvm4x-4","rep":0,"helpMs":233,"caseMs":2765,"calls":["-genkeypair:1162:0","-list:540:0","-list:484:1","-list:576:1"]}
+{"label":"jvm4x-2","rep":0,"helpMs":245,"caseMs":2957,"calls":["-genkeypair:1337:0","-list:728:0","-list:485:1","-list:405:1"]}
+{"label":"jvm4x-3","rep":1,"helpMs":300,"caseMs":3161,"calls":["-genkeypair:1235:0","-list:834:0","-list:593:1","-list:494:1"]}
+{"label":"jvm4x-1","rep":1,"helpMs":213,"caseMs":3055,"calls":["-genkeypair:1197:0","-list:805:0","-list:519:1","-list:532:1"]}
+{"label":"jvm4x-2","rep":1,"helpMs":250,"caseMs":3107,"calls":["-genkeypair:1249:0","-list:757:0","-list:528:1","-list:571:1"]}
+{"label":"jvm4x-4","rep":1,"helpMs":250,"caseMs":3442,"calls":["-genkeypair:1464:0","-list:833:0","-list:570:1","-list:573:1"]}
+{"label":"jvm4x-3","rep":2,"helpMs":241,"caseMs":3035,"calls":["-genkeypair:1008:0","-list:840:0","-list:536:1","-list:649:1"]}
+{"label":"jvm4x-1","rep":2,"helpMs":236,"caseMs":3114,"calls":["-genkeypair:1294:0","-list:766:0","-list:640:1","-list:411:1"]}
+{"label":"jvm4x-4","rep":2,"helpMs":272,"caseMs":2782,"calls":["-genkeypair:1241:0","-list:856:0","-list:401:1","-list:282:1"]}
+{"label":"jvm4x-2","rep":2,"helpMs":334,"caseMs":2918,"calls":["-genkeypair:1327:0","-list:702:0","-list:569:1","-list:317:1"]}

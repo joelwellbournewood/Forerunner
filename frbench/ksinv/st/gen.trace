@@ -1,0 +1,319 @@
+6904  09:25:01.966715 execve("/usr/lib/jvm/java-21-openjdk-amd64/bin/keytool", ["/usr/lib/jvm/java-21-openjdk-amd"..., "-genkeypair", "-keystore", "st/k.jks", "-alias", "forerunner", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-storetype", "PKCS12", "-storepass:env", "FORERUNNER_KEYSTORE_PASSWORD_TMP", "-keypass:env", "FORERUNNER_KEYSTORE_PASSWORD_TMP", "-dname", "CN=Forerunner development key, O"...], 0x7ffdb1f26198 /* 2 vars */) = 0
+6904  09:25:01.968049 readlinkat(AT_FDCWD, "/proc/self/exe", "/usr/lib/jvm/java-21-openjdk-amd"..., 4096) = 46
+6904  09:25:01.968597 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory)
+6904  09:25:01.968697 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/glibc-hwcaps/x86-64-v4/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.968765 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/glibc-hwcaps/x86-64-v4/", 0x7ffe9c4c2c30, 0) = -1 ENOENT (No such file or directory)
+6904  09:25:01.968832 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/glibc-hwcaps/x86-64-v3/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.968892 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/glibc-hwcaps/x86-64-v3/", 0x7ffe9c4c2c30, 0) = -1 ENOENT (No such file or directory)
+6904  09:25:01.968950 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/glibc-hwcaps/x86-64-v2/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969009 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/glibc-hwcaps/x86-64-v2/", 0x7ffe9c4c2c30, 0) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969066 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969124 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+6904  09:25:01.969187 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/glibc-hwcaps/x86-64-v4/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969248 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/glibc-hwcaps/x86-64-v4/", 0x7ffe9c4c2c30, 0) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969306 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/glibc-hwcaps/x86-64-v3/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969362 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/glibc-hwcaps/x86-64-v3/", 0x7ffe9c4c2c30, 0) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969451 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/glibc-hwcaps/x86-64-v2/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969547 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/glibc-hwcaps/x86-64-v2/", 0x7ffe9c4c2c30, 0) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969619 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libz.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.969695 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+6904  09:25:01.969770 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.970057 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libz.so.1", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.970621 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/libjli.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.970710 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libjli.so", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.971234 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.971322 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libc.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.971427 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.973524 readlink("/proc/self/exe", "/usr/lib/jvm/java-21-openjdk-amd"..., 4096) = 46
+6904  09:25:01.973688 access("/usr/lib/jvm/java-21-openjdk-amd64/lib/libjava.so", F_OK) = 0
+6904  09:25:01.973786 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/jvm.cfg", O_RDONLY) = 4
+6904  09:25:01.974280 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so", {st_mode=S_IFREG|0644, st_size=26755496, ...}, 0) = 0
+6904  09:25:01.974447 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.975109 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.975206 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.975315 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.975623 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.976427 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.976558 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libm.so.6", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.976703 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.977425 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.977525 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/bin/../lib/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6904  09:25:01.977618 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 4
+6904  09:25:01.981583 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed75ff990, parent_tid=0x7fbed75ff990, exit_signal=0, stack=0x7fbed7500000, stack_size=0xfef80, tls=0x7fbed75ff6c0} => {parent_tid=[6905]}, 88) = 6905
+6905  09:25:01.982529 openat(AT_FDCWD, "/sys/devices/system/cpu/possible", O_RDONLY|O_CLOEXEC) = 4
+6905  09:25:01.982883 openat(AT_FDCWD, "/proc/stat", O_RDONLY|O_CLOEXEC) = 4
+6905  09:25:01.983623 readlink("/usr", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.983728 readlink("/usr/lib", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.983813 readlink("/usr/lib/jvm", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.983896 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.983994 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.984088 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/server", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.984186 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/server/libjvm.so", 0x7fbed75fb700, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:01.984290 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/modules", {st_mode=S_IFREG|0644, st_size=141121397, ...}, 0) = 0
+6905  09:25:01.984502 openat(AT_FDCWD, "/etc/localtime", O_RDONLY|O_CLOEXEC) = 4
+6905  09:25:01.985144 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so", {st_mode=S_IFREG|0644, st_size=39856, ...}, 0) = 0
+6905  09:25:01.985267 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so", O_RDONLY|O_CLOEXEC) = 4
+6905  09:25:01.985783 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so", O_RDONLY|O_CLOEXEC) = 4
+6905  09:25:01.986832 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/modules", O_RDONLY) = 4
+6905  09:25:01.986936 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/modules", {st_mode=S_IFREG|0644, st_size=141121397, ...}, 0) = 0
+6905  09:25:01.987222 newfstatat(AT_FDCWD, ".hotspotrc", 0x7fbed75fcb60, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:01.987374 statfs("/sys/fs/cgroup", {f_type=TMPFS_MAGIC, f_bsize=4096, f_blocks=2059173, f_bfree=2059173, f_bavail=2059173, f_files=2059173, f_ffree=2059162, f_fsid={val=[0x49ff477f, 0xd0f68197]}, f_namelen=255, f_frsize=4096, f_flags=ST_VALID|ST_RELATIME}) = 0
+6905  09:25:01.987538 openat(AT_FDCWD, "/proc/cgroups", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.987983 openat(AT_FDCWD, "/proc/self/cgroup", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.988466 openat(AT_FDCWD, "/proc/self/mountinfo", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.989112 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/claude-code-bash/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.989487 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.989908 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/memory.use_hierarchy", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.990255 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/memory.stat", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.990620 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.990912 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/memory.use_hierarchy", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.991171 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/memory.stat", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.991466 openat(AT_FDCWD, "/sys/fs/cgroup/memory/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.991752 openat(AT_FDCWD, "/sys/fs/cgroup/memory/memory.use_hierarchy", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.992064 openat(AT_FDCWD, "/sys/fs/cgroup/memory/memory.stat", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.992454 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/claude-code-bash/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.992796 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/endorsed", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = -1 ENOENT (No such file or directory)
+6905  09:25:01.992934 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/ext", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = -1 ENOENT (No such file or directory)
+6905  09:25:01.993181 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.993492 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.993814 openat(AT_FDCWD, "/proc/meminfo", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.994264 openat(AT_FDCWD, "/sys/kernel/mm/hugepages", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 5
+6905  09:25:01.994674 openat(AT_FDCWD, "/sys/kernel/mm/transparent_hugepage/enabled", O_RDONLY) = 5
+6905  09:25:01.994989 openat(AT_FDCWD, "/sys/kernel/mm/transparent_hugepage/hpage_pmd_size", O_RDONLY) = 5
+6905  09:25:01.996859 openat(AT_FDCWD, "/proc/self/coredump_filter", O_RDWR|O_CLOEXEC) = 5
+6905  09:25:01.997281 openat(AT_FDCWD, "/proc/self/coredump_filter", O_RDWR|O_CLOEXEC) = 5
+6905  09:25:01.998567 socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0) = 5
+6905  09:25:01.998697 connect(5, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (No such file or directory)
+6905  09:25:01.998901 socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0) = 5
+6905  09:25:01.998998 connect(5, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (No such file or directory)
+6905  09:25:01.999185 newfstatat(AT_FDCWD, "/etc/nsswitch.conf", {st_mode=S_IFREG|0644, st_size=494, ...}, 0) = 0
+6905  09:25:01.999299 newfstatat(AT_FDCWD, "/", {st_mode=S_IFDIR|0755, st_size=4096, ...}, 0) = 0
+6905  09:25:01.999438 openat(AT_FDCWD, "/etc/nsswitch.conf", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:01.999955 openat(AT_FDCWD, "/etc/passwd", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.000426 openat(AT_FDCWD, "/tmp/hsperfdata_root", O_RDONLY|O_NOFOLLOW) = 5
+6905  09:25:02.000755 openat(AT_FDCWD, "/tmp/hsperfdata_root", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 6
+6905  09:25:02.001115 openat(AT_FDCWD, ".", O_RDONLY) = 5
+6905  09:25:02.001529 mkdir("/tmp/hsperfdata_root", 0755) = -1 EEXIST (File exists)
+6905  09:25:02.001593 newfstatat(AT_FDCWD, "/tmp/hsperfdata_root", {st_mode=S_IFDIR|0755, st_size=4096, ...}, AT_SYMLINK_NOFOLLOW) = 0
+6905  09:25:02.001715 openat(AT_FDCWD, "/tmp/hsperfdata_root", O_RDONLY|O_NOFOLLOW) = 5
+6905  09:25:02.001917 openat(AT_FDCWD, "/tmp/hsperfdata_root", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 6
+6905  09:25:02.002182 openat(AT_FDCWD, ".", O_RDONLY) = 5
+6905  09:25:02.002304 openat(AT_FDCWD, "6904", O_RDWR|O_CREAT|O_NOFOLLOW|O_CLOEXEC, 0600) = 7
+6905  09:25:02.002456 fcntl(7, F_GETFD) = 0x1 (flags FD_CLOEXEC)
+6905  09:25:02.002708 flock(7, LOCK_EX|LOCK_NB) = 0
+6905  09:25:02.004526 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjava.so", {st_mode=S_IFREG|0644, st_size=181720, ...}, 0) = 0
+6905  09:25:02.004594 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjava.so", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.004906 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjava.so", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.005581 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/modules", {st_mode=S_IFREG|0644, st_size=141121397, ...}, 0) = 0
+6905  09:25:02.005713 readlink("/usr", 0x7fbed75fb5a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.005779 readlink("/usr/lib", 0x7fbed75fb5a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.005882 readlink("/usr/lib/jvm", 0x7fbed75fb5a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.005942 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75fb5a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.005997 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75fb5a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.006055 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/modules", 0x7fbed75fb5a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.006892 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL} ---
+6905  09:25:02.007041 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu0/microcode/version", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6905  09:25:02.007110 openat(AT_FDCWD, "/proc/cpuinfo", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.012100 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed61c9990, parent_tid=0x7fbed61c9990, exit_signal=0, stack=0x7fbed60c9000, stack_size=0xfff80, tls=0x7fbed61c96c0} => {parent_tid=[6906]}, 88) = 6906
+6905  09:25:02.013996 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed60c8990, parent_tid=0x7fbed60c8990, exit_signal=0, stack=0x7fbed5fc8000, stack_size=0xfff80, tls=0x7fbed60c86c0} => {parent_tid=[6907]}, 88) = 6907
+6905  09:25:02.015318 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed5fc7990, parent_tid=0x7fbed5fc7990, exit_signal=0, stack=0x7fbed5ec7000, stack_size=0xfff80, tls=0x7fbed5fc76c0} => {parent_tid=[6908]}, 88) = 6908
+6905  09:25:02.017727 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed5ac2990, parent_tid=0x7fbed5ac2990, exit_signal=0, stack=0x7fbed59c2000, stack_size=0xfff80, tls=0x7fbed5ac26c0} => {parent_tid=[6909]}, 88) = 6909
+6905  09:25:02.019319 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed59c1990, parent_tid=0x7fbed59c1990, exit_signal=0, stack=0x7fbed58c1000, stack_size=0xfff80, tls=0x7fbed59c16c0} => {parent_tid=[6910]}, 88) = 6910
+6905  09:25:02.020612 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/claude-code-bash/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.021005 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/server/classes.jsa", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.029339 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/modules", {st_mode=S_IFREG|0644, st_size=141121397, ...}, 0) = 0
+6905  09:25:02.033190 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed57e4990, parent_tid=0x7fbed57e4990, exit_signal=0, stack=0x7fbed56e4000, stack_size=0xfff80, tls=0x7fbed57e46c0} => {parent_tid=[6911]}, 88) = 6911
+6905  09:25:02.037681 newfstatat(AT_FDCWD, ".hotspot_compiler", 0x7fbed75fc810, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:02.040618 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed56e3990, parent_tid=0x7fbed56e3990, exit_signal=0, stack=0x7fbed55e3000, stack_size=0xfff80, tls=0x7fbed56e36c0} => {parent_tid=[6912]}, 88) = 6912
+6905  09:25:02.044189 newfstatat(AT_FDCWD, "/etc/nsswitch.conf", {st_mode=S_IFREG|0644, st_size=494, ...}, 0) = 0
+6905  09:25:02.044272 openat(AT_FDCWD, "/etc/passwd", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.044613 newfstatat(AT_FDCWD, "/etc/localtime", {st_mode=S_IFREG|0644, st_size=114, ...}, 0) = 0
+6905  09:25:02.044674 getcwd("/tmp/frbench/ksinv", 4096) = 19
+6905  09:25:02.046222 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.046590 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.047350 fcntl(0, F_GETFL) = 0x8000 (flags O_RDONLY|O_LARGEFILE)
+6905  09:25:02.047468 fcntl(1, F_GETFL) = 0x8001 (flags O_WRONLY|O_LARGEFILE)
+6905  09:25:02.047537 fcntl(2, F_GETFL) = 0x8001 (flags O_WRONLY|O_LARGEFILE)
+6905  09:25:02.049744 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed55e2990, parent_tid=0x7fbed55e2990, exit_signal=0, stack=0x7fbed54e3000, stack_size=0xfef80, tls=0x7fbed55e26c0} => {parent_tid=[6913]}, 88) = 6913
+6913  09:25:02.050220 openat(AT_FDCWD, "/sys/devices/system/cpu/online", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.051451 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed54e2990, parent_tid=0x7fbed54e2990, exit_signal=0, stack=0x7fbed53e3000, stack_size=0xfef80, tls=0x7fbed54e26c0} => {parent_tid=[6914]}, 88) = 6914
+6905  09:25:02.052922 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed53e2990, parent_tid=0x7fbed53e2990, exit_signal=0, stack=0x7fbed52e3000, stack_size=0xfef80, tls=0x7fbed53e26c0} => {parent_tid=[6915]}, 88) = 6915
+6905  09:25:02.054076 newfstatat(AT_FDCWD, "/tmp/.java_pid6904", 0x7fbed75fcb90, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:02.054437 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed52e2990, parent_tid=0x7fbed52e2990, exit_signal=0, stack=0x7fbed51e3000, stack_size=0xfef80, tls=0x7fbed52e26c0} => {parent_tid=[6916]}, 88) = 6916
+6905  09:25:02.055583 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed51e2990, parent_tid=0x7fbed51e2990, exit_signal=0, stack=0x7fbed50e3000, stack_size=0xfef80, tls=0x7fbed51e26c0} => {parent_tid=[6917]}, 88) = 6917
+6905  09:25:02.056875 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed50e2990, parent_tid=0x7fbed50e2990, exit_signal=0, stack=0x7fbed4fe3000, stack_size=0xfef80, tls=0x7fbed50e26c0} => {parent_tid=[6918]}, 88) = 6918
+6905  09:25:02.058336 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed4fe2990, parent_tid=0x7fbed4fe2990, exit_signal=0, stack=0x7fbed4ee3000, stack_size=0xfef80, tls=0x7fbed4fe26c0} => {parent_tid=[6919]}, 88) = 6919
+6918  09:25:02.067674 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjsvml.so", {st_mode=S_IFREG|0644, st_size=870880, ...}, 0) = 0
+6918  09:25:02.067786 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjsvml.so", O_RDONLY|O_CLOEXEC) = 5
+6918  09:25:02.068238 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjsvml.so", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.079698 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed4e11990, parent_tid=0x7fbed4e11990, exit_signal=0, stack=0x7fbed4d12000, stack_size=0xfef80, tls=0x7fbed4e116c0} => {parent_tid=[6920]}, 88) = 6920
+6905  09:25:02.091050 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/conf/security/java.security", {st_mode=S_IFREG|0644, st_size=73719, ...}, 0) = 0
+6905  09:25:02.091160 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/conf/security/java.security", O_RDONLY) = 5
+6905  09:25:02.091624 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed4d11990, parent_tid=0x7fbed4d11990, exit_signal=0, stack=0x7fbed4c12000, stack_size=0xfef80, tls=0x7fbed4d116c0} => {parent_tid=[6921]}, 88) = 6921
+6905  09:25:02.121833 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0x8} ---
+6905  09:25:02.132796 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnio.so", {st_mode=S_IFREG|0644, st_size=109728, ...}, 0) = 0
+6905  09:25:02.132910 readlink("/usr", 0x7fbed75f8850, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.132971 readlink("/usr/lib", 0x7fbed75f8850, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.133027 readlink("/usr/lib/jvm", 0x7fbed75f8850, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.133080 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75f8850, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.133134 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75f8850, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.133188 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/libnio.so", 0x7fbed75f8850, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.133489 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnio.so", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.133960 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnio.so", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.134578 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/glibc-hwcaps/x86-64-v4/libnet.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6905  09:25:02.134638 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/glibc-hwcaps/x86-64-v4/", 0x7fbed75f91e0, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:02.134694 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/glibc-hwcaps/x86-64-v3/libnet.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6905  09:25:02.134751 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/glibc-hwcaps/x86-64-v3/", 0x7fbed75f91e0, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:02.134806 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/glibc-hwcaps/x86-64-v2/libnet.so", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+6905  09:25:02.134868 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/glibc-hwcaps/x86-64-v2/", 0x7fbed75f91e0, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:02.134927 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnet.so", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.136017 getcwd("/tmp/frbench/ksinv", 4097) = 19
+6905  09:25:02.136481 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so", {st_mode=S_IFREG|0644, st_size=39856, ...}, 0) = 0
+6905  09:25:02.136569 readlink("/usr", 0x7fbed75f9db0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.136626 readlink("/usr/lib", 0x7fbed75f9db0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.136686 readlink("/usr/lib/jvm", 0x7fbed75f9db0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.136742 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75f9db0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.136800 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75f9db0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.136855 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so", 0x7fbed75f9db0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.136956 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libjimage.so", O_RDONLY|O_CLOEXEC) = 5
+6912  09:25:02.158926 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed4c11990, parent_tid=0x7fbed4c11990, exit_signal=0, stack=0x7fbed4b11000, stack_size=0xfff80, tls=0x7fbed4c116c0} => {parent_tid=[6922]}, 88) = 6922
+6912  09:25:02.162645 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 5
+6912  09:25:02.163010 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 5
+6911  09:25:02.181328 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/release", O_RDONLY|O_CLOEXEC) = 5
+6905  09:25:02.187731 readlink("/tmp", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.187837 readlink("/tmp/frbench", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.187904 readlink("/tmp/frbench/ksinv", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.187964 readlink("/tmp/frbench/ksinv/st", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188033 readlink("/tmp/frbench/ksinv/st/k.jks", 0x7fbed75fc1a0, 1023) = -1 ENOENT (No such file or directory)
+6905  09:25:02.188118 readlink("/tmp", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188187 readlink("/tmp/frbench", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188241 readlink("/tmp/frbench/ksinv", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188307 readlink("/tmp/frbench/ksinv/st", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188764 readlink("/usr", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188820 readlink("/usr/lib", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188877 readlink("/usr/lib/jvm", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188933 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.188988 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.189049 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/security", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.189115 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/security/cacerts", "/etc/ssl/certs/java/cacerts", 1023) = 27
+6905  09:25:02.189174 readlink("/etc", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.189241 readlink("/etc/ssl", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.189304 readlink("/etc/ssl/certs", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.189359 readlink("/etc/ssl/certs/java", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.189436 readlink("/etc/ssl/certs/java/cacerts", 0x7fbed75fc1a0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.192918 newfstatat(AT_FDCWD, "st/k.jks", 0x7fbed75fe5e0, 0) = -1 ENOENT (No such file or directory)
+6905  09:25:02.193004 openat(AT_FDCWD, "st/k.jks", O_RDONLY) = -1 ENOENT (No such file or directory)
+6905  09:25:02.199102 access("/dev/random", R_OK) = 0
+6905  09:25:02.199231 access("/dev/random", R_OK) = 0
+6905  09:25:02.199311 access("/dev/urandom", R_OK) = 0
+6905  09:25:02.199804 readlink("/dev", 0x7fbed75faea0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.199880 readlink("/dev/random", 0x7fbed75faea0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.200076 openat(AT_FDCWD, "/dev/random", O_RDONLY) = 5
+6905  09:25:02.200358 readlink("/dev", 0x7fbed75faea0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.200434 readlink("/dev/urandom", 0x7fbed75faea0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.200523 openat(AT_FDCWD, "/dev/urandom", O_RDONLY) = 6
+6905  09:25:02.201376 access("/dev/random", R_OK) = 0
+6905  09:25:02.201484 access("/dev/random", R_OK) = 0
+6905  09:25:02.201554 readlink("/dev", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.201618 readlink("/dev/random", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.201724 readlink("/dev", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.202007 readlink("/dev/random", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.202276 access("/dev/urandom", R_OK) = 0
+6905  09:25:02.202336 access("/dev/urandom", R_OK) = 0
+6905  09:25:02.202435 readlink("/dev", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.202490 readlink("/dev/urandom", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.202574 readlink("/dev", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.202632 readlink("/dev/urandom", 0x7fbed75fb2c0, 1023) = -1 EINVAL (Invalid argument)
+6918  09:25:02.230593 openat(AT_FDCWD, "/proc/sys/vm/overcommit_memory", O_RDONLY|O_CLOEXEC) = 7
+6919  09:25:02.235920 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/claude-code-bash/memory.limit_in_bytes", O_RDONLY|O_CLOEXEC) = 7
+6919  09:25:02.236356 openat(AT_FDCWD, "/sys/fs/cgroup/memory/process_api/01a25332-20fa-70b6-9daf-999fe96aa9b4/claude-code-bash/memory.usage_in_bytes", O_RDONLY|O_CLOEXEC) = 7
+6919  09:25:02.236827 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed4b10990, parent_tid=0x7fbed4b10990, exit_signal=0, stack=0x7fbed4a11000, stack_size=0xfef80, tls=0x7fbed4b106c0} => {parent_tid=[6923]}, 88) = 6923
+6905  09:25:02.304300 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xc} ---
+6905  09:25:02.304964 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xc} ---
+6912  09:25:02.309078 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.309507 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.310146 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed4a10990, parent_tid=0x7fbed4a10990, exit_signal=0, stack=0x7fbed4910000, stack_size=0xfff80, tls=0x7fbed4a106c0} => {parent_tid=[6924]}, 88) = 6924
+6912  09:25:02.338970 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.339359 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.399344 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.399788 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.457660 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.458031 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6905  09:25:02.483404 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xc} ---
+6905  09:25:02.485648 newfstatat(AT_FDCWD, "/etc/localtime", {st_mode=S_IFLNK|0777, st_size=27, ...}, AT_SYMLINK_NOFOLLOW) = 0
+6905  09:25:02.485957 readlink("/etc/localtime", "/usr/share/zoneinfo/Etc/UTC", 4096) = 27
+6905  09:25:02.486381 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/tzdb.dat", O_RDONLY) = 7
+6912  09:25:02.554293 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.554692 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6905  09:25:02.600052 statx(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/conf/security/policy/unlimited", AT_STATX_SYNC_AS_STAT, STATX_ALL, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0
+6905  09:25:02.600273 access("/usr/lib/jvm/java-21-openjdk-amd64/conf/security/policy/unlimited", R_OK) = 0
+6905  09:25:02.601293 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/conf/security/policy/unlimited", O_RDONLY) = 7
+6905  09:25:02.601590 fcntl(7, F_GETFL) = 0x8000 (flags O_RDONLY|O_LARGEFILE)
+6905  09:25:02.601663 fcntl(7, F_SETFD, FD_CLOEXEC) = 0
+6912  09:25:02.603171 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 9
+6912  09:25:02.603505 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 9
+6905  09:25:02.605499 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/conf/security/policy/unlimited/default_local.policy", O_RDONLY) = 9
+6905  09:25:02.608126 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnet.so", {st_mode=S_IFREG|0644, st_size=65568, ...}, 0) = 0
+6905  09:25:02.608246 readlink("/usr", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.608318 readlink("/usr/lib", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.608383 readlink("/usr/lib/jvm", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.608474 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.608537 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.608616 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/libnet.so", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.608741 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnet.so", O_RDONLY|O_CLOEXEC) = 10
+6905  09:25:02.609159 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 10
+6905  09:25:02.609308 socket(AF_INET6, SOCK_STREAM, IPPROTO_IP) = -1 EAFNOSUPPORT (Address family not supported by protocol)
+6905  09:25:02.609369 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 10
+6905  09:25:02.609451 setsockopt(10, SOL_SOCKET, SO_REUSEPORT, [1], 4) = 0
+6905  09:25:02.609630 newfstatat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/lib/libnio.so", {st_mode=S_IFREG|0644, st_size=109728, ...}, 0) = 0
+6905  09:25:02.609724 readlink("/usr", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.609796 readlink("/usr/lib", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.609908 readlink("/usr/lib/jvm", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.609972 readlink("/usr/lib/jvm/java-21-openjdk-amd64", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.610039 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.610101 readlink("/usr/lib/jvm/java-21-openjdk-amd64/lib/libnio.so", 0x7fbed75f96d0, 1023) = -1 EINVAL (Invalid argument)
+6905  09:25:02.616009 openat(AT_FDCWD, "/usr/lib/jvm/java-21-openjdk-amd64/conf/security/policy/unlimited/default_US_export.policy", O_RDONLY) = 9
+6905  09:25:02.702607 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xc} ---
+6912  09:25:02.713929 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.714250 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.714728 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbed490f990, parent_tid=0x7fbed490f990, exit_signal=0, stack=0x7fbed480f000, stack_size=0xfff80, tls=0x7fbed490f6c0} => {parent_tid=[6925]}, 88) = 6925
+6912  09:25:02.740776 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_quota_us", O_RDONLY|O_CLOEXEC) = 7
+6912  09:25:02.741092 openat(AT_FDCWD, "/sys/fs/cgroup/cpu/cpu.cfs_period_us", O_RDONLY|O_CLOEXEC) = 7
+6905  09:25:02.752645 openat(AT_FDCWD, "st/k.jks", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 7
+6905  09:25:02.753149 newfstatat(AT_FDCWD, "st/k.jks", {st_mode=S_IFREG|0644, st_size=2688, ...}, 0) = 0
+6905  09:25:02.753239 newfstatat(AT_FDCWD, "st/k.jks", {st_mode=S_IFREG|0644, st_size=2688, ...}, 0) = 0
+6905  09:25:02.753305 openat(AT_FDCWD, "st/k.jks", O_RDONLY) = 7
+6905  09:25:02.789279 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xc} ---
+6905  09:25:02.789736 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0xc} ---
+6911  09:25:02.797115 exit(0)           = ?
+6911  09:25:02.797220 +++ exited with 0 +++
+6909  09:25:02.797271 exit(0)           = ?
+6909  09:25:02.797315 +++ exited with 0 +++
+6910  09:25:02.797490 exit(0)           = ?
+6910  09:25:02.797523 +++ exited with 0 +++
+6907  09:25:02.797921 exit(0)           = ?
+6907  09:25:02.797963 +++ exited with 0 +++
+6912  09:25:02.819821 exit(0 <unfinished ...>
+6905  09:25:02.819880 unlink("/tmp/hsperfdata_root/6904" <unfinished ...>
+6912  09:25:02.819918 <... exit resumed>) = ?
+6912  09:25:02.819984 +++ exited with 0 +++
+6905  09:25:02.819989 <... unlink resumed>) = 0
+6905  09:25:02.820477 exit(0)           = ?
+6905  09:25:02.820572 +++ exited with 0 +++
+6904  09:25:02.820705 exit_group(0)     = ?
+6925  09:25:02.821018 +++ exited with 0 +++
+6924  09:25:02.821029 +++ exited with 0 +++
+6923  09:25:02.821031 +++ exited with 0 +++
+6922  09:25:02.821032 +++ exited with 0 +++
+6921  09:25:02.821033 +++ exited with 0 +++
+6920  09:25:02.821035 +++ exited with 0 +++
+6919  09:25:02.821036 +++ exited with 0 +++
+6918  09:25:02.821037 +++ exited with 0 +++
+6917  09:25:02.821039 +++ exited with 0 +++
+6916  09:25:02.821040 +++ exited with 0 +++
+6915  09:25:02.821041 +++ exited with 0 +++
+6914  09:25:02.821042 +++ exited with 0 +++
+6913  09:25:02.821044 +++ exited with 0 +++
+6908  09:25:02.821045 +++ exited with 0 +++
+6906  09:25:02.829995 +++ exited with 0 +++
+6904  09:25:02.830023 +++ exited with 0 +++

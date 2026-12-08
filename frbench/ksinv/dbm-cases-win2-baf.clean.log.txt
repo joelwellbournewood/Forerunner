@@ -1,0 +1,78 @@
+07:20:14.774  dependent branches stay true, composed (ADR 0111) > (b) a chain of three with main moving
+07:20:52.679  dependent branches stay true, composed (ADR 0111) > (c) the dependency squash-merged on G
+07:21:10.839  dependent branches stay true, composed (ADR 0111) > (c) a chain of three, the first squas
+07:21:42.242  dependent branches stay true, composed (ADR 0111) > (c) a chain of three whose middle tas
+07:22:22.874  dependent branches stay true, composed (ADR 0111) > (c) the dependent changes the depende
+07:22:39.264  dependent branches stay true, composed (ADR 0111) > (d) a dependency closed without mergi
+07:22:58.293  dependent branches stay true, composed (ADR 0111) > the rebuild card offers Merge and Red
+07:23:15.527  dependent branches stay true, composed (ADR 0111) > the rebuild card's Redo makes the tas
+07:23:29.534  dependent branches stay true, composed (ADR 0111) > the rebuilt card's Redo also does the
+07:23:48.808  dependent branches stay true, composed (ADR 0111) > the conflict rebuild card's Redo does
+07:24:17.165  dependent branches stay true, composed (ADR 0111) > (d) a dependency redone: the dependen
+07:24:35.051  dependent branches stay true, composed (ADR 0111) > (d) a dependency cancelled: the depen
+07:24:47.933  dependent branches stay true, composed (ADR 0111) > (d) a rebuild that conflicts leaves t
+07:25:00.067  dependent branches stay true, composed (ADR 0111) > a dependency closed while the depende
+07:25:14.063  dependent branches stay true, composed (ADR 0111) > (e) a redo of a task whose pull reque
+07:25:23.969  dependent branches stay true, composed (ADR 0111) > a merge the dependency's PR got insid
+07:25:37.172  dependent branches stay true, composed (ADR 0111) > a dependency closed while the person'
+07:25:58.213  dependent branches stay true, composed (ADR 0111) > a dependency closed while the merge c
+07:26:15.621  dependent branches stay true, composed (ADR 0111) > an open pull request that conflicts w
+07:26:29.529  dependent branches stay true, composed (ADR 0111) > a conflict that goes away on main (th
+07:26:42.791  dependent branches stay true, composed (ADR 0111) > the conflict notice's Redo does the t
+07:26:59.071  dependent branches stay true, composed (ADR 0111) > two unmerged dependencies that confli
+07:27:07.668  leftovers7-tailmerge, wave 13 > the conflict notice's Redo whose run changes nothing: no 
+07:27:20.659  leftovers7-tailmerge, wave 13 > a done task redone while its merge waits for its checks, 
+07:27:48.403  leftovers7-tailmerge, wave 13 > Merge pressed while a rebuild is owed because the task's 
+07:28:08.363  leftovers7-tailmerge, wave 13 > a record rebuilt without its dependency that then conflic
+07:28:26.026  leftovers7-tailmerge, wave 13 > 'Drop the branch and retry from scratch' whose run change
+07:28:40.167  leftovers7-tailmerge, wave 13 > the Tasks tab's Redo of a done task whose change main alr
+07:28:47.874  leftovers7-tailmerge, wave 13 > the folder's wait, way out 'take them out': the person mo
+07:29:04.320  leftovers7-tailmerge, wave 13 > the folder's wait, way out 'redo the task': the redo does
+07:29:22.934  w15-merge, wave 15 > a commit the person makes in a done task's folder is never dropped b
+07:29:41.446  w15-merge, wave 15 > the person's commit pushed to GitHub, as the sentence offers: the ne
+07:29:59.244  w15-merge, wave 15 > Forerunner's own unpushed base merge (a merge step cut short before 
+07:30:15.020  w15-merge, wave 15 > a rebuild whose push failed is rebuilt at the next poll: Forerunner'
+07:30:31.334  w15-merge, wave 15 > the person's commit pushed to GitHub, as the sentence offers, with A
+07:30:50.678  w15-merge, wave 15 > Merge pressed during the commit wait, then the commit pushed: the ke
+07:31:10.521  w15-merge, wave 15 > a commit pushed to B's branch on GitHub before A is squash-merged: t
+07:31:23.074  w15-merge, wave 15: a chain with a busy middle (W15-03) > a chain of three whose middle c
+07:31:59.003  w15-merge, wave 15: a chain with a busy middle (W15-03) > a stale rebuild_conflict record
+07:32:14.135  w15-merge, wave 15: the Tasks tab's Redo on a task with a conflict notice (W15-04) > Redo
+07:32:31.048  w15-merge, wave 15: the Tasks tab's Redo on a task with a conflict notice (W15-04) > the 
+07:32:41.825  w15-merge, wave 15: the Tasks tab's Redo on a task with a conflict notice (W15-04) > a co
+07:32:53.752  w15-merge, wave 15: a merge GitHub does not answer (W15-68) > the person's Merge whose ca
+07:32:59.152  w15-merge, wave 15: GitHub works out mergeability lazily (W15-07) > with GitHub answering
+07:33:13.888  w15-tail, wave 15 run B: a Redo or a Try again never drops a commit made in the task's fo
+07:34:21.807  w15-tail, wave 15 run B: the words a conflict notice keeps, across a restart (W15B-08, W1
+07:34:42.062  l3-merge, run L3 > L3-github-1: A closed on GitHub, then Merge pressed on B before any po
+07:35:00.826  l3-merge, run L3 > L3-github-1: a merge the app makes by itself (Merge automatically afte
+07:35:15.558  l3-merge, run L3 > L3-github-1, control: a poll between the close and the press: B was re
+07:35:29.245  l3-merge, run L3 > L3-github-1, sibling: A redone and cancelled after both were accepted,
+07:35:39.723  l3-merge, run L3 > L3-github-2: the rebuilt-without card closes once B is merged on GitHu
+07:35:51.536  l3-merge, run L3 > L3-github-2: the 'changed after the review' card closes once its pull 
+07:35:57.941  l3-merge, run L3 > L3-github-2: Forerunner's own merge (the Overview's Merge) closes the 
+07:36:12.754  l3-merge, run L3 > L3-github-2: a rebuild card's Merge applied after its pull request was
+07:36:24.619  l3-merge, run L3 > L3-github-3: Merge pressed on a pull request whose branch got a commit
+07:36:30.535  l3-merge, run L3 > L3-github-3, counter-case: a head that keeps the reviewed change (main
+07:36:39.408  l3-merge, run L3 > L3-github-3 fix-up: A squash-merged on GitHub, then Merge pressed on B
+07:36:51.638  l3-merge, run L3 > L3-github-3 fix-up: A rebase-merged on GitHub, then Merge pressed on B
+07:37:04.017  l3-merge, run L3 > L3-github-3 fix-up, chain of three: A squash-merged, Merge pressed on 
+07:37:28.263  l3-merge, run L3 > L3-github-3 fix-up, sibling: a commit pushed to B's branch on GitHub a
+07:37:39.963  l3-merge, run L3 > L3-github-3 fix-up, sibling: the press's head check reads the pull req
+07:37:53.766  l4-github-merge, run L4 > L4-github-112: A closed on GitHub, then B (which holds A's chan
+07:38:04.717  l4-github-merge, run L4 > L4-github-112: the watcher reads B's merge before A's close: th
+07:38:14.205  l4-github-merge, run L4 > L4-github-112: A's close read first (B still open), then B merg
+07:38:23.230  l4-github-merge, run L4 > L4-github-117: a 'changed after the review' card closes once it
+07:38:29.053  l4-github-merge, run L4 > L4-chat-110: a cancelled task's pull request closed on GitHub i
+07:38:32.609  l4-github-merge, run L4 > L4-chat-110: a cancelled task's pull request without a merge re
+07:38:36.011  l4-github-merge, run L4 > L4-github-122: a rebuild card's Merge answered while B was merg
+07:38:46.822  l4-github-merge, run L4 > L4-github-118: a check that failed on GitHub after Forerunner's
+07:38:50.637  l4-github-merge, run L4 > L4-github-118: a pull request that stopped merging cleanly afte
+07:38:54.962  l4-github-merge, run L4 > L4-creds-22: Merge pressed right after a push, while GitHub's p
+07:39:00.260  l4-github-merge, run L4 > L4-github-119: B builds on A closed on GitHub, and B's folder i
+07:39:07.891  l4-github-merge, run L4 > L4-github-124 (a): A closed on GitHub, then Merge pressed on B 
+07:39:19.793  l4-github-merge, run L4 > L4-github-124 (a), counter-case: a dependency redone after both
+07:39:26.363  l4-github-carried, run L4 > L4e-left-3: a merged-through change that reached main through
+07:39:31.720  l4-github-carried, run L4 > L4e-left-3: a merged-through change fast-forwarded onto main 
+07:39:36.637  l4-github-carried, run L4 > L4-github-124 (c): a pull request rebuilt without the closed 
+07:39:49.546  l4-github-carried, run L4 > L4e-left-6: after A was closed and its change reached main th

@@ -1,0 +1,6 @@
+{"label":"busy4","rep":0,"helpMs":354,"caseMs":2781,"calls":["-genkeypair:1047:0","-list:657:0","-list:545:1","-list:529:1"]}
+{"label":"busy4","rep":1,"helpMs":299,"caseMs":2918,"calls":["-genkeypair:1024:0","-list:657:0","-list:536:1","-list:699:1"]}
+{"label":"busy4","rep":2,"helpMs":330,"caseMs":2792,"calls":["-genkeypair:977:0","-list:724:0","-list:540:1","-list:549:1"]}
+{"label":"busy4","rep":3,"helpMs":358,"caseMs":2772,"calls":["-genkeypair:1018:0","-list:700:0","-list:528:1","-list:524:1"]}
+{"label":"busy4","rep":4,"helpMs":308,"caseMs":2545,"calls":["-genkeypair:933:0","-list:675:0","-list:504:1","-list:432:1"]}
+{"label":"busy4","rep":5,"helpMs":337,"caseMs":3088,"calls":["-genkeypair:1176:0","-list:687:0","-list:616:1","-list:607:1"]}

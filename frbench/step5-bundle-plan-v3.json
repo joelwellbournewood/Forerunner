@@ -7834,7 +7834,7 @@
    },
    {
     "n": 12,
-    "how": "Each bundle lists its docs-check groups (MODULE_DOCS at 2211d970; .test.ts exempt, .test.tsx not) and the doc that satisfies each; all 15 pass with no waiver. Doc owners per window: testing.md is B01's beside A01 and A02 and B02's beside A11 and A12; those lane-A bundles use adding-a-specialist.md for evals. A01 edits email.md for email/money.ts. Lane B's groups (scripts, testenv, evals, tests/e2e, .github/workflows) use testing.md and release.md; neither lane-B bundle changes packages/ or apps/ code, so runtime.md and apps.md are not needed there."
+    "how": "Each bundle lists its docs-check groups (MODULE_DOCS at 2211d970; .test.ts exempt, .test.tsx not) and the doc that satisfies each; all 15 pass with no waiver. Doc owners per window: testing.md is B01's beside A01 and A02 and B02's beside A11 and A12; those lane-A bundles use adding-a-specialist.md for evals. A01 edits email.md for email/money.ts. Lane B's groups (scripts, testenv, evals, tests/e2e, .github/workflows) use testing.md and release.md; in packages/, apps/ and services/ lane B changes only .test.ts files (apps/mobile/e2e/cdp.test.ts, packages/state/test/schema.test.ts, cloud-runner runner.integration.test.ts), which the check exempts, so runtime.md and apps.md are not needed there; if a lane-B fix ever needs a product file, that change moves to the lane-A bundle that owns the file."
    },
    {
     "n": 13,

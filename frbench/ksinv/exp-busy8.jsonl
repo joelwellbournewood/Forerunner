@@ -1,0 +1,4 @@
+{"label":"busy8","rep":0,"helpMs":473,"caseMs":3321,"calls":["-genkeypair:1474:0","-list:754:0","-list:533:1","-list:556:1"]}
+{"label":"busy8","rep":1,"helpMs":308,"caseMs":3362,"calls":["-genkeypair:1184:0","-list:817:0","-list:622:1","-list:738:1"]}
+{"label":"busy8","rep":2,"helpMs":367,"caseMs":3231,"calls":["-genkeypair:1010:0","-list:867:0","-list:629:1","-list:723:1"]}
+{"label":"busy8","rep":3,"helpMs":397,"caseMs":3427,"calls":["-genkeypair:1276:0","-list:749:0","-list:708:1","-list:692:1"]}

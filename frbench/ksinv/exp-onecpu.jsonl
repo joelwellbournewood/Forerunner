@@ -1,0 +1,4 @@
+{"label":"onecpu-4busy","rep":0,"helpMs":686,"caseMs":7489,"calls":["-genkeypair:2859:0","-list:1955:0","-list:1239:1","-list:1431:1"]}
+{"label":"onecpu-4busy","rep":1,"helpMs":610,"caseMs":8740,"calls":["-genkeypair:3060:0","-list:2543:0","-list:1476:1","-list:1659:1"]}
+{"label":"onecpu-idle","rep":0,"helpMs":176,"caseMs":2357,"calls":["-genkeypair:870:0","-list:653:0","-list:336:1","-list:494:1"]}
+{"label":"onecpu-idle","rep":1,"helpMs":208,"caseMs":2939,"calls":["-genkeypair:1238:0","-list:575:0","-list:537:1","-list:587:1"]}
