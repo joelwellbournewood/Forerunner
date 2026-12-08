@@ -15,6 +15,84 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-08 14:10 UTC (steps 1 to 4 merged; green on Windows, Linux and Android; step-5 plan of record v9; paused before the 92% line)
+
+**Head: this status note**, committed on top of dea163df (pushed 11:01 UTC; every commit signed).
+The weekly allowance resets on Sunday 13 Dec at about 05:00 UTC; a scheduled task resumes this
+session at 05:10 UTC. The owner's line stays at 92%. This window stopped early on purpose: there
+is no usage reading since 6 Dec (17% at 16:20), the 92% line was forecast for about 18:00 to
+19:00 UTC, and no step-5 stage fitted safely before it.
+
+- **Merged since 6 Dec:** step 1, the Stop fix (61f647aa, 6 Dec 22:10); step 2, live-early
+  (8c61e015, 7 Dec 12:56); step 3, helpers-core (960dba1e, 7 Dec 19:21); step 4, helpers-visible
+  (350e3949, 8 Dec 07:18, logged under U-101 in baf73769). Each had a fix, an independent review,
+  fix-up rounds until an independent check passed, and a merge that ran every suite (the helper
+  container case on a real Docker engine).
+- **Windows was red on baf73769** (CI 48009542949): helpers-copy.test.ts planted a git config with
+  native `C:\` paths, which git rejects as a config file. Fixed in f1214b7c (testenv/src/git-config.ts:
+  forward-slash, quoted forms Git for Windows parses). The next CI run (48023368569) then failed
+  the Android keystore case at 20.6 s (2.2 to 5.0 s in 16 earlier runs). The investigation found a
+  runner stall of about 40 s on that machine (other workers slowed 4 to 90 times in the same
+  seconds), not a code change. 63f54297 bounds every keytool call (120 s, named, timed, password
+  redacted; test first) and the real-keytool case prints its call timeline when it fails. No
+  timeout was raised and CI was not re-run. Both merged at dea163df.
+- **Green everywhere on dea163df:** CI 48045574878 (every job, gitleaks included), Desktop app
+  48045575090 (installers, Windows window check, UI unit tests on both; done 11:42), and the
+  plan's Android baseline, android.yml 48057932767 started by workflow_dispatch (build and
+  emulator tests, green 12:34; the last green Android run before it was 47467218358 on 5 Dec).
+- **Step 5 (sk-carried-rest) is planned, not started. Plan of record: v9**,
+  `frbench/step5-bundle-plan-v9.json` (copy: `frbench/step5-plan-of-record.json`) in the
+  `plan-files` backup branch (`claude/nifty-knuth-f9udt0-backup/plan-files`); its run record is
+  `frbench/runW8-step5-plan-v8-result.json` (the four layer sweeps, v8, recheck v8, v9, recheck
+  v9 = pass). 189 items (182 open, 5 already fixed, 2 outside step 5), 74 never cut by the
+  definition (money, security, privacy, writing to the person's work, a false sentence the person
+  reads, and a missing test of any of these), 15 bundles plus the conditional C01, two lanes,
+  three merge trains. Lane A runs in series from A01 (money rounding); lane B (B01 the two-person
+  cause, bisect capped at 14 runs; B02 tooling) runs beside it with no shared file. All 74
+  never-cut items are in A01 to A08 and are done when train T2 merges: the stop line. About
+  222 h (210 to 251); no bundle's fix is above 10 h (nine are at 10.0). Calendar (central): T1
+  Tue 15 Dec, T2 Tue 22 Dec, T3 Wed 30 Dec, step F Mon 4 Jan, step P and the hand-over Tue 5 Jan;
+  best case hand-over Wed 30 Dec, worst Sun 17 Jan; if narrowed to the stop line, Tue 29 Dec
+  (23 Dec to 4 Jan). The android.yml baseline the plan puts first is done (above).
+- **How the plan was checked, and the lesson for step 5.** Rechecks of v5, v6, v7 and v8 each
+  found never-cut sites the plan had not placed: the critic's skill check at the tool and the
+  hook (v5), three of the five change dialogs (v6), test configs, money tests and a Skills
+  sentence (v7), and in v8 a sandboxed check runner that shows a secret in check output
+  (loop/critic.ts sandboxCheckRunner) and a CI job that uploads logs unscanned. v8 added four
+  independent layer sweepers over all 74 items, which found 159 more sites. v9's recheck passed;
+  its one non-never-cut note (B01 is not a narrowing candidate) was applied by hand. **Lesson:**
+  the plan's file lists are a floor. Each bundle's fixer and its independent reviewer derive the
+  rule's sites from the code themselves, at every layer (callers, alternate runners, UI call
+  sites, docs, tests and test configs, CI uploads, scripts), and the review fails a bundle that
+  leaves one out.
+- **The session lead's decisions for step 5** (in the plan's `lead_decisions`): D1 the never-cut
+  definition applies to every item (the triage marks are a floor); D2 the two-person app fix, if
+  any, is the conditional bundle C01 in T3; D3 pause points after every stage, backed up to
+  `claude/nifty-knuth-f9udt0-backup/<bundle>`, and no stage starts if it would cross 92%; D4
+  every sweep run by git grep at baf73769; D5 each train's head is pushed to a backup ref and
+  ci.yml, desktop.yml and android.yml are started there by workflow_dispatch; the main-line push
+  waits for the Windows and Linux test jobs and for android.yml (every train changes app code;
+  AGENTS.md's definition of done); D6 no pipelining (usage, not wall time, is the limit); D7 each
+  Windows half gets a windows-latest test where it can; D8 15 bundles, no fix above 10 h.
+- **Owner questions, each with its default** (the dashboard lists them): stop step 5 at the T2
+  line (default no); build the Performance page's Helpers row, HL-12 (default not built: the eight
+  specialists other than the coder and the researcher keep helpers off); what closing a change
+  dialog does while its Inbox card waits (Settings change, credential policy, email mode, Create
+  a repository, Changes undo; default: the user guide's rule on all five, closing answers No and
+  each dialog says so; needed before A08; the never-cut part is fixed either way); GitHub checks
+  replacing local runs (no); the gitleaks merge-commit step (keep as is); a cloud trial (no).
+  Still asked: the weekly usage figure and the GitHub plan (Free or Pro).
+- **Carried items** are in `frbench/helpers-visible-leftovers.md` (SK-hv-1 to 25, NEW-1 to 8) and
+  are placed in the plan: NEW-6 (apksigner has no time bound) and NEW-7 (keystore refusal wording
+  not pinned) in B02; NEW-8 is never cut and in A04 (CI's secret scan of test logs reads folders
+  the run already removed, so it can never fail; the Windows unit shards upload no test logs).
+- **CI facts:** pushes to `claude/*-backup/**` do not start CI, so a backup ref is tested with
+  workflow_dispatch. On a hand-started run gitleaks scans every ref and is red from the
+  `plan-files` backups (old bench files); read the job list, not the run's conclusion. The
+  backup script no longer stores `*.out` files.
+- **Real-model money:** USD 1.38 of the USD 100 spent (6 Dec). Step F may use about USD 73.6;
+  step P about USD 25.
+
 ## Status at 2026-12-06 13:00 UTC (skills part 4 merged; real-model check done; live-early planned; stop fix running)
 
 **Head: 9cc1aee7** (pushed; every commit signed; this note is committed on top). Work resumed at
