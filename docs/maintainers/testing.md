@@ -872,6 +872,41 @@ Failed task. Now:
   test behaved as a remote session and waited about two minutes before its first call. It sets
   `CLAUDE_CODE_MAX_RETRIES=0` (Claude Code retries a 401 once by itself); about 3 s.
 
+### Paths in text git reads (`testenv/src/git-config.ts`)
+
+CI run 48009542949 (Windows, unit tests 2 of 2): the HL-5 case in
+`packages/runtime/test/helpers-copy.test.ts` that plants hooks, a monitor, filters and diff
+programs in every config git could read wrote them as `hooksPath = C:\Users\RUNNER~1\...`, and
+git stopped at "bad config line": in a git config file a backslash starts an escape, and `\U` is
+none. Doubled backslashes parse, but are not enough for a program: git runs a filter, a text
+conversion, a diff command, an external diff (`diff.external` and `GIT_EXTERNAL_DIFF`), the
+file system monitor and a `!` alias with `sh -c`, and the shell drops every backslash
+(`C:\Users\x.sh` runs `C:Usersx.sh`), so a planted program would never run on Windows and a test
+on it could not fail there. A test that writes a path into text git or git's shell reads uses:
+
+- `gitConfigPath(p)`: a value git reads as a path (`core.hooksPath`, `core.attributesFile`):
+  forward slashes, in double quotes;
+- `gitConfigCommand(p)`: a value git runs (`filter.<x>.clean`, `diff.<x>.textconv`,
+  `diff.external`, `core.fsmonitor`): the path as one single-quoted shell word, then quoted for
+  the file;
+- `shellPath(p)`: a path in a hook or script git's shell runs, or in `GIT_EXTERNAL_DIFF`;
+- `gitConfigValue(v)`: any other value (`\`, `"`, newlines and tabs escaped);
+- `toPosix(p)` (`@forerunner/platform`) for a `gitdir:` file and a `GIT_CONFIG_VALUE_<n>`, which
+  git reads as they are (forward slashes are what git writes there itself).
+
+Forward slashes are a path to Git for Windows and to its shell alike. Values passed as
+`-c key=value` or `GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>` and `git config <key> <value>`
+need none of this: git reads the first two as they are and writes the last itself.
+`testenv/test/git-config.test.ts` feeds Windows paths (the runner's temp folder, and another
+drive with spaces, letters beyond ASCII, `'`, `;`, `#`, `$` and `~`) on every OS and asks git:
+`git config -f` reads each back with forward slashes, a `!` alias shows the shell reads each
+program's path as one word, and the native and doubled-backslash forms fail as they did on CI.
+The sweep for the same class (2026-12-08) found no product code writing a git config with a
+path; the stand-ins and tests that write paths into hooks or configs already used forward
+slashes (`testenv/src/githost/cgi.ts`, `fake-git-host.ts`'s GH007 hook,
+`packages/capabilities/test/git-auth.integration.test.ts`,
+`apps/ui/test/real-daemon-quit.test.ts`).
+
 ## Known issues
 
 - Scenario 2 (`02-email-task.scenario.test.ts`) read the agent's `email.send` audit rows
