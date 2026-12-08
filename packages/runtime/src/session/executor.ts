@@ -2734,13 +2734,15 @@ export class LoopTaskExecutor implements TaskExecutor {
     if (this.deps.billing && at.ownerHumanId) {
       try {
         const needs = await this.taskNeeds(task as TaskRow, at.ownerHumanId, spec);
-        const pick = await this.deps.billing.pick(
-          await this.billingRequestOf(
+        // A read, not a pick: the Start dialog's open logs no "billing source picked" for it.
+        const pick = await this.deps.billing.pick({
+          ...(await this.billingRequestOf(
             { runner: "pc", agentId, ownerHumanId: at.ownerHumanId },
             tier,
             needs,
-          ),
-        );
+          )),
+          readOnly: true,
+        });
         driver = pick.driver === "sdk" ? "sdk" : "loop";
       } catch {
         driver = null;

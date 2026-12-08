@@ -14214,7 +14214,7 @@ GET /projects/:id/start-check's `credentialAtStart` (daemon/server.ts) asks `bil
 one", the one branch of `startCredential` whose line names them ('"Deploy the site" waits for your API key.').
 Elsewhere none waits while others run, so the words are the same; before, every open of the Start dialog picked a
 source for every ready task ("billing source picked" once per task). The wait probe (`waits.now`) still picks
-once, at the first task that runs. Test: start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no
+once, at the first task that runs. The helper room the dialog's helper sentence reads (`helperRoomAtStart`, fixup2 of helpers-visible) picks with `readOnly` and logs no pick. Test: start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no
 billing source per ready task'.
 
 **A time zone changed in the app is used by the very next view (w8i-redo-minor-a, W8g-feed2-zone, 2026-12-03).**
@@ -15097,7 +15097,10 @@ for what the brief adds), against the least a helper's first call can cost
 (`helperFirstCallWorst` of `LEAST_HELPER_BRIEF` in `helpers/run.ts`, the same arithmetic
 `ask_helper` refuses with). It prices on the driver the task's billing pick gives the run
 (`at.ownerHumanId`; Claude Code's first call holds `CLAUDE_CODE_PROMPT_TOKENS`), and on the
-driver with the least room when no pick can be read now. A failed read counts as no room. The caps, the refusals and the start check's other figures are unchanged
+driver with the least room when no pick can be read now. That pick is a read for a figure
+(`TaskBillingRequest.readOnly`): the same decision, logged at debug as "billing source read for a
+figure", never "billing source picked", so an open of the Start dialog still logs one pick
+(W8f-left-38, start-gate.test.ts). A failed read counts as no room. The caps, the refusals and the start check's other figures are unchanged
 (`helpers-room.test.ts`, which finds each boundary through the start check's route and by
 running sessions: the task's budget on the API key and on the subscription, the session's
 budget, and the Start estimate with and without a helper's sample;

@@ -775,14 +775,17 @@ export class RouterTaskBilling implements TaskBillingPort {
         ? await planUsageOf(this.opts.store, this.opts.clock, decision.source, this.policy)
         : null;
     const driver = decision.source.kind === "subscription" ? "sdk" : "loop";
-    this.logger.info("billing source picked", {
+    const fields = {
       sourceId: decision.source.id,
       kind: decision.source.kind,
       driver,
       agentId: req.agentId,
       runner: req.runner,
       ...(plan?.share !== null && plan !== null ? { planUsageShare: plan.share } : {}),
-    });
+    };
+    // A read for a figure (the helper room the Start dialog checks) bills no run: it is no pick.
+    if (req.readOnly) this.logger.debug("billing source read for a figure", fields);
+    else this.logger.info("billing source picked", fields);
     return { source: decision.source, driver, reason, skipped, plan };
   }
 
