@@ -15161,8 +15161,12 @@ once; the asker's row's `helper_used` names its helpers (`runs`) and holds no mo
 `model_config.helpers.<name>.enabled` is false; an unmeasured one is off; helpers-core's
 `false` and `{ coder: false }` still read) and `helpersSettingWords` ("Helpers: On", "Helpers:
 Off", "Helpers: Off until measured"). `model.settings.set` takes field `helpers` for one
-specialist (true, false, or null for the default), one change log row with its Undo; an
-unmeasured specialist is refused in words. `GET /settings/models` gives each specialist's
+specialist (true, false, or null for the default), one change log row with its Undo; the
+change is named "the helpers switch of the <name> specialist for <agent>", so its sentence and
+its Undo read as sentences ("Undone: the helpers switch of the coder specialist for Alice is
+back to off."); an unmeasured specialist is refused in words. `helperRefusedLine`'s
+`helper_limit` says the limit in words ("a run may have at most four helpers").
+`GET /settings/models` gives each specialist's
 `helpers` (words, on, switchable, source) where this install offers helpers. The executor reads
 the switch at each run (`LoopTaskExecutor`: `offerHelpers`) and `HelperRuns.ask` reads it again
 at each call (`helpers_off` mid-run; a helper already working finishes).
